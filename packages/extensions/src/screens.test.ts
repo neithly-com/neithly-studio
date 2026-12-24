@@ -496,6 +496,28 @@ describe("dialogs, tabs, menus and a choice among a shared list", () => {
     }
   });
 
+  it("reads a simulation whose lists come from documents, and keeps its title for the texts", () => {
+    const source = { document: "permissions.json", path: "roles", key: "id", title: "name" };
+    const body = [
+      {
+        type: "simulate",
+        title: { key: "sim.title" },
+        roles: source,
+        profiles: { ...source, extension: "neithly-com--profiles", path: "profiles" },
+        person: true,
+      },
+    ];
+    const files = { "a.screen.json": JSON.stringify({ ...valid, body }), "locales/en.json": "{}" };
+    const { screens, problems } = readScreens(files);
+    expect(problems).toEqual([]);
+    expect(screens[0]?.body[0]).toMatchObject({ type: "simulate", person: true });
+    expect(screenProblems(files).join("\n")).toContain('"sim.title"');
+    // Nothing else than lists to read: a query a screen carries is dropped, never run.
+    const bad = [{ type: "simulate", title: "T", roles: source, run: "select * from orders" }];
+    const kept = readScreens({ "a.screen.json": JSON.stringify({ ...valid, body: bad }) });
+    expect(kept.screens[0]?.body[0]).not.toHaveProperty("run");
+  });
+
   it("refuses a confirm that runs something else than the tool's own actions", () => {
     const bad = {
       type: "dialog",

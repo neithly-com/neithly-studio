@@ -25,6 +25,7 @@ import {
   type Admin,
   ADMIN_FEATURES,
   PEOPLE_FEATURES,
+  SIMULATION_FEATURES,
   MAX_RUNS,
   MAX_STAT_ROWS,
   RUN_SORTS,
@@ -39,9 +40,12 @@ import { toResponse } from "@repo/workflow/runtime";
 import { z } from "zod";
 
 import { AdminKeyGuard } from "#src/admin/admin.guard";
+// end piece:database
 import { describeApp } from "#src/admin/app-description";
 // piece:!engine
 import type { LeanAdmin } from "#src/admin/process/lean-admin";
+// piece:database
+import { SimulationRegistry } from "#src/admin/simulation/simulation";
 // end piece:!engine
 import { IDENTITY } from "#src/identity";
 // piece:engine
@@ -63,7 +67,7 @@ const metaResponse = z
     version: z.literal(1),
     revision: z.int(),
     // piece:engine
-    features: z.array(z.enum([...ADMIN_FEATURES, ...PEOPLE_FEATURES])),
+    features: z.array(z.enum([...ADMIN_FEATURES, ...PEOPLE_FEATURES, ...SIMULATION_FEATURES])),
     // end piece:engine
     // piece:!engine
     features: z.array(z.string()),
@@ -506,6 +510,9 @@ export class AdminController {
     // piece:!engine
     @Inject(ADMIN) private readonly admin: LeanAdmin,
     // end piece:!engine
+    // piece:database
+    @Inject(SimulationRegistry) private readonly simulation: SimulationRegistry,
+    // end piece:database
   ) {}
 
   /** The revision, what it adds, its limits, and the clock of Postgres. */
@@ -514,11 +521,18 @@ export class AdminController {
   @ApiOkResponse({ standardSchema: metaResponse })
   async adminReadMeta() {
     // piece:engine
-    return toResponse(await this.admin.meta());
+    const meta = toResponse(await this.admin.meta());
     // end piece:engine
     // piece:!engine
-    return this.admin.meta();
+    const meta = await this.admin.meta();
     // end piece:!engine
+    // Revision 28: listed by an app whose extensions registered a simulator.
+    // piece:database
+    return this.simulation.size > 0 ? { ...meta, features: [...meta.features, "simulate"] } : meta;
+    // end piece:database
+    // piece:!database
+    return meta;
+    // end piece:!database
   }
 
   /**

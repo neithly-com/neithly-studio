@@ -81,3 +81,40 @@ export const restoredExtensionSchema = z.object({
   written: z.array(z.string()),
   deleted: z.array(z.string()),
 });
+
+/** Who is simulated: a role and some profiles of an extension's rules, and, if known, one person. */
+export const simulateExtensionSchema = z.object({
+  /** The branch whose screen asks: only to check that the extension is official there. */
+  branch: branchNameSchema,
+  extension: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+  role: z.string().min(1).max(100),
+  profiles: z.array(z.string().min(1).max(100)).max(50),
+  person: z.string().min(1).max(200).optional(),
+});
+
+const simulatedAnswerSchema = z.enum(["yes", "no", "depends"]);
+
+/** The numbers the app of Dev gives back for one table, and the words of a closed list. */
+export const simulatedRowSchema = z.strictObject({
+  table: z.string().min(1).max(100),
+  /** `depends`: their own rows or their group's turn on the person, not on a role and profiles. */
+  count: z.enum(["exact", "approximate", "too-long", "depends"]),
+  visible: z.int().min(0).nullable(),
+  total: z.int().min(0).nullable(),
+  actions: z.strictObject({
+    read: simulatedAnswerSchema,
+    create: simulatedAnswerSchema,
+    update: simulatedAnswerSchema,
+    delete: simulatedAnswerSchema,
+  }),
+});
+
+export const simulatedExtensionSchema = z.object({
+  /** Always what runs on Dev: the rules of a draft or of a branch are not the ones counted. */
+  rules: z.literal("running"),
+  /** Files of the extension's `data/` changed in the branch, that Dev does not run yet. */
+  draftChanges: z.int().min(0),
+  /** True when the app of Dev stopped counting: no rows, say so. */
+  tooLong: z.boolean(),
+  rows: z.array(simulatedRowSchema).max(500),
+});

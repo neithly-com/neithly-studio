@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Inject,
   Param,
   Post,
@@ -28,6 +29,8 @@ import {
   repositoryErrorSchema,
   restoredExtensionSchema,
   restoreExtensionSchema,
+  simulatedExtensionSchema,
+  simulateExtensionSchema,
   writtenExtensionDocumentSchema,
 } from "@repo/schemas";
 import { z } from "zod";
@@ -36,6 +39,7 @@ import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { ExtensionDocumentsService } from "#src/projects/branches/extension-documents.service";
 import { ExtensionRestoreService } from "#src/projects/branches/extension-restore.service";
 import { ExtensionScreensService } from "#src/projects/branches/extension-screens.service";
+import { ExtensionSimulationService } from "#src/projects/branches/extension-simulation.service";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 
 const projectParams = z.object({ projectId: z.uuid() });
@@ -67,6 +71,7 @@ export class ExtensionScreensController {
     @Inject(ExtensionScreensService) private readonly screens: ExtensionScreensService,
     @Inject(ExtensionDocumentsService) private readonly documents: ExtensionDocumentsService,
     @Inject(ExtensionRestoreService) private readonly restoring: ExtensionRestoreService,
+    @Inject(ExtensionSimulationService) private readonly simulation: ExtensionSimulationService,
   ) {}
 
   @Get()
@@ -118,5 +123,25 @@ export class ExtensionScreensController {
     @Req() request: SignedInRequest,
   ) {
     return this.restoring.restore(projectId, body, request.account?.id);
+  }
+
+  /**
+   * What a role and some profiles could do on Dev, counted by the code of the extension that runs
+   * there. Reads only: the rules counted are those running on Dev, never the branch's drafts.
+   */
+  @Post("simulate")
+  @HttpCode(200)
+  @OnTheScreens()
+  @SerializeOptions({ schema: simulatedExtensionSchema })
+  @ApiOkResponse({ standardSchema: simulatedExtensionSchema.meta({ id: "SimulatedExtension" }) })
+  @ApiConflictResponse({
+    description: "No app of Dev can simulate yet",
+    standardSchema: repositoryErrorSchema,
+  })
+  simulateExtension(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+    @Body({ schema: simulateExtensionSchema }) body: z.output<typeof simulateExtensionSchema>,
+  ) {
+    return this.simulation.simulate(projectId, body);
   }
 }

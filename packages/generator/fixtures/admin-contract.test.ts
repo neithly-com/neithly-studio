@@ -399,7 +399,7 @@ describe("the admin API, as the platform reads it", () => {
     const engine = adminEngineSchema.parse((await get("/admin/v1/engine")).body);
     const run = adminRunSchema.parse((await get(`/admin/v1/runs/${runId}`)).body);
 
-    expect(meta.revision).toBe(27);
+    expect(meta.revision).toBe(28);
     // `people` and `test.as` too: someone signs in to the APIs of this project. It is said here, and
     // not by a test of the project: one made before revision 26 takes the people, and lists neither.
     expect(meta.features).toEqual([...ADMIN_FEATURES]);

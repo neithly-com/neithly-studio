@@ -153,6 +153,8 @@ function flatten(
   return undefined;
 }
 
+type ChoicesSource = z.output<typeof choicesSource>;
+
 function keysOf(components: readonly Component[], title: Words, found = new Set<string>()) {
   const take = (said: Words | undefined) => {
     if (said === undefined) return;
@@ -190,6 +192,7 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
       take(component.label);
     }
     if (component.type === "button") take(component.label);
+    if (component.type === "simulate") take(component.title);
     if (component.type === "menu") {
       take(component.label);
       for (const item of component.items) take(item.label);
@@ -278,6 +281,15 @@ const option = z.object({
   state: z.enum(["none", "denied"]).optional(),
 });
 
+/** Where a list of choices is read: an array of a document, possibly another extension's. */
+const choicesSource = z.object({
+  extension: z.string().regex(EXTENSION_FOLDER).optional(),
+  document: z.string().min(1),
+  path: z.string().min(1).max(200),
+  key: z.string().min(1).max(100),
+  title: z.string().min(1).max(100),
+});
+
 const fieldComponent = z.object({
   when,
   type: z.literal("field"),
@@ -291,15 +303,7 @@ const fieldComponent = z.object({
    * For `multiselect`: the choices come from an array of a document, possibly another extension's
    * (shared, read only), and the value is the array of the chosen keys, in this field's document.
    */
-  choices: z
-    .object({
-      extension: z.string().regex(EXTENSION_FOLDER).optional(),
-      document: z.string().min(1),
-      path: z.string().min(1).max(200),
-      key: z.string().min(1).max(100),
-      title: z.string().min(1).max(100),
-    })
-    .optional(),
+  choices: choicesSource.optional(),
   /** Names this field for `{field}` in the paths of the groups other extensions add to it. */
   key: z
     .string()
@@ -428,6 +432,16 @@ const component: z.ZodType<Component> = z.lazy(() =>
       add: z.object({ label: text, default: z.json() }).optional(),
       removable: z.boolean().default(false),
       maxItems: z.int().min(1).max(200).default(50),
+    }),
+    z.object({
+      // What a role and some profiles could do on Dev (ADR 0090): counted by the extension's own
+      // code in the app, read only, numbers only. The lists come from documents, as `choices` do.
+      type: z.literal("simulate"),
+      title: text,
+      roles: choicesSource,
+      profiles: choicesSource.optional(),
+      /** Whether one person (their id in the app) may be given too: their own rows depend on them. */
+      person: z.boolean().default(false),
     }),
     z.object({
       type: z.literal("tabs"),
@@ -585,6 +599,13 @@ export type Component =
       add?: { label: Words; default: unknown } | undefined;
       removable: boolean;
       maxItems: number;
+    }
+  | {
+      type: "simulate";
+      title: Words;
+      roles: ChoicesSource;
+      profiles?: ChoicesSource | undefined;
+      person: boolean;
     }
   | { type: "tabs"; label: Words; tabs: { id: string; label: Words; body: Component[] }[] }
   | { type: "button"; label: Words; tone: "neutral" | "danger"; opens: string }

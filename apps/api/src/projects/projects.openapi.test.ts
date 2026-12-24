@@ -145,6 +145,7 @@ describe("the document of the routes of the projects", () => {
       readExtensionScreens: drafts("200"),
       writeExtensionDocument: drafts("200", "409"),
       restoreExtensionScreens: drafts("200", "409"),
+      simulateExtension: drafts("200", "409"),
       readDraft: drafts("200"),
       saveDraft: drafts("200", "409"),
       saveDrafts: drafts("200", "409"),

@@ -368,6 +368,15 @@ export class ProjectsService {
     return environment;
   }
 
+  /** The environment the tool deploys to try a branch (Dev) of a project. */
+  async devEnvironmentId(projectId: string) {
+    const dev = (await this.project(projectId)).environments.find((item) => item.deployedByTool);
+    if (!dev) {
+      throw refuse.notFound("no_dev_environment", "This project has no Dev environment");
+    }
+    return dev.id;
+  }
+
   /** Those someone reaches (ADR 0066): all of them for an admin. */
   list(reach?: Reach): Promise<Project[]> {
     return this.read(reach && [...reach]);

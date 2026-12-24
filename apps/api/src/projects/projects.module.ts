@@ -14,6 +14,7 @@ import { ExtensionDocumentsService } from "#src/projects/branches/extension-docu
 import { ExtensionRestoreService } from "#src/projects/branches/extension-restore.service";
 import { ExtensionScreensController } from "#src/projects/branches/extension-screens.controller";
 import { ExtensionScreensService } from "#src/projects/branches/extension-screens.service";
+import { ExtensionSimulationService } from "#src/projects/branches/extension-simulation.service";
 import { PiecesService } from "#src/projects/branches/pieces.service";
 import { ViewsService } from "#src/projects/branches/views.service";
 import { DevVariablesService } from "#src/projects/dev/dev-variables.service";
@@ -88,6 +89,7 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     ExtensionScreensService,
     ExtensionDocumentsService,
     ExtensionRestoreService,
+    ExtensionSimulationService,
     PiecesService,
     DevService,
     DevVariablesService,

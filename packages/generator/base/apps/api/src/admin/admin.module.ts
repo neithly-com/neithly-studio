@@ -48,6 +48,7 @@ import {
   PROCESS_LOGS,
   PROCESS_METRICS,
 } from "#src/admin/process/process.controller";
+import { SimulationModule } from "#src/admin/simulation/simulation.module";
 // piece:engine
 import { AdminTestController, TestModeGuard } from "#src/admin/test-mode/test.controller";
 import { DB } from "#src/database";
@@ -112,6 +113,11 @@ const PEOPLE = { people: true } as const;
 
 /** The admin API of the project: `/admin/v1`, behind ADMIN_API_KEY. */
 @Module({
+  imports: [
+    // piece:database
+    SimulationModule,
+    // end piece:database
+  ],
   controllers: [
     AdminController,
     // piece:engine
