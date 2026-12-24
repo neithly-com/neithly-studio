@@ -1,11 +1,19 @@
 import type { SyntaxNode } from "@lezer/common";
 
-import { classes, classInfoOf, decoratorSettings, EXTENSIONS_FILE, kindOfPath } from "./read-file";
+import {
+  classes,
+  classInfoOf,
+  decoratorSettings,
+  EXTENSIONS_FILE,
+  importsOf,
+  kindOfPath,
+  type WorkflowIn,
+} from "./read-file";
 import type { RouteAccess } from "./route-access";
 import { routeDocOf } from "./route-doc";
 import { said } from "./say";
 import { argumentsOf, type Source } from "./syntax";
-import type { CodeFlow, Location, Problem, Trigger } from "./types";
+import type { CodeFlow, IndexedWorkflow, Location, Problem, Trigger } from "./types";
 import { outlineOf } from "./workflow";
 
 /** A controller file: the routes Nest registers, in the order of its methods. */
@@ -169,6 +177,31 @@ export function readRouteFlows(
       outline: outlineOf(member, source, classInfoOf(body, source, imports), imports, true),
       ...(doc ? { doc } : {}),
       access: route.access,
+    };
+  });
+}
+
+/**
+ * The route methods of a controller as the writer sees a workflow: the method is its `run`, and its
+ * statements are parts, so that the edits of parts that are written in a block (move, wrap, unwrap)
+ * work on a route as they do on a workflow. No class is given: what a route does not have, a step
+ * method, is refused as it is for a `defineWorkflow`.
+ */
+export function routeWorkflowsIn(path: string, source: Source): WorkflowIn[] {
+  const imports = importsOf(source);
+  return handledRoutes(path, source).map(({ route, member, body }) => {
+    const klass = classInfoOf(body, source, imports);
+    const outline = outlineOf(member, source, klass, imports, true);
+    const indexed = {
+      path,
+      at: route.at,
+      trigger: { type: "http", method: route.method, path: route.route },
+      outline,
+    } as unknown as IndexedWorkflow;
+    return {
+      indexed,
+      run: member,
+      klass: { steps: new Map(), fields: klass.fields, methods: klass.methods },
     };
   });
 }

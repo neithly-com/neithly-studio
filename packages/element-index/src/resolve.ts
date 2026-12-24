@@ -19,6 +19,8 @@ export interface KnownElement {
   slug?: string;
   /** A function's steps: the parameters of each name what a call gives it. */
   steps?: readonly { method: string; parameters?: readonly StepParameter[] }[];
+  /** A table's columns, the secret ones marked: a route uses none of them. */
+  columns?: readonly { name: string; private?: true | undefined }[];
   /** A node's: its extension, and the function each application calls it by. */
   extension?: string;
   calledAs?: readonly { app: string; object: string; function: string }[];

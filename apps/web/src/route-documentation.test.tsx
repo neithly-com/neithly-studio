@@ -131,20 +131,21 @@ it("adds a block to a route from the menu of its « + », then takes it off", as
     .first()
     .click();
   await expect.element(page.getByRole("combobox", { name: "Filtrer les blocs" })).toBeVisible();
+  // The menu is the workflows' own, minus what needs a durable run.
+  await expect.element(page.getByRole("option", { name: "Si", exact: true })).toBeVisible();
+  expect(page.getByRole("option", { name: "Attendre un événement" }).query()).toBeNull();
+  expect(page.getByRole("option", { name: "Pause" }).query()).toBeNull();
   await page.getByRole("option", { name: "Lire des lignes" }).click();
-  await page.getByLabelText("Table").click();
-  await page.getByRole("option").first().click();
-  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
   await pause(2500);
   expect(codeOf()).toMatch(/const rows = await this\.db\.select\(\)\.from\(\w+\);/);
   expect(codeOf()).toContain("return rows;");
-  // The block shows in the chart: chosen, it offers to be taken off.
+  // The block shows in the chart: chosen, its drawer is the one of the workflows, and takes it off.
   await page
     .getByRole("button", { name: /Lire des lignes/ })
     .first()
     .click();
   await pause(500);
-  await page.getByRole("button", { name: "Supprimer le bloc" }).click();
+  await page.getByRole("button", { name: "Supprimer", exact: true }).click();
   await pause(2500);
   expect(codeOf()).not.toContain("const rows");
 });

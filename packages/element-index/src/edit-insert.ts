@@ -91,7 +91,12 @@ export function destinationOf(writer: Writer, place: PartPlace): Destination {
   }
   if ("last" in place || place.first === "run") {
     // `run` itself: that of the first workflow of the file.
-    const workflow = writer.workflows[0] ?? refuse(say("workflow.noneInFile"));
+    const route = "route" in place ? place.route : undefined;
+    const workflow =
+      (route === undefined
+        ? writer.workflows[0]
+        : writer.workflows.find((each) => each.indexed.at.from === route)) ??
+      refuse(say("workflow.noneInFile"));
     const run = writer.runOf(workflow);
     const block = writer.bodyOf(run);
     const outer = indentOf(writer.lineAt(run.from).text);
