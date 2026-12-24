@@ -285,7 +285,13 @@ ${body}
 `,
     ).flows?.[0]?.outline;
 
-  it("is read as a launch of that workflow, whatever the route gives back", () => {
+  it("is read as a launch of that workflow, its answer a block of its own only when it shapes it", () => {
+    expect(
+      outline("    return await this.workflows.run(CreateOrderWorkflow, body);"),
+    ).toMatchObject([{ kind: "launch" }]);
+    expect(outline("    return await this.workflows.run(CreateOrderWorkflow, body);")).toHaveLength(
+      1,
+    );
     expect(outline("    await this.workflows.run(CreateOrderWorkflow, body);")).toMatchObject([
       { kind: "launch", workflow: "CreateOrderWorkflow" },
     ]);

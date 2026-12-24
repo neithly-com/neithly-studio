@@ -83,13 +83,20 @@ export function FlowCharts({
   const workflow = useMemo(() => (flow ? asWorkflow(path, flow) : undefined), [path, flow]);
   // The workflow a route runs: `this.workflows.run(Name, …)` in its method. A heuristic on the
   // text: it misses `run<T>(Name` and a name held in a variable, and then says there is none.
-  const documented = useMemo(() => {
-    if (!flow || flow.trigger.type !== "http") return undefined;
-    const name = /\.run\(\s*([A-Za-z_$][\w$]*)/.exec(text.slice(flow.at.from, flow.at.to))?.[1];
-    return name === undefined
-      ? undefined
-      : workflows?.find((candidate) => candidate.declaredAs === name);
-  }, [flow, text, workflows]);
+  const runName = useMemo(
+    () =>
+      flow?.trigger.type === "http"
+        ? /\.run\(\s*([A-Za-z_$][\w$]*)/.exec(text.slice(flow.at.from, flow.at.to))?.[1]
+        : undefined,
+    [flow, text],
+  );
+  const documented = useMemo(
+    () =>
+      runName === undefined
+        ? undefined
+        : workflows?.find((candidate) => candidate.declaredAs === runName),
+    [runName, workflows],
+  );
   if (!flow || !workflow) return null;
   const onSelect = (node: OutlineNode) => onShowCode(node.at.line);
   return (
@@ -147,8 +154,13 @@ export function FlowCharts({
                   <p className="text-sm text-muted-foreground">{t("flows.undocumented")}</p>
                 )}
               </>
-            ) : (
+            ) : runName === undefined ? (
               <p className="text-sm text-muted-foreground">{t("flows.noWorkflow")}</p>
+            ) : (
+              // It runs one the project does not list (yet): its name is all there is to say.
+              <p className="text-sm text-muted-foreground">
+                {t("flows.runs")} <span className="font-mono text-foreground">{runName}</span>
+              </p>
             )}
           </header>
         )}

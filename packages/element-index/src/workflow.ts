@@ -547,6 +547,9 @@ class OutlineReader {
     };
     if (node.name !== "ReturnStatement") return [launch];
     const given = returnedValue(node);
+    // `return await this.workflows.run(…)`: the run's result is the answer, the block says it all.
+    const answer = given ? awaited(given) : undefined;
+    if (answer?.from === call.from && answer.to === call.to) return [launch];
     return [
       launch,
       {
