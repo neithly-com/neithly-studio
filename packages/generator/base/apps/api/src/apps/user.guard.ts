@@ -176,9 +176,25 @@ export class People implements OnModuleInit {
     return person;
   }
 
-  /** At their first call, without a role. Two first calls at once make one row. */
+  /**
+   * At their first call, without a role. Two first calls at once make one row. A person made again
+   * (their row was deleted, and the sign-in gives the same id) must not take back the role the core
+   * kept under that id: the core has no hook on a deleted person, so a new row clears it.
+   */
   private async add(id: string, provider: string, name: string | null) {
-    await this.db.insert(authUsersTable).values({ id, provider, name }).onConflictDoNothing();
+    const made = await this.db
+      .insert(authUsersTable)
+      .values({ id, provider, name })
+      .onConflictDoNothing()
+      .returning({ id: authUsersTable.id });
+    if (made.length > 0) {
+      try {
+        await this.giveRole(id, null);
+      } catch (error) {
+        // No role is what it is meant to have; if the core cannot clear, its row stays and the log says so.
+        process.stderr.write(`The role kept for ${id} could not be cleared: ${String(error)}\n`);
+      }
+    }
     return this.find(id);
   }
 }

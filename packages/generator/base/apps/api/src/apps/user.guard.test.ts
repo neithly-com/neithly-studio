@@ -50,6 +50,12 @@ const core = {
   installed: false,
 };
 Object.assign(extensions, {
+  setRoleOf: async (userId: string, role: string | null) => {
+    if (!core.installed) return false;
+    if (role === null) core.roles.delete(userId);
+    else core.roles.set(userId, role);
+    return true;
+  },
   roleOf: async (userId: string) => {
     if (!core.installed) return undefined;
     if (core.down) throw new Error("The core is down");
@@ -333,6 +339,17 @@ describe("with the Permissions core: the role comes from its provider (ADR 0092)
   });
   afterAll(() => {
     core.installed = false;
+  });
+
+  it("does not give a person made again the role the core kept under their id", async () => {
+    await call("anyone", ada()).expect(200);
+    core.roles.set(id("ada"), SELLER as string);
+    await call("anyone", ada()).expect(200, { id: id("ada"), name: null, role: SELLER });
+    // Their row is deleted by hand, and the sign-in gives the same id at the next call.
+    await db.delete(authUsersTable).where(eq(authUsersTable.id, id("ada")));
+    const { body } = await call("anyone", ada()).expect(200);
+    expect(body.role).toBeNull();
+    expect(core.roles.has(id("ada"))).toBe(false);
   });
 
   it("takes the role of the core, and not the one left in auth_users.role", async () => {
