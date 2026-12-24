@@ -1,4 +1,5 @@
 import type { Blocker } from "#src/migrations/migration-trial";
+import { BREAKPOINT, quote, unquote } from "#src/migrations/sql";
 
 // What a person decides for each column Dev would refuse (ADR 0087), written into the SQL of the
 // migration drizzle-kit writes again once the table files are corrected. A value is written here
@@ -17,9 +18,7 @@ export type Fix =
 export class FixRefused extends Error {}
 
 /** What drizzle-kit puts between two statements, and drizzle splits on. */
-const BREAKPOINT = "--> statement-breakpoint";
 
-const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 const text = (value: string) => {
   if (value.includes("\0")) throw new FixRefused("A value cannot hold a NUL character");
   return `'${value.replaceAll("'", "''")}'`;
@@ -101,7 +100,6 @@ export function literal(type: string, value: string, choices?: string[]): string
 
 const NAME = String.raw`"((?:[^"]|"")+)"`;
 const TABLE = String.raw`(?:"(?:[^"]|"")+"\.)?${NAME}`;
-const unquote = (name: string) => name.replaceAll('""', '"');
 
 /** The table and the column of the statement `pattern` matches, which holds them as 1 and 2. */
 const aimsAt = (pattern: RegExp, statement: string, table: string, column: string) => {
