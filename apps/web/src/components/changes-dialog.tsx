@@ -156,6 +156,7 @@ export function ChangesDialog({
   giveUpNew,
   languageServer,
   typeStatus,
+  onRetryTypeChecks,
   moduleDue = false,
 }: {
   project: Project;
@@ -178,6 +179,8 @@ export function ChangesDialog({
    * row would assure a clean commit before TypeScript has looked.
    */
   typeStatus?: LanguageServerStatus | undefined;
+  /** Connects the language server again; `true` for the install that failed. */
+  onRetryTypeChecks?: (again: boolean) => void;
   /**
    * An install is still due for what TypeScript reads (H1): « Cannot find module » for a package is
    * then no error of the code, and is neither counted nor said to fail the checks.
@@ -784,7 +787,12 @@ export function ChangesDialog({
             </p>
           </div>
         )}
-        <CommitChecksPanel checks={checks} total={checked.length} onOpenFile={onOpenFile} />
+        <CommitChecksPanel
+          checks={checks}
+          total={checked.length}
+          onOpenFile={onOpenFile}
+          onRetry={onRetryTypeChecks}
+        />
         <StrandedRuns
           project={project}
           branch={branch}

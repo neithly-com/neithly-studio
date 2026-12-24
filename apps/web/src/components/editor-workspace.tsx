@@ -72,6 +72,7 @@ import {
   LANGUAGE_IDS,
   useDraftsInServer,
   useLanguageServer,
+  useRetryTypeChecks,
   useReconnectWhenInstalled,
 } from "#src/components/use-language-server";
 import { WritersOnly } from "#src/components/writers-only";
@@ -313,6 +314,7 @@ export function EditorWorkspace({
     undefined,
     "lint",
   );
+  useRetryTypeChecks(languageServer, changes);
   useReconnectWhenInstalled(
     project.id,
     branch,
@@ -851,6 +853,7 @@ export function EditorWorkspace({
           }}
           languageServer={languageServer.client}
           typeStatus={languageServer.client ? languageServer.status : undefined}
+          onRetryTypeChecks={(again) => languageServer.reconnect(again)}
           moduleDue={moduleDue}
         />
       )}

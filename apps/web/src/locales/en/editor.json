@@ -582,6 +582,14 @@
     "noErrors_one": "No TypeScript error in the file of the commit, nor in the workflows, functions and tables around it.",
     "noErrors_other": "No TypeScript error in the {{count, number}} files of the commit, nor in the workflows, functions and tables around them.",
     "notChecked": "TypeScript could not check the files of the commit.",
+    "unchecked": {
+      "busy": "This project already has three TypeScript checks open, in editor tabs of yours or of other people. Close one, then retry.",
+      "notInstalled": "The packages of the branch are not installed, so TypeScript cannot check yet.",
+      "installFailed": "Installing the packages of the branch failed, so TypeScript cannot check. See the jobs of the branch.",
+      "unreachable": "The TypeScript server does not answer. Committing is still possible: the checks of the commit run anyway."
+    },
+    "retry": "Retry",
+    "retryInstall": "Retry the install",
     "secrets": {
       "title": "This commit may hold secrets",
       "kinds": {
