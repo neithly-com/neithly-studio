@@ -785,7 +785,7 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
   );
   define(
     "edit_route",
-    'Changes the routes of a controller, as the organigram of a route does in the console: add a route (`new-route`: one that does one thing to a table with `does` list|read|insert|update|delete, the five with `crud`, or an empty one), document it for Swagger (`document` a summary and a description, `document-input` a query or a path parameter, `document-response` a status), add a block to its method (`add-block` first or last: a `list`, `read`, `insert`, `update` or `delete` of a table, written as a developer would), or remove it. `table` is the name the code gives it (`ordersTable`). A simple route answers with its own code: use a workflow instead for several steps, a pause, a retry or the history of runs. All the changes or none. Example: {projectId, branch, path: "apps/api/src/orders/orders.controller.ts", changes: [{kind: "new-route", method: "GET", path: "orders", table: "ordersTable", does: "list", summary: "List the orders"}, {kind: "document-response", route: "GET /orders", status: 404, description: "No order"}]}.',
+    'Changes the routes of a controller, as the organigram of a route does in the console: add a route (`new-route`: one that does one thing to a table with `does` list|read|insert|update|delete, the five with `crud`, or an empty one), document it for Swagger (`document` a summary and a description, `document-input` a query or a path parameter, `document-response` a status), add a block to its method (`add-block` first or last: a `list`, `read`, `insert`, `update` or `delete` of a table, written as a developer would), or remove it. `table` is the name the code gives it (`ordersTable`). The method of a route that does one thing is derived from it (list and read GET, insert POST, update PATCH, delete DELETE: give the same), and `read`, `update` and `delete` add `/:id` to the path. A block can be added here but not changed: to change one, remove the route or write the file. A simple route answers with its own code: use a workflow instead for several steps, a pause, a retry or the history of runs. All the changes or none. Example: {projectId, branch, path: "apps/api/src/orders/orders.controller.ts", changes: [{kind: "new-route", method: "GET", path: "orders", table: "ordersTable", does: "list", summary: "List the orders"}, {kind: "document-response", route: "GET /orders", status: 404, description: "No order"}]}.',
     {
       projectId,
       branch,
@@ -854,8 +854,11 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
       path: string;
       changes: RouteChange[];
     }) => {
+      if (!path.endsWith(".controller.ts")) {
+        throw new ApiError(`${path} is not a controller file (*.controller.ts)`);
+      }
       const shown = await readShown(api, project, name, path);
-      if (!shown || !path.endsWith(".controller.ts")) {
+      if (!shown) {
         throw new ApiError(`${path} is not a controller file (*.controller.ts) the tool can read`);
       }
       let text = shown.text;

@@ -47,15 +47,13 @@ const tableOptions = (tables: readonly IndexedTable[]) =>
       label: table.label ?? table.name ?? exportOf(table),
     }));
 
-/** The module a controller imports a workflow from: its file, relative to the controller's. */
-function moduleOf(controller: string, workflow: string) {
-  const from = controller.split("/").slice(0, -1);
-  const to = workflow.replace(/\.ts$/, "").split("/");
-  while (from.length > 0 && to.length > 1 && from[0] === to[0]) {
-    from.shift();
-    to.shift();
-  }
-  return `${from.length === 0 ? "./" : "../".repeat(from.length)}${to.join("/")}`;
+/**
+ * The module a controller imports a workflow from: `#src/…` inside one application, as the
+ * generated projects write it; none from another application, which cannot import it.
+ */
+export function moduleOf(controller: string, workflow: string): string | undefined {
+  const own = /^apps\/([^/]+)\/src\/(.+)\.ts$/.exec(workflow);
+  return own && controller.startsWith(`apps/${own[1]}/src/`) ? `#src/${own[2]}` : undefined;
 }
 
 /** What chooses the table or the workflow of a block, and what that gives. */
@@ -143,7 +141,8 @@ function blockOf(
 ): RouteBlock | undefined {
   if (does === "launch") {
     const found = workflows.find((each) => each.declaredAs === workflow);
-    return found ? { does, workflow, from: moduleOf(controller, found.path) } : undefined;
+    const from = found && moduleOf(controller, found.path);
+    return from ? { does, workflow, from } : undefined;
   }
   return table === "" ? undefined : { does, table, ...(order === "" ? {} : { orderBy: order }) };
 }
@@ -304,7 +303,7 @@ export function RouteBlockMenu({
               <Target
                 does={current.does}
                 tables={tables}
-                workflows={workflows}
+                workflows={workflows.filter((each) => moduleOf(path, each.path) !== undefined)}
                 table={table}
                 onTable={setTable}
                 order={order}

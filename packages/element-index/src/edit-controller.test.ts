@@ -453,3 +453,67 @@ export class ClientsController {
     expect(set("read")).toContain("const [row] = await this.db.select().from(ordersTable)");
   });
 });
+
+describe("what a new route is asked", () => {
+  it("takes the access and the status of its answer", () => {
+    const written = made({
+      kind: "route-new",
+      method: "POST",
+      path: "orders",
+      table: "ordersTable",
+      does: "insert",
+      access: "public",
+      status: 200,
+    }) as string;
+    expect(written).toContain("@HttpCode(200)");
+    expect(written).not.toContain("@ForKey()");
+    expect(written).toContain(
+      'import { Body, Controller, Get, HttpCode, Post } from "@nestjs/common"',
+    );
+    const keyed = made({
+      kind: "route-new",
+      method: "GET",
+      path: "orders",
+      table: "ordersTable",
+      does: "list",
+      access: "key",
+    }) as string;
+    expect(keyed).toMatch(/@ForKey\(\)\n\s+@Get\("orders"\)/);
+  });
+
+  it("refuses a method the work does not answer to, a table with no work, a base under another name", () => {
+    expect(
+      made({
+        kind: "route-new",
+        method: "POST",
+        path: "orders",
+        table: "ordersTable",
+        does: "list",
+      }),
+    ).toHaveProperty("refused");
+    expect(
+      made({ kind: "route-new", method: "GET", path: "orders", table: "ordersTable" }),
+    ).toHaveProperty("refused");
+    const other = CONTROLLER.replace(
+      "export class ClientsController {",
+      "export class ClientsController {\n  constructor(private readonly database: Db) {}\n",
+    );
+    expect(
+      made(
+        { kind: "route-new", method: "GET", path: "orders", table: "ordersTable", does: "list" },
+        other,
+      ),
+    ).toHaveProperty("refused");
+  });
+
+  it("does not repeat :id of a path that has it", () => {
+    const written = made({
+      kind: "route-new",
+      method: "DELETE",
+      path: "orders/:id",
+      table: "ordersTable",
+      does: "delete",
+    }) as string;
+    expect(written).toContain('@Delete("orders/:id")');
+  });
+});

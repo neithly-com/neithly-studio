@@ -127,7 +127,7 @@ it("adds a block to a route from the menu of its « + », then takes it off", as
     .click();
   await pause(500);
   await page
-    .getByRole("button", { name: /^Ajouter un nœud/ })
+    .getByRole("button", { name: /^Ajouter un bloc/ })
     .first()
     .click();
   await expect.element(page.getByRole("combobox", { name: "Filtrer les blocs" })).toBeVisible();

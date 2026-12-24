@@ -69,6 +69,7 @@ import {
   saveDraft,
   useReadDraft,
   useReadRepositoryFile,
+  getReadApplicationDocumentationUrl,
 } from "#src/api/generated/api";
 import type { DraftsDraftsItem, Project } from "#src/api/generated/api.schemas";
 import { BinaryFile, DownloadFile } from "#src/components/binary-file";
@@ -546,6 +547,15 @@ export function FilePane({
       ),
     [index.data],
   );
+  // The Swagger page of the application of this controller, as Dev serves it.
+  const swaggerUrl = useMemo(() => {
+    const slug = /^apps\/([^/]+)\//.exec(path)?.[1];
+    const application = project.applications.find((each) => each.slug === slug);
+    const dev = project.environments.find((environment) => environment.slug === "dev");
+    return application && dev
+      ? getReadApplicationDocumentationUrl(project.id, dev.id, application.id)
+      : undefined;
+  }, [path, project]);
   const flowView =
     flows.length > 0 && (view === "organigram" || view === "pile") ? view : undefined;
   const eventView = usePreference((preferences) => preferences.eventView);
@@ -2263,6 +2273,7 @@ export function FilePane({
               tables={allTables}
               {...(readOnly === undefined && !mergeLocked ? { onEdit: visual.edit } : {})}
               {...(onNewWorkflow && { onNewWorkflow })}
+              swaggerUrl={swaggerUrl}
               onShowCode={showCode}
               onOpen={(other) => onOpen?.(other)}
             />

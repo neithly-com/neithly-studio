@@ -163,6 +163,7 @@ export function readRouteFlows(
       trigger: { type: "http", method: route.method, path: route.route },
       outline: outlineOf(member, source, classInfoOf(body, source, imports), imports, true),
       ...(doc ? { doc } : {}),
+      access: route.access,
     };
   });
 }

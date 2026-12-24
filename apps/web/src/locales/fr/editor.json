@@ -998,7 +998,8 @@
       "removeResponse": "Retirer la réponse {{status}}",
       "newStatus": "Statut de la nouvelle réponse",
       "newResponse": "Ajouter une réponse",
-      "addResponse": "Ajouter la réponse"
+      "addResponse": "Ajouter la réponse",
+      "openSwagger": "Ouvrir Swagger"
     },
     "new": {
       "open": "Nouvelle route…",
@@ -1022,6 +1023,18 @@
         "delete": "Supprimer",
         "crud": "Les cinq routes",
         "empty": "Vide"
+      },
+      "answer": "Réponse",
+      "access": "Accès",
+      "status": {
+        "200": "200 OK",
+        "201": "201 Créé",
+        "202": "202 Accepté",
+        "204": "204 Sans contenu"
+      },
+      "accesses": {
+        "public": "Publique",
+        "key": "Clé de l'API"
       }
     },
     "read": {
@@ -1088,6 +1101,12 @@
       "remove": "Supprimer le bloc",
       "start": "au début de la route",
       "end": "à la fin de la route"
+    },
+    "badge": {
+      "noWorkflow": "Sans workflow",
+      "public": "Publique",
+      "key": "Clé de l'API",
+      "user": "Utilisateur connecté"
     }
   },
   "problems": {

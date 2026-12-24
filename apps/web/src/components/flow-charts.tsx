@@ -7,7 +7,17 @@ import type {
   OutlineNode,
 } from "@repo/element-index";
 import { walkOutline } from "@repo/element-index";
-import { ArrowUpRight, Database, Footprints, Globe, Play, Plus, Trash2, Zap } from "lucide-react";
+import {
+  ArrowUpRight,
+  Database,
+  Footprints,
+  Globe,
+  Lock,
+  Play,
+  Plus,
+  Trash2,
+  Zap,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -87,6 +97,7 @@ export function FlowCharts({
   tables,
   onEdit,
   onNewWorkflow,
+  swaggerUrl,
   onShowCode,
   onOpen,
 }: {
@@ -102,6 +113,8 @@ export function FlowCharts({
   onEdit?: RouteEdit;
   /** Opens the creation of a workflow: the route that needs one is made there. */
   onNewWorkflow?: () => void;
+  /** The Swagger page of the application on Dev, when there is one to open. */
+  swaggerUrl?: string | undefined;
   onShowCode: (line: number, character?: number) => void;
   /** Opens the file of a workflow. */
   onOpen?: (path: string) => void;
@@ -204,13 +217,32 @@ export function FlowCharts({
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {flow.trigger.type === "http" && (
           <header className="flex shrink-0 flex-col gap-1.5 border-b px-4 py-3">
-            <h2 className="flex min-w-0 items-center gap-2">
-              {flow.trigger.method && <MethodPill method={flow.trigger.method} />}
-              <span className="min-w-0 truncate font-mono text-sm font-semibold">
-                {flow.trigger.path}
+            <div className="flex items-center gap-2">
+              <h2 className="flex min-w-0 items-center gap-2">
+                {flow.trigger.method && <MethodPill method={flow.trigger.method} />}
+                <span className="min-w-0 truncate font-mono text-sm font-semibold">
+                  {flow.trigger.path}
+                </span>
+              </h2>
+              <span className="ml-auto flex shrink-0 items-center gap-1.5">
+                {runName === undefined && (
+                  <span className="inline-flex h-6 items-center rounded-md border px-2 text-[11px] text-muted-foreground">
+                    {t("flows.badge.noWorkflow")}
+                  </span>
+                )}
+                {flow.access !== undefined && (
+                  <span className="inline-flex h-6 items-center gap-1 rounded-md border px-2 text-[11px] text-muted-foreground">
+                    {flow.access === "public" ? (
+                      <Globe aria-hidden className="size-3" />
+                    ) : (
+                      <Lock aria-hidden className="size-3" />
+                    )}
+                    {t(`flows.badge.${flow.access}`)}
+                  </span>
+                )}
               </span>
               {onEdit && (
-                <span className="ml-auto flex shrink-0 items-center gap-1">
+                <span className="flex shrink-0 items-center gap-1">
                   {flow.outline.every((node) => node.kind === "return") && (
                     <Button variant="outline" size="sm" onClick={() => setDialog("read")}>
                       <Database aria-hidden className="size-3.5" />
@@ -222,7 +254,7 @@ export function FlowCharts({
                   </IconButton>
                 </span>
               )}
-            </h2>
+            </div>
             {documented ? (
               <>
                 <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -278,6 +310,7 @@ export function FlowCharts({
               route={flow.name}
               method={flow.trigger.method}
               path={flow.trigger.path}
+              swaggerUrl={swaggerUrl}
               onEdit={onEdit}
             />
           ) : view === "organigram" ? (

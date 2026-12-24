@@ -75,12 +75,22 @@ export function NewRouteDialog({
   onNewWorkflow?: (() => void) | undefined;
 }) {
   const { t } = useTranslation("editor");
-  const ids = { method: useId(), path: useId(), table: useId(), summary: useId() };
+  const ids = {
+    method: useId(),
+    path: useId(),
+    table: useId(),
+    summary: useId(),
+    status: useId(),
+    access: useId(),
+  };
   const [does, setDoes] = useState<Does>("list");
   const [method, setMethod] = useState<(typeof METHODS)[number]>("GET");
   const [path, setPath] = useState("");
   const [table, setTable] = useState("");
   const [summary, setSummary] = useState("");
+  // What the answer says, and who may call: what the kind of route does by itself until changed.
+  const [status, setStatus] = useState<number>();
+  const [access, setAccess] = useState<"public" | "key">();
   const { refused, sending, send, reset } = useSend(onEdit, () => onOpenChange(false));
   const named = tables.find((each) => exportOf(each) === table);
   const base = path !== "" ? path : (named?.name ?? "");
@@ -148,6 +158,8 @@ export function NewRouteDialog({
             ...(does === "crud" ? { crud: true } : {}),
             ...(does !== "crud" && does !== "empty" ? { does } : {}),
             ...(summary.trim() === "" ? {} : { summary }),
+            ...(does !== "crud" && status !== undefined ? { status } : {}),
+            ...(does !== "crud" && access !== undefined ? { access } : {}),
           })
         }
       >
@@ -217,6 +229,37 @@ export function NewRouteDialog({
             />
           </Field>
         </div>
+        {does !== "crud" && (
+          <div className="grid grid-cols-[8rem_1fr] gap-4">
+            <Field>
+              <FieldLabel htmlFor={ids.status}>{t("flows.new.answer")}</FieldLabel>
+              <Select
+                id={ids.status}
+                value={status ?? (does === "insert" ? 201 : 200)}
+                onChange={(event) => setStatus(Number(event.target.value))}
+              >
+                <option value={200}>{t("flows.new.status.200")}</option>
+                <option value={201}>{t("flows.new.status.201")}</option>
+                <option value={202}>{t("flows.new.status.202")}</option>
+                <option value={204}>{t("flows.new.status.204")}</option>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={ids.access}>{t("flows.new.access")}</FieldLabel>
+              <Select
+                id={ids.access}
+                value={
+                  access ??
+                  (does === "list" || does === "read" || does === "empty" ? "public" : "key")
+                }
+                onChange={(event) => setAccess(event.target.value as "public" | "key")}
+              >
+                <option value="public">{t("flows.new.accesses.public")}</option>
+                <option value="key">{t("flows.new.accesses.key")}</option>
+              </Select>
+            </Field>
+          </div>
+        )}
         {refused !== undefined && <FieldError>{refused}</FieldError>}
         <DialogActions className="mt-2">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

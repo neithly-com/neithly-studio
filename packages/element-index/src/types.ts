@@ -895,6 +895,8 @@ export interface CodeFlow {
   outline: OutlineNode[];
   /** What a route says of itself for its OpenAPI document; none when it says nothing. */
   doc?: RouteDoc;
+  /** Who may call it, as its method or its controller guards it. */
+  access?: RouteAccess;
 }
 
 /** The documentation of a route, read from its `@nestjs/swagger` decorators (literals only). */

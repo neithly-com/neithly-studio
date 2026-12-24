@@ -1,5 +1,5 @@
 import type { CodeFlow } from "@repo/element-index";
-import { Plus, Trash2 } from "lucide-react";
+import { ExternalLink, Plus, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -46,6 +46,7 @@ export function RouteDocumentation({
   route,
   method,
   path,
+  swaggerUrl,
   onEdit,
 }: {
   doc: CodeFlow["doc"];
@@ -53,6 +54,8 @@ export function RouteDocumentation({
   route: string;
   method?: string | undefined;
   path?: string | undefined;
+  /** The Swagger page of the application, when there is one to open. */
+  swaggerUrl?: string | undefined;
   /** Writes in the controller; none where the file cannot be written. */
   onEdit?: RouteEdit | undefined;
 }) {
@@ -372,6 +375,16 @@ export function RouteDocumentation({
             )}
           </div>
         </div>
+        {swaggerUrl !== undefined && (
+          <a
+            href={swaggerUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            {t("flows.doc.openSwagger")} <ExternalLink aria-hidden className="size-3.5" />
+          </a>
+        )}
       </aside>
     </div>
   );

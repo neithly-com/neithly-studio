@@ -929,7 +929,8 @@
       "removeResponse": "Remove the {{status}} response",
       "newStatus": "Status of the new response",
       "newResponse": "Add a response",
-      "addResponse": "Add the response"
+      "addResponse": "Add the response",
+      "openSwagger": "Open Swagger"
     },
     "new": {
       "open": "New route…",
@@ -953,6 +954,18 @@
         "delete": "Delete",
         "crud": "The five routes",
         "empty": "Empty"
+      },
+      "answer": "Answer",
+      "access": "Access",
+      "status": {
+        "200": "200 OK",
+        "201": "201 Created",
+        "202": "202 Accepted",
+        "204": "204 No content"
+      },
+      "accesses": {
+        "public": "Public",
+        "key": "API key"
       }
     },
     "read": {
@@ -1019,6 +1032,12 @@
       "remove": "Delete the block",
       "start": "at the start of the route",
       "end": "at the end of the route"
+    },
+    "badge": {
+      "noWorkflow": "No workflow",
+      "public": "Public",
+      "key": "API key",
+      "user": "Signed-in user"
     }
   },
   "problems": {

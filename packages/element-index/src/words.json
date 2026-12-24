@@ -668,6 +668,9 @@
     "noWorkflows": "This controller does not hold the workflows: add them in the Code view.",
     "needs": "This route needs {{what}} for that block: add it in the Code view.",
     "blockGone": "This block is no longer in the route, or it is inside another one: change it in the Code view.",
-    "blockKept": "The rest of the route reads {{name}}: change this block in the Code view."
+    "blockKept": "The rest of the route reads {{name}}: change this block in the Code view.",
+    "badStatus": "The status of an answer is a number from 200 to 299.",
+    "methodIs": "A route that does “{{does}}” answers to {{method}}.",
+    "tableNeedsDoes": "Give a table only with what the route does with it, or with all five routes."
   }
 }

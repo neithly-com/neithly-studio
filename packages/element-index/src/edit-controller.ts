@@ -49,6 +49,10 @@ export type ControllerEdit =
       /** One route that does that to `table`, as the five routes of `crud` write it. */
       does?: "list" | "read" | "insert" | "update" | "delete" | undefined;
       summary?: string | undefined;
+      /** Who may call it: the key of the API guards it, or nobody does. Writes are keyed by default. */
+      access?: "public" | "key" | undefined;
+      /** The status of its answer, when it is not the one Nest gives (`@HttpCode`). */
+      status?: number | undefined;
     };
 
 export const isControllerEdit = (edit: { kind: string }): edit is ControllerEdit =>
@@ -153,7 +157,10 @@ function ensureDb(writer: Writer, body: SyntaxNode) {
   }
   const list = constructor.getChild("ParamList");
   if (!list) return refuse(say("controller.noDb"));
-  if (/\bdb\s*:\s*Db\b/.test(writer.source.of(list))) return;
+  const params = writer.source.of(list);
+  if (/\bdb\s*:\s*Db\b/.test(params)) return;
+  // The database is held under another name: a second one would be written beside it.
+  if (/:\s*Db\b/.test(params)) return refuse(say("controller.noDb"));
   const close = list.lastChild as SyntaxNode;
   const empty = children(list).length === 0;
   writer.change(close.from, close.from, `${empty ? "" : ", "}private readonly db: Db`);
@@ -243,9 +250,18 @@ function newRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-n
       .getChildren("MethodDeclaration")
       .map((method) => writer.source.of(method.getChild("PropertyDefinition") ?? method)),
   );
+  const wanted = { list: "GET", read: "GET", insert: "POST", update: "PATCH", delete: "DELETE" };
+  if (edit.does !== undefined && wanted[edit.does] !== edit.method) {
+    refuse(say("controller.methodIs", { does: edit.does, method: wanted[edit.does] }));
+  }
+  if (edit.table !== undefined && edit.does === undefined && edit.crud !== true) {
+    refuse(say("controller.tableNeedsDoes"));
+  }
+  // The routes of a row add `/:id` themselves.
+  const route = { ...edit, path: edit.path.replace(/\/:id\/?$/, "") };
   const verb = edit.method[0] + edit.method.slice(1).toLowerCase();
   const methods: string[] = [];
-  const whole = edit.table !== undefined ? crudOf(edit.table, edit.path, names) : undefined;
+  const whole = edit.table !== undefined ? crudOf(edit.table, route.path, names) : undefined;
   if (whole && edit.crud === true) {
     methods.push(...whole);
   } else if (whole && edit.does !== undefined) {
@@ -253,22 +269,43 @@ function newRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-n
     methods.push(whole[place] as string);
   } else {
     const name = (() => {
-      let candidate = camel(`${edit.method} ${edit.path}`) || edit.method.toLowerCase();
+      let candidate = camel(`${edit.method} ${route.path}`) || edit.method.toLowerCase();
       for (let count = 2; names.has(candidate); count += 1) candidate = `${candidate}${count}`;
       return candidate;
     })();
     methods.push(
-      `@${verb}(${quoted(edit.path.replace(/^\//, ""))})\nasync ${name}() {\nreturn null;\n}`,
+      `@${verb}(${quoted(route.path.replace(/^\//, ""))})\nasync ${name}() {\nreturn null;\n}`,
     );
   }
   if (edit.summary !== undefined && edit.summary.trim() !== "" && methods.length === 1) {
     methods[0] = `@ApiOperation({ summary: ${quoted(edit.summary.trim())} })\n${methods[0]}`;
   }
+  if (methods.length === 1) {
+    let method = methods[0] as string;
+    if (edit.access !== undefined) {
+      method = method.replace("@ForKey()\n", "");
+      if (edit.access === "key") {
+        method = /^@ApiOperation\(.*\)\n/.test(method)
+          ? method.replace(/^(@ApiOperation\(.*\)\n)/, "$1@ForKey()\n")
+          : `@ForKey()\n${method}`;
+      }
+    }
+    const verbOf = /(?:^|\n)@(Get|Post|Put|Patch|Delete)\(/.exec(method)?.[1];
+    const natural = verbOf === "Post" ? 201 : 200;
+    if (edit.status !== undefined && edit.status !== natural) {
+      if (!Number.isInteger(edit.status) || edit.status < 200 || edit.status > 299) {
+        refuse(say("controller.badStatus"));
+      }
+      method = `@HttpCode(${edit.status})\n${method}`;
+    }
+    methods[0] = method;
+  }
   // A route the controller already has would never answer: Express takes the first.
   for (const method of methods) {
-    const decorator = /^(?:@ApiOperation\(.*\)\n)?(?:@ForKey\(\)\n)?@(\w+)\("([^"]*)"\)/.exec(
-      method,
-    );
+    const decorator =
+      /^(?:@HttpCode\(\d+\)\n)?(?:@ApiOperation\(.*\)\n)?(?:@ForKey\(\)\n)?@(\w+)\("([^"]*)"\)/.exec(
+        method,
+      );
     if (!decorator) continue;
     const route = `${decorator[1]?.toUpperCase()} ${normalRoute(prefix, decorator[2] ?? "")}`;
     if (taken.has(route)) refuse(say("controller.taken", { route }));
