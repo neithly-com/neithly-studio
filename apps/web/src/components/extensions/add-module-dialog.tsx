@@ -209,6 +209,13 @@ function AddForm(props: FormProps) {
   const id = useId();
   const read = useApplicationsRead(props.project.id);
   const repository = useGetRepository(props.project.id);
+  // Said not maintained: the notice comes first, above the branch (the way to its replacement is by the buttons).
+  const marketplace = useListMarketplace({ query: { retry: false } });
+  const said = listingOf(props.extension, marketplace.data)?.item;
+  const notice =
+    said !== undefined && isUnmaintained(said) ? (
+      <MaintenanceNotice item={said} project={props.project.slug} action={false} />
+    ) : null;
   const workspace = repository.data?.workspace ?? null;
   const [chosen, setChosen] = useState<string>();
   const names = workspace?.branches.map((known) => known.name) ?? [];
@@ -252,6 +259,7 @@ function AddForm(props: FormProps) {
   if (there.data === undefined && !there.isError) {
     return (
       <>
+        {notice}
         {field}
         <p className="text-sm text-muted-foreground">{t("add.reading")}</p>
       </>
@@ -261,6 +269,7 @@ function AddForm(props: FormProps) {
   const installed = there.data?.extensions.find((each) => each.slug === props.extension.id);
   return (
     <>
+      {notice}
       {field}
       <Choices
         // What is installed, and so the starting choices, are those of the branch.
@@ -356,9 +365,6 @@ function Choices({
       }}
     >
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto" data-scroll="">
-        {said !== undefined && unmaintained && (
-          <MaintenanceNotice item={said} project={project.slug} action={false} />
-        )}
         <Group title={t("add.apps", { targets: extension.targets.join(", ") })}>
           {read.applications.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("add.noApps")}</p>

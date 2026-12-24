@@ -61,6 +61,18 @@ export function MaintenanceChips({ item }: { item: MarketplaceItem | undefined }
   return null;
 }
 
+/** The small amber mark beside the name and version in the header of its page. */
+export function MaintenanceTag({ item }: { item: MarketplaceItem | undefined }) {
+  const { t } = useTranslation("extensions");
+  if (item === undefined || item.maintenance === null) return null;
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md bg-status-waiting/10 px-1.5 text-xs leading-5 font-medium text-status-waiting">
+      <TriangleAlert aria-hidden className="size-3" />
+      {t("maintenance.chip")}
+    </span>
+  );
+}
+
 /**
  * The notice of an extension its author or the registry says is not maintained: who said it and
  * when, what they wrote, the one to use instead, and how many applications of the project use it.

@@ -323,6 +323,8 @@ describe("the extensions page", () => {
       const screen = await renderApp("/extensions");
       await expect.element(screen.getByText("Non maintenue", { exact: true })).toBeVisible();
       await screen.getByRole("link", { name: "FastAPI" }).click();
+      // The mark is beside its name and version too, not only in the notice.
+      await expect.element(screen.getByText("Non maintenue", { exact: true })).toBeVisible();
       const notice = screen.getByRole("alert").filter({ hasText: "n'est plus maintenue" });
       await expect.element(notice).toBeVisible();
       await expect
@@ -767,6 +769,10 @@ describe("adding a module to a project", () => {
       name: "Ajouter Basic Auth à Boutique",
     });
     await expect.element(dialog.getByText("Cette extension n'est plus maintenue")).toBeVisible();
+    // Above the branch, as the mockup has it.
+    const notice = dialog.getByText("Cette extension n'est plus maintenue").element();
+    const branch = dialog.getByText("Branche", { exact: true }).element();
+    expect(notice.compareDocumentPosition(branch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect.element(dialog.getByRole("link", { name: "Voir FastAPI" })).toBeVisible();
     await expect.element(dialog.getByRole("button", { name: "Ajouter quand même" })).toBeVisible();
   });
