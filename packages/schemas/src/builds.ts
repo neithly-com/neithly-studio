@@ -1,4 +1,4 @@
-import { parse } from "yaml";
+import { isMap, isPair, isScalar, isSeq, parse, parseDocument, visit } from "yaml";
 
 // Its own entry point (`@repo/schemas/builds`): the console does not load a YAML reader.
 // What `pnpm-workspace.yaml` decides on the install scripts (ADR 0089), read as YAML: pnpm writes
@@ -44,12 +44,104 @@ export function buildDecisions(workspace: string): Map<string, boolean> | undefi
   return decisions;
 }
 
-/** The packages a text allows that the text before it did not: what only an admin may decide. */
-export function newlyAllowed(before: string | undefined, after: string) {
-  const was = before === undefined ? new Map<string, boolean>() : buildDecisions(before);
-  const now = buildDecisions(after);
-  if (now === undefined) return [];
-  return [...now]
-    .filter(([name, allowed]) => allowed && was?.get(name) !== true)
-    .map(([name]) => name);
+/** The keys of `pnpm-workspace.yaml` that decide on install scripts, in any case or spelling. */
+const GUARDED = new Set([
+  "allowbuilds",
+  "permissions",
+  "dangerouslyallowallbuilds",
+  "onlybuiltdependencies",
+  "neverbuiltdependencies",
+  "ignoredbuiltdependencies",
+]);
+const normal = (key: string) => key.toLowerCase().replace(/[-_]/g, "");
+
+/**
+ * Why a commit of `pnpm-workspace.yaml` by someone who is not an admin must be refused, or
+ * undefined when it cannot allow an install script (ADR 0089). It does not look for what is new:
+ * pnpm reads YAML as 1.1 (`yes`, merge keys) where `yaml` reads 1.2, so a form one reader sees as
+ * a blocked package the other runs. The rule is the strict one: the blocks that decide on scripts
+ * may change only toward blocking, and only in forms both readers read the same, which are plain
+ * `true` and `false`, names and maps. An anchor, an alias, a merge key, a value that is not a
+ * boolean, a shape not known, a file that is not YAML: refused. A removal of an allowance, and
+ * the entries of a package blocked, pass.
+ */
+export function scriptRuleRefusal(before: string | undefined, after: string): string | undefined {
+  if (before === after) return undefined;
+  const now = guarded(after);
+  if (typeof now === "string") return now;
+  const was = before === undefined ? { allowed: new Set<string>(), text: "" } : guarded(before);
+  // A file that was not readable before allowed nothing that can be told: all of it is new.
+  const known = typeof was === "string" ? { allowed: new Set<string>(), text: "" } : was;
+  if (now.text === known.text) return undefined;
+  const added = [...now.allowed].filter((name) => !known.allowed.has(name));
+  return added.length > 0 ? `it allows the install script of ${added.join(", ")}` : undefined;
+}
+
+/** The allowed names the blocks of a text hold, and the text of those blocks; or why it is refused. */
+function guarded(text: string): { allowed: Set<string>; text: string } | string {
+  const document = parseDocument(text, { merge: false, uniqueKeys: false });
+  if (document.errors.length > 0) return "pnpm-workspace.yaml is not YAML that can be read";
+  const root = document.contents;
+  if (root === null) return { allowed: new Set(), text: "" };
+  if (!isMap(root)) return "pnpm-workspace.yaml is not a map of settings";
+  const allowed = new Set<string>();
+  const kept: unknown[] = [];
+  for (const pair of root.items) {
+    const key = isScalar(pair.key) ? String(pair.key.value) : undefined;
+    if (key === "<<" || key === undefined)
+      return "pnpm-workspace.yaml has a merge key or a key that is not text";
+    if (!GUARDED.has(normal(key))) continue;
+    let odd: string | undefined;
+    visit(pair.value, {
+      Alias() {
+        odd = "an alias";
+      },
+      Node(_key, node) {
+        if ("anchor" in node && node.anchor) odd = "an anchor";
+        if (isPair(node) && isScalar(node.key) && node.key.value === "<<") odd = "a merge key";
+      },
+    });
+    if (odd !== undefined) return `${key} uses ${odd}`;
+    const value = pair.value;
+    const kind = normal(key);
+    const bad = () => `${key} has a form that cannot be checked`;
+    if (kind === "dangerouslyallowallbuilds") {
+      if (!isScalar(value) || typeof value.value !== "boolean") return bad();
+      if (value.value) allowed.add("*");
+    } else if (kind === "allowbuilds") {
+      if (!isMap(value)) return bad();
+      for (const entry of value.items) {
+        if (
+          !isScalar(entry.key) ||
+          !isScalar(entry.value) ||
+          typeof entry.value.value !== "boolean"
+        ) {
+          return bad();
+        }
+        if (entry.value.value) allowed.add(String(entry.key.value));
+      }
+    } else if (kind === "permissions") {
+      if (!isMap(value)) return bad();
+      for (const entry of value.items) {
+        if (!isScalar(entry.key) || !isMap(entry.value)) return bad();
+        for (const field of entry.value.items) {
+          if (!isScalar(field.key) || !isScalar(field.value)) return bad();
+          if (field.key.value === "build") {
+            if (typeof field.value.value !== "boolean") return bad();
+            if (field.value.value) allowed.add(String(entry.key.value));
+          }
+        }
+      }
+    } else if (kind === "onlybuiltdependencies") {
+      if (!isSeq(value)) return bad();
+      for (const item of value.items) {
+        if (!isScalar(item) || typeof item.value !== "string") return bad();
+        allowed.add(item.value);
+      }
+    } else if (kind === "neverbuiltdependencies" || kind === "ignoredbuiltdependencies") {
+      if (!isSeq(value)) return bad();
+    }
+    kept.push([key, pair.value?.toJSON?.() ?? null]);
+  }
+  return { allowed, text: JSON.stringify(kept) };
 }

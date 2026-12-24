@@ -7633,6 +7633,38 @@ describe("the drafts of a project", () => {
       await send().expect(201);
     });
 
+    it.each([
+      ["a boolean of YAML 1.1", "allowBuilds:\n  evil: yes\n"],
+      ["a merge key", "allowBuilds:\n  base: &b { evil: true }\n  <<: *b\n"],
+      ["a file that is not YAML", "allowBuilds:\n\tevil: true\n"],
+    ])(
+      "refuses a developer's commit of pnpm-workspace.yaml in a form a reader may not see: %s",
+      async (_name, extra) => {
+        const { id, head } = await started();
+        const workspace = await read(id, "pnpm-workspace.yaml").catch(() => undefined);
+        await save(id, {
+          path: "pnpm-workspace.yaml",
+          content: `${workspace?.content ?? "packages:\n  - apps/*\n"}\n${extra}`,
+          base: head,
+          baseSha: workspace?.sha ?? null,
+        }).expect(200);
+        const asDeveloper = vi
+          .spyOn(app.get(SessionReader), "read")
+          .mockResolvedValue({ ...TEST_ACCOUNT, role: "developer" });
+        const reaches = vi.spyOn(app.get(ProjectAccess), "reaches").mockResolvedValue(true);
+        try {
+          const refused = await api()
+            .post(`/projects/${id}/repository/commits`)
+            .send({ branch: "main", message: "chore: settings", paths: ["pnpm-workspace.yaml"] })
+            .expect(403);
+          expect(refused.body.problem).toBe("admin_only");
+        } finally {
+          asDeveloper.mockRestore();
+          reaches.mockRestore();
+        }
+      },
+    );
+
     it("refuses a commit that takes the manifest without its lockfile", async () => {
       const { id } = await started();
       await change(id).expect(200);
