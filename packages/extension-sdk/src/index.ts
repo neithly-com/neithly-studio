@@ -328,7 +328,7 @@ export type HookDefinition = {
        * (numbers and the words of the list), and `input.signal` stops it after 8 s.
        */
       at: "api.simulation@1";
-      run: (input: SimulationRequest, context: ExtensionContext) => Promise<unknown> | unknown;
+      run: (input: SimulationRequest, context: ExtensionContext) => unknown;
     }
 );
 
