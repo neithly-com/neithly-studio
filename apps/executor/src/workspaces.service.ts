@@ -419,8 +419,11 @@ function failureOutput(error: unknown) {
     const separator = written === "" || written.endsWith("\n") ? "" : "\n";
     return `${written}${separator}Stopped: ${error.message}`;
   }
-  return error instanceof Error ? error.message : String(error);
+  return messageOf(error);
 }
+
+/** What an error says, for a log or an answer. */
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
  * The workspaces of the projects: a folder each, with a bare git repository. What moves the
@@ -688,9 +691,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       ]);
       if (exitCode !== 0) this.logger.warn(`The store of ${projectId} was not pruned: ${output}`);
     } catch (error) {
-      this.logger.warn(
-        `The store of ${projectId} was not pruned: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.logger.warn(`The store of ${projectId} was not pruned: ${messageOf(error)}`);
     }
   }
 
@@ -1239,9 +1240,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         return linked;
       });
     } catch (error) {
-      this.logger.warn(
-        `The shared packages were not used for ${projectId}: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.logger.warn(`The shared packages were not used for ${projectId}: ${messageOf(error)}`);
       return undefined;
     }
   }
@@ -2292,7 +2291,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       if (error instanceof LanguageServerRefusal) throw error;
       // The console only gets « failed »: the cause is said here, or nobody can find it.
       this.logger.error(
-        `The language server of ${id} (${name}) did not start: ${error instanceof Error ? error.message : String(error)}`,
+        `The language server of ${id} (${name}) did not start: ${messageOf(error)}`,
       );
       throw new LanguageServerRefusal(CLOSE.failed, "failed");
     }
@@ -3286,7 +3285,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       })
       .catch((error: unknown) =>
         this.logger.warn(
-          `The folders of ${branch} of ${projectId} were not removed: ${error instanceof Error ? error.message : String(error)}`,
+          `The folders of ${branch} of ${projectId} were not removed: ${messageOf(error)}`,
         ),
       );
   }

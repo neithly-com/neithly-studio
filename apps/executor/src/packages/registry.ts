@@ -63,20 +63,36 @@ export type PackageManifest = {
   versions: { version: string; publishedAt: string | null }[];
 };
 
+/** A package as the search of the registry says it: none without a name and a version. */
+function hitOf(found: Record<string, unknown> | undefined) {
+  if (!found || typeof found.name !== "string" || typeof found.version !== "string") return;
+  return {
+    name: found.name,
+    version: found.version,
+    description: typeof found.description === "string" ? found.description : null,
+    publishedAt: typeof found.date === "string" ? found.date : null,
+  };
+}
+
 /** A registry that answered something else than the document: not reachable, or refused. */
 export class RegistryUnavailable extends Error {}
 
 const INSTALL_SCRIPTS = ["preinstall", "install", "postinstall"] as const;
 
 export class Registry {
+  /** The address of the registry, with no slash at its end. */
+  private readonly base: string;
+
   constructor(
-    private readonly base: string,
+    base: string,
     private readonly fetchImpl: Fetch = (url, init) => fetch(url, init),
-  ) {}
+  ) {
+    this.base = base.replace(/\/+$/, "");
+  }
 
   /** A registry address with its path separators: `@scope/name` is `@scope%2Fname`. */
   private documentUrl(name: string) {
-    return `${this.base.replace(/\/+$/, "")}/${name.replace("/", "%2F")}`;
+    return `${this.base}/${name.replace("/", "%2F")}`;
   }
 
   /**
@@ -182,14 +198,11 @@ export class Registry {
    */
   async advisories(name: string, version: string): Promise<Advisory[] | null> {
     try {
-      const response = await this.fetched(
-        `${this.base.replace(/\/+$/, "")}/-/npm/v1/security/advisories/bulk`,
-        {
-          method: "POST",
-          headers: { accept: "application/json", "content-type": "application/json" },
-          body: JSON.stringify({ [packageName(name)]: [version] }),
-        },
-      );
+      const response = await this.fetched(`${this.base}/-/npm/v1/security/advisories/bulk`, {
+        method: "POST",
+        headers: { accept: "application/json", "content-type": "application/json" },
+        body: JSON.stringify({ [packageName(name)]: [version] }),
+      });
       if (!response.ok) return null;
       const text = await this.bounded(response);
       const body = JSON.parse(text) as Record<string, unknown>;
@@ -223,18 +236,11 @@ export class Registry {
       throw new InvalidRequest("The search must be 1 to 100 characters");
     }
     const body = (await this.json(
-      `${this.base.replace(/\/+$/, "")}/-/v1/search?text=${encodeURIComponent(query)}&size=20`,
+      `${this.base}/-/v1/search?text=${encodeURIComponent(query)}&size=20`,
     )) as { objects?: { package?: Record<string, unknown> }[] };
     return (body.objects ?? []).flatMap(({ package: found }) => {
-      if (!found || typeof found.name !== "string" || typeof found.version !== "string") return [];
-      return [
-        {
-          name: found.name,
-          version: found.version,
-          description: typeof found.description === "string" ? found.description : null,
-          publishedAt: typeof found.date === "string" ? found.date : null,
-        },
-      ];
+      const hit = hitOf(found);
+      return hit ? [hit] : [];
     });
   }
 
@@ -246,19 +252,13 @@ export class Registry {
    */
   async popular(framework: string): Promise<PopularHit[]> {
     const body = (await this.json(
-      `${this.base.replace(/\/+$/, "")}/-/v1/search?text=${encodeURIComponent(`keywords:${framework}`)}&popularity=1.0&quality=0&maintenance=0&size=20`,
+      `${this.base}/-/v1/search?text=${encodeURIComponent(`keywords:${framework}`)}&popularity=1.0&quality=0&maintenance=0&size=20`,
     )) as { objects?: { package?: Record<string, unknown>; downloads?: { weekly?: unknown } }[] };
     return (body.objects ?? []).flatMap(({ package: found, downloads }) => {
-      if (!found || typeof found.name !== "string" || typeof found.version !== "string") return [];
-      return [
-        {
-          name: found.name,
-          version: found.version,
-          description: typeof found.description === "string" ? found.description : null,
-          publishedAt: typeof found.date === "string" ? found.date : null,
-          weeklyDownloads: typeof downloads?.weekly === "number" ? downloads.weekly : null,
-        },
-      ];
+      const hit = hitOf(found);
+      if (!hit) return [];
+      const weekly = typeof downloads?.weekly === "number" ? downloads.weekly : null;
+      return [{ ...hit, weeklyDownloads: weekly }];
     });
   }
 

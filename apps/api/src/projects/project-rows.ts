@@ -43,13 +43,10 @@ export async function apisOf(db: Db | Tx, projectId: string) {
   return applications.filter(servesAdmin).map(({ id, slug, name }) => ({ id, slug, name }));
 }
 
-/** The environment that is Dev: 404 for one the tool does not deploy. */
-export async function devEnvironmentOf(db: Db, projectId: string, environmentId: string) {
+/** One environment of a project, by its row: 404 for one that is not there. */
+export async function environmentOf(db: Db, projectId: string, environmentId: string) {
   const [environment] = await db
-    .select({
-      branch: environmentsTable.branch,
-      deployedByTool: environmentsTable.deployedByTool,
-    })
+    .select()
     .from(environmentsTable)
     .where(
       and(eq(environmentsTable.id, environmentId), eq(environmentsTable.projectId, projectId)),
@@ -57,6 +54,12 @@ export async function devEnvironmentOf(db: Db, projectId: string, environmentId:
   if (!environment) {
     throw refuse.notFound("no_such_environment", "No such environment in this project");
   }
+  return environment;
+}
+
+/** The environment that is Dev: 404 for one the tool does not deploy. */
+export async function devEnvironmentOf(db: Db, projectId: string, environmentId: string) {
+  const environment = await environmentOf(db, projectId, environmentId);
   if (!environment.deployedByTool) {
     throw refuse.notFound("not_deployed_by_tool", "The tool does not deploy this environment");
   }
