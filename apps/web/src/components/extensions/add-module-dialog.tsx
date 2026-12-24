@@ -27,6 +27,7 @@ import { RemoveModuleForm } from "#src/components/extensions/remove-module-form"
 import { RouteOverridesForm } from "#src/components/extensions/route-overrides-form";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
+import { Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
@@ -525,6 +526,7 @@ function Choices({
           variant={unmaintained && replacement !== null ? "outline" : "default"}
           disabled={!ready || busy}
         >
+          {busy && <Spinner />}
           {busy
             ? t("add.adding")
             : shown !== undefined && shown.set.filter((step) => step.action !== "keep").length > 1
