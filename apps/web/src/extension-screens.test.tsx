@@ -164,6 +164,7 @@ const screens = {
                 body: [
                   { type: "text", text: "Body of the first tab" },
                   { type: "button", label: "Choose profiles", opens: "pick" },
+                  { type: "menu", label: "More", items: [{ label: "Details", opens: "side" }] },
                 ],
               },
               {
@@ -172,6 +173,12 @@ const screens = {
                 body: [{ type: "text", text: "Body of the second" }],
               },
             ],
+          },
+          {
+            type: "drawer",
+            id: "side",
+            title: "Details",
+            body: [{ type: "text", text: "Seen from the side" }],
           },
           {
             type: "dialog",
@@ -569,6 +576,11 @@ describe("the screens of extensions", () => {
     await screen.getByRole("tab", { name: "Second" }).click();
     await expect.element(screen.getByText("Body of the second")).toBeVisible();
     await screen.getByRole("tab", { name: "First" }).click();
+    await screen.getByRole("button", { name: "More" }).click();
+    await screen.getByRole("menuitem", { name: "Details" }).click();
+    await expect.element(screen.getByText("Seen from the side")).toBeVisible();
+    await page.screenshot({ path: "./.shots/extension-drawer.png" });
+    await screen.getByRole("button", { name: "Fermer" }).click();
     await screen.getByRole("button", { name: "Choose profiles" }).click();
     await expect.element(screen.getByRole("dialog")).toBeVisible();
     await page.screenshot({ path: "./.shots/extension-dialog.png" });

@@ -119,8 +119,12 @@ export function DialogView({
       onOpenChange={(next) => !next && close()}
       alert={confirm?.tone === "danger"}
       label={say(component.title)}
-      className={cn(drawer ? "ml-auto h-full max-w-md rounded-none" : "max-w-lg")}
-      viewportClassName={drawer ? "p-0" : undefined}
+      className={cn(
+        drawer
+          ? "ml-auto h-svh max-h-none max-w-md rounded-none border-y-0 border-r-0"
+          : "max-w-lg",
+      )}
+      viewportClassName={drawer ? "px-0 py-0" : undefined}
     >
       <div className="flex flex-col gap-4 p-5">
         <Dialog.Title className="text-base font-semibold">{say(component.title)}</Dialog.Title>
