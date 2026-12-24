@@ -1,6 +1,7 @@
 import { GatewayTimeoutException, NotFoundException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 
+import { ExtensionSimulators } from "#src/admin/simulation/extension-simulators";
 import { SimulationRegistry, simulationResult } from "#src/admin/simulation/simulation";
 import {
   SIMULATION_TIMEOUT_MS,
@@ -97,4 +98,31 @@ describe("the simulation of an extension", () => {
     await expect(result).rejects.toThrow(GatewayTimeoutException);
     expect(stopped).toBe(true);
   }, 12_000);
+
+  it("registers the extensions that answer at api.simulation@1 and the signal that stops them", async () => {
+    const registry = new SimulationRegistry();
+    const calls: unknown[] = [];
+    const extensions = {
+      simulators: () => ["neithly-com--permissions"],
+      simulate: async (slug: string, input: unknown) => {
+        calls.push([slug, input]);
+        return { rows: [row] };
+      },
+    };
+    new ExtensionSimulators(registry, extensions).onModuleInit();
+    const controller = new SimulationController(registry);
+    const answer = await controller.adminSimulate(
+      { extension: "neithly-com--permissions" },
+      { role: "r_user", profiles: ["p1"], person: "ada" },
+    );
+    expect(answer).toEqual({ rows: [row] });
+    expect(calls).toMatchObject([
+      ["neithly-com--permissions", { role: "r_user", profiles: ["p1"], person: "ada" }],
+    ]);
+    // A runtime older than the point, or no extension at all, registers nothing.
+    const bare = new SimulationRegistry();
+    new ExtensionSimulators(bare, {}).onModuleInit();
+    new ExtensionSimulators(bare, undefined).onModuleInit();
+    expect(bare.size).toBe(0);
+  });
 });
