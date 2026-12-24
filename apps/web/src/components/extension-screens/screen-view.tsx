@@ -1,6 +1,7 @@
 import { type ExtensionScreenComponent, sayIn } from "@repo/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -18,7 +19,11 @@ import {
   MenuView,
   TabsView,
 } from "#src/components/extension-screens/screen-panels";
-import { PickedProvider, useHasPicked } from "#src/components/extension-screens/screen-picked";
+import {
+  PickedProvider,
+  pickersOf,
+  useHasPicked,
+} from "#src/components/extension-screens/screen-picked";
 import { PickerView } from "#src/components/extension-screens/screen-picker";
 import { SimulateView } from "#src/components/extension-screens/screen-simulate";
 import { TableView } from "#src/components/extension-screens/screen-table";
@@ -51,10 +56,12 @@ export function ScreenBody({
   const content = body.map((component, index) => (
     <Part key={index} component={component} where={where} depth={depth} vars={vars} />
   ));
+  // Memoised: the provider's value would otherwise change at every render of the screen.
+  const pickers = useMemo(() => pickersOf(body), [body]);
   const inside = useHasOpener();
   const picked = useHasPicked();
   const opened = inside ? <>{content}</> : <OpenProvider>{content}</OpenProvider>;
-  return picked ? opened : <PickedProvider>{opened}</PickedProvider>;
+  return picked ? opened : <PickedProvider pickers={pickers}>{opened}</PickedProvider>;
 }
 
 function Part({
