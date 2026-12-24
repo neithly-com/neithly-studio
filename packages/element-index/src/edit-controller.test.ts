@@ -150,3 +150,272 @@ export class SitesController {}
     });
   });
 });
+
+describe("the blocks of a route", () => {
+  const WITH = `import { Body, Controller, Get, Param, Patch } from "@nestjs/common";
+import { clientsTable, Db } from "@repo/db";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(private readonly db: Db) {}
+
+  @Get(":id")
+  async read(@Param("id") id: string) {
+    const first = 1;
+    return { first };
+  }
+
+  @Patch(":id")
+  async change(@Param("id") id: string, @Body() body: object) {
+    return body;
+  }
+}
+`;
+  const blocks = (text: string, route: string) =>
+    readFile(PATH, text).flows?.find((flow) => flow.name === route)?.outline;
+
+  it("adds a list first, and reads it again as a query of the route", () => {
+    const written = made(
+      {
+        kind: "route-block-add",
+        route: "GET /clients/:id",
+        place: "first",
+        block: { does: "list", table: "clientsTable", orderBy: "name" },
+      },
+      WITH,
+    ) as string;
+    expect(written).toContain(
+      "const rows = await this.db.select().from(clientsTable).orderBy(clientsTable.name);",
+    );
+    expect(blocks(written, "GET /clients/:id")?.[0]).toMatchObject({
+      kind: "step",
+      database: { operation: "list" },
+    });
+  });
+
+  it("adds a read of the row of :id last, before the return, with eq imported", () => {
+    const written = made(
+      {
+        kind: "route-block-add",
+        route: "GET /clients/:id",
+        place: "last",
+        block: { does: "read", table: "clientsTable" },
+      },
+      WITH,
+    ) as string;
+    expect(written).toMatch(
+      /const \[row\] = await this\.db\.select\(\)\.from\(clientsTable\)\.where\(eq\(clientsTable\.id, id\)\)\.limit\(1\);\n\s+return \{ first \};/,
+    );
+    expect(written).toContain('import { eq } from "drizzle-orm"');
+  });
+
+  it("makes an empty route answer with what its block reads", () => {
+    const written = made({
+      kind: "route-block-add",
+      route: "GET /clients",
+      place: "last",
+      block: { does: "list", table: "clientsTable" },
+    }) as string;
+    expect(written).toMatch(
+      /const rows = await this\.db\.select\(\)\.from\(clientsTable\);\n\s+return rows;/,
+    );
+  });
+
+  it("writes with the body and the id, and refuses what the route lacks", () => {
+    const after = blocks(WITH, "PATCH /clients/:id");
+    expect(after).toBeDefined();
+    const update = made(
+      {
+        kind: "route-block-add",
+        route: "PATCH /clients/:id",
+        place: "first",
+        block: { does: "update", table: "clientsTable" },
+      },
+      WITH,
+    ) as string;
+    expect(update).toContain(
+      "await this.db.update(clientsTable).set(body).where(eq(clientsTable.id, id));",
+    );
+    expect(
+      made(
+        {
+          kind: "route-block-add",
+          route: "GET /clients/:id",
+          place: "first",
+          block: { does: "insert", table: "clientsTable" },
+        },
+        WITH,
+      ),
+    ).toEqual({ refused: expect.stringContaining("@Body() body") });
+    expect(
+      made(
+        {
+          kind: "route-block-add",
+          route: "GET /clients/:id",
+          place: "first",
+          block: { does: "launch", workflow: "ShipWorkflow" },
+        },
+        WITH,
+      ),
+    ).toEqual({ refused: expect.stringContaining("workflows") });
+  });
+
+  it("adds a block after a part, and nothing after a return", () => {
+    const text = WITH.replace(
+      "const first = 1;",
+      "const rows = await this.db.select().from(clientsTable);",
+    ).replace("return { first };", "return rows;");
+    const outline = readFile(PATH, text).flows?.find((flow) => flow.name === "GET /clients/:id")
+      ?.outline as { at: { from: number } }[];
+    const [step, end] = outline;
+    const written = made(
+      {
+        kind: "route-block-add",
+        route: "GET /clients/:id",
+        place: { after: step?.at.from as number },
+        block: { does: "read", table: "ordersTable" },
+      },
+      text,
+    ) as string;
+    expect(written).toMatch(
+      /clientsTable\);\n\s+const \[row\] = await this\.db\.select\(\)\.from\(ordersTable\)/,
+    );
+    expect(
+      made(
+        {
+          kind: "route-block-add",
+          route: "GET /clients/:id",
+          place: { after: end?.at.from as number },
+          block: { does: "list", table: "ordersTable" },
+        },
+        text,
+      ),
+    ).toHaveProperty("refused");
+  });
+
+  it("changes the table of a block keeping its name, and takes a block off", () => {
+    const text = WITH.replace(
+      "const first = 1;",
+      "const rows = await this.db.select().from(clientsTable);",
+    ).replace("return { first };", "return rows;");
+    const at = readFile(PATH, text).flows?.find((flow) => flow.name === "GET /clients/:id")
+      ?.outline[0]?.at.from as number;
+    const set = made(
+      {
+        kind: "route-block-set",
+        route: "GET /clients/:id",
+        at,
+        block: { does: "list", table: "ordersTable", orderBy: "date" },
+      },
+      text,
+    ) as string;
+    expect(set).toContain(
+      "const rows = await this.db.select().from(ordersTable).orderBy(ordersTable.date);",
+    );
+    const removed = made(
+      { kind: "route-block-remove", route: "GET /clients/:id", at },
+      text,
+    ) as string;
+    expect(removed).not.toContain("const rows");
+    expect(removed).toContain("return rows;");
+  });
+});
+
+describe("the inputs and the responses of a route", () => {
+  const DOCUMENTED = `import { Controller, Get } from "@nestjs/common";
+import { ApiOkResponse, ApiQuery } from "@nestjs/swagger";
+
+@Controller("clients")
+export class ClientsController {
+  @Get()
+  @ApiQuery({ name: "limit", description: "Par page", required: false })
+  @ApiOkResponse({ description: "Les clients", schema: { example: [] } })
+  async list() {
+    return [];
+  }
+}
+`;
+  const docOf = (text: string) => readFile(PATH, text).flows?.[0]?.doc;
+
+  it("documents a query and a response a route has none for", () => {
+    const written = made(
+      {
+        kind: "route-doc-item",
+        route: "GET /clients",
+        input: { name: "offset", in: "query" },
+        description: "Départ",
+      },
+      DOCUMENTED,
+    ) as string;
+    const more = made(
+      { kind: "route-doc-item", route: "GET /clients", response: 404, description: "Aucun client" },
+      written,
+    ) as string;
+    expect(more).toContain('@ApiQuery({ name: "offset", required: false, description: "Départ" })');
+    expect(more).toContain('@ApiResponse({ status: 404, description: "Aucun client" })');
+    expect(docOf(more)?.inputs.map((input) => input.name)).toEqual(["limit", "offset"]);
+    expect(docOf(more)?.responses.map((response) => response.status)).toEqual([200, 404]);
+  });
+
+  it("changes a description in place, even of a short form, and keeps the example", () => {
+    const written = made(
+      { kind: "route-doc-item", route: "GET /clients", response: 200, description: "La liste" },
+      DOCUMENTED,
+    ) as string;
+    expect(written).toContain('description: "La liste", schema: { example: [] }');
+    const query = made(
+      {
+        kind: "route-doc-item",
+        route: "GET /clients",
+        input: { name: "limit", in: "query" },
+        description: "Nombre",
+      },
+      written,
+    ) as string;
+    expect(docOf(query)?.inputs[0]?.description).toBe("Nombre");
+  });
+
+  it("takes a description off, and a whole decorator off", () => {
+    const none = made(
+      {
+        kind: "route-doc-item",
+        route: "GET /clients",
+        input: { name: "limit", in: "query" },
+        description: "",
+      },
+      DOCUMENTED,
+    ) as string;
+    expect(none).toContain('@ApiQuery({ name: "limit", required: false })');
+    const gone = made(
+      {
+        kind: "route-doc-item",
+        route: "GET /clients",
+        input: { name: "limit", in: "query" },
+        remove: true,
+      },
+      DOCUMENTED,
+    ) as string;
+    expect(gone).not.toContain("ApiQuery({");
+    expect(routesOf(gone)).toEqual(["GET /clients"]);
+  });
+});
+
+describe("a new route that does one thing to a table", () => {
+  it("writes the route that updates a row, with its summary, its guard and its imports", () => {
+    const written = made({
+      kind: "route-new",
+      method: "PATCH",
+      path: "orders",
+      table: "ordersTable",
+      does: "update",
+      summary: "Modifier une commande",
+    }) as string;
+    expect(written).toContain('@ApiOperation({ summary: "Modifier une commande" })');
+    expect(written).toContain('@Patch("orders/:id")');
+    expect(written).toContain("@ForKey()");
+    expect(written).toContain('import { ApiOperation } from "@nestjs/swagger"');
+    expect(written).toContain('import { eq } from "drizzle-orm"');
+    expect(routesOf(written)).toContain("PATCH /clients/orders/:id");
+    expect(written.match(/@Get|@Post|@Delete/g)).toHaveLength(2);
+  });
+});

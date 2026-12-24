@@ -664,6 +664,9 @@
     "notIdentifier": "{{name}} is not a name of the code.",
     "taken": "The controller already has the route {{route}}.",
     "badPath": "A path is made of letters, digits, dashes, slashes and :parameters.",
-    "noDb": "This controller already has a constructor whose parameters the editor does not read: add the database there in the Code view."
+    "noDb": "This controller already has a constructor whose parameters the editor does not read: add the database there in the Code view.",
+    "noWorkflows": "This controller does not hold the workflows: add them in the Code view.",
+    "needs": "This route needs {{what}} for that block: add it in the Code view.",
+    "blockGone": "This block is no longer in the route, or it is inside another one: change it in the Code view."
   }
 }

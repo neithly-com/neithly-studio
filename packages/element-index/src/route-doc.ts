@@ -4,7 +4,7 @@ import { argumentsOf, children, type Source } from "./syntax";
 import type { RouteDoc } from "./types";
 
 /** The status a response decorator of `@nestjs/swagger` stands for, when its name says it. */
-const STATUS_OF: Record<string, number> = {
+export const STATUS_OF: Record<string, number> = {
   ApiOkResponse: 200,
   ApiCreatedResponse: 201,
   ApiAcceptedResponse: 202,

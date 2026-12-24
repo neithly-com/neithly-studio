@@ -3,6 +3,14 @@ import type { SyntaxNode } from "@lezer/common";
 import type { TextChange } from "./edit";
 import { applyChanges, guarded } from "./edit";
 import { ensureImports } from "./edit-imports";
+import {
+  addBlock,
+  type BlockPlace,
+  removeBlock,
+  type RouteBlock,
+  setBlock,
+} from "./edit-route-block";
+import { type RouteDocItem, writeDocItem } from "./edit-route-doc";
 import { indentOf, Refusal, refuse, Writer } from "./edit-writer";
 import { classes, decoratorSettings } from "./read-file";
 import { handledRoutes, normalRoute, pathOf } from "./routes";
@@ -25,6 +33,12 @@ export type ControllerEdit =
   /** The body of an empty route answers with the rows of a table, in the order of a column. */
   | { kind: "route-read"; route: string; table: string; orderBy?: string | undefined }
   | { kind: "route-remove"; route: string }
+  /** An input (`@ApiQuery`, `@ApiParam`) or a response (`@ApiResponse`) of the route documented, or taken off. */
+  | ({ kind: "route-doc-item"; route: string; remove?: true } & RouteDocItem)
+  /** A block of the route (a query, the launch of a workflow) added, changed or taken off. */
+  | { kind: "route-block-add"; route: string; place: BlockPlace; block: RouteBlock }
+  | { kind: "route-block-set"; route: string; at: number; block: RouteBlock }
+  | { kind: "route-block-remove"; route: string; at: number }
   /** A route with its method; with `crud`, the five routes of a table. */
   | {
       kind: "route-new";
@@ -32,6 +46,9 @@ export type ControllerEdit =
       path: string;
       table?: string | undefined;
       crud?: boolean | undefined;
+      /** One route that does that to `table`, as the five routes of `crud` write it. */
+      does?: "list" | "read" | "insert" | "update" | "delete" | undefined;
+      summary?: string | undefined;
     };
 
 export const isControllerEdit = (edit: { kind: string }): edit is ControllerEdit =>
@@ -228,12 +245,12 @@ function newRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-n
   );
   const verb = edit.method[0] + edit.method.slice(1).toLowerCase();
   const methods: string[] = [];
-  const decorators = new Set<string>([verb]);
-  if (edit.crud === true && edit.table !== undefined) {
-    methods.push(...crudOf(edit.table, edit.path, names));
-    for (const name of ["Get", "Param", "Post", "Patch", "Delete", "Body", "NotFoundException"]) {
-      decorators.add(name);
-    }
+  const whole = edit.table !== undefined ? crudOf(edit.table, edit.path, names) : undefined;
+  if (whole && edit.crud === true) {
+    methods.push(...whole);
+  } else if (whole && edit.does !== undefined) {
+    const place = ["list", "read", "insert", "update", "delete"].indexOf(edit.does);
+    methods.push(whole[place] as string);
   } else {
     const name = (() => {
       let candidate = camel(`${edit.method} ${edit.path}`) || edit.method.toLowerCase();
@@ -244,9 +261,14 @@ function newRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-n
       `@${verb}(${quoted(edit.path.replace(/^\//, ""))})\nasync ${name}() {\nreturn null;\n}`,
     );
   }
+  if (edit.summary !== undefined && edit.summary.trim() !== "" && methods.length === 1) {
+    methods[0] = `@ApiOperation({ summary: ${quoted(edit.summary.trim())} })\n${methods[0]}`;
+  }
   // A route the controller already has would never answer: Express takes the first.
   for (const method of methods) {
-    const decorator = /^(?:@ForKey\(\)\n)?@(\w+)\("([^"]*)"\)/.exec(method);
+    const decorator = /^(?:@ApiOperation\(.*\)\n)?(?:@ForKey\(\)\n)?@(\w+)\("([^"]*)"\)/.exec(
+      method,
+    );
     if (!decorator) continue;
     const route = `${decorator[1]?.toUpperCase()} ${normalRoute(prefix, decorator[2] ?? "")}`;
     if (taken.has(route)) refuse(say("controller.taken", { route }));
@@ -270,12 +292,17 @@ function newRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-n
   const close = body.lastChild as SyntaxNode;
   const empty = children(body).length === 0;
   writer.change(close.from, close.from, `${empty ? "" : "\n"}${written}\n`);
-  for (const name of decorators) ensureImport(writer, name, COMMON);
-  if (edit.table !== undefined && edit.crud === true) {
+  const code = methods.join("\n");
+  for (const name of code.match(/(?<=@)[A-Z]\w*(?=\()/g) ?? []) {
+    if (name === "ForKey") ensureImport(writer, name, "#src/apps/api-key.guard");
+    else if (name === "ApiOperation") ensureImport(writer, name, SWAGGER);
+    else ensureImport(writer, name, COMMON);
+  }
+  if (code.includes("NotFoundException")) ensureImport(writer, "NotFoundException", COMMON);
+  if (edit.table !== undefined && new RegExp(`\\(${edit.table}[).,]`).test(code)) {
     ensureDb(writer, body);
     ensureImport(writer, edit.table, "@repo/db");
-    ensureImport(writer, "eq", "drizzle-orm");
-    ensureImport(writer, "ForKey", "#src/apps/api-key.guard");
+    if (/\beq\(/.test(code)) ensureImport(writer, "eq", "drizzle-orm");
   }
 }
 
@@ -290,7 +317,25 @@ export function editController(
     if (edit.kind === "route-doc") writeDoc(writer, edit);
     else if (edit.kind === "route-read") writeRead(writer, edit);
     else if (edit.kind === "route-remove") removeRoute(writer, edit);
-    else newRoute(writer, edit);
+    else if (edit.kind === "route-doc-item") {
+      const needs = writeDocItem(
+        writer,
+        routeOf(writer, edit.route).member,
+        edit,
+        edit.remove === true,
+      );
+      for (const [name, module] of needs) ensureImport(writer, name, module);
+    } else if (edit.kind === "route-block-add" || edit.kind === "route-block-set") {
+      const { member, body } = routeOf(writer, edit.route);
+      const needs =
+        edit.kind === "route-block-add"
+          ? addBlock(writer, member, body, edit.place, edit.block)
+          : setBlock(writer, member, body, edit.at, edit.block);
+      for (const [name, module] of needs) ensureImport(writer, name, module);
+      if (edit.block.does !== "launch") ensureDb(writer, body);
+    } else if (edit.kind === "route-block-remove") {
+      removeBlock(writer, routeOf(writer, edit.route).member, edit.at);
+    } else newRoute(writer, edit);
     writeImports(writer);
     return guarded(text, writer.changes, writer.source);
   } catch (error) {
