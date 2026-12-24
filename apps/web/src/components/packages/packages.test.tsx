@@ -138,6 +138,14 @@ it("shows the page of a package, with its scripts and flags, and removes it in o
   // The image of the readme stays text and an unsafe link is not drawn.
   expect(document.querySelector("img")).toBeNull();
   expect(document.querySelector("a[href^='javascript']")).toBeNull();
+  // The info column: the facts, and only the links that leave for the web.
+  const info = screen.getByRole("complementary", { name: "Informations" });
+  await expect.element(info.getByText("7.1.2", { exact: true })).toBeVisible();
+  await expect.element(info.getByText("MIT", { exact: true })).toBeVisible();
+  await expect
+    .element(info.getByRole("link", { name: "Dépôt" }))
+    .toHaveAttribute("href", "https://github.com/necord/necord");
+  await expect.element(info.getByRole("link", { name: "Site" })).not.toBeInTheDocument();
   await screen.getByRole("tab", { name: "Sécurité" }).click();
   await expect.element(screen.getByText(/lance un script à l'installation/)).toBeVisible();
   await expect.element(screen.getByText(/code qui l'utilise/)).toBeVisible();
