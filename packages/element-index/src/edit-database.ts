@@ -4,6 +4,7 @@ import {
   connectiveOf,
   DB_OPERATORS,
   type DbSyntax,
+  dbQueryOf,
   dbSyntaxOf,
   DRIZZLE_MODULE,
   isAggregate,
@@ -32,13 +33,16 @@ import {
   Refusal,
   refuse,
   removeLines,
+  same,
+  statementOf,
   type Writer,
 } from "./edit-writer";
-import { importsOf } from "./read-file";
+import { importsOf, type WorkflowIn } from "./read-file";
 import { say } from "./say";
 import { scopeAt } from "./scope";
 import { argumentsOf, children, findAll, readsName } from "./syntax";
 import {
+  type OutlineNode,
   type DbCondition,
   type DbConditionGroup,
   type DbOperation,
@@ -270,6 +274,7 @@ function freeIn(
  * returns something already is left as it is.
  */
 function startReturning(writer: Writer, step: Step, columns: readonly string[] | undefined) {
+  if (step.inline) refuse(say("database.inRoute"));
   const { database, syntax, body } = step;
   const { binding, statement } = syntax;
   const returns = findAll(body, (node) => node.name === "ReturnStatement");
@@ -467,19 +472,59 @@ function renameWithTable(writer: Writer, edit: Extract<DatabaseEdit, { kind: "ta
 /** The database step at `at`: what the reader read of it, its syntax, the names its query reads. */
 function databaseStep(writer: Writer, at: number, undo: boolean | undefined, refusal: string) {
   const { node, workflow } = writer.partOfKind(at, undo, "step", refusal);
-  if (!node.database || !node.method) refuse(refusal);
+  if (!node.database) refuse(refusal);
+  if (!node.method) return inlineStep(writer, node, workflow, refusal);
   const method = writer.stepAt(workflow, node.method);
   const syntax = dbSyntaxOf(method.body, writer.source, workflow.klass, importsOf(writer.source));
   if (!syntax) refuse(say("database.gone"));
   return {
     database: node.database,
     workflow,
+    inline: false,
     /** The name of the step's method. */
     name: writer.source.of(method.node.getChild("PropertyDefinition") as SyntaxNode),
     syntax,
     body: method.body as SyntaxNode,
     // The query is in the step's method: what run has where it calls the step can be passed.
     values: valuesAt(writer, node.database.at.from, undo ? undefined : at),
+  };
+}
+
+/**
+ * A query written in the method of a route (a controller has no step methods): its statement is
+ * read as the body of a step is, and what it is given is any name its place can read. What needs
+ * `run` to call a step (what a write gives back, what a read does when no row comes) is refused
+ * by the edits that need it.
+ */
+function inlineStep(
+  writer: Writer,
+  node: Extract<OutlineNode, { kind: "step" }>,
+  workflow: WorkflowIn,
+  refusal: string,
+) {
+  if (!node.database || workflow.body) refuse(refusal);
+  const statement = statementOf(writer, node.at.from, node);
+  const block = statement.parent;
+  if (!block) refuse(refusal);
+  const siblings = children(block);
+  const next = siblings[siblings.findIndex((each) => same(each, statement)) + 1];
+  const syntax = dbQueryOf(
+    statement,
+    next,
+    writer.source,
+    workflow.klass,
+    importsOf(writer.source),
+    statement.name === "ReturnStatement",
+  );
+  if (!syntax) refuse(say("database.gone"));
+  return {
+    database: node.database,
+    workflow,
+    inline: true,
+    name: "",
+    syntax,
+    body: block,
+    values: valuesAt(writer, node.database.at.from),
   };
 }
 
@@ -902,12 +947,13 @@ function setConflict(
  * to give its rows first; taken off, they go again when nothing else reads them.
  */
 function setNoRow(writer: Writer, edit: Extract<DatabaseEdit, { kind: "no-row" }>) {
-  const { database, syntax, body } = databaseStep(
+  const { database, syntax, body, inline } = databaseStep(
     writer,
     edit.at,
     edit.undo,
     say("database.missingOf"),
   );
+  if (inline) refuse(say("database.inRoute"));
   if (syntax.operation === "insert") {
     refuse(say("database.insertReturnsRow"));
   }

@@ -88,8 +88,6 @@ export function SimulateView({
   const chosen = component.roleFrom ? (ownRole.values[0] ?? "") : role || roles[0]?.value || "";
   const profilesNow = component.profilesFrom ? ownProfiles.values : picked;
   const result = simulate.data;
-  // The column exists only when the extension's simulator measures a cost.
-  const costed = result?.rows.some((row) => row.cost !== undefined) ?? false;
   // Likewise « Comes from »: only where the simulator says what gives each answer.
   const sourced = result?.rows.some((row) => row.from || row.refused?.length) ?? false;
   const nameOf = (id: string) =>
@@ -107,6 +105,8 @@ export function SimulateView({
         ...(who.person === undefined ? {} : { person: who.person }),
       },
     });
+  // The column exists only when the extension's simulator measures a cost.
+  const costed = result?.rows.some((row) => row.cost !== undefined) ?? false;
   return (
     <section
       aria-label={sayIn(i18n.language, component.title, where.messages)}
@@ -271,9 +271,6 @@ export function SimulateView({
                 </table>
               </div>
             )}
-            {costed && !result.tooLong && (
-              <p className="text-xs text-muted-foreground">{t("simulate.cost.note")}</p>
-            )}
             {component.scenarios && (
               <ScenariosView
                 where={where}
@@ -286,6 +283,9 @@ export function SimulateView({
                 result={result}
                 run={ask}
               />
+            )}
+            {costed && !result.tooLong && (
+              <p className="text-xs text-muted-foreground">{t("simulate.cost.note")}</p>
             )}
             <Consequence tone={result.draftChanges > 0 ? "warning" : "note"}>
               {t("simulate.rules")}

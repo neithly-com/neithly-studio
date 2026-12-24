@@ -256,6 +256,26 @@ export class Isolation {
     await this.run("chmod", ["-R", "u+rwX,g+rX,g-w,o-rwx", home], options);
   }
 
+  /**
+   * Makes folders the account's, readable and traversable by everyone and writable by it alone:
+   * the folders themselves, not what is in them (a store the projects read is not made over again
+   * at each use). Nothing without an account.
+   */
+  async claim(paths: string[], account: Account) {
+    if (!account) return;
+    const options = { cwd: "/", timeoutMs: 30_000 };
+    await this.run("chown", [`${account.uid}:${account.gid}`, ...paths], options);
+    await this.run("chmod", ["755", ...paths], options);
+  }
+
+  /**
+   * Runs a command as an account (the executor's own user without one), in a folder. For what a
+   * project's code could have put a link on the way to: its user may write only what is its own.
+   */
+  async command(bin: string, args: string[], cwd: string, account: Account) {
+    return this.run(bin, args, { cwd, timeoutMs: 5 * 60_000, ...(account ? { account } : {}) });
+  }
+
   /** Makes a repository its git user's: the project's user, its group, reads it and no more. */
   async ownRepository(dir: string, account: Account) {
     await this.own(dir, account);

@@ -679,7 +679,8 @@ describe("the screens of extensions", () => {
     // Its page is in the menu, under a group of its own.
     const entry = screen.getByRole("link", { name: /Réglages de Hello/ });
     await expect.element(entry).toBeVisible();
-    await expect.element(entry.getByText("Extension", { exact: true })).toBeVisible();
+    // The group's title says it is an extension: no pill is repeated on each line.
+    await expect.element(entry.getByText("Extension", { exact: true })).not.toBeInTheDocument();
     await page.screenshot({ path: "./.shots/extension-screen.png" });
   });
 
