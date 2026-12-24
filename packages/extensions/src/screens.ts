@@ -136,3 +136,31 @@ export function isSafeDocumentPath(path: string): boolean {
   const parts = path.split(".");
   return parts.length <= 8 && parts.every((part) => /^[A-Za-z0-9_-]+$/.test(part));
 }
+
+export const MAX_DOCUMENT_BYTES = 100_000;
+const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor"]);
+
+/**
+ * What a screen may write into a document of its extension (ADR 0090): plain JSON of limited size
+ * and depth, no key that reaches a prototype. It does not decide what the values mean: the
+ * extension's own code reads them where they are used.
+ */
+export function documentProblem(value: unknown): string | undefined {
+  const text = JSON.stringify(value);
+  if (text === undefined) return "Not JSON";
+  if (new TextEncoder().encode(text).length > MAX_DOCUMENT_BYTES) return "Too large";
+  const walk = (here: unknown, depth: number): string | undefined => {
+    if (depth > 8) return "Too deep";
+    if (here === null || typeof here !== "object") return undefined;
+    for (const [key, inner] of Object.entries(here)) {
+      if (FORBIDDEN_KEYS.has(key)) return `The key ${key} is not allowed`;
+      const found = walk(inner, depth + 1);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  return walk(value, 0);
+}
+
+/** The file of a document: one plain `.json` name, inside `data/` of the package, nothing else. */
+export const DOCUMENT_FILE = /^[a-z0-9][a-z0-9-]*\.json$/;

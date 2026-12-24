@@ -10,6 +10,7 @@ import { BranchProtectionService } from "#src/projects/branches/branch-protectio
 import { BranchesService } from "#src/projects/branches/branches.service";
 import { DraftsController } from "#src/projects/branches/drafts.controller";
 import { DraftsService } from "#src/projects/branches/drafts.service";
+import { ExtensionDocumentsService } from "#src/projects/branches/extension-documents.service";
 import { ExtensionScreensController } from "#src/projects/branches/extension-screens.controller";
 import { ExtensionScreensService } from "#src/projects/branches/extension-screens.service";
 import { PiecesService } from "#src/projects/branches/pieces.service";
@@ -84,6 +85,7 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     ToolCodeService,
     DraftsService,
     ExtensionScreensService,
+    ExtensionDocumentsService,
     PiecesService,
     DevService,
     DevVariablesService,

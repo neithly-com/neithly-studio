@@ -96,23 +96,12 @@ const worker = mockApi(
       content: document,
     }),
   ),
-  http.put("*/projects/:projectId/repository/drafts/batch", async ({ request }) => {
-    const body = (await request.json()) as { drafts: { path: string; content: string }[] };
-    written.push(...body.drafts);
-    document = body.drafts[0]!.content;
-    return HttpResponse.json({
-      drafts: body.drafts.map((draft) => ({
-        branch: "main",
-        path: draft.path,
-        content: draft.content,
-        encoding: "utf-8",
-        base: HEAD,
-        baseSha: SHA,
-        updatedAt: "2026-12-24T07:00:00.000Z",
-        savedBy: null,
-        renames: [],
-      })),
-    });
+  http.put("*/projects/:projectId/extension-screens/documents", async ({ request }) => {
+    const body = (await request.json()) as { extension: string; file: string; value: unknown };
+    const path = `packages/${body.extension}/data/${body.file}`;
+    written.push({ path, content: JSON.stringify(body.value) });
+    document = JSON.stringify(body.value, null, 2);
+    return HttpResponse.json({ path, updatedAt: "2026-12-24T07:00:00.000Z" });
   }),
 );
 

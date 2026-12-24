@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isSafeDocumentPath, readScreens, sayIn } from "./screens";
+import { documentProblem, isSafeDocumentPath, readScreens, sayIn } from "./screens";
 
 const valid = {
   ui: 1,
@@ -66,5 +66,23 @@ describe("sayIn", () => {
     expect(sayIn("de", { en: "Rights", fr: "Droits" })).toBe("Rights");
     expect(sayIn("de", { fr: "Droits" })).toBe("Droits");
     expect(sayIn("fr", "Rights")).toBe("Rights");
+  });
+});
+
+describe("documentProblem", () => {
+  it("accepts plain JSON", () => {
+    expect(documentProblem({ rules: [{ read: true }], name: "x" })).toBeUndefined();
+  });
+  it("refuses a key that reaches a prototype, at any depth", () => {
+    expect(documentProblem(JSON.parse('{"a":{"__proto__":{"x":1}}}'))).toMatch(/not allowed/);
+  });
+  it("refuses a document that is too deep or too large", () => {
+    let deep: unknown = 1;
+    for (let i = 0; i < 12; i++) deep = { a: deep };
+    expect(documentProblem(deep)).toBe("Too deep");
+    expect(documentProblem({ text: "x".repeat(100_001) })).toBe("Too large");
+  });
+  it("refuses what is not JSON", () => {
+    expect(documentProblem(undefined)).toBe("Not JSON");
   });
 });

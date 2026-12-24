@@ -1,15 +1,19 @@
 import {
   applyDecorators,
+  Body,
   Controller,
   Get,
   Inject,
   Param,
+  Put,
   Query,
+  Req,
   SerializeOptions,
   UseFilters,
 } from "@nestjs/common";
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiParam,
@@ -17,12 +21,16 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import {
+  extensionDocumentSchema,
   extensionScreensQuerySchema,
   extensionScreensSchema,
   repositoryErrorSchema,
+  writtenExtensionDocumentSchema,
 } from "@repo/schemas";
 import { z } from "zod";
 
+import type { SignedInRequest } from "#src/accounts/signed-in.guard";
+import { ExtensionDocumentsService } from "#src/projects/branches/extension-documents.service";
 import { ExtensionScreensService } from "#src/projects/branches/extension-screens.service";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 
@@ -51,7 +59,10 @@ const OnTheScreens = () =>
 @UseFilters(ExecutorErrorFilter)
 @Controller("projects/:projectId/extension-screens")
 export class ExtensionScreensController {
-  constructor(@Inject(ExtensionScreensService) private readonly screens: ExtensionScreensService) {}
+  constructor(
+    @Inject(ExtensionScreensService) private readonly screens: ExtensionScreensService,
+    @Inject(ExtensionDocumentsService) private readonly documents: ExtensionDocumentsService,
+  ) {}
 
   @Get()
   @OnTheScreens()
@@ -63,5 +74,24 @@ export class ExtensionScreensController {
     query: z.output<typeof extensionScreensQuerySchema>,
   ) {
     return this.screens.of(projectId, query.branch);
+  }
+
+  /** A value a screen writes into a document of its extension, kept as a draft of the branch. */
+  @Put("documents")
+  @OnTheScreens()
+  @SerializeOptions({ schema: writtenExtensionDocumentSchema })
+  @ApiOkResponse({
+    standardSchema: writtenExtensionDocumentSchema.meta({ id: "WrittenExtensionDocument" }),
+  })
+  @ApiConflictResponse({
+    description: "The branch is protected, or the document was saved since it was read",
+    standardSchema: repositoryErrorSchema,
+  })
+  writeExtensionDocument(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+    @Body({ schema: extensionDocumentSchema }) body: z.output<typeof extensionDocumentSchema>,
+    @Req() request: SignedInRequest,
+  ) {
+    return this.documents.write(projectId, body, request.account?.id);
   }
 }

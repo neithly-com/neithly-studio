@@ -30,3 +30,18 @@ export const extensionScreensSchema = z.object({
   stale: z.boolean(),
 });
 export type ExtensionScreens = z.infer<typeof extensionScreensSchema>;
+
+/** A value a screen writes into a document of its extension (ADR 0090). */
+export const extensionDocumentSchema = z.object({
+  branch: branchNameSchema,
+  /** The folder of the package, `packages/<extension>`: only one whose screens the tool draws. */
+  extension: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+  /** The file in the `data/` folder of that package. */
+  file: z.string().regex(/^[a-z0-9][a-z0-9-]*\.json$/),
+  value: z.json(),
+});
+
+export const writtenExtensionDocumentSchema = z.object({
+  path: z.string(),
+  updatedAt: z.string(),
+});

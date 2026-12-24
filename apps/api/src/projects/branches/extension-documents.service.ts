@@ -1,0 +1,62 @@
+import { Inject, Injectable } from "@nestjs/common";
+import { documentProblem } from "@repo/extensions/screens";
+import type { extensionDocumentSchema } from "@repo/schemas";
+import type { z } from "zod";
+
+import { DraftsService } from "#src/projects/branches/drafts.service";
+import { ExtensionScreensService } from "#src/projects/branches/extension-screens.service";
+import { ExecutorError } from "#src/projects/repository/executor-client";
+import { RepositoryService } from "#src/projects/repository/repository.service";
+
+/**
+ * What a screen writes (ADR 0090): a value into a document of its own extension, as a draft of the
+ * branch. The path is made here from the extension and the file, never taken from the caller, and
+ * only an extension whose screens the tool draws on this branch may write: a modified or unknown one
+ * is refused, as it is hidden. The person's own rights apply, as to any draft.
+ */
+@Injectable()
+export class ExtensionDocumentsService {
+  constructor(
+    @Inject(ExtensionScreensService) private readonly screens: ExtensionScreensService,
+    @Inject(DraftsService) private readonly drafts: DraftsService,
+    @Inject(RepositoryService) private readonly repositories: RepositoryService,
+  ) {}
+
+  async write(projectId: string, body: z.output<typeof extensionDocumentSchema>, account?: string) {
+    const drawn = await this.screens.of(projectId, body.branch);
+    if (!drawn.screens.some((each) => each.extension === body.extension)) {
+      // As if it were not there: a screen the tool hides has no document to write.
+      throw new ExecutorError(
+        404,
+        "not_found",
+        `The screens of ${body.extension} are not shown on ${body.branch}`,
+      );
+    }
+    const problem = documentProblem(body.value);
+    if (problem) {
+      throw new ExecutorError(400, "invalid", problem);
+    }
+    const path = `packages/${body.extension}/data/${body.file}`;
+    const content = `${JSON.stringify(body.value, null, 2)}\n`;
+    // What the document is now, as the editor shows it: its draft, else the file of the branch.
+    const current = await this.drafts.get(projectId, body.branch, path).then(
+      (draft) => ({ base: draft.base, baseSha: draft.baseSha, previous: draft.updatedAt }),
+      async (error) => {
+        if ((error as { status?: number }).status !== 404) throw error;
+        const file = await this.repositories.file(projectId, body.branch, path).catch((failed) => {
+          if ((failed as { status?: number }).status !== 404) throw failed;
+          return undefined;
+        });
+        if (file) return { base: file.commit, baseSha: file.sha, previous: null };
+        const { head } = await this.drafts.list(projectId, body.branch);
+        return { base: head, baseSha: null, previous: null };
+      },
+    );
+    const saved = await this.drafts.save(
+      projectId,
+      { branch: body.branch, path, content, encoding: "utf-8", renames: [], ...current },
+      account,
+    );
+    return { path: saved.path, updatedAt: saved.updatedAt };
+  }
+}

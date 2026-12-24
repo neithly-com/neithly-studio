@@ -6,8 +6,7 @@ import { useTranslation } from "react-i18next";
 import {
   getListDraftsQueryKey,
   getReadExtensionScreensQueryKey,
-  listDrafts,
-  saveDrafts,
+  writeExtensionDocument,
 } from "#src/api/generated/api";
 import { readShown } from "#src/components/new-element";
 import { Input } from "#src/components/ui/input";
@@ -144,25 +143,15 @@ function DocumentField({ component, where }: { component: FieldComponent; where:
   const current = document.data ? readAt(document.data.value, component.path) : undefined;
 
   async function save(value: unknown) {
-    if (!document.data || path === undefined) return;
+    if (!document.data) return;
     setFailed(false);
     try {
-      const text = `${JSON.stringify(writeAt(document.data.value, component.path, value), null, 2)}\n`;
-      const base = document.data.shown;
-      const drafts = base ? undefined : await listDrafts(where.projectId, { branch: where.branch });
-      await saveDrafts(where.projectId, {
+      // The tool makes the path from the extension and the file, and refuses a screen it hides.
+      await writeExtensionDocument(where.projectId, {
         branch: where.branch,
-        drafts: [
-          base
-            ? {
-                path,
-                content: text,
-                base: base.base,
-                baseSha: base.baseSha,
-                previous: base.previous,
-              }
-            : { path, content: text, base: drafts?.head ?? "", baseSha: null },
-        ],
+        extension: where.extension,
+        file: component.document,
+        value: writeAt(document.data.value, component.path, value) as never,
       });
       await Promise.all([
         client.invalidateQueries({ queryKey: key }),

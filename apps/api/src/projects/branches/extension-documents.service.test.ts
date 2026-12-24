@@ -1,0 +1,94 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { ExtensionDocumentsService } from "#src/projects/branches/extension-documents.service";
+import { ExecutorError } from "#src/projects/repository/executor-client";
+
+const HEAD = "1".repeat(40);
+const SHA = "2".repeat(40);
+const notFound = () => Object.assign(new Error("none"), { status: 404 });
+
+function service({
+  drawn = ["hello"],
+  draft,
+  file,
+}: {
+  drawn?: string[];
+  draft?: { base: string; baseSha: string | null; updatedAt: string };
+  file?: { commit: string; sha: string };
+} = {}) {
+  const save = vi.fn(async (_id: string, body: { path: string }) => ({
+    path: body.path,
+    updatedAt: "2026-12-24T07:00:00.000Z",
+  }));
+  const drafts = {
+    get: vi.fn(async () => {
+      if (draft) return draft;
+      throw notFound();
+    }),
+    list: vi.fn(async () => ({ head: HEAD })),
+    save,
+  };
+  const repositories = {
+    file: vi.fn(async () => {
+      if (file) return file;
+      throw notFound();
+    }),
+  };
+  const screens = {
+    of: vi.fn(async () => ({ screens: drawn.map((extension) => ({ extension, screen: {} })) })),
+  };
+  const subject = new ExtensionDocumentsService(
+    screens as never,
+    drafts as never,
+    repositories as never,
+  );
+  return { subject, save };
+}
+
+const body = { branch: "dev", extension: "hello", file: "settings.json", value: { strict: true } };
+
+describe("writing a document of an extension", () => {
+  it("makes the path itself, from the extension and the file", async () => {
+    const { subject, save } = service();
+    await subject.write("p", body);
+    expect(save).toHaveBeenCalledOnce();
+    expect(save.mock.calls[0]?.[1]).toMatchObject({
+      path: "packages/hello/data/settings.json",
+      base: HEAD,
+      baseSha: null,
+    });
+  });
+
+  it("writes over the draft there, saying which one it read", async () => {
+    const { subject, save } = service({
+      draft: { base: HEAD, baseSha: SHA, updatedAt: "2026-12-24T06:00:00.000Z" },
+    });
+    await subject.write("p", body);
+    expect(save.mock.calls[0]?.[1]).toMatchObject({
+      previous: "2026-12-24T06:00:00.000Z",
+      baseSha: SHA,
+    });
+  });
+
+  it("starts from the file of the branch when no draft holds it", async () => {
+    const { subject, save } = service({ file: { commit: HEAD, sha: SHA } });
+    await subject.write("p", body);
+    expect(save.mock.calls[0]?.[1]).toMatchObject({ base: HEAD, baseSha: SHA, previous: null });
+  });
+
+  it("refuses an extension whose screens the tool does not draw, as if it were not there", async () => {
+    const { subject, save } = service({ drawn: [] });
+    await expect(subject.write("p", body)).rejects.toMatchObject({
+      statusCode: 404,
+      problem: "not_found",
+    });
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("refuses a value that reaches a prototype", async () => {
+    const { subject, save } = service();
+    const value = JSON.parse('{"a":{"__proto__":{"x":1}}}');
+    await expect(subject.write("p", { ...body, value })).rejects.toBeInstanceOf(ExecutorError);
+    expect(save).not.toHaveBeenCalled();
+  });
+});
