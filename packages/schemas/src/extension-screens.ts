@@ -108,6 +108,20 @@ export const simulatedRowSchema = z.strictObject({
       ms: z.number().min(0).max(3_600_000),
     })
     .optional(),
+  /** Per action, what gives the answer: `role`, or the id of the profile that grants it. */
+  from: z
+    .strictObject({
+      read: z.string().min(1).max(100).optional(),
+      create: z.string().min(1).max(100).optional(),
+      update: z.string().min(1).max(100).optional(),
+      delete: z.string().min(1).max(100).optional(),
+    })
+    .optional(),
+  /** The actions the role turns down (what a profile would grant is not given). */
+  refused: z
+    .array(z.enum(["read", "create", "update", "delete"]))
+    .max(4)
+    .optional(),
   actions: z.strictObject({
     read: simulatedAnswerSchema,
     create: simulatedAnswerSchema,

@@ -690,3 +690,35 @@ describe("a heat map and a search on a table", () => {
     ]);
   });
 });
+
+describe("a simulation of one person", () => {
+  const simulate = (extra: object) => ({
+    ...valid,
+    body: [
+      {
+        type: "simulate",
+        title: "Simulation",
+        roles: { document: "p.json", path: "roles", key: "id", title: "name" },
+        ...extra,
+      },
+    ],
+  });
+  const rows = { table: "app_user_roles", user: "user_id", value: "role_id" };
+
+  it("reads the role of the person where a picker names them", () => {
+    const { problems } = readScreens({
+      "p.screen.json": JSON.stringify(simulate({ personFrom: "person", roleFrom: rows })),
+    });
+    expect(problems).toEqual([]);
+  });
+
+  it("refuses roleFrom and profilesFrom with no picker to name the person", () => {
+    for (const extra of [{ roleFrom: rows }, { profilesFrom: rows }]) {
+      const { screens, problems } = readScreens({
+        "p.screen.json": JSON.stringify(simulate(extra)),
+      });
+      expect(screens).toEqual([]);
+      expect(problems).toHaveLength(1);
+    }
+  });
+});

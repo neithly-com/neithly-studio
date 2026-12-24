@@ -89,7 +89,18 @@
       "none": "sans index ⚠ {{ms}} ms",
       "unknown": "{{ms}} ms",
       "note": "Coût : un index sert-il la requête filtrée, et le temps du comptage. ⚠ veut dire que la portée demande un index qui manque."
-    }
+    },
+    "from": {
+      "line": "{{action}} : {{source}}",
+      "title": "Vient de",
+      "role": "Rôle",
+      "refused": "Le rôle écarte : {{actions}}"
+    },
+    "pickPerson": "Choisissez une personne au-dessus : le rôle et les profils sont les siens.",
+    "reading": "Lecture du rôle et des profils de la personne…",
+    "readFailed": "Le rôle et les profils de cette personne n'ont pas pu être lus.",
+    "noRole": "Cette personne n'a aucun rôle.",
+    "ofPerson": "Le rôle et les profils sont ceux de la personne choisie au-dessus."
   },
   "picker": {
     "placeholder": "Choisir…",

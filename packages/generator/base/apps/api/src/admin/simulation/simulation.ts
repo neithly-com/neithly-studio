@@ -28,6 +28,20 @@ export const simulationResult = z
           total: z.int().min(0).nullable(),
           // Only for a simulator that measures it (`withCost`): absent says nothing about the cost.
           cost: simulatedCost.optional(),
+          // Only for a simulator that tells what gives each answer: `role`, or the id of a profile.
+          from: z
+            .strictObject({
+              read: z.string().min(1).max(100).optional(),
+              create: z.string().min(1).max(100).optional(),
+              update: z.string().min(1).max(100).optional(),
+              delete: z.string().min(1).max(100).optional(),
+            })
+            .optional(),
+          // The actions the role turns down, when the simulator tells it.
+          refused: z
+            .array(z.enum(["read", "create", "update", "delete"]))
+            .max(4)
+            .optional(),
           actions: z.strictObject({
             read: simulatedAnswer,
             create: simulatedAnswer,

@@ -53,6 +53,18 @@ describe("the simulation of an extension", () => {
     ).toThrow(/Unrecognized key/);
   });
 
+  it("keeps what gives each answer and what the role turns down, and cuts anything else", () => {
+    const told = { from: { read: "role", update: "seller" }, refused: ["delete"] };
+    const kept = simulationResult.parse({ rows: [{ ...row, ...told }] }).rows[0];
+    expect(kept).toMatchObject(told);
+    expect(() =>
+      simulationResult.parse({ rows: [{ ...row, from: { read: "role", sql: "x" } }] }),
+    ).toThrow(/Unrecognized key/);
+    expect(() => simulationResult.parse({ rows: [{ ...row, refused: ["drop"] }] })).toThrow(
+      /Invalid option/,
+    );
+  });
+
   it("refuses an extension with no simulator, and a second one for the same extension", async () => {
     const registry = new SimulationRegistry();
     const controller = new SimulationController(registry);
