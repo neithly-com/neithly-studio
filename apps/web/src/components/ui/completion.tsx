@@ -6,6 +6,7 @@ import {
   COMPLETION_NAMES,
   type CompletionKind,
 } from "#src/lib/editor/completion-items";
+import { fold } from "#src/lib/fold";
 import { cn } from "#src/lib/utils";
 
 // What a list of propositions shows outside an editor of code, as the editor's own list does
@@ -30,9 +31,6 @@ export function KindChip({ kind }: { kind: CompletionKind }) {
   );
 }
 
-/** Lower case, without accents: `Échoué` reads as `echoue`, as the bars compare their words. */
-const folded = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
 /**
  * A label with what was typed of it in the blue of a chosen row, the first place it holds it
  * (case and accents aside): the list says why each proposition is there.
@@ -47,8 +45,8 @@ export function Matched({
   className?: string;
 }): ReactNode {
   // An accent folded away keeps the length of the label: its letters line up with the typed ones.
-  const plainLabel = folded(label);
-  const plainTyped = folded(typed);
+  const plainLabel = fold(label);
+  const plainTyped = fold(typed);
   const at =
     plainTyped === "" || plainLabel.length !== label.length ? -1 : plainLabel.indexOf(plainTyped);
   if (at < 0) return label;

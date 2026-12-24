@@ -1,3 +1,5 @@
+import { compareVersions, parseVersion } from "@repo/extensions/versions";
+
 import { InvalidRequest } from "#src/names";
 
 /**
@@ -182,16 +184,10 @@ export const popularPackages: readonly string[] = [
   "underscore",
 ];
 
-const STABLE = /^(\d+)\.(\d+)\.(\d+)$/;
-
-const stableParts = (version: string) => STABLE.exec(version)?.slice(1).map(Number);
-
-/** Whether `a` is a later stable version than `b`, by number (no range library needed). */
-function isLater(a: number[], b: number[]) {
-  for (const [index, part] of a.entries()) {
-    if (part !== b[index]) return part > (b[index] ?? 0);
-  }
-  return false;
+/** A version with no pre-release, read by the rules of `@repo/extensions`. */
+function stable(version: string) {
+  const parsed = parseVersion(version);
+  return parsed?.pre === null ? parsed : undefined;
 }
 
 /**
@@ -204,14 +200,14 @@ export async function fixedVersion(
   all: readonly string[],
   isSafe: (version: string) => Promise<boolean | undefined>,
 ) {
-  const from = stableParts(current);
+  const from = stable(current);
   if (from === undefined) return null;
   const later = all
     .flatMap((version) => {
-      const parts = stableParts(version);
-      return parts !== undefined && isLater(parts, from) ? [{ version, parts }] : [];
+      const parsed = stable(version);
+      return parsed && compareVersions(parsed, from) > 0 ? [{ version, parsed }] : [];
     })
-    .toSorted((a, b) => (isLater(a.parts, b.parts) ? 1 : -1))
+    .toSorted((a, b) => compareVersions(a.parsed, b.parsed))
     .map((entry) => entry.version);
   const candidates = [...new Set([...later.slice(0, 5), ...later.slice(-1)])];
   const answers = await Promise.all(candidates.map((version) => isSafe(version)));

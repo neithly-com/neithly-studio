@@ -10,6 +10,7 @@ import {
 } from "#src/api/generated/api";
 import type { ExtensionScreens } from "#src/api/generated/api.schemas";
 import { Consequence } from "#src/components/confirmation";
+import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { useCanWrite } from "#src/lib/rights";
 
@@ -63,11 +64,7 @@ export function HiddenExtension({
       <Consequence tone="warning" alert>
         {t(`hidden.${hidden.reason}`, { extension: hidden.extension, version: hidden.version })}
       </Consequence>
-      {restore.isError && (
-        <p role="alert" className="text-sm text-status-failed">
-          {t("hidden.restoreFailed")}
-        </p>
-      )}
+      {restore.isError && <FormError message={t("hidden.restoreFailed")} />}
       {restored && (
         <p role="status" className="flex items-center gap-1.5 text-sm text-status-completed">
           <Check aria-hidden className="size-4" />

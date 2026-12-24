@@ -12,6 +12,7 @@ import { ListHead, SearchField } from "#src/components/list-head";
 import { QueryState, StaleNotice } from "#src/components/load-state";
 import { Button } from "#src/components/ui/button";
 import { formatCount } from "#src/lib/format";
+import { useDebounced } from "#src/lib/ui/debounced";
 
 /** What the address of the Activity tab keeps: the whole query, so that a link or Back lands on it. */
 export interface ActivitySearch {
@@ -27,16 +28,6 @@ export interface ActivitySearch {
 
 const PERIODS = ["24h", "7d", "30d"] as const;
 const list = (value: string | undefined) => (value ? value.split(",").filter(Boolean) : []);
-
-/** The search is sent once the viewer pauses: each key would otherwise read the whole log. */
-function useDebounced<T>(value: T, ms = 250) {
-  const [later, setLater] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setLater(value), ms);
-    return () => clearTimeout(timer);
-  }, [value, ms]);
-  return later;
-}
 
 /**
  * The activity of everyone, for the admins (ADR 0061): a search, chips to filter by event, person,
@@ -55,7 +46,7 @@ export function ActivityView({
   const { t } = useTranslation("accounts");
   const people = useListPeople();
   const [typed, setTyped] = useState(search.q ?? "");
-  const words = useDebounced(typed);
+  const words = useDebounced(typed, 250);
   const change = (next: Partial<ActivitySearch>) =>
     onSearch({ ...search, offset: undefined, ...next });
   // The debounced words reach the address; an address changed from outside (Back) reaches the box.

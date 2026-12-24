@@ -36,6 +36,7 @@ import type { z } from "zod";
 
 import type { Reach } from "#src/accounts/project-access";
 import { DB } from "#src/database";
+import { imageTypeOf } from "#src/image-type";
 import { isUniqueViolation } from "#src/postgres-errors";
 import { applicationOf } from "#src/projects/applications.service";
 import { DEV_BRANCH, DevService } from "#src/projects/dev/dev.service";
@@ -46,6 +47,7 @@ import {
   sealedKey,
   urlsOf,
 } from "#src/projects/environments/environment-key";
+import { environmentOf, lockProject } from "#src/projects/project-rows";
 import { KeyVault } from "#src/projects/repository/key-vault";
 import { refuse } from "#src/refusals";
 
@@ -210,30 +212,6 @@ function asksAnAdmin(
     if (!input.deployed) return row !== undefined;
     return row?.url !== input.url || row.connected !== (input.connected ?? true);
   });
-}
-
-/**
- * The type of an image by its first bytes, never by what the sender says: PNG, JPEG, GIF and WebP
- * each start with a signature.
- */
-export function imageTypeOf(bytes: Buffer) {
-  if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
-    return "image/png";
-  }
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return "image/jpeg";
-  }
-  const head = bytes.subarray(0, 6).toString("latin1");
-  if (head === "GIF87a" || head === "GIF89a") {
-    return "image/gif";
-  }
-  if (
-    bytes.subarray(0, 4).toString("latin1") === "RIFF" &&
-    bytes.subarray(8, 12).toString("latin1") === "WEBP"
-  ) {
-    return "image/webp";
-  }
-  return undefined;
 }
 
 @Injectable()
@@ -534,18 +512,6 @@ export class ProjectsService {
     }
   }
 
-  /** The project row, locked until the end of `tx`: writes that count its children wait. */
-  private async lockProject(tx: Tx, projectId: string) {
-    const [project] = await tx
-      .select({ id: projectsTable.id })
-      .from(projectsTable)
-      .where(eq(projectsTable.id, projectId))
-      .for("update");
-    if (!project) {
-      throw refuse.notFound("no_such_project", "No such project");
-    }
-  }
-
   /** Its name, and its group when the body says one, or null to take it out of its group. */
   async renameApplication(
     projectId: string,
@@ -604,7 +570,7 @@ export class ProjectsService {
     };
     try {
       const deploysDev = await this.db.transaction(async (tx) => {
-        await this.lockProject(tx, projectId);
+        await lockProject(tx, projectId);
         const [before] = await tx
           .select({
             deployedByTool: environmentsTable.deployedByTool,
@@ -807,15 +773,7 @@ export class ProjectsService {
     },
     why = "This environment is protected: its data is read only here, and changes in Local and in the environments that are not protected",
   ) {
-    const [environment] = await this.db
-      .select({ protected: environmentsTable.protected })
-      .from(environmentsTable)
-      .where(
-        and(eq(environmentsTable.id, environmentId), eq(environmentsTable.projectId, projectId)),
-      );
-    if (!environment) {
-      throw refuse.notFound("no_such_environment", "No such environment in this project");
-    }
+    const environment = await environmentOf(this.db, projectId, environmentId);
     if (environment.protected) {
       throw refuse.forbidden("environment_protected", why);
     }
@@ -828,19 +786,7 @@ export class ProjectsService {
     projectId: string;
     environmentId: string;
   }): Promise<Deployed[]> {
-    const [environment] = await this.db
-      .select({
-        id: environmentsTable.id,
-        deployedByTool: environmentsTable.deployedByTool,
-        readByBrowser: environmentsTable.readByBrowser,
-      })
-      .from(environmentsTable)
-      .where(
-        and(eq(environmentsTable.id, environmentId), eq(environmentsTable.projectId, projectId)),
-      );
-    if (!environment) {
-      throw refuse.notFound("no_such_environment", "No such environment in this project");
-    }
+    const environment = await environmentOf(this.db, projectId, environmentId);
     if (environment.readByBrowser) {
       throw refuse.conflict(
         "read_by_browser",

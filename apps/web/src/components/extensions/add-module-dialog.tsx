@@ -25,7 +25,8 @@ import { isUnmaintained, listingOf } from "#src/components/extensions/listing";
 import { MaintenanceNotice } from "#src/components/extensions/maintenance";
 import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
 import { RouteOverridesForm } from "#src/components/extensions/route-overrides-form";
-import { errorMessage } from "#src/components/form";
+import { FormError } from "#src/components/form";
+import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
@@ -161,7 +162,7 @@ export function AddModuleDialog({
                 done: "add",
               });
             } catch (error) {
-              setFailure(t("add.failed", { reason: errorMessage(error as Error) }));
+              setFailure(t("add.failed", { reason: repositoryRefusal(error as Error) }));
             } finally {
               setBusy(false);
             }
@@ -352,6 +353,8 @@ function Choices({
   const kinds = read.kinds;
   const shown = preview.data;
   const ready =
+    // With no application, the preview shown is that of the last one picked.
+    apps.length > 0 &&
     shown !== undefined &&
     shown.problems.length === 0 &&
     shown.choices.length === 0 &&
@@ -441,46 +444,43 @@ function Choices({
           </Group>
         )}
 
-        <Group title={t("add.preview")}>
-          {apps.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("add.pickApps")}</p>
-          ) : shown === undefined ? (
-            <p
-              className="text-sm text-muted-foreground"
-              role={preview.isError ? "alert" : undefined}
-            >
-              {preview.isError
-                ? t("add.previewFailed", { reason: errorMessage(preview.error as Error) })
-                : t("add.previewing")}
-            </p>
-          ) : (
-            <>
-              <DependencySet
-                preview={shown}
-                use={use}
-                onUse={setUse}
-                allowDeclared={allowDeclared}
-                onAllowDeclared={setAllowDeclared}
-                stay={stay}
-                onStay={setStay}
-              />
-              <Preview
-                preview={shown}
-                branch={branch}
-                version={extension.version}
-                renames={installed === undefined ? renames : undefined}
-                onRename={setRenames}
-              />
-            </>
-          )}
-        </Group>
+        {/* The field of the applications asks for one itself while none is picked. */}
+        {apps.length > 0 && (
+          <Group title={t("add.preview")}>
+            {shown === undefined ? (
+              <p
+                className="text-sm text-muted-foreground"
+                role={preview.isError ? "alert" : undefined}
+              >
+                {preview.isError
+                  ? t("add.previewFailed", { reason: repositoryRefusal(preview.error as Error) })
+                  : t("add.previewing")}
+              </p>
+            ) : (
+              <>
+                <DependencySet
+                  preview={shown}
+                  use={use}
+                  onUse={setUse}
+                  allowDeclared={allowDeclared}
+                  onAllowDeclared={setAllowDeclared}
+                  stay={stay}
+                  onStay={setStay}
+                />
+                <Preview
+                  preview={shown}
+                  branch={branch}
+                  version={extension.version}
+                  renames={installed === undefined ? renames : undefined}
+                  onRename={setRenames}
+                />
+              </>
+            )}
+          </Group>
+        )}
       </div>
 
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {installed && (
           <div className="mr-auto flex items-center gap-1">

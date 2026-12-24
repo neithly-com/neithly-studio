@@ -228,8 +228,8 @@ export function FlowCharts({
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {flow.trigger.type === "http" && (
           <header className="flex shrink-0 flex-col gap-1.5 border-b px-4 py-3">
-            <div className="flex items-center gap-2">
-              <h2 className="flex min-w-0 items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="flex max-w-full min-w-48 items-center gap-2">
                 {flow.trigger.method && <MethodPill method={flow.trigger.method} />}
                 <span className="min-w-0 truncate font-mono text-sm font-semibold">
                   {flow.trigger.path}

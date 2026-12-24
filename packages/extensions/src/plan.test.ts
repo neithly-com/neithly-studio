@@ -74,6 +74,27 @@ describe("the plan of an extension", () => {
     ]);
   });
 
+  it("reads a check, and says one in a file that is not a *.check.ts", () => {
+    const plain = planSchema.parse({
+      ...basicAuth,
+      operations: [
+        { op: "files", paths: ["src/rules.check.ts", "src/password.ts"] },
+        { op: "check", file: "src/rules.check.ts" },
+      ],
+    });
+    expect(problemsOfPlan(plain, "basic-auth")).toEqual([]);
+    const other = planSchema.parse({
+      ...basicAuth,
+      operations: [
+        { op: "files", paths: ["src/password.ts"] },
+        { op: "check", file: "src/password.ts" },
+      ],
+    });
+    expect(problemsOfPlan(other, "basic-auth")).toEqual([
+      "operations.1.file: a check is in a file ending .check.ts",
+    ]);
+  });
+
   it("says a hook in a file that is not one, and a route or table there twice", () => {
     const other = planSchema.parse(
       withOperation({ op: "hook", at: "nestjs.imports@1", file: "src/password.ts" }),

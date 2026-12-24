@@ -1,5 +1,6 @@
 import { i18n } from "#src/i18n/i18n";
-import { barWords, plain, quoted, tokensOf, wordIndex } from "#src/lib/data/query-words";
+import { barWords, quoted, tokensOf, wordIndex } from "#src/lib/data/query-words";
+import { fold } from "#src/lib/fold";
 
 // The query of the Workflows page: what the address keeps, and the words its bar shows and reads,
 // `application:api état:en-retard commande` (`application:api state:late order`). The bar, the menu of the applications and the
@@ -25,7 +26,7 @@ export function parseWorkflowQuery(text: string) {
   const problems: string[] = [];
   const words: string[] = [];
   for (const token of tokensOf(text)) {
-    const key = token.key === undefined ? undefined : workflowKeyOf().get(plain(token.key));
+    const key = token.key === undefined ? undefined : workflowKeyOf().get(fold(token.key));
     if (token.key !== undefined && key === undefined) {
       problems.push(
         i18n.t("query.notAFilter", {
@@ -49,7 +50,7 @@ export function parseWorkflowQuery(text: string) {
       query.app = value;
       continue;
     }
-    const state = statesOf().get(plain(value));
+    const state = statesOf().get(fold(value));
     if (state === undefined) {
       problems.push(
         i18n.t("query.notAState", {

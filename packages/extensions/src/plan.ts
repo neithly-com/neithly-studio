@@ -65,6 +65,8 @@ const operationSchema = z.discriminatedUnion("op", [
   }),
   z.object({ op: z.literal("node"), file: packagePath, category: z.string().regex(ID) }),
   z.object({ op: z.literal("workflow"), file: packagePath }),
+  /** A check of its own rules, run in the executor with the checks of the project (ADR 0092). */
+  z.object({ op: z.literal("check"), file: packagePath }),
   z.object({
     op: z.literal("env"),
     name: z.string().regex(ENV_NAME),
@@ -103,6 +105,7 @@ const SUFFIXES: Partial<Record<PlanOperation["op"], readonly string[]>> = {
   node: [".node.ts"],
   workflow: [".workflow.ts", ".function.ts", ".event.ts"],
   hook: [".hook.ts"],
+  check: [".check.ts"],
 };
 
 /**

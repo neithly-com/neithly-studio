@@ -21,6 +21,8 @@ The page puts what it says on the left and, on the right, what the tool knows: v
 
 The **Versions** tab lists every version of a listed extension, grouped by major version, with a search and a box to show the pre-releases. Each row says its date, whether it is the installed or the latest one, whether it carries a known flaw, and how big a jump it is (major, minor or patch). Press a row to read its release notes, what it asks of other extensions and of the tool. The latest version has a main button; an older one offers **Go back to** it, after a question, because going back can remove what a newer version added. A version the registry revoked offers no button at all.
 
+The **Dependencies** tab says what the extension gives, then what it needs as a table: the name (press it to open that extension), the range asked, the version the project has and a state (present or missing) when a project is open, then what it does not go with and what it adapts to.
+
 A version the registry revokes is marked on its card, and its page asks you to update it.
 
 ## An extension that is not maintained
@@ -57,7 +59,7 @@ A module adds code to the applications of a kind (NestJS), such as routes, table
 
 1. With the project open, open the module and choose **Add to the applications of** the project.
 2. Pick the branch, the applications and the settings. You can rename its tables and columns here: only the names in the database change, and an update keeps yours.
-3. The tool adds the files as drafts of the branch you picked. It commits nothing: read the changes in the editor, then commit them like any other change.
+3. The tool adds the files as drafts of the branch you picked. It commits nothing: read the changes in the editor, then commit them like any other change. If a file it writes was saved in the meantime, from another tab for instance, nothing is written: start again.
 
 Before writing, the dialog shows the files, tables, routes and variables. **Plugs into** says what else of the application the module reaches, and which modules come before or after it there:
 
@@ -94,11 +96,11 @@ An extension can say what it needs, what it does not go with, and what it adapts
 
 ## Change or remove a module
 
-| You want to…                  | How                                                                                                                                                             |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Update or change the settings | Open the module again, on the branch that has it. Your changes are kept; where both changed the same lines, conflict markers are left for you to settle         |
-| Change its **Routes**         | Path, who may call (anyone, the key of the API, a signed-in user) and rate limit, as drafts of the branch. A blank field keeps what the module says             |
-| **Remove from** the project   | Drafts of the branch take its package away, with the extensions that need it if you ask. Tables stay with their rows, unless you tick the box and type the name |
+| You want to…                  | How                                                                                                                                                                                                                                                                                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Update or change the settings | Open the module again, on the branch that has it. Your changes are kept; where both changed the same lines, conflict markers are left for you to settle. The update reads the version installed from GitHub: when GitHub does not give it, the update is refused and nothing is written. Commit all the files of a new version together: the lock file alone is refused. |
+| Change its **Routes**         | Path, who may call (anyone, the key of the API, a signed-in user) and rate limit, as drafts of the branch. A blank field keeps what the module says                                                                                                                                                                                                                      |
+| **Remove from** the project   | Drafts of the branch take its package away, with the extensions that need it if you ask. Tables stay with their rows, unless you tick the box and type the name                                                                                                                                                                                                          |
 
 - A path another module has is refused.
 - A rate limit counts each caller apart: behind a proxy of the same private network, the caller is the one the proxy names in `X-Forwarded-For`.

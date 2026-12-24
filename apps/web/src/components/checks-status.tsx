@@ -46,6 +46,7 @@ import type { Job, Project } from "#src/api/generated/api.schemas";
 import { ActivityRow, BadgeSummary, useActivityMenu } from "#src/components/activity-menu";
 import { AnsiText } from "#src/components/ansi-text";
 import { blockingMigration, RemoveMigrationsDialog } from "#src/components/blocking-migrations";
+import { FormError } from "#src/components/form";
 import { Loading } from "#src/components/load-state";
 import { badgeClassName, type Tone } from "#src/components/project-status";
 import { repositoryRefusal } from "#src/components/repository-settings";
@@ -516,9 +517,14 @@ export function ChecksStatus({ projectId, branch }: { projectId: string; branch:
             <Loading>{t("loading")}</Loading>
           ) : (
             <>
-              <p className="text-destructive">
-                {t("loadFailed")} {repositoryRefusal(jobs.error)}
-              </p>
+              <FormError
+                size="inherit"
+                message={
+                  <>
+                    {t("loadFailed")} {repositoryRefusal(jobs.error)}
+                  </>
+                }
+              />
               <div className="flex gap-1">
                 <Button
                   variant="ghost"
@@ -584,7 +590,7 @@ export function ChecksStatus({ projectId, branch }: { projectId: string; branch:
                 </Button>
               </WritersOnly>
             </div>
-            {failure !== undefined && <p className="text-destructive">{failure}</p>}
+            <FormError message={failure} size="inherit" />
           </>
         )}
       </JobBadge>
@@ -913,11 +919,7 @@ function MigrationAnswers({
           {t("answers.dropped", { things: dropped.join(", ") })}
         </p>
       )}
-      {failure !== undefined && (
-        <p role="alert" className="text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError size="inherit" message={failure} />}
       <div>
         <Button type="submit" size="sm" className="h-7 text-xs" disabled={sending}>
           {sending ? t("answers.starting") : t("answers.write")}
@@ -1076,7 +1078,7 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
             </Button>
           )}
         </div>
-        {failure !== undefined && <p className="text-destructive">{failure}</p>}
+        <FormError message={failure} size="inherit" />
       </JobBadge>
       {busy && (
         <span role="status" className="sr-only">
@@ -1237,7 +1239,7 @@ function RowsValue({
         </Button>
       </div>
       <p className="text-muted-foreground">{t("rows.hint")}</p>
-      {failure !== undefined && <p className="text-destructive">{failure}</p>}
+      <FormError message={failure} size="inherit" />
     </form>
   );
 }
@@ -1582,7 +1584,7 @@ export function MigrationsStatus({
             </Button>
           )}
         </div>
-        {failure !== undefined && <p className="text-destructive">{failure}</p>}
+        <FormError message={failure} size="inherit" />
       </JobBadge>
       {/* Said as it runs, the popover closed too, as the line in the explorer said it. */}
       {running(latest) && (

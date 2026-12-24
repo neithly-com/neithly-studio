@@ -15,7 +15,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, isAbsolute, join, resolve } from "node:path";
+import { basename, delimiter, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
@@ -43,12 +43,13 @@ import {
 } from "@repo/extensions/apply";
 import { withoutDecisions } from "@repo/schemas/builds";
 
-import { baseEnv, CommandError, runCommand } from "#src/command";
+import { type Account, baseEnv, CommandError, runCommand } from "#src/command";
 import { type AppRun, runOf, spawnOf } from "#src/dev/app-run";
 import { DevBackends, DevUnavailable } from "#src/dev/dev-backends";
 import { DEV_MEMORY, DevProcess, killProcessesIn } from "#src/dev/dev-process";
 import { allocatePorts, appId, type DevConfig, devPassword, DevStore } from "#src/dev/dev-store";
 import { type AppEnv, ENV } from "#src/env";
+import { runExtensionChecks } from "#src/extension-checks";
 import { Isolation, isolationEnabled, projectUser } from "#src/isolation";
 import {
   holdDeploy,
@@ -94,8 +95,10 @@ import {
   pnpmArguments,
   scriptDecisions,
   staleDecisions,
+  manifestOf,
 } from "#src/packages/package-changes";
 import { Registry } from "#src/packages/registry";
+import { linksOnly, SharedStore } from "#src/packages/shared-store";
 import {
   changedPaths,
   Conflict,
@@ -416,8 +419,11 @@ function failureOutput(error: unknown) {
     const separator = written === "" || written.endsWith("\n") ? "" : "\n";
     return `${written}${separator}Stopped: ${error.message}`;
   }
-  return error instanceof Error ? error.message : String(error);
+  return messageOf(error);
 }
+
+/** What an error says, for a log or an answer. */
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
  * The workspaces of the projects: a folder each, with a bare git repository. What moves the
@@ -427,6 +433,8 @@ function failureOutput(error: unknown) {
 @Injectable()
 export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   private readonly root: string;
+  /** The one copy of the packages the projects link from; undefined when each keeps its own. */
+  private readonly sharedStore: SharedStore | undefined;
   private readonly locks = new Locks();
   private readonly indexes = new Map<string, Promise<ReturnType<typeof summaryOf>>>();
   /** The replays of migrations, by project and heads, the oldest first (K29). */
@@ -458,6 +466,21 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   constructor(@Inject(ENV) private readonly env: AppEnv) {
     this.root = resolve(env.WORKSPACES_DIR);
     this.isolation = new Isolation(isolationEnabled(env.ISOLATE), runCommand);
+    if (
+      env.SHARED_PACKAGES === "on" ||
+      (env.SHARED_PACKAGES === "auto" && this.isolation.enabled)
+    ) {
+      const dir = join(this.root, ".shared-store");
+      this.sharedStore = new SharedStore(dir, env.NPM_REGISTRY, {
+        account: () => this.isolation.account("shared-store", dir),
+        pnpm: (cwd, account, home, args, signal) =>
+          this.runPnpm(home, account, cwd, args, {}, undefined, signal),
+        command: (bin, args, cwd, account) => this.isolation.command(bin, args, cwd, account),
+        claim: (paths, account) => this.isolation.claim(paths, account),
+        own: (path, account) => this.isolation.own(path, account),
+        remove: (paths, cwd, account) => this.isolation.remove(paths, cwd, account),
+      });
+    }
     this.devStore = new DevStore(this.root);
     this.devBackends = new DevBackends(env.DEV_DATABASE_URL, env.DEV_VALKEY_URL);
     this.toolchains = new Toolchains(resolve(env.TOOLCHAINS_DIR));
@@ -524,6 +547,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     }
     // The users of the projects live in the container: a new one makes them again first.
     await this.isolation.restore(this.root, (message) => this.logger.warn(message));
+    await this.sharedStore
+      ?.restore()
+      .catch((error: Error) =>
+        this.logger.warn(`The user of the shared packages cannot be made: ${error.message}`),
+      );
     // Dev runs again as it was, from what its last deploy built: in the background, but in the
     // work of each project from now on, before any request can queue a job there.
     for (const projectId of await this.devStore.projectsUnwritten()) {
@@ -542,8 +570,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       this.sweepInactive().catch((error: Error) =>
         this.logger.warn(`The inactive branches were not swept: ${error.message}`),
       );
-    void sweep();
-    this.sweeper = setInterval(() => void sweep(), 24 * 60 * 60_000);
+    const clean = () =>
+      this.cleanSharedStore().catch((error: Error) =>
+        this.logger.warn(`The shared packages were not cleaned: ${error.message}`),
+      );
+    const sweepAndClean = () => sweep().then(clean);
+    void sweepAndClean();
+    this.sweeper = setInterval(() => void sweepAndClean(), 24 * 60 * 60_000);
     this.sweeper.unref();
   }
 
@@ -601,6 +634,51 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     return { removed };
   }
 
+  /**
+   * Removes from the shared store the packages no project holds any more, after the branches
+   * nobody uses are swept (their node_modules were what kept them). A day of grace keeps what a
+   * fill made and no project linked yet.
+   */
+  async cleanSharedStore() {
+    const store = this.sharedStore;
+    if (!store) return;
+    const homes: string[] = [];
+    // A root that cannot be read stops the cleaning: no home read is not "no project".
+    for (const entry of await readdir(this.root)) {
+      try {
+        homes.push(this.home(entry));
+      } catch {
+        // Not a project folder (the store, the Dev folders): nothing to read.
+      }
+    }
+    const done = await store.clean(homes, 24 * 60 * 60_000);
+    await this.dropOwnStores(homes);
+    if (done?.skipped) this.logger.warn(`The shared packages were not cleaned: ${done.skipped}`);
+    if (done && done.packages > 0) {
+      this.logger.log(`${done.packages} packages of the shared store removed, ${done.kept} kept`);
+    }
+  }
+
+  /**
+   * Removes the own store (`.pnpm-store`) of the projects that have installed through the shared
+   * one: a cache of what the shared store holds, kept by the node_modules made before it (hard
+   * links). It goes under the project's lock, where no install of the project runs, and only when
+   * its view exists. Its branches still on the old node_modules keep working; a later install
+   * without the shared store would fetch again.
+   */
+  private async dropOwnStores(homes: string[]) {
+    for (const home of homes) {
+      const id = basename(home);
+      if (!(await stat(join(home, ".store-view")).catch(() => undefined))) continue;
+      if (!(await stat(join(home, ".pnpm-store")).catch(() => undefined))) continue;
+      await this.locks.run(`${id}#work`, () =>
+        this.removeInProject(id, [join(home, ".pnpm-store")]).catch((error: Error) =>
+          this.logger.warn(`The own store of ${id} was not removed: ${error.message}`),
+        ),
+      );
+    }
+  }
+
   /** Removes from the store of a project the packages no folder of it holds any more. */
   private async pruneStore(projectId: string) {
     const home = this.home(projectId);
@@ -613,9 +691,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       ]);
       if (exitCode !== 0) this.logger.warn(`The store of ${projectId} was not pruned: ${output}`);
     } catch (error) {
-      this.logger.warn(
-        `The store of ${projectId} was not pruned: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.logger.warn(`The store of ${projectId} was not pruned: ${messageOf(error)}`);
     }
   }
 
@@ -875,7 +951,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         checkout: () => this.checkout(projectId, job, work, drafts?.changes),
         install: (live) =>
           this.install(projectId, work, live, resolves ? ["--no-frozen-lockfile"] : []),
-        checks: (live) => this.check(projectId, work, live),
+        checks: (live) => this.check(projectId, work, live, job),
       }),
     );
     return job;
@@ -887,7 +963,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    * project with no `format:check` script (one written by hand) has no format check: it is the
    * CI of the project that tells, so the tool never asks more than that CI does.
    */
-  private async check(projectId: string, work: string, live: Live) {
+  private async check(projectId: string, work: string, live: Live, job?: Job) {
     const format = await this.hasScript(work, "format:check");
     const formatted = format ? await this.pnpm(projectId, work, ["format:check"], {}, live) : null;
     const checked = await this.pnpm(
@@ -897,12 +973,25 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       {},
       live,
     );
-    if (!formatted) return checked;
-    // The format's exit code wins when both fail: the first thing the CI of the project says.
-    return {
-      exitCode: formatted.exitCode !== 0 ? formatted.exitCode : checked.exitCode,
-      output: tail(`${formatted.output}\n${checked.output}`),
+    // The checks the extensions bring run last, in a process of their own as the account of the
+    // project: a problem of theirs fails the job as one of the project's own would (ADR 0092).
+    const home = this.home(projectId);
+    const brought = await runExtensionChecks(work, {
+      account: await this.isolation.account(projectId, home),
+      signal: this.abortSignal(projectId),
+      env: { HOME: home, CI: "true", ...(await this.toolEnv(work, live)) },
+    });
+    if (job && brought.problems.length > 0) job.problems = brought.problems;
+    const lines = brought.problems.map(
+      (problem) => `${problem.file}${problem.path ? ` (${problem.path})` : ""}: ${problem.message}`,
+    );
+    const extra = lines.length > 0 ? `\n${lines.join("\n")}${brought.truncated ? "\n…" : ""}` : "";
+    const ended = {
+      exitCode: formatted && formatted.exitCode !== 0 ? formatted.exitCode : checked.exitCode,
+      output: tail(`${formatted ? `${formatted.output}\n` : ""}${checked.output}${extra}`),
     };
+    // The format's exit code wins when both fail: the first thing the CI of the project says.
+    return ended.exitCode === 0 && lines.length > 0 ? { ...ended, exitCode: 1 } : ended;
   }
 
   /** Whether the root `package.json` of a folder has this script. */
@@ -1107,7 +1196,9 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    * `pnpm install` in a folder, with the project's own store. Under CI, as here, it refuses a
    * lockfile that does not have what the manifests ask.
    */
-  private install(projectId: string, folder: string, live?: Live, options: string[] = []) {
+  private async install(projectId: string, folder: string, live?: Live, options: string[] = []) {
+    const shared = await this.installShared(projectId, folder, live, options);
+    if (shared) return shared;
     return this.pnpm(
       projectId,
       folder,
@@ -1115,6 +1206,43 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       {},
       live,
     );
+  }
+
+  /**
+   * The install of a folder that links its packages from the store shared by the projects
+   * (ADR 0095): the tool fills the store from the lockfile, the project's user links from a view
+   * of it. undefined when it cannot, for whatever reason: the project's own store then installs,
+   * as it always did, and says what is wrong if something is.
+   */
+  private async installShared(
+    projectId: string,
+    folder: string,
+    live: Live | undefined,
+    options: string[],
+  ) {
+    const store = this.sharedStore;
+    if (!store || !linksOnly(options)) return undefined;
+    try {
+      const signal = this.abortSignal(projectId);
+      const home = this.home(projectId);
+      const account = await this.isolation.account(projectId, home);
+      return await store.installing(async () => {
+        if (!(await store.fill(folder, { account }, signal))) return undefined;
+        const view = await store.view(home, account);
+        const linked = await this.pnpm(
+          projectId,
+          folder,
+          ["install", ...options, ...SharedStore.linkOptions(view)],
+          {},
+          live,
+        );
+        if (linked.exitCode !== 0) return undefined;
+        return linked;
+      });
+    } catch (error) {
+      this.logger.warn(`The shared packages were not used for ${projectId}: ${messageOf(error)}`);
+      return undefined;
+    }
   }
 
   /**
@@ -1130,9 +1258,29 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   ) {
     const home = this.home(projectId);
     const account = await this.isolation.account(projectId, home);
+    return this.runPnpm(home, account, work, args, extra, live, this.abortSignal(projectId));
+  }
+
+  /** pnpm in a folder, as an account, with a home of its own and the tools of the folder. */
+  private async runPnpm(
+    home: string,
+    account: Account,
+    work: string,
+    args: string[],
+    extra: Record<string, string> = {},
+    live?: Live,
+    signal?: AbortSignal,
+  ) {
     const linux = process.platform === "linux";
     const pnpm = pnpmCommand(this.env.PNPM);
     const tools = await this.toolEnv(work, live);
+    // A project installed through the shared store has links to its view, which a reinstall made
+    // before a script (pnpm's `verifyDepsBeforeRun`) would replace by its own copy of every
+    // package, fetched again into a store that nothing cleans. The tool installs on its own.
+    const viewed = await stat(join(home, ".store-view")).then(
+      () => true,
+      () => false,
+    );
     const { stdout, stderr, exitCode } = await runCommand(
       linux ? "nice" : pnpm.bin,
       linux ? ["-n", "10", pnpm.bin, ...pnpm.args, ...args] : [...pnpm.args, ...args],
@@ -1142,13 +1290,14 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         account,
         maxOutput: 64 * 1024 * 1024,
         accept: () => true,
-        signal: this.abortSignal(projectId),
+        ...(signal ? { signal } : {}),
         ...(live ? { onOutput: live } : {}),
         env: {
           HOME: home,
           CI: "true",
           TURBO_TELEMETRY_DISABLED: "1",
           NODE_OPTIONS: "--max-old-space-size=2048",
+          ...(viewed ? { pnpm_config_verify_deps_before_run: "false" } : {}),
           ...tools,
           ...extra,
         },
@@ -1220,6 +1369,10 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       const account = await this.isolation.account(projectId, home);
       await this.isolation.readable(work, home, account);
       const before = await this.readTexts(work, paths);
+      // pnpm succeeds on a filter that matches nothing: the answer would say it was done.
+      if (change.target !== "." && !before.has(manifestOf(change))) {
+        throw new InvalidRequest(`${change.target} has no ${manifestOf(change).split("/").at(-1)}`);
+      }
       const live: Live = () => {};
       const done = await this.changePackages(projectId, work, change, live);
       if (done.exitCode !== 0) throw new InvalidRequest(done.output);
@@ -2138,7 +2291,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       if (error instanceof LanguageServerRefusal) throw error;
       // The console only gets « failed »: the cause is said here, or nobody can find it.
       this.logger.error(
-        `The language server of ${id} (${name}) did not start: ${error instanceof Error ? error.message : String(error)}`,
+        `The language server of ${id} (${name}) did not start: ${messageOf(error)}`,
       );
       throw new LanguageServerRefusal(CLOSE.failed, "failed");
     }
@@ -3132,7 +3285,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       })
       .catch((error: unknown) =>
         this.logger.warn(
-          `The folders of ${branch} of ${projectId} were not removed: ${error instanceof Error ? error.message : String(error)}`,
+          `The folders of ${branch} of ${projectId} were not removed: ${messageOf(error)}`,
         ),
       );
   }

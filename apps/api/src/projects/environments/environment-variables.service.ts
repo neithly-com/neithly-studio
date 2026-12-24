@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { type Db, environmentsTable } from "@repo/db";
+import { type Db } from "@repo/db";
 import {
   asksApiKey,
   checkVariables,
@@ -8,14 +8,13 @@ import {
   type EnvironmentParams,
 } from "@repo/environment-reader";
 import { type EnvironmentVariables, servesAdmin } from "@repo/schemas";
-import { and, eq } from "drizzle-orm";
 
 import { DB } from "#src/database";
 import { DEV_BRANCH } from "#src/projects/dev/dev.service";
 import { AdminClient, httpErrorOf } from "#src/projects/environments/admin-client";
+import { environmentOf } from "#src/projects/project-rows";
 import { ProjectsService } from "#src/projects/projects.service";
-import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
-import { refuse } from "#src/refusals";
+import { ExecutorClient, textIfAny } from "#src/projects/repository/executor-client";
 
 /**
  * Which variables each API of an environment lacks of what its code expects (ADR 0043). The code
@@ -32,21 +31,7 @@ export class EnvironmentVariablesService {
   ) {}
 
   async read(params: EnvironmentParams): Promise<EnvironmentVariables> {
-    const [environment] = await this.db
-      .select({
-        branch: environmentsTable.branch,
-        deployedByTool: environmentsTable.deployedByTool,
-      })
-      .from(environmentsTable)
-      .where(
-        and(
-          eq(environmentsTable.id, params.environmentId),
-          eq(environmentsTable.projectId, params.projectId),
-        ),
-      );
-    if (!environment) {
-      throw refuse.notFound("no_such_environment", "No such environment in this project");
-    }
+    const environment = await environmentOf(this.db, params.projectId, params.environmentId);
     // Dev follows `dev` until it is given another branch (ADR 0020).
     const branch = environment.branch ?? (environment.deployedByTool ? DEV_BRANCH : null);
     const deployed = (await this.projects.deployed(params)).filter((item) => servesAdmin(item));
@@ -86,7 +71,7 @@ export class EnvironmentVariablesService {
    */
   async declared(projectId: string, branch: string, slug: string) {
     const [example, lock] = await Promise.all([
-      this.text(projectId, branch, `apps/${slug}/.env.example`),
+      textIfAny(this.executor, projectId, branch, `apps/${slug}/.env.example`),
       this.lockText(projectId, branch),
     ]);
     const asksKey =
@@ -98,8 +83,8 @@ export class EnvironmentVariablesService {
   async lockText(projectId: string, branch: string) {
     const OLD_lock = "nocode.extensions.json";
     return (
-      (await this.text(projectId, branch, "neithly-studio.extensions.json")) ??
-      (await this.text(projectId, branch, OLD_lock))
+      (await textIfAny(this.executor, projectId, branch, "neithly-studio.extensions.json")) ??
+      (await textIfAny(this.executor, projectId, branch, OLD_lock))
     );
   }
 
@@ -115,20 +100,8 @@ export class EnvironmentVariablesService {
       (path) => path.startsWith(`apps/${slug}/src/`) && path.endsWith(".controller.ts"),
     );
     for (const path of [...controllers, ...modules.files]) {
-      if (asksApiKey((await this.text(projectId, branch, path)) ?? "")) return true;
+      if (asksApiKey((await textIfAny(this.executor, projectId, branch, path)) ?? "")) return true;
     }
     return false;
-  }
-
-  /** The text of a file of the branch, null when it is not there. */
-  private async text(projectId: string, branch: string, path: string) {
-    try {
-      return (await this.executor.file(projectId, branch, path)).content ?? "";
-    } catch (error) {
-      if (error instanceof ExecutorError && error.statusCode === 404) {
-        return null;
-      }
-      throw error;
-    }
   }
 }

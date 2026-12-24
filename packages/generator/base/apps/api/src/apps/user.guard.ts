@@ -55,6 +55,11 @@ interface ExtensionUsers {
   roleOf?(userId: string): Promise<string | null | undefined>;
   /** Gives a role through the roles provider: false when none is installed. */
   setRoleOf?(userId: string, role: string | null): Promise<boolean>;
+  /**
+   * Tells the extensions a person was made (hook point `api.person-created@1`), so that they clear
+   * what they kept under that id; throws if one could not. Absent in a runtime older than the point.
+   */
+  personCreated?(person: { id: string; provider: string; name: string | null }): Promise<void>;
 }
 
 /**
@@ -176,8 +181,16 @@ export class People implements OnModuleInit {
     return person;
   }
 
-  /** At their first call, without a role. Two first calls at once make one row. */
+  /**
+   * At their first call, without a role. Two first calls at once make one row. A person made again
+   * (their row was deleted, and the sign-in gives the same id) must not take back what an extension
+   * kept under that id, a role, a profile, a group: the extensions clear it (`api.person-created@1`)
+   * BEFORE the row is made, so that no call ever finds the row while the old rights are still there,
+   * and a crash between the two leaves no row to let them back in. Clearing is idempotent: two
+   * first calls at once both clear. If an extension cannot, the call fails and the next one tries again.
+   */
   private async add(id: string, provider: string, name: string | null) {
+    await this.extensions?.personCreated?.({ id, provider, name });
     await this.db.insert(authUsersTable).values({ id, provider, name }).onConflictDoNothing();
     return this.find(id);
   }

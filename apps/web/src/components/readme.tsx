@@ -224,7 +224,9 @@ function componentsOf(repository: ReadmeRepository): Components {
       </td>
     ),
     pre: ({ children }) => (
+      // A block that scrolls sideways is reached by the keyboard, to be read whole.
       <pre
+        tabIndex={0}
         className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs"
         data-scroll=""
       >

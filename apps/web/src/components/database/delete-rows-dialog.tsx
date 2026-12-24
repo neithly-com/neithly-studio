@@ -10,6 +10,7 @@ import {
   Consequences,
 } from "#src/components/confirmation";
 import { type Pointing, pointingSaid, refuses } from "#src/components/database/pointing-rows";
+import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { DialogShell } from "#src/components/ui/dialog";
@@ -133,11 +134,7 @@ export function DeleteRowsDialog({
           ))
         )}
       </Consequences>
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
       <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
           {t("common:actions.cancel")}

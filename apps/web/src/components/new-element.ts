@@ -265,6 +265,20 @@ export async function settledFile(
 }
 
 /**
+ * The text formatted as the project formats its files, for a file written again: a module named
+ * again may now be too long for its line. One the formatter refuses keeps its text as it is.
+ */
+export async function formatted(projectId: string, branch: string, path: string, text: string) {
+  // The formatter takes TypeScript files only (`formatFileSchema`).
+  if (!path.endsWith(".ts")) return text;
+  try {
+    return (await formatRepositoryFile(projectId, { branch, path, content: text })).content;
+  } catch {
+    return text;
+  }
+}
+
+/**
  * Saves the files a creation wrote as drafts, all or none, formatted as the project formats its
  * files: an added one from the head the drafts were listed at, a changed one from what was read.
  */

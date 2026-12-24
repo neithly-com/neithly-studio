@@ -8,7 +8,7 @@ import {
   useListApiKeys,
   useRevokeApiKey,
 } from "#src/api/generated/api";
-import { errorMessage } from "#src/components/form";
+import { errorMessage, FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { SecretOnce } from "#src/components/secret-once";
 import { Section } from "#src/components/settings-rows";
@@ -166,11 +166,7 @@ export function ApiKeysSection() {
             {t("apiKeys.make")}
           </Button>
         </form>
-        {problem && (
-          <p role="alert" className="text-sm text-destructive">
-            {problem}
-          </p>
-        )}
+        <FormError message={problem} />
       </div>
     </Section>
   );

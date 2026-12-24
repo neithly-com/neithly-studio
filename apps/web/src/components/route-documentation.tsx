@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { CodeTokens } from "#src/components/code-text";
+import { FormError } from "#src/components/form";
 import type { RouteEdit } from "#src/components/route-dialogs";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
@@ -88,304 +89,305 @@ export function RouteDocumentation({
   }
   const examples = (doc?.responses ?? []).filter((response) => response.example !== undefined);
   return (
-    <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_20rem] gap-6 overflow-auto p-4 max-lg:grid-cols-1">
-      <div className="flex min-w-0 flex-col gap-6">
-        <section className="flex flex-col gap-1.5">
-          <h3 className="text-sm font-medium">{t("flows.doc.summary")}</h3>
-          <Input
-            value={summary}
-            readOnly={!onEdit}
-            placeholder={t("flows.doc.summaryPlaceholder")}
-            onChange={(event) => setSummary(event.target.value)}
-            onBlur={() => void save({ summary, description })}
-          />
-        </section>
-        <section className="flex flex-col gap-1.5">
-          <h3 className="text-sm font-medium">
-            {t("flows.doc.description")}{" "}
-            <span className="font-normal text-muted-foreground">· {t("flows.doc.markdown")}</span>
-          </h3>
-          <Textarea
-            value={description}
-            readOnly={!onEdit}
-            rows={3}
-            placeholder={t("flows.doc.descriptionPlaceholder")}
-            onChange={(event) => setDescription(event.target.value)}
-            onBlur={() => void save({ summary, description })}
-          />
-        </section>
-        {refused !== undefined && (
-          <p role="alert" className="text-sm text-destructive">
-            {t("flows.doc.notSaved", { reason: refused })}
-          </p>
-        )}
-        {((doc && doc.inputs.length > 0) || onEdit) && (
+    // By the room of the pane, not of the window: the explorer and the routes take most of it.
+    <div className="@container h-full min-h-0 overflow-auto">
+      <div className="grid gap-6 p-4 @2xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-6">
           <section className="flex flex-col gap-1.5">
-            <h3 className="text-sm font-medium">{t("flows.doc.inputs")}</h3>
-            <table className="w-full text-left text-sm">
-              <thead className="text-xs text-muted-foreground">
-                <tr>
-                  <th className="py-1 pr-3 font-normal">{t("flows.doc.name")}</th>
-                  <th className="py-1 pr-3 font-normal">{t("flows.doc.where")}</th>
-                  <th className="py-1 font-normal">{t("flows.doc.descriptionColumn")}</th>
-                  <th className="w-8" />
-                </tr>
-              </thead>
-              <tbody>
-                {(doc?.inputs ?? []).map((each) => (
-                  <tr key={`${each.in}:${each.name}`} className="border-t align-middle">
-                    <td className="py-1.5 pr-3 font-mono">{each.name}</td>
-                    <td className="py-1.5 pr-3 text-muted-foreground">
-                      {t(`flows.doc.${each.in}`)}
-                      {each.required === true && ` · ${t("flows.doc.required")}`}
-                    </td>
-                    <td className="py-1.5 pr-2">
-                      {onEdit ? (
-                        <DescriptionCell
-                          label={t("flows.doc.inputDescription", { name: each.name })}
-                          value={each.description ?? ""}
-                          onSave={(next) =>
-                            void send({
-                              kind: "route-doc-item",
-                              route,
-                              input: { name: each.name, in: each.in },
-                              description: next,
-                            })
-                          }
-                        />
-                      ) : (
-                        each.description
-                      )}
-                    </td>
-                    <td>
-                      {onEdit && (
-                        <IconButton
-                          label={t("flows.doc.removeInput", { name: each.name })}
-                          onClick={() =>
-                            void send({
-                              kind: "route-doc-item",
-                              route,
-                              input: { name: each.name, in: each.in },
-                              remove: true,
-                            })
-                          }
-                        >
-                          <Trash2 aria-hidden className="size-3.5" />
-                        </IconButton>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {onEdit && (
-                  <tr className="border-t align-middle">
-                    <td className="py-1.5 pr-3">
-                      <Input
-                        id={ids.input}
-                        aria-label={t("flows.doc.newInput")}
-                        placeholder={t("flows.doc.newInput")}
-                        value={input.name}
-                        onChange={(event) => setInput({ ...input, name: event.target.value })}
-                        className="h-7 font-mono"
-                      />
-                    </td>
-                    <td className="py-1.5 pr-3">
-                      <Select
-                        aria-label={t("flows.doc.where")}
-                        className="w-28"
-                        value={input.in}
-                        onChange={(event) =>
-                          setInput({ ...input, in: event.target.value as "query" | "path" })
-                        }
-                      >
-                        <option value="query">{t("flows.doc.query")}</option>
-                        <option value="path">{t("flows.doc.path")}</option>
-                      </Select>
-                    </td>
-                    <td />
-                    <td>
-                      <IconButton
-                        label={t("flows.doc.addInput")}
-                        disabled={input.name.trim() === ""}
-                        onClick={() =>
-                          void send({
-                            kind: "route-doc-item",
-                            route,
-                            input: { name: input.name.trim(), in: input.in },
-                            description: "",
-                          }).then((done) => done && setInput({ name: "", in: input.in }))
-                        }
-                      >
-                        <Plus aria-hidden className="size-4" />
-                      </IconButton>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+            <h3 className="text-sm font-medium">{t("flows.doc.summary")}</h3>
+            <Input
+              value={summary}
+              readOnly={!onEdit}
+              placeholder={t("flows.doc.summaryPlaceholder")}
+              onChange={(event) => setSummary(event.target.value)}
+              onBlur={() => void save({ summary, description })}
+            />
           </section>
-        )}
-        {((doc && doc.responses.length > 0) || onEdit) && (
           <section className="flex flex-col gap-1.5">
-            <h3 className="text-sm font-medium">{t("flows.doc.responses")}</h3>
-            <table className="w-full text-left text-sm">
-              <thead className="text-xs text-muted-foreground">
-                <tr>
-                  <th className="w-20 py-1 pr-3 font-normal">{t("flows.doc.status")}</th>
-                  <th className="py-1 font-normal">{t("flows.doc.descriptionColumn")}</th>
-                  <th className="w-8" />
-                </tr>
-              </thead>
-              <tbody>
-                {(doc?.responses ?? []).map((response) => (
-                  <tr key={response.status} className="border-t align-middle">
-                    <td className={`py-1.5 pr-3 font-mono ${statusColor(response.status)}`}>
-                      {response.status}
-                    </td>
-                    <td className="py-1.5 pr-2">
-                      {onEdit ? (
-                        <DescriptionCell
-                          label={t("flows.doc.responseDescription", { status: response.status })}
-                          value={response.description ?? ""}
-                          onSave={(next) =>
-                            void send({
-                              kind: "route-doc-item",
-                              route,
-                              response: response.status,
-                              description: next,
-                            })
-                          }
-                        />
-                      ) : (
-                        response.description
-                      )}
-                    </td>
-                    <td>
-                      {onEdit && (
-                        <IconButton
-                          label={t("flows.doc.removeResponse", { status: response.status })}
-                          onClick={() =>
-                            void send({
-                              kind: "route-doc-item",
-                              route,
-                              response: response.status,
-                              remove: true,
-                            })
-                          }
-                        >
-                          <Trash2 aria-hidden className="size-3.5" />
-                        </IconButton>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {onEdit && (
-                  <tr className="border-t align-middle">
-                    <td className="py-1.5 pr-3">
-                      <Input
-                        id={ids.status}
-                        aria-label={t("flows.doc.newStatus")}
-                        placeholder="404"
-                        inputMode="numeric"
-                        value={status.code}
-                        onChange={(event) => setStatus({ ...status, code: event.target.value })}
-                        className="h-7 font-mono"
-                      />
-                    </td>
-                    <td className="py-1.5 pr-2">
-                      <Input
-                        aria-label={t("flows.doc.newResponse")}
-                        placeholder={t("flows.doc.newResponse")}
-                        value={status.description}
-                        onChange={(event) =>
-                          setStatus({ ...status, description: event.target.value })
-                        }
-                        className="h-7"
-                      />
-                    </td>
-                    <td>
-                      <IconButton
-                        label={t("flows.doc.addResponse")}
-                        disabled={!/^[1-5]\d\d$/.test(status.code.trim())}
-                        onClick={() =>
-                          void send({
-                            kind: "route-doc-item",
-                            route,
-                            response: Number(status.code.trim()),
-                            description: status.description,
-                          }).then((done) => done && setStatus({ code: "", description: "" }))
-                        }
-                      >
-                        <Plus aria-hidden className="size-4" />
-                      </IconButton>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </section>
-        )}
-        {examples.map((response) => (
-          <section key={response.status} className="flex flex-col gap-1.5">
             <h3 className="text-sm font-medium">
-              {t("flows.doc.example", { status: response.status })}{" "}
-              <span className="font-normal text-muted-foreground">· {t("flows.doc.json")}</span>
+              {t("flows.doc.description")}{" "}
+              <span className="font-normal text-muted-foreground">· {t("flows.doc.markdown")}</span>
             </h3>
-            <pre
-              className="overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs"
-              data-scroll=""
-            >
-              <CodeTokens code={JSON.stringify(response.example, null, 2)} language="json" />
-            </pre>
+            <Textarea
+              value={description}
+              readOnly={!onEdit}
+              rows={3}
+              placeholder={t("flows.doc.descriptionPlaceholder")}
+              onChange={(event) => setDescription(event.target.value)}
+              onBlur={() => void save({ summary, description })}
+            />
           </section>
-        ))}
-      </div>
-      <aside aria-label={t("flows.doc.preview")} className="flex min-w-0 flex-col gap-2">
-        <h3 className="text-sm font-medium">{t("flows.doc.preview")}</h3>
-        <div className="overflow-hidden rounded-md border text-xs">
-          <div className="flex items-center gap-2 border-b bg-muted/40 px-3 py-2">
-            {method && <span className="font-mono font-semibold">{method}</span>}
-            <span className="min-w-0 flex-1 truncate font-mono">{path}</span>
-            <span className="truncate text-muted-foreground">{summary}</span>
-          </div>
-          <div className="flex flex-col gap-2 p-3">
-            {description !== "" && <p className="whitespace-pre-line">{description}</p>}
-            {doc && doc.inputs.length > 0 && (
-              <>
-                <h4 className="font-semibold">{t("flows.doc.previewParameters")}</h4>
-                {doc.inputs.map((each) => (
-                  <p key={`${each.in}:${each.name}`} className="flex gap-3">
-                    <span className="w-14 shrink-0 font-mono">{each.name}</span>
-                    <span className="text-muted-foreground">
-                      ({each.in}){each.description ? ` · ${each.description}` : ""}
-                    </span>
-                  </p>
-                ))}
-              </>
-            )}
-            {doc && doc.responses.length > 0 && (
-              <>
-                <h4 className="font-semibold">{t("flows.doc.responses")}</h4>
-                {doc.responses.map((response) => (
-                  <p key={response.status} className="flex gap-3">
-                    <span className="w-14 shrink-0 font-mono">{response.status}</span>
-                    <span className="text-muted-foreground">{response.description}</span>
-                  </p>
-                ))}
-              </>
-            )}
-          </div>
+          {refused !== undefined && (
+            <FormError message={t("flows.doc.notSaved", { reason: refused })} />
+          )}
+          {((doc && doc.inputs.length > 0) || onEdit) && (
+            <section className="flex flex-col gap-1.5">
+              <h3 className="text-sm font-medium">{t("flows.doc.inputs")}</h3>
+              <table className="w-full text-left text-sm">
+                <thead className="text-xs text-muted-foreground">
+                  <tr>
+                    <th className="py-1 pr-3 font-normal">{t("flows.doc.name")}</th>
+                    <th className="py-1 pr-3 font-normal">{t("flows.doc.where")}</th>
+                    <th className="py-1 font-normal">{t("flows.doc.descriptionColumn")}</th>
+                    <th className="w-8" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {(doc?.inputs ?? []).map((each) => (
+                    <tr key={`${each.in}:${each.name}`} className="border-t align-middle">
+                      <td className="py-1.5 pr-3 font-mono">{each.name}</td>
+                      <td className="py-1.5 pr-3 text-muted-foreground">
+                        {t(`flows.doc.${each.in}`)}
+                        {each.required === true && ` · ${t("flows.doc.required")}`}
+                      </td>
+                      <td className="py-1.5 pr-2">
+                        {onEdit ? (
+                          <DescriptionCell
+                            label={t("flows.doc.inputDescription", { name: each.name })}
+                            value={each.description ?? ""}
+                            onSave={(next) =>
+                              void send({
+                                kind: "route-doc-item",
+                                route,
+                                input: { name: each.name, in: each.in },
+                                description: next,
+                              })
+                            }
+                          />
+                        ) : (
+                          each.description
+                        )}
+                      </td>
+                      <td>
+                        {onEdit && (
+                          <IconButton
+                            label={t("flows.doc.removeInput", { name: each.name })}
+                            onClick={() =>
+                              void send({
+                                kind: "route-doc-item",
+                                route,
+                                input: { name: each.name, in: each.in },
+                                remove: true,
+                              })
+                            }
+                          >
+                            <Trash2 aria-hidden className="size-3.5" />
+                          </IconButton>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {onEdit && (
+                    <tr className="border-t align-middle">
+                      <td className="py-1.5 pr-3">
+                        <Input
+                          id={ids.input}
+                          aria-label={t("flows.doc.newInput")}
+                          placeholder={t("flows.doc.newInput")}
+                          value={input.name}
+                          onChange={(event) => setInput({ ...input, name: event.target.value })}
+                          className="h-7 font-mono"
+                        />
+                      </td>
+                      <td className="py-1.5 pr-3">
+                        <Select
+                          aria-label={t("flows.doc.where")}
+                          className="w-28"
+                          value={input.in}
+                          onChange={(event) =>
+                            setInput({ ...input, in: event.target.value as "query" | "path" })
+                          }
+                        >
+                          <option value="query">{t("flows.doc.query")}</option>
+                          <option value="path">{t("flows.doc.path")}</option>
+                        </Select>
+                      </td>
+                      <td />
+                      <td>
+                        <IconButton
+                          label={t("flows.doc.addInput")}
+                          disabled={input.name.trim() === ""}
+                          onClick={() =>
+                            void send({
+                              kind: "route-doc-item",
+                              route,
+                              input: { name: input.name.trim(), in: input.in },
+                              description: "",
+                            }).then((done) => done && setInput({ name: "", in: input.in }))
+                          }
+                        >
+                          <Plus aria-hidden className="size-4" />
+                        </IconButton>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </section>
+          )}
+          {((doc && doc.responses.length > 0) || onEdit) && (
+            <section className="flex flex-col gap-1.5">
+              <h3 className="text-sm font-medium">{t("flows.doc.responses")}</h3>
+              <table className="w-full text-left text-sm">
+                <thead className="text-xs text-muted-foreground">
+                  <tr>
+                    <th className="w-20 py-1 pr-3 font-normal">{t("flows.doc.status")}</th>
+                    <th className="py-1 font-normal">{t("flows.doc.descriptionColumn")}</th>
+                    <th className="w-8" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {(doc?.responses ?? []).map((response) => (
+                    <tr key={response.status} className="border-t align-middle">
+                      <td className={`py-1.5 pr-3 font-mono ${statusColor(response.status)}`}>
+                        {response.status}
+                      </td>
+                      <td className="py-1.5 pr-2">
+                        {onEdit ? (
+                          <DescriptionCell
+                            label={t("flows.doc.responseDescription", { status: response.status })}
+                            value={response.description ?? ""}
+                            onSave={(next) =>
+                              void send({
+                                kind: "route-doc-item",
+                                route,
+                                response: response.status,
+                                description: next,
+                              })
+                            }
+                          />
+                        ) : (
+                          response.description
+                        )}
+                      </td>
+                      <td>
+                        {onEdit && (
+                          <IconButton
+                            label={t("flows.doc.removeResponse", { status: response.status })}
+                            onClick={() =>
+                              void send({
+                                kind: "route-doc-item",
+                                route,
+                                response: response.status,
+                                remove: true,
+                              })
+                            }
+                          >
+                            <Trash2 aria-hidden className="size-3.5" />
+                          </IconButton>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {onEdit && (
+                    <tr className="border-t align-middle">
+                      <td className="py-1.5 pr-3">
+                        <Input
+                          id={ids.status}
+                          aria-label={t("flows.doc.newStatus")}
+                          placeholder="404"
+                          inputMode="numeric"
+                          value={status.code}
+                          onChange={(event) => setStatus({ ...status, code: event.target.value })}
+                          className="h-7 font-mono"
+                        />
+                      </td>
+                      <td className="py-1.5 pr-2">
+                        <Input
+                          aria-label={t("flows.doc.newResponse")}
+                          placeholder={t("flows.doc.newResponse")}
+                          value={status.description}
+                          onChange={(event) =>
+                            setStatus({ ...status, description: event.target.value })
+                          }
+                          className="h-7"
+                        />
+                      </td>
+                      <td>
+                        <IconButton
+                          label={t("flows.doc.addResponse")}
+                          disabled={!/^[1-5]\d\d$/.test(status.code.trim())}
+                          onClick={() =>
+                            void send({
+                              kind: "route-doc-item",
+                              route,
+                              response: Number(status.code.trim()),
+                              description: status.description,
+                            }).then((done) => done && setStatus({ code: "", description: "" }))
+                          }
+                        >
+                          <Plus aria-hidden className="size-4" />
+                        </IconButton>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </section>
+          )}
+          {examples.map((response) => (
+            <section key={response.status} className="flex flex-col gap-1.5">
+              <h3 className="text-sm font-medium">
+                {t("flows.doc.example", { status: response.status })}{" "}
+                <span className="font-normal text-muted-foreground">· {t("flows.doc.json")}</span>
+              </h3>
+              <pre
+                className="overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs"
+                data-scroll=""
+              >
+                <CodeTokens code={JSON.stringify(response.example, null, 2)} language="json" />
+              </pre>
+            </section>
+          ))}
         </div>
-        {swaggerUrl !== undefined && (
-          <a
-            href={swaggerUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-          >
-            {t("flows.doc.openSwagger")} <ExternalLink aria-hidden className="size-3.5" />
-          </a>
-        )}
-      </aside>
+        <aside aria-label={t("flows.doc.preview")} className="flex min-w-0 flex-col gap-2">
+          <h3 className="text-sm font-medium">{t("flows.doc.preview")}</h3>
+          <div className="overflow-hidden rounded-md border text-xs">
+            <div className="flex items-center gap-2 border-b bg-muted/40 px-3 py-2">
+              {method && <span className="font-mono font-semibold">{method}</span>}
+              <span className="min-w-0 flex-1 truncate font-mono">{path}</span>
+              <span className="truncate text-muted-foreground">{summary}</span>
+            </div>
+            <div className="flex flex-col gap-2 p-3">
+              {description !== "" && <p className="whitespace-pre-line">{description}</p>}
+              {doc && doc.inputs.length > 0 && (
+                <>
+                  <h4 className="font-semibold">{t("flows.doc.previewParameters")}</h4>
+                  {doc.inputs.map((each) => (
+                    <p key={`${each.in}:${each.name}`} className="flex gap-3">
+                      <span className="w-14 shrink-0 font-mono">{each.name}</span>
+                      <span className="text-muted-foreground">
+                        ({each.in}){each.description ? ` · ${each.description}` : ""}
+                      </span>
+                    </p>
+                  ))}
+                </>
+              )}
+              {doc && doc.responses.length > 0 && (
+                <>
+                  <h4 className="font-semibold">{t("flows.doc.responses")}</h4>
+                  {doc.responses.map((response) => (
+                    <p key={response.status} className="flex gap-3">
+                      <span className="w-14 shrink-0 font-mono">{response.status}</span>
+                      <span className="text-muted-foreground">{response.description}</span>
+                    </p>
+                  ))}
+                </>
+              )}
+            </div>
+          </div>
+          {swaggerUrl !== undefined && (
+            <a
+              href={swaggerUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              {t("flows.doc.openSwagger")} <ExternalLink aria-hidden className="size-3.5" />
+            </a>
+          )}
+        </aside>
+      </div>
     </div>
   );
 }

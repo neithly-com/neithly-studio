@@ -53,6 +53,7 @@ import { ExtensionsService } from "#src/extensions/extensions.service";
 import { GitHubError } from "#src/extensions/github";
 import { MarketplaceService, MarketplaceUnavailable } from "#src/extensions/marketplace.service";
 import { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
+import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 
 const STATUS: Record<GitHubError["problem"], number> = {
   repository_not_found: 404,
@@ -104,7 +105,7 @@ const projectExtensionParams = projectParams.extend({ extensionId: z.string().mi
 const branchQuery = z.object({ branch: branchNameSchema });
 
 @ApiTags("extensions")
-@UseFilters(GitHubErrorFilter, MarketplaceUnavailableFilter)
+@UseFilters(GitHubErrorFilter, MarketplaceUnavailableFilter, ExecutorErrorFilter)
 @Controller()
 export class ExtensionsController {
   constructor(

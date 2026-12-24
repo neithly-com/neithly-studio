@@ -39,6 +39,7 @@ import {
 } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
+import { FormError } from "#src/components/form";
 import {
   rowOf,
   type KnownEvent,
@@ -1542,7 +1543,7 @@ function ConflictForm({
           />
         )}
       </fieldset>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      <FormError message={error} size="xs" />
     </div>
   );
 }
@@ -1989,7 +1990,7 @@ function InsertHint({ missing }: { missing: readonly string[] }) {
   return (
     <>
       {missing.length > 0 && (
-        <span className="block font-medium text-amber-800 dark:text-amber-400">
+        <span className="block font-medium text-status-waiting">
           <Trans
             t={t}
             count={missing.length}

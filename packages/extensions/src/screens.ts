@@ -339,6 +339,13 @@ const choicesSource = z.object({
   title: z.string().min(1).max(100),
 });
 
+/** Rows of a table of the app that tell what a person has: their role, their profiles. */
+const personRows = z.object({
+  table: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/),
+  user: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/),
+  value: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/),
+});
+
 /** What names a picker in the address of the page, and what names a table or a column of the app. */
 const pickerName = z.string().regex(/^[a-z][a-z0-9_]{0,29}$/);
 const columnName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/);
@@ -522,18 +529,41 @@ const component: z.ZodType<Component> = z.lazy(() =>
       removable: z.boolean().default(false),
       maxItems: z.int().min(1).max(200).default(50),
     }),
-    z.object({
-      // What a role and some profiles could do on Dev (ADR 0090): counted by the extension's own
-      // code in the app, read only, numbers only. The lists come from documents, as `choices` do.
-      type: z.literal("simulate"),
-      title: text,
-      roles: choicesSource,
-      profiles: choicesSource.optional(),
-      /** Whether one person (their id in the app) may be given too: their own rows depend on them. */
-      person: z.boolean().default(false),
-      /** The `picker` of the screen that gives the person, so that none is typed here. */
-      personFrom: pickerName.optional(),
-    }),
+    z
+      .object({
+        // What a role and some profiles could do on Dev (ADR 0090): counted by the extension's own
+        // code in the app, read only, numbers only. The lists come from documents, as `choices` do.
+        type: z.literal("simulate"),
+        title: text,
+        roles: choicesSource,
+        profiles: choicesSource.optional(),
+        /** Whether one person (their id in the app) may be given too: their own rows depend on them. */
+        person: z.boolean().default(false),
+        /** The `picker` of the screen that gives the person, so that none is typed here. */
+        personFrom: pickerName.optional(),
+        /**
+         * With `personFrom`: where the role (the first row) and the profiles of the person are read on
+         * Dev, as rows `table` whose `user` column is the person and whose `value` column is the id.
+         * The selectors are then not shown: the simulation is that of the person.
+         */
+        roleFrom: personRows.optional(),
+        profilesFrom: personRows.optional(),
+        /**
+         * Answers the author kept to replay: an array of a document of the extension, one scenario per
+         * element (`{ id, name, role, profiles, person?, expect }`, see `docs/dev/extension-screens.md`).
+         * Only the id of a person is kept, never their name or e-mail.
+         */
+        scenarios: z
+          .object({ document: z.string().min(1), path: z.string().min(1).max(200) })
+          .optional(),
+      })
+      // Without a picker to name the person, the screen would wait for one forever.
+      .refine(
+        (one) =>
+          (one.roleFrom === undefined && one.profilesFrom === undefined) ||
+          one.personFrom !== undefined,
+        { message: "roleFrom and profilesFrom need personFrom", path: ["personFrom"] },
+      ),
     z.object({
       // A row of a table of the app, chosen with a search (ADR 0090): a person among its users, for
       // example. What is chosen is written in no document, a person looked at is not a setting: it
@@ -734,6 +764,9 @@ export type Component =
       profiles?: ChoicesSource | undefined;
       person: boolean;
       personFrom?: string | undefined;
+      roleFrom?: { table: string; user: string; value: string } | undefined;
+      profilesFrom?: { table: string; user: string; value: string } | undefined;
+      scenarios?: { document: string; path: string } | undefined;
     }
   | {
       type: "picker";

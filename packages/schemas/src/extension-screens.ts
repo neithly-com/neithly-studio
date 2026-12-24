@@ -63,6 +63,16 @@ export const extensionDocumentSchema = z.object({
   /** The file in the `data/` folder of that package. */
   file: z.string().regex(/^[a-z0-9][a-z0-9-]*\.json$/),
   value: z.json(),
+  /**
+   * The draft the value was worked out from (its `updatedAt`), null when the file had none: the
+   * write is refused when another was saved since. Left out, the last write wins.
+   */
+  previous: z.string().nullable().optional(),
+  /**
+   * With a null `previous`, the file of the branch that was read (its blob), null when there was
+   * none: the write is refused when the branch has another since.
+   */
+  baseSha: z.string().nullable().optional(),
 });
 
 export const writtenExtensionDocumentSchema = z.object({
@@ -101,6 +111,27 @@ export const simulatedRowSchema = z.strictObject({
   count: z.enum(["exact", "approximate", "too-long", "depends"]),
   visible: z.int().min(0).nullable(),
   total: z.int().min(0).nullable(),
+  /** What the count cost, when the extension's simulator measures it: an index that serves it, and ms. */
+  cost: z
+    .strictObject({
+      index: z.enum(["used", "none", "unknown"]),
+      ms: z.number().min(0).max(3_600_000),
+    })
+    .optional(),
+  /** Per action, what gives the answer: `role`, or the id of the profile that grants it. */
+  from: z
+    .strictObject({
+      read: z.string().min(1).max(100).optional(),
+      create: z.string().min(1).max(100).optional(),
+      update: z.string().min(1).max(100).optional(),
+      delete: z.string().min(1).max(100).optional(),
+    })
+    .optional(),
+  /** The actions the role turns down (what a profile would grant is not given). */
+  refused: z
+    .array(z.enum(["read", "create", "update", "delete"]))
+    .max(4)
+    .optional(),
   actions: z.strictObject({
     read: simulatedAnswerSchema,
     create: simulatedAnswerSchema,

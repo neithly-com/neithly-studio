@@ -5,18 +5,20 @@ import { ExecutorError } from "#src/projects/repository/executor-client";
 
 const HEAD = "1".repeat(40);
 const SHA = "2".repeat(40);
-const notFound = () => Object.assign(new Error("none"), { status: 404 });
+const notFound = () => new ExecutorError(404, "not_found", "none");
 
 function service({
   drawn = ["hello"],
   declared = [],
   draft,
   file,
+  broken,
 }: {
   drawn?: string[];
   declared?: { id: string; file: string; maxBytes: number; default: unknown }[];
   draft?: { base: string; baseSha: string | null; updatedAt: string };
   file?: { commit: string; sha: string };
+  broken?: Error;
 } = {}) {
   const save = vi.fn(async (_id: string, body: { path: string }) => ({
     path: body.path,
@@ -25,7 +27,7 @@ function service({
   const drafts = {
     get: vi.fn(async () => {
       if (draft) return draft;
-      throw notFound();
+      throw broken ?? notFound();
     }),
     list: vi.fn(async () => ({ head: HEAD })),
     save,
@@ -75,10 +77,46 @@ describe("writing a document of an extension", () => {
     });
   });
 
+  it("says the draft the screen read, not the one there now (#1713)", async () => {
+    const { subject, save } = service({
+      draft: { base: HEAD, baseSha: SHA, updatedAt: "2026-12-24T06:00:00.000Z" },
+    });
+    await subject.write("p", { ...body, previous: "2026-12-24T05:00:00.000Z" });
+    await subject.write("p", { ...body, previous: null });
+    expect(
+      save.mock.calls.map((call) => (call[1] as { previous?: string | null }).previous),
+    ).toEqual(["2026-12-24T05:00:00.000Z", null]);
+  });
+
+  it("refuses a write worked out from a draft that is gone since (#1713)", async () => {
+    const { subject, save } = service({ file: { commit: HEAD, sha: SHA } });
+    await expect(
+      subject.write("p", { ...body, previous: "2026-12-24T05:00:00.000Z" }),
+    ).rejects.toMatchObject({ problem: "draft_changed" });
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("refuses a write over a file of the branch committed since it was read (#1713)", async () => {
+    const { subject, save } = service({ file: { commit: HEAD, sha: SHA } });
+    await expect(
+      subject.write("p", { ...body, previous: null, baseSha: "3".repeat(40) }),
+    ).rejects.toMatchObject({ problem: "draft_changed" });
+    expect(save).not.toHaveBeenCalled();
+    await subject.write("p", { ...body, previous: null, baseSha: SHA });
+    expect(save).toHaveBeenCalledOnce();
+  });
+
   it("starts from the file of the branch when no draft holds it", async () => {
     const { subject, save } = service({ file: { commit: HEAD, sha: SHA } });
     await subject.write("p", body);
     expect(save.mock.calls[0]?.[1]).toMatchObject({ base: HEAD, baseSha: SHA, previous: null });
+  });
+
+  it("does not take another failure of the executor for a missing draft", async () => {
+    const failed = new ExecutorError(500, "dev_unavailable", "down");
+    const { subject, save } = service({ broken: failed });
+    await expect(subject.write("p", body)).rejects.toBe(failed);
+    expect(save).not.toHaveBeenCalled();
   });
 
   it("refuses an extension whose screens the tool does not draw, as if it were not there", async () => {

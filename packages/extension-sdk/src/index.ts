@@ -310,11 +310,53 @@ export type HookDefinition = {
         context: ExtensionContext,
       ) => Promise<RouteResult | void> | RouteResult | void;
     }
+  | {
+      /**
+       * Called when the application makes a person (the first call after a sign-in, or again after
+       * their row was deleted), before that call goes on: the place to clear what the extension kept
+       * under that id, a role, a profile, a group, so a person made again never takes it back. If a
+       * hook throws, the person is not made and the call fails; the next call tries again.
+       */
+      at: "api.person-created@1";
+      run: (person: CreatedPerson, context: ExtensionContext) => Promise<void> | void;
+    }
 );
+
+/** The person the application has just made: who the sign-in said they are. */
+export type CreatedPerson = { id: string; provider: string; name: string | null };
 export type ExtensionHook = HookDefinition & { kind: "hook" };
 
 export function defineHook(definition: HookDefinition): ExtensionHook {
   return { kind: "hook", ...definition };
+}
+
+// ----- Checks -----
+
+/** What a check says is wrong: the file, where in it, and a sentence. */
+export type CheckProblem = { file: string; path?: string; message: string };
+
+/** The project a check reads, from its root: it reads, it never writes. */
+export type CheckProject = {
+  /** The text of a file by its path from the root of the project, `undefined` when there is none. */
+  read(path: string): Promise<string | undefined>;
+  /** The paths of the files whose path starts with `prefix`, in order. */
+  list(prefix: string): Promise<string[]>;
+};
+
+export type CheckDefinition = {
+  /** Says what it checks, for the log of the executor. */
+  name: string;
+  run(project: CheckProject): CheckProblem[] | Promise<CheckProblem[]>;
+};
+export type ExtensionCheck = CheckDefinition & { kind: "check" };
+
+/**
+ * A check of the rules the extension keeps in the project (`*.check.ts`). The tool never runs it:
+ * the executor does, with the code of the project and a time limit, and the problems it returns are
+ * shown with the others of the project (ADR 0092).
+ */
+export function defineCheck(definition: CheckDefinition): ExtensionCheck {
+  return { kind: "check", ...definition };
 }
 
 // ----- Tables -----

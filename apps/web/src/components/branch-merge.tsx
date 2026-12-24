@@ -2,7 +2,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { GitMerge } from "lucide-react";
-import { type ReactNode, type RefObject, useId, useRef, useState } from "react";
+import { type RefObject, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
@@ -21,6 +21,7 @@ import { BranchSelect } from "#src/components/branch-select";
 import { failedStepOf, WARNING_TEXT } from "#src/components/checks-status";
 import { ConfirmHeading, Consequence } from "#src/components/confirmation";
 import { MergeFixes } from "#src/components/extensions/merge-fixes";
+import { FormError } from "#src/components/form";
 import { LoadError } from "#src/components/load-state";
 import { refusedBy } from "#src/components/migration-fix/trial-summary";
 import { readDevAgain } from "#src/components/plan-follows-dev";
@@ -267,7 +268,7 @@ export function BranchMergeDialog({
             }}
           />
         </Field>
-        {targets.length === 0 && <Said>{t("branchMerge.alone")}</Said>}
+        {targets.length === 0 && <FormError message={t("branchMerge.alone")} />}
         {target !== undefined && comparison.isPending && (
           <p role="status" className="text-sm text-muted-foreground">
             {t("compare.loading")}
@@ -420,7 +421,7 @@ export function BranchMergeDialog({
             <FieldDescription id={`${id}-hint`}>{typeHint(environment.name)}</FieldDescription>
           </Field>
         )}
-        {failure !== undefined && <Said>{failure}</Said>}
+        <FormError message={failure} />
         <DialogActions className="max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
           <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
             {t("back")}
@@ -447,13 +448,5 @@ export function BranchMergeDialog({
         {environment !== undefined && <TypeAllHint done={exact}>{t("merge.typeAll")}</TypeAllHint>}
       </form>
     </DialogShell>
-  );
-}
-
-function Said({ children }: { children: ReactNode }) {
-  return (
-    <p role="alert" className="text-sm text-destructive">
-      {children}
-    </p>
   );
 }

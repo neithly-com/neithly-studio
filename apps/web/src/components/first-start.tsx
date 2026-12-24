@@ -6,6 +6,7 @@ import { readElementIndex, useListJobs, useReadElementIndex } from "#src/api/gen
 import type { Job, JobStepsItemName } from "#src/api/generated/api.schemas";
 import { AnsiText } from "#src/components/ansi-text";
 import { running } from "#src/components/checks-status";
+import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { withoutAnsi } from "#src/lib/ansi";
 import { useApplicationsRead } from "#src/lib/applications-read";
@@ -278,9 +279,7 @@ export function FollowInstall({
     >
       {stopped && (
         <div className="flex flex-col items-start gap-2">
-          <p role="alert" className="text-sm text-destructive">
-            {lost ? t("firstStart.lostAll") : t("firstStart.stopped")}
-          </p>
+          <FormError message={lost ? t("firstStart.lostAll") : t("firstStart.stopped")} />
           <Button onClick={onOpen}>{t("common:actions.openEditor")}</Button>
         </div>
       )}

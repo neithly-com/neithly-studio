@@ -20,6 +20,12 @@ const PACKUMENT = {
       scripts: { postinstall: "opencollective", test: "vitest" },
       types: "dist/index.d.ts",
       dependencies: { "discord.js": "^14" },
+      peerDependencies: { rxjs: "^7", "reflect-metadata": "^0.2" },
+      peerDependenciesMeta: {
+        rxjs: { optional: true },
+        "reflect-metadata": {},
+        other: { optional: true },
+      },
       repository: { type: "git", url: "git+https://github.com/necordjs/necord.git" },
       homepage: "https://necord.org",
     },
@@ -51,6 +57,9 @@ describe("Registry (docs/test-plan: npm packages, dependency down and security)"
       repository: "https://github.com/necordjs/necord",
       maintainers: 2,
       readme: "# Necord",
+      peerDependencies: { rxjs: "^7", "reflect-metadata": "^0.2" },
+      // Only the peers of the package, and only those it marks optional.
+      optionalPeers: ["rxjs"],
     });
     expect(manifest.versions.map((entry) => entry.version)).toEqual(["7.1.2", "7.1.1"]);
   });

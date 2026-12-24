@@ -1,13 +1,15 @@
 import { type ExtensionScreenComponent, sayIn } from "@repo/schemas";
 import { keepPreviousData } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useListEnvironmentRows, useListProjects } from "#src/api/generated/api";
 import type { Where } from "#src/components/extension-screens/document-field";
 import { usePicked } from "#src/components/extension-screens/screen-picked";
+import { FormError } from "#src/components/form";
 import { Combobox } from "#src/components/ui/combobox";
 import { retryUnlessEnvironment } from "#src/lib/runs/runs";
+import { useDebounced } from "#src/lib/ui/debounced";
 
 /** How many rows the list shows: enough to choose, the rest by typing. */
 const LISTED = 20;
@@ -37,11 +39,7 @@ export function PickerView({
   const { t, i18n } = useTranslation("screens");
   const [value, setValue] = usePicked(component.name);
   const [typed, setTyped] = useState("");
-  const [asked, setAsked] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => setAsked(typed.trim()), REST_MS);
-    return () => clearTimeout(timer);
-  }, [typed]);
+  const asked = useDebounced(typed.trim(), REST_MS);
   const { table, label, value: key } = component.rows;
   const projects = useListProjects();
   const project = projects.data?.projects.find(
@@ -103,7 +101,7 @@ export function PickerView({
             : t("picker.placeholder")
         }
       />
-      {found.isError && <span className="text-xs text-destructive">{t("picker.failed")}</span>}
+      {found.isError && <FormError message={t("picker.failed")} size="xs" />}
     </div>
   );
 }
