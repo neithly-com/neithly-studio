@@ -305,6 +305,32 @@ it("opens an installed alias by the name of the registry, and offers no change t
   expect(sent).toEqual([]);
 });
 
+it("takes the package itself, not its alias, when both are installed (24 Dec)", async () => {
+  const screen = await render(
+    withClient(
+      <PackagePage
+        projectId={PROJECT}
+        branch="main"
+        choice={{ name: "necord" }}
+        installed={[
+          {
+            target: "apps/bot",
+            dependencies: [
+              // The alias sorts first: it must not be taken for the package.
+              { ...dep("a-native", "catalog:"), registryName: "necord" },
+              dep("necord", "^7.0.0"),
+            ],
+          },
+        ]}
+        blocked={undefined}
+        onClose={() => {}}
+      />,
+    ),
+  );
+  await expect.element(screen.getByRole("button", { name: "Retirer" })).toBeVisible();
+  await expect.element(screen.getByText(/Installé sous le nom/)).not.toBeInTheDocument();
+});
+
 it("says a package that is not from npm has no page there, and asks the registry nothing (24 Dec)", async () => {
   const before = asked.length;
   let read = 0;

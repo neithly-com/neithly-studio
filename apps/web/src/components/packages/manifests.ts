@@ -167,7 +167,7 @@ const NAMED_VERSION = /^((?:@[^/@]+\/)?[^/@]+)@(\S+)$/;
 const ALIAS_SPEC = /^npm:((?:@[^/@]+\/)?[^/@]+)(?:@(.+))?$/;
 /** A specification that does not name a version of the registry. */
 const NOT_REGISTRY =
-  /^(?:workspace:|link:|file:|portal:|git[+:]|github:|gitlab:|bitbucket:|https?:|[\w.-]+\/[\w.-]+(?:#.*)?$)/;
+  /^(?:workspace:|link:|file:|portal:|git[+:]|github:|gitlab:|bitbucket:|https?:|jsr:|git@|\.{1,2}\/|~\/|\/|[\w.-]+\/[\w.-]+(?:#.*)?$)/;
 
 /**
  * The version a dependency stands on: the one the lockfile resolved, else what is asked (a range

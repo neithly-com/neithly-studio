@@ -76,41 +76,48 @@ export function InstalledBlock({
               {entry.target === "." ? t("installed.root") : entry.target}
             </FoldHeading>
             <ul hidden={folded.includes(entry.target)}>
-              {entry.dependencies.map((dependency) => (
-                <li key={dependency.name}>
-                  <button
-                    type="button"
-                    aria-pressed={chosen?.name === (dependency.registryName ?? dependency.name)}
-                    className={cn(row)}
-                    onClick={() =>
-                      onChoose(
-                        dependency.source
-                          ? { name: dependency.name, source: dependency.source }
-                          : dependency.registryName
-                            ? { name: dependency.registryName, installedAs: dependency.name }
-                            : { name: dependency.name },
-                      )
-                    }
-                  >
-                    <PackageLogo
-                      projectId={projectId}
-                      name={dependency.registryName ?? dependency.name}
-                      className="size-4"
-                    />
-                    <span className="min-w-0 flex-1 truncate">{dependency.name}</span>
-                    {dependency.dev && (
-                      <span className="rounded bg-muted px-1 text-xs text-muted-foreground">
-                        {t("installed.dev")}
-                      </span>
-                    )}
-                    <Tooltip content={<OriginText dependency={dependency} />}>
-                      <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                        {dependency.version}
-                      </span>
-                    </Tooltip>
-                  </button>
-                </li>
-              ))}
+              {entry.dependencies.map((dependency) => {
+                // What a click opens: the real name for an alias, the source for what is not from
+                // the registry. Two rows may share a registry name (a package and an alias to it).
+                const own: PackageChoice = dependency.source
+                  ? { name: dependency.name, source: dependency.source }
+                  : dependency.registryName
+                    ? { name: dependency.registryName, installedAs: dependency.name }
+                    : { name: dependency.name };
+                return (
+                  <li key={dependency.name}>
+                    <button
+                      type="button"
+                      aria-pressed={
+                        chosen?.name === own.name && chosen.installedAs === own.installedAs
+                      }
+                      className={cn(row)}
+                      onClick={() => onChoose(own)}
+                    >
+                      <PackageLogo
+                        projectId={projectId}
+                        name={
+                          dependency.source
+                            ? undefined
+                            : (dependency.registryName ?? dependency.name)
+                        }
+                        className="size-4"
+                      />
+                      <span className="min-w-0 flex-1 truncate">{dependency.name}</span>
+                      {dependency.dev && (
+                        <span className="rounded bg-muted px-1 text-xs text-muted-foreground">
+                          {t("installed.dev")}
+                        </span>
+                      )}
+                      <Tooltip content={<OriginText dependency={dependency} />}>
+                        <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                          {dependency.version}
+                        </span>
+                      </Tooltip>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ))

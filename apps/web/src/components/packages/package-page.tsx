@@ -75,9 +75,14 @@ export function PackagePage({
   );
   const data = details.data;
   const where = installed.flatMap((entry) => {
-    const found = entry.dependencies.find(
+    // The row that opened the page when it was an alias, else the package itself before an alias
+    // to it: a package and an alias to it may be installed side by side.
+    const same = entry.dependencies.filter(
       (dependency) => (dependency.registryName ?? dependency.name) === choice.name,
     );
+    const found = choice.installedAs
+      ? same.find((dependency) => dependency.name === choice.installedAs)
+      : (same.find((dependency) => dependency.registryName === undefined) ?? same[0]);
     return found ? [{ target: entry.target, ...found }] : [];
   });
   const targets = installed.map((entry) => entry.target);

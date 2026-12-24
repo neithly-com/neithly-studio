@@ -175,6 +175,10 @@ describe("the versions a project really stands on (docs/test-plan: npm packages)
       "github:a/b",
       "a/b#main",
       "https://example.com/x.tgz",
+      "../shared",
+      "./vendor/x",
+      "git@github.com:a/b.git",
+      "jsr:@std/path@^1",
     ]) {
       expect(of("local", range).source, range).toBe(range);
     }
