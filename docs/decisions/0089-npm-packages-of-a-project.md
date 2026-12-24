@@ -1,7 +1,8 @@
-# 0089. Packages of a project: searched, previewed and changed in one commit
+# 0089. Packages of a project: searched, previewed and changed as drafts
 
-Date: 24 December 2026. Status: accepted, not built. The owner approved the plan and the mockups on
-22 and 24 December 2026 (`docs/nocode`-style mockups: the package page opens in the editor's main
+Date: 24 December 2026. Status: accepted, in review. The owner approved the plan and the mockups on
+22 and 24 December 2026, and on 24 December the schema of the change as drafts (the person keeps the
+control of the commit) (`docs/nocode`-style mockups: the package page opens in the editor's main
 pane, as an extension does in VS Code).
 
 ## Context
@@ -14,10 +15,25 @@ a source that is not the registry.
 
 ## Decision
 
-- **One commit per change.** Adding, updating or removing a package writes the manifests, the
-  lockfile and the decision on install scripts together, on the branch the user is on, and commits
-  once. Drafts the user has not committed are left alone. A second change on the same branch waits
-  for the first (the branch lock the executor already holds).
+- **A change is drafts, the commit is the person's.** Adding, updating or removing a package writes
+  three drafts together on the branch: the manifest (the exact version that was checked, never a
+  range), the lockfile, and the decision on install scripts in `pnpm-workspace.yaml`. Nothing is
+  committed. They are saved in one call, so they share a date and giving up one gives up all of
+  them, the authorization of a script with them. A second change works over the drafts of the
+  first. The executor works the files out over the drafts in the folder of the drafts and a pnpm
+  that resolves and runs no script.
+- **One commit, never a lockfile behind.** When the branch holds a draft of the lockfile, a commit
+  takes every package draft together (manifests, workspace file, lockfile) and the API refuses it
+  unless the executor shows that the lockfile holds what the manifests ask
+  (`pnpm install --frozen-lockfile --lockfile-only`). The tool then writes no second commit for the
+  lockfile. The version and the fingerprint checked when the package was added are those of the
+  lockfile, so those installed at the commit. A hand edit of a manifest with no lockfile draft keeps
+  the earlier behavior: the commit, then the lockfile in a commit of its own.
+- **Autocomplete without a commit.** After a change the executor installs the packages, scripts
+  left out, in the folder of the drafts, and the editor's TypeScript reads that folder while the
+  branch holds a draft of the lockfile (`drafts=packages` on the language server address). The
+  package is proposed at once. A drafts folder that could not be installed leaves the drafts good
+  and tells it: the editor lacks the package until the commit.
 - **Preview before change.** The executor resolves the version, the size, the types, the
   dependencies it adds and the install scripts of the package and of its dependencies, without
   installing anything. The console shows it on the package page, with the readme.
@@ -41,8 +57,8 @@ a source that is not the registry.
 - **Removal.** Before it, the executor lists the files of the branch that still import the package;
   the console asks a confirmation if there are some. A package a generated file needs is `required`
   and cannot be removed. Removing an extension removes the packages only it used.
-- **Log.** Until the activity journal of a project exists (#1453), the trace is the commit: one per
-  change, with its author, its date and the package and version in its message. The journal will
+- **Log.** Until the activity journal of a project exists (#1453), the trace is the commit that the
+  person makes, with its author and its date. The journal will
   list them once it exists.
 - **Limits.** Not built in this first version: a rate of changes per project and a maximum added
   size. The lock of the branch already runs the changes one after the other.
@@ -50,7 +66,7 @@ a source that is not the registry.
   flaw is a confirmation only, since npm does not block it. A registry that cannot answer says so
   (unknown, not none). The fixed version is not offered: the audit gives the vulnerable range only.
 - **Same tools for an AI.** The MCP gets `search_packages`, `add_package`, `update_package` and
-  `remove_package`, with the same checks. It cannot allow a script: it receives a refusal that says
+  `remove_package`, with the same checks and the same rule: drafts, committed with `commit_changes`. It cannot allow a script: it receives a refusal that says
   who can.
 - **Later, not in this decision.** A pnpm store shared between projects, to save disk, once the
   isolation between the system users of the projects is designed.
@@ -62,20 +78,22 @@ flowchart TB
   A["The user searches a package and chooses where to install it"]
   B["The executor resolves version, size, scripts and flaws, installs nothing"]
   C["The user confirms; a script stays blocked unless an admin allows it"]
-  D["One commit on the branch: manifests, lockfile, script decision"]
-  E["The branch is installed, as the system user of the project"]
-  F["TypeScript restarts: suggestions in the code and in the fields"]
+  D["Three drafts: manifest (exact version), lockfile, script decision"]
+  E["Packages installed in the folder of the drafts, scripts left out"]
+  F["TypeScript reads it: suggestions in the code and in the fields"]
+  G["The person commits the three together, or gives them up together"]
+  H["The commit is refused if the lockfile is not what the manifests ask"]
   X["npm unreachable or version refused: nothing changes, the message says why"]
-  Y["Install failed: the commit stays, retry or remove the package"]
-  A --> B --> C --> D --> E --> F
+  A --> B --> C --> D --> E --> F --> G
+  G -.-> H
   B -.-> X
-  E -.-> Y
 ```
 
 ## Consequences
 
 - New routes on the API, relayed to new routes of the executor (contract change, `operationId`s
-  `searchPackages`, `previewPackage`, `addPackage`, `updatePackage`, `removePackage`).
+  `searchPackages`, `readPackage`, `changePackage`, which answers with the drafts it wrote).
 - `pnpm-workspace.yaml` of an existing project is read, never assumed.
 - A package that needs its install script works in Dev but not in the image; the preview warns.
-- Disk: each project keeps its store for now.
+- Disk: each project keeps its store for now, and the folder of the drafts holds its own install
+  while a package change is pending (hard links to the store, so little more than the links).
