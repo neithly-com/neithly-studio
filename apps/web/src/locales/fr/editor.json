@@ -964,7 +964,7 @@
     "width": "Largeur de la liste des routes",
     "runs": "Lance le workflow",
     "undocumented": "Ce workflow n'a pas encore de documentation.",
-    "noWorkflow": "Cette route ne lance aucun workflow du projet."
+    "noWorkflow": "Une route simple : son propre code répond, aucun workflow ne tourne."
   },
   "problems": {
     "all": "Tout · {{count, number}}",
