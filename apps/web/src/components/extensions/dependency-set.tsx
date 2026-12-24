@@ -18,6 +18,7 @@ import type {
 import { DependencyList } from "#src/components/dependency-list";
 import { Part } from "#src/components/extensions/extension-parts";
 import { UnmaintainedMark, useListedById } from "#src/components/extensions/maintenance";
+import { FormError } from "#src/components/form";
 import { errorMessage } from "#src/components/form";
 import { pageColumn } from "#src/components/page-frame";
 import { Button } from "#src/components/ui/button";
@@ -74,7 +75,7 @@ export function DependencySet({
         <div className="flex flex-col gap-2">
           <p
             role="status"
-            className="rounded-lg border border-amber-500/40 p-2.5 text-amber-600 dark:text-amber-400"
+            className="rounded-lg border border-status-waiting/40 p-2.5 text-status-waiting"
           >
             {t("add.changesWhatIsExpected", {
               names: followers.map((step) => step.name).join(", "),
@@ -119,9 +120,10 @@ export function DependencySet({
         </div>
       )}
       {breaks && preview.problems.length > 0 && (
-        <p role="alert" className="rounded-lg border border-destructive/40 p-2.5 text-destructive">
-          {t("add.updateRefused", { version: preview.installed })}
-        </p>
+        <FormError
+          className="rounded-lg border border-destructive/40 p-2.5"
+          message={t("add.updateRefused", { version: preview.installed })}
+        />
       )}
       {preview.set.length > 1 && (
         <div className="flex flex-col gap-1.5">
@@ -281,11 +283,7 @@ function ImportStep({ step }: { step: ExtensionPreview["set"][number] }) {
           {busy ? t("add.importing") : t("add.importAction", { name: step.name })}
         </Button>
       </div>
-      {failure !== undefined && (
-        <p role="alert" className="text-xs text-destructive">
-          {failure}
-        </p>
-      )}
+      <FormError message={failure} small />
     </div>
   );
 }

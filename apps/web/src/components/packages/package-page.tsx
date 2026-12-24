@@ -21,13 +21,15 @@ import { PackageVersionDetail } from "#src/components/packages/version-detail";
 import { githubRepository, Readme } from "#src/components/readme";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
+import { Checkbox } from "#src/components/ui/checkbox";
+import { PageTabs } from "#src/components/ui/page-tabs";
 import { Select } from "#src/components/ui/select";
 import { VersionList } from "#src/components/version-list";
+import { usePreference } from "#src/lib/preferences";
 import { useIsAdmin } from "#src/lib/rights";
-import { cn } from "#src/lib/utils";
+import { day } from "#src/lib/time";
 
 type Part = "readme" | "versions" | "dependencies" | "security";
-const PARTS = ["readme", "versions", "dependencies", "security"] as const satisfies Part[];
 
 /**
  * The page of a package where the code is, as VS Code shows an extension (ADR 0089): its readme and
@@ -59,6 +61,7 @@ export function PackagePage({
   onOpenPackage?: (name: string) => void;
 }) {
   const { t, i18n } = useTranslation("packages");
+  const timeZone = usePreference((preferences) => preferences.timeZone);
   const queryClient = useQueryClient();
   const [part, setPart] = useState<Part>("readme");
   const details = useReadPackage(projectId, {
@@ -153,9 +156,7 @@ export function PackagePage({
                     [t("page.info.version"), data.version],
                     [
                       t("page.info.published"),
-                      data.publishedAt
-                        ? new Date(data.publishedAt).toLocaleDateString(i18n.language)
-                        : t("page.unknown"),
+                      data.publishedAt ? day(data.publishedAt, timeZone) : t("page.unknown"),
                     ],
                     [t("page.info.license"), data.license ?? t("page.unknown")],
                     [t("page.info.maintainers"), data.maintainers],
@@ -180,7 +181,7 @@ export function PackagePage({
                 </h2>
                 {data.description && <p className="text-sm">{data.description}</p>}
                 {data.deprecated && (
-                  <p className="flex items-start gap-2 text-sm text-amber-600">
+                  <p className="flex items-start gap-2 text-sm text-status-waiting">
                     <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
                     {data.deprecated}
                   </p>
@@ -206,79 +207,84 @@ export function PackagePage({
                   </p>
                 )}
               </header>
-              <div role="tablist" aria-label={t("page.tabs")} className="flex gap-1 border-b">
-                {PARTS.map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    role="tab"
-                    aria-selected={part === value}
-                    className={cn(
-                      "-mb-px border-b-2 px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      part === value
-                        ? "border-primary font-medium"
-                        : "border-transparent text-muted-foreground hover:text-foreground",
-                    )}
-                    onClick={() => setPart(value)}
-                  >
-                    {t(`page.${value}`)}
-                  </button>
-                ))}
-              </div>
-              {part === "readme" &&
-                (data.readme ? (
-                  <Readme source={data.readme} repository={githubRepository(data.repository)} />
-                ) : (
-                  <p className="text-sm text-muted-foreground">{t("page.noReadme")}</p>
-                ))}
-              {part === "versions" && (
-                <VersionList
-                  rows={data.versions.map((entry) => ({
-                    version: entry.version,
-                    date: entry.publishedAt,
-                    // Only the version this page reads has its advisories: nothing is said of the others.
-                    flaws:
-                      entry.version === data.version ? (data.advisories?.length ?? 0) : undefined,
-                    detail: (
-                      <PackageVersionDetail
-                        projectId={projectId}
-                        name={choice.name}
-                        version={entry.version}
+              <PageTabs
+                label={t("page.tabs")}
+                value={part}
+                onChange={setPart}
+                tabs={[
+                  {
+                    value: "readme",
+                    label: t("page.readme"),
+                    content: data.readme ? (
+                      <Readme source={data.readme} repository={githubRepository(data.repository)} />
+                    ) : (
+                      <p className="text-sm text-muted-foreground">{t("page.noReadme")}</p>
+                    ),
+                  },
+                  {
+                    value: "versions",
+                    label: t("page.versions"),
+                    content: (
+                      <VersionList
+                        rows={data.versions.map((entry) => ({
+                          version: entry.version,
+                          date: entry.publishedAt,
+                          // Only the version this page reads has its advisories: nothing is said of the others.
+                          flaws:
+                            entry.version === data.version
+                              ? (data.advisories?.length ?? 0)
+                              : undefined,
+                          detail: (
+                            <PackageVersionDetail
+                              projectId={projectId}
+                              name={choice.name}
+                              version={entry.version}
+                              installed={here === undefined ? undefined : versionOf(here.range)}
+                              repository={data.repository}
+                            />
+                          ),
+                        }))}
                         installed={here === undefined ? undefined : versionOf(here.range)}
-                        repository={data.repository}
+                        canSwitch={!blocked}
+                        busy={running}
+                        onSwitch={(version) => ask(here ? "update" : "add", version)}
+                        formatDate={(date) => day(date, timeZone)}
                       />
                     ),
-                  }))}
-                  installed={here === undefined ? undefined : versionOf(here.range)}
-                  canSwitch={!blocked}
-                  busy={running}
-                  onSwitch={(version) => ask(here ? "update" : "add", version)}
-                  formatDate={(date) => new Date(date).toLocaleDateString(i18n.language)}
-                />
-              )}
-              {part === "dependencies" &&
-                (Object.keys(data.dependencies).length +
-                  Object.keys(data.peerDependencies).length ===
-                0 ? (
-                  <p className="text-sm text-muted-foreground">{t("page.noDependencies")}</p>
-                ) : (
-                  <PackageDependencies
-                    details={data}
-                    installed={installed}
-                    blocked={blocked}
-                    busy={running}
-                    onOpen={(name) => onOpenPackage?.(name)}
-                    onAdd={(name) => run("add", undefined, name)}
-                  />
-                ))}
-              {part === "security" && (
-                <PackageSecurity
-                  details={data}
-                  blocked={blocked}
-                  busy={running}
-                  onFix={(version) => ask(here ? "update" : "add", version)}
-                />
-              )}
+                  },
+                  {
+                    value: "dependencies",
+                    label: t("page.dependencies"),
+                    content:
+                      Object.keys(data.dependencies).length +
+                        Object.keys(data.peerDependencies).length ===
+                      0 ? (
+                        <p className="text-sm text-muted-foreground">{t("page.noDependencies")}</p>
+                      ) : (
+                        <PackageDependencies
+                          details={data}
+                          installed={installed}
+                          blocked={blocked}
+                          busy={running}
+                          onOpen={(name) => onOpenPackage?.(name)}
+                          onAdd={(name) => run("add", undefined, name)}
+                        />
+                      ),
+                  },
+                  {
+                    value: "security",
+                    label: t("page.security"),
+                    content: (
+                      <PackageSecurity
+                        details={data}
+                        blocked={blocked}
+                        busy={running}
+                        onFix={(version) => ask(here ? "update" : "add", version)}
+                      />
+                    ),
+                  },
+                ]}
+              />
             </DetailLayout>
           </div>
           <footer className="flex shrink-0 flex-wrap items-center gap-3 border-t px-6 py-3">
@@ -291,7 +297,10 @@ export function PackagePage({
                 className="flex w-full flex-col gap-2"
               >
                 <p className="flex items-start gap-2 text-sm font-medium">
-                  <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-500" />
+                  <TriangleAlert
+                    aria-hidden
+                    className="mt-0.5 size-4 shrink-0 text-status-waiting"
+                  />
                   {asking === "flaw"
                     ? t("page.confirm.flaw.title", { name: data.name, version: data.version })
                     : t("page.confirm.imports.title", { count: importers.length, name: data.name })}
@@ -364,18 +373,13 @@ export function PackagePage({
                 </label>
                 {!here && (
                   <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={dev}
-                      onChange={(event) => setDev(event.target.checked)}
-                    />
+                    <Checkbox checked={dev} onChange={(event) => setDev(event.target.checked)} />
                     {t("page.install.dev")}
                   </label>
                 )}
                 {admin && Object.keys(data.installScripts).length > 0 && (
                   <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={allow}
                       onChange={(event) => setAllow(event.target.checked)}
                     />

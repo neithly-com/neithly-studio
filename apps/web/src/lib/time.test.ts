@@ -125,4 +125,5 @@ describe("the clock of the page", () => {
 it("says the day of a date in the zone asked, whatever the hour", () => {
   expect(day("2026-11-02T23:30:00Z", "utc")).toContain("2026");
   expect(day("2026-11-02T23:30:00Z", "utc")).toMatch(/(02\/11|Nov 2)/);
+  expect(day("2026-11-02T12:00:00Z", "utc", { long: true })).toMatch(/(2 novembre|November 2)/);
 });
