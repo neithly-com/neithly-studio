@@ -41,9 +41,14 @@ a source that is not the registry.
 - **Removal.** Before it, the executor lists the files of the branch that still import the package;
   the console asks a confirmation if there are some. A package a generated file needs is `required`
   and cannot be removed. Removing an extension removes the packages only it used.
-- **Log.** Each add, update, removal and allowed script is written in the activity of the
-  Administration page: who, when, which package and version.
-- **Limits.** Few changes per minute per project, and a maximum added size.
+- **Log.** Until the activity journal of a project exists (#1453), the trace is the commit: one per
+  change, with its author, its date and the package and version in its message. The journal will
+  list them once it exists.
+- **Limits.** Not built in this first version: a rate of changes per project and a maximum added
+  size. The lock of the branch already runs the changes one after the other.
+- **Advisories.** Not built yet: the console flags licence, age, downloads, deprecation and a
+  close name, but does not look up known vulnerabilities, so the « critical flaw » confirmation
+  waits for that lookup.
 - **Same tools for an AI.** The MCP gets `search_packages`, `add_package`, `update_package` and
   `remove_package`, with the same checks. It cannot allow a script: it receives a refusal that says
   who can.
