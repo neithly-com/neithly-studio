@@ -59,7 +59,7 @@ Un module ajoute du code aux applications d'un genre (NestJS) : des routes, des 
 
 1. Le projet ouvert, ouvrez le module et choisissez **Ajouter aux applications de** ce projet.
 2. Choisissez la branche, les applications et les réglages. Vous pouvez renommer ses tables et colonnes ici : seuls les noms dans la base changent, et une mise à jour garde les vôtres.
-3. L'outil ajoute les fichiers en brouillons de la branche choisie. Il ne commite rien : relisez les changements dans l'éditeur, puis commitez-les comme n'importe quel changement.
+3. L'outil ajoute les fichiers en brouillons de la branche choisie. Il ne commite rien : relisez les changements dans l'éditeur, puis commitez-les comme n'importe quel changement. Si un fichier qu'il écrit a été enregistré entre-temps, depuis un autre onglet par exemple, rien n'est écrit : recommencez.
 
 Avant d'écrire, la fenêtre montre les fichiers, tables, routes et variables. **Se branche sur** dit ce que le module touche d'autre dans l'application, et quels modules y passent avant ou après lui :
 

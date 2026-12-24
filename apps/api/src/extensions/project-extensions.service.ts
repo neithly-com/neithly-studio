@@ -53,6 +53,7 @@ import { type Listed, MarketplaceService } from "#src/extensions/marketplace.ser
 import { sdkFiles } from "#src/extensions/sdk-files";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
+import type { ReadShown } from "#src/projects/branches/shown-files";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
@@ -77,6 +78,9 @@ export class RoutesNotChanged extends ConflictException {
     super({ statusCode: 409, problem: "routes_not_changed", message, problems });
   }
 }
+
+/** A branch as the editor showed it at one moment. */
+type Shown = { head: string; read: ReadShown };
 
 const isMissing = (error: unknown) =>
   error instanceof ExecutorError && error.problem === "not_found";
@@ -290,7 +294,7 @@ export class ProjectExtensionsService {
         ["The branch has this version with these settings already"],
       );
     }
-    const files = await this.toDrafts(projectId, body.branch, result.changes);
+    const files = await this.toDrafts(projectId, body.branch, work.read!, result.changes);
     return {
       branch: body.branch,
       files,
@@ -299,16 +303,16 @@ export class ProjectExtensionsService {
   }
 
   /**
-   * Writes changes as the drafts of a branch, over what the editor shows of it, all or none: a file
-   * a draft already holds is written again from that draft (and refused if it moved meanwhile), a
-   * file only a draft has is given up when the change deletes it.
+   * Writes changes as the drafts of a branch, all or none. `read` is the branch as the changes were
+   * worked out from, never a later one: a draft saved since refuses them all (#1709). A file only a
+   * draft has is given up when the change deletes it.
    */
   private async toDrafts(
     projectId: string,
     branch: string,
+    { head, read }: Shown,
     formatted: { path: string; content: string | null }[],
   ) {
-    const { head, read } = await this.drafts.shown(projectId, branch);
     const drafts: {
       path: string;
       content: string | null;
@@ -316,12 +320,12 @@ export class ProjectExtensionsService {
       baseSha: string | null;
       previous?: string | null;
     }[] = [];
-    const givenUp: string[] = [];
+    const givenUp: { path: string; previous: string | null }[] = [];
     for (const change of formatted) {
       const now = await read(change.path);
       if (change.content === null) {
         if (now === undefined) continue;
-        if (now.baseSha === null) givenUp.push(change.path);
+        if (now.baseSha === null) givenUp.push({ path: change.path, previous: now.previous });
         else drafts.push({ ...now, path: change.path, content: null });
       } else if (now === undefined) {
         drafts.push({ path: change.path, content: change.content, base: head, baseSha: null });
@@ -331,7 +335,7 @@ export class ProjectExtensionsService {
     }
     if (drafts.length === 0 && givenUp.length === 0) return [];
     await this.drafts.saveMany(projectId, { branch, drafts, remove: givenUp });
-    return [...drafts.map((draft) => draft.path), ...givenUp].toSorted();
+    return [...drafts, ...givenUp].map((draft) => draft.path).toSorted();
   }
 
   /** What removing the module of `slug` from a branch would write. */
@@ -340,9 +344,8 @@ export class ProjectExtensionsService {
     slug: string,
     body: RemoveProjectExtension,
   ): Promise<ExtensionRemoval> {
-    const lock = await this.lockOf(projectId, body.branch);
+    const { result, removes, lock } = await this.removal(projectId, slug, body);
     const neededBy = dependantsOf(lock, slug).map((key) => ({ key, name: this.nameOf(key) }));
-    const { result, removes } = await this.removal(projectId, slug, body, lock);
     const existing = await this.existingOf(
       projectId,
       body.branch,
@@ -379,18 +382,17 @@ export class ProjectExtensionsService {
         `confirm is not ${slug}`,
       ]);
     }
-    const { result, removes } = await this.removal(projectId, slug, body);
+    const { result, removes, shown } = await this.removal(projectId, slug, body);
     if (result.problems.length > 0) {
       throw new ExtensionNotRemoved(`${slug} cannot be removed`, result.problems);
     }
-    const { read } = await this.drafts.shown(projectId, body.branch);
     const changes = await this.changed(
       projectId,
       body.branch,
       result.changes,
-      async (path) => (await read(path))?.content,
+      async (path) => (await shown.read(path))?.content,
     );
-    const files = await this.toDrafts(projectId, body.branch, changes);
+    const files = await this.toDrafts(projectId, body.branch, shown, changes);
     return { branch: body.branch, files, extensions: removes };
   }
 
@@ -399,7 +401,9 @@ export class ProjectExtensionsService {
    * file and the lists of its apps, never its files.
    */
   async setOverrides(projectId: string, slug: string, body: SetRouteOverrides) {
-    const project = await this.projectFiles(projectId, body.branch, [slug], []);
+    const shown = await this.drafts.shown(projectId, body.branch);
+    const reader = async (path: string) => (await shown.read(path))?.content;
+    const project = await this.projectFiles(projectId, body.branch, [slug], [], reader);
     const result = planOverrides({
       slug,
       overrides: body.overrides,
@@ -409,14 +413,8 @@ export class ProjectExtensionsService {
     if (result.problems.length > 0) {
       throw new RoutesNotChanged(`The routes of ${slug} cannot change so`, result.problems);
     }
-    const { read } = await this.drafts.shown(projectId, body.branch);
-    const changes = await this.changed(
-      projectId,
-      body.branch,
-      result.changes,
-      async (path) => (await read(path))?.content,
-    );
-    const files = await this.toDrafts(projectId, body.branch, changes);
+    const changes = await this.changed(projectId, body.branch, result.changes, reader);
+    const files = await this.toDrafts(projectId, body.branch, shown, changes);
     return { branch: body.branch, files, extensions: [slug] };
   }
 
@@ -528,23 +526,14 @@ export class ProjectExtensionsService {
       );
   }
 
-  private async removal(
-    projectId: string,
-    slug: string,
-    body: RemoveProjectExtension,
-    known?: Awaited<ReturnType<ProjectExtensionsService["lockOf"]>>,
-  ) {
-    const lock = known ?? (await this.lockOf(projectId, body.branch));
+  private async removal(projectId: string, slug: string, body: RemoveProjectExtension) {
+    const shown = await this.drafts.shown(projectId, body.branch);
+    const reader = async (path: string) => (await shown.read(path))?.content;
+    // As the drafts have it: a module added and not committed yet counts.
+    const lock = await this.lockOf(projectId, body.branch, reader);
     const removes =
       body.withDependants && slug in lock.extensions ? removalSet(lock, slug) : [slug];
-    const { read } = await this.drafts.shown(projectId, body.branch);
-    const project = await this.projectFiles(
-      projectId,
-      body.branch,
-      removes,
-      [],
-      async (path) => (await read(path))?.content,
-    );
+    const project = await this.projectFiles(projectId, body.branch, removes, [], reader);
     const imported = await this.importedPackages(projectId, body.branch, removes, project);
     // The tables of the others that go with it are kept unless the person asked for them all.
     const result = planRemoveSet(
@@ -556,7 +545,7 @@ export class ProjectExtensionsService {
         imported,
       })),
     );
-    return { result, removes };
+    return { result, removes, shown, lock };
   }
 
   /**
@@ -599,7 +588,9 @@ export class ProjectExtensionsService {
     const settings = planSettingsOf(extension, body.settings);
     const key = planKey(settings);
     const plan = this.planOf(installed, settings);
-    const lock = await this.lockOf(projectId, body.branch);
+    const shown = await this.drafts.shown(projectId, body.branch);
+    const reader = async (path: string) => (await shown.read(path))?.content;
+    const lock = await this.lockOf(projectId, body.branch, reader);
     const apps = await this.appsOf(projectId, body.apps);
     const { catalog, sources } = await this.catalog();
     const resolution = resolveInstall({
@@ -638,12 +629,10 @@ export class ProjectExtensionsService {
         });
     }
     if (resolution.problems.length > 0 || resolution.choices.length > 0 || pending.length > 0) {
-      return { ...none, pending, result: undefined };
+      return { ...none, pending, result: undefined, read: undefined };
     }
 
     const slugs = inputs.map(({ step }) => step.key);
-    const { read } = await this.drafts.shown(projectId, body.branch);
-    const reader = async (path: string) => (await read(path))?.content;
     const project = await this.projectFiles(projectId, body.branch, slugs, body.apps, reader);
     const installs: InstallInput[] = [];
     for (const { step, stored } of inputs) {
@@ -693,7 +682,7 @@ export class ProjectExtensionsService {
       // empty change otherwise (E4).
       result.changes = await this.changed(projectId, body.branch, result.changes, reader);
     }
-    return { ...none, conflicts, pending, result };
+    return { ...none, conflicts, pending, result, read: shown };
   }
 
   /** The plan of an extension for its settings, read and checked: what it does is what it announced. */
@@ -942,7 +931,7 @@ export class ProjectExtensionsService {
     apps: readonly string[],
     reader?: (path: string) => Promise<string | undefined>,
   ) {
-    const lock = await this.lockOf(projectId, branch);
+    const lock = await this.lockOf(projectId, branch, reader);
     const folders = new Set([
       ...apps,
       ...slugs.flatMap((slug) => lock.extensions[slug]?.apps ?? []),
@@ -1015,10 +1004,15 @@ export class ProjectExtensionsService {
     };
   }
 
-  private async lockOf(projectId: string, branch: string) {
+  private async lockOf(
+    projectId: string,
+    branch: string,
+    reader: (path: string) => Promise<string | undefined> = (path) =>
+      this.read(projectId, branch, path),
+  ) {
     const files = new Map<string, string | undefined>();
     for (const path of LOCK_FILES.slice(0, 2)) {
-      files.set(path, await this.read(projectId, branch, path));
+      files.set(path, await reader(path));
       if (files.get(path) !== undefined) break;
     }
     return readLock(lockSource((path) => files.get(path)));

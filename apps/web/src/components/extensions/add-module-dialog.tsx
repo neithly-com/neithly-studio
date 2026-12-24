@@ -25,7 +25,7 @@ import { isUnmaintained, listingOf } from "#src/components/extensions/listing";
 import { MaintenanceNotice } from "#src/components/extensions/maintenance";
 import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
 import { RouteOverridesForm } from "#src/components/extensions/route-overrides-form";
-import { errorMessage } from "#src/components/form";
+import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
@@ -161,7 +161,7 @@ export function AddModuleDialog({
                 done: "add",
               });
             } catch (error) {
-              setFailure(t("add.failed", { reason: errorMessage(error as Error) }));
+              setFailure(t("add.failed", { reason: repositoryRefusal(error as Error) }));
             } finally {
               setBusy(false);
             }
@@ -450,7 +450,7 @@ function Choices({
               role={preview.isError ? "alert" : undefined}
             >
               {preview.isError
-                ? t("add.previewFailed", { reason: errorMessage(preview.error as Error) })
+                ? t("add.previewFailed", { reason: repositoryRefusal(preview.error as Error) })
                 : t("add.previewing")}
             </p>
           ) : (

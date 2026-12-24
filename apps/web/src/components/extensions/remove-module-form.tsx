@@ -11,7 +11,7 @@ import {
   Consequence,
   Consequences,
 } from "#src/components/confirmation";
-import { errorMessage } from "#src/components/form";
+import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { Input } from "#src/components/ui/input";
@@ -72,7 +72,7 @@ export function RemoveModuleForm({
         }),
       );
     } catch (error) {
-      setFailure(t("remove.failed", { reason: errorMessage(error as Error) }));
+      setFailure(t("remove.failed", { reason: repositoryRefusal(error as Error) }));
     } finally {
       setBusy(false);
     }
@@ -99,7 +99,7 @@ export function RemoveModuleForm({
             role={preview.isError ? "alert" : undefined}
           >
             {preview.isError
-              ? t("add.previewFailed", { reason: errorMessage(preview.error as Error) })
+              ? t("add.previewFailed", { reason: repositoryRefusal(preview.error as Error) })
               : t("add.previewing")}
           </p>
         ) : shown.problems.length > 0 ? (

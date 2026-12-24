@@ -175,13 +175,13 @@ export class PiecesService {
       if (merged !== now.content) drafts.push({ ...now, path, content: merged });
     }
     // What only a project without the piece holds, such as the admin API with no engine.
-    const givenUp: string[] = [];
+    const givenUp: { path: string; previous: string | null }[] = [];
     for (const [path, then] of before) {
       if (after.has(path)) continue;
       const now = await read(path);
       if (now?.content !== then) continue;
       // One only a draft adds is given up: the branch has no file to delete.
-      if (now.baseSha === null) givenUp.push(path);
+      if (now.baseSha === null) givenUp.push({ path, previous: now.previous });
       else drafts.push({ ...now, path, content: null });
     }
     if (piece === "users") drafts.push(...(await this.runtime(projectId, branch, head, read)));

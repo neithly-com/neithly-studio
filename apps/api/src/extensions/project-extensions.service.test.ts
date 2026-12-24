@@ -257,9 +257,15 @@ function service(
   project: Record<string, string> = PROJECT,
   {
     downloads = [],
+    drafted = {},
+    meanwhile,
     ...searched
   }: {
     downloads?: string[];
+    /** The drafts the branch holds, over its files. */
+    drafted?: Record<string, string>;
+    /** A file another tab saves once the branch was first read. */
+    meanwhile?: string;
     timedOut?: boolean;
     truncated?: boolean;
   } = {},
@@ -316,27 +322,40 @@ function service(
     },
   };
   // The tool commits nothing (ADR 0091): the changes land as drafts of the branch, all or none.
+  const saved: { path: string; previous?: string | null }[] = [];
+  let reads = 0;
   const drafts = {
-    shown: async () => ({
-      head: "h",
-      read: async (path: string) =>
-        path in project
-          ? { content: project[path]!, base: "h", baseSha: "s", previous: null }
-          : undefined,
-    }),
+    shown: async () => {
+      const later = reads++ > 0 ? meanwhile : undefined;
+      return {
+        head: "h",
+        read: async (path: string) => {
+          if (path === later) {
+            return { content: "// typed\n", base: "h", baseSha: "s", previous: "t2" };
+          }
+          if (path in drafted) {
+            return { content: drafted[path]!, base: "h", baseSha: null, previous: "t1" };
+          }
+          return path in project
+            ? { content: project[path]!, base: "h", baseSha: "s", previous: null }
+            : undefined;
+        },
+      };
+    },
     saveMany: async (
       _: string,
       input: {
         branch: string;
-        drafts: { path: string; content: string | null }[];
-        remove?: string[];
+        drafts: { path: string; content: string | null; previous?: string | null }[];
+        remove?: { path: string; previous: string | null }[];
       },
     ) => {
+      saved.push(...input.drafts, ...(input.remove ?? []));
       commits.push({
         branch: input.branch,
         changes: [
           ...input.drafts.map(({ path, content }) => ({ path, content })),
-          ...(input.remove ?? []).map((path) => ({ path, content: null })),
+          ...(input.remove ?? []).map(({ path }) => ({ path, content: null })),
         ],
       });
     },
@@ -353,6 +372,7 @@ function service(
   };
   return {
     commits,
+    saved,
     branches,
     formatted,
     extensions: new ProjectExtensionsService(
@@ -823,6 +843,75 @@ describe("overriding the routes of a module", () => {
         overrides: { "GET /nowhere": { path: "/x" } },
       }),
     ).rejects.toMatchObject({ response: { problem: "routes_not_changed" } });
+  });
+});
+
+describe("another tab writing while a module is added or changed (#1709)", () => {
+  const body = { branch: "main", apps: ["api"], settings: {} };
+
+  // Saved over what was read to work the files out: the drafts service refuses the other's.
+  it("says it wrote over the branch as it first read it, not as it is at the end", async () => {
+    const { extensions, saved } = service(PROJECT, { meanwhile: "apps/api/src/app.module.ts" });
+    await extensions.add("p", "alice--hello", body);
+    expect(saved.find((draft) => draft.path === "apps/api/src/app.module.ts")).toMatchObject({
+      previous: null,
+    });
+  });
+
+  it("removes a module from the branch as it first read it", async () => {
+    const added = service();
+    await added.extensions.add("p", "alice--hello", body);
+    const project = { ...PROJECT };
+    for (const change of added.commits[0]!.changes)
+      if (change.content) project[change.path] = change.content;
+
+    const { extensions, saved } = service(project, { meanwhile: "apps/api/src/extensions.ts" });
+    await extensions.remove("p", "alice--hello", {
+      branch: "main",
+      deleteTables: false,
+      withDependants: false,
+    });
+    expect(saved.find((draft) => draft.path === "apps/api/src/extensions.ts")).toMatchObject({
+      previous: null,
+    });
+  });
+
+  it("counts a module only a draft holds, before adding or removing another", async () => {
+    const added = service();
+    await added.extensions.add("p", "alice--needy", body);
+    const drafted = Object.fromEntries(
+      added.commits[0]!.changes.flatMap(({ path, content }) =>
+        content === null ? [] : [[path, content]],
+      ),
+    );
+
+    const { extensions } = service(PROJECT, { drafted });
+    await expect(extensions.add("p", "alice--rival", body)).rejects.toMatchObject({
+      response: { problem: "extension_not_added" },
+    });
+    const preview = await extensions.previewRemoval("p", "alice--hello", {
+      branch: "main",
+      deleteTables: false,
+      withDependants: false,
+    });
+    expect(preview.neededBy).toEqual([{ key: "alice--needy", name: "needy" }]);
+  });
+
+  it("changes the routes of a module only a draft holds", async () => {
+    const added = service();
+    await added.extensions.add("p", "alice--hello", body);
+    const drafted = Object.fromEntries(
+      added.commits[0]!.changes.flatMap(({ path, content }) =>
+        content === null ? [] : [[path, content]],
+      ),
+    );
+
+    const { extensions, saved } = service(PROJECT, { drafted });
+    await extensions.setOverrides("p", "alice--hello", {
+      branch: "main",
+      overrides: { "GET /hello": { path: "/hi" } },
+    });
+    expect(saved.find((draft) => draft.path === LOCK_FILE)).toMatchObject({ previous: "t1" });
   });
 });
 

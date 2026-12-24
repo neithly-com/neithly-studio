@@ -56,6 +56,7 @@ import { SecurityLog, type SecurityNote } from "#src/accounts/security-log";
 import { SessionReader } from "#src/accounts/signed-in.guard";
 import { DB } from "#src/database";
 import { apiEnv } from "#src/env";
+import { DraftsService } from "#src/projects/branches/drafts.service";
 import { DevService } from "#src/projects/dev/dev.service";
 import { LOOKUP } from "#src/projects/environments/addresses";
 import { ADMIN_TIMEOUT_MS, AdminClient } from "#src/projects/environments/admin-client";
@@ -6848,6 +6849,39 @@ describe("the drafts of a project", () => {
       .expect(400);
   });
 
+  // Neither sees the other's draft when both check at once: both were saved, one was lost.
+  it("lets one of two first saves of a file made at the same moment through, not both", async () => {
+    const { id, head } = await started();
+    const file = await read(id, "README.md");
+    const typed = (content: string) =>
+      save(id, {
+        path: "README.md",
+        content,
+        base: head,
+        baseSha: file.sha,
+        previous: null,
+      });
+    const together = (content: string) =>
+      api()
+        .put(`/projects/${id}/repository/drafts/batch`)
+        .send({
+          branch: "main",
+          drafts: [{ path: "README.md", content, base: head, baseSha: file.sha, previous: null }],
+        });
+    for (const send of [typed, together]) {
+      for (let round = 0; round < 10; round++) {
+        const answers = await Promise.all([send("# Un\n"), send("# Deux\n")]);
+        expect(answers.map((answer) => answer.status).toSorted((a, b) => a - b)).toEqual([
+          200, 409,
+        ]);
+        await api()
+          .delete(`/projects/${id}/repository/drafts`)
+          .query({ branch: "main", path: "README.md" })
+          .expect(204);
+      }
+    }
+  });
+
   // Two people on one file (ADR 0034): a save over a draft saved since is merged, not refused.
   it("merges a text typed over a draft saved since, when the page says the text it typed over", async () => {
     const { id, head } = await started();
@@ -7501,6 +7535,30 @@ describe("the drafts of a project", () => {
         ["apps/api/src/orders/notify.workflow.ts", "added"],
         ["apps/api/src/orders/orders.module.ts", "added"],
       ]);
+    });
+
+    it("keeps a draft saved since a change meant to give it up", async () => {
+      const { id, head } = await started();
+      const draft = { path: "notes.md", content: "# Un\n", base: head, baseSha: null };
+      const first = await save(id, draft).expect(200);
+      await save(id, { ...draft, content: "# Deux\n" }).expect(200);
+
+      await expect(
+        app.get(DraftsService).saveMany(id, {
+          branch: "main",
+          drafts: [],
+          remove: [{ path: draft.path, previous: (first.body as { updatedAt: string }).updatedAt }],
+        }),
+      ).rejects.toMatchObject({ problem: "draft_changed" });
+      expect(await listed(id)).toEqual([["notes.md", "added"]]);
+    });
+
+    it("says why an extension cannot be worked out, not that the server failed", async () => {
+      const { id } = await started();
+      await api()
+        .post(`/projects/${id}/extensions/alice--hello/removal/preview`)
+        .send({ branch: "nope", deleteTables: false, withDependants: false })
+        .expect(404);
     });
 
     it("saves a whole feature of more than three files at once", async () => {
