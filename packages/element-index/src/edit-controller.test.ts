@@ -419,3 +419,37 @@ describe("a new route that does one thing to a table", () => {
     expect(written.match(/@Get|@Post|@Delete/g)).toHaveLength(2);
   });
 });
+
+describe("changing a block the route reads from", () => {
+  it("refuses a block of another shape, but allows one of the same", () => {
+    const text = `import { Controller, Get, Param, NotFoundException } from "@nestjs/common";
+import { clientsTable, Db } from "@repo/db";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(private readonly db: Db) {}
+
+  @Get(":id")
+  async read(@Param("id") id: string) {
+    const [row] = await this.db.select().from(clientsTable).limit(1);
+    if (!row) throw new NotFoundException();
+    return row;
+  }
+}
+`;
+    const at = readFile(PATH, text).flows?.[0]?.outline[0]?.at.from as number;
+    const set = (does: "list" | "read" | "delete") =>
+      made(
+        {
+          kind: "route-block-set",
+          route: "GET /clients/:id",
+          at,
+          block: { does, table: "ordersTable" },
+        },
+        text,
+      );
+    expect(set("list")).toHaveProperty("refused");
+    expect(set("delete")).toHaveProperty("refused");
+    expect(set("read")).toContain("const [row] = await this.db.select().from(ordersTable)");
+  });
+});

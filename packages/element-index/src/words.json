@@ -667,6 +667,7 @@
     "noDb": "This controller already has a constructor whose parameters the editor does not read: add the database there in the Code view.",
     "noWorkflows": "This controller does not hold the workflows: add them in the Code view.",
     "needs": "This route needs {{what}} for that block: add it in the Code view.",
-    "blockGone": "This block is no longer in the route, or it is inside another one: change it in the Code view."
+    "blockGone": "This block is no longer in the route, or it is inside another one: change it in the Code view.",
+    "blockKept": "The rest of the route reads {{name}}: change this block in the Code view."
   }
 }

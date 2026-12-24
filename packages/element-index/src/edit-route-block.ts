@@ -178,7 +178,16 @@ export function setBlock(
   const old = writer.source.of(statement);
   const kept = /^const\s+(?:\[\s*)?([A-Za-z_$][\w$]*)/.exec(old)?.[1];
   const returned = statement.name === "ReturnStatement";
-  const { text, needs } = statementOf(writer, member, classBody, block, kept);
+  const { text, needs, kept: keptNow } = statementOf(writer, member, classBody, block, kept);
+  // What the rest of the method reads under that name must still be what it was.
+  const shape = (code: string) => (/^const\s+\[/.test(code) ? "row" : "rows");
+  if (kept !== undefined && !returned) {
+    const used = new RegExp(`\\b${kept}\\b`, "g");
+    const reads = (writer.source.of(member).match(used) ?? []).length > 1;
+    if (reads && (keptNow === undefined || shape(text) !== shape(old))) {
+      refuse(say("controller.blockKept", { name: kept }));
+    }
+  }
   if (returned) {
     // `return this.db…;` keeps no name: only the query itself is the answer.
     const { code } = expressionOf(writer, member, classBody, block);

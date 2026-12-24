@@ -299,7 +299,10 @@ function newRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-n
     else ensureImport(writer, name, COMMON);
   }
   if (code.includes("NotFoundException")) ensureImport(writer, "NotFoundException", COMMON);
-  if (edit.table !== undefined && new RegExp(`\\(${edit.table}[).,]`).test(code)) {
+  if (
+    edit.table !== undefined &&
+    new RegExp(`\\(${edit.table.replaceAll("$", "\\$")}[).,]`).test(code)
+  ) {
     ensureDb(writer, body);
     ensureImport(writer, edit.table, "@repo/db");
     if (/\beq\(/.test(code)) ensureImport(writer, "eq", "drizzle-orm");

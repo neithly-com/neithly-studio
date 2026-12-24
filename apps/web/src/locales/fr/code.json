@@ -667,6 +667,7 @@
     "noDb": "Ce contrôleur a déjà un constructeur dont l'éditeur ne lit pas les paramètres : ajoutez-y la base de données dans la vue Code.",
     "noWorkflows": "Ce contrôleur ne reçoit pas les workflows : ajoutez-les dans la vue Code.",
     "needs": "Cette route a besoin de {{what}} pour ce bloc : ajoutez-le dans la vue Code.",
-    "blockGone": "Ce bloc n'est plus dans la route, ou il est dans un autre : modifiez-le dans la vue Code."
+    "blockGone": "Ce bloc n'est plus dans la route, ou il est dans un autre : modifiez-le dans la vue Code.",
+    "blockKept": "La suite de la route lit {{name}} : modifiez ce bloc dans la vue Code."
   }
 }
