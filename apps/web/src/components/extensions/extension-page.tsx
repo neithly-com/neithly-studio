@@ -91,7 +91,7 @@ export function ExtensionPage({
     <>
       <PageTitle parts={[installed?.name ?? listed?.name, t("common:nav.extensions")]} />
       <PageHeader crumbs={[{ label: t("common:nav.extensions"), link: back }, { label: title }]} />
-      <PageBody width="form">
+      <PageBody>
         {installed === undefined && listed === undefined ? (
           loading ? (
             <>
@@ -247,7 +247,7 @@ function Loaded({
         )}
         {description !== null && <p className="max-w-3xl text-sm">{description}</p>}
         <WritersOnly>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-start gap-3">
             {listed && (
               <AdminsOnly>
                 <Install
@@ -307,7 +307,7 @@ function Docs({
     );
   }
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex max-w-4xl min-w-0 flex-col gap-6">
       {shown.docs.banner && (
         <img
           src={shown.docs.banner}
