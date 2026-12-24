@@ -18,8 +18,7 @@ import type {
 import { DependencyList } from "#src/components/dependency-list";
 import { Part } from "#src/components/extensions/extension-parts";
 import { UnmaintainedMark, useListedById } from "#src/components/extensions/maintenance";
-import { FormError } from "#src/components/form";
-import { errorMessage } from "#src/components/form";
+import { errorMessage, FormError } from "#src/components/form";
 import { pageColumn } from "#src/components/page-frame";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
