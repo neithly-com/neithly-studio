@@ -1,3 +1,4 @@
+import type { Problem } from "@repo/element-index";
 import type { SaidSummary } from "@repo/schemas";
 
 /** A problem of a file, as the list of the top bar shows it. */
@@ -10,6 +11,8 @@ export interface ListedProblem {
   line?: number | undefined;
   /** What mends it from the list. */
   action?: { label: string; hint?: string | undefined; disabled: boolean } | undefined;
+  /** A version broken without a new one: the problem, said apart with what mends it (ADR 0022). */
+  breaking?: Problem | undefined;
 }
 
 /** An error the code editor or the language server finds in a file. */

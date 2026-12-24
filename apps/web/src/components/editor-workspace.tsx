@@ -561,6 +561,8 @@ export function EditorWorkspace({
               open={openProblems}
               codeErrors={codeErrors}
               onOpen={onOpen}
+              environments={project.environments}
+              readOnly={creationRefused}
             />
             <ActivityMenu>
               <ChecksStatus projectId={project.id} branch={branch} />

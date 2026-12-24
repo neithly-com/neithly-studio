@@ -548,7 +548,7 @@
       "insert": "Two requests to {{name}} at the same time can both succeed, and each add a row to {{table}}. Make {{column}} unique in the table, so that the database refuses the second."
     },
     "columnGone": "The column {{column}} of {{table}} no longer exists, and version {{version}} of {{name}} still uses it: its unfinished runs would fail at that step. Put the column back, or retire version {{version}} once no run uses it.",
-    "breaking": "Breaking change without a new version: {{reasons}} since commit {{commit}}, where version {{kept}} started. The runs started before would no longer find their steps: keep the old code in {{file}} and move to version {{version}}.",
+    "breaking": "{{name}} can no longer resume its runs under way: {{reasons}} since commit {{commit}}, where version {{kept}} started. Create version {{version}}: the old code stays in {{file}} for them.",
     "loop": {
       "always": "This condition is always true: this loop never ends.",
       "alwaysCut": "This condition is always true: this loop never ends. The run would be cut at 10,000 steps.",
