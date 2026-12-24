@@ -97,7 +97,7 @@ export class AdminPeopleController {
             .where(eq(authUsersTable.id, id))
         : await this.db
             .update(authUsersTable)
-            .set({ role: viaCore ? undefined : role, blocked })
+            .set({ role: (viaCore ? undefined : role) as never, blocked })
             .where(eq(authUsersTable.id, id))
             .returning({
               id: authUsersTable.id,
