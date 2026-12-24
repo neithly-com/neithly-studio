@@ -452,13 +452,17 @@ export function planInstall(input: InstallInput): InstallResult {
       const table = plan.operations.find((each) => each.op === "table" && each.file === path);
       if (table?.op === "table") {
         const before = kept.get(path);
+        const had = before === undefined ? undefined : namesOf(before, theirs);
+        const typed = input.renames?.[table.name];
         const renamed = renameTable(
           theirs,
           previous
             ? {}
             : {
-                ...(before === undefined ? {} : namesOf(before, theirs)),
-                ...input.renames?.[table.name],
+                ...had,
+                ...typed,
+                // Column by column: one typed again leaves the others as they were kept.
+                columns: { ...had?.columns, ...typed?.columns },
               },
         );
         if ("problems" in renamed) {

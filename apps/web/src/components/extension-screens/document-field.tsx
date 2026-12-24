@@ -80,7 +80,7 @@ export function documentQuery(
 }
 
 /** The writes of a document wait for each other: each says the draft the one before it left. */
-const writing = new Map<string, Promise<string>>();
+const writing = new Map<string, { written: Promise<string>; value: unknown }>();
 
 /**
  * Writes a whole document of an extension as a draft, then refreshes what shows it. `change` works
@@ -93,10 +93,12 @@ function useWriteDocument() {
     await client.cancelQueries({ queryKey });
     const read = client.getQueryData<ReadDocument>(queryKey);
     if (!read) return;
-    const value = change(read.value);
-    client.setQueryData<ReadDocument>(queryKey, { ...read, value });
     const id = JSON.stringify(queryKey);
-    const before = writing.get(id) ?? Promise.resolve(read.previous);
+    const pending = writing.get(id);
+    // Over the value on its way, not the cache: a reading in between may lack it.
+    const value = change(pending ? pending.value : read.value);
+    client.setQueryData<ReadDocument>(queryKey, { ...read, value });
+    const before = pending?.written ?? Promise.resolve(read.previous);
     const written = before.then(async (previous) => {
       // The tool makes the path from the extension and the file, and refuses a screen it hides.
       const { updatedAt } = await writeExtensionDocument(where.projectId, {
@@ -109,12 +111,12 @@ function useWriteDocument() {
       client.setQueryData<ReadDocument>(queryKey, (now) => now && { ...now, previous: updatedAt });
       return updatedAt;
     });
-    writing.set(id, written);
+    writing.set(id, { written, value });
     try {
       await written;
     } finally {
       // The last one reads the document again: what was refused is replaced by what is there.
-      if (writing.get(id) === written) {
+      if (writing.get(id)?.written === written) {
         writing.delete(id);
         await Promise.all([
           client.invalidateQueries({ queryKey }),

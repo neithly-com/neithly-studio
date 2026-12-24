@@ -83,13 +83,21 @@ export class ExtensionDocumentsService {
       }),
       async (error) => {
         if (!isNotFound(error)) throw error;
+        // The draft the screen read was committed or given up since: what is there now may differ.
+        if (typeof read === "string") {
+          throw new ExecutorError(
+            409,
+            "draft_changed",
+            `The draft of ${path} on ${branch} is gone`,
+          );
+        }
         const file = await this.repositories.file(projectId, branch, path).catch((failed) => {
           if (!isNotFound(failed)) throw failed;
           return undefined;
         });
-        if (file) return { base: file.commit, baseSha: file.sha, previous: read ?? null };
+        if (file) return { base: file.commit, baseSha: file.sha, previous: null };
         const { head } = await this.drafts.list(projectId, branch);
-        return { base: head, baseSha: null, previous: read ?? null };
+        return { base: head, baseSha: null, previous: null };
       },
     );
     const saved = await this.drafts.save(

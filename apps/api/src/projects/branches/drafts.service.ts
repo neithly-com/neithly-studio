@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { type Db, accountsTable, draftsTable, environmentsTable } from "@repo/db";
 import { afterDeletion, type DeletedFile, deletedFile } from "@repo/element-index";
+import { SDK_FOLDER } from "@repo/extensions/apply";
 import { LOCK_FILE, readLock } from "@repo/extensions/lock";
 import {
   type BlockingMigrations,
@@ -1031,7 +1032,11 @@ export class DraftsService {
     const apps = new Set(
       changed.flatMap((slug) => [...(before[slug]?.apps ?? []), ...(after[slug]?.apps ?? [])]),
     );
-    const prefixes = changed.map((slug) => `packages/${slug}/`);
+    const prefixes = [
+      ...changed.flatMap((slug) => [`packages/${slug}/`, `packages/db/src/kept/${slug}/`]),
+      // The runtime the extensions run on is written with them.
+      `${SDK_FOLDER}/`,
+    ];
     const shared = new Set([
       "pnpm-workspace.yaml",
       "pnpm-lock.yaml",
@@ -1056,7 +1061,8 @@ export class DraftsService {
       ({ path }) =>
         !paths.includes(path) &&
         (shared.has(path) ||
-          prefixes.some((prefix) => path.startsWith(prefix) && !path.startsWith(`${prefix}data/`))),
+          (prefixes.some((prefix) => path.startsWith(prefix)) &&
+            !changed.some((slug) => path.startsWith(`packages/${slug}/data/`)))),
     );
     if (apart.length > 0) {
       throw new ExecutorError(

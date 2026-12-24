@@ -957,6 +957,37 @@ describe("removing a module", () => {
     ]);
   });
 
+  it("keeps the other names when one column is typed again (#1712)", () => {
+    const table = `export const users = defineTable(\n  snakeCase.table("basic_auth_users", {\n    id: uuid().primaryKey(),\n    email: text().notNull(),\n  }),\n);\n`;
+    const files: Record<string, string> = { ...EXTENSION_FILES, "src/users.table.ts": table };
+    const extensionFile = (path: string) => files[path];
+    const once = applied(
+      PROJECT,
+      install(PROJECT, {
+        extensionFile,
+        renames: { basic_auth_users: { columns: { email: "mail" } } },
+      }).changes,
+    );
+    const removed = applied(
+      once,
+      planRemove({
+        slug: "neithly-com--basic-auth",
+        deleteTables: false,
+        projectFile: (path) => once[path],
+        sdkFiles: SDK_FILES,
+      }).changes,
+    );
+
+    const result = install(removed, {
+      extensionFile,
+      renames: { basic_auth_users: { columns: { id: "key" } } },
+    });
+    expect(result.tables[0]?.columns).toEqual([
+      { key: "id", name: "key" },
+      { key: "email", name: "mail" },
+    ]);
+  });
+
   it("drops its tables with it when asked", () => {
     const once = installed();
     const result = planRemove({
