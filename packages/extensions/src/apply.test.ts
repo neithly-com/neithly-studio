@@ -998,3 +998,79 @@ describe("a project made before the rename to Neithly Studio", () => {
     expect(after.has("scripts/bootstrap.ts")).toBe(false);
   });
 });
+
+describe("the install of Permissions and of Scope", () => {
+  const core = extensionSchema.parse({
+    manifest: 2,
+    kind: "module",
+    id: "neithly-com/permissions",
+    name: "Permissions",
+    version: "1.0.0",
+    targets: ["nestjs"],
+  });
+  const scope = extensionSchema.parse({ ...core, id: "neithly-com/scope", name: "Scope" });
+  const filesPlan = planSchema.parse({
+    plan: 1,
+    settings: {},
+    operations: [{ op: "files", paths: ["data/permissions.json"] }],
+  });
+  const SHIPPED = `${JSON.stringify({
+    version: 1,
+    adminBypass: true,
+    scoped: false,
+    defaultRole: "r_user",
+    tables: [],
+    roles: [
+      { id: "r_admin", name: "Admin", system: true },
+      { id: "r_user", name: "User" },
+    ],
+    rules: {},
+  })}\n`;
+  const RULES = "packages/neithly-com--permissions/data/permissions.json";
+  const installWith = (
+    extension: typeof core,
+    project: Record<string, string>,
+    shipped: Record<string, string>,
+  ) =>
+    install(project, {
+      extension,
+      plan: filesPlan,
+      settings: {},
+      extensionFile: (path) => shipped[path],
+    });
+
+  it("keeps the roles the project had at the first install of Permissions", () => {
+    const project = {
+      ...PROJECT,
+      "packages/db/src/roles.ts": `export const ROLES = ["admin", "Shop Manager"] as const;\n`,
+    };
+    const result = installWith(core, project, { "data/permissions.json": SHIPPED });
+    expect(result.problems).toEqual([]);
+    const written = result.changes.find((change) => change.path === RULES)?.content;
+    const roles = JSON.parse(written ?? "{}").roles;
+    expect(roles.map((role: { name: string }) => role.name)).toEqual([
+      "Admin",
+      "User",
+      "Shop Manager",
+    ]);
+  });
+
+  it("writes the file as shipped when the project had no role", () => {
+    const result = installWith(core, PROJECT, { "data/permissions.json": SHIPPED });
+    expect(result.changes.find((change) => change.path === RULES)?.content).toBe(SHIPPED);
+  });
+
+  it("marks the rules as narrowed by Scope when Scope is installed", () => {
+    const project = { ...PROJECT, [RULES]: SHIPPED };
+    const result = installWith(scope, project, { "data/permissions.json": "{}\n" });
+    const marked = result.changes.find((change) => change.path === RULES)?.content;
+    expect(JSON.parse(marked ?? "{}").scoped).toBe(true);
+  });
+
+  it("says so when the rules cannot be read, and does not touch them", () => {
+    const project = { ...PROJECT, [RULES]: "{ nope" };
+    const result = installWith(scope, project, { "data/permissions.json": "{}\n" });
+    expect(result.warnings.join("\n")).toContain("without its mark");
+    expect(result.changes.find((change) => change.path === RULES)).toBeUndefined();
+  });
+});

@@ -30,7 +30,7 @@ The values of a node then offer `currentUser.id`, `currentUser.name` and `curren
 
 **Roles**, beside **Access**, says which roles the route accepts. Type a new one to create it. With **All**, any signed-in person may call; otherwise, someone with another role, or none, gets a 403.
 
-A person has one role at most, and none at their first call. Where the sign-in method lets anyone sign up, **All** is open to any of them: give roles to a route that only your people may call.
+With the Permissions extension installed, the roles are those of its rules file, with a tree: a role gives and takes away only the roles below it, and the one you type is added to the file under Admin. A person has one role at most, and none at their first call (the default role of Permissions when it is installed). Where the sign-in method lets anyone sign up, **All** is open to any of them: give roles to a route that only your people may call.
 
 ## Try it in the test mode
 

@@ -1,6 +1,6 @@
 # 0092. The roles of an application leave the sign-in base for the Permissions core
 
-Date: 24 December 2026. Status: accepted, not built. Changes 0069 on one point: where the roles live.
+Date: 24 December 2026. Status: accepted, built (core, SDK, project check). Changes 0069 on one point: where the roles live.
 
 ## Context
 
@@ -28,19 +28,23 @@ flowchart LR
     R1["ROLES in packages/db/src/roles.ts"] --> G1
   end
   subgraph After["After"]
-    C2["Sign-in module (no role)"] -->|writes| U2["auth_users: id, email, blocked"]
-    U2 -->|read at each call| G2["user.guard.ts"]
-    G2 -->|asks the hook user.roles@1| P["Permissions core (extension)"]
-    P --- T["permissions_roles, permissions_user_roles"]
+    C2["Sign-in module"] -->|writes| U2["auth_users: id, email, blocked (role no longer read)"]
+    U2 -->|who is signed in| G2["user.guard.ts"]
+    G2 -->|asks the provider of api.roles@1| P["Permissions core (extension)"]
+    P --- T["permissions_user_roles (who has which role); the roles and rights are files"]
   end
 ```
 
-- **The base keeps who is signed in** (`auth_users`: id, e-mail, `blocked`). A new project has no
-  `role` column and no `ROLES` list.
-- **A hook `user.roles@1`** (ADR 0076) lets the guard ask "which role has this person?". Without the
-  core, nothing answers and no role exists. With it, the core answers from its own tables.
-- **The core owns** `permissions_roles` (Admin and User created by default) and
-  `permissions_user_roles` (one row per person: one role per person, as before).
+- **The base keeps who is signed in** (`auth_users`: id, e-mail, `blocked`). The `role` column and
+  `ROLES` stay in the generated base for a project without the core, and are no longer read once the
+  core is installed (except by its first copy, below). Removing them from new projects is a later
+  step of the generator (#1522).
+- **A roles provider on the hook point `api.roles@1`** (ADR 0076) lets the guard ask "which role has
+  this person?". Without the core, nothing answers and the column is read as before. With it, the
+  core answers.
+- **The core owns** `permissions_user_roles` (one row per person: one role per person, as before) and
+  `permissions_done` (a marker for the one-time copy). The roles themselves, Admin and User by
+  default, are in `data/permissions.json`: there is no `permissions_roles` table.
 - **`@ForUser({ roles })` stays**, accepted only when the core is installed. The check of the project
   refuses a route that asks for a role in a project without it; it is never accepted in silence.
 
@@ -252,9 +256,11 @@ others. Any extension may bring one.
 
 ## Removing Scope never opens a row
 
-The core cannot read the files of another extension, so it remembers in its own table
-(`permissions_done`, `seen:scope`) that Scope was installed. If Scope is then gone, every right of
-a protected table closes, Admin excepted, with a message in the logs, until a person who read what
-closed sets `scopeRemovalAccepted: true` in `data/permissions.json`. Profiles need no memory: a
-right a profile granted is refused when Profiles is absent. The removal preview of the tool says
-which rights close, and the project check flags a Scope file erased by hand (to do with #1618).
+The core cannot read the files of another extension, and a mark kept in a database would be
+missing from a new or restored one. So the mark is versioned with the rules: the install of Scope
+writes `"scoped": true` in `data/permissions.json`, in the same changes. With the mark and no Scope
+to answer, every right of a protected table closes (Admin excepted), on every database, with a
+message in the logs. Taking the mark off accepts that Scope is gone. The check of the project says
+Scope installed without the mark, and the mark without Scope. Profiles need no mark: a right a
+profile granted is refused when Profiles is absent. The removal preview of the tool lists the
+rights that close.
