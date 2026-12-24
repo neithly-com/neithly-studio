@@ -44,6 +44,14 @@ describe("the roles of the code against the rules file (ADR 0092)", () => {
     expect(found[0]?.severity).toBe("warning");
   });
 
+  it("warns of rules that name a role id the file does not have", () => {
+    const file = JSON.stringify({
+      ...JSON.parse(FILE),
+      rules: { clients: { r_mgr: {}, r_gone: {} } },
+    });
+    expect(codes(permissionsProblems({ file, asked: [] }))).toEqual(["unknown-rule-role"]);
+  });
+
   it("warns of a role of ROLES the file left out, and of none that it has", () => {
     const found = permissionsProblems({ file: FILE, asked: [], codeRoles: ["Manager", "Seller"] });
     expect(codes(found)).toEqual(["code-role-missing"]);

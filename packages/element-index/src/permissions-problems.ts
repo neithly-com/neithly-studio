@@ -35,8 +35,14 @@ export function permissionsProblems(input: {
 
   let roles: { id: string; name: string }[];
   let defaultRole: string | undefined;
+  let rules: Record<string, Record<string, unknown>> = {};
   try {
-    const parsed = JSON.parse(input.file) as { roles?: unknown; defaultRole?: unknown };
+    const parsed = JSON.parse(input.file) as {
+      roles?: unknown;
+      defaultRole?: unknown;
+      rules?: unknown;
+    };
+    rules = parsed.rules && typeof parsed.rules === "object" ? (parsed.rules as typeof rules) : {};
     if (!Array.isArray(parsed.roles)) throw new Error("roles must be a list");
     roles = parsed.roles.map((role: { id?: unknown; name?: unknown }) => {
       if (typeof role?.id !== "string" || typeof role.name !== "string") {
@@ -73,6 +79,21 @@ export function permissionsProblems(input: {
             "default-role-asked",
             path,
             said("permissions.defaultRole", { route, role }),
+          ),
+        );
+      }
+    }
+  }
+  const ids = new Set(roles.map((role) => role.id));
+  for (const [table, byRole] of Object.entries(rules)) {
+    for (const role of Object.keys(byRole ?? {})) {
+      if (!ids.has(role)) {
+        found.push(
+          problem(
+            "warning",
+            "unknown-rule-role",
+            PERMISSIONS_PATH,
+            said("permissions.unknownRuleRole", { role, table }),
           ),
         );
       }

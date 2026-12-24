@@ -122,17 +122,21 @@ Every role has a **stable id**, made once and never changed, and a name that can
   "roles": [
     { "id": "r_admin", "name": "Admin", "system": true },
     { "id": "r_user", "name": "User" },
-    {
-      "id": "r_7k2f",
-      "name": "Manager",
-      "rights": { "clients": ["read", "create", "update"], "orders": ["read"] }
-    }
-  ]
+    { "id": "r_7k2f", "name": "Manager" }
+  ],
+  "rules": {
+    "clients": { "r_7k2f": { "read": "granted", "create": "granted", "delete": "denied" } },
+    "orders": { "r_7k2f": { "read": "granted" } }
+  }
 }
 ```
 
 - `tables` lists the **protected** tables: a protected table with no right for a role is refused to
   it; a table that is not listed is not under this rule.
+- `rules` is addressed by table, then role id, then action (`rules.clients.r_7k2f.read`), which is
+  the path a cell of the rights screen writes. A verdict is `granted` or `denied`; no entry is no
+  verdict. A refusal wins over the profiles. Removing a role removes its entries; an id that is no
+  role grants nothing and the check of the project says it.
 - A right is one of `read`, `create`, `update`, `delete`. A scope, when Scope is installed, is not
   here: `data/scope.json` of that extension holds it, by role **id**.
 - `defaultRole` is the id of a role of the file, is never Admin and is never removed without another

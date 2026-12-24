@@ -659,6 +659,7 @@
     "invalidFile": "data/permissions.json cannot be read, and the application refuses to start with it: {{reason}}",
     "unknownRole": "The route {{route}} asks for the role {{role}}, which data/permissions.json does not have: nobody passes it.",
     "defaultRole": "The route {{route}} asks for the role {{role}}, which is the default role: every person with no role now has it, so the route opens to them.",
-    "codeRoleMissing": "The role {{role}} of packages/db/src/roles.ts is not in data/permissions.json: its people get the default role, which opens nothing."
+    "codeRoleMissing": "The role {{role}} of packages/db/src/roles.ts is not in data/permissions.json: its people get the default role, which opens nothing.",
+    "unknownRuleRole": "data/permissions.json has rules for {{role}} on {{table}}, which is no role of the file: they grant nothing, remove them."
   }
 }
