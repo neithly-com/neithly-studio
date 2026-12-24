@@ -622,13 +622,15 @@ export function EditorWorkspace({
           onValueChange={(next) => setSide(next as Side)}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="flex shrink-0 items-center gap-1 border-b pr-1">
-            <TabList
-              label={t("workspace.panes")}
-              tabs={SIDES.map((value) => ({ value, label: t(`workspace.sides.${value}`) }))}
-              className="min-w-0 flex-1 border-b-0 px-1"
-            />
-            {side === "files" && (
+          <TabList
+            tight
+            label={t("workspace.panes")}
+            tabs={SIDES.map((value) => ({ value, label: t(`workspace.sides.${value}`) }))}
+            className="shrink-0 px-0"
+          />
+          {/* A row of their own: three buttons beside the three tabs squeezed them (24 Dec). */}
+          {side === "files" && (
+            <div className="flex h-8 shrink-0 items-center justify-end gap-1 border-b px-1">
               <IconButton
                 label={t("workspace.collapseAll")}
                 disabled={expanded.size === 0}
@@ -636,42 +638,39 @@ export function EditorWorkspace({
               >
                 <ChevronsDownUp aria-hidden />
               </IconButton>
-            )}
-            {side === "files" && canWrite && (
-              // It was only in the menu of the right click (test of 2026-12-15, K35), where it stays
-              // on a touch screen: a third target of 44 px would cut « Rechercher » off.
-              <IconButton
-                label={t("create.file")}
-                className="pointer-coarse:hidden"
-                disabled={creationRefused}
-                onClick={() => {
-                  const folder = place ?? (path ? folderOf(path) : "");
-                  const above = folder === "" ? [] : [...foldersAbove(folder), folder];
-                  setExpanded((current) => new Set([...current, ...above]));
-                  setNewFile({ folder });
-                }}
-              >
-                <FilePlus aria-hidden />
-              </IconButton>
-            )}
-            {/* Every kind of element, where it was a workflow only (ED-5). */}
-            <WritersOnly>
-              <MenuRoot>
-                <Menu.Trigger
-                  render={<IconButton label={t("create.menu")} disabled={creationRefused} />}
+              {canWrite && (
+                <IconButton
+                  label={t("create.file")}
+                  disabled={creationRefused}
+                  onClick={() => {
+                    const folder = place ?? (path ? folderOf(path) : "");
+                    const above = folder === "" ? [] : [...foldersAbove(folder), folder];
+                    setExpanded((current) => new Set([...current, ...above]));
+                    setNewFile({ folder });
+                  }}
                 >
-                  <Plus aria-hidden />
-                </Menu.Trigger>
-                <MenuPopup align="end" sideOffset={4} className="min-w-48">
-                  {(["workflow", "function", "event", "table"] as const).map((kind) => (
-                    <Menu.Item key={kind} className={menuItem} onClick={() => setCreating(kind)}>
-                      {t(`create.${kind}`)}
-                    </Menu.Item>
-                  ))}
-                </MenuPopup>
-              </MenuRoot>
-            </WritersOnly>
-          </div>
+                  <FilePlus aria-hidden />
+                </IconButton>
+              )}
+              {/* Every kind of element, where it was a workflow only (ED-5). */}
+              <WritersOnly>
+                <MenuRoot>
+                  <Menu.Trigger
+                    render={<IconButton label={t("create.menu")} disabled={creationRefused} />}
+                  >
+                    <Plus aria-hidden />
+                  </Menu.Trigger>
+                  <MenuPopup align="end" sideOffset={4} className="min-w-48">
+                    {(["workflow", "function", "event", "table"] as const).map((kind) => (
+                      <Menu.Item key={kind} className={menuItem} onClick={() => setCreating(kind)}>
+                        {t(`create.${kind}`)}
+                      </Menu.Item>
+                    ))}
+                  </MenuPopup>
+                </MenuRoot>
+              </WritersOnly>
+            </div>
+          )}
           {/* Both stay mounted: the tree keeps its place, the search its text and its lines. */}
           <Tabs.Panel
             ref={filesPanel}
@@ -749,12 +748,15 @@ export function EditorWorkspace({
             <PackagesPanel projectId={project.id} branch={branch} chosen={pkg} onChoose={setPkg} />
           </Tabs.Panel>
         </Tabs.Root>
-        <ElementsExplorer
-          projectId={project.id}
-          branch={branch}
-          selected={path}
-          onOpen={(file) => onOpen(file)}
-        />
+        {/* The elements are of the files: Search takes the whole height. */}
+        {side === "files" && (
+          <ElementsExplorer
+            projectId={project.id}
+            branch={branch}
+            selected={path}
+            onOpen={(file) => onOpen(file)}
+          />
+        )}
       </nav>
       <section
         aria-label={test ? t("test.title") : t("common:nav.editor")}

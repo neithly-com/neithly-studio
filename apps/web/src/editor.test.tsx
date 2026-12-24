@@ -705,6 +705,30 @@ describe("the editor of a project", () => {
     await expect.element(list.getByText(/dans run|à chaque reprise/).first()).toBeVisible();
   });
 
+  it("keeps the tools of the files in a row under the tabs, and the elements for the files alone (24 Dec)", async () => {
+    resetDrafts();
+    onTestFinished(resetDrafts);
+    const screen = await renderApp(editor);
+    const tabs = screen.getByRole("tablist", { name: "Volets de l'explorateur" });
+    const collapse = screen.getByRole("button", { name: "Tout replier" });
+    await expect.element(collapse).toBeVisible();
+    const block = () => document.querySelector("nav[aria-label=Explorateur] details");
+    expect(block()?.textContent).toContain("Éléments");
+    // Under the tabs, never beside them: three words and three buttons did not fit in 224 px.
+    expect(collapse.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      tabs.element().getBoundingClientRect().bottom,
+    );
+    // The three tabs are all in view, none cut or scrolled.
+    const list = tabs.element();
+    expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+
+    await screen.getByRole("tab", { name: "Rechercher" }).click();
+    await expect
+      .element(screen.getByRole("button", { name: "Tout replier" }))
+      .not.toBeInTheDocument();
+    expect(block()).toBeNull();
+  });
+
   it("sizes the height of the list of elements by its top edge, and keeps it (#495)", async () => {
     resetDrafts();
     onTestFinished(resetDrafts);
