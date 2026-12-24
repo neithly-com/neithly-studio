@@ -10,8 +10,19 @@ const SLOT = /^([a-z][a-z0-9-]*#)?[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+@[1-9][0-9]
 
 export const UI_VERSION = 1;
 
-/** Words the screen shows: a key of the extension's own translations, never markup. */
-const text = z.string().min(1).max(200);
+/**
+ * Words the screen shows, never markup: one text, or one per language (`{ "en": "…", "fr": "…" }`),
+ * of which the console takes its own language, then English.
+ */
+const words = z.string().min(1).max(200);
+const text = z.union([words, z.record(z.string().regex(/^[a-z]{2}$/), words)]);
+export type Words = string | Record<string, string>;
+
+/** The text in the language of the console, else English, else the first one given. */
+export function sayIn(language: string, said: Words): string {
+  if (typeof said === "string") return said;
+  return said[language] ?? said.en ?? Object.values(said)[0] ?? "";
+}
 
 /** Components of `ui@1`. Add one only with a new version of the vocabulary or a compatible field. */
 const component: z.ZodType<Component> = z.lazy(() =>
@@ -43,16 +54,16 @@ const component: z.ZodType<Component> = z.lazy(() =>
 );
 
 export type Component =
-  | { type: "text"; text: string }
-  | { type: "heading"; text: string; level: number }
+  | { type: "text"; text: Words }
+  | { type: "heading"; text: Words; level: number }
   | { type: "stack"; direction: "row" | "column"; children: Component[] }
   | {
       type: "field";
       document: string;
       path: string;
-      label: string;
+      label: Words;
       control: "text" | "toggle" | "select" | "number";
-      options?: { value: string; label: string }[] | undefined;
+      options?: { value: string; label: Words }[] | undefined;
     }
   | { type: "slot"; at: string; mode: "multiple" | "single" };
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isSafeDocumentPath, readScreens } from "./screens";
+import { isSafeDocumentPath, readScreens, sayIn } from "./screens";
 
 const valid = {
   ui: 1,
@@ -57,5 +57,14 @@ describe("isSafeDocumentPath", () => {
   });
   it.each(["", "..", "a..b", "a/b", "a b", "a.b.c.d.e.f.g.h.i"])("refuses %j", (path) => {
     expect(isSafeDocumentPath(path)).toBe(false);
+  });
+});
+
+describe("sayIn", () => {
+  it("takes the language asked, then English, then the first given", () => {
+    expect(sayIn("fr", { en: "Rights", fr: "Droits" })).toBe("Droits");
+    expect(sayIn("de", { en: "Rights", fr: "Droits" })).toBe("Rights");
+    expect(sayIn("de", { fr: "Droits" })).toBe("Droits");
+    expect(sayIn("fr", "Rights")).toBe("Rights");
   });
 });

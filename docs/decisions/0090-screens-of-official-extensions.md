@@ -1,7 +1,9 @@
 # 0090. Screens of official extensions, described as data
 
-Date: 24 December 2026. Status: accepted, being built (format, reading and signature first, display
-after the owner approves the mockups). Complements 0051 and 0076.
+Date: 24 December 2026. Status: accepted, being built. Built: the format of a screen, its reading over a branch and its
+changes, the signed registry, the page and the menu group of the console, a value written back as a
+draft. Not yet: the declarations of documents and their schemas, the rule of the API that a screen
+writes only its own documents, the restore action, the simulation. Complements 0051 and 0076.
 
 ## Context
 
@@ -16,7 +18,8 @@ of the person. Extension code runs only in the generated application, never in t
 ## Decision
 
 - **A screen is data, not code.** An extension describes its screens in files found by suffix, as
-  its tables and routes are: `*.screen.ts`, `*.document.ts`, `*.slot.ts`. The console reads them
+  its tables and routes are. They are plain JSON, `*.screen.json`, because the tool reads them
+  without running anything (`*.document.json` and `*.slot.json` follow). The console reads them
   from the head of the branch plus its uncommitted changes, validates them with zod, and draws them
   with a closed, versioned vocabulary of components (`ui@1`). No extension code runs in the console.
   `engines.ui` and `permissions.screens` are added to the manifest.

@@ -142,6 +142,7 @@ describe("the document of the routes of the projects", () => {
       readVersionSource: repository("200"),
       formatRepositoryFile: repository("200"),
       listDrafts: drafts("200"),
+      readExtensionScreens: drafts("200"),
       readDraft: drafts("200"),
       saveDraft: drafts("200", "409"),
       saveDrafts: drafts("200", "409"),
