@@ -14,6 +14,7 @@ import {
 import { DetailLayout, InfoColumn, safeLink } from "#src/components/detail-layout";
 import { PackageDependencies } from "#src/components/packages/dependencies-tab";
 import { importersOf, versionOf } from "#src/components/packages/manifests";
+import { PackageLogo } from "#src/components/packages/package-logo";
 import type { PackageChoice } from "#src/components/packages/packages-panel";
 import { PackageSecurity } from "#src/components/packages/security-tab";
 import type { InstalledTarget } from "#src/components/packages/use-installed";
@@ -174,10 +175,13 @@ export function PackagePage({
               }
             >
               <header className="flex flex-col gap-1">
-                <h2 className="text-xl font-semibold">
-                  {data.name}{" "}
-                  <span className="font-mono text-sm font-normal text-muted-foreground">
-                    {data.version}
+                <h2 className="flex items-center gap-2 text-xl font-semibold">
+                  <PackageLogo projectId={projectId} name={data.name} className="size-7" />
+                  <span>
+                    {data.name}{" "}
+                    <span className="font-mono text-sm font-normal text-muted-foreground">
+                      {data.version}
+                    </span>
                   </span>
                 </h2>
                 {data.description && <p className="text-sm">{data.description}</p>}

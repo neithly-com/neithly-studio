@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import { BottomBlock } from "#src/components/bottom-block";
+import { PackageLogo } from "#src/components/packages/package-logo";
 import type { PackageChoice } from "#src/components/packages/packages-panel";
 import type { InstalledDependency } from "#src/components/packages/use-installed";
 import { useInstalled } from "#src/components/packages/use-installed";
@@ -70,6 +71,7 @@ export function InstalledBlock({
                     className={cn(row)}
                     onClick={() => onChoose({ name: dependency.name })}
                   >
+                    <PackageLogo projectId={projectId} name={dependency.name} className="size-4" />
                     <span className="min-w-0 flex-1 truncate">{dependency.name}</span>
                     {dependency.dev && (
                       <span className="rounded bg-muted px-1 text-xs text-muted-foreground">

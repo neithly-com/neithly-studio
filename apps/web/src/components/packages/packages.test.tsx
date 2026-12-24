@@ -78,6 +78,14 @@ mockApi(
       content,
     });
   }),
+  // Only zod has a logo (a GitHub repository); the others, like a failing answer, keep the box.
+  http.get(`*/projects/${PROJECT}/packages/logo`, ({ request }) => {
+    const name = new URL(request.url).searchParams.get("name");
+    if (name === "helmet") return HttpResponse.json({ title: "down" }, { status: 503 });
+    return HttpResponse.json({
+      logo: name === "zod" ? "data:image/png;base64,iVBORw0KGgo=" : null,
+    });
+  }),
   http.get(`*/projects/${PROJECT}/packages/popular`, ({ request }) => {
     asked.push(new URL(request.url).searchParams.get("frameworks") ?? "");
     return HttpResponse.json({
@@ -190,6 +198,14 @@ it("offers npm's popular packages for the frameworks of the project, without the
     .element(screen.getByRole("button", { name: /Already here/ }))
     .not.toBeInTheDocument();
   await expect.element(screen.getByRole("button", { name: /helmet/ })).toBeVisible();
+  // The logo the server gave is shown in the row of zod; the other rows (none, or a failed
+  // request) keep their box, and the list is the same.
+  const row = (name: RegExp) => screen.getByRole("button", { name }).element();
+  await expect
+    .poll(() => row(/zod/).querySelector("img")?.getAttribute("src"))
+    .toBe("data:image/png;base64,iVBORw0KGgo=");
+  expect(row(/helmet/).querySelector("img")).toBeNull();
+  expect(row(/helmet/).querySelector("svg")).not.toBeNull();
   // Only the name of a framework goes to npm.
   expect(asked).toEqual(["nestjs"]);
   await screen.getByRole("button", { name: /zod/ }).click();

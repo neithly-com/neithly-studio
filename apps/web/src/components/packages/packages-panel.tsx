@@ -1,5 +1,4 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Package } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -13,6 +12,7 @@ import type {
 } from "#src/api/generated/api.schemas";
 import { FormError } from "#src/components/form";
 import { SearchField } from "#src/components/list-head";
+import { PackageLogo } from "#src/components/packages/package-logo";
 import { frameworksOf } from "#src/components/packages/popular";
 import { useInstalled } from "#src/components/packages/use-installed";
 import { useDebounced } from "#src/lib/ui/debounced";
@@ -31,10 +31,12 @@ const compact = (value: number, language: string) =>
   new Intl.NumberFormat(language, { notation: "compact", maximumFractionDigits: 1 }).format(value);
 
 function PopularRow({
+  projectId,
   hit,
   chosen,
   onChoose,
 }: {
+  projectId: string;
   hit: PopularHit;
   chosen: boolean;
   onChoose: (choice: PackageChoice) => void;
@@ -48,7 +50,7 @@ function PopularRow({
         className={row}
         onClick={() => onChoose({ name: hit.name, version: hit.version })}
       >
-        <Package aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <PackageLogo projectId={projectId} name={hit.name} className="mt-0.5 size-4" />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{hit.name}</span>
           <span className="line-clamp-3 text-xs text-muted-foreground">
@@ -139,9 +141,10 @@ export function PackagesPanel({
                         className={row}
                         onClick={() => onChoose({ name: hit.name, version: hit.version })}
                       >
-                        <Package
-                          aria-hidden
-                          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                        <PackageLogo
+                          projectId={projectId}
+                          name={hit.name}
+                          className="mt-0.5 size-4"
                         />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium">{hit.name}</span>
@@ -183,6 +186,7 @@ export function PackagesPanel({
                 {hits.map((hit) => (
                   <PopularRow
                     key={hit.name}
+                    projectId={projectId}
                     hit={hit}
                     chosen={chosen?.name === hit.name}
                     onChoose={onChoose}
