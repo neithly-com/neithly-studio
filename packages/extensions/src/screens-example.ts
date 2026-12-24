@@ -7,22 +7,19 @@
 export const PERMISSIONS_SCREEN = `{
   "ui": 1,
   "id": "permissions",
-  "title": { "en": "Permissions", "fr": "Permissions" },
+  "title": { "key": "title" },
   "at": "ui.project-page@1",
   "body": [
-    {
-      "type": "heading",
-      "text": { "en": "Rights on tables", "fr": "Droits sur les tables" }
-    },
+    { "type": "heading", "text": { "key": "rights.heading" } },
     {
       "type": "field",
       "document": "rules.json",
       "path": "whenNoRule",
-      "label": { "en": "Without a rule", "fr": "Sans règle" },
+      "label": { "key": "rights.whenNoRule" },
       "control": "select",
       "options": [
-        { "value": "deny", "label": { "en": "Refuse", "fr": "Refuser" } },
-        { "value": "allow", "label": { "en": "Allow", "fr": "Autoriser" } }
+        { "value": "deny", "label": { "key": "rights.deny" } },
+        { "value": "allow", "label": { "key": "rights.allow" } }
       ]
     },
     { "type": "slot", "at": "permissions#matrix.column@1", "mode": "multiple" }
@@ -30,10 +27,22 @@ export const PERMISSIONS_SCREEN = `{
 }
 `;
 
+/** `locales/en.json` of Permissions: the same keys in `locales/fr.json`, one file per language. */
+export const PERMISSIONS_EN = `{
+  "title": "Permissions",
+  "rights": {
+    "heading": "Rights on tables",
+    "whenNoRule": "Without a rule",
+    "deny": "Refuse",
+    "allow": "Allow"
+  }
+}
+`;
+
 export const SCOPE_COLUMN = `{
   "ui": 1,
   "id": "scope-column",
-  "title": { "en": "Scope", "fr": "Portée" },
+  "title": { "key": "title" },
   "at": "permissions#matrix.column@1",
   "rank": 20,
   "body": [
@@ -41,15 +50,25 @@ export const SCOPE_COLUMN = `{
       "type": "field",
       "document": "scope.json",
       "path": "default",
-      "label": { "en": "Default scope", "fr": "Portée par défaut" },
+      "label": { "key": "default" },
       "control": "select",
       "options": [
-        { "value": "all", "label": { "en": "All rows", "fr": "Toutes" } },
-        { "value": "team", "label": { "en": "Own team", "fr": "Son équipe" } },
-        { "value": "own", "label": { "en": "Own rows", "fr": "Les siennes" } }
+        { "value": "all", "label": { "key": "all" } },
+        { "value": "team", "label": { "key": "team" } },
+        { "value": "own", "label": { "key": "own" } }
       ]
     }
   ]
+}
+`;
+
+/** `locales/en.json` of Scope: each extension has its own files, its keys never meet another's. */
+export const SCOPE_EN = `{
+  "title": "Scope",
+  "default": "Default scope",
+  "all": "All rows",
+  "team": "Own team",
+  "own": "Own rows"
 }
 `;
 
