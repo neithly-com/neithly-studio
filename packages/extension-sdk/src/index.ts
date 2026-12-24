@@ -320,7 +320,25 @@ export type HookDefinition = {
       at: "api.person-created@1";
       run: (person: CreatedPerson, context: ExtensionContext) => Promise<void> | void;
     }
+  | {
+      /**
+       * Called by the simulation of Dev (`POST /admin/v1/simulate/<extension>`, ADR 0090) to tell what
+       * a role, some profiles and maybe one person could do: the place to run the extension's own
+       * `can()`. It reads, never writes; what it returns is cut by the closed schema of the answer
+       * (numbers and the words of the list), and `input.signal` stops it after 8 s.
+       */
+      at: "api.simulation@1";
+      run: (input: SimulationRequest, context: ExtensionContext) => Promise<unknown> | unknown;
+    }
 );
+
+/** Who the simulation asks about: a role and some profiles of the rules, and, when known, one person. */
+export type SimulationRequest = {
+  role: string;
+  profiles: string[];
+  person?: string | undefined;
+  signal: AbortSignal;
+};
 
 /** The person the application has just made: who the sign-in said they are. */
 export type CreatedPerson = { id: string; provider: string; name: string | null };

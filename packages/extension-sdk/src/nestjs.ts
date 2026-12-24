@@ -14,7 +14,7 @@ import {
 } from "@nestjs/common";
 import { APP_GUARD, HttpAdapterHost, ModuleRef } from "@nestjs/core";
 
-import type { CreatedPerson, ExtensionRequest, RouteResult } from "./index";
+import type { CreatedPerson, ExtensionRequest, RouteResult, SimulationRequest } from "./index";
 import { openApiPathsOf } from "./openapi";
 import {
   answerBefore,
@@ -34,6 +34,8 @@ import {
   servicesMissing,
   lentServices,
   personCreated,
+  simulate,
+  simulatorsOf,
   setRoleOf,
   signedInOf,
   checked,
@@ -279,6 +281,16 @@ class ExtensionRoutes implements OnModuleInit {
   /** Tells the extensions the application has made a person; throws if one could not clear (ADR 0092). */
   personCreated(person: CreatedPerson) {
     return personCreated(person, this.extensions, this.services());
+  }
+
+  /** The extensions that answer a simulation (`api.simulation@1`), by key. */
+  simulators() {
+    return simulatorsOf(this.extensions);
+  }
+
+  /** What the simulation of one extension answers for a role, some profiles and a person. */
+  simulate(slug: string, input: SimulationRequest) {
+    return simulate(slug, input, this.extensions, this.services());
   }
 
   /**
