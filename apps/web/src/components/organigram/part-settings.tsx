@@ -926,7 +926,7 @@ function SwitchCases({
           value=""
           mono
           hint={t("cases.addHint")}
-          disabled={disabled || waiting}
+          disabled={disabled || moving}
           onCommit={(label) =>
             label.trim() === ""
               ? Promise.resolve(undefined)

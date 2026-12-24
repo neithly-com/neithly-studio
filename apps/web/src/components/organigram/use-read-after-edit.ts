@@ -4,6 +4,8 @@ import type { MakeEdit } from "#src/components/organigram/part-settings";
 
 const movesPlaces = (edit: Parameters<MakeEdit>[0]) =>
   edit.kind === "arrange" ||
+  // Written before the case of `default`, which may hold values of its own.
+  edit.kind === "case-add" ||
   edit.kind === "case-remove" ||
   (edit.kind === "where" && edit.condition === undefined);
 
@@ -14,9 +16,9 @@ const movesPlaces = (edit: Parameters<MakeEdit>[0]) =>
  * and a click then names whatever the code holds at that place by now (a removal one click after
  * another removed the condition after the one asked, or none, with a refusal said). `waiting` holds
  * the controls of the list from the edit landing until `shown`, the list as the drawer reads it,
- * is another one. `moving` holds only after an edit that moves the places (a part taken off, the
- * order written): the fields of a part stay writable after any other, or they lose the focus, and
- * an open list closes, under whoever is filling them.
+ * is another one. `moving` holds only after an edit that moves the places (a part taken off, a case
+ * added, the order written): the fields of a part stay writable after any other, or they lose the
+ * focus, and an open list closes, under whoever is filling them.
  */
 export function useReadAfterEdit(shown: unknown, onEdit: MakeEdit) {
   const latest = useRef(shown);
