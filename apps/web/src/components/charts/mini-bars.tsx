@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 
+import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 
 /** The width of a bucket in the drawing, its bar and the gap after it. */
@@ -54,47 +55,51 @@ export function MiniBars({
         const over = scale(lost);
         return (
           // oxlint-disable-next-line react/no-array-index-key -- the buckets are fixed and ordered
-          <g key={index}>
-            <title>
-              {t("labelled", {
-                label: buckets[index] ?? "",
-                text: [
-                  t("runCounts.completed", { count: done }),
-                  ...(refused ? [t("runCounts.refused", { count: turned })] : []),
-                  t("runCounts.failed", { count: lost }),
-                ].join(", "),
-              })}
-            </title>
-            {/* A bucket with no run keeps a hairline: the hours are counted, not missing. */}
-            <rect x={x} y={HEIGHT - 1} width={BAR} height={1} className="fill-border" />
-            {done > 0 && (
-              <rect
-                x={x}
-                y={HEIGHT - bottom}
-                width={BAR}
-                height={bottom}
-                className="fill-status-completed"
-              />
-            )}
-            {turned > 0 && (
-              <rect
-                x={x}
-                y={HEIGHT - bottom - middle}
-                width={BAR}
-                height={middle}
-                className="fill-status-waiting"
-              />
-            )}
-            {lost > 0 && (
-              <rect
-                x={x}
-                y={HEIGHT - bottom - middle - over}
-                width={BAR}
-                height={over}
-                className="fill-status-failed"
-              />
-            )}
-          </g>
+          <Tooltip
+            key={index}
+            content={t("labelled", {
+              label: buckets[index] ?? "",
+              text: [
+                t("runCounts.completed", { count: done }),
+                ...(refused ? [t("runCounts.refused", { count: turned })] : []),
+                t("runCounts.failed", { count: lost }),
+              ].join(", "),
+            })}
+          >
+            <g>
+              {/* The whole height of the bucket answers the pointer, not only its bar. */}
+              <rect x={x} y={0} width={STEP} height={HEIGHT} className="fill-transparent" />
+              {/* A bucket with no run keeps a hairline: the hours are counted, not missing. */}
+              <rect x={x} y={HEIGHT - 1} width={BAR} height={1} className="fill-border" />
+              {done > 0 && (
+                <rect
+                  x={x}
+                  y={HEIGHT - bottom}
+                  width={BAR}
+                  height={bottom}
+                  className="fill-status-completed"
+                />
+              )}
+              {turned > 0 && (
+                <rect
+                  x={x}
+                  y={HEIGHT - bottom - middle}
+                  width={BAR}
+                  height={middle}
+                  className="fill-status-waiting"
+                />
+              )}
+              {lost > 0 && (
+                <rect
+                  x={x}
+                  y={HEIGHT - bottom - middle - over}
+                  width={BAR}
+                  height={over}
+                  className="fill-status-failed"
+                />
+              )}
+            </g>
+          </Tooltip>
         );
       })}
     </svg>

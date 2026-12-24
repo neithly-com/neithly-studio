@@ -1,3 +1,4 @@
+import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 
 const WIDTH = 96;
@@ -37,29 +38,30 @@ export function Sparkline({
     })
     .join(" ");
   return (
-    <svg
-      role="img"
-      aria-label={label}
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      className={cn("h-5 w-24 shrink-0", className)}
-    >
-      <title>{label}</title>
-      <line
-        x1={PAD}
-        x2={WIDTH - PAD}
-        y1={HEIGHT - PAD}
-        y2={HEIGHT - PAD}
-        className="stroke-border"
-        strokeWidth={1}
-      />
-      <polyline
-        points={points}
-        fill="none"
-        className={tone === "failed" ? "stroke-status-failed" : "stroke-foreground"}
-        strokeWidth={1.5}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-    </svg>
+    <Tooltip content={label}>
+      <svg
+        role="img"
+        aria-label={label}
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        className={cn("h-5 w-24 shrink-0", className)}
+      >
+        <line
+          x1={PAD}
+          x2={WIDTH - PAD}
+          y1={HEIGHT - PAD}
+          y2={HEIGHT - PAD}
+          className="stroke-border"
+          strokeWidth={1}
+        />
+        <polyline
+          points={points}
+          fill="none"
+          className={tone === "failed" ? "stroke-status-failed" : "stroke-foreground"}
+          strokeWidth={1.5}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+      </svg>
+    </Tooltip>
   );
 }

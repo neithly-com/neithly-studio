@@ -363,10 +363,14 @@ describe("the charts of an environment", () => {
       "fulfill-order",
       "reserve",
       "7",
-      `Par heure, le plus à ${hourOf(14)} : 5`,
+      // The chart says itself by its aria-label and the tooltip, not by a `<title>` in the cell.
+      "",
       expect.any(String),
       "Voir ces runs",
     ]);
+    await expect
+      .element(stock.getByRole("img", { name: `Par heure, le plus à ${hourOf(14)} : 5` }))
+      .toBeVisible();
     const link = stock.getByRole("link", { name: "Voir ces runs" });
     const target = new URL(link.element().getAttribute("href")!, location.href);
     expect(target.pathname).toBe(`${page}/runs`);

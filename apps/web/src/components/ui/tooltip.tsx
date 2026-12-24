@@ -47,7 +47,7 @@ export function Tooltip({
           className="pointer-events-none z-50"
         >
           <TooltipPrimitive.Popup
-            className={cn(SURFACE, "pointer-events-none px-2 py-1 text-xs shadow-md")}
+            className={cn(SURFACE, "pointer-events-none max-w-xs px-2 py-1 text-xs shadow-md")}
           >
             {content}
             <TooltipPrimitive.Arrow className={NOTCH_CLASS} />

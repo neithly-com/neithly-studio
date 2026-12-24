@@ -198,15 +198,62 @@ describe("checking a transaction", () => {
   it("asks no step to be transactional when only transactions call it", () => {
     const plain = (body: string) =>
       read(
-        file(body).replace(
-          "@Step({ transactional: true })\n  async validate",
-          "@Step()\n  async validate",
-        ),
+        file(body)
+          .replace("@Step({ transactional: true })\n  async validate", "@Step()\n  async validate")
+          // Only a write that is wrong to do twice is asked to be in a transaction.
+          .replace(
+            '.update(invoicesTable).set({ status: "valid" }).where(eq(invoicesTable.id, id))',
+            ".insert(invoicesTable).values({ id })",
+          ),
       ).problems.map(({ code }) => code);
     const call = "await this.validate(input.invoice_id);";
     expect(plain(inBlock(call))).toEqual([]);
     expect(plain(call)).toEqual(["db-write-not-transactional"]);
     expect(plain(`${inBlock(call)}\n ${call}`)).toEqual(["db-write-not-transactional"]);
+  });
+});
+
+describe("a write outside a transaction", () => {
+  const warned = (write: string) =>
+    read(
+      `import { Step, Workflow } from "@repo/workflow";
+
+@Workflow({ slug: "validate-invoice", version: 1, trigger: { type: "manual" } })
+export class ValidateInvoiceWorkflow {
+  async run() {
+    await this.act();
+  }
+
+  @Step()
+  async act() {
+    ${write}
+  }
+}
+`,
+    ).problems.map(({ code, key }) => [code, key]);
+  const twice = [["db-write-not-transactional", "problem.insertTwice"]];
+
+  it("warns of a row that a repeated step adds twice, and says nothing of the option", () => {
+    expect(warned("await this.db.insert(invoicesTable).values({ id: 1 });")).toEqual(twice);
+  });
+
+  it("warns of an update that computes from the column", () => {
+    expect(warned("await this.db.update(sitesTable).set({ count: sql`count + 1` });")).toEqual([
+      ["db-write-not-transactional", "problem.changeTwice"],
+    ]);
+  });
+
+  it("is quiet for a write that ends the same when done again", () => {
+    expect(warned("await this.db.delete(invoicesTable).where(eq(invoicesTable.id, 1));")).toEqual(
+      [],
+    );
+    expect(warned('await this.db.update(sitesTable).set({ status: "closed" });')).toEqual([]);
+    expect(
+      warned('await this.db.update(sitesTable).set({ status: "closed" }).where(sql`id = 1`);'),
+    ).toEqual([]);
+    expect(
+      warned("await this.db.insert(invoicesTable).values({ id: 1 }).onConflictDoNothing();"),
+    ).toEqual([]);
   });
 });
 
