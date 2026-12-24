@@ -290,7 +290,7 @@ const screens = {
             heat: {
               scale: [
                 { max: 0, tone: "neutral", label: "Nothing" },
-                { max: 50, tone: "warning", label: "Some" },
+                { max: 50, tone: "warning", label: "Some", icon: "eye" },
                 { max: 100, tone: "success", label: "All" },
               ],
             },
@@ -543,6 +543,7 @@ let counted: unknown[];
 let asked: { table: string; columns: string | null; filter: { column: string; value: string }[] }[];
 let people: { sort: string | null; columns: string | null; filter: { op: string }[] }[];
 let document = JSON.stringify({ strict: false }, null, 2);
+let peopleFail = false;
 let profilesFail = false;
 // The file of another extension, read at its own path.
 let scope = "{}";
@@ -580,6 +581,9 @@ const worker = mockApi(
         op: string;
         value: string;
       }[];
+      if (params.table === "app_people" && peopleFail) {
+        return HttpResponse.json({ statusCode: 502, problem: "unreachable" }, { status: 502 });
+      }
       if (params.table === "app_people") {
         // The people of the app: searched by name, or one by its id.
         people.push({ sort: query.get("sort"), columns: query.get("columns"), filter });
@@ -662,6 +666,7 @@ const worker = mockApi(
 );
 
 beforeEach(() => {
+  peopleFail = false;
   profilesFail = false;
   written = [];
   simulated = [];
@@ -883,6 +888,11 @@ describe("the screens of extensions", () => {
     const screen = await renderApp("/projects/boutique/screens/hello/heat?branch=main");
     await expect.element(screen.getByRole("img", { name: "clients, Manager: All" })).toBeVisible();
     await expect.element(screen.getByRole("img", { name: "orders, Manager: Some" })).toBeVisible();
+    // A step with an icon says itself without its colour (#1724).
+    const some = screen.getByRole("img", { name: "orders, Manager: Some" }).element();
+    expect(some.querySelector("svg.lucide-eye")).not.toBeNull();
+    const all = screen.getByRole("img", { name: "clients, Manager: All" }).element();
+    expect(all.querySelector("svg")).toBeNull();
     await page.screenshot({ path: "./.shots/extension-heat.png" });
     await screen.getByRole("searchbox").fill("ord");
     expect(screen.getByRole("img", { name: /clients/ }).elements()).toHaveLength(0);
@@ -945,6 +955,54 @@ describe("the screens of extensions", () => {
     expect(simulated).toEqual([
       { branch: "main", extension: "hello", role: "manager", profiles: [] },
     ]);
+  });
+
+  it("says so when the person of a scenario no longer exists", async () => {
+    const kept = (id: string, person: string) => ({
+      id,
+      name: `Scenario ${id}`,
+      role: "manager",
+      profiles: [],
+      person,
+      expect: { table: "orders", read: "yes" },
+    });
+    document = JSON.stringify({
+      roles: [{ id: "manager", name: "Manager" }],
+      scenarios: [kept("s1", "u2"), kept("s2", "u9")],
+    });
+    const screen = await renderApp("/projects/boutique/screens/hello/sim?branch=main");
+    await screen.getByRole("button", { name: "Lancer la simulation" }).click();
+    await expect.element(screen.getByText(/personne u9/)).toBeVisible();
+    await expect
+      .element(screen.getByText("Cette personne n'existe plus", { exact: false }))
+      .toBeVisible();
+    // The person who is there is not flagged: the line shows once, for u9 only.
+    await expect
+      .poll(() => screen.getByText("Cette personne n'existe plus", { exact: false }).all().length)
+      .toBe(1);
+  });
+
+  it("says nothing of a person when Dev could not be asked", async () => {
+    peopleFail = true;
+    document = JSON.stringify({
+      roles: [{ id: "manager", name: "Manager" }],
+      scenarios: [
+        {
+          id: "s1",
+          name: "Read orders",
+          role: "manager",
+          profiles: [],
+          person: "u9",
+          expect: { table: "orders", read: "yes" },
+        },
+      ],
+    });
+    const screen = await renderApp("/projects/boutique/screens/hello/sim?branch=main");
+    await screen.getByRole("button", { name: "Lancer la simulation" }).click();
+    await expect.element(screen.getByText(/personne u9/)).toBeVisible();
+    await expect
+      .element(screen.getByText("Cette personne n'existe plus", { exact: false }))
+      .not.toBeInTheDocument();
   });
 
   it("keeps the answers of a simulation as a scenario, then replays them and says what differs", async () => {
@@ -1145,6 +1203,26 @@ describe("the screens of extensions", () => {
     await expect
       .element(screen.getByText(/Les fichiers officiels sont dans les changements/))
       .toBeVisible();
+  });
+
+  it("says why, under the extension's name, when nothing changed in the project (#1732)", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/extension-screens", () =>
+        HttpResponse.json({
+          ...screens,
+          hidden: [{ extension: "wrecked", reason: "no_registry", version: "1.0.0" }],
+        }),
+      ),
+      http.get("*/api/extensions", () =>
+        HttpResponse.json({ extensions: [{ id: "wrecked", name: "Épave" }], unread: 0 }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/screens/wrecked/hidden?branch=main");
+    await expect
+      .element(screen.getByRole("heading", { name: "Épave : écrans non affichés" }))
+      .toBeVisible();
+    await expect.element(screen.getByRole("link", { name: "Épave (masquée)" })).toBeVisible();
+    expect(screen.getByText("non officielle").elements()).toHaveLength(0);
   });
 
   it("says that the screen is gone when the branch no longer has it", async () => {

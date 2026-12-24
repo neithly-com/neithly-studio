@@ -1065,8 +1065,16 @@ describe("extensions that need or exclude each other (ADR 0091)", () => {
     const preview = await extensions.previewRemoval("p", "alice--hello", alone);
     expect(preview.neededBy).toEqual([{ key: "alice--needy", name: "needy" }]);
     expect(preview.problems.length).toBeGreaterThan(0);
+    // Each sentence the console translates comes with its code, in the preview and in the refusal.
+    const said = [
+      {
+        text: preview.problems[0],
+        message: { code: "neededBy", needers: ["alice--needy"], needed: "alice--hello" },
+      },
+    ];
+    expect(preview.said).toEqual(said);
     await expect(extensions.remove("p", "alice--hello", alone)).rejects.toMatchObject({
-      response: { problem: "extension_not_removed" },
+      response: { problem: "extension_not_removed", said },
     });
     expect(commits).toEqual([]);
 

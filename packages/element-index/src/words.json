@@ -302,7 +302,7 @@
     "workflowInCode": "This Launch gives its workflow in code: change it in the Code view."
   },
   "database": {
-    "inRoute": "Not possible in a route yet: what a write gives back, and what a read does when no row comes, are written in the code.",
+    "inRoute": "Not possible in a route yet: what a write gives back is written in the code.",
     "notTable": "“{{name}}” is not the name of a table.",
     "deleteNeedsCondition": "A deletion starts with a condition on a column of its table.",
     "notColumn": "“{{name}}” is not the name of a column.",
@@ -686,6 +686,7 @@
     "publicSecret": "This table holds secret columns: a public route on it is refused. Its secret columns are never read nor written by the route either way.",
     "noReadable": "Every column of this table is secret: a route has nothing to give back.",
     "noColumn": "The table has no column named {{name}}.",
+    "notMethod": "{{name}} is not an HTTP method the call of a route can use (GET, POST, PUT, PATCH, DELETE, HEAD).",
     "secretUsed": "A route never reads nor writes a secret column: the table of this block holds one.",
     "orderSecret": "The column {{name}} is secret: a list is not put in its order.",
     "tableNeedsDoes": "Give a table only with what the route does with it, or with all five routes."

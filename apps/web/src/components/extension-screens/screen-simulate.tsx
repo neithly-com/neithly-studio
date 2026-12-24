@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useSimulateExtension } from "#src/api/generated/api";
 import { Consequence } from "#src/components/confirmation";
 import { documentQuery, type Where } from "#src/components/extension-screens/document-field";
-import { usePicked } from "#src/components/extension-screens/screen-picked";
+import { usePicked, usePickerRows } from "#src/components/extension-screens/screen-picked";
 import { ScenariosView } from "#src/components/extension-screens/screen-scenarios";
 import { usePersonRows } from "#src/components/extension-screens/use-person-rows";
 import { FormError } from "#src/components/form";
@@ -78,6 +78,7 @@ export function SimulateView({
   const [typedPerson, setPerson] = useState("");
   // The person is the one the screen's picker holds, else the one typed here.
   const [pickedPerson] = usePicked(component.personFrom);
+  const lookup = usePickerRows(component.personFrom);
   const person = component.personFrom ? pickedPerson : typedPerson;
   const simulate = useSimulateExtension();
   // A replay has its own mutation: starting one on `simulate` would clear the result on screen.
@@ -285,6 +286,7 @@ export function SimulateView({
               <ScenariosView
                 where={where}
                 source={component.scenarios}
+                lookup={lookup}
                 who={{
                   role: chosen,
                   profiles: profilesNow,

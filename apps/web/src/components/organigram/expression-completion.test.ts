@@ -15,13 +15,12 @@ import {
   completerIn,
   copyUriOf,
   ExpressionDocument,
-  offsetAt,
   type Place,
-  positionAt,
   referencesIn,
   SENTINEL,
   slotOf,
 } from "#src/components/organigram/expression-completion";
+import { offsetIn, positionIn } from "#src/lib/editor/code-locations";
 import type { CompletionAnswer, Position } from "#src/lib/editor/completion-items";
 import type { LanguageServerClient, LanguageServerStatus } from "#src/lib/editor/language-server";
 
@@ -272,19 +271,19 @@ describe("asking TypeScript about an expression of the drawer", () => {
   it("counts positions as the protocol does: CRLF, CR, and characters outside the BMP", async () => {
     // a, CRLF, bc, CR, d, LF, an emoji in two UTF-16 units, e.
     const text = "a\r\nbc\rd\n😀e";
-    expect(positionAt(text, 1)).toEqual({ line: 0, character: 1 });
-    expect(positionAt(text, 3)).toEqual({ line: 1, character: 0 });
-    expect(positionAt(text, 5)).toEqual({ line: 1, character: 2 });
-    expect(positionAt(text, 6)).toEqual({ line: 2, character: 0 });
-    expect(positionAt(text, 8)).toEqual({ line: 3, character: 0 });
-    expect(positionAt(text, 10)).toEqual({ line: 3, character: 2 });
-    expect(positionAt(text, 11)).toEqual({ line: 3, character: 3 });
+    expect(positionIn(text, 1)).toEqual({ line: 0, character: 1 });
+    expect(positionIn(text, 3)).toEqual({ line: 1, character: 0 });
+    expect(positionIn(text, 5)).toEqual({ line: 1, character: 2 });
+    expect(positionIn(text, 6)).toEqual({ line: 2, character: 0 });
+    expect(positionIn(text, 8)).toEqual({ line: 3, character: 0 });
+    expect(positionIn(text, 10)).toEqual({ line: 3, character: 2 });
+    expect(positionIn(text, 11)).toEqual({ line: 3, character: 3 });
     for (const offset of [0, 1, 3, 5, 6, 8, 10, 11]) {
-      expect(offsetAt(text, positionAt(text, offset))).toBe(offset);
+      expect(offsetIn(text, positionIn(text, offset))).toBe(offset);
     }
     // Past the end of a line, its end; past the text, the end of the text.
-    expect(offsetAt(text, { line: 1, character: 9 })).toBe(5);
-    expect(offsetAt(text, { line: 7, character: 0 })).toBe(text.length);
+    expect(offsetIn(text, { line: 1, character: 9 })).toBe(5);
+    expect(offsetIn(text, { line: 7, character: 0 })).toBe(text.length);
 
     // A file written with CRLF, a value with an emoji: asked at the caret.
     const crlf = TEXT.replaceAll("\n", "\r\n");

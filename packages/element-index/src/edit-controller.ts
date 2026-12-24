@@ -438,7 +438,7 @@ export function editController(
           ? addBlock(writer, member, body, edit.place, edit.block)
           : setBlock(writer, member, body, edit.at, edit.block);
       for (const [name, module] of needs) ensureImport(writer, name, module);
-      if (edit.block.does !== "launch") ensureDb(writer, body);
+      if (!["launch", "http", "code"].includes(edit.block.does)) ensureDb(writer, body);
     } else if (edit.kind === "route-block-remove") {
       removeBlock(writer, routeOf(writer, edit.route).member, edit.at);
     } else newRoute(writer, edit);

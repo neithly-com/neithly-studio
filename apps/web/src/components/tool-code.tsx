@@ -38,6 +38,7 @@ import { Summary } from "#src/components/ui/disclosure";
 import { Field, FieldLabel } from "#src/components/ui/field";
 import { textLink } from "#src/components/ui/text-link";
 import { WritersOnly } from "#src/components/writers-only";
+import { answeredProblem } from "#src/lib/api-error";
 import { impactsOf } from "#src/lib/data/tool-code-impact";
 import { projectEditorLink } from "#src/lib/links";
 import { useCanWrite } from "#src/lib/rights";
@@ -254,7 +255,7 @@ function Compared({
       void queryClient.invalidateQueries({ queryKey: getGetRepositoryQueryKey(project.id) });
       onMade(made);
     } catch (error) {
-      const problem = (error as { info?: { problem?: string } }).info?.problem;
+      const problem = answeredProblem(error);
       if (problem === "branch_moved") {
         setFailure(t("toolCode.moved", { branch }));
         void queryClient.invalidateQueries({

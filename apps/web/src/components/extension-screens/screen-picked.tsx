@@ -6,6 +6,8 @@ import { createContext, type ReactNode, useCallback, useContext, useMemo, useSta
  * link or a reload brings it back, and the components that name it read it here.
  */
 interface Picked {
+  /** Where each picker of the screen looks its rows up, by its name. */
+  pickers: Readonly<Record<string, { table: string; value: string }>>;
   values: Readonly<Record<string, string>>;
   set: (name: string, value: string) => void;
 }
@@ -23,7 +25,13 @@ function fromAddress() {
   return found;
 }
 
-export function PickedProvider({ children }: { children: ReactNode }) {
+export function PickedProvider({
+  children,
+  pickers = {},
+}: {
+  children: ReactNode;
+  pickers?: Picked["pickers"];
+}) {
   const [values, setValues] = useState(fromAddress);
   const set = useCallback((name: string, value: string) => {
     setValues((current) => ({ ...current, [name]: value }));
@@ -33,7 +41,7 @@ export function PickedProvider({ children }: { children: ReactNode }) {
     else url.searchParams.set(name, value);
     window.history.replaceState(window.history.state, "", url);
   }, []);
-  const context = useMemo(() => ({ values, set }), [values, set]);
+  const context = useMemo(() => ({ pickers, values, set }), [pickers, values, set]);
   return <PickedContext.Provider value={context}>{children}</PickedContext.Provider>;
 }
 
@@ -46,4 +54,29 @@ export function usePicked(name: string | undefined): [string, (value: string) =>
     [context, name],
   );
   return [value, set];
+}
+
+/** Where the picker of this name looks its rows up (its table and the column of its value). */
+export function usePickerRows(name: string | undefined) {
+  const context = useContext(PickedContext);
+  return name === undefined ? undefined : context?.pickers[name];
+}
+
+/** The pickers of a body, nested ones included, by name. */
+export function pickersOf(body: readonly unknown[]): Picked["pickers"] {
+  const found: Record<string, { table: string; value: string }> = {};
+  for (const component of body) {
+    if (typeof component !== "object" || component === null) continue;
+    const one = component as {
+      type?: string;
+      name?: string;
+      rows?: { table: string; value: string };
+      children?: unknown;
+    };
+    if (one.type === "picker" && one.name !== undefined && one.rows) {
+      found[one.name] = { table: one.rows.table, value: one.rows.value };
+    }
+    if (Array.isArray(one.children)) Object.assign(found, pickersOf(one.children));
+  }
+  return found;
 }

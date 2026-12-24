@@ -13,6 +13,7 @@ import {
 import { Screen } from "#src/components/accounts/session-gate";
 import { useAppForm } from "#src/components/app-form";
 import { PageLoadError } from "#src/components/load-state";
+import { statusOf } from "#src/lib/api-error";
 import { homeLink } from "#src/lib/links";
 
 /**
@@ -34,7 +35,7 @@ export function PasswordResetScreen({ token }: { token: string }) {
       await navigate(homeLink());
     },
   });
-  if (reset.isError && (reset.error as unknown as { status?: number }).status === 404) {
+  if (reset.isError && statusOf(reset.error) === 404) {
     return (
       <Screen
         icon={<KeyRound />}

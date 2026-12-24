@@ -18,18 +18,25 @@ import { children } from "./syntax";
  */
 export type RouteBlock =
   | {
-      does: "list" | "read" | "insert" | "update" | "delete";
+      does: "list" | "read" | "insert" | "upsert" | "update" | "delete" | "count" | "sum";
       table: string;
+      /** The column a total adds up. */
+      column?: string | undefined;
       /** The column a list is in the order of. */
       orderBy?: string | undefined;
       /** The columns of `table`: a block reads none that is secret and writes only what may be. */
       columns?: RouteColumn[] | undefined;
     }
-  | { does: "launch"; workflow: string; from?: string | undefined };
+  | { does: "launch"; workflow: string; from?: string | undefined }
+  /** A call of an address, with `fetch`: the response is kept, the route answers what it says. */
+  | { does: "http"; method: string; url: string }
+  /** A statement of the developer's own: it keeps a result the code after it may use. */
+  | { does: "code" };
 
 /** Where a block goes in a route: after the statement that holds a part, first, or last. */
 export type BlockPlace = { after: number } | "first" | "last";
 
+const quoted = (text: string) => JSON.stringify(text);
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
 /** What the parameters of a route give a block to work with: `@Param("id") id`, `@Body() body`. */
@@ -58,7 +65,7 @@ function expressionOf(
   member: SyntaxNode,
   classBody: SyntaxNode,
   block: RouteBlock,
-): { code: string; needs: Needs; keeps: "row" | "rows" | "nothing" } {
+): { code: string; needs: Needs; keeps: "row" | "rows" | "value" | "nothing" } {
   if (block.does === "launch") {
     if (!IDENTIFIER.test(block.workflow)) {
       refuse(say("controller.notIdentifier", { name: block.workflow }));
@@ -70,6 +77,16 @@ function expressionOf(
       keeps: "nothing",
     };
   }
+  if (block.does === "http") {
+    if (!["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"].includes(block.method))
+      refuse(say("controller.notMethod", { name: block.method }));
+    return {
+      code: `fetch(${quoted(block.url)}, { method: ${quoted(block.method)} })`,
+      needs: [],
+      keeps: "value",
+    };
+  }
+  if (block.does === "code") return { code: "null", needs: [], keeps: "value" };
   const { table, orderBy } = block;
   for (const name of [table, orderBy ?? "x"]) {
     if (!IDENTIFIER.test(name)) refuse(say("controller.notIdentifier", { name }));
@@ -103,6 +120,35 @@ function expressionOf(
         needs,
         keeps: "nothing",
       };
+    case "upsert":
+      // The key is the one of the address: the row with it is updated, else added. A request does
+      // not choose a key, so a route without `:id` could never conflict.
+      byId();
+      if (!given.body) refuse(say("controller.needs", { what: "@Body() body" }));
+      return {
+        code: `this.db.insert(${table}).values({ ${keyOf(columns)}: id, ...${picked(columns)} }).onConflictDoUpdate({ target: ${table}.${keyOf(columns)}, set: ${picked(columns)} })`,
+        needs,
+        keeps: "nothing",
+      };
+    case "count":
+      needs.push(["count", "drizzle-orm"]);
+      return {
+        code: `this.db.select({ count: count() }).from(${table})`,
+        needs,
+        keeps: "row",
+      };
+    case "sum": {
+      const column = block.column ?? "";
+      if (!IDENTIFIER.test(column)) refuse(say("controller.notIdentifier", { name: column }));
+      const found = columns.find((each) => each.name === column);
+      if (!found || found.secret) refuse(say("controller.noColumns"));
+      needs.push(["sum", "drizzle-orm"]);
+      return {
+        code: `this.db.select({ total: sum(${table}.${column}).mapWith(Number) }).from(${table})`,
+        needs,
+        keeps: "row",
+      };
+    }
     case "update":
       byId();
       if (!given.body) refuse(say("controller.needs", { what: "@Body() body" }));
@@ -137,6 +183,17 @@ function statementOf(
 ) {
   const { code, needs, keeps } = expressionOf(writer, member, classBody, block);
   if (keeps === "nothing") return { text: `await ${code};`, needs };
+  if (keeps === "value") {
+    // What a call or a statement of the developer gives is kept for the code after it, and the
+    // route does not answer it as it is (a `Response`, nothing yet): only the queries are.
+    const base = block.does === "http" ? "response" : "result";
+    const named = name ?? freeName(writer, member, base);
+    const note = block.does === "code" ? " // Write the code of this block here." : "";
+    return {
+      text: `const ${named} = ${block.does === "http" ? "await " : ""}${code};${note}`,
+      needs,
+    };
+  }
   const kept = name ?? freeName(writer, member, keeps);
   return keeps === "rows"
     ? { text: `const ${kept} = await ${code};`, needs, kept }

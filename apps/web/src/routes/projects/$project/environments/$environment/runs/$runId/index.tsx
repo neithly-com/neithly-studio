@@ -42,10 +42,11 @@ import { buttonVariants } from "#src/components/ui/button";
 import { Segmented } from "#src/components/ui/segmented";
 import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
+import { statusOf } from "#src/lib/api-error";
 import { shortId } from "#src/lib/format";
 import { type EnvironmentPlace, runLink, runsLink, workflowLink } from "#src/lib/links";
 import { useRun } from "#src/lib/runs/run-queries";
-import { failureOf, isFinal, noSuchRun, runStatus, staleRun, statusOf } from "#src/lib/runs/runs";
+import { failureOf, isFinal, noSuchRun, runStatus, staleRun } from "#src/lib/runs/runs";
 import { useEngineNow } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
 

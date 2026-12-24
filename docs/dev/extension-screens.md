@@ -109,9 +109,11 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   extension (its folder) is installed. A value already saved that is no longer offered is still
   shown on its cell, with "no longer offered".
 - `search: true` on a table adds a search over the titles of its rows. `heat: { "scale": [{ "max",
-  "tone", "label" }] }` draws each cell as one tinted block instead of its fields: the strongest
+  "tone", "label",
+  "icon"? }] }` draws each cell as one tinted block instead of its fields: the strongest
   `weight` (0 to 100, on the options of its fields) picks the first step whose `max` is not below it,
-  and the scale is the legend.
+  and the scale is the legend. Give each step an `icon` (`eye`, `plus`, `pencil`, `trash`, `check`,
+  `circle`, `minus`), drawn in its cells and its legend, so that the tint is not the only sign.
 - `each.extension` or `rows.extension` reads, read only, a document of another extension, and only
   one that declares `"shared": true` in its `*.document.json`; otherwise the grid says so and shows
   no columns. Every extension writes only in its own `data/`.
@@ -277,7 +279,7 @@ document; the array at `path` holds, in the order they were made, `{ "id", "name
 answer `yes`, `no` or `depends`. A person is kept by their id only, never their name or e-mail
 (a document is versioned in the project). "Add" keeps the role, profiles and person now chosen and the
 answers of the table picked; "Replay" runs each scenario on Dev, one after the other, and says for each
-action `expected "yes", got "no"`. Nothing is written by a replay, and the list is written as a draft.
+action `expected "yes", got "no"`. Nothing is written by a replay, and the list is written as a draft. When the screen has a `picker` named by `personFrom`, a scenario whose person is no longer in that picker's table on Dev says so ("This person no longer exists"): its answers may differ for that reason. A lookup that fails says nothing.
 
 **Cost.** A simulator that measures it gives each row `cost: { index: "used" | "none" | "unknown", ms }`
 (the generated app's `withCost(db, query, count)`, `admin/simulation/cost.ts`): `ms` is how long

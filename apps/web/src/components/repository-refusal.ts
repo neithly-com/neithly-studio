@@ -1,14 +1,11 @@
 import { errorMessage } from "#src/components/form";
 import { i18n } from "#src/i18n/i18n";
+import { answeredProblem, answeredSaid } from "#src/lib/api-error";
 
 /** Why the server refused an action on the repository, in the words of the page. */
 export function repositoryRefusal(error: unknown) {
-  const failed = error as Error & {
-    status?: number;
-    info?: { problem?: string; said?: string };
-  };
-  const said = failed.info?.said;
-  switch (failed.info?.problem) {
+  const said = answeredSaid(error);
+  switch (answeredProblem(error)) {
     case "executor_unavailable":
       return i18n.t("repository:refusal.executorUnavailable");
     case "registry_unavailable":
@@ -78,6 +75,6 @@ export function repositoryRefusal(error: unknown) {
         ? i18n.t("forms:commit.followsPattern", { pattern: said })
         : i18n.t("forms:commit.conventional");
     default:
-      return errorMessage(failed);
+      return errorMessage(error as Error);
   }
 }

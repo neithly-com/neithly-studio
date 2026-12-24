@@ -12,6 +12,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { hasOwnFields } from "#src/components/organigram/value-types";
+import { offsetIn, positionIn } from "#src/lib/editor/code-locations";
 import {
   type CompletionAnswer,
   type CompletionItem,
@@ -195,35 +196,6 @@ export function valueStart(path: string, text: string, places: readonly Place[])
     if (change) return Math.min(change.from + change.insert.indexOf(SENTINEL), change.to);
   }
   return at;
-}
-
-/** The line breaks of the protocol: CRLF, CR and LF. Characters are UTF-16 units, as in JS. */
-const BREAK = /\r\n|\r|\n/g;
-
-/** The position of an offset of a text, as the language server counts it. */
-export function positionAt(text: string, offset: number): Position {
-  const end = Math.max(0, Math.min(offset, text.length));
-  let line = 0;
-  let start = 0;
-  for (const match of text.matchAll(BREAK)) {
-    const next = match.index + match[0].length;
-    if (next > end) break;
-    line += 1;
-    start = next;
-  }
-  return { line, character: end - start };
-}
-
-/** The offset of a position: past the end of its line, that end; past the text, its end. */
-export function offsetAt(text: string, position: Position): number {
-  let line = 0;
-  let start = 0;
-  for (const match of text.matchAll(BREAK)) {
-    if (line === position.line) return Math.min(start + position.character, match.index);
-    line += 1;
-    start = match.index + match[0].length;
-  }
-  return line === position.line ? Math.min(start + position.character, text.length) : text.length;
 }
 
 /** Where the word that ends at the caret starts. */
@@ -585,7 +557,7 @@ function importedBy(
     const line = IMPORT_LINE.exec(edit.newText.trim());
     if (line?.[1] === item.label && line[2]) return { name: item.label, module: line[2] };
     if (copy === "" || !edit.newText.split(/[\s,]+/).includes(item.label)) continue;
-    const after = FROM.exec(copy.slice(offsetAt(copy, edit.range.end)));
+    const after = FROM.exec(copy.slice(offsetIn(copy, edit.range.end)));
     if (after?.[1]) return { name: item.label, module: after[1] };
   }
   return undefined;
@@ -655,8 +627,8 @@ export function itemsOf(
   // Bound before the word: a name being typed, or bound only further on, is not declared there.
   const declared = declaredIn(codeIn(typed.slice(0, start)).code);
   /** The offset in the value of a position of the copy. */
-  const offsetIn = (position: Position) => {
-    const offset = offsetAt(copy, position) - slot.before.length;
+  const valueOffset = (position: Position) => {
+    const offset = offsetIn(copy, position) - slot.before.length;
     return offset <= caret ? offset : Math.max(caret, offset - closing.length);
   };
   const kept: ExpressionItem[] = [];
@@ -692,8 +664,8 @@ export function itemsOf(
     let to = caret;
     if (item.textEdit) {
       const range = "range" in item.textEdit ? item.textEdit.range : item.textEdit.insert;
-      from = offsetIn(range.start);
-      to = offsetIn(range.end);
+      from = valueOffset(range.start);
+      to = valueOffset(range.end);
       if (from < 0 || to > typed.length || from > to) continue;
       // TypeScript stretches its range over the word only when the name starts with it, case
       // included (`delivered.Or` gets the dot alone); the field filters ignoring the case, and a
@@ -771,7 +743,7 @@ export class ExpressionDocument {
         items?: { range: { start: Position }; severity?: number; message: string }[];
       } | null>("textDocument/diagnostic", { textDocument: { uri: this.uri } }, signal);
       return (report?.items ?? []).flatMap(({ range, severity = 1, message }) =>
-        severity === 1 ? [{ at: offsetAt(text, range.start), message }] : [],
+        severity === 1 ? [{ at: offsetIn(text, range.start), message }] : [],
       );
     } catch {
       return [];
@@ -920,7 +892,7 @@ export function completerIn(document: ExpressionDocument, path: string, text: st
       // Added after the caret, where no position asked moves.
       const closing = closingAt(typed, caret);
       const copy = slot.before + typed.slice(0, caret) + closing + typed.slice(caret) + slot.after;
-      const position = positionAt(copy, slot.before.length + caret);
+      const position = positionIn(copy, slot.before.length + caret);
       const answer = await document.complete(copy, position, trigger, signal);
       // Failed, or closed during the question: the status says which.
       if (!answer) return { ...none, status: document.status };
