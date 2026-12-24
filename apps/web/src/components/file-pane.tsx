@@ -289,6 +289,7 @@ export function FilePane({
   at,
   onArrived,
   onOpen,
+  onNewWorkflow,
   onErrors,
   installDue = false,
   silent = false,
@@ -316,6 +317,8 @@ export function FilePane({
   onArrived?: (() => void) | undefined;
   /** Opens another file of the branch: the event that starts a workflow, a definition. */
   onOpen?: ((path: string, at?: CodeTarget) => void) | undefined;
+  /** Opens the creation of a workflow, for the route that needs one. */
+  onNewWorkflow?: (() => void) | undefined;
   /** How many errors TypeScript finds in the file, each time it says them again (J35). */
   onErrors?: ((path: string, errors: CodeError[]) => void) | undefined;
   /** An install is due: a module not found is not counted in the status bar (H1). */
@@ -2259,6 +2262,7 @@ export function FilePane({
               workflows={allWorkflows}
               tables={allTables}
               {...(readOnly === undefined && !mergeLocked ? { onEdit: visual.edit } : {})}
+              {...(onNewWorkflow && { onNewWorkflow })}
               onShowCode={showCode}
               onOpen={(other) => onOpen?.(other)}
             />

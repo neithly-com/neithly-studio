@@ -918,18 +918,42 @@
       "none": "This route says nothing of itself to Swagger yet. Add `@ApiOperation`, `@ApiQuery` or `@ApiResponse` to its method in the Code view, and it shows here.",
       "summaryPlaceholder": "What the route does, in a few words",
       "descriptionPlaceholder": "What it answers, in Markdown",
-      "notSaved": "Not saved: {{reason}}"
+      "notSaved": "Not saved: {{reason}}",
+      "preview": "Preview in Swagger",
+      "previewParameters": "Parameters",
+      "inputDescription": "Description of {{name}}",
+      "removeInput": "Remove the input {{name}}",
+      "newInput": "New input",
+      "addInput": "Add the input",
+      "responseDescription": "Description of the {{status}} response",
+      "removeResponse": "Remove the {{status}} response",
+      "newStatus": "Status of the new response",
+      "newResponse": "Add a response",
+      "addResponse": "Add the response"
     },
     "new": {
       "open": "New route…",
       "title": "New route",
       "table": "Table",
-      "noTable": "No table",
-      "crud": "Create the five routes of the table: list, read, add, update, delete (the writes need the key of the API)",
       "method": "Method",
       "path": "Path",
       "cancel": "Cancel",
-      "create": "Create"
+      "create": "Create",
+      "simple": "Simple route",
+      "simpleText": "Answers at once: reads or writes a row, calls a function. No run and no resume after a stop: use it to list, read, add.",
+      "withWorkflow": "Route with a workflow",
+      "withWorkflowText": "Several steps, resume after a stop, waits, retries, history of runs. Also creates the workflow.",
+      "does": "What does it do?",
+      "summary": "Summary",
+      "kinds": {
+        "list": "List",
+        "read": "Read a row",
+        "insert": "Add",
+        "update": "Update",
+        "delete": "Delete",
+        "crud": "The five routes",
+        "empty": "Empty"
+      }
     },
     "read": {
       "open": "Read rows",
@@ -943,6 +967,58 @@
       "title": "Remove {{route}}?",
       "text": "The method and its decorators leave the controller. The code it called stays where it is.",
       "confirm": "Remove"
+    },
+    "block": {
+      "title": "Add a block · {{where}}",
+      "filter": "Filter the blocks",
+      "filterHint": "Search for a block…",
+      "kindsLabel": "Blocks",
+      "none": "No block matches “{{query}}”.",
+      "groups": {
+        "data": "Database",
+        "calls": "Calls"
+      },
+      "kinds": {
+        "list": {
+          "label": "Read rows",
+          "does": "Reads the rows of a table, in the order of a column if one is chosen.",
+          "when": "To list: the clients, the orders of a month."
+        },
+        "read": {
+          "label": "Read a row",
+          "does": "Reads one row: that of :id when the route takes it, the first otherwise.",
+          "when": "To show a single client."
+        },
+        "insert": {
+          "label": "Add a row",
+          "does": "Adds to the table the row the route receives in its body.",
+          "when": "The route must receive a body (@Body)."
+        },
+        "update": {
+          "label": "Update a row",
+          "does": "Changes the row of :id with what the route receives in its body.",
+          "when": "The route must receive :id and a body."
+        },
+        "delete": {
+          "label": "Delete a row",
+          "does": "Deletes the row of :id.",
+          "when": "The route must receive :id."
+        },
+        "launch": {
+          "label": "Run a workflow",
+          "does": "Runs a workflow of the project and waits for its answer.",
+          "when": "When the route does more than one read or write."
+        }
+      },
+      "workflow": "Workflow",
+      "add": "Add",
+      "panel": "Chosen block",
+      "other": "Block of code",
+      "close": "Close",
+      "apply": "Apply",
+      "remove": "Delete the block",
+      "start": "at the start of the route",
+      "end": "at the end of the route"
     }
   },
   "problems": {

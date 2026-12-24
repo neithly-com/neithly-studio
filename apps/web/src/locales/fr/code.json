@@ -655,5 +655,18 @@
   "launch": {
     "workflowOf": "Un workflow à lancer est celui d'un Lancer.",
     "workflowInCode": "Ce Lancer donne son workflow en code : changez-le dans la vue Code."
+  },
+  "controller": {
+    "gone": "Cette route n'est plus dans le contrôleur : elle a changé depuis.",
+    "noController": "Ce fichier n'a pas de contrôleur où ajouter une route.",
+    "docInCode": "La documentation de cette route contient plus qu'un résumé et une description : modifiez-la dans la vue Code.",
+    "bodyNotEmpty": "Cette route fait déjà quelque chose : modifiez sa réponse dans la vue Code.",
+    "notIdentifier": "{{name}} n'est pas un nom du code.",
+    "taken": "Le contrôleur a déjà la route {{route}}.",
+    "badPath": "Un chemin est fait de lettres, de chiffres, de tirets, de barres obliques et de :paramètres.",
+    "noDb": "Ce contrôleur a déjà un constructeur dont l'éditeur ne lit pas les paramètres : ajoutez-y la base de données dans la vue Code.",
+    "noWorkflows": "Ce contrôleur ne reçoit pas les workflows : ajoutez-les dans la vue Code.",
+    "needs": "Cette route a besoin de {{what}} pour ce bloc : ajoutez-le dans la vue Code.",
+    "blockGone": "Ce bloc n'est plus dans la route, ou il est dans un autre : modifiez-le dans la vue Code."
   }
 }

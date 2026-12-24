@@ -1,10 +1,11 @@
 import { Dialog } from "@base-ui/react/dialog";
 import type { ControllerEdit, IndexedTable } from "@repo/element-index";
+import { Globe, Workflow } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ChoiceChips } from "#src/components/database/choice-chips";
 import { Button } from "#src/components/ui/button";
-import { Checkbox } from "#src/components/ui/checkbox";
 import { Combobox } from "#src/components/ui/combobox";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
@@ -43,27 +44,56 @@ function useSend(onEdit: RouteEdit, close: () => void) {
   return { refused, sending, send, reset: () => setRefused(undefined) };
 }
 
-/** « Nouvelle route »: a route of the controller, or the five routes of a table. */
+const DOES = ["list", "read", "insert", "update", "delete", "crud", "empty"] as const;
+type Does = (typeof DOES)[number];
+/** The method each kind of route answers to, when it is the one kind. */
+const METHOD_OF: Record<string, (typeof METHODS)[number]> = {
+  list: "GET",
+  read: "GET",
+  insert: "POST",
+  update: "PATCH",
+  delete: "DELETE",
+};
+
+/**
+ * « Nouvelle route »: a simple route, whose own code answers, or the way to a route with a workflow.
+ * A simple route does one thing to a table (read rows, one row, add, change, delete: each is the
+ * code a developer writes), all five of them, or is empty.
+ */
 export function NewRouteDialog({
   open,
   onOpenChange,
   tables,
   onEdit,
+  onNewWorkflow,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tables: readonly IndexedTable[];
   onEdit: RouteEdit;
+  /** Opens the creation of a workflow, for the route that needs one. */
+  onNewWorkflow?: (() => void) | undefined;
 }) {
   const { t } = useTranslation("editor");
-  const ids = { method: useId(), path: useId(), table: useId(), crud: useId() };
+  const ids = { method: useId(), path: useId(), table: useId(), summary: useId() };
+  const [does, setDoes] = useState<Does>("list");
   const [method, setMethod] = useState<(typeof METHODS)[number]>("GET");
   const [path, setPath] = useState("");
   const [table, setTable] = useState("");
-  const [crud, setCrud] = useState(false);
+  const [summary, setSummary] = useState("");
   const { refused, sending, send, reset } = useSend(onEdit, () => onOpenChange(false));
   const named = tables.find((each) => exportOf(each) === table);
   const base = path !== "" ? path : (named?.name ?? "");
+  const needsTable = does !== "empty";
+  const said: Record<Does, string> = {
+    list: t("flows.new.kinds.list"),
+    read: t("flows.new.kinds.read"),
+    insert: t("flows.new.kinds.insert"),
+    update: t("flows.new.kinds.update"),
+    delete: t("flows.new.kinds.delete"),
+    crud: t("flows.new.kinds.crud"),
+    empty: t("flows.new.kinds.empty"),
+  };
   return (
     <DialogShell
       open={open}
@@ -73,76 +103,126 @@ export function NewRouteDialog({
         onOpenChange(next);
       }}
       placement="top"
-      className="flex w-[min(calc(100vw-2rem),32rem)] max-w-none flex-col gap-4 p-5"
+      className="flex w-[min(calc(100vw-2rem),36rem)] max-w-none flex-col gap-4 p-5"
     >
-      <Dialog.Title className="text-base font-semibold">{t("flows.new.title")}</Dialog.Title>
+      <Dialog.Title className="flex items-center gap-2 text-base font-semibold">
+        <Globe aria-hidden className="size-4 text-muted-foreground" />
+        {t("flows.new.title")}
+      </Dialog.Title>
+      <div className="grid grid-cols-2 gap-3">
+        <div
+          aria-current="true"
+          className="flex flex-col gap-1.5 rounded-lg border border-ring p-3 text-left"
+        >
+          <span className="flex items-center gap-2 text-sm font-medium">
+            <Globe aria-hidden className="size-4" />
+            {t("flows.new.simple")}
+          </span>
+          <span className="text-xs text-muted-foreground">{t("flows.new.simpleText")}</span>
+        </div>
+        <button
+          type="button"
+          disabled={!onNewWorkflow}
+          onClick={() => {
+            onOpenChange(false);
+            onNewWorkflow?.();
+          }}
+          className="flex flex-col gap-1.5 rounded-lg border p-3 text-left outline-none hover:bg-accent focus-visible:inset-ring-2 focus-visible:inset-ring-ring disabled:opacity-50"
+        >
+          <span className="flex items-center gap-2 text-sm font-medium">
+            <Workflow aria-hidden className="size-4" />
+            {t("flows.new.withWorkflow")}
+          </span>
+          <span className="text-xs text-muted-foreground">{t("flows.new.withWorkflowText")}</span>
+        </button>
+      </div>
       <form
         noValidate
         className="flex flex-col gap-4"
         onSubmit={(event) =>
           void send(event, {
             kind: "route-new",
-            method: crud ? "GET" : method,
+            method: does === "empty" ? method : (METHOD_OF[does] ?? "GET"),
             path: base.replace(/^\//, ""),
-            ...(table === "" ? {} : { table }),
-            ...(crud ? { crud } : {}),
+            ...(needsTable && table !== "" ? { table } : {}),
+            ...(does === "crud" ? { crud: true } : {}),
+            ...(does !== "crud" && does !== "empty" ? { does } : {}),
+            ...(summary.trim() === "" ? {} : { summary }),
           })
         }
       >
-        <Field>
-          <FieldLabel htmlFor={ids.table}>{t("flows.new.table")}</FieldLabel>
-          <Combobox
-            id={ids.table}
-            options={[{ value: "", label: t("flows.new.noTable") }, ...tableOptions(tables)]}
-            value={table}
-            onValueChange={(next) => {
-              setTable(next);
-              if (next === "") setCrud(false);
-            }}
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium">{t("flows.new.does")}</span>
+          <ChoiceChips
+            label={t("flows.new.does")}
+            value={does}
+            choices={DOES}
+            said={(choice) => said[choice as Does]}
+            onChange={(next) => next !== "" && setDoes(next as Does)}
           />
-        </Field>
-        {table !== "" && (
-          <label className="flex items-center gap-2 text-sm" htmlFor={ids.crud}>
-            <Checkbox
-              id={ids.crud}
-              checked={crud}
-              onChange={(event) => setCrud(event.target.checked)}
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          {needsTable && (
+            <Field>
+              <RequiredLabel htmlFor={ids.table}>{t("flows.new.table")}</RequiredLabel>
+              <Combobox
+                id={ids.table}
+                options={tableOptions(tables)}
+                value={table}
+                onValueChange={setTable}
+              />
+            </Field>
+          )}
+          <Field className={needsTable ? undefined : "col-span-2"}>
+            <FieldLabel htmlFor={ids.summary}>{t("flows.doc.summary")}</FieldLabel>
+            <Input
+              id={ids.summary}
+              value={summary}
+              onChange={(event) => setSummary(event.target.value)}
             />
-            {t("flows.new.crud")}
-          </label>
-        )}
-        {!crud && (
-          <Field>
-            <FieldLabel htmlFor={ids.method}>{t("flows.new.method")}</FieldLabel>
-            <Select
-              id={ids.method}
-              value={method}
-              onChange={(event) => setMethod(event.target.value as typeof method)}
-            >
-              {METHODS.map((each) => (
-                <option key={each} value={each}>
-                  {each}
-                </option>
-              ))}
-            </Select>
           </Field>
-        )}
-        <Field>
-          <RequiredLabel htmlFor={ids.path}>{t("flows.new.path")}</RequiredLabel>
-          <Input
-            id={ids.path}
-            value={path}
-            placeholder={named?.name ?? "clients/:id"}
-            onChange={(event) => setPath(event.target.value)}
-            className="font-mono"
-          />
-        </Field>
+        </div>
+        <div className="grid grid-cols-[8rem_1fr] gap-4">
+          {does === "empty" ? (
+            <Field>
+              <FieldLabel htmlFor={ids.method}>{t("flows.new.method")}</FieldLabel>
+              <Select
+                id={ids.method}
+                value={method}
+                onChange={(event) => setMethod(event.target.value as typeof method)}
+              >
+                {METHODS.map((each) => (
+                  <option key={each} value={each}>
+                    {each}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : (
+            <Field>
+              <FieldLabel>{t("flows.new.method")}</FieldLabel>
+              <span className="flex h-9 items-center font-mono text-sm text-muted-foreground">
+                {does === "crud" ? said.crud : METHOD_OF[does]}
+              </span>
+            </Field>
+          )}
+          <Field>
+            <RequiredLabel htmlFor={ids.path}>{t("flows.new.path")}</RequiredLabel>
+            <Input
+              id={ids.path}
+              value={path}
+              placeholder={named?.name ?? "clients"}
+              onChange={(event) => setPath(event.target.value)}
+              className="font-mono"
+            />
+          </Field>
+        </div>
         {refused !== undefined && <FieldError>{refused}</FieldError>}
         <DialogActions className="mt-2">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {t("flows.new.cancel")}
           </Button>
-          <Button type="submit" disabled={sending || base === ""}>
+          <Button type="submit" disabled={sending || base === "" || (needsTable && table === "")}>
             {t("flows.new.create")}
           </Button>
         </DialogActions>

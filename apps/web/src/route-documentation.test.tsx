@@ -1,10 +1,11 @@
+import { http } from "msw";
 import { expect, it } from "vitest";
 import { page } from "vitest/browser";
 
 // The documentation tab of a route of a controller: its Swagger decorators, read from the code.
 import { setPreferences } from "#src/lib/preferences";
 import { renderApp } from "#src/testing";
-import { served, pause } from "#src/visual-edit/fixtures";
+import { AT, indexOf, INDEXED, pause, served, worker } from "#src/visual-edit/fixtures";
 
 const CTRL = "apps/api/src/clients/clients.controller.ts";
 const TEXT = `import { Controller, Get } from "@nestjs/common";
@@ -40,8 +41,12 @@ it("shows what a route says of itself for Swagger, in a tab of its own", async (
   await expect
     .element(page.getByPlaceholder("Ce que fait la route, en quelques mots"))
     .toHaveValue("Lister les clients");
-  await expect.element(page.getByText("Nombre de clients par page")).toBeVisible();
-  await expect.element(page.getByText("Une entrée n'est pas valide")).toBeVisible();
+  await expect
+    .element(page.getByLabelText("Description de limit"))
+    .toHaveValue("Nombre de clients par page");
+  await expect
+    .element(page.getByLabelText("Description de la réponse 400"))
+    .toHaveValue("Une entrée n'est pas valide");
   await expect.element(page.getByText(/Exemple de réponse 200/)).toBeVisible();
   // The JSON is cut into coloured tokens: its text is read whole.
   expect(document.querySelector("pre")?.textContent).toContain('"name": "Atelier Verrier"');
@@ -80,6 +85,7 @@ it("adds a route to the controller, and takes one out", async () => {
   await renderApp(`/projects/boutique/editor?path=${CTRL}`, { keepPreferences: true });
   await pause(3000);
   await page.getByRole("button", { name: "Nouvelle route…" }).click();
+  await page.getByRole("button", { name: "Vide" }).click();
   await page.getByLabelText("Chemin").fill("ping");
   await page.getByRole("button", { name: "Créer" }).click();
   await pause(2500);
@@ -88,4 +94,85 @@ it("adds a route to the controller, and takes one out", async () => {
   await page.getByRole("button", { name: "Supprimer", exact: true }).click();
   await pause(2500);
   expect(codeOf()).not.toContain('@Get("clients")');
+});
+
+it("adds a block to a route from the menu of its « + », then takes it off", async () => {
+  await page.viewport(1500, 1100);
+  served.shipOrder = TEXT.replace(
+    "return this.db.select().from(clientsTable).orderBy(clientsTable.name);",
+    "return [];",
+  );
+  worker.use(
+    http.get("*/projects/:projectId/repository/index", () =>
+      indexOf([
+        ...INDEXED,
+        {
+          kind: "table",
+          path: "packages/db/src/tables/clients.table.ts",
+          at: AT,
+          declaredAs: "clientsTable",
+          name: "clients",
+          columns: [{ name: "name", type: "text", at: AT }],
+        },
+      ]),
+    ),
+  );
+  setPreferences({ editorView: "organigram" });
+  await renderApp(`/projects/boutique/editor?path=${CTRL}`, { keepPreferences: true });
+  await pause(3000);
+  // The « + » of a wire shows beside the chosen part.
+  await page
+    .getByRole("button", { name: /Rendre/ })
+    .first()
+    .click();
+  await pause(500);
+  await page
+    .getByRole("button", { name: /^Ajouter un nœud/ })
+    .first()
+    .click();
+  await expect.element(page.getByRole("combobox", { name: "Filtrer les blocs" })).toBeVisible();
+  await page.getByRole("option", { name: "Lire des lignes" }).click();
+  await page.getByLabelText("Table").click();
+  await page.getByRole("option").first().click();
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await pause(2500);
+  expect(codeOf()).toMatch(/const rows = await this\.db\.select\(\)\.from\(\w+\);/);
+  expect(codeOf()).toContain("return rows;");
+  // The block shows in the chart: chosen, it offers to be taken off.
+  await page
+    .getByRole("button", { name: /Lire des lignes/ })
+    .first()
+    .click();
+  await pause(500);
+  await page.getByRole("button", { name: "Supprimer le bloc" }).click();
+  await pause(2500);
+  expect(codeOf()).not.toContain("const rows");
+});
+
+it("documents the inputs and the responses of a route, and shows them as Swagger does", async () => {
+  await page.viewport(1500, 1100);
+  served.shipOrder = TEXT;
+  setPreferences({ editorView: "organigram" });
+  await renderApp(`/projects/boutique/editor?path=${CTRL}`, { keepPreferences: true });
+  await pause(3000);
+  (
+    [...document.querySelectorAll('[role="tab"]')].find(
+      (tab) => tab.textContent === "Documentation",
+    ) as HTMLElement
+  ).click();
+  await pause(800);
+  await expect.element(page.getByLabelText("Aperçu dans Swagger")).toBeVisible();
+  await page.getByLabelText("Ajouter une réponse").fill("Aucun client");
+  await page.getByLabelText("Statut de la nouvelle réponse").fill("404");
+  await page.getByRole("button", { name: "Ajouter la réponse" }).click();
+  await pause(2500);
+  expect(codeOf()).toContain('@ApiResponse({ status: 404, description: "Aucun client" })');
+  await expect
+    .element(page.getByLabelText("Aperçu dans Swagger").getByText("Aucun client"))
+    .toBeVisible();
+  const field = page.getByLabelText("Description de limit");
+  await field.fill("Nombre par page");
+  (document.activeElement as HTMLElement).blur();
+  await pause(2500);
+  expect(codeOf()).toContain('description: "Nombre par page"');
 });
