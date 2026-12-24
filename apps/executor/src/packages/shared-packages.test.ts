@@ -225,6 +225,28 @@ describe(
       expect((await stat(manifest)).isFile()).toBe(true);
     });
 
+    it("keeps the links to the view when a script runs after the install", async () => {
+      const id = await project();
+      await change(id, { action: "add", name: "marque" });
+      const work = join(root, id, "work-drafts", "main");
+      const link = join(work, "apps", "livraison", "node_modules", "marque");
+      const before = await readlink(link);
+      const ownStore = () =>
+        readdir(join(root, id, ".local", "share", "pnpm"), { recursive: true }).catch(() => []);
+      const stored = await ownStore();
+
+      const service = app.get(WorkspacesService) as unknown as {
+        pnpm(id: string, work: string, args: string[]): Promise<{ exitCode: number }>;
+      };
+      expect((await service.pnpm(id, work, ["exec", "node", "--version"])).exitCode).toBe(0);
+
+      // No reinstall before the script: the link still goes through the view, and the project
+      // fetched nothing into a store of its own.
+      expect(await readlink(link)).toBe(before);
+      expect(before).toContain(".store-view");
+      expect(await ownStore()).toEqual(stored);
+    });
+
     it("removes the own store of a project that has a view, at the daily cleaning, and only that one", async () => {
       const service = app.get(WorkspacesService);
       const withView = randomUUID();
