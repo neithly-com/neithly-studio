@@ -115,7 +115,27 @@
         "more_many": "et {{count}} autres"
       }
     },
-    "usedIn_many": "Utilisé dans {{count}} fichiers"
+    "usedIn_many": "Utilisé dans {{count}} fichiers",
+    "versionDetail": {
+      "reading": "Lecture de cette version…",
+      "failed": "Cette version n'a pas pu être lue.",
+      "deprecated": "Dépréciée par son auteur : {{message}}",
+      "dependencies": "Dépendances",
+      "installedOne": "C'est la version installée.",
+      "same": "Comme la version installée.",
+      "added": "ajoute {{name}} {{to}}",
+      "removed": "retire {{name}} (était {{from}})",
+      "changed": "{{name}} {{from}} → {{to}}",
+      "script": "Script d'installation",
+      "noScript": "Aucun",
+      "runs": "Lance {{hooks}} à l'installation.",
+      "notes": "Notes de version",
+      "releases": "Voir les releases sur GitHub",
+      "noNotes": "npm n'en donne pas pour cette version.",
+      "brings_one": "Apporte {{count}} dépendance.",
+      "brings_many": "Apporte {{count}} dépendances.",
+      "brings_other": "Apporte {{count}} dépendances."
+    }
   },
   "popular": {
     "heading": "Populaires sur npm",
