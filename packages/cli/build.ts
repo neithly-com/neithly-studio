@@ -1,7 +1,34 @@
+import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { builtinModules } from "node:module";
-import { join } from "node:path";
+import { join, relative } from "node:path";
+import { gzipSync } from "node:zlib";
 
 import { rspack } from "@rspack/core";
+
+/**
+ * The page of `extension preview` is built by the console (apps/web, `build:preview`) and carried
+ * in the file of the command, so that nothing else is installed beside it: 0.85 MB packed.
+ */
+const pageFolder = join(import.meta.dirname, "../../apps/web/dist-preview");
+execFileSync("pnpm", ["--filter", "@repo/web", "build:preview"], { stdio: "inherit" });
+const embedded: Record<string, string> = {};
+const collect = (dir: string) => {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) collect(path);
+    else {
+      const name = relative(pageFolder, path).split("\\").join("/");
+      embedded[name] = gzipSync(readFileSync(path)).toString("base64");
+    }
+  }
+};
+collect(pageFolder);
+const generated = join(import.meta.dirname, "dist-preview-assets.generated.ts");
+writeFileSync(
+  generated,
+  `export const EMBEDDED_PAGE: Record<string, string> = ${JSON.stringify(embedded)};\n`,
+);
 
 /**
  * Bundles the command into `dist/neithly-studio.js`, a single file that runs on Node with nothing
@@ -21,7 +48,10 @@ const compiler = rspack({
     chunkFormat: "module",
     library: { type: "module" },
   },
-  resolve: { extensions: [".ts", ".js"] },
+  resolve: {
+    extensions: [".ts", ".js"],
+    alias: { "#src/preview-assets$": generated },
+  },
   externals: [
     ({ request }, callback) => {
       if (request && (request.startsWith("node:") || builtinModules.includes(request))) {

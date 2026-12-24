@@ -1,3 +1,5 @@
+import { stat } from "node:fs/promises";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 
 import type { Transport } from "@repo/environment-reader";
@@ -11,6 +13,7 @@ import {
   ExtensionError,
   initExtension,
 } from "#src/extension";
+import { assetsFromFolder, embeddedAssets, startPreview } from "#src/preview";
 import { report, reportProject } from "#src/report";
 import { checkProject } from "#src/static";
 import { fetchTransport } from "#src/transport";
@@ -36,6 +39,7 @@ or the command was misused.
        neithly-studio extension init <folder> --id <owner/name>
        neithly-studio extension build [<folder>]
        neithly-studio extension check [<folder>]
+       neithly-studio extension preview [<folder>]
 
 For the author of an extension (ADR 0051). init starts a module in an empty folder. build writes
 plans/<settings>.json of a module from its extension.ts and the suffixes of its files. check reads
@@ -82,7 +86,7 @@ export async function run(
     io.out(USAGE);
     return 0;
   }
-  if (positionals[0] === "extension") return runExtension(positionals.slice(1), values.id, io);
+  if (positionals[0] === "extension") return runExtension(positionals.slice(1), values.id, io, env);
   if (positionals[0] !== "check" || positionals.length > 1) {
     io.err(USAGE);
     return 2;
@@ -134,10 +138,41 @@ export async function run(
   }
 }
 
+/**
+ * The built page of the preview: the folder `NEITHLY_STUDIO_PREVIEW_DIR` names, else the one the
+ * console's build writes in this repository (`apps/web/dist-preview`), from the source or from the
+ * bundle of the command.
+ */
+async function previewAssets(env: Readonly<Record<string, string | undefined>>) {
+  const embedded = embeddedAssets();
+  if (embedded && !env.NEITHLY_STUDIO_PREVIEW_DIR) return embedded;
+  const candidates = [
+    env.NEITHLY_STUDIO_PREVIEW_DIR,
+    join(import.meta.dirname, "../../apps/web/dist-preview"),
+    join(import.meta.dirname, "../../../apps/web/dist-preview"),
+  ].filter((folder): folder is string => folder !== undefined && folder !== "");
+  for (const folder of candidates) {
+    if (
+      await stat(join(folder, "preview.html")).then(
+        () => true,
+        () => false,
+      )
+    ) {
+      return assetsFromFolder(folder);
+    }
+  }
+  return undefined;
+}
+
 /** `neithly-studio extension <command> [<folder>]`. */
-async function runExtension(args: readonly string[], id: string | undefined, io: Io) {
+async function runExtension(
+  args: readonly string[],
+  id: string | undefined,
+  io: Io,
+  env: Readonly<Record<string, string | undefined>>,
+) {
   const [command, folder = process.cwd(), ...more] = args;
-  if (more.length > 0 || !["init", "build", "check"].includes(command ?? "")) {
+  if (more.length > 0 || !["init", "build", "check", "preview"].includes(command ?? "")) {
     io.err(USAGE);
     return 2;
   }
@@ -150,6 +185,25 @@ async function runExtension(args: readonly string[], id: string | undefined, io:
       }
       io.out(problems.map((problem) => `✗ ${problem}\n`).join(""));
       return 1;
+    }
+    if (command === "preview") {
+      const assets = await previewAssets(env);
+      if (!assets) {
+        io.err(
+          "The page of the preview is not built. Run `pnpm --filter @repo/web build:preview`, or give its folder in NEITHLY_STUDIO_PREVIEW_DIR.\n",
+        );
+        return 2;
+      }
+      const { url, close } = await startPreview({ folder, assets });
+      io.out(
+        `Preview of ${folder}: ${url}\nIt only reads the folder and writes nothing. Press Ctrl+C to stop.\n`,
+      );
+      await new Promise<void>((resolve) => {
+        process.once("SIGINT", resolve);
+        process.once("SIGTERM", resolve);
+      });
+      await close();
+      return 0;
     }
     if (command === "init" && id === undefined) {
       io.err(`neithly-studio extension init needs --id <owner/name>\n\n${USAGE}`);

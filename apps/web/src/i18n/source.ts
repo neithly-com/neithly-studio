@@ -19,6 +19,7 @@ import flow from "../locales/en/flow.json";
 import monitoring from "../locales/en/monitoring.json";
 import packages from "../locales/en/packages.json";
 import parts from "../locales/en/parts.json";
+import preview from "../locales/en/preview.json";
 import projects from "../locales/en/projects.json";
 import repository from "../locales/en/repository.json";
 import requests from "../locales/en/requests.json";
@@ -62,6 +63,7 @@ export const SOURCE_WORDS = {
   routes,
   run,
   runs,
+  preview,
   screens,
   search,
   settings,

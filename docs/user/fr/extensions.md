@@ -118,6 +118,8 @@ pnpm neithly-studio extension build <folder>
 pnpm neithly-studio extension check <folder>
 ```
 
+Pour voir les écrans de ton extension pendant que tu les écris, lance `pnpm neithly-studio extension preview <dossier>` et ouvre l'adresse affichée (sur ta machine seulement). La page se redessine quand tu enregistres un fichier, liste les textes manquants de chaque langue, et n'écrit rien dans ton dossier. Les comptes et les simulations viennent de données inventées ; l'écran d'une extension tierce n'est jamais montré dans l'outil lui-même.
+
 Un fichier `LICENSE` à la racine de ton module est copié dans chaque projet qui l'ajoute, pour que sa
 mention suive ton code.
 

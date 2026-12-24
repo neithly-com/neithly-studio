@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   documentProblem,
   isSafeDocumentPath,
+  languageStatus,
   readLocales,
   readScreens,
   sayIn,
@@ -671,5 +672,21 @@ describe("a heat map and a search on a table", () => {
     expect(
       readScreens({ "a.screen.json": JSON.stringify({ ...valid, body: [bad] }) }).problems.length,
     ).toBeGreaterThan(0);
+  });
+
+  it("lists each language with the keys of the screens it lacks, English first", () => {
+    const files = {
+      "a.screen.json": JSON.stringify({
+        ...valid,
+        title: { key: "title" },
+        body: [{ type: "text", text: { key: "hello" } }],
+      }),
+      "locales/fr.json": JSON.stringify({ title: "Titre" }),
+      "locales/en.json": JSON.stringify({ title: "Title", hello: "Hello" }),
+    };
+    expect(languageStatus(files)).toEqual([
+      { code: "en", missing: [] },
+      { code: "fr", missing: ["hello"] },
+    ]);
   });
 });
