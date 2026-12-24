@@ -57,6 +57,19 @@ interface ExtensionUsers {
  */
 const EXTENSION_USERS = Symbol.for("nocode.extension-users");
 
+/**
+ * The token of the service that says which role a person has (hook point `user.roles@1`, ADR 0092):
+ * the Permissions core gives it. By its name, like the one above: the package is in the project only
+ * once the core is installed. Without it the role stays the one of `auth_users.role`, so a project
+ * from before the core works as it did, and none becomes more open than it was.
+ */
+const USER_ROLES = Symbol.for("nocode.user-roles");
+
+/** What the core answers when the guard asks which role a person has. */
+interface UserRoles {
+  roleOf(userId: string): Promise<string | null>;
+}
+
 /** Says on whose behalf the test mode calls a route: by a word of `People.lend`, never by an id. */
 export const TEST_CALLER_HEADER = "x-test-caller";
 
@@ -74,6 +87,7 @@ export class People implements OnModuleInit {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Optional() @Inject(EXTENSION_USERS) private readonly extensions?: ExtensionUsers,
+    @Optional() @Inject(USER_ROLES) private readonly userRoles?: UserRoles,
   ) {}
 
   /** The routes of the extensions that ask for a user follow the same table. */
@@ -98,7 +112,7 @@ export class People implements OnModuleInit {
     const lent = this.lentTo.get(request) ?? this.takeLent(request);
     if (lent !== undefined) {
       const person = await this.find(lent);
-      return person ? accessOf(person) : refuse(401, "This route needs a signed-in user");
+      return person ? this.accessOf(person) : refuse(401, "This route needs a signed-in user");
     }
     const signedIn = await this.extensions?.signedInOf(request);
     return signedIn ? this.check(signedIn) : refuse(401, "This route needs a signed-in user");
@@ -115,7 +129,22 @@ export class People implements OnModuleInit {
     if (name !== null && name !== person.name && !person.blocked) {
       await this.db.update(authUsersTable).set({ name }).where(eq(authUsersTable.id, user.id));
     }
-    return accessOf({ ...person, name: name ?? person.name });
+    return this.accessOf({ ...person, name: name ?? person.name });
+  }
+
+  /**
+   * A person as a workflow gets them, unless they are blocked. With the Permissions core the role is
+   * the one it says, read at each call; if it cannot answer, the person has none, which closes and
+   * never opens (ADR 0092).
+   */
+  private async accessOf(
+    person: typeof authUsersTable.$inferSelect,
+  ): Promise<CurrentUser | Refused> {
+    if (person.blocked) return refuse(403, "This account is blocked");
+    const role = this.userRoles
+      ? ((await this.userRoles.roleOf(person.id).catch(() => null)) as RoleOrNone)
+      : known(person.role);
+    return { id: person.id, name: person.name, role };
   }
 
   /** The person whose word a request carries, which no other request can use from then on. */
@@ -145,12 +174,6 @@ const refuse = (status: 401 | 403, message: string): Refused => ({ refused: { st
 /** A role taken off the list of the project is none, whoever still has it in the table. */
 const known = (role: RoleOrNone) =>
   role !== null && (ROLES as readonly string[]).includes(role) ? role : null;
-
-/** A person as a workflow gets them, unless they are blocked. */
-const accessOf = (person: typeof authUsersTable.$inferSelect): CurrentUser | Refused =>
-  person.blocked
-    ? refuse(403, "This account is blocked")
-    : { id: person.id, name: person.name, role: known(person.role) };
 
 type RequestOfUser = IncomingMessage & { currentUser?: CurrentUser };
 

@@ -309,3 +309,75 @@ describe("a person lent to a request of the test mode", () => {
     }
   });
 });
+
+describe("with the Permissions core: the role comes from its service (ADR 0092)", () => {
+  /** What the core answers, by person; a person it does not know has no role. */
+  const given = new Map<string, string | null>();
+  let throws = false;
+
+  @Global()
+  @Module({
+    providers: [
+      {
+        provide: Symbol.for("nocode.user-roles"),
+        useValue: {
+          roleOf: async (userId: string) => {
+            if (throws) throw new Error("The core is down");
+            return given.get(userId) ?? null;
+          },
+        },
+      },
+    ],
+    exports: [Symbol.for("nocode.user-roles")],
+  })
+  class RolesModule {}
+
+  let withCore: INestApplication;
+  beforeAll(async () => {
+    withCore = await startApp({
+      controllers: [ProbeController],
+      imports: [SignInModule, RolesModule],
+    });
+  });
+  beforeEach(() => {
+    given.clear();
+    throws = false;
+  });
+  afterAll(() => withCore.close());
+
+  const ada = () => `basic ${id("ada")}`;
+
+  it("takes the role of the core, and not the one left in auth_users.role", async () => {
+    await call("anyone", ada(), withCore).expect(200);
+    await set("ada", { role: MANAGER });
+    // The old column says Manager; the core says nothing: the person has no role, nothing opens.
+    await call("manager", ada(), withCore).expect(403);
+    given.set(id("ada"), SELLER as string);
+    const { body } = await call("anyone", ada(), withCore).expect(200);
+    expect(body.role).toBe(SELLER);
+    await call("manager", ada(), withCore).expect(403);
+    await call("either", ada(), withCore).expect(200);
+  });
+
+  it("reads it at each call: a role taken away counts at once", async () => {
+    given.set(id("ada"), MANAGER as string);
+    await call("manager", ada(), withCore).expect(200);
+    given.delete(id("ada"));
+    await call("manager", ada(), withCore).expect(403);
+  });
+
+  it("gives no role when the core cannot answer: it closes, it never opens", async () => {
+    given.set(id("ada"), MANAGER as string);
+    throws = true;
+    await call("manager", ada(), withCore).expect(403);
+    const { body } = await call("anyone", ada(), withCore).expect(200);
+    expect(body.role).toBeNull();
+  });
+
+  it("still refuses a blocked person, whatever the core says", async () => {
+    given.set(id("ada"), MANAGER as string);
+    await call("anyone", ada(), withCore).expect(200);
+    await set("ada", { blocked: true });
+    await call("manager", ada(), withCore).expect(403);
+  });
+});
