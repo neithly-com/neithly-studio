@@ -1,3 +1,4 @@
+import { PERMISSIONS_ID, ROLES_FILE, adoptRoles } from "./adopt-roles";
 import type { Extension } from "./extension";
 import { hookNeeds, missingHookPoints } from "./hook-points";
 import {
@@ -428,6 +429,10 @@ export function planInstall(input: InstallInput): InstallResult {
         warnings.push(
           `${target} is replaced: the version installed could not be read to keep your changes`,
         );
+      }
+      // The first install of Permissions keeps the roles the project already had (ADR 0092).
+      if (extension.id === PERMISSIONS_ID && !previous && path === "data/permissions.json") {
+        theirs = adoptRoles(theirs, input.projectFile(ROLES_FILE));
       }
       changes.set(target, theirs);
     }
