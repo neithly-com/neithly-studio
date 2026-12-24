@@ -7,6 +7,7 @@ import {
   nextTag,
   pullRequestsByCommit,
   latestReleased,
+  refuseOlder,
   releasedAs,
   startOf,
   releaseNotes,
@@ -387,5 +388,18 @@ describe("latestReleased", () => {
       ]),
     ).toBe(1512);
     expect(latestReleased([])).toBe(0);
+  });
+});
+
+describe("refuseOlder", () => {
+  const releases = [{ body: "notes\n\nPromotion: #854\nPromotion: #900" }];
+
+  it("refuses a promotion older than one released already", () => {
+    expect(() => refuseOlder(releases, 853)).toThrow("#853 is older than #900");
+  });
+
+  it("lets through a newer promotion, and any when none was released", () => {
+    expect(() => refuseOlder(releases, 901)).not.toThrow();
+    expect(() => refuseOlder([], 1)).not.toThrow();
   });
 });

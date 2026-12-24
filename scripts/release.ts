@@ -362,6 +362,14 @@ export function latestReleased(releases: readonly { body: string | null }[]) {
   return numbers.length > 0 ? Math.max(...numbers) : 0;
 }
 
+/** Throws when a release carries a promotion newer than `promotion`. */
+export function refuseOlder(releases: readonly { body: string | null }[], promotion: number) {
+  const newest = latestReleased(releases);
+  if (promotion < newest) {
+    throw new Error(`#${promotion} is older than #${newest}, which was released already`);
+  }
+}
+
 async function main() {
   const repository = process.env.GITHUB_REPOSITORY!;
   const promotion = await promotionOf(repository);
@@ -383,6 +391,10 @@ async function main() {
     }
     return;
   }
+
+  // A run by hand for a promotion older than one released already would tag today's date over
+  // older commits.
+  if (process.env.PROMOTION) refuseOlder(releases, promotion.number);
 
   const { parents } = await github<Commit>(
     `repos/${repository}/commits/${promotion.merge_commit_sha}`,
