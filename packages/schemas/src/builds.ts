@@ -31,6 +31,16 @@ export function buildDecisions(workspace: string): Map<string, boolean> | undefi
       if (typeof allowed === "boolean" && !decisions.has(name)) decisions.set(name, allowed);
     }
   }
+  // The older spellings of the same allowance: a developer must not get round the rule with them.
+  const legacy = (document as Record<string, unknown>).onlyBuiltDependencies;
+  if (Array.isArray(legacy)) {
+    for (const name of legacy) {
+      if (typeof name === "string" && !decisions.has(name)) decisions.set(name, true);
+    }
+  }
+  if ((document as Record<string, unknown>).dangerouslyAllowAllBuilds === true) {
+    decisions.set("*", true);
+  }
   return decisions;
 }
 

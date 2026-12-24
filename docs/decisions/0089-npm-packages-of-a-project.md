@@ -47,8 +47,10 @@ a source that is not the registry.
 - **The registry is one address for the installation**, set on the server (`NPM_REGISTRY`, http or
   https, the public registry by default), never by a project or a user. The search, the page of a
   package and the work out of a change use only that address: the `.npmrc` of the branch is
-  replaced, in the scratch folder of the drafts, by the one line that names it, so a registry or a
-  token written there for a scope is neither used nor sent; `.pnpmfile.cjs` is ignored, as it is
+  rewritten, in the scratch folder of the drafts (the file is removed first, so a link is never
+  followed), keeping the settings that shape the resolution and dropping any registry, proxy,
+  certificate or credential, then the line that names the server's address, so a registry or a
+  token written there for a scope is neither used nor sent; the lockfile job does the same; `.pnpmfile.cjs` is ignored, as it is
   code. A package of a registry of its own is added by hand. What the registry answers is read
   within a limit as it arrives, and a redirect is followed only inside the registry's own host.
 - **Roles.** A reader sees the packages. A developer adds, updates and removes. An admin also

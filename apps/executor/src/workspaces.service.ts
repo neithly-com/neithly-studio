@@ -5,6 +5,7 @@ import {
   access,
   chmod,
   mkdir,
+  lstat,
   mkdtemp,
   readdir,
   readFile as readText,
@@ -1174,12 +1175,14 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     void this.locks.run(`${projectId}#work`, () =>
       this.runJob(projectId, job, {
         checkout: () => this.checkout(projectId, job, work),
-        lock: (live) =>
-          this.install(projectId, work, live, [
+        lock: async (live) => {
+          await this.useServerRegistry(work);
+          return this.install(projectId, work, live, [
             "--lockfile-only",
             "--no-frozen-lockfile",
             "--ignore-scripts",
-          ]),
+          ]);
+        },
         commit: () =>
           this.commitWritten(projectId, job, work, input, {
             folder: LOCKFILE,
@@ -1283,7 +1286,32 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    * package of a registry of its own is added by hand, and its lockfile checked at the commit.
    */
   private async useServerRegistry(work: string) {
-    await writeFile(join(work, ".npmrc"), `registry=${this.env.NPM_REGISTRY}\n`, "utf8");
+    const path = join(work, ".npmrc");
+    // Kept: the settings that shape the resolution (node-linker, hoisting), so the lockfile is the
+    // one the project's own install makes. Dropped: whatever names another registry, a proxy, a
+    // certificate or a credential.
+    let kept = "";
+    try {
+      const info = await lstat(path);
+      if (info.isFile()) kept = await readText(path, "utf8");
+    } catch {
+      // No .npmrc.
+    }
+    const lines = kept
+      .split(/\r?\n/)
+      .filter(
+        (line) =>
+          line.trim() &&
+          !/registry|^\s*\/\/|auth|proxy|^\s*(ca|cafile|cert|key|certfile|keyfile|strict-ssl|noproxy)\b|^\s*[#;]/i.test(
+            line,
+          ),
+      );
+    // The branch may hold .npmrc as a link: remove it, so the write never follows it out of the folder.
+    await rm(path, { force: true });
+    await writeFile(path, `${[...lines, `registry=${this.env.NPM_REGISTRY}`].join("\n")}\n`, {
+      encoding: "utf8",
+      flag: "wx",
+    });
   }
 
   private async readTexts(work: string, paths: string[]) {

@@ -43,3 +43,13 @@ describe("what pnpm-workspace.yaml decides on the install scripts", () => {
     expect(newlyAllowed(before, "permissions: [unclosed")).toEqual([]);
   });
 });
+
+describe("the older spellings of an allowance", () => {
+  it("reads onlyBuiltDependencies and dangerouslyAllowAllBuilds as allowances", () => {
+    expect(newlyAllowed("", "onlyBuiltDependencies:\n  - esbuild\n")).toEqual(["esbuild"]);
+    expect(newlyAllowed("", "dangerouslyAllowAllBuilds: true\n")).toEqual(["*"]);
+    expect(
+      newlyAllowed("onlyBuiltDependencies: [esbuild]\n", "onlyBuiltDependencies: [esbuild]\n"),
+    ).toEqual([]);
+  });
+});
