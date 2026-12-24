@@ -70,11 +70,9 @@ describe("the simulation of an extension", () => {
     });
     const controller = new SimulationController(registry);
     const result = controller.adminSimulate({ extension: "slow" }, { role: "a", profiles: [] });
-    const assertion = expect(result).rejects.toThrow(GatewayTimeoutException);
-    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(SIMULATION_TIMEOUT_MS).toBeLessThanOrEqual(10_000);
     // The clock is real here: wait for the limit rather than fake it, which AbortSignal ignores.
-    await assertion;
+    await expect(result).rejects.toThrow(GatewayTimeoutException);
     expect(stopped).toBe(true);
   }, 12_000);
 });
