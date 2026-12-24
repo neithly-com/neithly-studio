@@ -4,6 +4,7 @@ import { join, relative, resolve } from "node:path";
 
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { extensionCalls, readFile as readElements, withTypedNodeCalls } from "@repo/element-index";
+import { PERMISSIONS_FILE, ROLES_FILE } from "@repo/extensions/adopt-roles";
 import {
   type InstallInput,
   type InstallResult,
@@ -135,6 +136,18 @@ export class ProjectExtensionsService {
     const found: string[] = [];
     for (const branch of branches) {
       if (key in (await this.lockOf(projectId, branch.name)).extensions) found.push(branch.name);
+    }
+    return found;
+  }
+
+  /** The folders of the applications each module is added to, on the branches given. */
+  async appsOfModules(projectId: string, branches: readonly string[]) {
+    const found = new Map<string, Set<string>>();
+    for (const branch of branches) {
+      const { extensions } = await this.lockOf(projectId, branch);
+      for (const [key, { apps }] of Object.entries(extensions)) {
+        found.set(key, new Set([...(found.get(key) ?? []), ...apps]));
+      }
     }
     return found;
   }
@@ -956,6 +969,10 @@ export class ProjectExtensionsService {
       "packages/db/src/schema.ts",
       "packages/db/src/extensions.ts",
       "packages/db/package.json",
+      // What the calculation reads beside the extension: the roles the project had before
+      // Permissions, and the rules Scope marks.
+      ROLES_FILE,
+      PERMISSIONS_FILE,
       // Those of the others too: a package one of them needs stays in the application.
       ...Object.keys(lock.extensions).map((slug) => `packages/${slug}/package.json`),
       ...slugs.flatMap((slug) => [
