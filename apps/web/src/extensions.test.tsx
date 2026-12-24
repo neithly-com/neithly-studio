@@ -2,6 +2,7 @@
 // same seen from a project, its own first; the page of one, with the applications that use it, its
 // update and its removal, refused while it is used; the import from a public GitHub repository.
 import "./styles.css";
+import { messageText } from "@repo/extensions/messages";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -1595,6 +1596,12 @@ describe("adding a module to a project", () => {
   });
 
   it("says in the console's language why an add or a removal is refused (#1730)", async () => {
+    const messages = [
+      { code: "neededBy" as const, needers: ["basic-auth"], needed: "sessions" },
+      { code: "noDatabase" as const },
+      { code: "missingPackage" as const, package: "drizzle-orm", extension: "Sessions" },
+    ];
+    const said = messages.map((message) => ({ text: messageText(message), message }));
     worker.use(
       http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
       http.get("*/projects/:projectId/extensions", () =>
@@ -1603,11 +1610,8 @@ describe("adding a module to a project", () => {
       http.post("*/projects/:projectId/extensions/:id/preview", () =>
         HttpResponse.json({
           ...preview,
-          problems: [
-            "basic-auth needs sessions: remove it first, or together",
-            "The project has no packages/db/src/schema.ts: add the database to it first",
-            "The catalog of pnpm-workspace.yaml has no drizzle-orm, which the extension needs",
-          ],
+          problems: said.map((each) => each.text),
+          said,
         }),
       ),
       getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
@@ -1634,7 +1638,7 @@ describe("adding a module to a project", () => {
       )
       .toBeVisible();
     await expect
-      .element(dialog.getByText(/Le projet n'a pas le paquet drizzle-orm, dont Basic Auth/))
+      .element(dialog.getByText(/Le projet n'a pas le paquet drizzle-orm, dont Sessions/))
       .toBeVisible();
   });
 
@@ -1651,6 +1655,12 @@ describe("adding a module to a project", () => {
             problem: "extension_not_added",
             message: "The plan of Basic Auth is not valid",
             problems: ["plans/default.json: unknown operation"],
+            said: [
+              {
+                text: "The plan of Basic Auth is not valid",
+                message: { code: "brokenPlan", extension: "Basic Auth" },
+              },
+            ],
           },
           { status: 409 },
         ),

@@ -55,7 +55,7 @@ export function DependencySet({
   const { t, i18n } = useTranslation("extensions");
   const french = i18n.language.startsWith("fr");
   const namesByKey = new Map(preview.set.map((step) => [step.key, step.name]));
-  const { nameOf: importedName } = useServerMessages("");
+  const { nameOf: importedName } = useServerMessages();
   const nameOf = (key: string) => namesByKey.get(key) ?? importedName(key);
   const hasChoice = preview.choices.length > 0;
   const importable = preview.set.filter((step) => step.importFrom !== null);

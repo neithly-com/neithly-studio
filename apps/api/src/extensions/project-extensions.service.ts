@@ -30,7 +30,7 @@ import {
   resolveInstall,
 } from "@repo/extensions/dependencies";
 import { type Extension, extensionSchema } from "@repo/extensions/extension";
-import { messageText } from "@repo/extensions/messages";
+import { messageText, saidOf } from "@repo/extensions/messages";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
 import { closedRows } from "@repo/extensions/removal-list";
@@ -64,14 +64,26 @@ import { refuse } from "#src/refusals";
 /** Why a module cannot be added: the API says it as `problem`, with the list of reasons. */
 export class ExtensionNotAdded extends ConflictException {
   constructor(message: string, problems: string[]) {
-    super({ statusCode: 409, problem: "extension_not_added", message, problems });
+    super({
+      statusCode: 409,
+      problem: "extension_not_added",
+      message,
+      problems,
+      said: saidOf([message, ...problems]),
+    });
   }
 }
 
 /** Why a module cannot be removed: the API says it as `problem`, with the list of reasons. */
 export class ExtensionNotRemoved extends ConflictException {
   constructor(message: string, problems: string[]) {
-    super({ statusCode: 409, problem: "extension_not_removed", message, problems });
+    super({
+      statusCode: 409,
+      problem: "extension_not_removed",
+      message,
+      problems,
+      said: saidOf([message, ...problems]),
+    });
   }
 }
 
@@ -192,6 +204,7 @@ export class ProjectExtensionsService {
         dependencies: [],
         ...shared,
         problems: resolution.problems,
+        said: saidOf(resolution.problems),
         warnings: [
           ...resolution.warnings,
           ...(work.pending.length > 0
@@ -242,6 +255,7 @@ export class ProjectExtensionsService {
       ...shared,
       problems: result.problems,
       warnings: [...resolution.warnings, ...result.warnings],
+      said: saidOf([...result.problems, ...result.warnings]),
     };
   }
 
@@ -374,6 +388,7 @@ export class ProjectExtensionsService {
       tables: result.tables,
       problems: result.problems,
       warnings: [...result.warnings, ...(await this.callsLeft(projectId, body.branch, slug))],
+      said: saidOf(result.problems),
       notices: await Promise.all(
         removes.flatMap((key) => {
           const removal = lock.extensions[key]?.removal;
@@ -723,7 +738,7 @@ export class ProjectExtensionsService {
     const read = planSchema.safeParse(raw);
     if (!read.success) {
       throw new ExtensionNotAdded(messageText({ code: "brokenPlan", extension: extension.name }), [
-        read.error.message,
+        `plans/${key}.json: ${read.error.message}`,
       ]);
     }
     // What the plan does is what the manifest announced: the person read the permissions (E7).

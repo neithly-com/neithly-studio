@@ -38,7 +38,7 @@ export function RemoveModuleForm({
 }) {
   const { t, i18n } = useTranslation(["extensions", "common"]);
   const typed = useId();
-  const { say } = useServerMessages(extension.name);
+  const { say, refusal } = useServerMessages();
   const [deleteTables, setDeleteTables] = useState(false);
   const [confirm, setConfirm] = useState("");
   // The extensions that need it go with it when the person says so (ADR 0091).
@@ -75,7 +75,8 @@ export function RemoveModuleForm({
         }),
       );
     } catch (error) {
-      setFailure(t("remove.failed", { reason: repositoryRefusal(error as Error) }));
+      const reason = refusal(error, extension.name) ?? repositoryRefusal(error as Error);
+      setFailure(t("remove.failed", { reason }));
     } finally {
       setBusy(false);
     }
@@ -107,7 +108,7 @@ export function RemoveModuleForm({
           </p>
         ) : shown.problems.length > 0 ? (
           <Consequence tone="lost" alert label={t("remove.problems")}>
-            {shown.problems.map(say)}
+            {shown.problems.map((problem) => say(shown.said, problem))}
           </Consequence>
         ) : (
           <>
@@ -172,7 +173,7 @@ export function RemoveModuleForm({
             )}
             {shown.warnings.length > 0 && (
               <Consequence tone="note" label={t("remove.warnings")}>
-                {shown.warnings.map(say)}
+                {shown.warnings.map((warning) => say(shown.said, warning))}
               </Consequence>
             )}
           </>

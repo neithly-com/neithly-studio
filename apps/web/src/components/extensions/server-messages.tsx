@@ -1,18 +1,24 @@
-import { type Message, readMessage } from "@repo/extensions/messages";
+import type { Message } from "@repo/extensions/messages";
 import { useTranslation } from "react-i18next";
 
 import { useExtensionName } from "#src/components/extensions/extension-names";
 
+/** A sentence of the server with its code, as the API gives them beside its problems (`said`). */
+type Said = { text: string; message: Message }[];
+
+/** Why an add or a removal was refused, as the body of the error gives it. */
+type Refusal = { info?: { problems?: string[]; said?: Said } };
+
 /**
  * The sentences of the server on an add or a removal, said by the console in its language (#1730).
- * One it does not know is shown as the server wrote it.
+ * One with no code is shown as the server wrote it.
  */
-export function useServerMessages(extension: string) {
+export function useServerMessages() {
   const { t, i18n } = useTranslation("extensions");
   const nameOf = useExtensionName();
   const list = (keys: string[]) =>
     new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(keys.map(nameOf));
-  const sayKnown = (message: Message): string => {
+  const sayKnown = (message: Message, extension?: string): string => {
     switch (message.code) {
       case "neededBy":
         return t("serverMessages.neededBy", {
@@ -23,26 +29,36 @@ export function useServerMessages(extension: string) {
       case "brokenPlan":
         return t("serverMessages.brokenPlan", { name: message.extension });
       case "missingPackage":
-        return t("serverMessages.missingPackage", { package: message.package, name: extension });
+        return t("serverMessages.missingPackage", {
+          package: message.package,
+          name: message.extension,
+        });
       case "noDatabase":
-        return t("serverMessages.noDatabase", { name: extension });
+        return t("serverMessages.noDatabase", { name: extension ?? "" });
     }
+  };
+  /** A sentence of `problems` or `warnings`, `said` being the codes that came with them. */
+  const say = (said: Said | undefined, text: string, extension?: string) => {
+    const known = said?.find((each) => each.text === text);
+    return known ? sayKnown(known.message, extension) : text;
   };
   return {
     nameOf,
-    say: (text: string) => {
-      const message = readMessage(text);
-      return message ? sayKnown(message) : text;
+    say,
+    /** The reasons of a refusal, when the server gave codes for them. */
+    refusal: (error: unknown, extension: string) => {
+      const { problems, said } = (error as Refusal).info ?? {};
+      return said?.length
+        ? problems?.map((problem) => say(said, problem, extension)).join(" ")
+        : undefined;
     },
   };
 }
 
-type Refusal = { info?: { message?: string; problems?: string[] } };
-
-const brokenPlanOf = (error: unknown) => {
-  const message = readMessage((error as Refusal).info?.message ?? "");
-  return message?.code === "brokenPlan" ? message : undefined;
-};
+const brokenPlanOf = (error: unknown) =>
+  (error as Refusal).info?.said?.find((each) => each.message.code === "brokenPlan")?.message as
+    | Extract<Message, { code: "brokenPlan" }>
+    | undefined;
 
 export const isBrokenExtension = (error: unknown) => brokenPlanOf(error) !== undefined;
 

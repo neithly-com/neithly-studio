@@ -533,7 +533,9 @@ export function planInstall(input: InstallInput): InstallResult {
   const { dependencies: framework, tsconfig } = hookNeeds(plan);
   for (const needed of ["zod", ...(tables.length > 0 ? ["drizzle-orm"] : []), ...framework]) {
     if (!catalog.has(needed) && !(needed in added)) {
-      problems.push(messageText({ code: "missingPackage", package: needed }));
+      problems.push(
+        messageText({ code: "missingPackage", package: needed, extension: extension.name }),
+      );
     }
   }
   changes.set("pnpm-workspace.yaml", withCatalog(workspace, added));
