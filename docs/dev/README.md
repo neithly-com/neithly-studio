@@ -4,6 +4,7 @@ For people who work on the tool itself. The [user guide](../user/README.md) says
 
 - [Architecture](architecture.md): the processes, the packages, the data.
 - [Tests](tests.md): which ones exist, how to run them, how to find why one fails.
+- [Screens of an extension](extension-screens.md): texts by key, `locales/`.
 - [Translations](translations.md): the texts, the glossary, how to add a language.
 - [Releases](releases.md): the branches, the image, an update in production.
 - [Interface](interface.md): how the pages and the controls of the console look and respond.

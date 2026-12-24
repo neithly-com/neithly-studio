@@ -65,6 +65,13 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
       EXTENSIONS_DIR: z.string().default(defaultExtensionsDir()),
       EXECUTOR_SECRET:
         runtimeEnv.NODE_ENV === "production" ? executorSecret : executorSecret.optional(),
+      // The screens of extensions (ADR 0090): `official` (the default) draws only those of extensions
+      // the signed registry vouches for; `all` opens the door to others and is not offered yet.
+      EXTENSION_SCREENS: z.enum(["official", "all"]).default("official"),
+      // The signed registry of official extensions: a file holding `{ payload, signature }`, and
+      // the raw Ed25519 public key (base64) that checks it. Without both, no extension is official.
+      EXTENSION_REGISTRY_FILE: z.string().min(1).optional(),
+      EXTENSION_REGISTRY_KEY: z.string().min(1).optional(),
       // The index of the marketplace (ADR 0051), published by the registration repository.
       MARKETPLACE_URL: z
         .url()

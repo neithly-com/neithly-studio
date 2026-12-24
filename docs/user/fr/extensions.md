@@ -130,3 +130,12 @@ Pour dire que votre extension n'est plus maintenue, ajoutez ceci à son `extensi
 ```
 
 Seul `status` est obligatoire. `replacedBy` est le `<propriétaire>/<nom>` d'une autre extension. Si vous ne répondez pas, les mainteneurs du registre peuvent écrire le même bloc dans votre entrée de `neithly-studio-registry`, par une pull request publique ; le leur l'emporte, et il se lève en le retirant.
+
+## Écrans des extensions officielles
+
+Une extension officielle peut apporter ses propres pages et réglages.
+
+- Ses pages apparaissent dans le menu du projet, dans le groupe **Extensions** ; ses réglages apparaissent dans la page de l'extension qui a ouvert une place pour eux, avec la mention « Fourni par » et son nom.
+- Ce que vous changez est gardé comme un changement de votre branche, dans le dossier `data/` du paquet de l'extension, comme tout autre changement : vous le commitez, ou non. Une mise à jour de l'extension n'écrase jamais ce dossier, et retirer l'extension le garde.
+- L'outil dessine l'écran lui-même à partir d'une description. Aucun code de l'extension ne s'exécute dans la console.
+- Une extension qui n'est pas officielle, ou dont les fichiers ont été modifiés après sa signature, n'affiche aucun écran. Elle reste dans le menu avec un avertissement, et sa page dit pourquoi. Si les fichiers ont été modifiés, **Rétablir la version officielle** remet les fichiers signés dans les changements de votre branche (jamais un commit) ; ses écrans réapparaissent dès qu'ils correspondent à ce qui a été signé.
