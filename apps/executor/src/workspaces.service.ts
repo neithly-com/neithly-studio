@@ -43,7 +43,7 @@ import {
 } from "@repo/extensions/apply";
 import { withoutDecisions } from "@repo/schemas/builds";
 
-import { baseEnv, CommandError, runCommand } from "#src/command";
+import { type Account, baseEnv, CommandError, runCommand } from "#src/command";
 import { type AppRun, runOf, spawnOf } from "#src/dev/app-run";
 import { DevBackends, DevUnavailable } from "#src/dev/dev-backends";
 import { DEV_MEMORY, DevProcess, killProcessesIn } from "#src/dev/dev-process";
@@ -96,6 +96,7 @@ import {
   staleDecisions,
 } from "#src/packages/package-changes";
 import { Registry } from "#src/packages/registry";
+import { linksOnly, SharedStore } from "#src/packages/shared-store";
 import {
   changedPaths,
   Conflict,
@@ -427,6 +428,8 @@ function failureOutput(error: unknown) {
 @Injectable()
 export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   private readonly root: string;
+  /** The one copy of the packages the projects link from; undefined when each keeps its own. */
+  private readonly sharedStore: SharedStore | undefined;
   private readonly locks = new Locks();
   private readonly indexes = new Map<string, Promise<ReturnType<typeof summaryOf>>>();
   /** The replays of migrations, by project and heads, the oldest first (K29). */
@@ -458,6 +461,19 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   constructor(@Inject(ENV) private readonly env: AppEnv) {
     this.root = resolve(env.WORKSPACES_DIR);
     this.isolation = new Isolation(isolationEnabled(env.ISOLATE), runCommand);
+    if (
+      env.SHARED_PACKAGES === "on" ||
+      (env.SHARED_PACKAGES === "auto" && this.isolation.enabled)
+    ) {
+      const dir = join(this.root, ".shared-store");
+      this.sharedStore = new SharedStore(dir, env.NPM_REGISTRY, {
+        account: () => this.isolation.account("shared-store", dir),
+        pnpm: (cwd, account, home, args, signal) =>
+          this.runPnpm(home, account, cwd, args, {}, undefined, signal),
+        own: (path, account) => this.isolation.own(path, account),
+        remove: (paths, cwd, account) => this.isolation.remove(paths, cwd, account),
+      });
+    }
     this.devStore = new DevStore(this.root);
     this.devBackends = new DevBackends(env.DEV_DATABASE_URL, env.DEV_VALKEY_URL);
     this.toolchains = new Toolchains(resolve(env.TOOLCHAINS_DIR));
@@ -524,6 +540,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     }
     // The users of the projects live in the container: a new one makes them again first.
     await this.isolation.restore(this.root, (message) => this.logger.warn(message));
+    await this.sharedStore
+      ?.restore()
+      .catch((error: Error) =>
+        this.logger.warn(`The user of the shared packages cannot be made: ${error.message}`),
+      );
     // Dev runs again as it was, from what its last deploy built: in the background, but in the
     // work of each project from now on, before any request can queue a job there.
     for (const projectId of await this.devStore.projectsUnwritten()) {
@@ -1107,7 +1128,9 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    * `pnpm install` in a folder, with the project's own store. Under CI, as here, it refuses a
    * lockfile that does not have what the manifests ask.
    */
-  private install(projectId: string, folder: string, live?: Live, options: string[] = []) {
+  private async install(projectId: string, folder: string, live?: Live, options: string[] = []) {
+    const shared = await this.installShared(projectId, folder, live, options);
+    if (shared) return shared;
     return this.pnpm(
       projectId,
       folder,
@@ -1115,6 +1138,42 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       {},
       live,
     );
+  }
+
+  /**
+   * The install of a folder that links its packages from the store shared by the projects
+   * (ADR 0094): the tool fills the store from the lockfile, the project's user links from a view
+   * of it. undefined when it cannot, for whatever reason: the project's own store then installs,
+   * as it always did, and says what is wrong if something is.
+   */
+  private async installShared(
+    projectId: string,
+    folder: string,
+    live: Live | undefined,
+    options: string[],
+  ) {
+    const store = this.sharedStore;
+    if (!store || !linksOnly(options)) return undefined;
+    try {
+      const signal = this.abortSignal(projectId);
+      if (!(await store.fill(folder, signal))) return undefined;
+      const home = this.home(projectId);
+      const account = await this.isolation.account(projectId, home);
+      const view = await store.view(home, account);
+      const linked = await this.pnpm(
+        projectId,
+        folder,
+        ["install", ...options, ...SharedStore.linkOptions(view)],
+        {},
+        live,
+      );
+      return linked.exitCode === 0 ? linked : undefined;
+    } catch (error) {
+      this.logger.warn(
+        `The shared packages were not used for ${projectId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return undefined;
+    }
   }
 
   /**
@@ -1130,6 +1189,19 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   ) {
     const home = this.home(projectId);
     const account = await this.isolation.account(projectId, home);
+    return this.runPnpm(home, account, work, args, extra, live, this.abortSignal(projectId));
+  }
+
+  /** pnpm in a folder, as an account, with a home of its own and the tools of the folder. */
+  private async runPnpm(
+    home: string,
+    account: Account,
+    work: string,
+    args: string[],
+    extra: Record<string, string> = {},
+    live?: Live,
+    signal?: AbortSignal,
+  ) {
     const linux = process.platform === "linux";
     const pnpm = pnpmCommand(this.env.PNPM);
     const tools = await this.toolEnv(work, live);
@@ -1142,7 +1214,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         account,
         maxOutput: 64 * 1024 * 1024,
         accept: () => true,
-        signal: this.abortSignal(projectId),
+        ...(signal ? { signal } : {}),
         ...(live ? { onOutput: live } : {}),
         env: {
           HOME: home,
