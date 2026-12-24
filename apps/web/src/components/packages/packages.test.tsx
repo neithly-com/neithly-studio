@@ -273,6 +273,25 @@ it("asks first when files still import the package being removed", async () => {
   imports = [];
 });
 
+it("lists the versions of the package, and updates or goes back from the list", async () => {
+  sent.length = 0;
+  const before = details.versions;
+  details.versions = [
+    { version: "7.1.2", publishedAt: "2026-12-01T10:00:00.000Z" },
+    { version: "7.0.0", publishedAt: "2026-11-01T10:00:00.000Z" },
+    { version: "6.9.0", publishedAt: "2026-10-01T10:00:00.000Z" },
+  ];
+  const screen = await render(
+    page([{ target: "apps/bot", dependencies: [dep("necord", "^7.0.0")] }]),
+  );
+  await screen.getByRole("tab", { name: "Versions" }).click();
+  await expect.element(screen.getByText("Installée", { exact: true })).toBeVisible();
+  await screen.getByRole("button", { name: "Passer à 7.1.2" }).click();
+  await expect.poll(() => sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ action: "update", name: "necord", version: "7.1.2" });
+  details.versions = before;
+});
+
 it("asks first for a version with a critical flaw, and only then adds it", async () => {
   sent.length = 0;
   details.advisories = [{ id: "1", title: "Prototype pollution", severity: "critical", url: null }];

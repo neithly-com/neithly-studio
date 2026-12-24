@@ -19,6 +19,8 @@ L'outil n'en contient aucune : NestJS et Vite sont les siens. Les extensions off
 
 La page met ce qu'elle dit à gauche et, à droite, ce que l'outil sait : version et date, type, auteur, licence, l'outil requis, des liens (site, dépôt, signalements, notes de version) et le nombre de versions sorties chaque mois. Dans une fenêtre étroite, cette colonne passe sous le texte. Elle ne liste jamais les projets qui utilisent l'extension : l'onglet **Applications** le fait, seulement pour ceux que vous atteignez.
 
+L'onglet **Versions** liste chaque version d'une extension du catalogue, groupée par version majeure, avec une recherche et une case pour voir les préversions. Chaque ligne dit sa date, si c'est la version installée ou la dernière, si elle porte une faille connue, et l'ampleur du saut (majeure, mineure ou correctif). Appuyez sur une ligne pour lire ses notes de version, ce qu'elle demande aux autres extensions et à l'outil. La dernière version a un bouton principal ; une plus ancienne propose **Revenir à** elle, après une question, car revenir en arrière peut retirer ce qu'une version plus récente a ajouté. Une version révoquée par le registre ne propose aucun bouton.
+
 Une version révoquée par le registre est marquée sur sa carte, et sa page demande de la mettre à jour.
 
 ## Une extension non maintenue

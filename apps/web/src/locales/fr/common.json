@@ -250,5 +250,41 @@
       "issues": "Signaler un problème",
       "releases": "Notes de version"
     }
+  },
+  "versions": {
+    "search": "Chercher une version",
+    "showPre": "Voir les préversions",
+    "count_one": "{{count}} version",
+    "count_many": "{{count}} versions",
+    "count_other": "{{count}} versions",
+    "hiddenPre_one": "{{count}} préversion masquée",
+    "hiddenPre_many": "{{count}} préversions masquées",
+    "hiddenPre_other": "{{count}} préversions masquées",
+    "group": "{{major}}.x",
+    "none": "Aucune version ne correspond.",
+    "empty": "Aucune version connue.",
+    "tag": {
+      "installed": "installée",
+      "latest": "dernière",
+      "prerelease": "préversion",
+      "deprecated": "dépréciée",
+      "revoked": "révoquée"
+    },
+    "jump": {
+      "major": "majeure",
+      "minor": "mineure",
+      "patch": "correctif"
+    },
+    "flaw_one": "{{count}} faille connue",
+    "flaw_many": "{{count}} failles connues",
+    "flaw_other": "{{count}} failles connues",
+    "switchTo": "Passer à {{version}}",
+    "backTo": "Revenir à {{version}}",
+    "confirmBack": "Revenir à {{version}} peut retirer ce qu'une version plus récente a ajouté. Confirmer ?",
+    "confirm": "Revenir",
+    "cancel": "Annuler",
+    "current": "Installée",
+    "more": "Voir {{count}} de plus",
+    "detail": "Détail de {{version}}"
   }
 }

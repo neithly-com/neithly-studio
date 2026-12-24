@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Check,
@@ -8,7 +9,6 @@ import {
   Package,
   Plus,
   Puzzle,
-  ShieldCheck,
   Sparkles,
   TriangleAlert,
   Wrench,
@@ -17,6 +17,8 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
+  getListMarketplaceQueryKey,
+  installExtension,
   useListExtensions,
   useListMarketplace,
   useListProjects,
@@ -33,7 +35,15 @@ import {
 import { AddModuleDialog } from "#src/components/extensions/add-module-dialog";
 import { DependenciesTab } from "#src/components/extensions/dependency-set";
 import { ExtensionMark, TierBadge } from "#src/components/extensions/extension-look";
-import { Part, Row, Uninstall, Update, Uses } from "#src/components/extensions/extension-parts";
+import {
+  Part,
+  Row,
+  Uninstall,
+  Update,
+  Uses,
+  useExtensionsChanged,
+} from "#src/components/extensions/extension-parts";
+import { extensionRefusal } from "#src/components/extensions/extension-refusal";
 import { Install } from "#src/components/extensions/listed-install";
 import { listingOf, type MarketplaceItem } from "#src/components/extensions/listing";
 import {
@@ -42,6 +52,7 @@ import {
   NeededByNote,
 } from "#src/components/extensions/maintenance";
 import { ListedBadges, ListedMark } from "#src/components/extensions/marketplace";
+import { FormError } from "#src/components/form";
 import { LoadError } from "#src/components/load-state";
 import { PageBody, pageColumn, PageTitle } from "#src/components/page-frame";
 import { PageHeader } from "#src/components/page-header";
@@ -50,9 +61,11 @@ import { githubRepository, Readme } from "#src/components/readme";
 import { useSidebarPlace } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
+import { Fact } from "#src/components/ui/fact";
 import { PageTabs } from "#src/components/ui/page-tabs";
 import { textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
+import { VersionList, type VersionRow } from "#src/components/version-list";
 import { AdminsOnly, WritersOnly } from "#src/components/writers-only";
 import { type ExtensionPageTab } from "#src/lib/address/tabs";
 import { extensionsLink } from "#src/lib/links";
@@ -571,52 +584,113 @@ function Versions({
   extension: ExtensionItem | undefined;
   listed: MarketplaceItem | undefined;
 }) {
-  const { t } = useTranslation("extensions");
-  return (
-    <div className={cn(pageColumn.form, "flex flex-col gap-6")}>
-      {listed ? (
-        <ul className="flex flex-col gap-1.5 text-sm">
-          {listed.versions.map((version) => (
-            <li key={version.version} className="flex flex-wrap items-center gap-2">
-              <span className={cn("font-mono", version.revoked && "line-through")}>
-                {version.version}
-              </span>
-              {version.published !== null && (
-                <Time value={version.published} className="text-xs text-muted-foreground" />
-              )}
-              {version.verified && (
-                <span className="text-status-success inline-flex items-center gap-1 text-xs">
-                  <ShieldCheck aria-hidden className="size-3.5" />
-                  {t("market.shelves.verified")}
-                </span>
-              )}
-              {version.revoked && (
-                <span className="inline-flex items-center gap-1 text-xs text-destructive">
-                  <TriangleAlert aria-hidden className="size-3.5" />
-                  {t("market.page.revoked")}
-                </span>
-              )}
-              {version.version === listed.installed && (
-                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                  <Check aria-hidden className="size-3.5" />
-                  {t("market.installed")}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        extension && (
+  const { t, i18n } = useTranslation(["extensions", "common"]);
+  const changed = useExtensionsChanged();
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState<string>();
+  if (listed === undefined) {
+    return (
+      <div className="flex flex-col gap-6">
+        {extension && (
           <p className="text-sm">
             {t("page.installedVersion")} <span className="font-mono">{extension.version}</span>
           </p>
-        )
-      )}
-      {extension && listed === undefined && (
-        <AdminsOnly>
-          <Update extension={extension} source={extension.source} />
-        </AdminsOnly>
-      )}
+        )}
+        {extension && (
+          <AdminsOnly>
+            <Update extension={extension} source={extension.source} />
+          </AdminsOnly>
+        )}
+      </div>
+    );
+  }
+  const installed = extension?.version ?? listed.installed ?? undefined;
+  const base = listed.versions.find((each) => each.version === installed);
+  const requiresOf = (version: typeof base) =>
+    (version?.requires ?? []).map((each) => Object.keys(each)[0] ?? "");
+  const rows: VersionRow[] = listed.versions.map((version) => {
+    const wanted = requiresOf(version);
+    const had = requiresOf(base);
+    const added = wanted.filter((id) => !had.includes(id));
+    const dropped = had.filter((id) => !wanted.includes(id));
+    const tool = version.engines["neithly-studio"] ?? version.engines.nocode;
+    return {
+      version: version.version,
+      date: version.published,
+      revoked: version.revoked,
+      detail: (
+        <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
+          <Fact term={t("page.versionDetail.notes")} stacked>
+            {version.docs.changelog ? (
+              <Readme
+                source={version.docs.changelog}
+                repository={githubRepository(`https://github.com/${listed.repository}`)}
+              />
+            ) : (
+              <span className="text-muted-foreground">{t("page.versionDetail.noNotes")}</span>
+            )}
+          </Fact>
+          {installed !== undefined && version.version !== installed && (
+            <Fact term={t("page.versionDetail.requires")}>
+              {added.length + dropped.length === 0 ? (
+                <span className="text-muted-foreground">{t("page.versionDetail.noChange")}</span>
+              ) : (
+                <span className="font-mono text-xs">
+                  {[...added.map((id) => `+ ${id}`), ...dropped.map((id) => `− ${id}`)].join(" · ")}
+                </span>
+              )}
+            </Fact>
+          )}
+          {tool !== undefined && (
+            <Fact term={t("page.versionDetail.needs")}>
+              {t("page.info.toolValue", { version: tool })}
+            </Fact>
+          )}
+          {version.verified && (
+            <Fact term={t("page.versionDetail.checks")}>{t("market.shelves.verified")}</Fact>
+          )}
+        </dl>
+      ),
+    };
+  });
+  const switchTo = async (version: string) => {
+    const wanted = listed.versions.find((each) => each.version === version);
+    if (!wanted) return;
+    setBusy(true);
+    setRefused(undefined);
+    try {
+      const read = await installExtension({
+        repository: listed.repository,
+        folder: listed.path,
+        ref: wanted.tag,
+      });
+      await Promise.all([
+        changed(),
+        queryClient.invalidateQueries({ queryKey: getListMarketplaceQueryKey() }),
+      ]);
+      // As for an update: the answer is what the instance reads now, and a version other than
+      // the one asked for means nothing changed, which must not look like a success.
+      if (read.version !== wanted.version) {
+        setRefused(t("panel.notApplied", { asked: wanted.version, read: read.version }));
+      }
+    } catch (error) {
+      setRefused(extensionRefusal(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <VersionList
+        rows={rows}
+        installed={installed}
+        canSwitch={extension !== undefined || listed.installed !== null}
+        busy={busy}
+        onSwitch={(version) => void switchTo(version)}
+        formatDate={(date) => new Date(date).toLocaleDateString(i18n.language)}
+      />
+      <FormError message={refused} />
     </div>
   );
 }

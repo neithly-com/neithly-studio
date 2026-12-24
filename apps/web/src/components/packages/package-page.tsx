@@ -20,6 +20,7 @@ import { githubRepository, Readme } from "#src/components/readme";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
 import { Select } from "#src/components/ui/select";
+import { VersionList } from "#src/components/version-list";
 import { useIsAdmin } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
@@ -321,18 +322,27 @@ export function PackagePage({
                   <p className="text-sm text-muted-foreground">{t("page.noReadme")}</p>
                 ))}
               {part === "versions" && (
-                <ul className="flex flex-col gap-1 text-sm">
-                  {data.versions.map((entry) => (
-                    <li key={entry.version} className="flex gap-3">
-                      <span className="font-mono">{entry.version}</span>
-                      <span className="text-muted-foreground">
+                <VersionList
+                  rows={data.versions.map((entry) => ({
+                    version: entry.version,
+                    date: entry.publishedAt,
+                    // Only the version this page reads has its advisories: nothing is said of the others.
+                    flaws:
+                      entry.version === data.version ? (data.advisories?.length ?? 0) : undefined,
+                    detail: (
+                      <p className="text-muted-foreground">
                         {entry.publishedAt
                           ? new Date(entry.publishedAt).toLocaleDateString(i18n.language)
-                          : ""}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                          : t("page.unknown")}
+                      </p>
+                    ),
+                  }))}
+                  installed={here === undefined ? undefined : versionOf(here.range)}
+                  canSwitch={!blocked}
+                  busy={running}
+                  onSwitch={(version) => ask(here ? "update" : "add", version)}
+                  formatDate={(date) => new Date(date).toLocaleDateString(i18n.language)}
+                />
               )}
               {part === "dependencies" &&
                 (Object.keys(data.dependencies).length +

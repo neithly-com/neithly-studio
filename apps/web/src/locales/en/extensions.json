@@ -334,6 +334,14 @@
       "releasesCaption": "Versions published each month, from the registry.",
       "releasesEmpty": "No release date known.",
       "chartLabel": "Versions published per month, the last twelve months"
+    },
+    "versionDetail": {
+      "notes": "Release notes",
+      "noNotes": "The repository publishes none for this version.",
+      "requires": "Extensions needed",
+      "noChange": "Same as the installed version",
+      "needs": "Needs",
+      "checks": "Checked"
     }
   },
   "maintenance": {

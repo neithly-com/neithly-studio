@@ -19,6 +19,8 @@ The tool comes with none: NestJS and Vite are its own. The official extensions a
 
 The page puts what it says on the left and, on the right, what the tool knows: version and date, type, author, licence, the tool it needs, links (website, repository, issues, release notes) and how many versions came out each month. On a narrow window, that column goes under the text. It never lists the projects that use the extension: the **Applications** tab does, only those you can reach.
 
+The **Versions** tab lists every version of a listed extension, grouped by major version, with a search and a box to show the pre-releases. Each row says its date, whether it is the installed or the latest one, whether it carries a known flaw, and how big a jump it is (major, minor or patch). Press a row to read its release notes, what it asks of other extensions and of the tool. The latest version has a main button; an older one offers **Go back to** it, after a question, because going back can remove what a newer version added. A version the registry revoked offers no button at all.
+
 A version the registry revokes is marked on its card, and its page asks you to update it.
 
 ## An extension that is not maintained
