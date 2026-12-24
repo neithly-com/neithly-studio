@@ -1,7 +1,7 @@
 import { Menu } from "@base-ui/react/menu";
 import { type ExtensionScreenComponent, type Messages, sayIn } from "@repo/schemas";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Check, Circle, Eye, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, Circle, Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -227,10 +227,13 @@ export function DocumentField({
   component,
   where,
   vars = {},
+  context,
 }: {
   component: FieldComponent;
   where: Where;
   vars?: Vars;
+  /** Which row and column of a table the field is in: said before the name of its button. */
+  context?: string | undefined;
 }) {
   const { t, i18n } = useTranslation("screens");
   // A reader sees the value, and cannot change it (ADR 0066).
@@ -283,6 +286,7 @@ export function DocumentField({
           component={component}
           where={where}
           current={current}
+          context={context}
           vars={here}
           disabled={!document.data || !canWrite}
           onPick={(value) => void save(value)}
@@ -402,12 +406,14 @@ function ChoiceIcon({
   where,
   current,
   vars,
+  context,
   disabled,
   onPick,
 }: {
   component: FieldComponent;
   where: Where;
   current: unknown;
+  context?: string | undefined;
   vars: Vars;
   disabled: boolean;
   onPick: (value: string) => void;
@@ -471,7 +477,9 @@ function ChoiceIcon({
         disabled={disabled}
         render={
           <IconButton
-            label={said ? `${label}: ${said}${scoped}` : label}
+            label={[context, said ? `${label}: ${said}${scoped}` : label]
+              .filter(Boolean)
+              .join(", ")}
             title={hint ? `${label} : ${hint}${scoped}` : label}
             variant="outline"
             className={cn(
@@ -484,7 +492,11 @@ function ChoiceIcon({
           />
         }
       >
-        {chosen?.state === "denied" ? <Ban aria-hidden /> : <Icon aria-hidden />}
+        <Icon aria-hidden />
+        {/* Refused: the action stays readable, struck through. */}
+        {chosen?.state === "denied" && (
+          <span aria-hidden className="absolute h-0.5 w-5 -rotate-45 rounded-full bg-current" />
+        )}
         {mark && (
           <span
             aria-hidden
@@ -535,7 +547,17 @@ function ChoiceIcon({
  * `choice-group`, each written in the document of the extension that brought it. The mark of the
  * option chosen shows on its button.
  */
-export function RowExtension({ at, where, vars }: { at: string; where: Where; vars: Vars }) {
+export function RowExtension({
+  at,
+  where,
+  vars,
+  context,
+}: {
+  at: string;
+  where: Where;
+  vars: Vars;
+  context?: string | undefined;
+}) {
   const parts = filling(where.screens, at, "multiple").flatMap((contribution) =>
     contribution.screen.body.map((part) => ({
       part,
@@ -551,9 +573,16 @@ export function RowExtension({ at, where, vars }: { at: string; where: Where; va
             where={from}
             component={part}
             vars={vars}
+            context={context}
           />
         ) : part.type === "choice-group" ? (
-          <GroupButton key={`${from.extension}/${part.path}`} part={part} from={from} vars={vars} />
+          <GroupButton
+            key={`${from.extension}/${part.path}`}
+            part={part}
+            from={from}
+            vars={vars}
+            context={context}
+          />
         ) : null,
       )}
     </>
@@ -562,8 +591,18 @@ export function RowExtension({ at, where, vars }: { at: string; where: Where; va
 
 type GroupPart = Extract<ExtensionScreenComponent, { type: "choice-group" }>;
 
-function GroupButton({ part, from, vars }: { part: GroupPart; from: Where; vars: Vars }) {
-  const { i18n } = useTranslation();
+function GroupButton({
+  part,
+  from,
+  vars,
+  context,
+}: {
+  part: GroupPart;
+  from: Where;
+  vars: Vars;
+  context?: string | undefined;
+}) {
+  const { t, i18n } = useTranslation("screens");
   const disabled = !useCanWrite();
   const write = useWriteDocument();
   const query = useQuery(documentQuery(from, part.document));
@@ -578,7 +617,12 @@ function GroupButton({ part, from, vars }: { part: GroupPart; from: Where; vars:
         disabled={disabled}
         render={
           <IconButton
-            label={chosen ? `${label}: ${say(chosen.label)}` : label}
+            label={[
+              context,
+              chosen ? `${label}: ${say(chosen.label)}` : `${label}, ${t("field.notSet")}`,
+            ]
+              .filter(Boolean)
+              .join(", ")}
             title={chosen ? `${label} : ${say(chosen.label)}` : label}
             variant="outline"
             className={cn("relative", !chosen && "border-dashed text-muted-foreground/60")}

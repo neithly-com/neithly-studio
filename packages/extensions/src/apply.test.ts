@@ -1220,7 +1220,7 @@ describe("the install of Permissions and of Scope", () => {
     const written = result.changes.find((change) => change.path === RULES)?.content;
     const roles = JSON.parse(written ?? "{}").roles;
     expect(roles.map((role: { name: string }) => role.name)).toEqual([
-      "Admin",
+      "admin",
       "User",
       "Shop Manager",
     ]);

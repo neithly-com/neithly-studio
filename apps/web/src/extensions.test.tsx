@@ -1323,6 +1323,13 @@ describe("adding a module to a project", () => {
       apps: ["api"],
       settings: { registration: false, session: "cookie" },
     });
+
+    // No application left: nothing to add, and the sentence that asks for one is said once.
+    await dialog.getByRole("button", { name: "Retirer API principale" }).click();
+    await expect
+      .element(dialog.getByRole("button", { name: "Mettre à jour en brouillons" }))
+      .toBeDisabled();
+    expect(dialog.getByText(/Choisissez au moins une application/).elements()).toHaveLength(0);
   });
 
   it("removes it from the branch, its tables kept unless its name is typed again", async () => {

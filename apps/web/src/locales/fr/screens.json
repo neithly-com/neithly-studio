@@ -23,7 +23,8 @@
   "field": {
     "saveFailed": "Le changement n'a pas pu être enregistré.",
     "loadFailed": "Cette valeur n'a pas pu être lue.",
-    "notOffered": "n'est plus proposé"
+    "notOffered": "n'est plus proposé",
+    "notSet": "rien de choisi"
   },
   "list": {
     "remove": "Retirer"

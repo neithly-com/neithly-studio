@@ -132,7 +132,8 @@ export class ExtensionsService {
   }
 
   /**
-   * The applications of every project, by the kind of their folder. A project whose applications
+   * The applications of every project, by the kind of their folder and by the modules added to
+   * them. A project whose applications
    * cannot be read (no executor answering) counts in `unread`. `reach` leaves out the projects the
    * person asking does not reach (ADR 0066).
    */
@@ -144,6 +145,9 @@ export class ExtensionsService {
       .where(reach && inArray(projectsTable.id, [...reach]))
       .orderBy(asc(projectsTable.name));
     const byKind = new Map<string, ExtensionItem["uses"]>();
+    const byModule = new Map<string, ExtensionItem["uses"]>();
+    const add = (to: typeof byKind, key: string, use: ExtensionItem["uses"][number]) =>
+      to.set(key, [...(to.get(key) ?? []), use]);
     let unread = 0;
     for (const project of projects) {
       let read;
@@ -158,22 +162,31 @@ export class ExtensionsService {
         unread += 1;
         continue;
       }
+      let modules;
+      try {
+        const branches = [read.branch, read.devBranch].filter((branch) => branch !== null);
+        modules = await this.modules.appsOfModules(project.id, branches);
+      } catch (error) {
+        this.logger.warn(`The modules of ${project.id} not read: ${(error as Error).message}`);
+        unread += 1;
+      }
       for (const application of read.applications) {
-        const kind = read.kinds[application.id];
-        if (kind === undefined) continue;
-        const uses = byKind.get(kind) ?? [];
-        uses.push({
+        const use = {
           projectId: project.id,
           projectSlug: project.slug,
           projectName: project.name,
           applicationId: application.id,
           applicationName: application.name,
           folder: application.slug,
-        });
-        byKind.set(kind, uses);
+        };
+        const kind = read.kinds[application.id];
+        if (kind !== undefined) add(byKind, kind, use);
+        for (const [key, folders] of modules ?? []) {
+          if (folders.has(application.slug)) add(byModule, key, use);
+        }
       }
     }
-    return { byKind, unread };
+    return { byKind, byModule, unread };
   }
 
   /** The projects whose branches have the module `key`, with those branches (E6). */
@@ -219,18 +232,26 @@ export class ExtensionsService {
     };
   }
 
-  /** The applications of the kind it brings: those of a project name the kind by its name alone. */
-  private usesOf(installed: InstalledExtension, byKind: Map<string, ExtensionItem["uses"]>) {
-    return installed.kind ? (byKind.get(installed.kind.id) ?? []) : [];
+  /**
+   * The applications of the kind it brings (those of a project name the kind by its name alone),
+   * or those a module is added to.
+   */
+  private usesOf(
+    installed: InstalledExtension,
+    { byKind, byModule }: Awaited<ReturnType<ExtensionsService["uses"]>>,
+  ) {
+    return installed.kind
+      ? (byKind.get(installed.kind.id) ?? [])
+      : (byModule.get(installed.extension.key) ?? []);
   }
 
   async list(reach?: Reach) {
-    const { byKind, unread } = await this.uses(reach);
+    const found = await this.uses(reach);
     return {
       extensions: this.store
         .read()
-        .extensions.map((each) => this.itemOf(each, this.usesOf(each, byKind))),
-      unread,
+        .extensions.map((each) => this.itemOf(each, this.usesOf(each, found))),
+      unread: found.unread,
     };
   }
 
@@ -463,7 +484,7 @@ export class ExtensionsService {
     const installed = this.store.find(id);
     if (!installed) throw new Error(`The extension ${id} was copied but is not read`);
     await this.pruneTools();
-    return this.itemOf(installed, this.usesOf(installed, (await this.uses(reach)).byKind));
+    return this.itemOf(installed, this.usesOf(installed, await this.uses(reach)));
   }
 
   /**
@@ -475,7 +496,8 @@ export class ExtensionsService {
     if (!installed) {
       throw refuse.notFound("no_such_extension", `No extension ${id}`, { slug: id });
     }
-    const uses = this.usesOf(installed, (await this.uses()).byKind);
+    // A module is refused by `addedTo`, which reads every branch and names them.
+    const uses = installed.kind ? this.usesOf(installed, await this.uses()) : [];
     // A module is in the lock file of the branches that have it, not in the kinds of applications.
     const added = installed.kind ? [] : await this.addedTo(id);
     if (added.length > 0) {

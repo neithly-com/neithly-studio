@@ -89,6 +89,8 @@ function instance() {
   hookModule(join(dir, "audit"), "audit", "Audit");
   hookModule(join(dir, "guard"), "guard", "Guard");
   relatedModule(join(dir, "needy"), "needy", { requires: [{ extension: "alice/hello" }] });
+  officialModule(join(dir, "scope"), "scope");
+  officialModule(join(dir, "permissions"), "permissions", ["data/permissions.json"]);
   relatedModule(join(dir, "rival"), "rival", {
     conflicts: [
       {
@@ -98,6 +100,42 @@ function instance() {
     ],
   });
   return new ExtensionStore(dir);
+}
+
+/** A module of the tool itself, by its id: what it writes besides depends on the project. */
+function officialModule(folder: string, name: string, shipped: string[] = ["src/index.ts"]) {
+  mkdirSync(join(folder, "plans"), { recursive: true });
+  for (const [path, content] of [
+    [
+      "extension.json",
+      JSON.stringify({
+        manifest: 2,
+        kind: "module",
+        id: `neithly-com/${name}`,
+        name,
+        version: "1.0.0",
+        targets: ["nestjs"],
+      }),
+    ],
+    [
+      ".source.json",
+      JSON.stringify({
+        repository: "neithly-com/neithly-studio-extensions",
+        folder: name,
+        ref: "v1.0.0",
+        commit: "e".repeat(40),
+        installedAt: "2026-12-20T00:00:00.000Z",
+      }),
+    ],
+    [
+      "plans/default.json",
+      JSON.stringify({ plan: 1, settings: {}, operations: [{ op: "files", paths: shipped }] }),
+    ],
+    ...shipped.map((path) => [path, '{ "version": 1, "roles": [] }\n']),
+  ] as [string, string][]) {
+    mkdirSync(join(folder, path, ".."), { recursive: true });
+    writeFileSync(join(folder, path), content);
+  }
 }
 
 /** A module `hash` with a node, `hash-text`. */
@@ -480,6 +518,32 @@ describe("adding a module to a project", () => {
       id: "alice/hello",
       apps: ["api"],
     });
+  });
+
+  it("marks the rules the branch has when Scope is added, and says nothing about them (#1731)", async () => {
+    const rules = "packages/neithly-com--permissions/data/permissions.json";
+    const { extensions, commits } = service({ ...PROJECT, [rules]: '{ "version": 1 }\n' });
+    const asked = { branch: "main", apps: ["api"], settings: {} };
+    const shown = await extensions.preview("p", "neithly-com--scope", asked);
+    expect(shown.warnings.join("\n")).not.toContain("Permissions is not installed");
+    await extensions.add("p", "neithly-com--scope", asked);
+    const marked = commits[0]!.changes.find((change) => change.path === rules)?.content;
+    expect(JSON.parse(marked ?? "{}")).toMatchObject({ scoped: true });
+  });
+
+  it("keeps the roles the branch has when Permissions is first added (#1733)", async () => {
+    const roles = 'export const ROLES = ["admin", "courier", "Shop Manager"] as const;\n';
+    const { extensions, commits } = service({ ...PROJECT, "packages/db/src/roles.ts": roles });
+    await extensions.add("p", "neithly-com--permissions", {
+      branch: "main",
+      apps: ["api"],
+      settings: {},
+    });
+    const rules = commits[0]!.changes.find((change) =>
+      change.path.endsWith("data/permissions.json"),
+    );
+    const { roles: written } = JSON.parse(rules?.content ?? "{}") as { roles: { name: string }[] };
+    expect(written.map((role) => role.name)).toEqual(["admin", "courier", "Shop Manager"]);
   });
 
   it("formats the TypeScript and JSON it writes with the project's formatter before committing", async () => {

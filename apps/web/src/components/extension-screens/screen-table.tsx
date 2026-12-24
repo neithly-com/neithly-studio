@@ -292,6 +292,7 @@ export function TableView({ component, where }: { component: TableComponent; whe
                             at={column.extend}
                             where={column.where}
                             vars={{ row: row.key, column: column.key }}
+                            context={`${row.title}, ${column.title}`}
                           />
                         )}
                         {SAFE_KEY.test(row.key) && SAFE_KEY.test(column.key)
@@ -301,6 +302,7 @@ export function TableView({ component, where }: { component: TableComponent; whe
                                 where={column.where}
                                 component={cell}
                                 vars={{ row: row.key, column: column.key }}
+                                context={`${row.title}, ${column.title}`}
                               />
                             ))
                           : null}

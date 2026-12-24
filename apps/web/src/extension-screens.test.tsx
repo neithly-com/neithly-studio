@@ -759,29 +759,44 @@ describe("the screens of extensions", () => {
     await expect.element(screen.getByText("profile", { exact: true })).toBeVisible();
     // The right is in the list of the role, and its scope comes from the other extension's file.
     await expect
-      .element(screen.getByRole("button", { name: "Read: Allowed, Their group" }))
+      .element(screen.getByRole("button", { name: "clients, Manager, Read: Allowed, Their group" }))
       .toBeVisible();
-    await expect.element(screen.getByRole("button", { name: "Delete: Refused" })).toBeVisible();
+    // A screen reader hears which row and column a button sets (#1727).
+    const refused = screen.getByRole("button", { name: "clients, Manager, Delete: Refused" });
+    await expect.element(refused).toBeVisible();
+    // Refused, the button still shows its action, struck through (#1728).
+    expect(refused.element().querySelector(".lucide-trash-2")).not.toBeNull();
     // A saved value whose extension is gone is still shown, and said.
     await expect
-      .element(screen.getByRole("button", { name: "Update: Under review, n'est plus proposé" }))
+      .element(
+        screen.getByRole("button", {
+          name: "clients, Manager, Update: Under review, n'est plus proposé",
+        }),
+      )
       .toBeVisible();
     await page.screenshot({ path: "./.shots/extension-table.png" });
     // Choosing "No rule" takes the action out of the list of that role, and only there.
-    await screen.getByRole("button", { name: "Read: Allowed, Their group" }).click();
+    await screen
+      .getByRole("button", { name: "clients, Manager, Read: Allowed, Their group" })
+      .click();
     await screen.getByRole("menuitem", { name: "No rule" }).click();
     await expect.poll(() => written.length).toBe(1);
     expect(JSON.parse(written[0]!.content).rules.clients.manager.read).toBe("none");
     expect(written[0]!.path).toBe("packages/hello/data/rights.json");
     // Choosing a scope writes in the file of the extension that brought it.
-    const taken = screen.getByRole("button", { name: "Read: No rule, Their group" });
+    const taken = screen.getByRole("button", {
+      name: "clients, Manager, Read: No rule, Their group",
+    });
     await expect.element(taken).toBeVisible();
     await taken.click();
     await screen.getByRole("menuitem", { name: "Their own rows" }).click();
     await expect.poll(() => written.length).toBe(2);
     expect(written[1]!.path).toBe("packages/hello-scope/data/scope.json");
     // The scope of the whole row sits before the icons and is written in the same file.
-    await screen.getByRole("button", { name: "Row scope" }).first().click();
+    await screen
+      .getByRole("button", { name: "clients, Manager, Row scope, rien de choisi" })
+      .first()
+      .click();
     await screen.getByRole("menuitem", { name: "Everyone" }).click();
     await expect.poll(() => written.length).toBe(3);
     expect(JSON.parse(written[2]!.content).rows.clients.manager).toBe("all");

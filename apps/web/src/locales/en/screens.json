@@ -23,7 +23,8 @@
   "field": {
     "saveFailed": "The change could not be saved.",
     "loadFailed": "This value could not be read.",
-    "notOffered": "no longer offered"
+    "notOffered": "no longer offered",
+    "notSet": "nothing chosen"
   },
   "list": {
     "remove": "Remove"
