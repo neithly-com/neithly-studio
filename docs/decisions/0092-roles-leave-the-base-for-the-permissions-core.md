@@ -82,45 +82,51 @@ again in a pull request, and are written by the screens "into the changes" of th
 database keeps only what is particular to an environment: **who has which role** (and, for the other
 extensions, which profiles, the groups and their members).
 
-`data/permissions.json` (core), validated by the core before it is written and when it is read:
+**Who changes what.** Only the Admins and the Devs of the tool on the project change the rights: they
+are files on a branch, so a Reader cannot (the API refuses the write, not only the screen). Giving a
+role to a person in an environment stays what it was (ADR 0069, revision 26): an Admin of the tool,
+signed in, with a confirmation in Production (`@AdminOnly()`). **No user of the application, not even
+its Admin, gives a role or changes a right**: there is no block and no function that does.
+"Admin passes every rule" is only about access to data; it gives no power over the rights.
+
+`data/permissions.json` (core), validated by the core before it is written and when it is read.
+Every role has a **stable id**, made once and never changed, and a name that can be renamed:
 
 ```json
 {
   "version": 1,
   "adminBypass": true,
-  "defaultRole": "User",
+  "defaultRole": "r_user",
   "tables": ["clients", "orders"],
-  "roles": {
-    "Admin": { "system": true },
-    "User": {},
-    "Manager": {
-      "rights": { "clients": ["read", "create", "update"], "orders": ["read"] },
-      "manage": ["roles"]
+  "roles": [
+    { "id": "r_admin", "name": "Admin", "system": true },
+    { "id": "r_user", "name": "User" },
+    {
+      "id": "r_7k2f",
+      "name": "Manager",
+      "rights": { "clients": ["read", "create", "update"], "orders": ["read"] }
     }
-  }
+  ]
 }
 ```
 
 - `tables` lists the **protected** tables: a protected table with no right for a role is refused to
   it; a table that is not listed is not under this rule.
 - A right is one of `read`, `create`, `update`, `delete`. A scope, when Scope is installed, is not
-  here: `data/scope.json` of that extension holds it, by role **name** (ids are database rows and do
-  not travel).
-- `defaultRole` exists in `roles`, is never Admin and is never removed without another one named.
-  `Admin` always exists, even if the file leaves it out; `adminBypass: false` makes it follow the rules.
-- `manage: ["roles"]` is the right to give roles. The Admin always has it. The right to give profiles
-  is `manage: ["profiles"]`, written in the same place and declared by the Profiles extension.
-- Names of roles, never ids. Table in the database: `permissions_user_roles(user_id, role_name)`, by
-  name. There is no table of roles or of rights: the earlier tables are removed.
+  here: `data/scope.json` of that extension holds it, by role **id**.
+- `defaultRole` is the id of a role of the file, is never Admin and is never removed without another
+  one named. `r_admin` always exists, even if the file leaves it out; `adminBypass: false` makes it
+  follow the rules.
+- **The database holds ids, never names**: `permissions_user_roles(user_id, role_id)`. A rename
+  loses no one in any environment. There is no table of roles or of rights.
+- The code of the project keeps a readable **name** (`@ForUser({ roles: ["Manager"] })`); `check`
+  reports a name used in the code that no longer exists in the file.
 - **Read at start**, after each deploy (a merge restarts the application): no reload in flight. A
   file that is invalid, or missing while the core is installed, makes the application **refuse to
   start**, and the check of the project says why before the merge. Nothing is ever opened by an
   error: the right of a person who cannot be read is none.
 - **A role removed from the file** while people still hold it in an environment: they keep their row,
   gain nothing, and, with no role of the file, have the default role.
-- **Given roles** (who has which) are written through the admin API and the screens, never by a
-  route of the application. "Give a role" refuses oneself, refuses a caller without `manage`,
-  and only an Admin gives Admin; the role strength is no longer compared.
 
 ### Screen slots of the core (`permissions#…`)
 
@@ -143,12 +149,12 @@ action, bypass }) => all | none | own(column, userId) | group(column, groups)`. 
 A block is a `*.node.ts` of the flowchart editor; a function is exported by the package of the
 extension and called in code. Each block reads as the plain call it makes.
 
-| Extension          | Blocks                                                                                                                                                                                       | Functions                                                                                                                                                          |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Permissions (core) | "Check a right" (`user`, `table`, `action`, optional `id`; gives `allowed`); "Role of a person" (`userId`; gives `role`); "List the people of a role" (`role`; ids and names); "Give a role" | `hasRole(user, "Manager"): boolean`; `allowed(user, table, action, { id? }): Promise<boolean>`; `scoped(table, user, action = "read"): SQL`                        |
-| Scope              | "Group of a person" (`userId`; gives the group ids); "People of my group" (gives ids)                                                                                                        | `scoped` gets narrower (all / group / own); `scopeOf(user, table, action): "all" \| "group" \| "own"`; `inScope(table, user, action, id)`                          |
-| Profiles           | "Has a profile" (`user`, `profile`; gives a boolean); "Give a profile"; "Take a profile away"; "List the people of a profile"                                                                | `hasProfile(user, "Seller"): boolean`; `profilesOf(user): string[]`                                                                                                |
-| Named permissions  | "Check a permission" (`user`, `permission`, optional `id`; gives `allowed`, or stops the run with a 403 when `required` is on)                                                               | `can("orders.cancel", user, { id? }): Promise<boolean>`; `assertCan(...)` throws a 403; `scopeFor(permission, user): SQL`; `@Requires("orders.cancel")` on a route |
+| Extension          | Blocks                                                                                                                                                                        | Functions                                                                                                                                                          |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Permissions (core) | "Check a right" (`user`, `table`, `action`, optional `id`; gives `allowed`); "Role of a person" (`userId`; gives `role`); "List the people of a role" (`role`; ids and names) | `hasRole(user, "Manager"): boolean`; `allowed(user, table, action, { id? }): Promise<boolean>`; `scoped(table, user, action = "read"): SQL`                        |
+| Scope              | "Group of a person" (`userId`; gives the group ids); "People of my group" (gives ids)                                                                                         | `scoped` gets narrower (all / group / own); `scopeOf(user, table, action): "all" \| "group" \| "own"`; `inScope(table, user, action, id)`                          |
+| Profiles           | "Has a profile" (`user`, `profile`; gives a boolean); "Give a profile"; "Take a profile away"; "List the people of a profile"                                                 | `hasProfile(user, "Seller"): boolean`; `profilesOf(user): string[]`                                                                                                |
+| Named permissions  | "Check a permission" (`user`, `permission`, optional `id`; gives `allowed`, or stops the run with a 403 when `required` is on)                                                | `can("orders.cancel", user, { id? }): Promise<boolean>`; `assertCan(...)` throws a 403; `scopeFor(permission, user): SQL`; `@Requires("orders.cancel")` on a route |
 
 Example, in code and as the same block:
 
@@ -157,13 +163,9 @@ if (!(await can("orders.cancel", currentUser, { id: orderId }))) throw new Forbi
 const mine = await db.select().from(ordersTable).where(scoped(ordersTable, currentUser));
 ```
 
-Two rules for the blocks that change who someone is ("Give a role", "Give a profile", "Take a
-profile away"):
-
-- **No one raises themselves.** The block refuses when the person it changes is the caller, and
-  refuses to give a role or profile the caller does not hold at least as high. Only a caller with the
-  Admin role of the application, never a workflow started by an event or a schedule, can give Admin.
-- **The caller comes from the request**, never from the input of the block: the same rule as 0069.
+There is **no block or function that gives a role** (decision of the owner, 24 December): roles
+are given by an Admin of the tool. The blocks of Profiles that give a profile are the business of that
+extension. The caller of a block always comes from the request, never from its input (0069).
 
 A block that only reads (check, list, role of) is allowed in any workflow; a workflow that has no
 caller (event, schedule) is treated as having no rights, so a check there answers "no" and closes.
