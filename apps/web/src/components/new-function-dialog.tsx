@@ -99,7 +99,6 @@ export function NewFunctionDialog({
       title={t("function.title")}
       open={open}
       onOpenChange={(next) => {
-        if (sending) return;
         if (!next) reset();
         onOpenChange(next);
       }}

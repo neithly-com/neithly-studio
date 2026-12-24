@@ -127,7 +127,6 @@ export function NewEventDialog({
       title={t("event.title")}
       open={open}
       onOpenChange={(next, details) => {
-        if (sending) return;
         // What is typed stays until « Annuler »: closed by Échap or a click beside it, the dialog
         // opens again as it was left (gardening test of 2026-12-14, J5).
         if (!next && details.reason === "close-press") reset();
