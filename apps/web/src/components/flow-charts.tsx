@@ -1,3 +1,4 @@
+import { Tabs } from "@base-ui/react/tabs";
 import type { CodeFlow, IndexedWorkflow, OutlineNode } from "@repo/element-index";
 import { ArrowUpRight, Footprints, Globe, Play, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -6,8 +7,10 @@ import { useTranslation } from "react-i18next";
 import { Markdown } from "#src/components/markdown";
 import { Organigram } from "#src/components/organigram/organigram";
 import { Pile } from "#src/components/organigram/pile";
+import { RouteDocumentation } from "#src/components/route-documentation";
 import { MethodPill } from "#src/components/routes";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
+import { TabList } from "#src/components/ui/page-tabs";
 import { cn } from "#src/lib/utils";
 
 /**
@@ -78,6 +81,7 @@ export function FlowCharts({
 }) {
   const { t } = useTranslation("editor");
   const [chosen, setChosen] = useState(0);
+  const [shown, setShown] = useState<"steps" | "documentation">("steps");
   const size = useDrawerWidth("flows");
   const flow = flows[Math.min(chosen, flows.length - 1)];
   const workflow = useMemo(() => (flow ? asWorkflow(path, flow) : undefined), [path, flow]);
@@ -164,8 +168,25 @@ export function FlowCharts({
             )}
           </header>
         )}
+        {flow.trigger.type === "http" && (
+          <Tabs.Root
+            value={shown}
+            onValueChange={(value) => setShown(value)}
+            className="shrink-0 px-4"
+          >
+            <TabList
+              label={t("flows.tabs")}
+              tabs={[
+                { value: "steps", label: t("flows.steps") },
+                { value: "documentation", label: t("flows.documentation") },
+              ]}
+            />
+          </Tabs.Root>
+        )}
         <div className="min-h-0 flex-1">
-          {view === "organigram" ? (
+          {flow.trigger.type === "http" && shown === "documentation" ? (
+            <RouteDocumentation key={flow.name} doc={flow.doc} />
+          ) : view === "organigram" ? (
             <Organigram
               key={flow.name}
               workflow={workflow}

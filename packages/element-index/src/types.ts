@@ -893,6 +893,17 @@ export interface CodeFlow {
   at: Location;
   trigger: Trigger;
   outline: OutlineNode[];
+  /** What a route says of itself for its OpenAPI document; none when it says nothing. */
+  doc?: RouteDoc;
+}
+
+/** The documentation of a route, read from its `@nestjs/swagger` decorators (literals only). */
+export interface RouteDoc {
+  summary?: string;
+  /** Markdown. */
+  description?: string;
+  inputs: { name: string; in: "query" | "path"; description?: string; required?: boolean }[];
+  responses: { status: number; description?: string; example?: unknown }[];
 }
 
 export interface IndexedFile {

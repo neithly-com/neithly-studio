@@ -964,7 +964,28 @@
     "width": "Largeur de la liste des routes",
     "runs": "Lance le workflow",
     "undocumented": "Ce workflow n'a pas encore de documentation.",
-    "noWorkflow": "Une route simple : son propre code répond, aucun workflow ne tourne."
+    "noWorkflow": "Une route simple : son propre code répond, aucun workflow ne tourne.",
+    "tabs": "Ce qui est montré de la route",
+    "steps": "Étapes",
+    "documentation": "Documentation",
+    "doc": {
+      "summary": "Résumé",
+      "description": "Description",
+      "markdown": "Markdown",
+      "inputs": "Entrées",
+      "responses": "Réponses",
+      "readFromCode": "Lu dans le code",
+      "name": "Nom",
+      "where": "Où",
+      "descriptionColumn": "Description",
+      "status": "Statut",
+      "query": "query",
+      "path": "chemin",
+      "required": "obligatoire",
+      "example": "Exemple de réponse {{status}}",
+      "json": "JSON",
+      "none": "Cette route ne dit encore rien d'elle à Swagger. Ajoutez `@ApiOperation`, `@ApiQuery` ou `@ApiResponse` à sa méthode dans la vue Code, et cela s'affichera ici."
+    }
   },
   "problems": {
     "all": "Tout · {{count, number}}",

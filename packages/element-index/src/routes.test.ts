@@ -300,3 +300,41 @@ ${body}
     ).toMatchObject([{ kind: "launch", workflow: "CreateOrderWorkflow" }, { kind: "return" }]);
   });
 });
+
+describe("the documentation a route writes for Swagger", () => {
+  it("is read from its decorators, as far as they are literals", () => {
+    const flow = readFile(
+      ORDERS,
+      `import { Controller, Get } from "@nestjs/common";
+import { ApiOperation, ApiOkResponse, ApiQuery, ApiResponse } from "@nestjs/swagger";
+
+@Controller("clients")
+export class OrdersController {
+  @Get()
+  @ApiOperation({ summary: "Lister les clients", description: "Renvoie les clients." })
+  @ApiQuery({ name: "limit", description: "Nombre par page", required: false })
+  @ApiOkResponse({ description: "La liste", schema: { example: [{ id: "a1", name: "Atelier" }] } })
+  @ApiResponse({ status: 400, description: "Entrée invalide" })
+  async list() {
+    return [];
+  }
+
+  @Get("plain")
+  async plain() {
+    return [];
+  }
+}
+`,
+    ).flows;
+    expect(flow?.[0]?.doc).toEqual({
+      summary: "Lister les clients",
+      description: "Renvoie les clients.",
+      inputs: [{ name: "limit", in: "query", description: "Nombre par page", required: false }],
+      responses: [
+        { status: 200, description: "La liste", example: [{ id: "a1", name: "Atelier" }] },
+        { status: 400, description: "Entrée invalide" },
+      ],
+    });
+    expect(flow?.[1]?.doc).toBeUndefined();
+  });
+});
