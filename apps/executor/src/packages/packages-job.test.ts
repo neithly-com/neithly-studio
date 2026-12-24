@@ -226,6 +226,16 @@ describe("a package change, worked out as drafts (ADR 0089)", { timeout: 90_000 
     expect(textOf(later, "pnpm-workspace.yaml")).toMatch(/\n  gripe:\n    build: true/);
   });
 
+  it("takes the decision on a package out of pnpm-workspace.yaml when the package is removed", async () => {
+    const id = await project();
+    const added = await change(id, { action: "add", name: "gripe", allowScripts: ["gripe"] });
+    expect(textOf(added, "pnpm-workspace.yaml")).toMatch(/\n  gripe:\n    build: true/);
+
+    const removed = await change(id, { action: "remove", name: "gripe" }, added.files);
+    expect(textOf(removed, "pnpm-lock.yaml")).not.toContain("gripe@");
+    expect(textOf(removed, "pnpm-workspace.yaml") ?? "").not.toContain("gripe");
+  });
+
   it("works the lockfile out again over the drafts left when the second change is given up", async () => {
     const id = await project();
     const first = await change(id, { action: "add", name: "socle", target: ".", dev: true });

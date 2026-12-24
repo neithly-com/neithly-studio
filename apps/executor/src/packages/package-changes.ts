@@ -128,3 +128,12 @@ export function scriptDecisions(
   );
   return names.map((name) => (allowed.includes(name) ? name : `!${name}`));
 }
+
+/**
+ * The packages `pnpm-workspace.yaml` decides on that the lockfile no longer holds: what a removal
+ * leaves behind. The `*` of the older spelling that allows everything is not a package.
+ */
+export function staleDecisions(workspace: string, lockfile: string) {
+  const held = new Set(lockedPackages(lockfile).map((entry) => entry.name));
+  return new Set([...decidedPackages(workspace)].filter((name) => name !== "*" && !held.has(name)));
+}
