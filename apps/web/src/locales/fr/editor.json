@@ -1063,54 +1063,6 @@
       "confirm": "Supprimer"
     },
     "block": {
-      "title": "Ajouter un bloc · {{where}}",
-      "filter": "Filtrer les blocs",
-      "filterHint": "Chercher un bloc…",
-      "kindsLabel": "Blocs",
-      "none": "Aucun bloc ne correspond à « {{query}} ».",
-      "groups": {
-        "data": "Base de données",
-        "calls": "Appels"
-      },
-      "kinds": {
-        "list": {
-          "label": "Lire des lignes",
-          "does": "Lit les lignes d'une table, dans l'ordre d'une colonne si on en choisit une.",
-          "when": "Pour lister : les clients, les commandes d'un mois."
-        },
-        "read": {
-          "label": "Lire une ligne",
-          "does": "Lit une ligne : celle de :id quand la route le reçoit, la première sinon.",
-          "when": "Pour afficher un seul client."
-        },
-        "insert": {
-          "label": "Ajouter une ligne",
-          "does": "Ajoute à la table la ligne que la route reçoit dans son corps.",
-          "when": "La route doit recevoir un corps (@Body)."
-        },
-        "update": {
-          "label": "Modifier une ligne",
-          "does": "Change la ligne de :id avec ce que la route reçoit dans son corps.",
-          "when": "La route doit recevoir :id et un corps."
-        },
-        "delete": {
-          "label": "Supprimer une ligne",
-          "does": "Supprime la ligne de :id.",
-          "when": "La route doit recevoir :id."
-        },
-        "launch": {
-          "label": "Lancer un workflow",
-          "does": "Lance un workflow du projet et attend sa réponse.",
-          "when": "Quand la route fait plus qu'une lecture ou une écriture."
-        }
-      },
-      "workflow": "Workflow",
-      "add": "Ajouter",
-      "panel": "Bloc choisi",
-      "other": "Bloc de code",
-      "close": "Fermer",
-      "apply": "Appliquer",
-      "remove": "Supprimer le bloc",
       "start": "au début de la route",
       "end": "à la fin de la route"
     },

@@ -994,54 +994,6 @@
       "confirm": "Remove"
     },
     "block": {
-      "title": "Add a block · {{where}}",
-      "filter": "Filter the blocks",
-      "filterHint": "Search for a block…",
-      "kindsLabel": "Blocks",
-      "none": "No block matches “{{query}}”.",
-      "groups": {
-        "data": "Database",
-        "calls": "Calls"
-      },
-      "kinds": {
-        "list": {
-          "label": "Read rows",
-          "does": "Reads the rows of a table, in the order of a column if one is chosen.",
-          "when": "To list: the clients, the orders of a month."
-        },
-        "read": {
-          "label": "Read a row",
-          "does": "Reads one row: that of :id when the route takes it, the first otherwise.",
-          "when": "To show a single client."
-        },
-        "insert": {
-          "label": "Add a row",
-          "does": "Adds to the table the row the route receives in its body.",
-          "when": "The route must receive a body (@Body)."
-        },
-        "update": {
-          "label": "Update a row",
-          "does": "Changes the row of :id with what the route receives in its body.",
-          "when": "The route must receive :id and a body."
-        },
-        "delete": {
-          "label": "Delete a row",
-          "does": "Deletes the row of :id.",
-          "when": "The route must receive :id."
-        },
-        "launch": {
-          "label": "Run a workflow",
-          "does": "Runs a workflow of the project and waits for its answer.",
-          "when": "When the route does more than one read or write."
-        }
-      },
-      "workflow": "Workflow",
-      "add": "Add",
-      "panel": "Chosen block",
-      "other": "Block of code",
-      "close": "Close",
-      "apply": "Apply",
-      "remove": "Delete the block",
       "start": "at the start of the route",
       "end": "at the end of the route"
     },

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { ControllerEdit } from "./edit-controller";
-import { applyChanges, editWorkflow, readFile } from "./index";
+import { applyChanges, type Edit, editWorkflow, readFile } from "./index";
+import type { KnownElement } from "./resolve";
+import { uses } from "./route-secrets";
 
 // What the editor writes in a controller: the documentation of a route, what it reads, its
 // removal, a new route. Each write leaves a file the reader reads again as the same routes.
@@ -729,5 +731,229 @@ describe("what a route on a table leaks through its order or its columns", () =>
     } satisfies ControllerEdit;
     expect(made(edit)).toHaveProperty("refused");
     expect(made({ ...edit, crud: undefined, does: "list" })).toHaveProperty("refused");
+  });
+});
+
+describe("the parts of a route, moved as those of a workflow are", () => {
+  const TWO = `import { Controller, Get, Inject } from "@nestjs/common";
+import { type Db, clientsTable } from "@repo/db";
+import { DB } from "#src/database";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  @Get()
+  async list() {
+    const first = await this.db.select().from(clientsTable);
+    const second = await this.db.select().from(clientsTable);
+    return { first, second };
+  }
+}
+`;
+  const done = (edit: Edit, text: string) => {
+    const result = editWorkflow(PATH, text, edit);
+    return "refused" in result ? { refused: result.refused } : applyChanges(text, result.changes);
+  };
+  // A part is told by the variable its statement declares.
+  const partsOf = (text: string) =>
+    readFile(PATH, text).flows?.[0]?.outline.map(
+      (node) => /^const (\w+)/.exec(text.slice(node.at.from, node.at.to))?.[1] ?? node.kind,
+    );
+  const routeAt = (text: string) => readFile(PATH, text).flows?.[0]?.at.from as number;
+  const place = (text: string, name: string) =>
+    readFile(PATH, text).flows?.[0]?.outline.find((node) =>
+      text.slice(node.at.from, node.at.to).startsWith(`const ${name}`),
+    )?.at.from as number;
+
+  it("moves a part first, wraps parts in a try and takes the block off", () => {
+    expect(partsOf(TWO)).toEqual(["first", "second", "return"]);
+    const moved = done(
+      { kind: "move", at: place(TWO, "second"), place: { first: "run", route: routeAt(TWO) } },
+      TWO,
+    ) as string;
+    expect(place(TWO, "second")).toBeTypeOf("number");
+    expect((moved as { refused?: string }).refused).toBeUndefined();
+    expect(partsOf(moved)).toEqual(["second", "first", "return"]);
+    // What follows reads their results: the rule of the workflows holds here too.
+    expect(
+      done({ kind: "wrap", at: place(TWO, "first"), last: place(TWO, "second"), in: "try" }, TWO),
+    ).toHaveProperty("refused");
+    const alone = TWO.replace("return { first, second };", "return [];");
+    const wrapped = done(
+      { kind: "wrap", at: place(alone, "first"), last: place(alone, "second"), in: "try" },
+      alone,
+    ) as string;
+    expect((wrapped as { refused?: string }).refused).toBeUndefined();
+    expect(wrapped).toContain("try {");
+    expect(partsOf(wrapped)).toEqual(["try", "return"]);
+    expect(routesOf(wrapped)).toEqual(["GET /clients"]);
+  });
+
+  it("takes a part off, as the drawer does", () => {
+    const alone = TWO.replace("return { first, second };", "return [];");
+    const gone = done({ kind: "remove", at: place(alone, "first") }, alone) as string;
+    expect(partsOf(gone)).toEqual(["second", "return"]);
+    // A block the route returns is taken off with its return, as « delete the block » did.
+    const read = TWO.replace(
+      "    const second = await this.db.select().from(clientsTable);\n",
+      "",
+    ).replace("return { first, second };", "return first;");
+    const empty = done({ kind: "remove", at: place(read, "first") }, read) as string;
+    expect(empty).not.toContain("const first");
+    expect(routesOf(gone)).toEqual(["GET /clients"]);
+  });
+
+  it("refuses to move a part that something after it reads, before what it reads", () => {
+    const reads = TWO.replace(
+      "from(clientsTable);\n    return",
+      "from(clientsTable);\n    const both = [first, second];\n    return",
+    );
+    const text = reads.replace(
+      "select().from(clientsTable);\n    const both",
+      "select().from(clientsTable);\n    const both",
+    );
+    expect(
+      made(
+        { kind: "move", at: place(text, "first"), place: { after: place(text, "both") } } as never,
+        text,
+      ),
+    ).toHaveProperty("refused");
+  });
+});
+
+describe("the query of a block of a route, edited as the one of a step is", () => {
+  const BLOCK = `import { Controller, Get, Inject } from "@nestjs/common";
+import { type Db, clientsTable } from "@repo/db";
+import { DB } from "#src/database";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  @Get()
+  async list() {
+    const rows = await this.db.select().from(clientsTable).orderBy(clientsTable.name);
+    return rows;
+  }
+}
+`;
+  const stepAt = (text: string) =>
+    readFile(PATH, text).flows?.[0]?.outline.find((node) => node.kind === "step")?.at
+      .from as number;
+  const edit = (change: Edit) => {
+    const result = editWorkflow(PATH, BLOCK, change);
+    return "refused" in result ? { refused: result.refused } : applyChanges(BLOCK, result.changes);
+  };
+  it("changes the limit and the kept columns where they are written", () => {
+    const at = stepAt(BLOCK);
+    expect(edit({ kind: "limit", at, limit: 10 } as Edit)).toContain(".limit(10)");
+    const kept = edit({ kind: "kept", at, columns: ["id", "name"] } as Edit);
+    expect(kept).toMatch(/select\(\{\s+id: clientsTable\.id,\s+name: clientsTable\.name,\s+\}\)/);
+  });
+  it("never lets an edit of the query read or write a secret column of its table", () => {
+    const elements: KnownElement[] = [
+      {
+        kind: "table",
+        path: "packages/db/src/tables/clients.table.ts",
+        declaredAs: "clientsTable",
+        columns: [
+          { name: "id" },
+          { name: "name" },
+          { name: "passwordHash", private: true as const },
+        ],
+      },
+    ];
+    const at = stepAt(BLOCK);
+    const run = (change: Edit) => editWorkflow(PATH, BLOCK, change, elements);
+    // Reading the secret column, or going back to every column, is refused.
+    expect(run({ kind: "kept", at, columns: ["id", "passwordHash"] } as Edit)).toEqual({
+      refused: expect.stringContaining("secret column"),
+    });
+    // The other ways to the same column are shut too: a join, every column of the table.
+    const joined = BLOCK.replace(
+      "this.db.select().from(clientsTable)",
+      "this.db.select().from(ordersTable).innerJoin(clientsTable, eq(ordersTable.id, clientsTable.id))",
+    );
+    expect(uses(PATH, joined, elements).length).toBeGreaterThan(0);
+    const spread = BLOCK.replace("select()", "select(getTableColumns(clientsTable))");
+    expect(uses(PATH, spread, elements).length).toBeGreaterThan(0);
+    const bare = BLOCK.replace(
+      "select().from(clientsTable)",
+      "update(ordersTable).set({}).returning()",
+    );
+    expect(uses(PATH, bare, elements).length).toBeGreaterThan(0);
+    expect(uses(PATH, BLOCK, [])).toEqual([]);
+    // What does not add a use of it is not.
+    expect(run({ kind: "limit", at, limit: 10 } as Edit)).toHaveProperty("changes");
+    expect(run({ kind: "kept", at, columns: ["id", "name"] } as Edit)).toHaveProperty("changes");
+  });
+  it("renames the variable a query keeps its rows in, with what reads it", () => {
+    const renamed = edit({ kind: "rename", at: stepAt(BLOCK), name: "clients" }) as string;
+    expect(renamed).toContain("const clients = await this.db.select()");
+    expect(renamed).toContain("return clients;");
+    expect(edit({ kind: "rename", at: stepAt(BLOCK), name: "no way" })).toHaveProperty("refused");
+  });
+  it("says what a route cannot hold yet instead of hiding it", () => {
+    const at = stepAt(BLOCK);
+    expect(edit({ kind: "no-row", at, fail: { status: 404, message: "none" } })).toEqual({
+      refused: expect.stringContaining("route"),
+    });
+  });
+});
+
+describe("the conditions and loops of a route, added as those of a workflow are", () => {
+  it("writes an If after a block of a route", () => {
+    const text = `import { Controller, Get, Inject } from "@nestjs/common";
+import { type Db, clientsTable } from "@repo/db";
+import { DB } from "#src/database";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  @Get()
+  async list() {
+    const rows = await this.db.select().from(clientsTable);
+    return rows;
+  }
+}
+`;
+    const path = "apps/api/src/clients/clients.controller.ts";
+    const at = readFile(path, text).flows?.[0]?.outline[0]?.at.from ?? -1;
+    const result = editWorkflow(path, text, {
+      kind: "insert",
+      place: { after: at },
+      part: { kind: "if", condition: "rows.length === 0" },
+    });
+    expect("changes" in result && applyChanges(text, result.changes)).toContain(
+      "if (rows.length === 0)",
+    );
+  });
+});
+
+describe("what names a table with secret columns in a route", () => {
+  const elements: KnownElement[] = [
+    {
+      kind: "table",
+      path: "packages/db/src/tables/clients.table.ts",
+      declaredAs: "clientsTable",
+      columns: [{ name: "id" }, { name: "passwordHash", private: true as const }],
+    },
+  ];
+  const method = (body: string) => `@Get()\nasync list() {\n${body}\n}`;
+  const wrap = (body: string) =>
+    `import { Controller, Get } from "@nestjs/common";\n@Controller("c")\nexport class C {\n${method(body)}\n}\n`;
+  it.each([
+    ["relational query", "return this.db.query.clientsTable.findMany();"],
+    ["a select written apart", "return this.db.select ( /* all */ ).from(clientsTable);"],
+    ["a distinct select", "return this.db.selectDistinct().from(clientsTable);"],
+  ])("sees %s", (_name, body) => {
+    expect(uses(PATH, wrap(body), elements).length).toBeGreaterThan(0);
+  });
+  it("lets the blocks of the menu through", () => {
+    const body =
+      "const rows = await this.db.select({ id: clientsTable.id }).from(clientsTable);\nreturn rows;";
+    expect(uses(PATH, wrap(body), elements)).toEqual([]);
   });
 });

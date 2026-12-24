@@ -7,6 +7,7 @@ import { useSimulateExtension } from "#src/api/generated/api";
 import { Consequence } from "#src/components/confirmation";
 import { documentQuery, type Where } from "#src/components/extension-screens/document-field";
 import { usePicked } from "#src/components/extension-screens/screen-picked";
+import { ScenariosView } from "#src/components/extension-screens/screen-scenarios";
 import { Button } from "#src/components/ui/button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
@@ -77,8 +78,21 @@ export function SimulateView({
   const [pickedPerson] = usePicked(component.personFrom);
   const person = component.personFrom ? pickedPerson : typedPerson;
   const simulate = useSimulateExtension();
+  // A replay has its own mutation: starting one on `simulate` would clear the result on screen.
+  const replayer = useSimulateExtension();
   const chosen = role || roles[0]?.value || "";
   const result = simulate.data;
+  const ask = (who: { role: string; profiles: string[]; person?: string }) =>
+    replayer.mutateAsync({
+      projectId: where.projectId,
+      data: {
+        branch: where.branch,
+        extension: where.extension,
+        role: who.role,
+        profiles: who.profiles,
+        ...(who.person === undefined ? {} : { person: who.person }),
+      },
+    });
   return (
     <section
       aria-label={sayIn(i18n.language, component.title, where.messages)}
@@ -197,6 +211,19 @@ export function SimulateView({
                   </tbody>
                 </table>
               </div>
+            )}
+            {component.scenarios && (
+              <ScenariosView
+                where={where}
+                source={component.scenarios}
+                who={{
+                  role: chosen,
+                  profiles: picked,
+                  ...(person.trim() === "" ? {} : { person: person.trim() }),
+                }}
+                result={result}
+                run={ask}
+              />
             )}
             <Consequence tone={result.draftChanges > 0 ? "warning" : "note"}>
               {t("simulate.rules")}
