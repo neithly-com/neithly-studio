@@ -41,6 +41,12 @@ The documentation of your project is its `README.md` and the Markdown files of `
 
 **New page**, on the home of the editor, creates one in `docs/`. In the preview, a link to another page (`[Install](setup.md)`) opens it in the editor.
 
+## Packages
+
+The **Packages** tab of the explorer lists what each application, shared package and the project root install, and searches npm. Click a package to read it where the code is: its readme, its versions, its dependencies and what to watch for (a licence that asks the code using it to be shared, a very recent or deprecated release, a name close to a popular one).
+
+At the bottom, **Install in** picks the application, then **Add** (or **Update**, **Remove**) changes the package in one commit on the current branch. A package that runs a script when it is installed stays blocked: nothing runs at install, and only an admin can allow it. A reader cannot change packages, and nor can anyone on a protected branch.
+
 ## Giving up a draft
 
 **Discard the draft** (in the pane, or **Discard this change** in Changes) puts a file back as the branch has it.

@@ -225,7 +225,8 @@
     "reader": "your role only reads",
     "sides": {
       "files": "Files",
-      "search": "Search"
+      "search": "Search",
+      "packages": "Packages"
     },
     "readOnly": "Read-only: protected branch ({{environment}}).",
     "changes": "Changes · {{count, number}}"

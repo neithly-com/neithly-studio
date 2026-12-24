@@ -1,0 +1,374 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, ExternalLink, ShieldAlert, TriangleAlert } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import {
+  getReadRepositoryFileQueryKey,
+  getReadRepositoryFilesQueryKey,
+  getReadRepositoryTreeQueryKey,
+  useChangePackage,
+  useListJobs,
+  useReadPackage,
+} from "#src/api/generated/api";
+import type { ReadPackage200 } from "#src/api/generated/api.schemas";
+import { Markdown } from "#src/components/markdown";
+import { versionOf } from "#src/components/packages/manifests";
+import type { PackageChoice } from "#src/components/packages/packages-panel";
+import type { InstalledTarget } from "#src/components/packages/use-installed";
+import { repositoryRefusal } from "#src/components/repository-refusal";
+import { Button } from "#src/components/ui/button";
+import { Fact } from "#src/components/ui/fact";
+import { Select } from "#src/components/ui/select";
+import { cn } from "#src/lib/utils";
+
+type Part = "readme" | "versions" | "dependencies" | "security";
+const PARTS = ["readme", "versions", "dependencies", "security"] as const satisfies Part[];
+
+/** Only a link that leaves for a page of the web: the registry's text is not trusted. */
+function safeLink(url: string | null) {
+  return url !== null && url.startsWith("https://") ? url : undefined;
+}
+
+function Link({ href, children }: { href: string; children: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer noopener"
+      className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline"
+    >
+      {children}
+      <ExternalLink aria-hidden className="size-3" />
+    </a>
+  );
+}
+
+function Dependencies({ title, entries }: { title: string; entries: Record<string, string> }) {
+  const list = Object.entries(entries);
+  if (list.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-1">
+      <h3 className="text-sm font-medium">{title}</h3>
+      <ul className="flex flex-col gap-0.5 text-sm">
+        {list.map(([name, range]) => (
+          <li key={name} className="flex gap-2">
+            <span>{name}</span>
+            <span className="font-mono text-xs text-muted-foreground">{range}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Security: the scripts that run at install, and what the checks of the server flag. */
+function Security({ details, name }: { details: ReadPackage200; name: string }) {
+  const { t } = useTranslation("packages");
+  const scripts = Object.entries(details.installScripts);
+  return (
+    <div className="flex flex-col gap-4">
+      <section className="flex flex-col gap-1">
+        <h3 className="flex items-center gap-2 text-sm font-medium">
+          {scripts.length > 0 && <ShieldAlert aria-hidden className="size-4 text-amber-500" />}
+          {scripts.length > 0 ? t("page.scripts.title", { name }) : t("page.scripts.none")}
+        </h3>
+        {scripts.length > 0 && (
+          <>
+            <ul className="font-mono text-xs">
+              {scripts.map(([hook, command]) => (
+                <li key={hook}>
+                  {hook}: {command}
+                </li>
+              ))}
+            </ul>
+            <p className="text-sm text-muted-foreground">{t("page.scripts.blocked")}</p>
+            <p className="text-sm text-muted-foreground">{t("page.scripts.image")}</p>
+          </>
+        )}
+      </section>
+      {details.flags.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("page.noFlags")}</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {details.flags.map((flag) => (
+            <li key={flag} className="flex items-start gap-2 text-sm">
+              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-500" />
+              {t(`page.flags.${flag}`)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The page of a package where the code is, as VS Code shows an extension (ADR 0089): its readme and
+ * what to know of it beside the « Installer dans » bar that adds, updates or removes it in one
+ * commit. The readme is drawn without images: nothing of the registry loads from the page.
+ */
+export function PackagePage({
+  projectId,
+  branch,
+  choice,
+  installed,
+  blocked,
+  onClose,
+}: {
+  projectId: string;
+  branch: string;
+  choice: PackageChoice;
+  installed: InstalledTarget[];
+  /** Why this branch or this role cannot change packages, if it cannot. */
+  blocked: string | undefined;
+  onClose: () => void;
+}) {
+  const { t, i18n } = useTranslation("packages");
+  const queryClient = useQueryClient();
+  const [part, setPart] = useState<Part>("readme");
+  const details = useReadPackage(projectId, {
+    name: choice.name,
+    ...(choice.version ? { version: choice.version } : {}),
+  });
+  const where = installed.flatMap((entry) => {
+    const found = entry.dependencies.find((dependency) => dependency.name === choice.name);
+    return found ? [{ target: entry.target, ...found }] : [];
+  });
+  const targets = installed.map((entry) => entry.target);
+  const [target, setTarget] = useState<string>();
+  const chosen = target ?? where[0]?.target ?? targets.find((entry) => entry !== ".") ?? ".";
+  const here = where.find((entry) => entry.target === chosen);
+  const [dev, setDev] = useState(false);
+  const change = useChangePackage();
+  // The jobs of packages are read again while one runs: the page tells when it is committed.
+  const jobs = useListJobs(
+    projectId,
+    { branch, kind: "packages" },
+    {
+      query: {
+        refetchInterval: (query) =>
+          query.state.data?.jobs[0]?.status === "running" ||
+          query.state.data?.jobs[0]?.status === "queued"
+            ? 1500
+            : false,
+      },
+    },
+  );
+  const latest = jobs.data?.jobs[0];
+  const running = change.isPending || latest?.status === "running" || latest?.status === "queued";
+  const refreshed = () => {
+    void queryClient.invalidateQueries({ queryKey: getReadRepositoryTreeQueryKey(projectId) });
+    void queryClient.invalidateQueries({ queryKey: getReadRepositoryFilesQueryKey(projectId) });
+    void queryClient.invalidateQueries({ queryKey: getReadRepositoryFileQueryKey(projectId) });
+  };
+  const run = (action: "add" | "update" | "remove", version?: string) =>
+    change.mutate(
+      {
+        projectId,
+        data: {
+          branch,
+          action,
+          name: choice.name,
+          target: chosen,
+          ...(version ? { version } : {}),
+          ...(action === "add" ? { dev } : {}),
+        },
+      },
+      { onSettled: refreshed },
+    );
+  const data = details.data;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center gap-2 border-b px-4 py-2">
+        <Button variant="ghost" size="sm" onClick={onClose}>
+          <ArrowLeft aria-hidden /> {t("page.close")}
+        </Button>
+      </div>
+      {data === undefined ? (
+        <p role={details.isError ? "alert" : "status"} className="p-6 text-sm">
+          {details.isError
+            ? (details.error as { status?: number }).status === 404
+              ? t("page.missing")
+              : `${t("page.failed")} ${repositoryRefusal(details.error)}`
+            : t("page.reading")}
+        </p>
+      ) : (
+        <>
+          <div data-scroll="" className="min-h-0 flex-1 overflow-auto">
+            <div className="grid gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
+              <div className="flex min-w-0 flex-col gap-4">
+                <header className="flex flex-col gap-1">
+                  <h2 className="text-xl font-semibold">
+                    {data.name}{" "}
+                    <span className="font-mono text-sm font-normal text-muted-foreground">
+                      {data.version}
+                    </span>
+                  </h2>
+                  {data.description && <p className="text-sm">{data.description}</p>}
+                  {data.deprecated && (
+                    <p className="flex items-start gap-2 text-sm text-amber-600">
+                      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                      {data.deprecated}
+                    </p>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    {[
+                      data.types === "included" ? t("page.types.included") : t("page.types.none"),
+                      data.weeklyDownloads === null
+                        ? undefined
+                        : t("page.downloads", {
+                            count: data.weeklyDownloads.toLocaleString(i18n.language),
+                          }),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                  {here && (
+                    <p className="text-xs text-muted-foreground">
+                      {t("page.installedIn", { where: here.target === "." ? "." : here.target })}
+                    </p>
+                  )}
+                </header>
+                <div role="tablist" aria-label={t("page.tabs")} className="flex gap-1 border-b">
+                  {PARTS.map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="tab"
+                      aria-selected={part === value}
+                      className={cn(
+                        "-mb-px border-b-2 px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        part === value
+                          ? "border-primary font-medium"
+                          : "border-transparent text-muted-foreground hover:text-foreground",
+                      )}
+                      onClick={() => setPart(value)}
+                    >
+                      {t(`page.${value}`)}
+                    </button>
+                  ))}
+                </div>
+                {part === "readme" &&
+                  (data.readme ? (
+                    <Markdown source={data.readme} level={3} />
+                  ) : (
+                    <p className="text-sm text-muted-foreground">{t("page.noReadme")}</p>
+                  ))}
+                {part === "versions" && (
+                  <ul className="flex flex-col gap-1 text-sm">
+                    {data.versions.map((entry) => (
+                      <li key={entry.version} className="flex gap-3">
+                        <span className="font-mono">{entry.version}</span>
+                        <span className="text-muted-foreground">
+                          {entry.publishedAt
+                            ? new Date(entry.publishedAt).toLocaleDateString(i18n.language)
+                            : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {part === "dependencies" &&
+                  (Object.keys(data.dependencies).length +
+                    Object.keys(data.peerDependencies).length ===
+                  0 ? (
+                    <p className="text-sm text-muted-foreground">{t("page.noDependencies")}</p>
+                  ) : (
+                    <div className="flex flex-col gap-4">
+                      <Dependencies
+                        title={t("page.dependenciesHeading")}
+                        entries={data.dependencies}
+                      />
+                      <Dependencies title={t("page.peerHeading")} entries={data.peerDependencies} />
+                    </div>
+                  ))}
+                {part === "security" && <Security details={data} name={data.name} />}
+              </div>
+              <aside aria-label={t("page.info.heading")}>
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
+                  <Fact term={t("page.info.version")}>{data.version}</Fact>
+                  <Fact term={t("page.info.published")}>
+                    {data.publishedAt
+                      ? new Date(data.publishedAt).toLocaleDateString(i18n.language)
+                      : t("page.unknown")}
+                  </Fact>
+                  <Fact term={t("page.info.license")}>{data.license ?? t("page.unknown")}</Fact>
+                  <Fact term={t("page.info.maintainers")}>{data.maintainers}</Fact>
+                  {safeLink(data.repository) && (
+                    <Fact term={t("page.info.repository")}>
+                      <Link href={safeLink(data.repository)!}>{t("page.info.repository")}</Link>
+                    </Fact>
+                  )}
+                  {safeLink(data.homepage) && (
+                    <Fact term={t("page.info.homepage")}>
+                      <Link href={safeLink(data.homepage)!}>{t("page.info.homepage")}</Link>
+                    </Fact>
+                  )}
+                </dl>
+              </aside>
+            </div>
+          </div>
+          <footer className="flex shrink-0 flex-wrap items-center gap-3 border-t px-6 py-3">
+            {blocked ? (
+              <p className="text-sm text-muted-foreground">{blocked}</p>
+            ) : (
+              <>
+                <label className="flex items-center gap-2 text-sm">
+                  {t("page.install.where")}
+                  <Select value={chosen} onChange={(event) => setTarget(event.target.value)}>
+                    {targets.map((entry) => (
+                      <option key={entry} value={entry}>
+                        {entry === "." ? t("installed.root") : entry}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                {!here && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={dev}
+                      onChange={(event) => setDev(event.target.checked)}
+                    />
+                    {t("page.install.dev")}
+                  </label>
+                )}
+                {here ? (
+                  <>
+                    <Button
+                      disabled={running || versionOf(here.range) === data.version}
+                      onClick={() => run("update", data.version)}
+                    >
+                      {versionOf(here.range) === data.version
+                        ? t("page.install.sameVersion")
+                        : t("page.install.update", { where: chosen })}
+                    </Button>
+                    <Button variant="outline" disabled={running} onClick={() => run("remove")}>
+                      {t("page.install.remove")}
+                    </Button>
+                  </>
+                ) : (
+                  <Button disabled={running} onClick={() => run("add", data.version)}>
+                    {t("page.install.add", { where: chosen })}
+                  </Button>
+                )}
+                <p role="status" className="text-sm text-muted-foreground">
+                  {running
+                    ? t("page.install.running")
+                    : change.isError
+                      ? `${t("page.install.failed")} ${repositoryRefusal(change.error)}`
+                      : latest?.status === "failed"
+                        ? t("page.install.failed")
+                        : change.isSuccess
+                          ? t("page.install.done")
+                          : ""}
+                </p>
+              </>
+            )}
+          </footer>
+        </>
+      )}
+    </div>
+  );
+}
