@@ -211,11 +211,11 @@ function hookModule(folder: string, id: string, name: string) {
 }
 
 /** GitHub, holding the release of `hello` 0.9.0 at commit b…b, whose route said 0. */
-function github(downloads: string[] = []) {
+function github(downloads: string[] = [], down = false) {
   return {
     download: async (repository: string, commit: string, into: string) => {
       downloads.push(`${repository}@${commit}`);
-      if (commit !== "b".repeat(40)) throw new Error("No such commit");
+      if (down || commit !== "b".repeat(40)) throw new Error("No such commit");
       const root = join(into, "files");
       mkdirSync(join(root, "hello/src"), { recursive: true });
       writeFileSync(join(root, "hello/src/hello.route.ts"), "export default 0;\n");
@@ -257,11 +257,14 @@ function service(
   project: Record<string, string> = PROJECT,
   {
     downloads = [],
+    down = false,
     drafted = {},
     meanwhile,
     ...searched
   }: {
     downloads?: string[];
+    /** GitHub does not answer. */
+    down?: boolean;
     /** The drafts the branch holds, over its files. */
     drafted?: Record<string, string>;
     /** A file another tab saves once the branch was first read. */
@@ -380,7 +383,7 @@ function service(
       applications as unknown as ApplicationsService,
       executor as unknown as ExecutorClient,
       repositories as unknown as RepositoryService,
-      github(downloads) as unknown as GitHub,
+      github(downloads, down) as unknown as GitHub,
       drafts as unknown as DraftsService,
       marketplace as unknown as MarketplaceService,
       { TOOL_VERSION: "2026.12.24" },
@@ -590,6 +593,20 @@ describe("updating a module of a project", () => {
     expect(route?.content).toBe("export default 1;\n");
     // The release is read once for both.
     expect(downloads).toEqual([`alice/extensions@${"b".repeat(40)}`]);
+  });
+
+  it("refuses the update when the version installed cannot be read, and writes nothing (#1710)", async () => {
+    const { extensions, commits } = service(withOldHello("export default 0; // mine\n"), {
+      down: true,
+    });
+    const body = { branch: "main", apps: ["api"], settings: {} };
+    const preview = await extensions.preview("p", "alice--hello", body);
+    expect(preview.problems).toEqual([expect.stringContaining("GitHub did not give Hello 0.9.0")]);
+    expect(preview.warnings).toEqual([]);
+    await expect(extensions.add("p", "alice--hello", body)).rejects.toMatchObject({
+      response: { problem: "extension_not_added" },
+    });
+    expect(commits).toEqual([]);
   });
 
   it("merges a file both the person and the new version changed, and names the conflicts", async () => {

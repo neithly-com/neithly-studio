@@ -96,11 +96,11 @@ An extension can say what it needs, what it does not go with, and what it adapts
 
 ## Change or remove a module
 
-| You want to…                  | How                                                                                                                                                             |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Update or change the settings | Open the module again, on the branch that has it. Your changes are kept; where both changed the same lines, conflict markers are left for you to settle         |
-| Change its **Routes**         | Path, who may call (anyone, the key of the API, a signed-in user) and rate limit, as drafts of the branch. A blank field keeps what the module says             |
-| **Remove from** the project   | Drafts of the branch take its package away, with the extensions that need it if you ask. Tables stay with their rows, unless you tick the box and type the name |
+| You want to…                  | How                                                                                                                                                                                                                                                                                      |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Update or change the settings | Open the module again, on the branch that has it. Your changes are kept; where both changed the same lines, conflict markers are left for you to settle. The update reads the version installed from GitHub: when GitHub does not give it, the update is refused and nothing is written. |
+| Change its **Routes**         | Path, who may call (anyone, the key of the API, a signed-in user) and rate limit, as drafts of the branch. A blank field keeps what the module says                                                                                                                                      |
+| **Remove from** the project   | Drafts of the branch take its package away, with the extensions that need it if you ask. Tables stay with their rows, unless you tick the box and type the name                                                                                                                          |
 
 - A path another module has is refused.
 - A rate limit counts each caller apart: behind a proxy of the same private network, the caller is the one the proxy names in `X-Forwarded-For`.
