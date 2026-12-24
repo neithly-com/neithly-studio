@@ -150,7 +150,7 @@ function addExtensionRoutes(
  * /swagger-yaml, and /docs… that it served before (redirected for one version).
  */
 const DOCS_PATH = /^\/(swagger|docs)(-json|-yaml)?(\/|$)/;
-const OLD_DOCS_PATH = /^\/docs(?=(-json|-yaml)?(\/|$))/;
+const OLD_DOCS_PATH = /^\/docs(?=(-json|-yaml)?([/?]|$))/;
 
 /**
  * Serves the documentation at /swagger. In production it answers the admin key alone, unless API_DOCS
