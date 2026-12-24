@@ -618,7 +618,7 @@ export function EditorWorkspace({
               <GitCommitHorizontal aria-hidden /> {t("workspace.changes", { count: list.length })}
             </Button>
           </WritersOnly>
-          {drafts.isError && !paneSaysIt && <FormError message={draftsFailed} small />}
+          {drafts.isError && !paneSaysIt && <FormError message={draftsFailed} size="xs" />}
         </div>
         <Tabs.Root
           value={side}

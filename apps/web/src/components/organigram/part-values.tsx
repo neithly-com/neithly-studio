@@ -1543,7 +1543,7 @@ function ConflictForm({
           />
         )}
       </fieldset>
-      <FormError message={error} small />
+      <FormError message={error} size="xs" />
     </div>
   );
 }

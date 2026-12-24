@@ -54,13 +54,13 @@ export function errorMessage(error: Error & { status?: number; info?: unknown })
 /** What the server refused, said next to the form. */
 export function FormError({
   message,
-  small = false,
+  size = "sm",
   icon,
   className,
 }: {
   message: ReactNode;
-  /** Beside a field or in a narrow panel, where the text is already small. */
-  small?: boolean;
+  /** `xs` beside a field or in a narrow panel; `inherit` in a block that sets its own size. */
+  size?: "sm" | "xs" | "inherit";
   /** Drawn before the message, for a refusal that stands on its own in a page. */
   icon?: ReactNode;
   className?: string | undefined;
@@ -70,7 +70,8 @@ export function FormError({
       role="alert"
       className={cn(
         "text-destructive",
-        small ? "text-xs" : "text-sm",
+        size === "xs" && "text-xs",
+        size === "sm" && "text-sm",
         icon !== undefined && "flex items-start gap-2",
         className,
       )}

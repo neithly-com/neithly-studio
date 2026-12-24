@@ -305,12 +305,13 @@ function DevState({
         {/* The data first: a read again that fails keeps what Dev ran. */}
         {state === undefined ? (
           dev.isError ? (
-            <p className="text-destructive">
-              {t("home.dev.unread", {
+            <FormError
+              size="inherit"
+              message={t("home.dev.unread", {
                 environment: environment.name,
                 reason: repositoryRefusal(dev.error),
               })}
-            </p>
+            />
           ) : (
             <p className="text-muted-foreground">{t("home.reading")}</p>
           )
@@ -390,9 +391,10 @@ function ChecksState({ projectId, branch }: { projectId: string; branch: string 
         {/* Not read is not none. */}
         {jobs.data === undefined ? (
           jobs.isError ? (
-            <p className="text-destructive">
-              {t("home.checks.unread", { reason: repositoryRefusal(jobs.error) })}
-            </p>
+            <FormError
+              size="inherit"
+              message={t("home.checks.unread", { reason: repositoryRefusal(jobs.error) })}
+            />
           ) : (
             <p className="text-muted-foreground">{t("home.reading")}</p>
           )

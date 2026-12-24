@@ -923,7 +923,7 @@ function SwitchCases({
           </li>
         ))}
       </ul>
-      <FormError message={error} small />
+      <FormError message={error} size="xs" />
       <WritersOnly>
         {/* Mounted again after each case: its field starts empty, the code says nothing there. */}
         <SettingField

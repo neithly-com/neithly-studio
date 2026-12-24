@@ -283,7 +283,7 @@ function ImportStep({ step }: { step: ExtensionPreview["set"][number] }) {
           {busy ? t("add.importing") : t("add.importAction", { name: step.name })}
         </Button>
       </div>
-      <FormError message={failure} small />
+      <FormError message={failure} size="xs" />
     </div>
   );
 }

@@ -590,9 +590,10 @@ function Preview({
           role="alert"
           className="flex flex-col gap-1 rounded-lg border border-destructive/40 p-2.5"
         >
-          <p className="text-destructive">
-            {t("add.conflicts", { count: preview.conflicts.length })}
-          </p>
+          <FormError
+            size="inherit"
+            message={t("add.conflicts", { count: preview.conflicts.length })}
+          />
           <ul className="font-mono text-xs">
             {preview.conflicts.map((path) => (
               <li key={path}>{path}</li>

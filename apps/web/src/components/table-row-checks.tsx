@@ -50,7 +50,7 @@ export function TableRowChecks({
         >
           <Plus aria-hidden /> {t("rowCheck.add")}
         </Button>
-        <FormError message={error} small />
+        <FormError message={error} size="xs" />
       </div>
     );
   }
@@ -82,7 +82,7 @@ export function TableRowChecks({
         onKeyDown={() => undefined}
       />
       <p className="text-xs text-muted-foreground">{t("rowCheck.hint")}</p>
-      <FormError message={error} small />
+      <FormError message={error} size="xs" />
       <div className="flex justify-end gap-2">
         <RemoveButton
           type="button"

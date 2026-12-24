@@ -149,7 +149,7 @@ export function TableIndexes({
           <Plus aria-hidden /> {t("indexes.add")}
         </Button>
       ) : null}
-      <FormError message={error} small />
+      <FormError message={error} size="xs" />
     </div>
   );
 }
