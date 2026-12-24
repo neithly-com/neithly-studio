@@ -9,6 +9,7 @@ import {
   addProjectExtension,
   previewProjectExtension,
   useGetRepository,
+  useListMarketplace,
   useListProjectExtensions,
 } from "#src/api/generated/api";
 import type {
@@ -19,6 +20,8 @@ import type {
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
 import { BranchSelect } from "#src/components/branch-select";
+import { isUnmaintained, listingOf } from "#src/components/extensions/listing";
+import { MaintenanceNotice } from "#src/components/extensions/maintenance";
 import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
 import { RouteOverridesForm } from "#src/components/extensions/route-overrides-form";
 import { errorMessage } from "#src/components/form";
@@ -34,7 +37,7 @@ import { Switch } from "#src/components/ui/switch";
 import { textLink } from "#src/components/ui/text-link";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { startBranchOf } from "#src/lib/editor/editor-branch";
-import { projectEditorLink } from "#src/lib/links";
+import { extensionLink, projectEditorLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
 type Settings = Record<string, boolean | string>;
@@ -103,13 +106,19 @@ export function AddModuleDialog({
         <Dialog.Title className="text-base font-semibold">
           {pane === undefined
             ? t("add.title", { name: extension.name, project: project.name })
-            : t(`${pane.kind}.title`, { name: extension.name, project: project.name })}
+            : t(`${pane.kind}.title`, {
+                name: extension.name,
+                project: project.name,
+              })}
         </Dialog.Title>
       )}
       {added ? (
         <>
           <p role="status" className="text-sm">
-            {t(`${added.done}.done`, { name: extension.name, branch: added.branch })}
+            {t(`${added.done}.done`, {
+              name: extension.name,
+              branch: added.branch,
+            })}
           </p>
           <DialogActions>
             <Dialog.Close render={<Button variant="ghost" />}>
@@ -185,7 +194,11 @@ type FormProps = {
 
 type Pane =
   | { kind: "remove"; branch: string }
-  | { kind: "routes"; branch: string; installed: ProjectExtensionsExtensionsItem };
+  | {
+      kind: "routes";
+      branch: string;
+      installed: ProjectExtensionsExtensionsItem;
+    };
 
 /**
  * The form, once the applications of the project and the modules of its default branch are read:
@@ -257,7 +270,10 @@ function AddForm(props: FormProps) {
         read={read.data}
         installed={installed}
         initialApps={installed?.apps ?? onlyFitting(read.data, props.extension)}
-        initialSettings={{ ...defaultsOf(props.extension), ...installed?.settings }}
+        initialSettings={{
+          ...defaultsOf(props.extension),
+          ...installed?.settings,
+        }}
       />
     </>
   );
@@ -303,7 +319,12 @@ function Choices({
   const [renames, setRenames] = useState<Renames>({});
   // Only a first add takes names: an update keeps the ones the project's files have.
   const tables = installed === undefined && Object.keys(renames).length > 0 ? renames : undefined;
-  const asked = { branch, apps, settings, ...(tables === undefined ? {} : { tables }) };
+  const asked = {
+    branch,
+    apps,
+    settings,
+    ...(tables === undefined ? {} : { tables }),
+  };
   // A key typed does not ask the server at once: the preview follows what is typed, a moment later.
   const body = useDeferredValue(asked);
   const preview = useQuery({
@@ -316,6 +337,11 @@ function Choices({
     placeholderData: keepPreviousData,
   });
   const french = i18n.language.startsWith("fr");
+  // Said not maintained: the notice and the way to its replacement come first; adding stays possible.
+  const marketplace = useListMarketplace({ query: { retry: false } });
+  const said = listingOf(extension, marketplace.data)?.item;
+  const unmaintained = isUnmaintained(said);
+  const replacement = said?.replacement ?? null;
 
   const kinds = read.kinds;
   const shown = preview.data;
@@ -330,12 +356,17 @@ function Choices({
       }}
     >
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto" data-scroll="">
+        {said !== undefined && unmaintained && (
+          <MaintenanceNotice item={said} project={project.slug} action={false} />
+        )}
         <Group title={t("add.apps", { targets: extension.targets.join(", ") })}>
           {read.applications.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("add.noApps")}</p>
           ) : (
             <MultiCombobox
-              aria-label={t("add.apps", { targets: extension.targets.join(", ") })}
+              aria-label={t("add.apps", {
+                targets: extension.targets.join(", "),
+              })}
               placeholder={t("add.pickApps")}
               disabled={busy}
               options={read.applications.map((application) => {
@@ -411,7 +442,9 @@ function Choices({
               role={preview.isError ? "alert" : undefined}
             >
               {preview.isError
-                ? t("add.previewFailed", { reason: errorMessage(preview.error as Error) })
+                ? t("add.previewFailed", {
+                    reason: errorMessage(preview.error as Error),
+                  })
                 : t("add.previewing")}
             </p>
           ) : (
@@ -456,8 +489,32 @@ function Choices({
         <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
           {t("common:actions.cancel")}
         </Dialog.Close>
-        <Button type="submit" disabled={!ready || busy}>
-          {busy ? t("add.adding") : shown?.installed ? t("add.confirmUpdate") : t("add.confirm")}
+        {unmaintained && replacement !== null && (
+          <Button
+            render={
+              <Link
+                {...extensionLink(replacement.key, {
+                  project: project.slug,
+                  view: "discover",
+                })}
+              />
+            }
+          >
+            {t("maintenance.see", { name: replacement.name })}
+          </Button>
+        )}
+        <Button
+          type="submit"
+          variant={unmaintained && replacement !== null ? "outline" : "default"}
+          disabled={!ready || busy}
+        >
+          {busy
+            ? t("add.adding")
+            : shown?.installed
+              ? t("add.confirmUpdate")
+              : unmaintained
+                ? t("maintenance.addAnyway")
+                : t("add.confirm")}
         </Button>
       </div>
     </form>

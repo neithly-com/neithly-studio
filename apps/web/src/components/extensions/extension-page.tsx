@@ -28,6 +28,7 @@ import { ExtensionMark, TierBadge } from "#src/components/extensions/extension-l
 import { Part, Row, Uninstall, Update, Uses } from "#src/components/extensions/extension-parts";
 import { Install } from "#src/components/extensions/listed-install";
 import { listingOf, type MarketplaceItem } from "#src/components/extensions/listing";
+import { MaintenanceNotice } from "#src/components/extensions/maintenance";
 import { ListedBadges, ListedMark } from "#src/components/extensions/marketplace";
 import { LoadError } from "#src/components/load-state";
 import { Markdown } from "#src/components/markdown";
@@ -74,7 +75,9 @@ export function ExtensionPage({
   const search = { ...asked, project: asked.project ?? place.project?.slug };
   const extensions = useListExtensions();
   const marketplace = useListMarketplace({ query: { retry: false } });
-  const projects = useListProjects({ query: { enabled: search.project !== undefined } });
+  const projects = useListProjects({
+    query: { enabled: search.project !== undefined },
+  });
   const project =
     search.project === undefined
       ? undefined
@@ -190,7 +193,10 @@ function Loaded({
                 extension={extension}
                 onRemoved={() =>
                   void navigate({
-                    ...extensionsLink({ project: search.project, view: "installed" }),
+                    ...extensionsLink({
+                      project: search.project,
+                      view: "installed",
+                    }),
                   })
                 }
               />
@@ -235,6 +241,15 @@ function Loaded({
                 })
               : t("market.revoked", { version: extension.version })}
           </p>
+        )}
+        {(listed ?? listing?.item) !== undefined && (
+          <div className="max-w-3xl">
+            <MaintenanceNotice
+              item={(listed ?? listing?.item)!}
+              project={search.project}
+              uses={extension?.uses.length ?? 0}
+            />
+          </div>
         )}
         {listing?.listed === false && (
           <p className="text-xs text-muted-foreground">{t("market.unlistedHint")}</p>
@@ -291,7 +306,12 @@ function Docs({
   const docs = useReadMarketplaceDocs(
     listed?.key ?? "",
     { version: shown?.version ?? "", language: i18n.language.slice(0, 2) },
-    { query: { enabled: listed !== undefined && shown !== undefined, retry: false } },
+    {
+      query: {
+        enabled: listed !== undefined && shown !== undefined,
+        retry: false,
+      },
+    },
   );
   if (listed === undefined || shown === undefined) {
     return (

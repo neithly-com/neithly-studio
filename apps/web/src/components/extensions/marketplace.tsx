@@ -14,7 +14,8 @@ import { useTranslation } from "react-i18next";
 import { useListMarketplace } from "#src/api/generated/api";
 import type { Marketplace, Project } from "#src/api/generated/api.schemas";
 import { colorOf } from "#src/components/extensions/extension-look";
-import type { MarketplaceItem } from "#src/components/extensions/listing";
+import { isUnmaintained, type MarketplaceItem } from "#src/components/extensions/listing";
+import { MaintenanceChips } from "#src/components/extensions/maintenance";
 import { FacetMenu } from "#src/components/facet-menu";
 import { ListHead, SearchField } from "#src/components/list-head";
 import { Loading, RetryButton, StateBlock, useHandOff } from "#src/components/load-state";
@@ -22,6 +23,7 @@ import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
+import { ToggleChip } from "#src/components/ui/toggle-chip";
 import { AdminsOnly } from "#src/components/writers-only";
 import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
@@ -109,16 +111,23 @@ function Shelves({
   const { t } = useTranslation(["extensions", "common"]);
   const [query, setQuery] = useState("");
   const [shelves, setShelves] = useState<Shelf[]>([]);
+  const [hideUnmaintained, setHideUnmaintained] = useState(false);
   const words = plain(query).split(/\s+/).filter(Boolean);
-  const shown = data.extensions.filter((item) => {
-    const haystack = plain(
-      [item.name, item.id, item.description ?? "", item.author ?? "", ...item.categories].join(" "),
-    );
-    return (
-      words.every((word) => haystack.includes(word)) &&
-      (shelves.length === 0 || shelvesOf(item).some((shelf) => shelves.includes(shelf)))
-    );
-  });
+  const shown = data.extensions
+    .filter((item) => {
+      const haystack = plain(
+        [item.name, item.id, item.description ?? "", item.author ?? "", ...item.categories].join(
+          " ",
+        ),
+      );
+      return (
+        words.every((word) => haystack.includes(word)) &&
+        (shelves.length === 0 || shelvesOf(item).some((shelf) => shelves.includes(shelf))) &&
+        !(hideUnmaintained && isUnmaintained(item))
+      );
+    })
+    // Said not maintained: after the others, never out of the search. A hint alone moves nothing.
+    .toSorted((a, b) => Number(isUnmaintained(a)) - Number(isUnmaintained(b)));
   return (
     <>
       {data.stale && (
@@ -139,15 +148,20 @@ function Shelves({
           </AdminsOnly>
         }
         filters={
-          <FacetMenu
-            label={t("market.shelf")}
-            values={shelves}
-            options={SHELVES.map((shelf) => ({
-              value: shelf,
-              label: t(`market.shelves.${shelf}`),
-            }))}
-            onChange={(values) => setShelves(SHELVES.filter((shelf) => values.includes(shelf)))}
-          />
+          <>
+            <FacetMenu
+              label={t("market.shelf")}
+              values={shelves}
+              options={SHELVES.map((shelf) => ({
+                value: shelf,
+                label: t(`market.shelves.${shelf}`),
+              }))}
+              onChange={(values) => setShelves(SHELVES.filter((shelf) => values.includes(shelf)))}
+            />
+            <ToggleChip pressed={hideUnmaintained} onPressedChange={setHideUnmaintained}>
+              {t("maintenance.hide")}
+            </ToggleChip>
+          </>
         }
       />
       {data.extensions.length === 0 ? (
@@ -160,7 +174,10 @@ function Shelves({
             <MarketplaceCard
               key={item.key}
               item={item}
-              link={extensionLink(item.key, { project: project?.slug, view: "discover" })}
+              link={extensionLink(item.key, {
+                project: project?.slug,
+                view: "discover",
+              })}
             />
           ))}
         </ul>
@@ -227,12 +244,23 @@ export function ListedBadges({ item }: { item: MarketplaceItem }) {
 function MarketplaceCard({ item, link }: { item: MarketplaceItem; link: LinkProps }) {
   const { t } = useTranslation("extensions");
   const color = colorOf({ type: typeOf(item) });
+  const unmaintained = isUnmaintained(item);
+  const hasChips = unmaintained || item.signals.incompatible || item.signals.stale;
   const update =
     item.installed !== null && item.offered !== null && item.offered !== item.installed;
   return (
-    <li className="relative flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-foreground/30">
+    <li
+      className={cn(
+        "relative flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-foreground/30",
+        // Said not maintained: still readable, a little behind the others.
+        unmaintained && "opacity-80",
+      )}
+    >
       {/* The band of its type's colour, as the cards of the installed extensions have it. */}
-      <div aria-hidden className={cn("h-1.5 shrink-0", color.swatch)} />
+      <div
+        aria-hidden
+        className={cn("h-1.5 shrink-0", unmaintained ? "bg-muted-foreground" : color.swatch)}
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
         <div className="flex min-w-0 items-start gap-3">
           <ListedMark item={item} />
@@ -263,6 +291,11 @@ function MarketplaceCard({ item, link }: { item: MarketplaceItem; link: LinkProp
           >
             {item.description}
           </CutText>
+        )}
+        {hasChips && (
+          <ul className="flex min-w-0 flex-wrap gap-1.5 text-xs">
+            <MaintenanceChips item={item} />
+          </ul>
         )}
         <div className="mt-auto flex min-w-0 items-center gap-3 border-t pt-2.5 text-xs text-muted-foreground">
           <span className="flex-1 truncate">

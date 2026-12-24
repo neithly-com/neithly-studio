@@ -19,6 +19,18 @@ The tool comes with none: NestJS and Vite are its own. The official extensions a
 
 A version the registry revokes is marked on its card, and its page asks you to update it.
 
+## An extension that is not maintained
+
+Its author, or the registry when the author no longer answers, can say that an extension is **unmaintained**, with a sentence and the extension to use instead. Then:
+
+- its card in **Discover** is a little dimmer, goes after the others and carries an amber **Unmaintained** chip with the one to use instead; **Hide unmaintained extensions** takes them off the list, and the search still finds them;
+- the same chip is on its card among the installed ones, and its page opens with a notice that says who said it and when, what they wrote, and how many applications of the project use it, with a button to the extension to use instead;
+- adding it to a project shows the notice first. **See** the other extension is the main button; **Add anyway** stays.
+
+Nothing is blocked or removed: an unmaintained extension keeps working, and the projects that use it do not change. It only gets no more fixes.
+
+A small dashed chip, **No release for 14 months** or **No version fits this tool**, is only a hint the tool sees by itself. It declares nothing and changes neither the order nor the notice. The state is read from the registry each time you open the page: if the registry does not answer, nothing is shown rather than guessed. Authors: see [Write your own](#write-your-own).
+
 ## Import from GitHub
 
 Only an admin installs, updates and uninstalls extensions. Anyone who writes adds an installed module to
@@ -88,3 +100,11 @@ A `LICENSE` file at the root of your module is copied into each project that add
 notice goes with your code.
 
 `build` writes its plans from `extension.ts`, and the `settings` of `extension.json` with them (the labels you wrote there stay); it removes a plan that `extension.ts` no longer builds. An extension that asks for a permission its manifest does not name, or that names another extension in `dependencies` or `requires` (extensions do not depend on each other in this version), is refused at the import. `check` says what is missing before you publish: a description, a license, a README, a 256 × 256 PNG icon (`init` writes a grey one to replace), plans out of date, a permission not declared, something it plugs into that its applications do not have, or that the version of the tool it asks for does not have yet.
+
+To say that your extension is no longer maintained, add this to its `extension.json` in a new release (remove it in a later one to say it is back):
+
+```json
+"maintenance": { "status": "unmaintained", "message": "Use Magic Link.", "replacedBy": "bob/magic-link", "since": "2026-12-24" }
+```
+
+Only `status` is required. `replacedBy` is the `<owner>/<name>` of another extension. If you do not answer, the registry's maintainers can write the same block in your entry of `neithly-studio-registry`, by a public pull request; theirs wins, and it is lifted by removing it.

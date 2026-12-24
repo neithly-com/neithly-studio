@@ -285,5 +285,26 @@
     "bringsModule": "A module: code that it adds to the applications of a project.",
     "installedVersion": "Installed version:",
     "backToList": "Back to the extensions"
+  },
+  "maintenance": {
+    "chip": "Unmaintained",
+    "hide": "Hide unmaintained extensions",
+    "title": "This extension is no longer maintained",
+    "by": {
+      "author": "Said by its author.",
+      "authorOn": "Said by its author on {{date}}.",
+      "registry": "Said by the registry.",
+      "registryOn": "Said by the registry on {{date}}."
+    },
+    "quote": "“{{message}}”",
+    "stillWorks": "It keeps working, but will get no more fixes.",
+    "uses_one": "{{count}} application of this project uses it.",
+    "uses_other": "{{count}} applications of this project use it.",
+    "see": "See {{name}}",
+    "addAnyway": "Add anyway",
+    "replacementHint": "To use instead: {{name}}",
+    "stale_one": "No release for {{count}} month",
+    "stale_other": "No release for {{count}} months",
+    "incompatible": "No version fits this tool"
   }
 }

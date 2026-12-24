@@ -169,6 +169,13 @@ const listedVersion = (version: string, more: object = {}) => ({
   ...more,
 });
 
+/** What the registry says of maintenance when nobody said anything. */
+const nothingSaid = {
+  maintenance: null,
+  replacement: null,
+  signals: { lastRelease: null, stale: false, incompatible: false },
+} as const;
+
 const market: Marketplace = {
   fetchedAt: "2026-12-20T19:00:00.000Z",
   stale: false,
@@ -191,6 +198,7 @@ const market: Marketplace = {
       latest: "1.2.0",
       offered: "1.1.0",
       installed: null,
+      ...nothingSaid,
       versions: [listedVersion("1.2.0"), listedVersion("1.1.0", { tag: "v1.3.0" })],
     },
     {
@@ -211,6 +219,7 @@ const market: Marketplace = {
       latest: "1.2.0",
       offered: "1.2.0",
       installed: "1.1.0",
+      ...nothingSaid,
       versions: [listedVersion("1.2.0"), listedVersion("1.1.0", { revoked: true })],
     },
   ],
@@ -274,6 +283,86 @@ describe("the extensions page", () => {
 
     await expect.element(screen.getByRole("link", { name: "Django" })).toBeVisible();
     await expect.element(screen.getByRole("link", { name: "FastAPI" })).not.toBeInTheDocument();
+  });
+
+  describe("an extension its author or the registry says is not maintained", () => {
+    const [basic, fast] = market.extensions as [
+      Marketplace["extensions"][number],
+      Marketplace["extensions"][number],
+    ];
+    const said = {
+      status: "unmaintained",
+      message: "Remplacée par Basic Auth.",
+      since: "2026-12-03",
+      by: "author",
+    } as const;
+    const withFastapiUnmaintained = (more: Partial<typeof fast> = {}) =>
+      worker.use(
+        http.get("*/marketplace", () =>
+          HttpResponse.json({
+            ...market,
+            extensions: [
+              basic,
+              {
+                ...fast,
+                maintenance: said,
+                replacement: {
+                  id: "neithly-com/basic-auth",
+                  key: "basic-auth",
+                  name: "Basic Auth",
+                },
+                ...more,
+              },
+            ],
+          }),
+        ),
+      );
+
+    it("is said on its card, with the one to use instead, and on its page, which still lets it be", async () => {
+      withFastapiUnmaintained();
+      const screen = await renderApp("/extensions");
+      await expect.element(screen.getByText("Non maintenue", { exact: true })).toBeVisible();
+      await screen.getByRole("link", { name: "FastAPI" }).click();
+      const notice = screen.getByRole("alert").filter({ hasText: "n'est plus maintenue" });
+      await expect.element(notice).toBeVisible();
+      await expect
+        .element(notice.getByText(/Déclaré par son auteur le 3 décembre 2026/))
+        .toBeVisible();
+      await expect.element(notice.getByText(/« Remplacée par Basic Auth\. »/)).toBeVisible();
+      await expect.element(notice.getByRole("link", { name: "Voir Basic Auth" })).toBeVisible();
+      // A revoked version is something else (this FastAPI is on one): it keeps its own words.
+      await expect.element(screen.getByText(/a retiré la version/)).toBeVisible();
+    });
+
+    it("goes after the others in the marketplace, and can be hidden", async () => {
+      withFastapiUnmaintained();
+      const screen = await renderApp("/extensions?view=discover");
+      await expect.element(screen.getByRole("link", { name: "FastAPI" })).toBeVisible();
+      const names = screen.getByRole("heading", { level: 3 }).all();
+      expect(names.map((each) => each.element().textContent)).toEqual(["Basic Auth", "FastAPI"]);
+      await screen.getByRole("button", { name: "Masquer les extensions non maintenues" }).click();
+      await expect.element(screen.getByRole("link", { name: "FastAPI" })).not.toBeInTheDocument();
+      await expect.element(screen.getByRole("link", { name: "Basic Auth" })).toBeVisible();
+    });
+
+    it("is only hinted at by a year without release: the card stays as it is", async () => {
+      withFastapiUnmaintained({
+        maintenance: null,
+        replacement: null,
+        signals: {
+          lastRelease: "2025-10-01T00:00:00.000Z",
+          stale: true,
+          incompatible: false,
+        },
+      });
+      const screen = await renderApp("/extensions");
+      await expect.element(screen.getByText(/Aucune version depuis \d+ mois/)).toBeVisible();
+      await expect
+        .element(screen.getByText("Non maintenue", { exact: true }))
+        .not.toBeInTheDocument();
+      await screen.getByRole("link", { name: "FastAPI" }).click();
+      await expect.element(screen.getByText("n'est plus maintenue")).not.toBeInTheDocument();
+    });
   });
 
   it("keeps one order under a project, and says on the card which extensions it uses", async () => {
@@ -634,6 +723,53 @@ describe("adding a module to a project", () => {
     problems: [],
     warnings: [],
   };
+
+  it("is said where it is added, which stays possible and proposes the replacement first", async () => {
+    worker.use(
+      http.get("*/marketplace", () =>
+        HttpResponse.json({
+          ...market,
+          extensions: [
+            market.extensions[0]!,
+            {
+              ...market.extensions[0]!,
+              key: "basic-auth",
+              id: "someone/basic-auth",
+              repository: "someone/extensions",
+              path: "django",
+              maintenance: {
+                status: "unmaintained",
+                message: "Remplacée par FastAPI.",
+                by: "registry",
+              },
+              replacement: {
+                id: "neithly-com/fastapi",
+                key: "fastapi",
+                name: "FastAPI",
+              },
+            },
+          ],
+        }),
+      ),
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () => HttpResponse.json(preview)),
+      getListExtensionsMockHandler({
+        extensions: [fastapi, basicAuth],
+        unread: 0,
+      }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", {
+      name: "Ajouter Basic Auth à Boutique",
+    });
+    await expect.element(dialog.getByText("Cette extension n'est plus maintenue")).toBeVisible();
+    await expect.element(dialog.getByRole("link", { name: "Voir FastAPI" })).toBeVisible();
+    await expect.element(dialog.getByRole("button", { name: "Ajouter quand même" })).toBeVisible();
+  });
 
   it("previews what it writes for the applications and settings picked, then adds it on a branch", async () => {
     const asked: unknown[] = [];

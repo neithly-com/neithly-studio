@@ -294,5 +294,28 @@
     "bringsModule": "Un module : du code qu'elle ajoute aux applications d'un projet.",
     "installedVersion": "Version installée :",
     "backToList": "Retour aux extensions"
+  },
+  "maintenance": {
+    "chip": "Non maintenue",
+    "hide": "Masquer les extensions non maintenues",
+    "title": "Cette extension n'est plus maintenue",
+    "by": {
+      "author": "Déclaré par son auteur.",
+      "authorOn": "Déclaré par son auteur le {{date}}.",
+      "registry": "Déclaré par le registre.",
+      "registryOn": "Déclaré par le registre le {{date}}."
+    },
+    "quote": "« {{message}} »",
+    "stillWorks": "Elle continue de fonctionner, mais ne recevra plus de correctif.",
+    "uses_one": "{{count}} application de ce projet l'utilise.",
+    "uses_many": "{{count}} applications de ce projet l'utilisent.",
+    "uses_other": "{{count}} applications de ce projet l'utilisent.",
+    "see": "Voir {{name}}",
+    "addAnyway": "Ajouter quand même",
+    "replacementHint": "À utiliser à la place : {{name}}",
+    "stale_one": "Aucune version depuis {{count}} mois",
+    "stale_many": "Aucune version depuis {{count}} mois",
+    "stale_other": "Aucune version depuis {{count}} mois",
+    "incompatible": "Aucune version ne convient à cet outil"
   }
 }
