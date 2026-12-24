@@ -14,6 +14,7 @@ import {
 import { DetailLayout, InfoColumn, safeLink } from "#src/components/detail-layout";
 import { PackageDependencies } from "#src/components/packages/dependencies-tab";
 import { importersOf, versionOf } from "#src/components/packages/manifests";
+import { PackageLogo } from "#src/components/packages/package-logo";
 import type { PackageChoice } from "#src/components/packages/packages-panel";
 import { PackageSecurity } from "#src/components/packages/security-tab";
 import type { InstalledTarget } from "#src/components/packages/use-installed";
@@ -65,19 +66,33 @@ export function PackagePage({
   const timeZone = usePreference((preferences) => preferences.timeZone);
   const queryClient = useQueryClient();
   const [part, setPart] = useState<Part>("readme");
-  const details = useReadPackage(projectId, {
-    name: choice.name,
-    ...(choice.version ? { version: choice.version } : {}),
-  });
+  // A package that is not from the registry has no page in it: the registry would answer for
+  // another package of the same name, or none.
+  const details = useReadPackage(
+    projectId,
+    { name: choice.name, ...(choice.version ? { version: choice.version } : {}) },
+    { query: { enabled: choice.source === undefined } },
+  );
   const data = details.data;
   const where = installed.flatMap((entry) => {
-    const found = entry.dependencies.find((dependency) => dependency.name === choice.name);
+    // The row that opened the page when it was an alias, else the package itself before an alias
+    // to it: a package and an alias to it may be installed side by side.
+    const same = entry.dependencies.filter(
+      (dependency) => (dependency.registryName ?? dependency.name) === choice.name,
+    );
+    const found = choice.installedAs
+      ? same.find((dependency) => dependency.name === choice.installedAs)
+      : (same.find((dependency) => dependency.registryName === undefined) ?? same[0]);
     return found ? [{ target: entry.target, ...found }] : [];
   });
   const targets = installed.map((entry) => entry.target);
   const [target, setTarget] = useState<string>();
   const chosen = target ?? where[0]?.target ?? targets.find((entry) => entry !== ".") ?? ".";
   const here = where.find((entry) => entry.target === chosen);
+  // An alias (`"@typescript/native": "npm:typescript@^7"`) is imported, and changed, by the name of
+  // the manifest, not the one of the registry. Changing one is not offered yet (see the issue).
+  const aliased = here?.registryName !== undefined;
+  const usedName = here?.name ?? choice.name;
   const [dev, setDev] = useState(false);
   const admin = useIsAdmin();
   // Only an admin allows the install script of a package (ADR 0089): the others get it blocked.
@@ -86,13 +101,12 @@ export function PackagePage({
   const [asking, setAsking] = useState<"flaw" | "imports">();
   const change = useChangePackage();
   const usage = useQuery({
-    queryKey: ["packageUsage", projectId, branch, choice.name],
-    queryFn: ({ signal }) =>
-      searchRepository(projectId, { branch, query: choice.name }, { signal }),
+    queryKey: ["packageUsage", projectId, branch, usedName],
+    queryFn: ({ signal }) => searchRepository(projectId, { branch, query: usedName }, { signal }),
     enabled: here !== undefined,
     staleTime: 30_000,
   });
-  const importers = usage.data ? importersOf(usage.data.files, choice.name, chosen) : [];
+  const importers = usage.data ? importersOf(usage.data.files, usedName, chosen) : [];
   const running = change.isPending;
   const sameVersion = here !== undefined && versionOf(here.range) === data?.version;
   const discard = useDiscardDraft();
@@ -138,7 +152,11 @@ export function PackagePage({
           </Button>
         )}
       </div>
-      {data === undefined ? (
+      {choice.source !== undefined ? (
+        <p role="status" className="p-6 text-sm">
+          {t("page.notFromNpm", { source: choice.source })}
+        </p>
+      ) : data === undefined ? (
         <p role={details.isError ? "alert" : "status"} className="p-6 text-sm">
           {details.isError
             ? statusOf(details.error) === 404
@@ -174,10 +192,13 @@ export function PackagePage({
               }
             >
               <header className="flex flex-col gap-1">
-                <h2 className="text-xl font-semibold">
-                  {data.name}{" "}
-                  <span className="font-mono text-sm font-normal text-muted-foreground">
-                    {data.version}
+                <h2 className="flex items-center gap-2 text-xl font-semibold">
+                  <PackageLogo projectId={projectId} name={data.name} className="size-7" />
+                  <span>
+                    {data.name}{" "}
+                    <span className="font-mono text-sm font-normal text-muted-foreground">
+                      {data.version}
+                    </span>
                   </span>
                 </h2>
                 {data.description && <p className="text-sm">{data.description}</p>}
@@ -204,6 +225,7 @@ export function PackagePage({
                     {t("page.installedIn", {
                       where: here.target === "." ? t("page.projectRoot") : here.target,
                     })}
+                    {aliased && ` · ${t("page.alias", { alias: here.name })}`}
                     {usage.data && ` · ${t("page.usedIn", { count: importers.length })}`}
                   </p>
                 )}
@@ -387,7 +409,7 @@ export function PackagePage({
                     {t("page.install.allowScripts")}
                   </label>
                 )}
-                {here ? (
+                {aliased ? null : here ? (
                   <>
                     <Button
                       // An admin who ticks « allow scripts » may apply it to the version in place: the

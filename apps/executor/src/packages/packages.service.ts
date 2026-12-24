@@ -1,6 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
 
 import { type AppEnv, ENV } from "#src/env";
+import { InvalidRequest } from "#src/names";
+import { Logos } from "#src/packages/logos";
 import {
   fixedVersion,
   flagsOf,
@@ -31,10 +33,25 @@ const DOWNLOADS = "https://api.npmjs.org/downloads/point/last-week";
 export class PackagesService {
   private readonly registry: Registry;
   private readonly publicRegistry: boolean;
+  private readonly logos = new Logos();
 
   constructor(@Inject(ENV) env: AppEnv) {
     this.registry = new Registry(env.NPM_REGISTRY);
     this.publicRegistry = env.NPM_REGISTRY.replace(/\/+$/, "") === PUBLIC_REGISTRY;
+  }
+
+  /**
+   * The logo of a package as a `data:` URL, or null: the avatar of the GitHub owner of its
+   * repository. Never an error: a registry or GitHub that does not answer is a package without one.
+   */
+  async logo(name: string) {
+    try {
+      return await this.logos.of(await this.registry.repositoryOf(name));
+    } catch (error) {
+      // A name npm refuses is the caller's mistake and says so; every other failure is a missing logo.
+      if (error instanceof InvalidRequest) throw error;
+      return null;
+    }
   }
 
   search(text: string) {
