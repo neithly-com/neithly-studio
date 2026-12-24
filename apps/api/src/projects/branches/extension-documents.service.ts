@@ -54,7 +54,7 @@ export class ExtensionDocumentsService {
     }
     const path = `packages/${body.extension}/data/${body.file}`;
     const content = `${JSON.stringify(body.value, null, 2)}\n`;
-    return this.writeFile(projectId, body.branch, path, content, account, body.previous);
+    return this.writeFile(projectId, body.branch, path, content, account, body);
   }
 
   /** The paths of the files of the branch at its head. */
@@ -69,7 +69,10 @@ export class ExtensionDocumentsService {
     path: string,
     content: string,
     account?: string,
-    read?: string | null,
+    {
+      previous: read,
+      baseSha: readSha,
+    }: { previous?: string | null; baseSha?: string | null } = {},
   ) {
     // What the document is now, as the editor shows it: its draft, else the file of the branch.
     const current = await this.drafts.get(projectId, branch, path).then(
@@ -95,6 +98,10 @@ export class ExtensionDocumentsService {
           if (!isNotFound(failed)) throw failed;
           return undefined;
         });
+        // Committed by another since the screen read the branch.
+        if (read === null && readSha !== undefined && (file?.sha ?? null) !== readSha) {
+          throw new ExecutorError(409, "draft_changed", `${path} on ${branch} changed since`);
+        }
         if (file) return { base: file.commit, baseSha: file.sha, previous: null };
         const { head } = await this.drafts.list(projectId, branch);
         return { base: head, baseSha: null, previous: null };

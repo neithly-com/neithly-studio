@@ -68,6 +68,11 @@ export const extensionDocumentSchema = z.object({
    * write is refused when another was saved since. Left out, the last write wins.
    */
   previous: z.string().nullable().optional(),
+  /**
+   * With a null `previous`, the file of the branch that was read (its blob), null when there was
+   * none: the write is refused when the branch has another since.
+   */
+  baseSha: z.string().nullable().optional(),
 });
 
 export const writtenExtensionDocumentSchema = z.object({

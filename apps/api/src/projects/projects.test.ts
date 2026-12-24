@@ -7573,7 +7573,17 @@ describe("the drafts of a project", () => {
       expect(body).toMatchObject({
         message: `An extension change is committed whole: also take ${code}`,
       });
-      await commit([lock, code]).expect(201);
+      // The declaration it kept and the runtime of the extensions go with it too.
+      const kept = "packages/db/src/kept/alice--hello/users.table.ts";
+      const sdk = "packages/extension-sdk/src/index.ts";
+      for (const path of [kept, sdk]) {
+        await save(id, { path, content: "export {};\n", base: head, baseSha: null }).expect(200);
+      }
+      const both = await commit([lock, code]).expect(400);
+      expect(both.body).toMatchObject({
+        message: `An extension change is committed whole: also take ${kept}, ${sdk}`,
+      });
+      await commit([lock, code, kept, sdk]).expect(201);
     });
 
     it("keeps a draft saved since a change meant to give it up", async () => {

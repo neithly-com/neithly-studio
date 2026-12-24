@@ -107,6 +107,7 @@ function useWriteDocument() {
         file,
         value: value as never,
         previous,
+        baseSha: read.shown?.baseSha ?? null,
       });
       client.setQueryData<ReadDocument>(queryKey, (now) => now && { ...now, previous: updatedAt });
       return updatedAt;
