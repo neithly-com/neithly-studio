@@ -1373,7 +1373,7 @@ export class CheckoutWorkflow implements WorkflowRun<CheckoutInput> {
     await screen.getByRole("option", { name: "Créer le rôle « Livreur »" }).click();
 
     await expect.poll(controllerDraft, SOON).toContain('@ForUser({ roles: ["Livreur"] })');
-    const written = JSON.parse(drafts.get(RULES)!.content) as {
+    const written = JSON.parse(drafts.get(RULES)?.content ?? "") as {
       roles: { id: string; name: string; parent?: string }[];
     };
     expect(written.roles.at(-1)).toEqual({ id: "r_livreur", name: "Livreur", parent: "r_admin" });
