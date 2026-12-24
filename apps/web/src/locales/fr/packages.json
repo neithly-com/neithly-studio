@@ -26,6 +26,7 @@
     "security": "Sécurité",
     "noReadme": "Ce paquet n'a pas de lisez-moi.",
     "noDependencies": "Ce paquet n'a aucune dépendance.",
+    "projectRoot": "la racine du projet",
     "installedIn": "Installé dans {{where}}",
     "types": {
       "included": "Types inclus",
