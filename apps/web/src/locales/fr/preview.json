@@ -30,5 +30,6 @@
   "notSign": "ne signe rien et n'est jamais « officiel »",
   "notThirdParty": "n'ouvre jamais l'écran d'un tiers dans l'outil : il vit sur votre machine",
   "notRun": "n'exécute aucun code de l'extension",
-  "sampleData": "les nombres et les simulations viennent de données inventées"
+  "sampleData": "les nombres et les simulations viennent de données inventées",
+  "stopped": "La commande s'est arrêtée."
 }

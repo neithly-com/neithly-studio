@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -30,11 +30,12 @@ async function extensionFolder() {
   return { folder, pages };
 }
 
-function get(url: string, host?: string) {
+function get(url: string, host?: string, method = "GET") {
   return new Promise<{ status: number; body: string }>((resolve, reject) => {
     const target = new URL(url);
     const req = request(
       {
+        method,
         host: target.hostname,
         port: target.port,
         path: target.pathname,
@@ -70,6 +71,26 @@ describe("extension preview server", () => {
     closers.push(preview.close);
     expect((await get(`${preview.url}/`, "evil.example")).status).toBe(403);
     expect((await get(`${preview.url}/..%2Fextension.json`)).status).toBe(404);
+  });
+
+  it("writes nothing: a request that is not a read is refused and the folder is the same after", async () => {
+    const { folder, pages } = await extensionFolder();
+    const snapshot = async () =>
+      JSON.stringify(
+        await Promise.all(
+          (await readdir(folder, { recursive: true }))
+            .toSorted()
+            .map(async (name) => [name, await readFile(join(folder, name)).catch(() => null)]),
+        ),
+      );
+    const before = await snapshot();
+    const preview = await startPreview({ folder, assets: assetsFromFolder(pages), port: 4430 });
+    closers.push(preview.close);
+    for (const method of ["POST", "PUT", "DELETE"]) {
+      expect((await get(`${preview.url}/__preview/state`, undefined, method)).status).toBe(403);
+    }
+    await get(`${preview.url}/__preview/state`);
+    expect(await snapshot()).toBe(before);
   });
 
   it("moves to a free port when the one asked is taken", async () => {

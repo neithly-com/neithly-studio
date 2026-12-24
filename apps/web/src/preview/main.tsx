@@ -2,6 +2,7 @@ import "../styles.css";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { useTranslation } from "react-i18next";
 
 import { showLanguage } from "#src/i18n/i18n";
 import { installPreviewFetch, type PreviewState } from "#src/preview/adapter";
@@ -14,6 +15,7 @@ const unknown = new Set<string>();
 
 /** Asks the command for the folder as it is, again when its version changes. */
 function Preview() {
+  const { t } = useTranslation("preview");
   const [state, setState] = useState<PreviewState>();
   const [failed, setFailed] = useState(false);
   const [lines, setLines] = useState<string[]>([]);
@@ -50,7 +52,7 @@ function Preview() {
       restore();
     };
   }, []);
-  if (!state) return <p className="p-6 text-sm">{failed ? "The command stopped." : "…"}</p>;
+  if (!state) return <p className="p-6 text-sm">{failed ? t("stopped") : "…"}</p>;
   return <PreviewPage state={state} unknown={lines} />;
 }
 

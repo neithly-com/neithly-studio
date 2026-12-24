@@ -26,5 +26,6 @@
   "notSign": "signs nothing and is never \"official\"",
   "notThirdParty": "never opens the screen of a third party in the tool: it lives on your machine",
   "notRun": "runs no code of the extension",
-  "sampleData": "counts and simulations come from made-up data"
+  "sampleData": "counts and simulations come from made-up data",
+  "stopped": "The command stopped."
 }
