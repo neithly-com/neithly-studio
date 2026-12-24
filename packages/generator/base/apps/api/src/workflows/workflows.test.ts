@@ -253,7 +253,11 @@ describe("the workflows of the modules of the app", () => {
       Promise.all(["ada", "bob"].map((id) => workflows.run(MineWorkflow, { word: id }, { id }))),
     ).resolves.toEqual(['hello ada: {"word":"ada"}', 'hello bob: {"word":"bob"}']);
     // The nodes of the extensions see the person of the route, each call its own, never the input's.
-    expect([...calledBy].sort((a, b) => a.localeCompare(b))).toEqual(["ada", "ada", "bob"]);
+    expect([...calledBy].sort((a, b) => String(a).localeCompare(String(b)))).toEqual([
+      "ada",
+      "ada",
+      "bob",
+    ]);
   });
 
   it("refuses a workflow that asks for a caller and gets none", async () => {
