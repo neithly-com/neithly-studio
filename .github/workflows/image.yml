@@ -15,6 +15,14 @@ on:
   push:
     branches: [staging]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: >-
+          Publish the image of this release (`:<tag>` and `:latest`), built from the code at its tag:
+          for a release whose image failed. Empty: the image of the branch the run is on.
+        required: false
+        type: string
+        default: ""
   workflow_call:
     inputs:
       tag:
@@ -52,6 +60,19 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.sha }}
+
+      # `latest` moves with a tag: an old or unpublished one must not take it.
+      - name: Check the release of the tag
+        if: inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [ "$latest" != "$TAG" ]; then
+            echo "::error::$TAG is not the latest published release ($latest): it would not be the image of \`latest\`."
+            exit 1
+          fi
 
       - name: Version, channel and tags
         id: meta

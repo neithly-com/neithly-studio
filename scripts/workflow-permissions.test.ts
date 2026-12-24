@@ -43,6 +43,22 @@ describe("the image of a release", () => {
   });
 });
 
+describe("an image published by hand for a release", () => {
+  type Image = {
+    on: { workflow_dispatch: { inputs?: { tag?: unknown } } };
+    jobs: { meta: { steps: { name?: string; if?: string }[] } };
+  };
+  const image = parse(readFileSync(join(workflows, "image.yml"), "utf8")) as Image;
+
+  it("takes the tag of the release, and refuses one that is not the latest published", () => {
+    expect(image.on.workflow_dispatch.inputs?.tag).toBeDefined();
+    const check = image.jobs.meta.steps.find(
+      (step) => step.name === "Check the release of the tag",
+    );
+    expect(check?.if).toBe("inputs.tag != ''");
+  });
+});
+
 describe("missingPermissions", () => {
   const callee = parse(`
 jobs:
