@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { HttpResponse, http } from "msw";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 import { render } from "vitest-browser-react";
 
 import { getReadSessionQueryKey } from "#src/api/generated/api";
@@ -31,7 +31,7 @@ const details = {
   version: "7.1.2",
   description: "A Discord library",
   license: "MIT",
-  deprecated: null,
+  deprecated: null as string | null,
   publishedAt: "2026-12-01T10:00:00.000Z",
   installScripts: { postinstall: "node setup.js" },
   types: "included",
@@ -302,7 +302,15 @@ it("lists the versions of the package, and updates or goes back from the list", 
 });
 
 it("opens a version to see what it changes in the dependencies, and where its notes are", async () => {
-  const before = details.versions;
+  const before = { versions: details.versions, deprecated: details.deprecated };
+  onTestFinished(() => {
+    details.versions = before.versions;
+    details.deprecated = before.deprecated;
+    details.repository = "https://github.com/necord/necord";
+    delete dependenciesOf["7.0.0"];
+    delete dependenciesOf["7.1.2"];
+  });
+  details.deprecated = "Use another library.";
   details.versions = [
     { version: "7.1.2", publishedAt: "2026-12-01T10:00:00.000Z" },
     { version: "7.0.0", publishedAt: "2026-11-01T10:00:00.000Z" },
@@ -315,6 +323,9 @@ it("opens a version to see what it changes in the dependencies, and where its no
   );
   await screen.getByRole("tab", { name: "Versions" }).click();
   await screen.getByRole("button", { name: "Détail de 7.1.2" }).click();
+  await expect
+    .element(screen.getByText(/Dépréciée par son auteur : Use another library/))
+    .toBeVisible();
   await expect.element(screen.getByText("ajoute fresh ^3.0.0")).toBeVisible();
   await expect.element(screen.getByText("retire old (était ^2.0.0)")).toBeVisible();
   await expect.element(screen.getByText("discord ^1.0.0 → ^1.2.0")).toBeVisible();
@@ -322,9 +333,24 @@ it("opens a version to see what it changes in the dependencies, and where its no
     .element(screen.getByRole("link", { name: /releases sur GitHub/ }))
     .toHaveAttribute("href", "https://github.com/necord/necord/releases");
   await expect.element(screen.getByText("Lance postinstall à l'installation.")).toBeVisible();
-  details.versions = before;
-  delete dependenciesOf["7.0.0"];
-  delete dependenciesOf["7.1.2"];
+});
+
+it("says npm gives no notes for a version of a package with no GitHub repository", async () => {
+  const before = { versions: details.versions, repository: details.repository };
+  onTestFinished(() => {
+    details.versions = before.versions;
+    details.repository = before.repository;
+  });
+  details.versions = [
+    { version: "7.1.2", publishedAt: "2026-12-01T10:00:00.000Z" },
+    { version: "7.0.0", publishedAt: "2026-11-01T10:00:00.000Z" },
+  ];
+  details.repository = "https://example.com/necord.git";
+  const screen = await render(page([{ target: "apps/bot", dependencies: [] }]));
+  await screen.getByRole("tab", { name: "Versions" }).click();
+  await screen.getByRole("button", { name: "Détail de 7.0.0" }).click();
+  await expect.element(screen.getByText("npm n'en donne pas pour cette version.")).toBeVisible();
+  await expect.element(screen.getByRole("link", { name: /releases/ })).not.toBeInTheDocument();
 });
 
 it("asks first for a version with a critical flaw, and only then adds it", async () => {

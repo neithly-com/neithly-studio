@@ -67,6 +67,8 @@ export function PackageVersionDetail({
   }
   const data = read.data;
   const scripts = Object.keys(data.installScripts);
+  // When the installed version cannot be read, nothing is compared: the row says how many
+  // dependencies the version brings, which is true if less precise.
   const changes =
     installed !== undefined && installed !== version && used.data
       ? dependencyChanges(used.data.dependencies, data.dependencies)
