@@ -78,7 +78,7 @@ to what; problems and warnings. The console, the MCP, the merge check and `exten
   the side: it may hold data.
 - **Update** is judged with the lock it would leave: a version that no longer gives what another
   needs, or that is outside a range asked, is refused, unless the extensions that need it move with it.
-- **Merge**: two branches each right alone can break together. The lock is judged again on the result.
+- **Merge**: two branches each right alone can break together. The lock is judged again on the result, before the merge: the dialog puts the two lock files together as git would (from the last commit in common) and warns, as it does for a migration; the person may merge all the same.
 
 ### The lock
 
