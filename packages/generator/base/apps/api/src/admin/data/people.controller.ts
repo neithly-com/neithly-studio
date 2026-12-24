@@ -73,6 +73,10 @@ export class AdminPeopleController {
       .from(authUsersTable)
       .where(eq(authUsersTable.id, id));
     if (!known) throw new NotFoundException("No such person");
+    // Without the core, the roles are those of the code: refuse an unknown one before any write.
+    if (typeof role === "string" && !(await this.people.usesCore(id)) && !isRole(role)) {
+      throw new BadRequestException(`No role ${role} in the code of the project`);
+    }
     // Blocking comes first when both change, unblocking last (the final update below): the core
     // and the table cannot be written in one transaction, and a failed role must leave the person
     // blocked, never unblocked with the old role.
@@ -87,9 +91,6 @@ export class AdminPeopleController {
       } catch (error) {
         throw new BadRequestException(error instanceof Error ? error.message : "No such role");
       }
-    }
-    if (!viaCore && typeof role === "string" && !isRole(role)) {
-      throw new BadRequestException(`No role ${role} in the code of the project`);
     }
     const [person] =
       viaCore && blocked === undefined
