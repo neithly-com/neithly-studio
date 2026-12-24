@@ -525,10 +525,42 @@ class OutlineReader {
     ];
   }
 
+  /**
+   * `await this.workflows.run(Name, input)` in a route of a controller, the call the generator
+   * writes: a run of that workflow, started by the route. With its `return`, the answer follows.
+   */
+  private inlineLaunch(node: SyntaxNode): OutlineNode[] | undefined {
+    if (node.name !== "ExpressionStatement" && node.name !== "ReturnStatement") return undefined;
+    const call = findAll(node, (each) => {
+      if (each.name !== "CallExpression") return false;
+      const path = pathOf(calleeOf(each), this.source);
+      return path?.length === 3 && path[0] === "this" && path[2] === "run";
+    })[0];
+    const [named, input] = call ? argumentsOf(call) : [];
+    if (!call || named?.name !== "VariableName") return undefined;
+    const at = this.source.at(call);
+    const launch: OutlineNode = {
+      kind: "launch",
+      at,
+      workflow: this.source.of(named),
+      ...(input ? { payload: fieldsOrCode(input, this.source) } : {}),
+    };
+    if (node.name !== "ReturnStatement") return [launch];
+    const given = returnedValue(node);
+    return [
+      launch,
+      {
+        kind: "return",
+        at: this.source.at(node),
+        value: given ? this.source.of(given) : "",
+      },
+    ];
+  }
+
   private statement(node: SyntaxNode, place: Place): OutlineNode[] {
     const at = this.source.at(node);
     if (this.inline) {
-      const shown = this.inlineQuery(node, place);
+      const shown = this.inlineQuery(node, place) ?? this.inlineLaunch(node);
       if (shown) return shown;
     }
     switch (node.name) {

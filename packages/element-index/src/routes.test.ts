@@ -264,3 +264,33 @@ ${body}
     ]);
   });
 });
+
+describe("the workflow a route runs", () => {
+  const outline = (body: string) =>
+    readFile(
+      ORDERS,
+      `import { Body, Controller, Post } from "@nestjs/common";
+import { Workflows } from "#src/workflows/workflows";
+import { CreateOrderWorkflow } from "./workflows/create-order.workflow";
+
+@Controller("orders")
+export class OrdersController {
+  constructor(private readonly workflows: Workflows) {}
+
+  @Post()
+  async create(@Body() body: unknown) {
+${body}
+  }
+}
+`,
+    ).flows?.[0]?.outline;
+
+  it("is read as a launch of that workflow, whatever the route gives back", () => {
+    expect(outline("    await this.workflows.run(CreateOrderWorkflow, body);")).toMatchObject([
+      { kind: "launch", workflow: "CreateOrderWorkflow" },
+    ]);
+    expect(
+      outline("    return toResponse(await this.workflows.run(CreateOrderWorkflow, body));"),
+    ).toMatchObject([{ kind: "launch", workflow: "CreateOrderWorkflow" }, { kind: "return" }]);
+  });
+});
