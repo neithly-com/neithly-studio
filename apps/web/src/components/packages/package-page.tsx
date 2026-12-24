@@ -387,8 +387,26 @@ export function PackagePage({
                   <Button variant="outline" onClick={() => setAsking(undefined)}>
                     {t("page.confirm.cancel")}
                   </Button>
+                  {asking === "flaw" && data.fixedVersion && (
+                    <Button
+                      onClick={() => {
+                        setAsking(undefined);
+                        run(here ? "update" : "add", data.fixedVersion ?? undefined);
+                      }}
+                    >
+                      {t(here ? "page.confirm.flaw.updateFixed" : "page.confirm.flaw.addFixed", {
+                        version: data.fixedVersion,
+                      })}
+                    </Button>
+                  )}
                   <Button
-                    variant={asking === "flaw" ? "default" : "destructive"}
+                    variant={
+                      asking === "flaw"
+                        ? data.fixedVersion
+                          ? "outline"
+                          : "default"
+                        : "destructive"
+                    }
                     onClick={() => {
                       const kind = asking;
                       setAsking(undefined);

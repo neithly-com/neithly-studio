@@ -96,7 +96,9 @@
       "flaw": {
         "title": "{{name}} {{version}} has a critical known flaw.",
         "addAnyway": "Add anyway",
-        "updateAnyway": "Update anyway"
+        "updateAnyway": "Update anyway",
+        "addFixed": "Add {{version}} instead",
+        "updateFixed": "Update to {{version}} instead"
       },
       "imports": {
         "title_one": "{{count}} file still imports {{name}}.",
