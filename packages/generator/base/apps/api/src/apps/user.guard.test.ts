@@ -385,6 +385,8 @@ describe("with the Permissions core: the role comes from its provider (ADR 0092)
   });
 
   it("reads it at each call: a role taken away counts at once", async () => {
+    // The person exists first: one made by the call would have the role kept under their id cleared.
+    await call("anyone", ada()).expect(200);
     core.roles.set(id("ada"), MANAGER as string);
     await call("manager", ada()).expect(200);
     core.roles.delete(id("ada"));
@@ -402,6 +404,7 @@ describe("with the Permissions core: the role comes from its provider (ADR 0092)
   });
 
   it("still refuses a blocked person, whatever the core says", async () => {
+    await call("anyone", ada()).expect(200);
     core.roles.set(id("ada"), MANAGER as string);
     await call("anyone", ada()).expect(200);
     await set("ada", { blocked: true });
