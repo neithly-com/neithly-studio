@@ -254,6 +254,28 @@ check an extension brings runs with the checks of the project, in the executor, 
 the project already runs, and returns problems (file, path, message) that the tool shows with the
 others. Any extension may bring one.
 
+The contract (built in the plan; the executor and the console come after, in their own tasks): a
+`*.check.ts` file exports `defineCheck({ name, run })`, where `run` reads the project (`read`,
+`list`, nothing written) and returns `{ file, path?, message }` problems. The plan has an
+`{ op: "check", file }` for each, the lock keeps them in `checks` and becomes version 4 (a tool from
+before refuses it, as for the hooks), and no application imports them: they link nothing. The
+diagram below was approved by the owner on 24 December.
+
+```mermaid
+flowchart LR
+  subgraph before[Before]
+    A1[Project check, API] --> E1[element-index: reads files, runs no code]
+    E1 --> P1[Problems of the tool only]
+  end
+  subgraph after[After]
+    X[Extension: *.check.ts] -->|installed in the project, op check| L[Lock: checks]
+    A2[Project check, API] -->|asks| EX[Executor: the code of the project, time limit]
+    L --> EX
+    EX -->|"{ file, path, message }"| A2
+    A2 --> P2[One list of problems]
+  end
+```
+
 ## Removing Scope never opens a row
 
 The core cannot read the files of another extension, and a mark kept in a database would be

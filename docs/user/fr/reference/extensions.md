@@ -12,6 +12,7 @@ Ce avec quoi on écrit une extension : `@repo/extension-sdk`. Seul `extension.ts
 | `defineNode`      | `*.node.ts`     | Un nœud de l'éditeur                                                                                                                                      |
 | `defineTable`     | `*.table.ts`    | Une table                                                                                                                                                 |
 | `defineHook`      | `*.hook.ts`     | Du code branché sur une prise                                                                                                                             |
+| `defineCheck`     | `*.check.ts`    | Un contrôle des règles que l'extension garde dans le projet, lancé avec les contrôles du projet et montré avec ses problèmes                              |
 | `privateColumn`   |                 | Une colonne que la console cache par défaut                                                                                                               |
 
 ## Réglages demandés à l'installation
@@ -47,6 +48,10 @@ Ce avec quoi on écrit une extension : `@repo/extension-sdk`. Seul `extension.ts
 - `kind: "service"` prête un objet aux autres extensions, sous la clé de son dossier (`neithly-com--profiles`). Une extension le lit avec `context.use("neithly-com--profiles")`, et seulement si elle a déclaré cette extension dans `requires` ou `integrates`.
 - `context.use` ne rend `undefined` que pour une extension qui n'est pas installée. Pour une extension installée mais non déclarée, ou dont le service a échoué, il lève une erreur, et l'application ne démarre pas tant qu'un service déclaré ne peut pas être construit : un droit ne s'ouvre jamais par une panne.
 - `context.caller` est la personne qui a appelé la route qui a lancé l'exécution (`id` et `role`), en lecture seule. Il est vide pour un événement, une planification ou une exécution reprise.
+
+## Contrôles d'une extension
+
+Un fichier `*.check.ts` exporte `defineCheck({ name, run })`. `run` reçoit le projet, qu'il peut seulement lire (`read(path)` et `list(prefix)` depuis la racine), et rend les problèmes qu'il trouve : `{ file, path?, message }`. L'outil ne l'exécute jamais. Les contrôles d'une branche le font, avec le code du projet et un temps limité, et les problèmes apparaissent dans la liste des problèmes du projet avec les autres.
 
 ## Prises
 
