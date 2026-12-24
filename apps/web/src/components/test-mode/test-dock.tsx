@@ -155,7 +155,7 @@ function TestLogs({ tested, apis }: { tested: TestedEnvironment; apis: TestedApi
           aria-label="API"
           value={api.applicationId}
           wrapperClassName="w-fit"
-          className="h-7 text-sm"
+          compact
           options={apis.map((candidate) => ({
             value: candidate.applicationId,
             label: candidate.name,

@@ -237,7 +237,8 @@
     "reader": "votre rôle ne fait que lire",
     "sides": {
       "files": "Fichiers",
-      "search": "Rechercher"
+      "search": "Rechercher",
+      "packages": "Paquets"
     },
     "readOnly": "Lecture seule : branche protégée ({{environment}}).",
     "changes": "Changements · {{count, number}}"
@@ -640,6 +641,14 @@
     "noErrors_many": "Aucune erreur TypeScript dans les {{count, number}} fichiers du commit, ni dans les workflows, fonctions et tables autour.",
     "noErrors_other": "Aucune erreur TypeScript dans les {{count, number}} fichiers du commit, ni dans les workflows, fonctions et tables autour.",
     "notChecked": "TypeScript n'a pas pu vérifier les fichiers du commit.",
+    "unchecked": {
+      "busy": "Ce projet a déjà trois vérifications TypeScript ouvertes, dans vos onglets de l'éditeur ou ceux d'autres personnes. Fermez-en une, puis réessayez.",
+      "notInstalled": "Les paquets de la branche ne sont pas installés : TypeScript ne peut pas encore vérifier.",
+      "installFailed": "L'installation des paquets de la branche a échoué : TypeScript ne peut pas vérifier. Voir les tâches de la branche.",
+      "unreachable": "Le serveur TypeScript ne répond pas. Valider reste possible : les vérifications du commit s'exécutent de toute façon."
+    },
+    "retry": "Réessayer",
+    "retryInstall": "Réessayer l'installation",
     "secrets": {
       "title": "Ce commit contient peut-être des secrets",
       "kinds": {
@@ -964,7 +973,152 @@
     "width": "Largeur de la liste des routes",
     "runs": "Lance le workflow",
     "undocumented": "Ce workflow n'a pas encore de documentation.",
-    "noWorkflow": "Cette route ne lance aucun workflow du projet."
+    "noWorkflow": "Une route simple : son propre code répond, aucun workflow ne tourne.",
+    "tabs": "Ce qui est montré de la route",
+    "steps": "Étapes",
+    "documentation": "Documentation",
+    "doc": {
+      "summary": "Résumé",
+      "description": "Description",
+      "markdown": "Markdown",
+      "inputs": "Entrées",
+      "responses": "Réponses",
+      "readFromCode": "Lu dans le code",
+      "name": "Nom",
+      "where": "Où",
+      "descriptionColumn": "Description",
+      "status": "Statut",
+      "query": "query",
+      "path": "chemin",
+      "required": "obligatoire",
+      "example": "Exemple de réponse {{status}}",
+      "json": "JSON",
+      "none": "Cette route ne dit encore rien d'elle à Swagger. Ajoutez `@ApiOperation`, `@ApiQuery` ou `@ApiResponse` à sa méthode dans la vue Code, et cela s'affichera ici.",
+      "summaryPlaceholder": "Ce que fait la route, en quelques mots",
+      "descriptionPlaceholder": "Ce qu'elle répond, en Markdown",
+      "notSaved": "Pas enregistré : {{reason}}",
+      "preview": "Aperçu dans Swagger",
+      "previewParameters": "Paramètres",
+      "inputDescription": "Description de {{name}}",
+      "removeInput": "Retirer l'entrée {{name}}",
+      "newInput": "Nouvelle entrée",
+      "addInput": "Ajouter l'entrée",
+      "responseDescription": "Description de la réponse {{status}}",
+      "removeResponse": "Retirer la réponse {{status}}",
+      "newStatus": "Statut de la nouvelle réponse",
+      "newResponse": "Ajouter une réponse",
+      "addResponse": "Ajouter la réponse",
+      "openSwagger": "Ouvrir Swagger"
+    },
+    "new": {
+      "open": "Nouvelle route…",
+      "title": "Nouvelle route",
+      "table": "Table",
+      "method": "Méthode",
+      "path": "Chemin",
+      "cancel": "Annuler",
+      "create": "Créer",
+      "simple": "Route simple",
+      "simpleText": "Répond tout de suite : lit ou écrit une ligne, appelle une fonction. Pas de run ni de reprise après un arrêt : à utiliser pour lister, lire, ajouter.",
+      "withWorkflow": "Route avec workflow",
+      "withWorkflowText": "Plusieurs étapes, reprise après un arrêt, attente, nouvelles tentatives, historique des runs. Crée aussi le workflow.",
+      "does": "Que fait-elle ?",
+      "summary": "Résumé",
+      "kinds": {
+        "list": "Lister",
+        "read": "Lire une ligne",
+        "insert": "Ajouter",
+        "update": "Modifier",
+        "delete": "Supprimer",
+        "crud": "Les cinq routes",
+        "empty": "Vide"
+      },
+      "answer": "Réponse",
+      "access": "Accès",
+      "status": {
+        "200": "200 OK",
+        "201": "201 Créé",
+        "202": "202 Accepté",
+        "204": "204 Sans contenu"
+      },
+      "accesses": {
+        "public": "Publique",
+        "key": "Clé de l'API",
+        "user": "Utilisateur connecté"
+      },
+      "accessCrud": "Pour les cinq routes. Sans choix, les lectures sont publiques et les écritures demandent la clé."
+    },
+    "read": {
+      "open": "Lire des lignes",
+      "title": "Lire des lignes d'une table",
+      "order": "Trier par",
+      "noOrder": "Sans tri",
+      "add": "Ajouter"
+    },
+    "remove": {
+      "open": "Supprimer la route",
+      "title": "Supprimer {{route}} ?",
+      "text": "La méthode et ses décorateurs quittent le contrôleur. Le code qu'elle appelait reste où il est.",
+      "confirm": "Supprimer"
+    },
+    "block": {
+      "title": "Ajouter un bloc · {{where}}",
+      "filter": "Filtrer les blocs",
+      "filterHint": "Chercher un bloc…",
+      "kindsLabel": "Blocs",
+      "none": "Aucun bloc ne correspond à « {{query}} ».",
+      "groups": {
+        "data": "Base de données",
+        "calls": "Appels"
+      },
+      "kinds": {
+        "list": {
+          "label": "Lire des lignes",
+          "does": "Lit les lignes d'une table, dans l'ordre d'une colonne si on en choisit une.",
+          "when": "Pour lister : les clients, les commandes d'un mois."
+        },
+        "read": {
+          "label": "Lire une ligne",
+          "does": "Lit une ligne : celle de :id quand la route le reçoit, la première sinon.",
+          "when": "Pour afficher un seul client."
+        },
+        "insert": {
+          "label": "Ajouter une ligne",
+          "does": "Ajoute à la table la ligne que la route reçoit dans son corps.",
+          "when": "La route doit recevoir un corps (@Body)."
+        },
+        "update": {
+          "label": "Modifier une ligne",
+          "does": "Change la ligne de :id avec ce que la route reçoit dans son corps.",
+          "when": "La route doit recevoir :id et un corps."
+        },
+        "delete": {
+          "label": "Supprimer une ligne",
+          "does": "Supprime la ligne de :id.",
+          "when": "La route doit recevoir :id."
+        },
+        "launch": {
+          "label": "Lancer un workflow",
+          "does": "Lance un workflow du projet et attend sa réponse.",
+          "when": "Quand la route fait plus qu'une lecture ou une écriture."
+        }
+      },
+      "workflow": "Workflow",
+      "add": "Ajouter",
+      "panel": "Bloc choisi",
+      "other": "Bloc de code",
+      "close": "Fermer",
+      "apply": "Appliquer",
+      "remove": "Supprimer le bloc",
+      "start": "au début de la route",
+      "end": "à la fin de la route"
+    },
+    "badge": {
+      "noWorkflow": "Sans workflow",
+      "public": "Publique",
+      "key": "Clé de l'API",
+      "user": "Utilisateur connecté"
+    }
   },
   "problems": {
     "all": "Tout · {{count, number}}",

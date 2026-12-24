@@ -31,6 +31,7 @@ import { DB } from "#src/database";
 import { inBackground } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { composeRenames } from "#src/projects/branches/column-renames";
+import { type ReadShown, shownFiles } from "#src/projects/branches/shown-files";
 import { DevService } from "#src/projects/dev/dev.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
@@ -71,6 +72,14 @@ const blobOf = (bytes: Buffer) =>
  * The drafts of the editor (ADR 0019): kept by the platform, by branch and path, saved as they
  * are typed; merged with what the branch committed since; committed together, after which they go.
  */
+/**
+ * What a package change writes (ADR 0089): the manifests, the decision on install scripts and the
+ * lockfile. Drafts of these written by one call are one change: given up and committed together.
+ */
+const PACKAGE_FILE = /(?:^|\/)package\.json$|^pnpm-(?:workspace|lock)\.yaml$/;
+const PACKAGE_FILE_SQL = "(^|/)package\\.json$|^pnpm-(workspace|lock)\\.yaml$";
+const LOCKFILE = "pnpm-lock.yaml";
+
 @Injectable()
 export class DraftsService {
   private readonly logger = new Logger(DraftsService.name);
@@ -82,6 +91,20 @@ export class DraftsService {
     @Inject(DevService) private readonly dev: DevService,
     @Inject(BranchCommits) private readonly branchCommits: BranchCommits,
   ) {}
+
+  /**
+   * A branch as the editor shows it: its head, and a reader of its files, the drafts over the head.
+   * What an extension is written over, so that a draft already there is kept and merged, not lost.
+   */
+  async shown(projectId: string, branch: string): Promise<{ head: string; read: ReadShown }> {
+    await this.repositories.existing(projectId);
+    const { branches } = await this.executor.describeWorkspace(projectId);
+    const head = branches.find((known) => known.name === branch)?.head;
+    if (head === undefined) {
+      throw new ExecutorError(404, "not_found", `No branch ${branch} with a commit`);
+    }
+    return { head, read: await shownFiles(this.db, this.executor, { projectId, branch, head }) };
+  }
 
   private where(projectId: string, branch: string, path: string) {
     return and(
@@ -882,6 +905,88 @@ export class DraftsService {
       .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)));
   }
 
+  /** The texts of the drafts of the manifests, the workspace file and the lockfile of a branch. */
+  async packageDrafts(projectId: string, branch: string) {
+    const rows = await this.db
+      .select({
+        path: draftsTable.path,
+        content: draftsTable.content,
+        encoding: draftsTable.encoding,
+        updatedAt: draftsTable.updatedAt,
+      })
+      .from(draftsTable)
+      .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)));
+    return rows.flatMap((row) =>
+      PACKAGE_FILE.test(row.path) && row.content !== null && row.encoding === "utf-8"
+        ? [{ path: row.path, content: row.content, updatedAt: row.updatedAt }]
+        : [],
+    );
+  }
+
+  /**
+   * Saves the files a package change wrote as drafts, all or none and with one date: they are one
+   * change, which giving up one of them gives up with the others.
+   */
+  async savePackageFiles(
+    projectId: string,
+    branch: string,
+    files: readonly { path: string; content: string }[],
+    /** The drafts the change was worked out over: one saved since refuses the save (draft_changed). */
+    over: readonly { path: string; updatedAt: Date }[],
+  ) {
+    const held = new Map(over.map((draft) => [draft.path, draft.updatedAt]));
+    const status = await this.executor.status(projectId, {
+      branch,
+      paths: files.map((file) => file.path),
+    });
+    const onBranch = new Map(status.files.map((file) => [file.path, file.sha]));
+    const saved = await this.saveMany(projectId, {
+      branch,
+      drafts: files.map((file) => ({
+        path: file.path,
+        content: file.content,
+        base: status.head,
+        baseSha: onBranch.get(file.path) ?? null,
+        // Written over the draft it was worked out from: not a new file, whatever the branch has.
+        previous: held.get(file.path)?.toISOString() ?? null,
+      })),
+    });
+    return saved.drafts;
+  }
+
+  /**
+   * A package change is committed whole (ADR 0089): when the branch holds a draft of the lockfile,
+   * the commit takes every draft of the manifests, of the workspace file and of that lockfile, and
+   * the lockfile must be the one the manifests ask, or the branch would refuse every install.
+   * True when it did the check, so that the tool does not write the lockfile again after it.
+   */
+  private async checkPackageCommit(projectId: string, branch: string, paths: readonly string[]) {
+    if (!paths.some((path) => PACKAGE_FILE.test(path))) return false;
+    const held = await this.packageDrafts(projectId, branch);
+    if (!held.some((draft) => draft.path === LOCKFILE)) return false;
+    const apart = held.filter((draft) => !paths.includes(draft.path));
+    if (apart.length > 0) {
+      throw new ExecutorError(
+        400,
+        "invalid",
+        `A package change is committed whole: also take ${apart.map((draft) => draft.path).join(", ")}`,
+      );
+    }
+    const checked = await this.executor.verifyPackages(
+      projectId,
+      branch,
+      held.map(({ path, content }) => ({ path, content })),
+    );
+    if (!checked.consistent) {
+      throw new ExecutorError(
+        400,
+        "invalid",
+        "The lockfile does not hold what the manifests ask: change the package again, or give up its drafts",
+      );
+    }
+    return true;
+  }
+
   /**
    * Gives up a draft: the file is as the branch has it. A deletion that is given up takes with it
    * the rewrites it was saved with (the export of a deleted table, an import): « Keep the file »
@@ -891,6 +996,44 @@ export class DraftsService {
    */
   async discard(projectId: string, branch: string, path: string) {
     await this.repositories.existing(projectId);
+    const relock =
+      PACKAGE_FILE.test(path) &&
+      (await this.packageDrafts(projectId, branch)).some((draft) => draft.path === LOCKFILE);
+    await this.discardDraft(projectId, branch, path);
+    if (relock) await this.relockPackages(projectId, branch);
+  }
+
+  /**
+   * A package change given up while another is pending leaves the lockfile of both: it is worked out
+   * again over the drafts that are left (ADR 0089). With no manifest left there is no change, and
+   * the lockfile and the decisions are given up too. A decision an admin took for a change that
+   * stays is taken again by the admin, the scripts being blocked until then.
+   */
+  private async relockPackages(projectId: string, branch: string) {
+    const held = await this.packageDrafts(projectId, branch);
+    if (!held.some((draft) => /(?:^|\/)package\.json$/.test(draft.path))) {
+      await this.db
+        .delete(draftsTable)
+        .where(
+          and(
+            eq(draftsTable.projectId, projectId),
+            eq(draftsTable.branch, branch),
+            sql`${draftsTable.path} ~ ${PACKAGE_FILE_SQL}`,
+          ),
+        );
+      return;
+    }
+    const relocked = await this.executor.relockPackages(
+      projectId,
+      branch,
+      held.map(({ path, content }) => ({ path, content })),
+    );
+    if (relocked.files.length > 0) {
+      await this.savePackageFiles(projectId, branch, relocked.files, held);
+    }
+  }
+
+  private async discardDraft(projectId: string, branch: string, path: string) {
     await this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({ content: draftsTable.content })
@@ -914,6 +1057,20 @@ export class DraftsService {
               )
           : []
       ).filter((sibling) => sibling.path !== path);
+      // The files of one package change (same call, same date) are given up together, the
+      // authorization of a script with them.
+      if (row !== undefined && PACKAGE_FILE.test(path)) {
+        await tx
+          .delete(draftsTable)
+          .where(
+            and(
+              eq(draftsTable.projectId, projectId),
+              eq(draftsTable.branch, branch),
+              sameCall,
+              sql`${draftsTable.path} ~ ${PACKAGE_FILE_SQL}`,
+            ),
+          );
+      }
       await tx.delete(draftsTable).where(this.where(projectId, branch, path));
       const deleted = siblings.filter((sibling) => sibling.content === null);
       // A file the deletion emptied (a controller it took the last route from) was deleted with
@@ -1169,6 +1326,7 @@ export class DraftsService {
       );
     }
     await this.refuseIgnored(projectId, body.branch, rows, current);
+    const lockfileChecked = await this.checkPackageCommit(projectId, body.branch, paths);
     const found = findSecrets(
       rows.flatMap((row) =>
         row.encoding === "utf-8" && row.content !== null
@@ -1222,6 +1380,7 @@ export class DraftsService {
       commit: result.commit,
       paths: rows.map((row) => row.path),
       renames: rows.flatMap((row) => row.renames),
+      lockfileChecked,
     });
     return { ...result, committed: kept.map((row) => row.path).toSorted() };
   }

@@ -9,7 +9,7 @@ import type { MigrationWarning } from "#src/migrations/migration-warnings";
  * the project, its migrations, then the start of its applications. The migrations: the same folder
  * and install, drizzle-kit, then a commit of what it wrote. The lockfile: the folder, the versions
  * pnpm resolves, then a commit of `pnpm-lock.yaml`. The install: the folder and its install, nothing
- * else, which the editor starts for a branch that has none, so that TypeScript can read it.
+ * else, which the editor starts for a branch that has none, so that TypeScript can read it. The
  */
 export type StepName =
   | "checkout"

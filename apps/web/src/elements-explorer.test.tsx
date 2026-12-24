@@ -1,7 +1,7 @@
 import "./styles.css";
 import { readFile } from "@repo/element-index";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 
@@ -10,6 +10,7 @@ import {
   getReadElementIndexMockHandler,
 } from "#src/api/generated/api.msw";
 import { ElementsExplorer } from "#src/components/elements-explorer";
+import { getPreferences, resetPreferences } from "#src/lib/preferences";
 import { project } from "#src/test-fixtures";
 import { mockApi } from "#src/testing";
 
@@ -88,5 +89,47 @@ describe("the versions in the list of elements", () => {
   it("keeps an older version in view while its file is the one open", async () => {
     const screen = await explorer(`${dir}confirm.v1.workflow.ts`);
     await expect.element(screen.getByText("v1", { exact: true })).toBeVisible();
+  });
+});
+
+describe("folding a group of the list of elements", () => {
+  beforeEach(() => resetPreferences(["elementsFolded"]));
+
+  it("folds and unfolds a group by its title, the chevron at the right edge", async () => {
+    const screen = await explorer();
+    const title = screen.getByRole("button", { name: /Workflows/ });
+    await expect.element(title).toHaveAttribute("aria-expanded", "true");
+    await expect.element(screen.getByText("Book appointment")).toBeVisible();
+    await userEvent.click(title);
+    await expect.element(title).toHaveAttribute("aria-expanded", "false");
+    await expect.element(screen.getByText("Book appointment")).not.toBeVisible();
+    // The count stays in the title of a folded group; the chevron is the last thing in its row.
+    await expect.element(title).toMatchTextContent(/Workflows\s*· 2/);
+    const row = title.element() as HTMLElement;
+    const chevron = row.querySelector("svg:last-of-type")!.getBoundingClientRect();
+    expect(Math.round(row.getBoundingClientRect().right - chevron.right)).toBeLessThanOrEqual(8);
+    await userEvent.click(title);
+    await expect.element(screen.getByText("Book appointment")).toBeVisible();
+  });
+
+  it("keeps a folded group folded from one visit to the next, by project", async () => {
+    const first = await explorer();
+    await userEvent.click(first.getByRole("button", { name: /Workflows/ }));
+    expect(getPreferences().elementsFolded[project.id]).toEqual(["workflow"]);
+    await first.unmount();
+    const again = await explorer();
+    await expect
+      .element(again.getByRole("button", { name: /Workflows/ }))
+      .toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("keeps the group of the open file unfolded", async () => {
+    resetPreferences(["elementsFolded"]);
+    const screen = await explorer(`${dir}book.workflow.ts`);
+    await userEvent.click(screen.getByRole("button", { name: /Workflows/ }));
+    await expect
+      .element(screen.getByRole("button", { name: /Workflows/ }))
+      .toHaveAttribute("aria-expanded", "true");
+    await expect.element(screen.getByText("Book appointment")).toBeVisible();
   });
 });

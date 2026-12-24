@@ -6,6 +6,7 @@ import { registerCodeTools } from "#src/code-tools";
 import { registerElementTools } from "#src/element-tools";
 import { buildGuide } from "#src/guide";
 import { registerOperateTools } from "#src/operate-tools";
+import { registerPackageTools } from "#src/package-tools";
 import { registerProjectTools } from "#src/project-tools";
 import { respond } from "#src/respond";
 
@@ -282,6 +283,7 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
   registerElementTools(server, api, { writes });
   registerProjectTools(server, api, { writes });
   registerOperateTools(server, api, { writes });
+  registerPackageTools(server, api, { writes });
 
   return server;
 }

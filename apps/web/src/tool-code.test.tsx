@@ -191,6 +191,46 @@ describe("the code of the tool in a project, brought up to date (K2)", () => {
     await expect.element(progress).toHaveTextContent("Réglés : 1 sur 2");
   });
 
+  it("puts the kinds of impact one under the other, each the whole width", async () => {
+    serve(() =>
+      outdated({
+        files: {
+          total: 3,
+          items: [
+            { path: "packages/workflow/src/wake.ts", status: "added" },
+            { path: "package.json", status: "modified" },
+          ],
+        },
+        conflicts: [conflict(ENGINE), conflict(ADMIN)],
+      }),
+    );
+    const { tab } = await openTab();
+    const stakes = tab.getByRole("region", { name: "Ce que cette mise à jour touche" });
+    await expect.element(stakes).toMatchTextContent(/Le moteur des workflows/);
+    const cards = [...stakes.element().querySelectorAll("details")].map(
+      (card) => card.parentElement!,
+    );
+    expect(cards.length).toBeGreaterThanOrEqual(3);
+    const boxes = () => cards.map((card) => card.getBoundingClientRect());
+    const before = boxes();
+    // One column: same left edge and width, each below the one before (no two side by side).
+    for (const box of before) {
+      expect(box.left).toBe(before[0]!.left);
+      expect(box.width).toBe(before[0]!.width);
+    }
+    before
+      .slice(1)
+      .forEach((box, index) => expect(box.top).toBeGreaterThanOrEqual(before[index]!.bottom));
+    // Opening one moves the ones under it and stretches none of the others.
+    await stakes
+      .getByText(/Le moteur des workflows/)
+      .first()
+      .click();
+    const after = boxes();
+    expect(after[0]!.height).toBeGreaterThan(before[0]!.height);
+    after.slice(1).forEach((box, index) => expect(box.height).toBe(before[index + 1]!.height));
+  });
+
   it("shows no risk note for an update with neither conflict nor migration", async () => {
     serve(() => outdated());
     const { tab } = await openTab();

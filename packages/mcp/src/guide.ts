@@ -235,6 +235,16 @@ await transaction("borrow", async () => {
 \`lock(scope, value)\` names what the value is of (\`members\`) and is shared by every workflow that locks
 the same kind of value. A request that waits over 10 seconds is refused with a 409.
 
+## A route or a workflow
+
+A **simple route** answers with its own code, in the controller of its module: it lists, reads, adds,
+changes or deletes a row of a table, or calls a function. Make one with \`edit_route\` (\`new-route\`
+with \`does\`, \`crud\` for the five routes of a table), document it for Swagger (\`document\`,
+\`document-input\`, \`document-response\`) and give it blocks (\`add-block\`). Use a **workflow**
+(\`create_workflow\` with an HTTP trigger) as soon as the work has several steps that must not be done
+twice, a pause or a wait, retries, or a history of runs to read. A route that starts as a read and grows
+steps becomes a workflow: write the workflow, and have the route run it.
+
 ## Constraints of a table
 
 \`create_table\` writes the columns (\`optional\`, \`default\`, \`unique\`, relations) and, with

@@ -31,7 +31,7 @@ forms; this guide says how they look and respond.
 - Above a list, every control is 30 px tall (the default size: search, chips, views, actions), in
   every list and toolbar of a list, and the title and the icons sit on the same middle line as the
   controls beside them. 24 px is only for the controls inside the rows and the header of a dense
-  table. There is no third height. A page title is a line of 30 px with a mouse, controls beside it
+  table. There is no third height, but for a list set in a line of text ("Linked by [and]"): `compact` on `Select` and `Combobox`, 24 px with a mouse and 44 px under a finger. A page title is a line of 30 px with a mouse, controls beside it
   or not, so that it does not move from one page to the next.
 - A log of who did what and when (the activity of the accounts, later that of a project) is `ActivityTable` (`components/accounts/activity-table.tsx`) under a `ListHead`: a search, `FacetMenu` chips and a count of the lines that match, then a table of 30 px rows whose headers sort and whose pages go by `offset`. The server searches, filters and sorts the whole log; the query stays in the address.
 - An extensions list with nothing in it, or a catalogue that does not answer, says it with
