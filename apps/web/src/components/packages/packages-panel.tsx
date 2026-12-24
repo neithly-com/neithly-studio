@@ -22,6 +22,10 @@ export interface PackageChoice {
   name: string;
   /** The version a result of the search names; none for an installed package: the latest. */
   version?: string | undefined;
+  /** The name the manifest gives it when that is an alias: `name` is the one of the registry. */
+  installedAs?: string | undefined;
+  /** Set when the package is not from the registry: its page says where it comes from. */
+  source?: string | undefined;
   /** The page this one was opened from (a dependency of it), to go back to. */
   back?: PackageChoice | undefined;
 }

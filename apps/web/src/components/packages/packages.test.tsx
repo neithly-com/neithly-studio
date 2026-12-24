@@ -54,7 +54,7 @@ let imports: string[] = [];
 /** The dependencies a version of the package asks for, when it is not those of `details`. */
 const dependenciesOf: Record<string, Record<string, string>> = {};
 
-mockApi(
+const worker = mockApi(
   http.get(`*/projects/${PROJECT}/repository/files`, () =>
     HttpResponse.json({
       branch: "main",
@@ -253,6 +253,65 @@ it("shows the page of a package, with its scripts and flags, and removes it in o
   await expect
     .poll(() => sent)
     .toEqual([{ branch: "main", action: "remove", name: "necord", target: "apps/bot" }]);
+});
+
+it("opens an installed alias by the name of the registry, and offers no change to it yet (24 Dec)", async () => {
+  sent.length = 0;
+  const screen = await render(
+    withClient(
+      <PackagePage
+        projectId={PROJECT}
+        branch="main"
+        // `"native": "catalog:"` standing for `npm:necord@^7`: the page reads `necord`.
+        choice={{ name: "necord", installedAs: "native" }}
+        installed={[
+          {
+            target: "apps/bot",
+            dependencies: [{ ...dep("native", "catalog:"), registryName: "necord" }],
+          },
+        ]}
+        blocked={undefined}
+        onClose={() => {}}
+      />,
+    ),
+  );
+  await expect.element(screen.getByRole("heading", { name: /necord/ })).toBeVisible();
+  await expect.element(screen.getByText("Ce paquet n'existe pas.")).not.toBeInTheDocument();
+  // The name the manifest gives it stays visible.
+  await expect.element(screen.getByText(/Installé sous le nom native/)).toBeVisible();
+  // A change would write the name of the registry beside the alias: not offered until it is handled.
+  await expect.element(screen.getByRole("button", { name: "Retirer" })).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: /Mettre à jour|Ajouter/ }))
+    .not.toBeInTheDocument();
+  expect(sent).toEqual([]);
+});
+
+it("says a package that is not from npm has no page there, and asks the registry nothing (24 Dec)", async () => {
+  const before = asked.length;
+  let read = 0;
+  worker.use(
+    http.get(`*/projects/${PROJECT}/packages/details`, () => {
+      read += 1;
+      return HttpResponse.json({}, { status: 404 });
+    }),
+  );
+  const screen = await render(
+    withClient(
+      <PackagePage
+        projectId={PROJECT}
+        branch="main"
+        choice={{ name: "@repo/tsconfig", source: "workspace:*" }}
+        installed={[]}
+        blocked={undefined}
+        onClose={() => {}}
+      />,
+    ),
+  );
+  await expect.element(screen.getByText(/sa source est workspace:\*/)).toBeVisible();
+  await expect.element(screen.getByText("Ce paquet n'existe pas.")).not.toBeInTheDocument();
+  expect(read).toBe(0);
+  expect(asked.length).toBe(before);
 });
 
 it("offers nothing to change for a role that only reads", async () => {

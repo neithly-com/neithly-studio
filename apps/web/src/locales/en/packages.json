@@ -49,6 +49,8 @@
     "noDependencies": "This package has no dependency.",
     "projectRoot": "the project root",
     "installedIn": "Installed in {{where}}",
+    "alias": "Installed as {{alias}}",
+    "notFromNpm": "This package does not come from npm (its source is {{source}}), so it has no page.",
     "types": {
       "included": "Types included",
       "none": "No types included"

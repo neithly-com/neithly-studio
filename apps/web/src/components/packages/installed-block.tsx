@@ -67,11 +67,23 @@ export function InstalledBlock({
                 <li key={dependency.name}>
                   <button
                     type="button"
-                    aria-pressed={chosen?.name === dependency.name}
+                    aria-pressed={chosen?.name === (dependency.registryName ?? dependency.name)}
                     className={cn(row)}
-                    onClick={() => onChoose({ name: dependency.name })}
+                    onClick={() =>
+                      onChoose(
+                        dependency.source
+                          ? { name: dependency.name, source: dependency.source }
+                          : dependency.registryName
+                            ? { name: dependency.registryName, installedAs: dependency.name }
+                            : { name: dependency.name },
+                      )
+                    }
                   >
-                    <PackageLogo projectId={projectId} name={dependency.name} className="size-4" />
+                    <PackageLogo
+                      projectId={projectId}
+                      name={dependency.registryName ?? dependency.name}
+                      className="size-4"
+                    />
                     <span className="min-w-0 flex-1 truncate">{dependency.name}</span>
                     {dependency.dev && (
                       <span className="rounded bg-muted px-1 text-xs text-muted-foreground">
