@@ -174,7 +174,11 @@ export async function simulate(
     ({ extension }) => extension.slug === slug,
   );
   if (!found) throw new Error(`${slug} has no hook at api.simulation@1`);
-  return found.hook.run(input, contextOf(found.extension, services, environment));
+  try {
+    return await found.hook.run(input, contextOf(found.extension, services, environment));
+  } catch (error) {
+    throw new Error(`The hook api.simulation@1 of ${slug} failed`, { cause: error });
+  }
 }
 
 /** The routes to mount: those enabled by the settings, with the overrides of the person. */

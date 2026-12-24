@@ -29,6 +29,12 @@ export class ExtensionSimulators implements OnModuleInit {
   onModuleInit() {
     const extensions = this.extensions;
     for (const slug of extensions?.simulators?.() ?? []) {
+      // A module that registered its own simulator keeps it: `register` throws on a second one,
+      // which would stop the whole app at start, with the order of the modules deciding.
+      if (this.registry.get(slug) !== undefined) {
+        console.warn(`${slug} has its own simulator: its hook at api.simulation@1 is not used`);
+        continue;
+      }
       this.registry.register(slug, (input, { signal }) => {
         if (extensions?.simulate === undefined) throw new Error("No runtime of the extensions");
         return extensions.simulate(slug, { ...input, signal });

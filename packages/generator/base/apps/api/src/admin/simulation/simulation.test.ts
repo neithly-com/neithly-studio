@@ -1,5 +1,5 @@
 import { GatewayTimeoutException, NotFoundException } from "@nestjs/common";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ExtensionSimulators } from "#src/admin/simulation/extension-simulators";
 import { SimulationRegistry, simulationResult } from "#src/admin/simulation/simulation";
@@ -119,6 +119,15 @@ describe("the simulation of an extension", () => {
     expect(calls).toMatchObject([
       ["neithly-com--permissions", { role: "r_user", profiles: ["p1"], person: "ada" }],
     ]);
+    // A simulator the module registered itself wins, and the clash does not stop the app.
+    const taken = new SimulationRegistry();
+    const own = async () => ({ rows: [] });
+    taken.register("neithly-com--permissions", own);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    new ExtensionSimulators(taken, extensions).onModuleInit();
+    expect(taken.get("neithly-com--permissions")).toBe(own);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
     // A runtime older than the point, or no extension at all, registers nothing.
     const bare = new SimulationRegistry();
     new ExtensionSimulators(bare, {}).onModuleInit();
