@@ -260,7 +260,7 @@
             },
             "control": {
               "type": "string",
-              "enum": ["text", "toggle", "select", "number", "choice"]
+              "enum": ["text", "toggle", "select", "number", "choice", "multiselect"]
             },
             "icon": {
               "type": "string",
@@ -368,6 +368,36 @@
                 "required": ["value", "label"],
                 "additionalProperties": false
               }
+            },
+            "choices": {
+              "type": "object",
+              "properties": {
+                "extension": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                },
+                "document": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              },
+              "required": ["document", "path", "key", "title"],
+              "additionalProperties": false
             },
             "key": {
               "type": "string",
@@ -566,7 +596,7 @@
                   },
                   "control": {
                     "type": "string",
-                    "enum": ["text", "toggle", "select", "number", "choice"]
+                    "enum": ["text", "toggle", "select", "number", "choice", "multiselect"]
                   },
                   "icon": {
                     "type": "string",
@@ -674,6 +704,36 @@
                       "required": ["value", "label"],
                       "additionalProperties": false
                     }
+                  },
+                  "choices": {
+                    "type": "object",
+                    "properties": {
+                      "extension": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9-]*$"
+                      },
+                      "document": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "path": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      }
+                    },
+                    "required": ["document", "path", "key", "title"],
+                    "additionalProperties": false
                   },
                   "key": {
                     "type": "string",
@@ -1158,7 +1218,14 @@
                             },
                             "control": {
                               "type": "string",
-                              "enum": ["text", "toggle", "select", "number", "choice"]
+                              "enum": [
+                                "text",
+                                "toggle",
+                                "select",
+                                "number",
+                                "choice",
+                                "multiselect"
+                              ]
                             },
                             "icon": {
                               "type": "string",
@@ -1266,6 +1333,36 @@
                                 "required": ["value", "label"],
                                 "additionalProperties": false
                               }
+                            },
+                            "choices": {
+                              "type": "object",
+                              "properties": {
+                                "extension": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9][a-z0-9-]*$"
+                                },
+                                "document": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "path": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "key": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "title": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                }
+                              },
+                              "required": ["document", "path", "key", "title"],
+                              "additionalProperties": false
                             },
                             "key": {
                               "type": "string",
@@ -1579,7 +1676,7 @@
                   },
                   "control": {
                     "type": "string",
-                    "enum": ["text", "toggle", "select", "number", "choice"]
+                    "enum": ["text", "toggle", "select", "number", "choice", "multiselect"]
                   },
                   "icon": {
                     "type": "string",
@@ -1688,6 +1785,36 @@
                       "additionalProperties": false
                     }
                   },
+                  "choices": {
+                    "type": "object",
+                    "properties": {
+                      "extension": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9-]*$"
+                      },
+                      "document": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "path": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      }
+                    },
+                    "required": ["document", "path", "key", "title"],
+                    "additionalProperties": false
+                  },
                   "key": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]+$"
@@ -1763,6 +1890,416 @@
             }
           },
           "required": ["type", "document", "path", "item", "removable", "maxItems"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "tabs"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "maxLength": 100,
+                      "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                    }
+                  },
+                  "required": ["key"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2}$"
+                  },
+                  "additionalProperties": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                }
+              ]
+            },
+            "tabs": {
+              "minItems": 1,
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  },
+                  "label": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                          }
+                        },
+                        "required": ["key"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^[a-z]{2}$"
+                        },
+                        "additionalProperties": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      }
+                    ]
+                  },
+                  "body": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    }
+                  }
+                },
+                "required": ["id", "label", "body"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["type", "label", "tabs"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "button"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "maxLength": 100,
+                      "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                    }
+                  },
+                  "required": ["key"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2}$"
+                  },
+                  "additionalProperties": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                }
+              ]
+            },
+            "tone": {
+              "default": "neutral",
+              "type": "string",
+              "enum": ["neutral", "danger"]
+            },
+            "opens": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            }
+          },
+          "required": ["type", "label", "tone", "opens"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "menu"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "maxLength": 100,
+                      "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                    }
+                  },
+                  "required": ["key"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2}$"
+                  },
+                  "additionalProperties": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                }
+              ]
+            },
+            "items": {
+              "minItems": 1,
+              "maxItems": 12,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                          }
+                        },
+                        "required": ["key"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^[a-z]{2}$"
+                        },
+                        "additionalProperties": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      }
+                    ]
+                  },
+                  "tone": {
+                    "default": "neutral",
+                    "type": "string",
+                    "enum": ["neutral", "danger"]
+                  },
+                  "opens": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  }
+                },
+                "required": ["label", "tone", "opens"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["type", "label", "items"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "dialog"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            },
+            "title": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "maxLength": 100,
+                      "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                    }
+                  },
+                  "required": ["key"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2}$"
+                  },
+                  "additionalProperties": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                }
+              ]
+            },
+            "body": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              }
+            },
+            "confirm": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "maxLength": 100,
+                          "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                        }
+                      },
+                      "required": ["key"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "pattern": "^[a-z]{2}$"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    }
+                  ]
+                },
+                "tone": {
+                  "default": "neutral",
+                  "type": "string",
+                  "enum": ["neutral", "danger"]
+                },
+                "does": {
+                  "type": "string",
+                  "enum": ["close", "remove-node"]
+                }
+              },
+              "required": ["label", "tone", "does"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["type", "id", "title", "body"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "drawer"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            },
+            "title": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "maxLength": 100,
+                      "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                    }
+                  },
+                  "required": ["key"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2}$"
+                  },
+                  "additionalProperties": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                }
+              ]
+            },
+            "body": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              }
+            }
+          },
+          "required": ["type", "id", "title", "body"],
           "additionalProperties": false
         },
         {
@@ -1867,6 +2404,11 @@
                   "minLength": 1,
                   "maxLength": 100
                 },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
                 "label": {
                   "anyOf": [
                     {
@@ -1901,8 +2443,22 @@
                   ]
                 }
               },
-              "required": ["when", "label"],
+              "required": ["label"],
               "additionalProperties": false
+            },
+            "lock": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "removeAlso": {
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
             },
             "actions": {
               "default": [],
@@ -1955,6 +2511,59 @@
               },
               "required": ["label", "default"],
               "additionalProperties": false
+            },
+            "menu": {
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+                          }
+                        },
+                        "required": ["key"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^[a-z]{2}$"
+                        },
+                        "additionalProperties": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      }
+                    ]
+                  },
+                  "tone": {
+                    "default": "neutral",
+                    "type": "string",
+                    "enum": ["neutral", "danger"]
+                  },
+                  "opens": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  }
+                },
+                "required": ["label", "tone", "opens"],
+                "additionalProperties": false
+              }
             },
             "movable": {
               "default": false,
@@ -2025,7 +2634,7 @@
                   },
                   "control": {
                     "type": "string",
-                    "enum": ["text", "toggle", "select", "number", "choice"]
+                    "enum": ["text", "toggle", "select", "number", "choice", "multiselect"]
                   },
                   "icon": {
                     "type": "string",
@@ -2133,6 +2742,36 @@
                       "required": ["value", "label"],
                       "additionalProperties": false
                     }
+                  },
+                  "choices": {
+                    "type": "object",
+                    "properties": {
+                      "extension": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9-]*$"
+                      },
+                      "document": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "path": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "key": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      }
+                    },
+                    "required": ["document", "path", "key", "title"],
+                    "additionalProperties": false
                   },
                   "key": {
                     "type": "string",

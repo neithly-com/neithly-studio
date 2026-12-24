@@ -46,6 +46,7 @@ export type ColumnComponent = {
   cells: z.infer<typeof fieldComponent>[];
   extend?: { at: string } | undefined;
 };
+export type MenuItem = { label: Words; tone: "neutral" | "danger"; opens: string };
 export type Words = string | { key: string } | Record<string, string>;
 
 /** The texts of an extension by language, then by key: its `locales/<language>.json` files. */
@@ -181,7 +182,25 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
       keysOf(component.item, title, found);
       if (component.add) take(component.add.label);
     }
+    if (component.type === "tabs") {
+      for (const tab of component.tabs) {
+        take(tab.label);
+        keysOf(tab.body, title, found);
+      }
+      take(component.label);
+    }
+    if (component.type === "button") take(component.label);
+    if (component.type === "menu") {
+      take(component.label);
+      for (const item of component.items) take(item.label);
+    }
+    if (component.type === "dialog" || component.type === "drawer") {
+      take(component.title);
+      keysOf(component.body, title, found);
+      if (component.type === "dialog") take(component.confirm?.label);
+    }
     if (component.type === "tree") {
+      for (const item of component.menu ?? []) take(item.label);
       for (const each of component.card.badges ?? []) take(each.text);
       take(component.apart?.label);
       take(component.add?.label);
@@ -262,9 +281,22 @@ const fieldComponent = z.object({
   document: z.string().min(1),
   path: z.string().min(1).max(200),
   label: text,
-  control: z.enum(["text", "toggle", "select", "number", "choice"]),
+  control: z.enum(["text", "toggle", "select", "number", "choice", "multiselect"]),
   icon: z.enum(FIELD_ICONS).optional(),
   options: z.array(option).max(100).optional(),
+  /**
+   * For `multiselect`: the choices come from an array of a document, possibly another extension's
+   * (shared, read only), and the value is the array of the chosen keys, in this field's document.
+   */
+  choices: z
+    .object({
+      extension: z.string().regex(EXTENSION_FOLDER).optional(),
+      document: z.string().min(1),
+      path: z.string().min(1).max(200),
+      key: z.string().min(1).max(100),
+      title: z.string().min(1).max(100),
+    })
+    .optional(),
   /** Names this field for `{field}` in the paths of the groups other extensions add to it. */
   key: z
     .string()
@@ -314,6 +346,12 @@ const column = z.object({
    * `choice-group` there, written in its own document (the scope of a whole row of icons).
    */
   extend: z.object({ at: z.string().regex(SLOT) }).optional(),
+});
+
+const menuItem = z.object({
+  label: text,
+  tone: z.enum(["neutral", "danger"]).default("neutral"),
+  opens: z.string().regex(/^[a-z][a-z0-9-]*$/),
 });
 
 /** Components of `ui@1`. Add one only with a new version of the vocabulary or a compatible field. */
@@ -375,6 +413,52 @@ const component: z.ZodType<Component> = z.lazy(() =>
       maxItems: z.int().min(1).max(200).default(50),
     }),
     z.object({
+      type: z.literal("tabs"),
+      label: text,
+      tabs: z
+        .array(
+          z.object({
+            id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+            label: text,
+            body: z.array(component).max(50),
+          }),
+        )
+        .min(1)
+        .max(8),
+    }),
+    z.object({
+      // A button that opens a dialog or a drawer of the same screen, by its `id`.
+      type: z.literal("button"),
+      label: text,
+      tone: z.enum(["neutral", "danger"]).default("neutral"),
+      opens: z.string().regex(/^[a-z][a-z0-9-]*$/),
+    }),
+    z.object({
+      type: z.literal("menu"),
+      label: text,
+      items: z.array(menuItem).min(1).max(12),
+    }),
+    z.object({
+      type: z.literal("dialog"),
+      id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+      title: text,
+      body: z.array(component).max(50),
+      /** The tool's own actions: close, or remove the tree card the dialog was opened from. */
+      confirm: z
+        .object({
+          label: text,
+          tone: z.enum(["neutral", "danger"]).default("neutral"),
+          does: z.enum(["close", "remove-node"]),
+        })
+        .optional(),
+    }),
+    z.object({
+      type: z.literal("drawer"),
+      id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+      title: text,
+      body: z.array(component).max(50),
+    }),
+    z.object({
       // Cards nested by a `parent` field of the rows of an array of a document (roles, profiles…).
       type: z.literal("tree"),
       document: z.string().min(1),
@@ -391,13 +475,30 @@ const component: z.ZodType<Component> = z.lazy(() =>
           .optional(),
       }),
       /** Rows whose field `when` is true leave the tree: a card of their own, below it. */
-      apart: z.object({ when: z.string().min(1).max(100), label: text }).optional(),
+      apart: z
+        .object({
+          /** A field of the row that is `true`, or... */
+          when: z.string().min(1).max(100).optional(),
+          /** ...a field of the root of the document that names the id of the card kept apart. */
+          id: z.string().min(1).max(200).optional(),
+          label: text,
+        })
+        .refine((apart) => (apart.when === undefined) !== (apart.id === undefined), {
+          message: "Name exactly one of `when` and `id`",
+        })
+        .optional(),
+      /** Rows whose field is `true` are neither removed nor moved; the card kept apart is never removed. */
+      lock: z.string().min(1).max(100).optional(),
+      /** Paths removed with a card, in the same document: `*` stands for any key, `{id}` for the card. */
+      removeAlso: z.array(z.string().min(1).max(200)).max(8).optional(),
       /** What the menu of a card offers; the tool does each one, the extension never runs code. */
       actions: z
         .array(z.enum(["rename", "add", "remove"]))
         .max(3)
         .default([]),
       add: z.object({ label: text, default: z.json() }).optional(),
+      /** More entries of the menu of a card: each opens a dialog or a drawer of the screen. */
+      menu: z.array(menuItem).max(8).optional(),
       /** Drag a card under another, or «Place under…» from the keyboard. */
       movable: z.boolean().default(false),
       /** Fields of the card chosen, shown beside the tree; their paths hold `{node}`. */
@@ -422,7 +523,16 @@ export type Component =
       document: string;
       path: string;
       label: Words;
-      control: "text" | "toggle" | "select" | "number" | "choice";
+      control: "text" | "toggle" | "select" | "number" | "choice" | "multiselect";
+      choices?:
+        | {
+            extension?: string | undefined;
+            document: string;
+            path: string;
+            key: string;
+            title: string;
+          }
+        | undefined;
       icon?: (typeof FIELD_ICONS)[number] | undefined;
       key?: string | undefined;
       extend?: { at: string } | undefined;
@@ -457,8 +567,22 @@ export type Component =
       removable: boolean;
       maxItems: number;
     }
+  | { type: "tabs"; label: Words; tabs: { id: string; label: Words; body: Component[] }[] }
+  | { type: "button"; label: Words; tone: "neutral" | "danger"; opens: string }
+  | { type: "menu"; label: Words; items: MenuItem[] }
+  | {
+      type: "dialog";
+      id: string;
+      title: Words;
+      body: Component[];
+      confirm?:
+        | { label: Words; tone: "neutral" | "danger"; does: "close" | "remove-node" }
+        | undefined;
+    }
+  | { type: "drawer"; id: string; title: Words; body: Component[] }
   | {
       type: "tree";
+      menu?: MenuItem[] | undefined;
       document: string;
       path: string;
       id: string;
@@ -468,7 +592,9 @@ export type Component =
         subtitle?: string | undefined;
         badges?: { when: string; text: Words }[] | undefined;
       };
-      apart?: { when: string; label: Words } | undefined;
+      apart?: { when?: string | undefined; id?: string | undefined; label: Words } | undefined;
+      lock?: string | undefined;
+      removeAlso?: string[] | undefined;
       actions: ("rename" | "add" | "remove")[];
       add?: { label: Words; default: unknown } | undefined;
       movable: boolean;

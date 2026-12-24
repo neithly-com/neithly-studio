@@ -454,3 +454,75 @@ describe("a tree of cards", () => {
     ).toBeGreaterThan(0);
   });
 });
+
+describe("dialogs, tabs, menus and a choice among a shared list", () => {
+  it("reads tabs, a button, a menu, a dialog, a drawer and a multiselect", () => {
+    const body = [
+      { type: "tabs", label: { key: "t" }, tabs: [{ id: "one", label: { key: "one" }, body: [] }] },
+      { type: "button", label: { key: "b" }, opens: "pick" },
+      { type: "menu", label: { key: "m" }, items: [{ label: { key: "i" }, opens: "pick" }] },
+      {
+        type: "dialog",
+        id: "pick",
+        title: { key: "d" },
+        body: [
+          {
+            type: "field",
+            document: "p.json",
+            path: "availableFor",
+            label: { key: "f" },
+            control: "multiselect",
+            choices: {
+              extension: "neithly-com--permissions",
+              document: "p.json",
+              path: "roles",
+              key: "id",
+              title: "name",
+            },
+          },
+        ],
+        confirm: { label: { key: "c" }, tone: "danger", does: "remove-node" },
+      },
+      { type: "drawer", id: "side", title: { key: "s" }, body: [] },
+    ];
+    const files = {
+      "a.screen.json": JSON.stringify({ ...valid, body }),
+      "locales/en.json": "{}",
+    };
+    expect(readScreens(files).problems).toEqual([]);
+    const said = screenProblems(files).join("\n");
+    for (const key of ["t", "one", "b", "m", "i", "d", "f", "c", "s"]) {
+      expect(said).toContain(`"${key}"`);
+    }
+  });
+
+  it("refuses a confirm that runs something else than the tool's own actions", () => {
+    const bad = {
+      type: "dialog",
+      id: "x",
+      title: "T",
+      body: [],
+      confirm: { label: "Go", does: "run-code" },
+    };
+    expect(
+      readScreens({ "a.screen.json": JSON.stringify({ ...valid, body: [bad] }) }).problems.length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("asks a tree to name its card apart by a flag or by an id, not both", () => {
+    const tree = (apart: unknown) => ({
+      type: "tree",
+      document: "p.json",
+      path: "roles",
+      card: { title: "name" },
+      apart,
+    });
+    const problems = (apart: unknown) =>
+      readScreens({ "a.screen.json": JSON.stringify({ ...valid, body: [tree(apart)] }) }).problems;
+    expect(problems({ id: "defaultRole", label: "Apart" })).toEqual([]);
+    expect(problems({ when: "default", label: "Apart" })).toEqual([]);
+    expect(problems({ when: "default", id: "defaultRole", label: "Apart" }).length).toBeGreaterThan(
+      0,
+    );
+  });
+});

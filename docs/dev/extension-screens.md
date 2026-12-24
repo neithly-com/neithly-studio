@@ -130,10 +130,33 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
 - `movable`: drag a card (after a short press) under another, or use "Place under…" in its menu.
   The places are the tool's: never under itself, under what is under it, or under a card kept apart.
   A move writes the `parent` field, a draft of the branch like any other write.
-- `apart`: rows whose field `when` is `true` leave the tree and show below it under the label (the
+- `apart`: rows whose field `when` is `true`, or the row whose id a field of the root names
+  (`"id": "defaultRole"`), leave the tree and show below it under the label (the
   default role). They cannot take a card, nor be moved.
 - `actions`: `rename` (the `title` field), `add` (a child, from `add.default`, with an identifier
   made by the tool when it has none) and `remove` (what was under it goes up one place). The tool does
   them; the extension runs nothing.
+- `lock`: a field of the row; rows where it is `true` are neither moved nor removed (the system
+  role). The card kept apart is never removed.
+- `removeAlso`: paths removed with the card in the same document, `*` standing for any key and
+  `{id}` for the card (`"rules.*.{id}"`): its rules go with it, in the same draft.
+- `menu`: more entries in the menu of a card, each opening a `dialog` or a `drawer` of the screen
+  (`{ "label", "tone", "opens" }`); the body of that dialog reaches the card with `{node}`.
 - `detail`: fields shown beside the tree for the card chosen, `{node}` being its place in the array.
 - A reader sees the tree and has no drag and no menu.
+
+## Tabs, buttons, menus, dialogs, drawers
+
+- `tabs`: `{ "label", "tabs": [{ "id", "label", "body": [...] }] }`, one body shown at a time.
+- `dialog` and `drawer`: `{ "id", "title", "body": [...] }`, drawn only while opened, by a `button`
+  (`{ "label", "tone", "opens": "<id>" }`), an entry of a `menu` (`{ "label", "items": [{ "label",
+  "tone", "opens" }] }`) or an entry of the menu of a tree card. A dialog may have `confirm:
+  { "label", "tone", "does": "close" | "remove-node" }`: the tool's own actions, never code of the
+  extension. `remove-node` removes the tree card the dialog was opened from. A reader has the
+  buttons and menus disabled.
+- A `field` with `"control": "multiselect"` and `"choices": { "extension"?, "document", "path",
+  "key", "title" }` picks several among the elements of an array of a document (another extension's
+  only if it declares it `shared`); the value is the array of the keys, in the field's own
+  document. A key saved that is no longer among the choices is still shown.
+- `{ "$generate": "id", "prefix": "r_" }` makes the prefix and a short random id once, when a row is
+  added.

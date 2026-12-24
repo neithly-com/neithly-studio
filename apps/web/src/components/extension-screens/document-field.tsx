@@ -15,6 +15,7 @@ import { readShown } from "#src/components/new-element";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
+import { MultiCombobox } from "#src/components/ui/multi-combobox";
 import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
 import {
@@ -123,8 +124,14 @@ export function generated(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(generated);
   if (value !== null && typeof value === "object") {
     const object = value as Record<string, unknown>;
-    if (object.$generate === "id" && Object.keys(object).length === 1) {
-      return crypto.randomUUID().slice(0, 8);
+    // `{ "$generate": "id", "prefix": "r_" }`: the prefix is kept, a short random id follows.
+    const prefix = typeof object.prefix === "string" ? object.prefix : "";
+    if (
+      object.$generate === "id" &&
+      Object.keys(object).every((key) => key === "$generate" || key === "prefix") &&
+      /^[a-z][a-z0-9_]{0,10}$|^$/.test(prefix)
+    ) {
+      return `${prefix}${crypto.randomUUID().slice(0, 8).replaceAll("-", "")}`;
     }
     return Object.fromEntries(
       Object.entries(object).map(([key, inner]) => [key, generated(inner)]),
@@ -204,6 +211,15 @@ export function DocumentField({
           vars={here}
           disabled={!document.data || !canWrite}
           onPick={(value) => void save(value)}
+        />
+      ) : component.control === "multiselect" ? (
+        <MultiChoice
+          id={id}
+          component={component}
+          where={where}
+          current={current}
+          disabled={!document.data || !canWrite}
+          onChange={(value) => void save(value)}
         />
       ) : component.control === "select" ? (
         <Select
@@ -481,5 +497,69 @@ function GroupButton({ part, from, vars }: { part: GroupPart; from: Where; vars:
           ))}
       </MenuPopup>
     </MenuRoot>
+  );
+}
+
+/**
+ * A choice of several, whose options are the elements of an array of a document: another
+ * extension's too, read only and only if it declares that document shared. A key that is saved and
+ * no longer among the options is still shown, so that nothing is dropped without a word.
+ */
+function MultiChoice({
+  id,
+  component,
+  where,
+  current,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  component: FieldComponent;
+  where: Where;
+  current: unknown;
+  disabled: boolean;
+  onChange: (value: string[]) => void;
+}) {
+  const { t, i18n } = useTranslation("screens");
+  const source = component.choices;
+  const from: Where = { ...where, extension: source?.extension ?? where.extension };
+  const shared =
+    source?.extension === undefined ||
+    source.extension === where.extension ||
+    where.documents
+      .find((one) => one.extension === source.extension)
+      ?.declarations.some((one) => one.file === source.document && one.shared);
+  const read = useQuery({
+    ...documentQuery(from, source?.document ?? ""),
+    enabled: source !== undefined && shared === true,
+  });
+  const found = source && shared ? readAt(read.data?.value, source.path) : undefined;
+  const options = (Array.isArray(found) ? found : []).flatMap((element) => {
+    const value = source ? readAt(element, source.key) : undefined;
+    const title = source ? readAt(element, source.title) : undefined;
+    return typeof value === "string" && typeof title === "string" ? [{ value, label: title }] : [];
+  });
+  const picked = Array.isArray(current)
+    ? current.filter((one): one is string => typeof one === "string")
+    : [];
+  const known = new Set(options.map((one) => one.value));
+  // What is saved but gone from the options stays in the field, said as such.
+  const all = [
+    ...options,
+    ...picked.filter((one) => !known.has(one)).map((one) => ({ value: one, label: one })),
+  ];
+  if (source && shared === false) {
+    return <span className="text-xs text-muted-foreground">{t("table.notShared")}</span>;
+  }
+  return (
+    <MultiCombobox
+      id={id}
+      className="w-72"
+      options={all}
+      value={picked}
+      onValueChange={onChange}
+      disabled={disabled}
+      searchLabel={sayIn(i18n.language, component.label, where.messages)}
+    />
   );
 }

@@ -31,5 +31,8 @@
     "placeUnder": "Place under…",
     "topLevel": "Top level",
     "remove": "Remove"
+  },
+  "dialog": {
+    "close": "Close"
   }
 }

@@ -6,8 +6,16 @@ import {
   DocumentField,
   generated,
   useExtensionDocument,
+  type Vars,
   type Where,
 } from "#src/components/extension-screens/document-field";
+import { OpenProvider, useHasOpener } from "#src/components/extension-screens/screen-open";
+import {
+  ButtonView,
+  DialogView,
+  MenuView,
+  TabsView,
+} from "#src/components/extension-screens/screen-panels";
 import { TableView } from "#src/components/extension-screens/screen-table";
 import { TreeView } from "#src/components/extension-screens/screen-tree";
 import { Button } from "#src/components/ui/button";
@@ -25,29 +33,33 @@ export function ScreenBody({
   body,
   where,
   depth = 0,
+  vars,
 }: {
   body: readonly ExtensionScreenComponent[];
   where: Where;
   /** A slot opened in a slot is not drawn: one level only in v1. */
   depth?: number;
+  /** What a dialog was opened for: the place of the card, for the paths of its fields. */
+  vars?: Vars;
 }) {
-  return (
-    <>
-      {body.map((component, index) => (
-        <Part key={index} component={component} where={where} depth={depth} />
-      ))}
-    </>
-  );
+  // A screen has one place where dialogs and drawers open: the tabs and the dialogs share it.
+  const content = body.map((component, index) => (
+    <Part key={index} component={component} where={where} depth={depth} vars={vars} />
+  ));
+  const inside = useHasOpener();
+  return inside ? <>{content}</> : <OpenProvider>{content}</OpenProvider>;
 }
 
 function Part({
   component,
   where,
   depth,
+  vars,
 }: {
   component: ExtensionScreenComponent;
   where: Where;
   depth: number;
+  vars?: Vars | undefined;
 }) {
   const { t, i18n } = useTranslation("screens");
   const say = (words: Parameters<typeof sayIn>[1]) => sayIn(i18n.language, words, where.messages);
@@ -74,7 +86,7 @@ function Part({
         </div>
       );
     case "field":
-      return <DocumentField component={component} where={where} />;
+      return <DocumentField component={component} where={where} vars={vars} />;
     case "table":
       return <TableView component={component} where={where} />;
     case "column":
@@ -97,6 +109,15 @@ function Part({
       );
     case "list":
       return <ListView component={component} where={where} />;
+    case "tabs":
+      return <TabsView component={component} where={where} depth={depth} />;
+    case "button":
+      return <ButtonView component={component} where={where} />;
+    case "menu":
+      return <MenuView component={component} where={where} />;
+    case "dialog":
+    case "drawer":
+      return <DialogView component={component} where={where} />;
     case "tree":
       return <TreeView component={component} where={where} />;
     case "slot":

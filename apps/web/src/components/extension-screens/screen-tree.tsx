@@ -10,6 +10,7 @@ import {
   useExtensionDocument,
   type Where,
 } from "#src/components/extension-screens/document-field";
+import { useOpener } from "#src/components/extension-screens/screen-open";
 import { Button } from "#src/components/ui/button";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
@@ -41,6 +42,7 @@ export function TreeView({ component, where }: { component: TreeComponent; where
   const [dragged, setDragged] = useState<string>();
   // A drag starts only after a short press, so that a click never moves a card.
   const press = usePressToDrag();
+  const { open: openDialog } = useOpener();
   if (!available) return null;
 
   const say = (words: Parameters<typeof sayIn>[1]) => sayIn(i18n.language, words, where.messages);
@@ -49,7 +51,16 @@ export function TreeView({ component, where }: { component: TreeComponent; where
     .slice(0, component.maxItems)
     .filter((row): row is Row => typeof row === "object" && row !== null);
   const idOf = (row: Row) => text(row, component.id);
-  const isApart = (row: Row) => component.apart !== undefined && row[component.apart.when] === true;
+  // The card kept apart is a flag of the row, or the id named by a field of the root.
+  const apartId = component.apart?.id
+    ? readAt(document.data?.value, component.apart.id)
+    : undefined;
+  const isApart = (row: Row) =>
+    component.apart?.when !== undefined
+      ? row[component.apart.when] === true
+      : typeof apartId === "string" && idOf(row) === apartId;
+  /** Locked rows are neither moved nor removed, and the card kept apart is never removed. */
+  const isLocked = (row: Row) => component.lock !== undefined && row[component.lock] === true;
   const ids = new Set(rows.flatMap((row) => idOf(row) ?? []));
   const parentOf = (row: Row) => {
     const parent = text(row, component.parent);
@@ -92,6 +103,8 @@ export function TreeView({ component, where }: { component: TreeComponent; where
   };
   const move = (id: string, parent: string | undefined) => {
     const target = placesFor(id).some((row) => idOf(row) === parent);
+    const moving = rows.find((row) => idOf(row) === id);
+    if (moving === undefined || isLocked(moving) || isApart(moving)) return;
     if (parent !== undefined && !target) return;
     void write(
       rows.map((row) => {
@@ -112,17 +125,25 @@ export function TreeView({ component, where }: { component: TreeComponent; where
   };
   const remove = (id: string) => {
     const above = rows.find((row) => idOf(row) === id);
-    const up = above === undefined ? undefined : parentOf(above);
+    if (above === undefined || isLocked(above) || isApart(above)) return;
+    const up = parentOf(above);
     // Its children go up one place: removing a card never removes what is under it.
-    void write(
-      rows
-        .filter((row) => idOf(row) !== id)
-        .map((row) => {
-          if (text(row, component.parent) !== id) return row;
-          const { [component.parent]: _gone, ...rest } = row;
-          return up === undefined ? rest : { ...rest, [component.parent]: up };
-        }),
-    );
+    const left = rows
+      .filter((row) => idOf(row) !== id)
+      .map((row) => {
+        if (text(row, component.parent) !== id) return row;
+        const { [component.parent]: _gone, ...rest } = row;
+        return up === undefined ? rest : { ...rest, [component.parent]: up };
+      });
+    // What the card owns in the same document goes with it (its rules, say), in the same draft.
+    let value = writeAt(document.data?.value, component.path, [
+      ...left,
+      ...(Array.isArray(read) ? read.slice(rows.length) : []),
+    ]);
+    for (const path of component.removeAlso ?? []) {
+      value = withoutPath(value, path.replaceAll("{id}", id).split("."));
+    }
+    void replace(value);
     if (selected === id) setSelected(undefined);
   };
   const add = (parent: string | undefined) => {
@@ -154,11 +175,13 @@ export function TreeView({ component, where }: { component: TreeComponent; where
     const title = text(row, component.card.title) ?? id;
     const subtitle = component.card.subtitle ? text(row, component.card.subtitle) : undefined;
     const open = selected === id;
-    const places = component.movable && !standsApart ? placesFor(id) : [];
+    const locked = isLocked(row);
+    const places = component.movable && !standsApart && !locked ? placesFor(id) : [];
+    const index = rows.indexOf(row);
     return (
       <li key={id} className="flex flex-col gap-2">
         <div
-          draggable={canWrite && component.movable && !standsApart}
+          draggable={canWrite && component.movable && !standsApart && !locked}
           onPointerDown={press.onPointerDown}
           onDragStart={(event) => dragStart(event, id)}
           onDragEnd={() => {
@@ -183,7 +206,7 @@ export function TreeView({ component, where }: { component: TreeComponent; where
           )}
           style={{ marginLeft: depth * 24 }}
         >
-          {canWrite && component.movable && !standsApart && (
+          {canWrite && component.movable && !standsApart && !locked && (
             <GripVertical aria-hidden className="size-4 text-muted-foreground" />
           )}
           <button
@@ -217,59 +240,77 @@ export function TreeView({ component, where }: { component: TreeComponent; where
                 </span>
               ),
           )}
-          {canWrite && (component.actions.length > 0 || places.length > 0 || component.movable) && (
-            <MenuRoot>
-              <Menu.Trigger
-                render={<IconButton label={t("tree.menu", { name: title })} variant="ghost" />}
-              >
-                <Ellipsis aria-hidden />
-              </Menu.Trigger>
-              <MenuPopup className="min-w-48">
-                {component.actions.includes("rename") && (
-                  <Menu.Item className={menuItem} onClick={() => setRenaming(id)}>
-                    {t("tree.rename")}
-                  </Menu.Item>
-                )}
-                {component.actions.includes("add") && component.add && !standsApart && (
-                  <Menu.Item className={menuItem} onClick={() => add(id)}>
-                    {say(component.add.label)}
-                  </Menu.Item>
-                )}
-                {component.movable && !standsApart && (
-                  <>
-                    <Menu.Separator className="-mx-1 my-1 h-px bg-border" />
-                    <div className="px-2 py-1 text-xs text-muted-foreground">
-                      {t("tree.placeUnder")}
-                    </div>
-                    <Menu.Item className={menuItem} onClick={() => move(id, undefined)}>
-                      {t("tree.topLevel")}
+          {canWrite &&
+            (component.actions.length > 0 ||
+              (component.menu?.length ?? 0) > 0 ||
+              places.length > 0) && (
+              <MenuRoot>
+                <Menu.Trigger
+                  render={<IconButton label={t("tree.menu", { name: title })} variant="ghost" />}
+                >
+                  <Ellipsis aria-hidden />
+                </Menu.Trigger>
+                <MenuPopup className="min-w-48">
+                  {component.actions.includes("rename") && (
+                    <Menu.Item className={menuItem} onClick={() => setRenaming(id)}>
+                      {t("tree.rename")}
                     </Menu.Item>
-                    {places.map((place) => (
-                      <Menu.Item
-                        key={idOf(place)}
-                        className={menuItem}
-                        onClick={() => move(id, idOf(place))}
-                      >
-                        {text(place, component.card.title) ?? idOf(place)}
+                  )}
+                  {component.actions.includes("add") && component.add && !standsApart && (
+                    <Menu.Item className={menuItem} onClick={() => add(id)}>
+                      {say(component.add.label)}
+                    </Menu.Item>
+                  )}
+                  {component.movable && !standsApart && !locked && (
+                    <>
+                      <Menu.Separator className="-mx-1 my-1 h-px bg-border" />
+                      <div className="px-2 py-1 text-xs text-muted-foreground">
+                        {t("tree.placeUnder")}
+                      </div>
+                      <Menu.Item className={menuItem} onClick={() => move(id, undefined)}>
+                        {t("tree.topLevel")}
                       </Menu.Item>
-                    ))}
-                  </>
-                )}
-                {component.actions.includes("remove") && (
-                  <>
-                    <Menu.Separator className="-mx-1 my-1 h-px bg-border" />
+                      {places.map((place) => (
+                        <Menu.Item
+                          key={idOf(place)}
+                          className={menuItem}
+                          onClick={() => move(id, idOf(place))}
+                        >
+                          {text(place, component.card.title) ?? idOf(place)}
+                        </Menu.Item>
+                      ))}
+                    </>
+                  )}
+                  {(component.menu ?? []).map((item) => (
                     <Menu.Item
-                      className={cn(menuItem, "text-status-failed")}
-                      onClick={() => remove(id)}
+                      key={item.opens}
+                      className={cn(menuItem, item.tone === "danger" && "text-status-failed")}
+                      onClick={() =>
+                        openDialog({
+                          id: item.opens,
+                          vars: { node: `${component.path}.${index}` },
+                          removeNode: () => remove(id),
+                        })
+                      }
                     >
-                      <Trash2 aria-hidden className="size-4" />
-                      {t("tree.remove")}
+                      {say(item.label)}
                     </Menu.Item>
-                  </>
-                )}
-              </MenuPopup>
-            </MenuRoot>
-          )}
+                  ))}
+                  {component.actions.includes("remove") && !standsApart && !locked && (
+                    <>
+                      <Menu.Separator className="-mx-1 my-1 h-px bg-border" />
+                      <Menu.Item
+                        className={cn(menuItem, "text-status-failed")}
+                        onClick={() => remove(id)}
+                      >
+                        <Trash2 aria-hidden className="size-4" />
+                        {t("tree.remove")}
+                      </Menu.Item>
+                    </>
+                  )}
+                </MenuPopup>
+              </MenuRoot>
+            )}
         </div>
         {!standsApart && childrenOf(id).length > 0 && (
           <ul className="flex flex-col gap-2">
@@ -318,4 +359,21 @@ export function TreeView({ component, where }: { component: TreeComponent; where
       )}
     </div>
   );
+}
+
+/** A copy of the document without what the path names; `*` stands for every key at its level. */
+function withoutPath(document: unknown, path: string[]): unknown {
+  const [head, ...rest] = path;
+  if (head === undefined || typeof document !== "object" || document === null) return document;
+  if (Array.isArray(document)) return document;
+  const object = { ...(document as Row) };
+  const keys = head === "*" ? Object.keys(object) : [head];
+  for (const key of keys) {
+    if (!Object.hasOwn(object, key) || ["__proto__", "prototype", "constructor"].includes(key)) {
+      continue;
+    }
+    if (rest.length === 0) delete object[key];
+    else object[key] = withoutPath(object[key], rest);
+  }
+  return object;
 }

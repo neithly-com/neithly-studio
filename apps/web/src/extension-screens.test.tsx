@@ -117,8 +117,11 @@ const screens = {
               subtitle: "about",
               badges: [{ when: "system", text: "System" }],
             },
-            apart: { when: "default", label: "Outside the tree" },
-            actions: ["rename", "add", "remove"],
+            apart: { id: "defaultRole", label: "Outside the tree" },
+            lock: "system",
+            removeAlso: ["rules.*.{id}"],
+            menu: [{ label: "Delete…", tone: "danger", opens: "delete-role" }],
+            actions: ["rename", "add"],
             add: { label: "Add a role", default: { name: "New role" } },
             movable: true,
             maxItems: 100,
@@ -129,6 +132,59 @@ const screens = {
                 path: "{node}.about",
                 label: "About",
                 control: "text",
+              },
+            ],
+          },
+          {
+            type: "dialog",
+            id: "delete-role",
+            title: "Delete this role?",
+            body: [{ type: "text", text: "Its rules are removed with it." }],
+            confirm: { label: "Delete the role", tone: "danger", does: "remove-node" },
+          },
+        ],
+      },
+    },
+    {
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "tabs",
+        title: "Tabs",
+        at: "ui.project-page@1",
+        rank: 85,
+        body: [
+          {
+            type: "tabs",
+            label: "Parts",
+            tabs: [
+              {
+                id: "first",
+                label: "First",
+                body: [
+                  { type: "text", text: "Body of the first tab" },
+                  { type: "button", label: "Choose profiles", opens: "pick" },
+                ],
+              },
+              {
+                id: "second",
+                label: "Second",
+                body: [{ type: "text", text: "Body of the second" }],
+              },
+            ],
+          },
+          {
+            type: "dialog",
+            id: "pick",
+            title: "Available for",
+            body: [
+              {
+                type: "field",
+                document: "rights.json",
+                path: "availableFor",
+                label: "Roles",
+                control: "multiselect",
+                choices: { document: "rights.json", path: "tree", key: "id", title: "name" },
               },
             ],
           },
@@ -459,34 +515,68 @@ describe("the screens of extensions", () => {
 
   it("draws cards nested by their parent, moves one under another and keeps one apart", async () => {
     document = JSON.stringify({
+      defaultRole: "user",
       tree: [
         { id: "admin", name: "Admin", system: true },
         { id: "manager", name: "Manager", parent: "admin", about: "Runs a team" },
         { id: "support", name: "Support" },
-        { id: "user", name: "User", default: true },
+        { id: "user", name: "User" },
       ],
+      rules: { clients: { manager: { read: "allow" }, support: { read: "allow" } } },
     });
     const screen = await renderApp("/projects/boutique/screens/hello/roles?branch=main");
     await expect.element(screen.getByText("Manager", { exact: true })).toBeVisible();
     await expect.element(screen.getByText("Outside the tree")).toBeVisible();
     await expect.element(screen.getByText("System", { exact: true })).toBeVisible();
     await page.screenshot({ path: "./.shots/extension-tree.png" });
-    // "Place under…" offers only the places that are valid: never itself or what is under it.
+    // A locked card (Admin) has no place to take and no removal; the one apart has neither.
     await screen.getByRole("button", { name: "Menu de Admin" }).click();
+    expect(screen.getByRole("menuitem", { name: "Support" }).elements()).toHaveLength(0);
+    await screen.getByRole("menuitem", { name: "Delete…" }).click();
+    await screen.getByRole("button", { name: "Delete the role" }).click();
+    // The tool refuses to remove a locked card, whatever the dialog says.
+    expect(written).toHaveLength(0);
+    // "Place under…" offers only the places that are valid: never itself or what is under it.
+    await screen.getByRole("button", { name: "Menu de Manager" }).click();
     await expect.element(screen.getByRole("menuitem", { name: "Support" })).toBeVisible();
-    expect(screen.getByRole("menuitem", { name: "Manager" }).elements()).toHaveLength(0);
     expect(screen.getByRole("menuitem", { name: "User" }).elements()).toHaveLength(0);
     await screen.getByRole("menuitem", { name: "Support" }).click();
     await expect.poll(() => written.length).toBe(1);
     const moved = JSON.parse(written[0]!.content).tree;
-    expect(moved.find((row: { id: string }) => row.id === "admin").parent).toBe("support");
-    // Removing a card puts what is under it one place up.
-    await screen.getByRole("button", { name: "Menu de Admin" }).click();
-    await screen.getByRole("menuitem", { name: "Retirer" }).click();
+    expect(moved.find((row: { id: string }) => row.id === "manager").parent).toBe("support");
+    // Removing a card, once the dialog is confirmed, takes its rules with it and lifts its children.
+    await screen.getByRole("button", { name: "Menu de Support" }).click();
+    await screen.getByRole("menuitem", { name: "Delete…" }).click();
+    await expect.element(screen.getByText("Its rules are removed with it.")).toBeVisible();
+    await screen.getByRole("button", { name: "Delete the role" }).click();
     await expect.poll(() => written.length).toBe(2);
-    const kept = JSON.parse(written[1]!.content).tree;
-    expect(kept.map((row: { id: string }) => row.id)).toEqual(["manager", "support", "user"]);
-    expect(kept.find((row: { id: string }) => row.id === "manager").parent).toBe("support");
+    const kept = JSON.parse(written[1]!.content);
+    expect(kept.tree.map((row: { id: string }) => row.id)).toEqual(["admin", "manager", "user"]);
+    expect(kept.tree.find((row: { id: string }) => row.id === "manager").parent).toBeUndefined();
+    expect(kept.rules.clients).toEqual({ manager: { read: "allow" } });
+  });
+
+  it("draws tabs, opens a dialog with a button and picks several among another list", async () => {
+    document = JSON.stringify({
+      tree: [
+        { id: "admin", name: "Admin" },
+        { id: "support", name: "Support" },
+      ],
+      availableFor: ["support"],
+    });
+    const screen = await renderApp("/projects/boutique/screens/hello/tabs?branch=main");
+    await expect.element(screen.getByText("Body of the first tab")).toBeVisible();
+    await screen.getByRole("tab", { name: "Second" }).click();
+    await expect.element(screen.getByText("Body of the second")).toBeVisible();
+    await screen.getByRole("tab", { name: "First" }).click();
+    await screen.getByRole("button", { name: "Choose profiles" }).click();
+    await expect.element(screen.getByRole("dialog")).toBeVisible();
+    await page.screenshot({ path: "./.shots/extension-dialog.png" });
+    // The options are the elements of another list; what is saved is the array of their keys.
+    await screen.getByRole("combobox").click();
+    await screen.getByRole("option", { name: "Admin" }).click();
+    await expect.poll(() => written.length).toBe(1);
+    expect(JSON.parse(written[0]!.content).availableFor).toEqual(["support", "admin"]);
   });
 
   it("shows a reader the value and does not let them change it", async () => {
