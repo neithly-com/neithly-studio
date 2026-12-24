@@ -878,7 +878,13 @@ export function AddPartMenu({
   const catalogue = useMemo(
     () =>
       CATALOGUE.flatMap(({ id: section, kinds }) => [
-        { label: t(`add.groups.${section}`), items: kinds.map(itemOf), byName: false },
+        {
+          label: t(`add.groups.${section}`),
+          // The workflows' menu reads the same rule as the routes': what is not for a workflow
+          // is not offered here.
+          items: kinds.filter((kind) => CONTEXTS[kind].includes("workflow")).map(itemOf),
+          byName: false,
+        },
         ...(section === "calls" && workflows.length > 0
           ? [{ label: t("add.groups.workflows"), items: workflows.map(launching), byName: true }]
           : []),
