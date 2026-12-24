@@ -106,7 +106,7 @@ const MONOREPO = {
 };
 
 describe(
-  "the packages of a project, linked from the store the projects share (ADR 0094)",
+  "the packages of a project, linked from the store the projects share (ADR 0095)",
   { timeout: 90_000 },
   () => {
     let app: INestApplication;

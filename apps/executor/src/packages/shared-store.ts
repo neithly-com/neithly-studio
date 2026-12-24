@@ -1,22 +1,13 @@
 import { randomBytes } from "node:crypto";
-import {
-  copyFile,
-  lstat,
-  mkdir,
-  readdir,
-  readFile,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
+import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 
 import { isMap, isScalar, parseDocument } from "yaml";
 
 import type { Account } from "#src/command";
 
 /**
- * One copy of the packages for every project (ADR 0094). pnpm's global virtual store keeps the
+ * One copy of the packages for every project (ADR 0095). pnpm's global virtual store keeps the
  * packages in one folder and makes the `node_modules` of a project only links into it. Nobody
  * but the tool writes there: a system user of its own installs the lockfile of a project in a
  * scratch folder, from the server's registry, with no script and no pnpmfile; the project's own
@@ -31,7 +22,66 @@ import type { Account } from "#src/command";
 const MAX_FILES = 2_000;
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_DEPTH = 8;
-const SKIPPED = new Set(["node_modules", ".git", "dist", "build", ".turbo", ".next"]);
+const SKIPPED = ["node_modules", ".git", "dist", "build", ".turbo", ".next"];
+
+/**
+ * Copies the manifests and the lockfile of a folder into the scratch folder. A script of its own
+ * for Node, run as the project's user: the executor is root, and what the project's code put on
+ * the way (a link, a FIFO, a file swapped while it is read) must lead nowhere it may not go. Each
+ * file is opened without following a link and without blocking, checked on its descriptor, and
+ * read no further than the limit. Exits 1 when there is no lockfile, a file is not a regular
+ * one, or the tree is too large.
+ */
+const COPY_SCRIPT = `
+const fs = require("node:fs");
+const path = require("node:path");
+const [work, scratch, maxFiles, maxBytes, maxDepth, ...skipped] = process.argv.slice(1);
+const flags = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
+let files = 0;
+let bytes = 0;
+const fail = () => process.exit(1);
+const read = (file) => {
+  const fd = fs.openSync(file, flags);
+  try {
+    const info = fs.fstatSync(fd);
+    if (!info.isFile()) fail();
+    files += 1;
+    bytes += info.size;
+    if (files > Number(maxFiles) || bytes > Number(maxBytes)) fail();
+    const buffer = Buffer.alloc(info.size);
+    let done = 0;
+    while (done < info.size) {
+      const n = fs.readSync(fd, buffer, done, info.size - done, null);
+      if (n === 0) break;
+      done += n;
+    }
+    return buffer.subarray(0, done);
+  } finally {
+    fs.closeSync(fd);
+  }
+};
+const copy = (file) => {
+  const data = read(file);
+  const to = path.join(scratch, path.relative(work, file));
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.writeFileSync(to, data, { flag: "wx" });
+};
+const walk = (folder, depth) => {
+  if (depth > Number(maxDepth)) return;
+  for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+    const file = path.join(folder, entry.name);
+    if (entry.isDirectory()) {
+      if (!skipped.includes(entry.name)) walk(file, depth + 1);
+      continue;
+    }
+    const wanted = entry.name === "package.json" ||
+      (folder === work && entry.name === "pnpm-workspace.yaml");
+    if (wanted && entry.isFile()) copy(file);
+  }
+};
+copy(path.join(work, "pnpm-lock.yaml"));
+walk(work, 0);
+`;
 
 /**
  * The settings of `pnpm-workspace.yaml` the lockfile depends on, and no other: a project does not
@@ -65,6 +115,10 @@ export interface StoreHost {
     args: string[],
     signal?: AbortSignal,
   ): Promise<StoreRun>;
+  /** A command as `account` (the executor's own user without one); fails when it does. */
+  command(bin: string, args: string[], cwd: string, account: Account): Promise<unknown>;
+  /** Makes folders the account's, readable by every user and writable by it alone. */
+  claim(paths: string[], account: Account): Promise<void>;
   /** Makes a folder and what is in it the account's, closed to every other user. */
   own(path: string, account: Account): Promise<void>;
   /** Removes folders, as the account. */
@@ -113,14 +167,21 @@ export class SharedStore {
     await this.host.account();
   }
 
-  /** Makes the folders of the store, its user's. Called before a first fill. */
+  /**
+   * Makes the folders of the store, its user's and readable by every project. Only the folders:
+   * what the store user writes in them is readable as it comes, and a store is never made over
+   * (the projects' users could no longer read it, and 500 MB would be walked at each install).
+   */
   async prepare() {
     // The folder first: the user of the store takes the numbers that own it.
     await mkdir(this.dir, { recursive: true });
     const account = await this.host.account();
     await mkdir(join(this.packages, "v11"), { recursive: true });
     await mkdir(join(this.dir, "scratch"), { recursive: true });
-    await this.host.own(this.dir, account);
+    await this.host.claim(
+      [this.dir, this.packages, join(this.packages, "v11"), join(this.dir, "scratch")],
+      account,
+    );
     return account;
   }
 
@@ -128,12 +189,35 @@ export class SharedStore {
    * Installs the lockfile of the folder into the store, as its user. False when it cannot be done
    * the safe way: the install is then the project's own.
    */
-  async fill(work: string, signal?: AbortSignal): Promise<boolean> {
+  async fill(work: string, project: { account: Account }, signal?: AbortSignal): Promise<boolean> {
     const account = await this.prepare();
     const scratch = join(this.dir, "scratch", randomBytes(8).toString("hex"));
     try {
-      await mkdir(scratch, { recursive: true });
-      if (!(await this.copyManifests(work, scratch))) return false;
+      // The project's user copies the files, then the store user takes the folder: what the
+      // project's code does with its own folder reaches the store user's files by no link.
+      await mkdir(scratch);
+      await this.host.own(scratch, project.account);
+      try {
+        await this.host.command(
+          process.execPath,
+          [
+            "-e",
+            COPY_SCRIPT,
+            work,
+            scratch,
+            String(MAX_FILES),
+            String(MAX_BYTES),
+            String(MAX_DEPTH),
+            ...SKIPPED,
+          ],
+          work,
+          project.account,
+        );
+      } catch {
+        return false;
+      }
+      await this.host.own(scratch, account);
+      if (!(await this.keepWorkspaceSettings(scratch))) return false;
       await writeFile(join(scratch, ".npmrc"), `registry=${this.registry}\n`, { flag: "wx" });
       await this.host.own(scratch, account);
       const done = await this.host.pnpm(
@@ -160,6 +244,22 @@ export class SharedStore {
     }
   }
 
+  /** The workspace file of the scratch folder, kept to the settings the lockfile depends on. */
+  private async keepWorkspaceSettings(scratch: string) {
+    const path = join(scratch, "pnpm-workspace.yaml");
+    let text: string;
+    try {
+      text = await readFile(path, "utf8");
+    } catch {
+      // A project with no workspace file: nothing to keep.
+      return true;
+    }
+    const kept = sanitizedWorkspace(text);
+    if (kept === undefined) return false;
+    await writeFile(path, kept);
+    return true;
+  }
+
   /**
    * The folder a project gives pnpm as its store: a copy of the index and links to the packages
    * of the store, all the project user's own, so that it can write nothing of the store's.
@@ -167,18 +267,17 @@ export class SharedStore {
   async view(home: string, account: Account) {
     const view = join(home, ".store-view");
     const root = join(view, "v11");
-    await mkdir(join(root, "projects"), { recursive: true });
-    try {
-      await lstat(join(root, "index.db"));
-    } catch {
-      await copyFile(join(this.packages, "v11", "index.db"), join(root, "index.db"));
-    }
+    const shared = join(this.packages, "v11");
+    // As the project's user: it owns `home`, and may have put a link on this path. Root following
+    // it would remove or hand over the real store.
+    const as = (bin: string, args: string[]) => this.host.command(bin, args, home, account);
+    await as("mkdir", ["-p", "--", join(root, "projects")]);
+    // `-n`: an index the project already has is its own, and is kept.
+    await as("cp", ["-n", "--", join(shared, "index.db"), join(root, "index.db")]);
     for (const name of ["files", "links"]) {
-      const link = join(root, name);
-      await rm(link, { recursive: true, force: true });
-      await symlink(join(this.packages, "v11", name), link);
+      await as("rm", ["-rf", "--", join(root, name)]);
+      await as("ln", ["-s", "--", join(shared, name), join(root, name)]);
     }
-    await this.host.own(view, account);
     return view;
   }
 
@@ -193,55 +292,5 @@ export class SharedStore {
       "--store-dir",
       view,
     ];
-  }
-
-  /**
-   * Copies the manifests and the lockfile of a folder into the scratch folder: regular files only,
-   * never a link, and no more than a project needs. False when there is no lockfile, or a file
-   * is too large or the tree is too big.
-   */
-  private async copyManifests(work: string, scratch: string): Promise<boolean> {
-    let files = 0;
-    let bytes = 0;
-    const copy = async (path: string, text: string) => {
-      const target = join(scratch, relative(work, path));
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, text, { flag: "wx" });
-    };
-    const lockfile = join(work, "pnpm-lock.yaml");
-    const walk = async (folder: string, depth: number): Promise<boolean> => {
-      if (depth > MAX_DEPTH) return true;
-      for (const entry of await readdir(folder, { withFileTypes: true })) {
-        const path = join(folder, entry.name);
-        if (entry.isDirectory()) {
-          if (SKIPPED.has(entry.name)) continue;
-          if (!(await walk(path, depth + 1))) return false;
-          continue;
-        }
-        const wanted =
-          entry.name === "package.json" ||
-          (folder === work && ["pnpm-lock.yaml", "pnpm-workspace.yaml"].includes(entry.name));
-        if (!wanted || !entry.isFile()) continue;
-        const info = await lstat(path);
-        files += 1;
-        bytes += info.size;
-        if (!info.isFile() || files > MAX_FILES || bytes > MAX_BYTES) return false;
-        const text = await readFile(path, "utf8");
-        if (path === join(work, "pnpm-workspace.yaml")) {
-          const kept = sanitizedWorkspace(text);
-          if (kept === undefined) return false;
-          await copy(path, kept);
-        } else {
-          await copy(path, text);
-        }
-      }
-      return true;
-    };
-    try {
-      if (!(await lstat(lockfile)).isFile()) return false;
-      return await walk(work, 0);
-    } catch {
-      return false;
-    }
   }
 }

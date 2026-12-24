@@ -470,6 +470,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         account: () => this.isolation.account("shared-store", dir),
         pnpm: (cwd, account, home, args, signal) =>
           this.runPnpm(home, account, cwd, args, {}, undefined, signal),
+        command: (bin, args, cwd, account) => this.isolation.command(bin, args, cwd, account),
+        claim: (paths, account) => this.isolation.claim(paths, account),
         own: (path, account) => this.isolation.own(path, account),
         remove: (paths, cwd, account) => this.isolation.remove(paths, cwd, account),
       });
@@ -1142,7 +1144,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
 
   /**
    * The install of a folder that links its packages from the store shared by the projects
-   * (ADR 0094): the tool fills the store from the lockfile, the project's user links from a view
+   * (ADR 0095): the tool fills the store from the lockfile, the project's user links from a view
    * of it. undefined when it cannot, for whatever reason: the project's own store then installs,
    * as it always did, and says what is wrong if something is.
    */
@@ -1156,9 +1158,9 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     if (!store || !linksOnly(options)) return undefined;
     try {
       const signal = this.abortSignal(projectId);
-      if (!(await store.fill(folder, signal))) return undefined;
       const home = this.home(projectId);
       const account = await this.isolation.account(projectId, home);
+      if (!(await store.fill(folder, { account }, signal))) return undefined;
       const view = await store.view(home, account);
       const linked = await this.pnpm(
         projectId,
