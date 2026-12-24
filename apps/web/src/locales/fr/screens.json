@@ -33,6 +33,8 @@
     "search": "Chercher dans les lignes"
   },
   "tree": {
+    "people_one": "{{count}} personne sur Dev",
+    "people_other": "{{count}} personnes sur Dev",
     "menu": "Menu de {{name}}",
     "rename": "Renommer",
     "placeUnder": "Placer sous…",

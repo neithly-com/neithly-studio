@@ -18,7 +18,20 @@ const repository: Repository = {
   ...linkedRepository,
   workspace: { defaultBranch: "main", branches: [{ name: "main", head: HEAD }] },
 };
-const project: Project = fixture;
+const project: Project = {
+  ...fixture,
+  environments: [
+    ...fixture.environments,
+    {
+      ...fixture.environments[0]!,
+      id: "0d0d0d0d-0000-4000-8000-000000000001",
+      slug: "dev",
+      name: "Dev",
+      branch: "main",
+      deployedByTool: true,
+    },
+  ],
+};
 
 const screens = {
   branch: "main",
@@ -194,8 +207,9 @@ const screens = {
               title: "name",
               subtitle: "about",
               badges: [{ when: "system", text: "System" }],
+              count: { table: "auth_users", column: "role" },
             },
-            apart: { id: "defaultRole", label: "Outside the tree" },
+            apart: { id: "defaultRole", label: "Outside the tree", badge: "Default" },
             lock: "system",
             removeAlso: ["rules.*.{id}"],
             menu: [{ label: "Delete…", tone: "danger", opens: "delete-role" }],
@@ -488,6 +502,7 @@ const screens = {
 
 let written: { path: string; content: string }[];
 let simulated: unknown[];
+let counted: unknown[];
 let document = JSON.stringify({ strict: false }, null, 2);
 // The file of another extension, read at its own path.
 let scope = "{}";
@@ -515,6 +530,21 @@ const worker = mockApi(
         return { size: content.length, encoding: "utf-8", content };
       })(),
     }),
+  ),
+  http.get(
+    "*/projects/:projectId/environments/:environmentId/tables/:table/rows",
+    ({ request }) => {
+      const filter = JSON.parse(new URL(request.url).searchParams.get("filter") ?? "[]") as {
+        column: string;
+        value: string;
+      }[];
+      counted.push(filter);
+      // Admin has three people, Manager one; Support has none and says "0 people".
+      const total = { admin: 3, manager: 1, support: 0 }[filter[0]?.value ?? ""];
+      return total === undefined
+        ? HttpResponse.json({ statusCode: 502, problem: "unreachable" }, { status: 502 })
+        : HttpResponse.json({ rows: [], total });
+    },
   ),
   http.post("*/projects/:projectId/extension-screens/simulate", async ({ request }) => {
     simulated.push(await request.json());
@@ -553,6 +583,7 @@ const worker = mockApi(
 beforeEach(() => {
   written = [];
   simulated = [];
+  counted = [];
   document = JSON.stringify({ strict: false }, null, 2);
   scope = "{}";
 });
@@ -685,6 +716,13 @@ describe("the screens of extensions", () => {
     await expect.element(screen.getByText("Manager", { exact: true })).toBeVisible();
     await expect.element(screen.getByText("Outside the tree")).toBeVisible();
     await expect.element(screen.getByText("System", { exact: true })).toBeVisible();
+    // The people of each role, counted on Dev: none is said for a card Dev cannot count (User).
+    await expect.element(screen.getByText("3 personnes sur Dev")).toBeVisible();
+    await expect.element(screen.getByText("1 personne sur Dev")).toBeVisible();
+    await expect.element(screen.getByText("0 personne sur Dev")).toBeVisible();
+    expect(screen.getByText(/sur Dev/).elements()).toHaveLength(3);
+    await expect.element(screen.getByText("Default", { exact: true })).toBeVisible();
+    expect(counted).toContainEqual([{ column: "role", op: "eq", value: "admin" }]);
     await page.screenshot({ path: "./.shots/extension-tree.png" });
     // The same cards as a flat list: the child shows without being nested under its parent.
     await screen.getByRole("button", { name: "Liste" }).click();
