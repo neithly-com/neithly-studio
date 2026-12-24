@@ -123,6 +123,7 @@ export {
   type PartPlace,
   type TextChange,
   type ValueEdit,
+  type ValueImport,
   type ValueInput,
   type WhereLayout,
   type WorkflowEdit,
