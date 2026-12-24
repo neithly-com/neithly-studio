@@ -113,9 +113,13 @@ export function svgProblem(text: string): string | undefined {
   if (/javascript\s*:|vbscript\s*:/.test(lower)) return "it holds a script link";
   if (/attributename\s*=\s*["']?(xlink:)?href/.test(lower)) return "it animates a link";
   if (/@import/.test(lower)) return "it imports a style sheet";
-  const reference = /(?:href|src)\s*=\s*(["'])(.*?)\1|url\(\s*(["']?)(.*?)\3\s*\)/g;
+  // `image-set("…")` and `src("…")` load an address without `url(`, so they are refused as such.
+  if (/image-set\s*\(|(?<![\w-])src\s*\(/.test(lower)) return "it loads an image by a CSS function";
+  // `[\s\S]` and no quote at all: a new line inside the value, or `href=https://…`, must not hide it.
+  const reference =
+    /(?:href|src)\s*=\s*(?:(["'])([\s\S]*?)\1|([^\s>]+))|url\(\s*(["']?)([\s\S]*?)\4\s*\)/g;
   for (const match of lower.matchAll(reference)) {
-    const target = (match[2] ?? match[4] ?? "").trim();
+    const target = (match[2] ?? match[3] ?? match[5] ?? "").trim();
     if (target.startsWith("#") || /^data:image\/(png|jpeg|webp);base64,/.test(target)) continue;
     return `it refers to ${target.slice(0, 40) || "an empty address"}, outside the file`;
   }
