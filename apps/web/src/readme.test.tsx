@@ -119,6 +119,7 @@ describe("the readme of a package", () => {
         '<a href="javascript:window.hacked = 4" onclick="window.hacked = 5">js</a>',
         '<a href="data:text/html,<script>1</script>">data</a>',
         '<img src="data:image/svg+xml,<svg onload=alert(1)>" alt="d">',
+        '<img src="http://insecure.test/a.png" alt="plain http">',
         '<svg onload="window.hacked = 6"><circle r="1"></circle></svg>',
         '<object data="https://evil.test"></object><embed src="https://evil.test">',
         '<div id="root" style="position: fixed" class="x">id</div>',

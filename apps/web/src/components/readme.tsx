@@ -20,7 +20,7 @@ import { cn } from "#src/lib/utils";
 // The readme of a package or of an extension: text that its author wrote, shown as npm and GitHub
 // show it (HTML blocks, badges, centred logos, tables, task lists, links by reference, coloured
 // code). The HTML goes through the sanitizer with the schema of GitHub (`defaultSchema`): no script,
-// style, iframe, form or event handler, and no `id` or `name` that could take one of the page's.
+// style, iframe, form or event handler, and an `id` or `name` only with a prefix, so that none takes one of the page's.
 // The documentation a project writes keeps `#src/components/markdown`, which never draws HTML.
 
 /** The GitHub schema, with the few attributes a readme centres and sizes its logos with. */
