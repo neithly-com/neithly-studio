@@ -20,6 +20,12 @@ export interface Mention {
   text: string;
 }
 
+/** A mention of a planned deletion: `line` is in the file as it is now. */
+export interface PlannedMention extends Mention {
+  /** The same line in the file as the deletion writes it, before it is formatted. */
+  rewrittenLine: number;
+}
+
 /** A file as the branch shows it now: its text, and what it was read at. */
 export interface ShownFile {
   text: string;
@@ -55,7 +61,7 @@ export interface PlannedDeletion {
    */
   deletes: { path: string; undone: string[] }[];
   /** The files that still name one of those deleted, and where. */
-  mentions: { path: string; lines: Mention[] }[];
+  mentions: { path: string; lines: PlannedMention[] }[];
   /** Whether the search read every file of the branch. */
   complete: boolean;
 }
@@ -77,12 +83,6 @@ async function eachOf<T, R>(items: readonly T[], work: (item: T) => Promise<R>) 
     done.push(...(await Promise.all(items.slice(at, at + AT_ONCE).map(work))));
   }
   return done;
-}
-
-/** A line that still names the file deleted, from 1, with its text. */
-export interface Mention {
-  line: number;
-  text: string;
 }
 
 /**
@@ -175,11 +175,11 @@ export async function planDeletion(
     if (!lister.shown || gone.has(file)) continue;
     const shown = lister.shown.text;
     // Numbered as the file is now: that is the text a line of the dialog opens.
-    const said = new Map<number, Mention>();
+    const said = new Map<number, PlannedMention>();
     for (const deleted of lister.of) {
       for (const mention of afterDeletion(file, lister.text, deleted).mentions) {
         const line = lineBefore(shown, lister.text, mention.line);
-        said.set(line, { ...mention, line });
+        said.set(line, { ...mention, line, rewrittenLine: mention.line });
       }
     }
     if (lister.text !== shown) {

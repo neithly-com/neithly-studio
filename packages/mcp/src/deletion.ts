@@ -80,7 +80,11 @@ export async function deletionPlan(
     })),
     deletes,
     undone: plan.rewrites.map(({ path: file, undone }) => ({ path: file, undone })),
-    mentions: plan.mentions,
+    // Numbered as the rewritten file is: that is the draft the caller reads to fix them.
+    mentions: plan.mentions.map(({ path: file, lines }) => ({
+      path: file,
+      lines: lines.map(({ rewrittenLine, text }) => ({ line: rewrittenLine, text })),
+    })),
     complete: plan.complete,
   };
 }

@@ -66,6 +66,7 @@ export {
   type Mention,
   planDeletion,
   type PlannedDeletion,
+  type PlannedMention,
   type ShownFile,
 } from "./delete-plan";
 export {
