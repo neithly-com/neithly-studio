@@ -21,7 +21,7 @@ import type { Moves } from "#src/components/organigram/moving/use-chosen-parts";
 import { nodeId, undoesStep } from "#src/components/organigram/outline-words";
 import { StepDrawer } from "#src/components/organigram/step-drawer";
 import type { useVisualEdits } from "#src/components/organigram/use-visual-edits";
-import { RouteBlockFields, RouteBlockMenu } from "#src/components/route-blocks";
+import { RoutePartMenu } from "#src/components/route-blocks";
 import {
   NewRouteDialog,
   ReadRowsDialog,
@@ -104,6 +104,8 @@ export function FlowCharts({
   problems,
   constants,
   mergeLocked = false,
+  values,
+  known,
 }: {
   path: string;
   text: string;
@@ -136,6 +138,10 @@ export function FlowCharts({
   constants: React.ComponentProps<typeof ChartPane>["constants"];
   /** A merge on its way. */
   mergeLocked?: boolean;
+  /** What the values of a block can refer to, as the drawer of a workflow knows it. */
+  values?: React.ComponentProps<typeof StepDrawer>["values"];
+  /** The tables as the add menu of the workflows knows them. */
+  known?: React.ComponentProps<typeof RoutePartMenu>["known"];
 }) {
   const { t } = useTranslation("editor");
   const [shown, setShown] = useState<"steps" | "documentation">("steps");
@@ -360,17 +366,8 @@ export function FlowCharts({
                       text={text}
                       path={path}
                       action={visual.action}
-                      settings={
-                        onEdit && flow.trigger.type === "http" ? (
-                          <RouteBlockFields
-                            node={picked}
-                            route={flow.name}
-                            tables={tables ?? []}
-                            onEdit={onEdit}
-                            disabled={mergeLocked}
-                          />
-                        ) : undefined
-                      }
+                      values={values}
+                      inRoute
                     />
                   )
                 }
@@ -380,17 +377,19 @@ export function FlowCharts({
         </div>
       </div>
       {onEdit && adding && (
-        <RouteBlockMenu
+        <RoutePartMenu
           open={adding.open}
           onOpenChange={(open) => setAdding(open ? adding : undefined)}
           anchor={adding.opener}
           where={adding.where}
           path={path}
+          text={text}
+          route={{ name: flow.name, at: flow.at.from }}
+          place={adding.place}
           tables={tables ?? []}
+          known={known ?? []}
           workflows={workflows ?? []}
-          onAdd={(block) =>
-            onEdit({ kind: "route-block-add", route: flow.name, place: adding.place, block })
-          }
+          onAdd={onEdit}
         />
       )}
       {onEdit && (

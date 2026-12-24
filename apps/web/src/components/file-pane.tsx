@@ -1240,8 +1240,15 @@ export function FilePane({
   // What the values of a part can refer to: the names of the file where it is, the fields of the
   // input and of the event it emits or waits for (V3-valeur); what TypeScript proposes in an
   // expression, for the text the outline was read in, and where a value is in it.
+  // The parts the drawer reads values of: those of the workflow, or of the route shown.
+  const valued = useMemo(
+    () =>
+      outline ??
+      (elementFile && flow ? { text: elementFile.text, nodes: flow.outline } : undefined),
+    [outline, elementFile, flow],
+  );
   const values = useMemo<ValuesContext | undefined>(() => {
-    if (!outline) return undefined;
+    if (!valued) return undefined;
     // By its name, as the index resolved it from its import: two events of the application
     // exported under the same local name are told apart.
     const eventOf = (event?: string) => events.find((known) => known.name === event);
@@ -1286,7 +1293,7 @@ export function FilePane({
     // The signed-in user of the route, as the guard of the project gives it (ADR 0069).
     const text = wordsOf("text");
     const userFields = { id: text, name: text, role: "Role" };
-    const tools = toolNames(outline.text);
+    const tools = toolNames(valued.text);
     // An event, a table or a function the file imports has no type written: the selector said
     // nothing of it (TB-10, #462). It says what it is.
     const kinds = new Map(
@@ -1299,7 +1306,7 @@ export function FilePane({
       return kind ? { ...name, type: t(`file.elementOf.${kind}`) } : name;
     };
     // A row read has the columns of its table, without TypeScript to say so.
-    const rows = rowNames(workflow?.kind === "workflow" ? workflow.outline : [], outline.text);
+    const rows = rowNames(valued.nodes, valued.text);
     const withColumns = (name: ScopeName) => {
       // A parameter given that row: its type names the step it comes from.
       const method = /^Awaited<ReturnType<\w+\["(\w+)"\]>>$/.exec(name.type ?? "")?.[1];
@@ -1332,7 +1339,7 @@ export function FilePane({
     };
     return {
       namesAt: (offset, call) =>
-        namesAt(outline.text, offset, call)
+        namesAt(valued.text, offset, call)
           .filter((name) => name.origin !== "module" || !tools.has(name.name))
           .map((name) =>
             name.origin === "user"
@@ -1416,21 +1423,21 @@ export function FilePane({
           table?.kind === "table" ? table.columns.find((each) => each.name === name) : undefined;
         return column && columnValueType(column);
       },
-      completeAt: expressions ? completerIn(expressions, path, outline.text) : undefined,
-      diagnoseAt: diagnoserIn(expressions, path, outline.text),
+      completeAt: expressions ? completerIn(expressions, path, valued.text) : undefined,
+      diagnoseAt: diagnoserIn(expressions, path, valued.text),
       // Found when it is asked for: the writer runs on the file once per click, not per render.
       showAt:
         (...places) =>
         () => {
           const { line, character } = positionAt(
-            outline.text,
-            valueStart(path, outline.text, places),
+            valued.text,
+            valueStart(path, valued.text, places),
           );
           showCodeNow.current(line + 1, character);
         },
     };
   }, [
-    outline,
+    valued,
     events,
     workflows,
     started,
@@ -2278,6 +2285,7 @@ export function FilePane({
               view={flowView}
               workflows={allWorkflows}
               tables={allTables}
+              known={tables}
               {...(readOnly === undefined && !mergeLocked ? { onEdit: visual.edit } : {})}
               {...(onNewWorkflow && { onNewWorkflow })}
               swaggerUrl={swaggerUrl}
@@ -2299,6 +2307,7 @@ export function FilePane({
               problems={elementFile?.problems ?? []}
               constants={named}
               mergeLocked={mergeLocked}
+              values={values}
             />
           </KnownNodes>
         </div>

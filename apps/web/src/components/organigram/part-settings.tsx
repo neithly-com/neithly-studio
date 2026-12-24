@@ -818,12 +818,15 @@ export function PartSettings({
   disabled,
   naming = false,
   documentation,
+  inRoute = false,
   onEdit,
 }: {
   node: OutlineNode;
   /** How its edits name it. */
   part: PartAt;
   disabled: boolean;
+  /** A block of a route: it has no retries, delays or failures of a run to set. */
+  inRoute?: boolean;
   /** Its name takes the focus: the drawer was opened to rename it. */
   naming?: boolean;
   /** The field of its documentation, a step's: in the group of its name. */
@@ -834,7 +837,9 @@ export function PartSettings({
   const named = renamable(node);
   return (
     <>
-      <Settings node={node} part={part} disabled={disabled} onEdit={onEdit} />
+      {!(inRoute && node.kind === "step") && (
+        <Settings node={node} part={part} disabled={disabled} onEdit={onEdit} />
+      )}
       {(named || documentation) && (
         // Held open when the drawer was opened to rename it: its field takes the focus.
         <ParameterGroup group="naming" title={t("groups.naming")} open={naming}>

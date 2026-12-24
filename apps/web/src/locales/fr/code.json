@@ -293,6 +293,7 @@
     "eventInCode": "Cet Émettre donne son événement en code : changez-le dans la vue Code."
   },
   "database": {
+    "inRoute": "Pas encore possible dans une route : ce qu'une écriture renvoie, et ce que fait une lecture sans ligne, s'écrivent dans le code.",
     "notTable": "« {{name}} » n'est pas le nom d'une table.",
     "deleteNeedsCondition": "Une suppression commence par une condition sur une colonne de sa table.",
     "notColumn": "« {{name}} » n'est pas le nom d'une colonne.",

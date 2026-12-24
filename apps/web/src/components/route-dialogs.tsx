@@ -1,5 +1,5 @@
 import { Dialog } from "@base-ui/react/dialog";
-import type { ControllerEdit, IndexedTable, RouteColumn } from "@repo/element-index";
+import type { ControllerEdit, Edit, IndexedTable, RouteColumn } from "@repo/element-index";
 import { useQueryClient } from "@tanstack/react-query";
 import { Globe, Workflow } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
@@ -27,7 +27,7 @@ import { Select } from "#src/components/ui/select";
 import { cn } from "#src/lib/utils";
 
 /** Writes an edit of a controller; what refused it, in the language shown, or nothing. */
-export type RouteEdit = (edit: ControllerEdit) => Promise<string | undefined>;
+export type RouteEdit = (edit: Edit) => Promise<string | undefined>;
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
