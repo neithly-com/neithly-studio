@@ -199,7 +199,13 @@
     "confirmMany_one": "Add {{count}} extension as drafts",
     "confirmMany_other": "Add {{count}} extensions as drafts",
     "confirmUpdateMany_one": "Update {{count}} extension as drafts",
-    "confirmUpdateMany_other": "Update {{count}} extensions as drafts"
+    "confirmUpdateMany_other": "Update {{count}} extensions as drafts",
+    "proposes": "What the tool proposes",
+    "updateTogether": "Update them together",
+    "updateTogetherHint": "{{names}}. One set of drafts.",
+    "stay": "Stay on version {{version}}",
+    "stayHint": "Nothing changes.",
+    "updateRefused": "Update refused. Nothing is written: the version {{version}} stays in the project, and the reason is below."
   },
   "remove": {
     "open": "Remove from {{project}}",

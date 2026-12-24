@@ -34,8 +34,13 @@ export function DependencySet({
   onUse,
   allowDeclared,
   onAllowDeclared,
+  stay,
+  onStay,
 }: {
   preview: ExtensionPreview;
+  /** The person keeps the version in the project: nothing is written (mockup 5). */
+  stay: boolean;
+  onStay: (stay: boolean) => void;
   /** The extension chosen for each capability that needs the person to. */
   use: Record<string, string>;
   onUse: (use: Record<string, string>) => void;
@@ -47,7 +52,12 @@ export function DependencySet({
   const namesByKey = new Map(preview.set.map((step) => [step.key, step.name]));
   const hasChoice = preview.choices.length > 0;
   const importable = preview.set.filter((step) => step.importFrom !== null);
+  const followers = preview.set.filter((step) => step.follows.length > 0);
+  // An update that leaves what others of the project expect (mockup 5, ADR 0091).
+  const breaks =
+    preview.installed !== null && (followers.length > 0 || preview.problems.length > 0);
   const worth =
+    breaks ||
     preview.set.length > 1 ||
     hasChoice ||
     preview.declaredConflicts.length > 0 ||
@@ -56,21 +66,61 @@ export function DependencySet({
   if (!worth) return null;
   return (
     <div className="flex flex-col gap-3 text-sm">
+      {breaks && followers.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p
+            role="status"
+            className="rounded-lg border border-amber-500/40 p-2.5 text-amber-600 dark:text-amber-400"
+          >
+            {t("add.changesWhatIsExpected", {
+              names: followers.map((step) => step.name).join(", "),
+            })}
+          </p>
+          <fieldset className="flex flex-col gap-1.5 rounded-lg border p-2.5">
+            <legend className="px-1 text-xs text-muted-foreground">{t("add.proposes")}</legend>
+            <label className="flex items-start gap-2">
+              <input
+                type="radio"
+                name="update-choice"
+                className="mt-1 accent-primary"
+                checked={!stay}
+                onChange={() => onStay(false)}
+              />
+              <span className="flex flex-col">
+                <span>{t("add.updateTogether")}</span>
+                <span className="text-xs text-muted-foreground">
+                  {t("add.updateTogetherHint", {
+                    names: preview.set
+                      .filter((step) => step.action === "update" || step.follows.length > 0)
+                      .map((step) => `${step.name} ${step.version}`)
+                      .join(", "),
+                  })}
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2">
+              <input
+                type="radio"
+                name="update-choice"
+                className="mt-1 accent-primary"
+                checked={stay}
+                onChange={() => onStay(true)}
+              />
+              <span className="flex flex-col">
+                <span>{t("add.stay", { version: preview.installed })}</span>
+                <span className="text-xs text-muted-foreground">{t("add.stayHint")}</span>
+              </span>
+            </label>
+          </fieldset>
+        </div>
+      )}
+      {breaks && preview.problems.length > 0 && (
+        <p role="alert" className="rounded-lg border border-destructive/40 p-2.5 text-destructive">
+          {t("add.updateRefused", { version: preview.installed })}
+        </p>
+      )}
       {preview.set.length > 1 && (
         <div className="flex flex-col gap-1.5">
-          {preview.set.some((step) => step.follows.length > 0) && (
-            <p
-              role="status"
-              className="rounded-lg border border-amber-500/40 p-2.5 text-amber-600 dark:text-amber-400"
-            >
-              {t("add.changesWhatIsExpected", {
-                names: preview.set
-                  .filter((step) => step.follows.length > 0)
-                  .map((step) => step.name)
-                  .join(", "),
-              })}
-            </p>
-          )}
           <p>{t("add.setCount", { count: preview.set.length })}</p>
           <ul className="flex flex-col gap-1 rounded-lg border p-2.5">
             {preview.set.map((step) => (

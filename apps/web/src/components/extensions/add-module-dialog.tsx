@@ -307,6 +307,8 @@ function Choices({
   // What the person gave to a capability that needs a choice, and an incompatibility passed (ADR 0091).
   const [use, setUse] = useState<Record<string, string>>({});
   const [allowDeclared, setAllowDeclared] = useState(false);
+  // An update the person gives up when it drags others along (mockup 5): nothing is written.
+  const [stay, setStay] = useState(false);
   // Only a first add takes names: an update keeps the ones the project's files have.
   const tables = installed === undefined && Object.keys(renames).length > 0 ? renames : undefined;
   const asked = {
@@ -336,6 +338,7 @@ function Choices({
     shown !== undefined &&
     shown.problems.length === 0 &&
     shown.choices.length === 0 &&
+    !stay &&
     shown.set.every((step) => step.importFrom === null) &&
     !preview.isFetching;
 
@@ -440,6 +443,8 @@ function Choices({
                 onUse={setUse}
                 allowDeclared={allowDeclared}
                 onAllowDeclared={setAllowDeclared}
+                stay={stay}
+                onStay={setStay}
               />
               <Preview
                 preview={shown}

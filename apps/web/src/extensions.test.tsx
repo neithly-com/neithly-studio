@@ -1210,6 +1210,55 @@ describe("adding a module to a project", () => {
       .toBeEnabled();
   });
 
+  it("shows what an update drags along before writing, and lets the person stay on the version", async () => {
+    const step = (key: string, name: string, version: string, follows: string[]) => ({
+      id: `neithly-com/${key}`,
+      key,
+      name,
+      version,
+      action: "update",
+      reason: "chosen",
+      requiredBy: [],
+      follows,
+      verified: true,
+      importFrom: null,
+    });
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({
+          ...preview,
+          installed: "1.2.0",
+          set: [
+            step("basic-auth", "Basic Auth", "2.0.0", []),
+            step("permissions", "Permissions", "1.1.0", ["basic-auth"]),
+          ],
+        }),
+      ),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+
+    await expect
+      .element(dialog.getByText(/Cette version change ce que Permissions attend/))
+      .toBeVisible();
+    await expect
+      .element(dialog.getByRole("button", { name: "Mettre à jour 2 extensions en brouillons" }))
+      .toBeEnabled();
+    await dialog.getByRole("radio", { name: /Rester sur la version 1.2.0/ }).click();
+    await expect
+      .element(dialog.getByRole("button", { name: "Mettre à jour 2 extensions en brouillons" }))
+      .toBeDisabled();
+  });
+
   it("changes the routes of a module on the branch, keeping blank what the module says", async () => {
     const saved: unknown[] = [];
     worker.use(

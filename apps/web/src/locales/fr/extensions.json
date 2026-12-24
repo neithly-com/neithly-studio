@@ -209,7 +209,13 @@
     "confirmMany_other": "Ajouter {{count}} extensions en brouillons",
     "confirmUpdateMany_one": "Mettre à jour {{count}} extension en brouillons",
     "confirmUpdateMany_many": "Mettre à jour {{count}} extensions en brouillons",
-    "confirmUpdateMany_other": "Mettre à jour {{count}} extensions en brouillons"
+    "confirmUpdateMany_other": "Mettre à jour {{count}} extensions en brouillons",
+    "proposes": "Ce que l'outil propose",
+    "updateTogether": "Mettre à jour les deux ensemble",
+    "updateTogetherHint": "{{names}}. Un seul jeu de brouillons.",
+    "stay": "Rester sur la version {{version}}",
+    "stayHint": "Aucun changement.",
+    "updateRefused": "Mise à jour refusée. Rien n'est écrit : la version {{version}} reste dans le projet, la raison est ci-dessous."
   },
   "remove": {
     "open": "Retirer de {{project}}",
