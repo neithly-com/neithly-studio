@@ -405,10 +405,30 @@ const jobSchema = z.discriminatedUnion("kind", [
     }),
     token: z.string().min(1).max(4096).optional(),
   }),
+  // A package added, updated or removed: the manifest, the lockfile and the scripts' decisions in
+  // one commit (ADR 0089). The name and the version are checked again by the service.
+  z.object({
+    kind: z.literal("packages"),
+    branch: z.string().min(1).max(200),
+    message: z.string().trim().min(1).max(10_000),
+    author: z.object({
+      name: z.string().trim().min(1).max(200),
+      email: z.string().trim().min(3).max(320),
+    }),
+    token: z.string().min(1).max(4096).optional(),
+    action: z.enum(["add", "update", "remove"]),
+    name: z.string().min(1).max(214),
+    version: z.string().max(64).optional(),
+    target: z.string().min(1).max(200),
+    dev: z.boolean().optional(),
+    allowScripts: z.array(z.string().min(1).max(214)).max(200).optional(),
+  }),
 ]);
 const jobsQuery = z.object({
   branch: z.string().min(1).max(200).optional(),
-  kind: z.enum(["checks", "tests", "dev", "migrations", "lockfile", "install"]).optional(),
+  kind: z
+    .enum(["checks", "tests", "dev", "migrations", "lockfile", "install", "packages"])
+    .optional(),
 });
 
 const devSchema = z.object({
@@ -771,6 +791,8 @@ export class WorkspacesController {
         return this.workspaces.startMigrations(projectId, body);
       case "lockfile":
         return this.workspaces.startLockfile(projectId, body);
+      case "packages":
+        return this.workspaces.startPackages(projectId, body);
     }
   }
 

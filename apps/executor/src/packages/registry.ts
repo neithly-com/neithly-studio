@@ -58,12 +58,12 @@ export class Registry {
     return `${this.base.replace(/\/+$/, "")}/${name.replace("/", "%2F")}`;
   }
 
-  private async json(url: string): Promise<unknown> {
+  private async json(url: string, accept = "application/json"): Promise<unknown> {
     let response: Response;
     try {
       response = await this.fetchImpl(url, {
         signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: { accept: "application/json" },
+        headers: { accept },
       });
     } catch {
       throw new RegistryUnavailable("The npm registry could not be reached");
@@ -81,6 +81,33 @@ export class Registry {
     } catch {
       throw new RegistryUnavailable("The npm registry answered something that is not JSON");
     }
+  }
+
+  /**
+   * Which of these packages run a script when installed. The short form of the document is read
+   * (`hasInstallScript`, which the registry computes). A package it cannot read counts as having
+   * one: a block that was not needed costs nothing, an allowed script nobody saw could.
+   */
+  async withInstallScripts(packages: { name: string; version: string }[]) {
+    const found: string[] = [];
+    let next = 0;
+    const worker = async () => {
+      while (next < packages.length) {
+        const entry = packages[next++];
+        if (!entry) continue;
+        try {
+          const document = (await this.json(
+            this.documentUrl(packageName(entry.name)),
+            "application/vnd.npm.install-v1+json",
+          )) as { versions?: Record<string, { hasInstallScript?: unknown }> };
+          if (document.versions?.[entry.version]?.hasInstallScript === true) found.push(entry.name);
+        } catch {
+          found.push(entry.name);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(8, packages.length) }, worker));
+    return found;
   }
 
   async search(text: string): Promise<SearchHit[]> {

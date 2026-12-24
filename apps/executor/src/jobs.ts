@@ -9,7 +9,9 @@ import type { MigrationWarning } from "#src/migrations/migration-warnings";
  * the project, its migrations, then the start of its applications. The migrations: the same folder
  * and install, drizzle-kit, then a commit of what it wrote. The lockfile: the folder, the versions
  * pnpm resolves, then a commit of `pnpm-lock.yaml`. The install: the folder and its install, nothing
- * else, which the editor starts for a branch that has none, so that TypeScript can read it.
+ * else, which the editor starts for a branch that has none, so that TypeScript can read it. The
+ * packages: the folder, a change of the manifests and the lockfile that installs nothing (ADR 0089),
+ * then a commit of them.
  */
 export type StepName =
   | "checkout"
@@ -22,9 +24,17 @@ export type StepName =
   | "start"
   | "generate"
   | "lock"
+  | "packages"
   | "commit";
 
-export type JobKind = "checks" | "tests" | "dev" | "migrations" | "lockfile" | "install";
+export type JobKind =
+  | "checks"
+  | "tests"
+  | "dev"
+  | "migrations"
+  | "lockfile"
+  | "install"
+  | "packages";
 
 const STEPS: Record<JobKind, StepName[]> = {
   checks: ["checkout", "install", "checks"],
@@ -33,6 +43,7 @@ const STEPS: Record<JobKind, StepName[]> = {
   migrations: ["checkout", "install", "generate", "commit"],
   lockfile: ["checkout", "lock", "commit"],
   install: ["checkout", "install"],
+  packages: ["checkout", "packages", "commit"],
 };
 
 export interface JobStep {

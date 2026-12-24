@@ -114,4 +114,20 @@ describe("Registry (docs/test-plan: npm packages, dependency down and security)"
     expect(asked).toEqual(["https://registry.test/-/v1/search?text=necord&size=20"]);
     await expect(client.search("")).rejects.toThrow(InvalidRequest);
   });
+
+  it("tells which packages run a script, and counts one it cannot read as having one", async () => {
+    const { client, asked } = registry((url) => {
+      if (url.endsWith("/esbuild"))
+        return json({ versions: { "1.0.0": { hasInstallScript: true } } });
+      if (url.endsWith("/zod")) return json({ versions: { "4.0.0": {} } });
+      return json({}, 503);
+    });
+    const scripted = await client.withInstallScripts([
+      { name: "esbuild", version: "1.0.0" },
+      { name: "zod", version: "4.0.0" },
+      { name: "broken", version: "1.0.0" },
+    ]);
+    expect(scripted.toSorted()).toEqual(["broken", "esbuild"]);
+    expect(asked).toHaveLength(3);
+  });
 });

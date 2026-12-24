@@ -82,6 +82,17 @@ import { type Blocker, type Trial, tryMigrations } from "#src/migrations/migrati
 import { engineDrops, migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
 import { branchName, InvalidRequest, projectId as validProjectId, PROJECT_ID } from "#src/names";
 import {
+  decidedPackages,
+  lockedPackages,
+  type PackagesChange,
+  type PackagesInput,
+  packagePaths,
+  packagesChange,
+  pnpmArguments,
+  scriptDecisions,
+} from "#src/packages/package-changes";
+import { Registry } from "#src/packages/registry";
+import {
   changedPaths,
   Conflict,
   type Git,
@@ -1175,6 +1186,66 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /**
+   * Adds, updates or removes a package of a project in one commit on its branch (ADR 0089): the
+   * manifest, the lockfile and the decision on each install script, which is blocked unless an
+   * admin allowed it. pnpm resolves and installs nothing, so no script of a package runs here; the
+   * install that follows is the one of the branch. A job in the background, after those before it.
+   */
+  async startPackages(projectId: string, input: PackagesInput) {
+    const branch = branchName(input.branch);
+    const change = packagesChange(input);
+    await this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      await repository.requireHead(branch);
+    });
+    const job = newJob(branch, "packages");
+    this.board.add(projectId, job);
+    const work = this.workFolder(projectId, branch);
+    void this.locks.run(`${projectId}#work`, () =>
+      this.runJob(projectId, job, {
+        checkout: () => this.checkout(projectId, job, work),
+        packages: (live) => this.changePackages(projectId, work, change, live),
+        commit: () =>
+          this.commitWritten(projectId, job, work, input, {
+            folder: packagePaths(change),
+            files: 3,
+            none: "Nothing changed: the package was already as asked",
+            absent: "The project has no manifest to change",
+          }),
+      }),
+    );
+    return job;
+  }
+
+  private async changePackages(
+    projectId: string,
+    work: string,
+    change: PackagesChange,
+    live: Live,
+  ) {
+    const registry = this.env.NPM_REGISTRY;
+    const changed = await this.pnpm(projectId, work, pnpmArguments(change, registry), {}, live);
+    if (changed.exitCode !== 0 || change.action === "remove") return changed;
+    const home = this.home(projectId);
+    const account = await this.isolation.account(projectId, home);
+    await this.isolation.readable(work, home, account);
+    const [lockfile, workspace] = await Promise.all([
+      readText(join(work, LOCKFILE), "utf8").catch(() => null),
+      readText(join(work, "pnpm-workspace.yaml"), "utf8").catch(() => ""),
+    ]);
+    // A project that keeps its lockfile out of git has none to read: what pnpm said is the answer.
+    if (lockfile === null) {
+      return { exitCode: 1, output: tail(`${changed.output}\nNo ${LOCKFILE} was written`) };
+    }
+    const scripted = await new Registry(registry).withInstallScripts(lockedPackages(lockfile));
+    const decisions = scriptDecisions(scripted, decidedPackages(workspace), change.allowScripts);
+    if (decisions.length === 0) return changed;
+    // pnpm writes the `permissions` block itself, as the project's user.
+    const decided = await this.pnpm(projectId, work, ["approve-builds", ...decisions], {}, live);
+    return { exitCode: decided.exitCode, output: tail(`${changed.output}\n${decided.output}`) };
+  }
+
+  /**
    * Writes the migrations of a project's tables with its own drizzle-kit, as `pnpm bootstrap`
    * does on a developer's machine, and commits what it wrote on the branch: the first one after
    * the starter monorepo, which Dev needs to build, then one after each commit that changes the
@@ -1632,7 +1703,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     work: string,
     input: LockfileInput,
     written: {
-      folder: string;
+      folder: string | string[];
       /** The most files it commits. */
       files: number;
       /** What the step says when there is nothing to commit, and when `folder` has no file. */

@@ -1129,9 +1129,10 @@ export class Repository {
   async changedFiles(
     workTree: string,
     index: string,
-    folder: string,
+    folder: string | string[],
     limits: { files: number; bytes: number },
   ) {
+    const folders = Array.isArray(folder) ? folder : [folder];
     const tree = `--work-tree=${workTree}`;
     const listed = await this.git(
       [
@@ -1145,7 +1146,7 @@ export class Repository {
         "--modified",
         "--deleted",
         "--",
-        repoPath(folder),
+        ...folders.map((entry) => repoPath(entry)),
       ],
       { env: { GIT_INDEX_FILE: index } },
     );
@@ -1161,7 +1162,7 @@ export class Repository {
     }
     const paths = [...changed].filter((path) => !deleted.has(path));
     if (paths.length > limits.files) {
-      throw new InvalidRequest(`More than ${limits.files} files changed in ${folder}`);
+      throw new InvalidRequest(`More than ${limits.files} files changed in ${folders.join(", ")}`);
     }
     if (paths.length === 0) return [];
     for (const path of paths) repoPath(path);
