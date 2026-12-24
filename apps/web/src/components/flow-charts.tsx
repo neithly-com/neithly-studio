@@ -1,13 +1,44 @@
-import type { CodeFlow, IndexedWorkflow, OutlineNode } from "@repo/element-index";
-import { ArrowUpRight, Footprints, Globe, Play, Zap } from "lucide-react";
+import { Tabs } from "@base-ui/react/tabs";
+import type {
+  BlockPlace,
+  CodeFlow,
+  IndexedTable,
+  IndexedWorkflow,
+  OutlineNode,
+} from "@repo/element-index";
+import { walkOutline } from "@repo/element-index";
+import {
+  ArrowUpRight,
+  Database,
+  Footprints,
+  Globe,
+  Lock,
+  Play,
+  Plus,
+  Trash2,
+  Zap,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Markdown } from "#src/components/markdown";
+import type { Adds } from "#src/components/organigram/adding";
 import { Organigram } from "#src/components/organigram/organigram";
+import { nodeId } from "#src/components/organigram/outline-words";
 import { Pile } from "#src/components/organigram/pile";
+import { RouteBlockMenu, RouteBlockPanel } from "#src/components/route-blocks";
+import {
+  NewRouteDialog,
+  ReadRowsDialog,
+  RemoveRouteDialog,
+  type RouteEdit,
+} from "#src/components/route-dialogs";
+import { RouteDocumentation } from "#src/components/route-documentation";
 import { MethodPill } from "#src/components/routes";
+import { Button } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
+import { IconButton } from "#src/components/ui/icon-button";
+import { TabList } from "#src/components/ui/page-tabs";
 import { cn } from "#src/lib/utils";
 
 /**
@@ -63,6 +94,11 @@ export function FlowCharts({
   flows,
   view,
   workflows,
+  tables,
+  onEdit,
+  onNewWorkflow,
+  swaggerUrl,
+  users,
   onShowCode,
   onOpen,
 }: {
@@ -72,29 +108,83 @@ export function FlowCharts({
   view: "organigram" | "pile";
   /** The workflows of the branch: the one a route runs documents it. */
   workflows?: readonly IndexedWorkflow[];
+  /** The tables of the branch: what a route reads, and the routes of a table. */
+  tables?: readonly IndexedTable[];
+  /** Writes in the controller of a route; none when the file cannot be written. */
+  onEdit?: RouteEdit;
+  /** Opens the creation of a workflow: the route that needs one is made there. */
+  onNewWorkflow?: () => void;
+  /** The Swagger page of the application on Dev, when there is one to open. */
+  swaggerUrl?: string | undefined;
+  /** What a route that asks for a signed-in user needs saved, and where. */
+  users?: React.ComponentProps<typeof NewRouteDialog>["users"];
   onShowCode: (line: number, character?: number) => void;
   /** Opens the file of a workflow. */
   onOpen?: (path: string) => void;
 }) {
   const { t } = useTranslation("editor");
   const [chosen, setChosen] = useState(0);
+  const [shown, setShown] = useState<"steps" | "documentation">("steps");
+  const [dialog, setDialog] = useState<"new" | "read" | "remove">();
+  // The « + » that opened the menu of blocks, and the block chosen in the chart.
+  const [adding, setAdding] = useState<{
+    where: string;
+    place: BlockPlace;
+    opener: HTMLElement;
+    open: boolean;
+  }>();
+  const [pick, setPick] = useState<{ route: string; at: number }>();
   const size = useDrawerWidth("flows");
   const flow = flows[Math.min(chosen, flows.length - 1)];
   const workflow = useMemo(() => (flow ? asWorkflow(path, flow) : undefined), [path, flow]);
   // The workflow a route runs: `this.workflows.run(Name, …)` in its method. A heuristic on the
   // text: it misses `run<T>(Name` and a name held in a variable, and then says there is none.
-  const documented = useMemo(() => {
-    if (!flow || flow.trigger.type !== "http") return undefined;
-    const name = /\.run\(\s*([A-Za-z_$][\w$]*)/.exec(text.slice(flow.at.from, flow.at.to))?.[1];
-    return name === undefined
-      ? undefined
-      : workflows?.find((candidate) => candidate.declaredAs === name);
-  }, [flow, text, workflows]);
+  const runName = useMemo(
+    () =>
+      flow?.trigger.type === "http"
+        ? /\.run\(\s*([A-Za-z_$][\w$]*)/.exec(text.slice(flow.at.from, flow.at.to))?.[1]
+        : undefined,
+    [flow, text],
+  );
+  const documented = useMemo(
+    () =>
+      runName === undefined
+        ? undefined
+        : workflows?.find((candidate) => candidate.declaredAs === runName),
+    [runName, workflows],
+  );
   if (!flow || !workflow) return null;
-  const onSelect = (node: OutlineNode) => onShowCode(node.at.line);
+  const onSelect = (node: OutlineNode) => {
+    if (onEdit && flow.trigger.type === "http") setPick({ route: flow.name, at: node.at.from });
+    else onShowCode(node.at.line);
+  };
+  const picked = (() => {
+    if (!pick || pick.route !== flow.name) return undefined;
+    let found: OutlineNode | undefined;
+    walkOutline(flow.outline, (node) => {
+      if (node.at.from === pick.at) found = node;
+    });
+    return found;
+  })();
+  const adds: Adds | undefined =
+    onEdit && flow.trigger.type === "http"
+      ? {
+          near: (node, place, where, opener) => {
+            const at = place(node);
+            if ("after" in at) setAdding({ where, place: { after: at.after }, opener, open: true });
+          },
+          inRun: (place, _where, opener) =>
+            setAdding({
+              where: t(place === "first" ? "flows.block.start" : "flows.block.end"),
+              place,
+              opener,
+              open: true,
+            }),
+        }
+      : undefined;
   return (
     <div className="flex h-full min-h-0">
-      {flows.length > 1 && (
+      {(flows.length > 1 || onEdit) && (
         <nav
           aria-label={t("flows.pick")}
           style={{ width: size.width ?? LIST_WIDTH }}
@@ -115,17 +205,59 @@ export function FlowCharts({
               <FlowLabel flow={each} />
             </button>
           ))}
+          {onEdit && (
+            <button
+              type="button"
+              onClick={() => setDialog("new")}
+              className="mt-1 flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground outline-none hover:bg-accent focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+            >
+              <Plus aria-hidden className="size-3.5" />
+              {t("flows.new.open")}
+            </button>
+          )}
         </nav>
       )}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {flow.trigger.type === "http" && (
           <header className="flex shrink-0 flex-col gap-1.5 border-b px-4 py-3">
-            <h2 className="flex min-w-0 items-center gap-2">
-              {flow.trigger.method && <MethodPill method={flow.trigger.method} />}
-              <span className="min-w-0 truncate font-mono text-sm font-semibold">
-                {flow.trigger.path}
+            <div className="flex items-center gap-2">
+              <h2 className="flex min-w-0 items-center gap-2">
+                {flow.trigger.method && <MethodPill method={flow.trigger.method} />}
+                <span className="min-w-0 truncate font-mono text-sm font-semibold">
+                  {flow.trigger.path}
+                </span>
+              </h2>
+              <span className="ml-auto flex shrink-0 items-center gap-1.5">
+                {runName === undefined && (
+                  <span className="inline-flex h-6 items-center rounded-md border px-2 text-[11px] text-muted-foreground">
+                    {t("flows.badge.noWorkflow")}
+                  </span>
+                )}
+                {flow.access !== undefined && (
+                  <span className="inline-flex h-6 items-center gap-1 rounded-md border px-2 text-[11px] text-muted-foreground">
+                    {flow.access === "public" ? (
+                      <Globe aria-hidden className="size-3" />
+                    ) : (
+                      <Lock aria-hidden className="size-3" />
+                    )}
+                    {t(`flows.badge.${flow.access}`)}
+                  </span>
+                )}
               </span>
-            </h2>
+              {onEdit && (
+                <span className="flex shrink-0 items-center gap-1">
+                  {flow.outline.every((node) => node.kind === "return") && (
+                    <Button variant="outline" size="sm" onClick={() => setDialog("read")}>
+                      <Database aria-hidden className="size-3.5" />
+                      {t("flows.read.open")}
+                    </Button>
+                  )}
+                  <IconButton label={t("flows.remove.open")} onClick={() => setDialog("remove")}>
+                    <Trash2 aria-hidden className="size-4" />
+                  </IconButton>
+                </span>
+              )}
+            </div>
             {documented ? (
               <>
                 <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -147,31 +279,114 @@ export function FlowCharts({
                   <p className="text-sm text-muted-foreground">{t("flows.undocumented")}</p>
                 )}
               </>
-            ) : (
+            ) : runName === undefined ? (
               <p className="text-sm text-muted-foreground">{t("flows.noWorkflow")}</p>
+            ) : (
+              // It runs one the project does not list (yet): its name is all there is to say.
+              <p className="text-sm text-muted-foreground">
+                {t("flows.runs")} <span className="font-mono text-foreground">{runName}</span>
+              </p>
             )}
           </header>
         )}
-        <div className="min-h-0 flex-1">
-          {view === "organigram" ? (
+        {flow.trigger.type === "http" && (
+          <Tabs.Root
+            value={shown}
+            onValueChange={(value) => setShown(value)}
+            className="shrink-0 px-4"
+          >
+            <TabList
+              label={t("flows.tabs")}
+              tabs={[
+                { value: "steps", label: t("flows.steps") },
+                { value: "documentation", label: t("flows.documentation") },
+              ]}
+            />
+          </Tabs.Root>
+        )}
+        <div className="relative min-h-0 flex-1">
+          {flow.trigger.type === "http" && shown === "documentation" ? (
+            <RouteDocumentation
+              // What the code says now, after a write or a change in the Code view, starts the fields again.
+              key={`${flow.name}:${JSON.stringify(flow.doc)}`}
+              doc={flow.doc}
+              route={flow.name}
+              method={flow.trigger.method}
+              path={flow.trigger.path}
+              swaggerUrl={swaggerUrl}
+              onEdit={onEdit}
+            />
+          ) : view === "organigram" ? (
             <Organigram
               key={flow.name}
               workflow={workflow}
               text={text}
-              selected={undefined}
+              selected={picked ? nodeId(picked) : undefined}
               onSelect={onSelect}
+              {...(adds && { adds })}
             />
           ) : (
             <Pile
               key={flow.name}
               workflow={workflow}
               text={text}
-              selected={undefined}
+              selected={picked ? nodeId(picked) : undefined}
               onSelect={onSelect}
+              {...(adds && { adds })}
+            />
+          )}
+          {onEdit && picked && shown === "steps" && (
+            <RouteBlockPanel
+              // Another block, or what the code now says of it, starts the fields again.
+              key={`${flow.name}:${picked.at.from}:${JSON.stringify(picked.kind === "step" ? picked.database?.table : "")}`}
+              node={picked}
+              route={flow.name}
+              tables={tables ?? []}
+              onEdit={onEdit}
+              onClose={() => setPick(undefined)}
             />
           )}
         </div>
       </div>
+      {onEdit && adding && (
+        <RouteBlockMenu
+          open={adding.open}
+          onOpenChange={(open) => setAdding(open ? adding : undefined)}
+          anchor={adding.opener}
+          where={adding.where}
+          path={path}
+          tables={tables ?? []}
+          workflows={workflows ?? []}
+          onAdd={(block) =>
+            onEdit({ kind: "route-block-add", route: flow.name, place: adding.place, block })
+          }
+        />
+      )}
+      {onEdit && (
+        <>
+          <NewRouteDialog
+            open={dialog === "new"}
+            onOpenChange={(open) => setDialog(open ? "new" : undefined)}
+            tables={tables ?? []}
+            onEdit={onEdit}
+            onNewWorkflow={onNewWorkflow}
+            users={users}
+          />
+          <ReadRowsDialog
+            open={dialog === "read"}
+            onOpenChange={(open) => setDialog(open ? "read" : undefined)}
+            tables={tables ?? []}
+            route={flow.name}
+            onEdit={onEdit}
+          />
+          <RemoveRouteDialog
+            open={dialog === "remove"}
+            onOpenChange={(open) => setDialog(open ? "remove" : undefined)}
+            route={flow.name}
+            onEdit={onEdit}
+          />
+        </>
+      )}
     </div>
   );
 }

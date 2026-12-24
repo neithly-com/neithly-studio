@@ -2,6 +2,7 @@ import type { SyntaxNode } from "@lezer/common";
 
 import { classes, classInfoOf, decoratorSettings, EXTENSIONS_FILE, kindOfPath } from "./read-file";
 import type { RouteAccess } from "./route-access";
+import { routeDocOf } from "./route-doc";
 import { said } from "./say";
 import { argumentsOf, type Source } from "./syntax";
 import type { CodeFlow, Location, Problem, Trigger } from "./types";
@@ -57,7 +58,7 @@ export function normalRoute(...parts: string[]) {
 }
 
 /** The path a decorator gives: a string, nothing, or `{ path }`; undefined when it is code. */
-function pathOf(call: SyntaxNode, source: Source): string | undefined {
+export function pathOf(call: SyntaxNode, source: Source): string | undefined {
   const [first] = argumentsOf(call);
   if (!first) return "";
   const text = source.string(first);
@@ -82,7 +83,7 @@ function runsOf(text: string) {
   return runs === undefined ? {} : { runs };
 }
 
-function handledRoutes(path: string, source: Source): Handled[] {
+export function handledRoutes(path: string, source: Source): Handled[] {
   const routes: Handled[] = [];
   for (const declared of classes(source)) {
     const controller = decoratorSettings(declared.decorators, "Controller", source);
@@ -154,12 +155,17 @@ export function readRouteFlows(
   source: Source,
   imports: Record<string, string>,
 ): CodeFlow[] {
-  return handledRoutes(path, source).map(({ route, member, body }) => ({
-    name: `${route.method} ${route.route}`,
-    at: route.at,
-    trigger: { type: "http", method: route.method, path: route.route },
-    outline: outlineOf(member, source, classInfoOf(body, source, imports), imports),
-  }));
+  return handledRoutes(path, source).map(({ route, member, body }) => {
+    const doc = routeDocOf(member, source);
+    return {
+      name: `${route.method} ${route.route}`,
+      at: route.at,
+      trigger: { type: "http", method: route.method, path: route.route },
+      outline: outlineOf(member, source, classInfoOf(body, source, imports), imports, true),
+      ...(doc ? { doc } : {}),
+      access: route.access,
+    };
+  });
 }
 
 /** A segment Express matches with anything: a parameter, `:id`. */

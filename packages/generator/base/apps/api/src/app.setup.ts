@@ -145,11 +145,15 @@ function addExtensionRoutes(
   }
 }
 
-/** The documentation and what its page loads: /docs, /docs/…, /docs-json and /docs-yaml. */
-const DOCS_PATH = /^\/docs(-json|-yaml)?(\/|$)/;
+/**
+ * The documentation and what its page loads: /swagger, /swagger/…, /swagger-json and
+ * /swagger-yaml, and /docs… that it served before (redirected for one version).
+ */
+const DOCS_PATH = /^\/(swagger|docs)(-json|-yaml)?(\/|$)/;
+const OLD_DOCS_PATH = /^\/docs(?=(-json|-yaml)?([/?]|$))/;
 
 /**
- * Serves the documentation at /docs. In production it answers the admin key alone, unless API_DOCS
+ * Serves the documentation at /swagger. In production it answers the admin key alone, unless API_DOCS
  * opened it: the page, the JSON and the YAML list every route of the API, which a stranger need
  * not read. Closed, it answers as a path Nest does not know, so that nothing says it exists. The
  * platform reads the routes of an environment there with its key, as it calls the admin API.
@@ -177,5 +181,17 @@ export function serveDocs(app: INestApplication) {
       );
     });
   }
-  SwaggerModule.setup("docs", app, createOpenApiDocument(app));
+  // The address it had before: a link kept, or a tool that still reads it, goes to the new one. The
+  // closed API answered above, so that it is no clue either. Lifted in a later version.
+  app.use((request: IncomingMessage, response: ServerResponse, next: () => void) => {
+    const url = request.url ?? "/";
+    if (request.method !== "GET" || !OLD_DOCS_PATH.test(url)) {
+      next();
+      return;
+    }
+    response.statusCode = 308;
+    response.setHeader("Location", url.replace(OLD_DOCS_PATH, "/swagger"));
+    response.end();
+  });
+  SwaggerModule.setup("swagger", app, createOpenApiDocument(app));
 }

@@ -157,10 +157,14 @@ export function refusePlaces(documents: { folder: string; items: Filed[] }[]): I
 
 /**
  * What the model of an API answers itself, before any workflow: its health checks, and its OpenAPI
- * documentation, which `SwaggerModule.setup("docs")` serves in JSON and YAML too.
+ * documentation, which `SwaggerModule.setup("swagger")` serves in JSON and YAML too.
  */
 const BASE_ROUTES = new Map([
   ["GET /health", "its health checks"],
+  ["GET /swagger", "its documentation"],
+  ["GET /swagger-json", "its documentation"],
+  ["GET /swagger-yaml", "its documentation"],
+  // Where it was served before, redirected for one version: still the base's.
   ["GET /docs", "its documentation"],
   ["GET /docs-json", "its documentation"],
   ["GET /docs-yaml", "its documentation"],

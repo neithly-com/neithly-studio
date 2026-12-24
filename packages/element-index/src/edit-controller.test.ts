@@ -1,0 +1,575 @@
+import { describe, expect, it } from "vitest";
+
+import type { ControllerEdit } from "./edit-controller";
+import { applyChanges, editWorkflow, readFile } from "./index";
+
+// What the editor writes in a controller: the documentation of a route, what it reads, its
+// removal, a new route. Each write leaves a file the reader reads again as the same routes.
+
+const PATH = "apps/api/src/clients/clients.controller.ts";
+
+const CONTROLLER = `import { Controller, Get } from "@nestjs/common";
+import { clientsTable } from "@repo/db";
+
+@Controller("clients")
+export class ClientsController {
+  @Get()
+  async list() {
+    return [];
+  }
+
+  @Get("other")
+  async other() {
+    return this.compute();
+  }
+}
+`;
+
+const made = (edit: ControllerEdit, text = CONTROLLER) => {
+  const result = editWorkflow(PATH, text, edit);
+  return "refused" in result ? { refused: result.refused } : applyChanges(text, result.changes);
+};
+const routesOf = (text: string) =>
+  readFile(PATH, text).routes?.map(({ method, route }) => `${method} ${route}`);
+
+describe("the documentation of a route", () => {
+  it("writes @ApiOperation, changes it, and takes it off", () => {
+    const written = made({
+      kind: "route-doc",
+      route: "GET /clients",
+      summary: "Lister les clients",
+      description: "Triés par nom.",
+    }) as string;
+    expect(written).toContain(
+      '@ApiOperation({ summary: "Lister les clients", description: "Triés par nom." })',
+    );
+    expect(written).toContain('import { ApiOperation } from "@nestjs/swagger"');
+    expect(readFile(PATH, written).flows?.[0]?.doc).toMatchObject({
+      summary: "Lister les clients",
+    });
+    const changed = made(
+      { kind: "route-doc", route: "GET /clients", summary: "Les clients" },
+      written,
+    ) as string;
+    expect(changed).toContain('@ApiOperation({ summary: "Les clients" })');
+    expect(changed.match(/@ApiOperation/g)).toHaveLength(1);
+    const none = made({ kind: "route-doc", route: "GET /clients" }, changed) as string;
+    expect(none).not.toContain("summary");
+    expect(routesOf(none)).toEqual(["GET /clients", "GET /clients/other"]);
+  });
+
+  it("refuses a decorator that says more than a summary and a description", () => {
+    const text = CONTROLLER.replace(
+      "  @Get()\n",
+      '  @Get()\n  @ApiOperation({ summary: "x", deprecated: true })\n',
+    );
+    expect(made({ kind: "route-doc", route: "GET /clients", summary: "y" }, text)).toMatchObject({
+      refused: expect.any(String),
+    });
+  });
+});
+
+describe("what a route reads", () => {
+  it("answers with the rows of a table, and adds the database it needs", () => {
+    const written = made({
+      kind: "route-read",
+      route: "GET /clients",
+      table: "clientsTable",
+      orderBy: "name",
+    }) as string;
+    expect(written).toContain(
+      "return this.db.select().from(clientsTable).orderBy(clientsTable.name);",
+    );
+    expect(written).toContain("constructor(private readonly db: Db) {}");
+    expect(written).toContain('import { clientsTable, Db } from "@repo/db"');
+    expect(readFile(PATH, written).flows?.[0]?.outline[0]).toMatchObject({
+      kind: "step",
+      database: { operation: "list" },
+    });
+  });
+
+  it("refuses a route that already does something", () => {
+    expect(
+      made({ kind: "route-read", route: "GET /clients/other", table: "clientsTable" }),
+    ).toMatchObject({
+      refused: expect.any(String),
+    });
+    expect(
+      made({ kind: "route-read", route: "GET /nowhere", table: "clientsTable" }),
+    ).toMatchObject({
+      refused: expect.any(String),
+    });
+    expect(made({ kind: "route-read", route: "GET /clients", table: "a b" })).toMatchObject({
+      refused: expect.any(String),
+    });
+  });
+});
+
+describe("removing and adding routes", () => {
+  it("removes a route with its decorators", () => {
+    const removed = made({ kind: "route-remove", route: "GET /clients" }) as string;
+    expect(routesOf(removed)).toEqual(["GET /clients/other"]);
+    expect(removed).not.toContain("return [];");
+  });
+
+  it("adds a route, and refuses one the controller has", () => {
+    const added = made({ kind: "route-new", method: "POST", path: "ping" }) as string;
+    expect(routesOf(added)).toEqual(["GET /clients", "GET /clients/other", "POST /clients/ping"]);
+    expect(made({ kind: "route-new", method: "GET", path: "other" })).toMatchObject({
+      refused: expect.any(String),
+    });
+    expect(made({ kind: "route-new", method: "GET", path: "a b" })).toMatchObject({
+      refused: expect.any(String),
+    });
+  });
+
+  it("adds the five routes of a table, the writes behind the key of the API", () => {
+    const empty = `import { Controller } from "@nestjs/common";
+
+@Controller("sites")
+export class SitesController {}
+`;
+    const written = made(
+      { kind: "route-new", method: "GET", path: "sites", table: "sitesTable", crud: true },
+      empty,
+    ) as string;
+    expect(
+      readFile(PATH, written).routes?.map(({ method, route }) => `${method} ${route}`),
+    ).toEqual([
+      "GET /sites/sites",
+      "GET /sites/sites/:id",
+      "POST /sites/sites",
+      "PATCH /sites/sites/:id",
+      "DELETE /sites/sites/:id",
+    ]);
+    expect(written.match(/@ForKey\(\)/g)).toHaveLength(3);
+    expect(written).toContain('import { ForKey } from "#src/apps/api-key.guard"');
+    expect(written).toContain("constructor(private readonly db: Db) {}");
+    expect(readFile(PATH, written).flows?.[0]?.outline[0]).toMatchObject({
+      database: { operation: "list" },
+    });
+  });
+});
+
+describe("the blocks of a route", () => {
+  const WITH = `import { Body, Controller, Get, Param, Patch } from "@nestjs/common";
+import { clientsTable, Db } from "@repo/db";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(private readonly db: Db) {}
+
+  @Get(":id")
+  async read(@Param("id") id: string) {
+    const first = 1;
+    return { first };
+  }
+
+  @Patch(":id")
+  async change(@Param("id") id: string, @Body() body: object) {
+    return body;
+  }
+}
+`;
+  const blocks = (text: string, route: string) =>
+    readFile(PATH, text).flows?.find((flow) => flow.name === route)?.outline;
+
+  it("adds a list first, and reads it again as a query of the route", () => {
+    const written = made(
+      {
+        kind: "route-block-add",
+        route: "GET /clients/:id",
+        place: "first",
+        block: { does: "list", table: "clientsTable", orderBy: "name" },
+      },
+      WITH,
+    ) as string;
+    expect(written).toContain(
+      "const rows = await this.db.select().from(clientsTable).orderBy(clientsTable.name);",
+    );
+    expect(blocks(written, "GET /clients/:id")?.[0]).toMatchObject({
+      kind: "step",
+      database: { operation: "list" },
+    });
+  });
+
+  it("adds a read of the row of :id last, before the return, with eq imported", () => {
+    const written = made(
+      {
+        kind: "route-block-add",
+        route: "GET /clients/:id",
+        place: "last",
+        block: { does: "read", table: "clientsTable" },
+      },
+      WITH,
+    ) as string;
+    expect(written).toMatch(
+      /const \[row\] = await this\.db\.select\(\)\.from\(clientsTable\)\.where\(eq\(clientsTable\.id, id\)\)\.limit\(1\);\n\s+return \{ first \};/,
+    );
+    expect(written).toContain('import { eq } from "drizzle-orm"');
+  });
+
+  it("makes an empty route answer with what its block reads", () => {
+    const written = made({
+      kind: "route-block-add",
+      route: "GET /clients",
+      place: "last",
+      block: { does: "list", table: "clientsTable" },
+    }) as string;
+    expect(written).toMatch(
+      /const rows = await this\.db\.select\(\)\.from\(clientsTable\);\n\s+return rows;/,
+    );
+  });
+
+  it("writes with the body and the id, and refuses what the route lacks", () => {
+    const after = blocks(WITH, "PATCH /clients/:id");
+    expect(after).toBeDefined();
+    const update = made(
+      {
+        kind: "route-block-add",
+        route: "PATCH /clients/:id",
+        place: "first",
+        block: { does: "update", table: "clientsTable" },
+      },
+      WITH,
+    ) as string;
+    expect(update).toContain(
+      "await this.db.update(clientsTable).set(body).where(eq(clientsTable.id, id));",
+    );
+    expect(
+      made(
+        {
+          kind: "route-block-add",
+          route: "GET /clients/:id",
+          place: "first",
+          block: { does: "insert", table: "clientsTable" },
+        },
+        WITH,
+      ),
+    ).toEqual({ refused: expect.stringContaining("@Body() body") });
+    expect(
+      made(
+        {
+          kind: "route-block-add",
+          route: "GET /clients/:id",
+          place: "first",
+          block: { does: "launch", workflow: "ShipWorkflow" },
+        },
+        WITH,
+      ),
+    ).toEqual({ refused: expect.stringContaining("workflows") });
+  });
+
+  it("adds a block after a part, and nothing after a return", () => {
+    const text = WITH.replace(
+      "const first = 1;",
+      "const rows = await this.db.select().from(clientsTable);",
+    ).replace("return { first };", "return rows;");
+    const outline = readFile(PATH, text).flows?.find((flow) => flow.name === "GET /clients/:id")
+      ?.outline as { at: { from: number } }[];
+    const [step, end] = outline;
+    const written = made(
+      {
+        kind: "route-block-add",
+        route: "GET /clients/:id",
+        place: { after: step?.at.from as number },
+        block: { does: "read", table: "ordersTable" },
+      },
+      text,
+    ) as string;
+    expect(written).toMatch(
+      /clientsTable\);\n\s+const \[row\] = await this\.db\.select\(\)\.from\(ordersTable\)/,
+    );
+    expect(
+      made(
+        {
+          kind: "route-block-add",
+          route: "GET /clients/:id",
+          place: { after: end?.at.from as number },
+          block: { does: "list", table: "ordersTable" },
+        },
+        text,
+      ),
+    ).toHaveProperty("refused");
+  });
+
+  it("changes the table of a block keeping its name, and takes a block off", () => {
+    const text = WITH.replace(
+      "const first = 1;",
+      "const rows = await this.db.select().from(clientsTable);",
+    ).replace("return { first };", "return rows;");
+    const at = readFile(PATH, text).flows?.find((flow) => flow.name === "GET /clients/:id")
+      ?.outline[0]?.at.from as number;
+    const set = made(
+      {
+        kind: "route-block-set",
+        route: "GET /clients/:id",
+        at,
+        block: { does: "list", table: "ordersTable", orderBy: "date" },
+      },
+      text,
+    ) as string;
+    expect(set).toContain(
+      "const rows = await this.db.select().from(ordersTable).orderBy(ordersTable.date);",
+    );
+    const removed = made(
+      { kind: "route-block-remove", route: "GET /clients/:id", at },
+      text,
+    ) as string;
+    expect(removed).not.toContain("const rows");
+    expect(removed).toContain("return rows;");
+  });
+});
+
+describe("the inputs and the responses of a route", () => {
+  const DOCUMENTED = `import { Controller, Get } from "@nestjs/common";
+import { ApiOkResponse, ApiQuery } from "@nestjs/swagger";
+
+@Controller("clients")
+export class ClientsController {
+  @Get()
+  @ApiQuery({ name: "limit", description: "Par page", required: false })
+  @ApiOkResponse({ description: "Les clients", schema: { example: [] } })
+  async list() {
+    return [];
+  }
+}
+`;
+  const docOf = (text: string) => readFile(PATH, text).flows?.[0]?.doc;
+
+  it("documents a query and a response a route has none for", () => {
+    const written = made(
+      {
+        kind: "route-doc-item",
+        route: "GET /clients",
+        input: { name: "offset", in: "query" },
+        description: "Départ",
+      },
+      DOCUMENTED,
+    ) as string;
+    const more = made(
+      { kind: "route-doc-item", route: "GET /clients", response: 404, description: "Aucun client" },
+      written,
+    ) as string;
+    expect(more).toContain('@ApiQuery({ name: "offset", required: false, description: "Départ" })');
+    expect(more).toContain('@ApiResponse({ status: 404, description: "Aucun client" })');
+    expect(docOf(more)?.inputs.map((input) => input.name)).toEqual(["limit", "offset"]);
+    expect(docOf(more)?.responses.map((response) => response.status)).toEqual([200, 404]);
+  });
+
+  it("changes a description in place, even of a short form, and keeps the example", () => {
+    const written = made(
+      { kind: "route-doc-item", route: "GET /clients", response: 200, description: "La liste" },
+      DOCUMENTED,
+    ) as string;
+    expect(written).toContain('description: "La liste", schema: { example: [] }');
+    const query = made(
+      {
+        kind: "route-doc-item",
+        route: "GET /clients",
+        input: { name: "limit", in: "query" },
+        description: "Nombre",
+      },
+      written,
+    ) as string;
+    expect(docOf(query)?.inputs[0]?.description).toBe("Nombre");
+  });
+
+  it("takes a description off, and a whole decorator off", () => {
+    const none = made(
+      {
+        kind: "route-doc-item",
+        route: "GET /clients",
+        input: { name: "limit", in: "query" },
+        description: "",
+      },
+      DOCUMENTED,
+    ) as string;
+    expect(none).toContain('@ApiQuery({ name: "limit", required: false })');
+    const gone = made(
+      {
+        kind: "route-doc-item",
+        route: "GET /clients",
+        input: { name: "limit", in: "query" },
+        remove: true,
+      },
+      DOCUMENTED,
+    ) as string;
+    expect(gone).not.toContain("ApiQuery({");
+    expect(routesOf(gone)).toEqual(["GET /clients"]);
+  });
+});
+
+describe("a new route that does one thing to a table", () => {
+  it("writes the route that updates a row, with its summary, its guard and its imports", () => {
+    const written = made({
+      kind: "route-new",
+      method: "PATCH",
+      path: "orders",
+      table: "ordersTable",
+      does: "update",
+      summary: "Modifier une commande",
+    }) as string;
+    expect(written).toContain('@ApiOperation({ summary: "Modifier une commande" })');
+    expect(written).toContain('@Patch("orders/:id")');
+    expect(written).toContain("@ForKey()");
+    expect(written).toContain('import { ApiOperation } from "@nestjs/swagger"');
+    expect(written).toContain('import { eq } from "drizzle-orm"');
+    expect(routesOf(written)).toContain("PATCH /clients/orders/:id");
+    expect(written.match(/@Get|@Post|@Delete/g)).toHaveLength(2);
+  });
+});
+
+describe("changing a block the route reads from", () => {
+  it("refuses a block of another shape, but allows one of the same", () => {
+    const text = `import { Controller, Get, Param, NotFoundException } from "@nestjs/common";
+import { clientsTable, Db } from "@repo/db";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(private readonly db: Db) {}
+
+  @Get(":id")
+  async read(@Param("id") id: string) {
+    const [row] = await this.db.select().from(clientsTable).limit(1);
+    if (!row) throw new NotFoundException();
+    return row;
+  }
+}
+`;
+    const at = readFile(PATH, text).flows?.[0]?.outline[0]?.at.from as number;
+    const set = (does: "list" | "read" | "delete") =>
+      made(
+        {
+          kind: "route-block-set",
+          route: "GET /clients/:id",
+          at,
+          block: { does, table: "ordersTable" },
+        },
+        text,
+      );
+    expect(set("list")).toHaveProperty("refused");
+    expect(set("delete")).toHaveProperty("refused");
+    expect(set("read")).toContain("const [row] = await this.db.select().from(ordersTable)");
+  });
+});
+
+describe("what a new route is asked", () => {
+  it("takes the access and the status of its answer", () => {
+    const written = made({
+      kind: "route-new",
+      method: "POST",
+      path: "orders",
+      table: "ordersTable",
+      does: "insert",
+      access: "public",
+      status: 200,
+    }) as string;
+    expect(written).toContain("@HttpCode(200)");
+    expect(written).not.toContain("@ForKey()");
+    expect(written).toContain(
+      'import { Body, Controller, Get, HttpCode, Post } from "@nestjs/common"',
+    );
+    const keyed = made({
+      kind: "route-new",
+      method: "GET",
+      path: "orders",
+      table: "ordersTable",
+      does: "list",
+      access: "key",
+    }) as string;
+    expect(keyed).toMatch(/@ForKey\(\)\n\s+@Get\("orders"\)/);
+  });
+
+  it("guards the five routes of a table as asked, by key, by signed-in user with roles, or not at all", () => {
+    const base = {
+      kind: "route-new",
+      method: "GET",
+      path: "orders",
+      table: "ordersTable",
+      crud: true,
+    } as const;
+    const user = made({ ...base, access: "user", roles: ["admin", "staff"] }) as string;
+    expect(user.match(/@ForUser\(\{ roles: \["admin", "staff"\] \}\)/g)).toHaveLength(5);
+    expect(user).not.toContain("@ForKey()");
+    expect(user).toContain('import { ForUser } from "#src/apps/user.guard"');
+    expect((made({ ...base, access: "user" }) as string).match(/@ForUser\(\)/g)).toHaveLength(5);
+    expect((made({ ...base, access: "key" }) as string).match(/@ForKey\(\)/g)).toHaveLength(5);
+    const open = made({ ...base, access: "public" }) as string;
+    expect(open).not.toContain("@ForKey()");
+    expect(open).not.toContain("@ForUser");
+    // Left alone, the reads are public and the three writes keyed.
+    expect((made(base) as string).match(/@ForKey\(\)/g)).toHaveLength(3);
+  });
+
+  it("replaces the guard of a route that has a summary, and keeps an :id of an empty route", () => {
+    const base = {
+      kind: "route-new",
+      method: "POST",
+      path: "orders",
+      table: "ordersTable",
+      does: "insert",
+      summary: "Add",
+    } as const;
+    const open = made({ ...base, access: "public" }) as string;
+    expect(open).toContain("@ApiOperation");
+    expect(open).not.toContain("@ForKey()");
+    const user = made({ ...base, access: "user" }) as string;
+    expect(user).toContain("@ForUser()");
+    expect(user).not.toContain("@ForKey()");
+    expect(made({ kind: "route-new", method: "GET", path: "orders/:id" }) as string).toContain(
+      '@Get("orders/:id")',
+    );
+  });
+
+  it("refuses a method the work does not answer to, a table with no work, a base under another name", () => {
+    expect(
+      made({
+        kind: "route-new",
+        method: "POST",
+        path: "orders",
+        table: "ordersTable",
+        does: "list",
+      }),
+    ).toHaveProperty("refused");
+    expect(
+      made({ kind: "route-new", method: "GET", path: "orders", table: "ordersTable" }),
+    ).toHaveProperty("refused");
+    const other = CONTROLLER.replace(
+      "export class ClientsController {",
+      "export class ClientsController {\n  constructor(private readonly database: Db) {}\n",
+    );
+    expect(
+      made(
+        { kind: "route-new", method: "GET", path: "orders", table: "ordersTable", does: "list" },
+        other,
+      ),
+    ).toHaveProperty("refused");
+  });
+
+  it("does not repeat :id of a path that has it", () => {
+    const written = made({
+      kind: "route-new",
+      method: "DELETE",
+      path: "orders/:id",
+      table: "ordersTable",
+      does: "delete",
+    }) as string;
+    expect(written).toContain('@Delete("orders/:id")');
+  });
+});
+
+describe("a controller that imports Db as a type", () => {
+  it("adds the table beside it, and makes Db a value", () => {
+    const typed = CONTROLLER.replace(
+      /import \{[^}]*\} from "@repo\/db";/,
+      'import { type Db, clientsTable } from "@repo/db";',
+    );
+    const written = made(
+      { kind: "route-new", method: "GET", path: "orders", table: "ordersTable", crud: true },
+      typed,
+    ) as string;
+    expect(written).toMatch(/import \{[^}]*\bDb\b[^}]*\bordersTable\b[^}]*\} from "@repo\/db"/s);
+    expect(written).not.toContain("type Db");
+  });
+});

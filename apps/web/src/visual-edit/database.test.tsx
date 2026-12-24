@@ -1726,7 +1726,7 @@ return orderRow;`);
     await screen.getByRole("button", { name: /^mark Mettre à jour/ }).click();
     await screen.getByRole("button", { name: "Ajouter après" }).click();
     const menu = screen.getByRole("dialog", { name: "Ajouter après mark" });
-    const field = menu.getByRole("combobox", { name: "Filtrer les nœuds" });
+    const field = menu.getByRole("combobox", { name: "Filtrer les blocs" });
     const offered = () => menu.getByRole("option").elements().map(label);
 
     // By a part of its name: what sends it. Charge-order is an HTTP workflow, which runs in the
@@ -2042,7 +2042,7 @@ return orderRow;`);
       "Mettre à jour",
       "Supprimer des lignes",
     ]);
-    await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("Mettre à jour");
+    await menu.getByRole("combobox", { name: "Filtrer les blocs" }).fill("Mettre à jour");
     // The upsert matches the filter too, and comes first: point at the update itself.
     await menu.getByRole("option", { name: "Mettre à jour", exact: true }).hover();
     await expect
