@@ -82,6 +82,8 @@ export interface DbSyntax {
   statement: SyntaxNode;
   /** The name the statement gives what comes back: `[row]` its first row, `rows` all of them. */
   binding?: { name: string; first: boolean };
+  /** The statement is `return query;` or `return await query;`: no name holds the rows. */
+  returned?: true;
   /** The query, awaited: `this.db.select()…limit(1)`. */
   query: SyntaxNode;
   /** The table it names, in `from`, `insert` or `update`. */
@@ -245,10 +247,24 @@ function aggregateOf(
 }
 
 /**
- * The statement of a query: `await q;`, or `const [row] = await q;` (`const rows = await q;`).
- * Undefined for any other: `let`, a type, several names, no `await`.
+ * The statement of a query: `await q;`, `const [row] = await q;` (`const rows = await q;`), or
+ * `return q;` (`return await q;`). Undefined for any other: `let`, a type, several names, no `await`.
  */
-function queryStatement(statement: SyntaxNode, source: Source) {
+function queryStatement(
+  statement: SyntaxNode,
+  source: Source,
+  returns: boolean,
+):
+  | { query: SyntaxNode | null; binding?: { name: string; first: boolean }; returned?: true }
+  | undefined {
+  // A return is a query only where the method has no step to hold it (a route of a controller): in a
+  // step it stays code, the steps after it being the reader's to find.
+  if (returns && statement.name === "ReturnStatement") {
+    // `return q;` hands the promise to the caller, `return await q;` its rows: the same read.
+    const [, value, ...rest] = children(statement).filter((part) => part.name !== ";");
+    if (!value || rest.length > 0) return undefined;
+    return { query: value.name === "AwaitExpression" ? value.lastChild : value, returned: true };
+  }
   if (statement.name === "ExpressionStatement") {
     const awaiting = statement.firstChild;
     if (awaiting?.name !== "AwaitExpression") return undefined;
@@ -361,19 +377,25 @@ export function dbQueryOf(
   source: Source,
   klass: ClassInfo,
   imports: Record<string, string>,
+  returns = false,
 ): DbSyntax | undefined {
-  const written = queryStatement(statement, source);
+  const written = queryStatement(statement, source, returns);
   if (!written?.query) return undefined;
   const chain = chainOf(written.query, source, klass);
   if (!chain) return undefined;
   const calls = new Map(chain.map(({ name, call }) => [name, call]));
-  const { binding } = written;
+  const { binding, returned } = written;
   const from = calls.get("from");
   const aggregate = aggregateOf(calls.get("select"), from && argumentsOf(from)[0], source, imports);
   // What comes back: a read takes its first row, a read of rows keeps them all under a name, a
   // count or a total the one row of its number; a write gives rows only with `returning`, an
   // insert its one row.
   const operation = operationsOf(chain).find((candidate) => {
+    // A return gives rows, whatever their number: a read of rows, or a write that gives them back.
+    if (returned) {
+      const gives = calls.has("returning") && candidate !== "insert" && candidate !== "read";
+      return candidate === "list" || (gives && !isAggregate(candidate));
+    }
     if (candidate === "read") return binding?.first === true;
     if (isAggregate(candidate))
       return binding?.first === true && aggregate?.operation === candidate;
@@ -393,6 +415,7 @@ export function dbQueryOf(
     operation,
     statement,
     ...(binding ? { binding } : {}),
+    ...(returned ? { returned } : {}),
     query: written.query,
     table,
     calls,

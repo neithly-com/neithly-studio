@@ -158,7 +158,7 @@ export function readRouteFlows(
     name: `${route.method} ${route.route}`,
     at: route.at,
     trigger: { type: "http", method: route.method, path: route.route },
-    outline: outlineOf(member, source, classInfoOf(body, source, imports), imports),
+    outline: outlineOf(member, source, classInfoOf(body, source, imports), imports, true),
   }));
 }
 

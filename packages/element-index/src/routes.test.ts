@@ -228,3 +228,39 @@ export class PlaceOrderWorkflow {
     expect(routesOf(indexProject([{ path: WORKFLOW, text: workflow }]).problems)).toEqual([]);
   });
 });
+
+describe("a query written in the method of a route", () => {
+  const read = (body: string) =>
+    readFile(
+      ORDERS,
+      `import { Controller, Get } from "@nestjs/common";
+import { type Db, clientsTable } from "@repo/db";
+
+@Controller("clients")
+export class OrdersController {
+  constructor(private readonly db: Db) {}
+
+  @Get()
+  async list() {
+${body}
+  }
+}
+`,
+    ).flows?.[0]?.outline;
+
+  it("is read as the step that lists the rows, returned or not", () => {
+    for (const body of [
+      "    return this.db.select().from(clientsTable).orderBy(clientsTable.name);",
+      "    return await this.db.select().from(clientsTable).orderBy(clientsTable.name);",
+      "    const clients = await this.db.select().from(clientsTable);\n    return clients;",
+    ]) {
+      expect(read(body)?.[0]).toMatchObject({ kind: "step", database: { operation: "list" } });
+    }
+  });
+
+  it("stays code when the query is not of the subset", () => {
+    expect(read("    return this.db.execute(sql`select 1`);")).not.toMatchObject([
+      { database: expect.anything() },
+    ]);
+  });
+});
