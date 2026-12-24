@@ -977,7 +977,7 @@
         "key": "API key",
         "user": "Signed-in user"
       },
-      "accessCrud": "On the five routes. Leave it to keep the reads public and the writes keyed."
+      "confirmPublic": "Make it public anyway: this table holds secret columns. They are never read nor written by the route, but its other columns will be open to anyone."
     },
     "read": {
       "open": "Read rows",

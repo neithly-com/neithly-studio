@@ -1,6 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 
 import { indentOf, refuse, type Writer } from "./edit-writer";
+import { checkColumns, keyOf, projectionOf, type RouteColumn, writableOf } from "./route-table";
 import { say } from "./say";
 import { children } from "./syntax";
 
@@ -14,6 +15,8 @@ export type RouteBlock =
       table: string;
       /** The column a list is in the order of. */
       orderBy?: string | undefined;
+      /** The columns of `table`: a block reads none that is secret and writes only what may be. */
+      columns?: RouteColumn[] | undefined;
     }
   | { does: "launch"; workflow: string; from?: string | undefined };
 
@@ -30,6 +33,13 @@ function givenBy(writer: Writer, member: SyntaxNode) {
     id: /@Param\(\s*["']id["']\s*\)\s*id\b/.test(text),
     body: /@Body\(\s*\)\s*body\b/.test(text),
   };
+}
+
+/** What a request may write, field by field: no other column is ever taken from the body. */
+function picked(columns: readonly RouteColumn[]) {
+  const fields = writableOf(columns);
+  if (fields.length === 0) refuse(say("controller.noFields"));
+  return `{ ${fields.map(({ name }) => `${name}: body.${name}`).join(", ")} }`;
 }
 
 /** The imports a block needs: `[name, module]`. */
@@ -57,14 +67,17 @@ function expressionOf(
   for (const name of [table, orderBy ?? "x"]) {
     if (!IDENTIFIER.test(name)) refuse(say("controller.notIdentifier", { name }));
   }
+  if (block.columns === undefined) refuse(say("controller.noColumns"));
+  checkColumns(block.columns);
+  const columns = block.columns;
   const given = givenBy(writer, member);
   const needs: Needs = [[table, "@repo/db"]];
-  const where = `.where(eq(${table}.id, id))`;
+  const where = `.where(eq(${table}.${keyOf(columns)}, id))`;
   const byId = () => {
     if (!given.id) refuse(say("controller.needs", { what: '@Param("id") id' }));
     needs.push(["eq", "drizzle-orm"]);
   };
-  const from = `this.db.select().from(${table})`;
+  const from = `this.db.select(${projectionOf(table, columns)}).from(${table})`;
   switch (block.does) {
     case "list":
       return {
@@ -77,11 +90,19 @@ function expressionOf(
       return { code: `${from}${given.id ? where : ""}.limit(1)`, needs, keeps: "row" };
     case "insert":
       if (!given.body) refuse(say("controller.needs", { what: "@Body() body" }));
-      return { code: `this.db.insert(${table}).values(body)`, needs, keeps: "nothing" };
+      return {
+        code: `this.db.insert(${table}).values(${picked(columns)})`,
+        needs,
+        keeps: "nothing",
+      };
     case "update":
       byId();
       if (!given.body) refuse(say("controller.needs", { what: "@Body() body" }));
-      return { code: `this.db.update(${table}).set(body)${where}`, needs, keeps: "nothing" };
+      return {
+        code: `this.db.update(${table}).set(${picked(columns)})${where}`,
+        needs,
+        keeps: "nothing",
+      };
     case "delete":
       byId();
       return { code: `this.db.delete(${table})${where}`, needs, keeps: "nothing" };

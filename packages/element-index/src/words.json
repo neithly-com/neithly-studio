@@ -671,6 +671,9 @@
     "blockKept": "The rest of the route reads {{name}}: change this block in the Code view.",
     "badStatus": "The status of an answer is a number from 200 to 299.",
     "methodIs": "A route that does “{{does}}” answers to {{method}}.",
+    "noColumns": "Say the columns of the table, to know which are secret and which is its key: a route on a table does not guess them.",
+    "noFields": "This table has no column a request may write (its key and its secret columns are never written).",
+    "publicSecret": "This table holds secret columns: a public route on it must be confirmed. Its secret columns are never read nor written by the route either way.",
     "tableNeedsDoes": "Give a table only with what the route does with it, or with all five routes."
   }
 }

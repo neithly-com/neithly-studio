@@ -1046,7 +1046,7 @@
         "key": "Clé de l'API",
         "user": "Utilisateur connecté"
       },
-      "accessCrud": "Pour les cinq routes. Sans choix, les lectures sont publiques et les écritures demandent la clé."
+      "confirmPublic": "Rendre publique quand même : cette table a des colonnes secrètes. La route ne les lit ni ne les écrit jamais, mais ses autres colonnes seront ouvertes à tous."
     },
     "read": {
       "open": "Lire des lignes",

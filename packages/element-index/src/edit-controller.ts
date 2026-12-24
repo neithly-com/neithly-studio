@@ -13,6 +13,15 @@ import {
 import { type RouteDocItem, writeDocItem } from "./edit-route-doc";
 import { indentOf, Refusal, refuse, Writer } from "./edit-writer";
 import { classes, decoratorSettings } from "./read-file";
+import {
+  bodyTypeOf,
+  checkBodyOf,
+  checkColumns,
+  holdsSecrets,
+  keyOf,
+  projectionOf,
+  type RouteColumn,
+} from "./route-table";
 import { handledRoutes, normalRoute, pathOf } from "./routes";
 import { say } from "./say";
 import { children } from "./syntax";
@@ -31,7 +40,13 @@ export type ControllerEdit =
       description?: string | undefined;
     }
   /** The body of an empty route answers with the rows of a table, in the order of a column. */
-  | { kind: "route-read"; route: string; table: string; orderBy?: string | undefined }
+  | {
+      kind: "route-read";
+      route: string;
+      table: string;
+      orderBy?: string | undefined;
+      columns?: RouteColumn[] | undefined;
+    }
   | { kind: "route-remove"; route: string }
   /** An input (`@ApiQuery`, `@ApiParam`) or a response (`@ApiResponse`) of the route documented, or taken off. */
   | ({ kind: "route-doc-item"; route: string; remove?: true } & RouteDocItem)
@@ -51,10 +66,17 @@ export type ControllerEdit =
       summary?: string | undefined;
       /**
        * Who may call it: the key of the API, a signed-in user (of `roles`, any without them), or
-       * everyone. Without it, the writes are keyed and the reads public. With `crud`, it guards all five.
+       * everyone. Without it, the key of the API guards it, reads included. With `crud`, it guards all five.
        */
       access?: "public" | "key" | "user" | undefined;
       roles?: string[] | undefined;
+      /**
+       * The columns of `table` (its key, its secret ones): a route on a table reads only the
+       * readable ones and accepts only the writable ones, and asks for none it does not know.
+       */
+      columns?: RouteColumn[] | undefined;
+      /** Said to make public a route on a table that holds secret columns. */
+      confirmPublic?: boolean | undefined;
       /** The status of its answer, when it is not the one Nest gives (`@HttpCode`). */
       status?: number | undefined;
     };
@@ -154,9 +176,15 @@ function controllerOf(writer: Writer) {
   return refuse(say("controller.noController"));
 }
 
-/** Makes sure the controller holds the database as `db`, imported: its constructor, or one added. */
+/**
+ * Makes sure the controller holds the database as `db`, imported: its constructor, or one added.
+ * `Db` is a type, which Nest cannot read when the code runs: the generated API provides the
+ * database under the `DB` token of `#src/database`, so it is asked for with `@Inject(DB)`.
+ */
 function ensureDb(writer: Writer, body: SyntaxNode) {
-  ensureImport(writer, "Db", "@repo/db");
+  ensureImport(writer, "type Db", "@repo/db");
+  ensureImport(writer, "Inject", COMMON);
+  ensureImport(writer, "DB", "#src/database");
   const constructor = body
     .getChildren("MethodDeclaration")
     .find(
@@ -166,7 +194,11 @@ function ensureDb(writer: Writer, body: SyntaxNode) {
   if (!constructor) {
     const open = body.firstChild as SyntaxNode;
     const indent = `${indentOf(writer.lineAt(body.from).text)}${writer.unit}`;
-    writer.change(open.to, open.to, `\n${indent}constructor(private readonly db: Db) {}\n`);
+    writer.change(
+      open.to,
+      open.to,
+      `\n${indent}constructor(@Inject(DB) private readonly db: Db) {}\n`,
+    );
     return;
   }
   const list = constructor.getChild("ParamList");
@@ -177,7 +209,7 @@ function ensureDb(writer: Writer, body: SyntaxNode) {
   if (/:\s*Db\b/.test(params)) return refuse(say("controller.noDb"));
   const close = list.lastChild as SyntaxNode;
   const empty = children(list).length === 0;
-  writer.change(close.from, close.from, `${empty ? "" : ", "}private readonly db: Db`);
+  writer.change(close.from, close.from, `${empty ? "" : ", "}@Inject(DB) private readonly db: Db`);
 }
 
 /** Whether a body does nothing yet: no statement, or `return [];`, `return {};`, `return null;`. */
@@ -199,12 +231,14 @@ function writeRead(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-
   for (const name of [edit.table, edit.orderBy ?? "x"]) {
     if (!IDENTIFIER.test(name)) refuse(say("controller.notIdentifier", { name }));
   }
+  if (edit.columns === undefined) refuse(say("controller.noColumns"));
+  checkColumns(edit.columns);
   const indent = indentOf(writer.lineAt(member.from).text);
   const order = edit.orderBy === undefined ? "" : `.orderBy(${edit.table}.${edit.orderBy})`;
   writer.change(
     block.from,
     block.to,
-    `{\n${indent}${writer.unit}return this.db.select().from(${edit.table})${order};\n${indent}}`,
+    `{\n${indent}${writer.unit}return this.db.select(${projectionOf(edit.table, edit.columns)}).from(${edit.table})${order};\n${indent}}`,
   );
   ensureDb(writer, body);
   ensureImport(writer, edit.table, "@repo/db");
@@ -230,7 +264,7 @@ const camel = (text: string) =>
     .join("");
 
 /** The methods of a table as five routes: the code, as a developer would write them. */
-function crudOf(table: string, path: string, names: Set<string>) {
+function crudOf(table: string, path: string, names: Set<string>, columns: readonly RouteColumn[]) {
   const base = path.replace(/\/+$/, "");
   const byId = `${base}/:id`.replace(/^\//, "");
   const unique = (name: string) => {
@@ -241,12 +275,16 @@ function crudOf(table: string, path: string, names: Set<string>) {
   };
   const plain = base.replace(/^\//, "");
   const word = camel(plain) || "item";
+  const pascal = `${word[0]?.toUpperCase()}${word.slice(1)}`;
+  const shown = projectionOf(table, columns);
+  const key = `${table}.${keyOf(columns)}`;
+  const check = checkBodyOf(columns);
   return [
-    `@Get(${quoted(plain)})\nasync ${unique(`list${word[0]?.toUpperCase()}${word.slice(1)}`)}() {\nreturn this.db.select().from(${table});\n}`,
-    `@Get(${quoted(byId)})\nasync ${unique(`read${word[0]?.toUpperCase()}${word.slice(1)}`)}(@Param("id") id: string) {\nconst [row] = await this.db.select().from(${table}).where(eq(${table}.id, id)).limit(1);\nif (!row) throw new NotFoundException();\nreturn row;\n}`,
-    `@ForKey()\n@Post(${quoted(plain)})\nasync ${unique(`create${word[0]?.toUpperCase()}${word.slice(1)}`)}(@Body() body: typeof ${table}.$inferInsert) {\nconst [row] = await this.db.insert(${table}).values(body).returning();\nreturn row;\n}`,
-    `@ForKey()\n@Patch(${quoted(byId)})\nasync ${unique(`update${word[0]?.toUpperCase()}${word.slice(1)}`)}(@Param("id") id: string, @Body() body: Partial<typeof ${table}.$inferInsert>) {\nconst [row] = await this.db.update(${table}).set(body).where(eq(${table}.id, id)).returning();\nif (!row) throw new NotFoundException();\nreturn row;\n}`,
-    `@ForKey()\n@Delete(${quoted(byId)})\nasync ${unique(`remove${word[0]?.toUpperCase()}${word.slice(1)}`)}(@Param("id") id: string) {\nconst [row] = await this.db.delete(${table}).where(eq(${table}.id, id)).returning();\nif (!row) throw new NotFoundException();\nreturn row;\n}`,
+    `@Get(${quoted(plain)})\nasync ${unique(`list${pascal}`)}() {\nreturn this.db.select(${shown}).from(${table});\n}`,
+    `@Get(${quoted(byId)})\nasync ${unique(`read${pascal}`)}(@Param("id") id: string) {\nconst [row] = await this.db.select(${shown}).from(${table}).where(eq(${key}, id)).limit(1);\nif (!row) throw new NotFoundException();\nreturn row;\n}`,
+    `@Post(${quoted(plain)})\nasync ${unique(`create${pascal}`)}(@Body() body: ${bodyTypeOf(table, columns, false)}) {\n${check}\nconst [row] = await this.db.insert(${table}).values(body).returning(${shown});\nreturn row;\n}`,
+    `@Patch(${quoted(byId)})\nasync ${unique(`update${pascal}`)}(@Param("id") id: string, @Body() body: ${bodyTypeOf(table, columns, true)}) {\n${check}\nconst [row] = await this.db.update(${table}).set(body).where(eq(${key}, id)).returning(${shown});\nif (!row) throw new NotFoundException();\nreturn row;\n}`,
+    `@Delete(${quoted(byId)})\nasync ${unique(`remove${pascal}`)}(@Param("id") id: string) {\nconst [row] = await this.db.delete(${table}).where(eq(${key}, id)).returning(${shown});\nif (!row) throw new NotFoundException();\nreturn row;\n}`,
   ];
 }
 
@@ -276,7 +314,18 @@ function newRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-n
   const route = { ...edit, path: addsId ? edit.path.replace(/\/:id\/?$/, "") : edit.path };
   const verb = edit.method[0] + edit.method.slice(1).toLowerCase();
   const methods: string[] = [];
-  const whole = edit.table !== undefined ? crudOf(edit.table, route.path, names) : undefined;
+  if (edit.table !== undefined) {
+    if (edit.columns === undefined) refuse(say("controller.noColumns"));
+    checkColumns(edit.columns);
+  }
+  const columns = edit.columns ?? [];
+  // Stricter by default: the key of the API guards every route, the reads included. Public is a choice.
+  const access = edit.access ?? "key";
+  if (access === "public" && holdsSecrets(columns) && edit.confirmPublic !== true) {
+    refuse(say("controller.publicSecret"));
+  }
+  const whole =
+    edit.table !== undefined ? crudOf(edit.table, route.path, names, columns) : undefined;
   if (whole && edit.crud === true) {
     methods.push(...whole);
   } else if (whole && edit.does !== undefined) {
@@ -295,13 +344,11 @@ function newRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-n
   if (edit.summary !== undefined && edit.summary.trim() !== "" && methods.length === 1) {
     methods[0] = `@ApiOperation({ summary: ${quoted(edit.summary.trim())} })\n${methods[0]}`;
   }
-  if (edit.access !== undefined) {
-    const guard = guardOf(edit.access, edit.roles ?? []);
-    for (const [at, method] of methods.entries()) {
-      const bare = method.replace(/^@For(?:Key|User)\(.*\)\n/gm, "");
-      const summary = /^@ApiOperation\(.*\)\n/.exec(bare)?.[0] ?? "";
-      methods[at] = guard === "" ? bare : `${summary}${guard}\n${bare.slice(summary.length)}`;
-    }
+  const guard = guardOf(access, edit.roles ?? []);
+  for (const [at, method] of methods.entries()) {
+    const bare = method.replace(/^@For(?:Key|User)\(.*\)\n/gm, "");
+    const summary = /^@ApiOperation\(.*\)\n/.exec(bare)?.[0] ?? "";
+    methods[at] = guard === "" ? bare : `${summary}${guard}\n${bare.slice(summary.length)}`;
   }
   if (methods.length === 1) {
     let method = methods[0] as string;
@@ -351,7 +398,9 @@ function newRoute(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-n
     else if (name === "ApiOperation") ensureImport(writer, name, SWAGGER);
     else ensureImport(writer, name, COMMON);
   }
-  if (code.includes("NotFoundException")) ensureImport(writer, "NotFoundException", COMMON);
+  for (const name of ["NotFoundException", "BadRequestException"]) {
+    if (code.includes(name)) ensureImport(writer, name, COMMON);
+  }
   if (
     edit.table !== undefined &&
     new RegExp(`\\(${edit.table.replaceAll("$", "\\$")}[).,]`).test(code)

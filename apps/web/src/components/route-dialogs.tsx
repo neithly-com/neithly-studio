@@ -1,5 +1,5 @@
 import { Dialog } from "@base-ui/react/dialog";
-import type { ControllerEdit, IndexedTable } from "@repo/element-index";
+import type { ControllerEdit, IndexedTable, RouteColumn } from "@repo/element-index";
 import { useQueryClient } from "@tanstack/react-query";
 import { Globe, Workflow } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
@@ -18,9 +18,10 @@ import {
   useRouteAccesses,
 } from "#src/components/signed-in-users";
 import { Button } from "#src/components/ui/button";
+import { Checkbox } from "#src/components/ui/checkbox";
 import { Combobox } from "#src/components/ui/combobox";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
-import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
+import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { RequiredLabel } from "#src/components/ui/required-label";
 import { Select } from "#src/components/ui/select";
@@ -32,7 +33,15 @@ export type RouteEdit = (edit: ControllerEdit) => Promise<string | undefined>;
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
 /** The name the code gives a table: `export const clientsTable`. */
-const exportOf = (table: IndexedTable) => table.declaredAs ?? "";
+export const exportOf = (table: IndexedTable) => table.declaredAs ?? "";
+
+/** What a route needs to know of the columns of a table: its key, its secret ones (never read nor written). */
+export const columnsOf = (table: IndexedTable | undefined): RouteColumn[] | undefined =>
+  table?.columns.map((column) => ({
+    name: column.name,
+    ...(column.primaryKey ? { primaryKey: true } : {}),
+    ...(column.private ? { secret: true } : {}),
+  }));
 
 const tableOptions = (tables: readonly IndexedTable[]) =>
   tables
@@ -119,8 +128,6 @@ export function NewRouteDialog({
   const sender = useSend(onEdit, () => onOpenChange(false));
   const { refused, reset } = sender;
   const sending = sender.sending || preparing;
-  const chosen =
-    access ?? (does === "list" || does === "read" || does === "empty" ? "public" : "key");
   const send = async (event: FormEvent, edit: ControllerEdit) => {
     if (users && edit.kind === "route-new" && edit.access === "user") {
       event.preventDefault();
@@ -157,6 +164,13 @@ export function NewRouteDialog({
   const named = tables.find((each) => exportOf(each) === table);
   const base = path !== "" ? path : (named?.name ?? "");
   const needsTable = does !== "empty";
+  // Stricter by default: the key of the API guards every route. Public is a choice, and on a table
+  // that holds secret columns a confirmed one.
+  const chosen = access ?? "key";
+  const columns = columnsOf(named);
+  const holdsSecrets = columns?.some((column) => column.secret) === true;
+  const [confirmed, setConfirmed] = useState(false);
+  const needsConfirm = chosen === "public" && holdsSecrets && needsTable;
   const said: Record<Does, string> = {
     list: t("flows.new.kinds.list"),
     read: t("flows.new.kinds.read"),
@@ -217,6 +231,8 @@ export function NewRouteDialog({
             method: does === "empty" ? method : (METHOD_OF[does] ?? "GET"),
             path: base.replace(/^\//, ""),
             ...(needsTable && table !== "" ? { table } : {}),
+            ...(needsTable && columns ? { columns } : {}),
+            ...(needsConfirm ? { confirmPublic: true } : {}),
             ...(does === "crud" ? { crud: true } : {}),
             ...(does !== "crud" && does !== "empty" ? { does } : {}),
             ...(summary.trim() === "" ? {} : { summary }),
@@ -326,9 +342,6 @@ export function NewRouteDialog({
                   <option value="user">{t("flows.new.accesses.user")}</option>
                 )}
               </Select>
-              {does === "crud" && access === undefined && (
-                <FieldDescription>{t("flows.new.accessCrud")}</FieldDescription>
-              )}
             </Field>
             {chosen === "user" && users && (
               <RolesField
@@ -340,6 +353,16 @@ export function NewRouteDialog({
             )}
           </div>
         </div>
+        {needsConfirm && (
+          <label className="flex items-start gap-2 rounded-lg border border-status-waiting/30 bg-status-waiting/10 p-3 text-sm">
+            <Checkbox
+              checked={confirmed}
+              onChange={(event) => setConfirmed(event.target.checked)}
+              className="mt-0.5"
+            />
+            <span>{t("flows.new.confirmPublic")}</span>
+          </label>
+        )}
         {chosen === "user" && users && (
           <NoSignInNotice project={users.project} branch={users.branch} folder={users.folder} />
         )}
@@ -348,7 +371,12 @@ export function NewRouteDialog({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {t("flows.new.cancel")}
           </Button>
-          <Button type="submit" disabled={sending || base === "" || (needsTable && table === "")}>
+          <Button
+            type="submit"
+            disabled={
+              sending || base === "" || (needsTable && table === "") || (needsConfirm && !confirmed)
+            }
+          >
             {t("flows.new.create")}
           </Button>
         </DialogActions>
@@ -395,6 +423,7 @@ export function ReadRowsDialog({
         onSubmit={(event) =>
           void send(event, {
             kind: "route-read",
+            ...(columnsOf(chosen) ? { columns: columnsOf(chosen) } : {}),
             route,
             table,
             ...(order === "" ? {} : { orderBy: order }),
