@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 
+import { databaseFieldOf } from "./database";
 import type { MoveEdit } from "./edit";
 import { inTemplate } from "./edit-code";
 import { dropUnusedImports, ensureImport, syncImports } from "./edit-imports";
@@ -20,6 +21,7 @@ import {
   type Writer,
 } from "./edit-writer";
 import type { WorkflowIn } from "./read-file";
+import { CONTROLLER_FILE } from "./routes";
 import { say } from "./say";
 import {
   argumentsOf,
@@ -379,7 +381,21 @@ export function wrapParts(writer: Writer, edit: Extract<MoveEdit, { kind: "wrap"
   const indent = indentOf(writer.lineAt(statements[0]!.from).text);
   let [opening, closing] = ["try {", `} catch {\n${indent}}`];
   let lock = "";
-  if (edit.in !== "try") {
+  // A route has no engine: its transaction is the database's own, and its blocks use `tx`.
+  const route = CONTROLLER_FILE.test(writer.path);
+  let connect: ((text: string) => string) | undefined;
+  if (route && edit.in === "group") refuse(say("part.groupInRoute"));
+  if (route && edit.in === "transaction") {
+    if (edit.lock) refuse(say("part.routeLock"));
+    if (leavesOf(statements).length > 0) refuse(say("move.leaves"));
+    if (transactionAt(workflow, statements[0]!.from)) refuse(say("part.transactionNested"));
+    const field = databaseFieldOf(workflow.klass.fields);
+    if (field === undefined) refuse(say("part.noConnection"));
+    const wrapped = writer.text.slice(range.from, range.to);
+    if (/(?<![.\w$])tx\b/.test(wrapped)) refuse(say("part.connectionTaken", { name: "tx" }));
+    [opening, closing] = [`await this.${field}.transaction(async (tx) => {`, "});"];
+    connect = (text) => text.replaceAll(new RegExp(`\\bthis\\.${field}\\b`, "g"), "tx");
+  } else if (edit.in !== "try") {
     // The function of the block: a return in it leaves the block only.
     if (leavesOf(statements).length > 0) refuse(say("move.leaves"));
     if (edit.in === "transaction") {
@@ -403,7 +419,8 @@ export function wrapParts(writer: Writer, edit: Extract<MoveEdit, { kind: "wrap"
       lock = `${indent}${writer.unit}await lock(${quoted(edit.lock.scope)}, ${edit.lock.value.trim()});\n`;
     }
   }
-  const text = lock + reindented(writer, range.from, range.to, indent, indent + writer.unit);
+  const moved = reindented(writer, range.from, range.to, indent, indent + writer.unit);
+  const text = lock + (connect ? connect(moved) : moved);
   writer.change(range.from, range.to, `${indent}${opening}\n${text}\n${indent}${closing}`);
 }
 
@@ -452,7 +469,9 @@ export function unwrapPart(writer: Writer, at: number) {
     const line = writer.lineAt(from).from;
     const start = line > block.from ? line : from;
     const was = indentOf(writer.lineAt(statements[0]?.from ?? from).text);
-    const text = reindented(writer, start, to, was, indent);
+    const moved = reindented(writer, start, to, was, indent);
+    // Its blocks go back to the connection of the class, as the route had them before.
+    const text = CONTROLLER_FILE.test(writer.path) ? unconnected(writer, statement, moved) : moved;
     writer.change(statement.from, statement.to, text.slice(indent.length));
   }
   dropUnusedImports(writer, [
@@ -460,6 +479,16 @@ export function unwrapPart(writer: Writer, at: number) {
     { from: block.to, to: statement.to },
   ]);
   return undefined;
+}
+
+/** What a transaction of a route names its connection (`tx`) goes back to `this.db`. */
+function unconnected(writer: Writer, statement: SyntaxNode, text: string) {
+  const call = findAll(statement, (node) => node.name === "CallExpression")[0];
+  const [fn] = call ? argumentsOf(call).filter((each) => functionParts(each, writer.source)) : [];
+  const name = functionParts(fn, writer.source)?.names[0];
+  const field = databaseFieldOf(writer.workflows[0]?.klass.fields ?? new Map());
+  if (name === undefined || field === undefined) return text;
+  return text.replaceAll(new RegExp(`(?<![.\\w$])${name}\\b`, "g"), `this.${field}`);
 }
 
 /** The block a try tries: refused when its other blocks hold something, which would go. */
@@ -475,6 +504,8 @@ function triedBy(statement: SyntaxNode) {
 function workOf(writer: Writer, statement: SyntaxNode, at: number) {
   if (statement.name !== "ExpressionStatement") refuse(say("move.resultUsed"));
   const call = writer.syntaxAt(at, "CallExpression");
-  const body = functionParts(argumentsOf(call)[1], writer.source)?.body;
+  // The engine's `transaction("key", fn)` has its function second, the database's own first.
+  const [fn] = argumentsOf(call).filter((argument) => functionParts(argument, writer.source));
+  const body = functionParts(fn, writer.source)?.body;
   return body?.name === "Block" ? body : refuse(say("part.groupExpression"));
 }
