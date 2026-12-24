@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
 import { Inject, Injectable } from "@nestjs/common";
 import { accountsTable, apiKeysTable, type Db } from "@repo/db";
@@ -8,6 +8,7 @@ import type { z } from "zod";
 
 import { accountOf } from "#src/accounts/account-row";
 import { SecurityLog } from "#src/accounts/security-log";
+import { tokenHash } from "#src/accounts/token-hash";
 import { DB } from "#src/database";
 
 /** What every key starts with: a secret scanner knows it, and a person can tell it from a password. */
@@ -17,9 +18,6 @@ const OLD_API_KEY_PREFIX = "nck_";
 
 /** The characters of a key shown beside its name. */
 const SHOWN = API_KEY_PREFIX.length + 6;
-
-/** What the table keeps of a key: its SHA-256, so that a copy of the table opens nothing. */
-const hashOf = (key: string) => createHash("sha256").update(key).digest("hex");
 
 function toKey(row: typeof apiKeysTable.$inferSelect): ApiKey {
   return {
@@ -63,7 +61,7 @@ export class ApiKeysService {
       .values({
         accountId: account.id,
         name: body.name,
-        keyHash: hashOf(key),
+        keyHash: tokenHash(key),
         prefix: key.slice(0, SHOWN),
         readOnly: body.readOnly,
       })
@@ -106,7 +104,7 @@ export class ApiKeysService {
       .select({ key: apiKeysTable, account: accountsTable })
       .from(apiKeysTable)
       .innerJoin(accountsTable, eq(accountsTable.id, apiKeysTable.accountId))
-      .where(and(eq(apiKeysTable.keyHash, hashOf(key)), isNull(accountsTable.disabledAt)));
+      .where(and(eq(apiKeysTable.keyHash, tokenHash(key)), isNull(accountsTable.disabledAt)));
     if (!row) return undefined;
     // The date of the last use, at the minute: a busy assistant does not write at each call.
     await this.db

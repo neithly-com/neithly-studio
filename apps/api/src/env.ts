@@ -1,12 +1,11 @@
 import { Global, Module } from "@nestjs/common";
 import { dbEnv } from "@repo/db";
 import { nodeEnv, type RuntimeEnv } from "@repo/env";
+import { defaultExtensionsDir } from "@repo/env/tool-home";
 import { loggerEnv } from "@repo/logger";
 import { queueEnv } from "@repo/queue";
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
-
-import { defaultExtensionsDir } from "#src/extensions/extensions";
 
 /**
  * A name as the Host header carries it, from an entry of ALLOWED_HOSTS: lowercase, without a

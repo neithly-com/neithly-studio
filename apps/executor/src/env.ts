@@ -1,14 +1,11 @@
 import { Global, Module } from "@nestjs/common";
 import { nodeEnv, type RuntimeEnv } from "@repo/env";
+import { defaultExtensionsDir } from "@repo/env/tool-home";
 import { loggerEnv } from "@repo/logger";
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
-import {
-  defaultExtensionsDir,
-  defaultToolchainsDir,
-  defaultWorkspacesDir,
-} from "#src/workspaces-dir";
+import { defaultToolchainsDir, defaultWorkspacesDir } from "#src/workspaces-dir";
 
 export function appEnv(runtimeEnv: RuntimeEnv = process.env) {
   const secret = z
@@ -38,6 +35,7 @@ export function appEnv(runtimeEnv: RuntimeEnv = process.env) {
       ISOLATE: z.enum(["auto", "on", "off"]).default("auto"),
       // One copy of the packages for every project, read only for them (ADR 0095). `auto`: with
       // the users of the projects, as in the image; elsewhere each project keeps its own store.
+      // `off` goes back to a store per project (ADR 0095).
       SHARED_PACKAGES: z.enum(["auto", "on", "off"]).default("auto"),
       // The registry the packages of the projects are searched and read in (ADR 0089): one address
       // for the whole installation, never one a project or a user chose.

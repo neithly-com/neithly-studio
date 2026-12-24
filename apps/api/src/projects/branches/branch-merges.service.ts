@@ -14,7 +14,7 @@ import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { DevService } from "#src/projects/dev/dev.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
-import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { ExecutorClient, ExecutorError, isMissing } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
 /** The pushes the server turned down or the branch it moved on: the tool takes its branches. */
@@ -229,7 +229,7 @@ export class BranchMergesService {
       try {
         return (await this.executor.file(projectId, branch, LOCK_FILE, commit)).content ?? "";
       } catch (error) {
-        if (error instanceof ExecutorError && error.problem === "not_found") return "";
+        if (isMissing(error)) return "";
         throw error;
       }
     };

@@ -446,6 +446,45 @@ describe("the hook points of an application (ADR 0076)", () => {
   });
 });
 
+describe("an extension that brings a check of its own rules (ADR 0092)", () => {
+  const checked = (on: Record<string, string>) =>
+    install(on, {
+      extension: extensionSchema.parse({
+        manifest: 2,
+        kind: "module",
+        id: "alice/rules",
+        name: "Rules",
+        version: "1.0.0",
+        targets: ["nestjs"],
+      }),
+      plan: planSchema.parse({
+        plan: 1,
+        settings: {},
+        operations: [
+          { op: "files", paths: ["src/rules.check.ts"] },
+          { op: "check", file: "src/rules.check.ts" },
+        ],
+      }),
+      settings: {},
+      apps: [{ folder: "api", kind: "nestjs" }],
+      extensionFile: () => "export default 1;\n",
+    });
+
+  it("keeps its checks in the lock, which an older tool then refuses, and wires nothing", () => {
+    const result = checked(PROJECT);
+    expect(result.problems).toEqual([]);
+    const after = applied(PROJECT, result.changes);
+    expect(after["packages/alice--rules/src/rules.check.ts"]).toBe("export default 1;\n");
+    const lock = JSON.parse(after[LOCK_FILE]!);
+    expect(lock.version).toBe(4);
+    expect(readLock(after[LOCK_FILE]).extensions["alice--rules"]!.checks).toEqual([
+      { file: "src/rules.check.ts" },
+    ]);
+    // The tool never imports a check into the application: the executor runs it.
+    expect(after["apps/api/src/extensions.ts"] ?? "").not.toContain("rules.check");
+  });
+});
+
 describe("an extension that hooks into its application (ADR 0076)", () => {
   const project = {
     ...PROJECT,
@@ -923,6 +962,71 @@ describe("removing a module", () => {
     expect(readLock(again[LOCK_FILE]).kept).toBeUndefined();
   });
 
+  it("declares its kept tables under the names they had when added again (#1712)", () => {
+    const table = `export const users = defineTable(\n  snakeCase.table("basic_auth_users", {\n    id: uuid().primaryKey(),\n    email: text().notNull(),\n  }),\n);\n`;
+    const files: Record<string, string> = { ...EXTENSION_FILES, "src/users.table.ts": table };
+    const extensionFile = (path: string) => files[path];
+    const once = applied(
+      PROJECT,
+      install(PROJECT, {
+        extensionFile,
+        renames: { basic_auth_users: { name: "members", columns: { email: "mail" } } },
+      }).changes,
+    );
+    const removed = applied(
+      once,
+      planRemove({
+        slug: "neithly-com--basic-auth",
+        deleteTables: false,
+        projectFile: (path) => once[path],
+        sdkFiles: SDK_FILES,
+      }).changes,
+    );
+
+    const result = install(removed, { extensionFile });
+    expect(result.problems).toEqual([]);
+    expect(result.tables).toEqual([
+      expect.objectContaining({
+        name: "members",
+        columns: [
+          { key: "id", name: "id" },
+          { key: "email", name: "mail" },
+        ],
+      }),
+    ]);
+  });
+
+  it("keeps the other names when one column is typed again (#1712)", () => {
+    const table = `export const users = defineTable(\n  snakeCase.table("basic_auth_users", {\n    id: uuid().primaryKey(),\n    email: text().notNull(),\n  }),\n);\n`;
+    const files: Record<string, string> = { ...EXTENSION_FILES, "src/users.table.ts": table };
+    const extensionFile = (path: string) => files[path];
+    const once = applied(
+      PROJECT,
+      install(PROJECT, {
+        extensionFile,
+        renames: { basic_auth_users: { columns: { email: "mail" } } },
+      }).changes,
+    );
+    const removed = applied(
+      once,
+      planRemove({
+        slug: "neithly-com--basic-auth",
+        deleteTables: false,
+        projectFile: (path) => once[path],
+        sdkFiles: SDK_FILES,
+      }).changes,
+    );
+
+    const result = install(removed, {
+      extensionFile,
+      renames: { basic_auth_users: { columns: { id: "key" } } },
+    });
+    expect(result.tables[0]?.columns).toEqual([
+      { key: "id", name: "key" },
+      { key: "email", name: "mail" },
+    ]);
+  });
+
   it("drops its tables with it when asked", () => {
     const once = installed();
     const result = planRemove({
@@ -1116,7 +1220,7 @@ describe("the install of Permissions and of Scope", () => {
     const written = result.changes.find((change) => change.path === RULES)?.content;
     const roles = JSON.parse(written ?? "{}").roles;
     expect(roles.map((role: { name: string }) => role.name)).toEqual([
-      "Admin",
+      "admin",
       "User",
       "Shop Manager",
     ]);
@@ -1148,6 +1252,53 @@ describe("the install of Permissions and of Scope", () => {
     const result = installWith(scope, project, { "data/permissions.json": "{}\n" });
     const marked = result.changes.find((change) => change.path === RULES)?.content;
     expect(JSON.parse(marked ?? "{}").scoped).toBe(true);
+  });
+
+  describe("removing Scope", () => {
+    const scopeInstalled = (rules: string) => {
+      const project = { ...PROJECT, [RULES]: SHIPPED };
+      const result = installWith(scope, project, { "data/permissions.json": "{}\n" });
+      return { ...applied(project, result.changes), [RULES]: rules };
+    };
+    const removeScope = (project: Record<string, string>) =>
+      planRemove({
+        slug: "neithly-com--scope",
+        deleteTables: true,
+        projectFile: (path) => project[path],
+        sdkFiles: SDK_FILES,
+      });
+
+    it("writes the mark when the rules lack it, so that the rights close", () => {
+      const removed = removeScope(scopeInstalled(SHIPPED));
+      expect(removed.problems).toEqual([]);
+      const written = removed.changes.find((change) => change.path === RULES)?.content;
+      expect(JSON.parse(written ?? "{}").scoped).toBe(true);
+    });
+
+    it("leaves the rules as they are when they are marked", () => {
+      const marked = `${JSON.stringify({ ...JSON.parse(SHIPPED), scoped: true })}\n`;
+      const removed = removeScope(scopeInstalled(marked));
+      expect(removed.changes.find((change) => change.path === RULES)).toBeUndefined();
+    });
+
+    it("refuses when Permissions is installed and its rules are not there to read", () => {
+      const withCore = installWith(core, PROJECT, { "data/permissions.json": SHIPPED });
+      const base = applied(PROJECT, withCore.changes);
+      const both = applied(
+        base,
+        installWith(scope, base, { "data/permissions.json": "{}\n" }).changes,
+      );
+      const withoutRules = Object.fromEntries(
+        Object.entries(both).filter(([path]) => path !== RULES),
+      );
+      const removed = removeScope(withoutRules);
+      expect(removed.problems.join("\n")).toContain("would open the rights");
+    });
+
+    it("refuses when the rules cannot be read: it could not close the rights", () => {
+      const removed = removeScope(scopeInstalled("{ nope"));
+      expect(removed.problems.join("\n")).toContain("would open the rights");
+    });
   });
 
   it("says so when Scope is installed and Permissions is not", () => {

@@ -4,6 +4,7 @@ import { FolderInput } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
+import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
@@ -152,11 +153,7 @@ export function MoveFileDialog({
             )}
           </FieldDescription>
         </Field>
-        {failure !== undefined && (
-          <p role="alert" className="text-sm text-destructive">
-            {failure}
-          </p>
-        )}
+        {failure !== undefined && <FormError message={failure} />}
         <DialogActions className="max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}

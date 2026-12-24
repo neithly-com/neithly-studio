@@ -5,6 +5,7 @@ import type { z } from "zod";
 import type {
   Access,
   AuthUser,
+  CreatedPerson,
   ExtensionContext,
   ExtensionHook,
   ExtensionNode,
@@ -122,6 +123,31 @@ export async function answerBefore(
     }
   }
   return undefined;
+}
+
+/**
+ * Tells the extensions that the application has made a person (`api.person-created@1`): each hook
+ * runs, and all of them do even if one fails; the failures come back as one error, so that the
+ * application does not let the person in with something kept under their id.
+ */
+export async function personCreated(
+  person: CreatedPerson,
+  extensions: readonly InstalledExtension[],
+  services: Record<string, unknown>,
+  environment: Record<string, string | undefined> = process.env,
+): Promise<void> {
+  const failed: string[] = [];
+  for (const { extension, hook } of hooksAt(extensions, "api.person-created@1")) {
+    try {
+      await hook.run(person, contextOf(extension, services, environment));
+    } catch (error) {
+      console.error(`The hook api.person-created@1 of ${extension.slug} failed`, error);
+      failed.push(extension.slug);
+    }
+  }
+  if (failed.length > 0) {
+    throw new Error(`What ${failed.join(", ")} kept for the person could not be cleared`);
+  }
 }
 
 /** The routes to mount: those enabled by the settings, with the overrides of the person. */
@@ -265,8 +291,9 @@ export async function signedInOf(
 }
 
 /**
- * The role a roles provider gives a person (ADR 0092): the first provider answers. `undefined` when no
- * extension is installed that gives roles, so the application keeps the role of its own table.
+ * The role a roles provider gives a person (ADR 0092): the first provider answers, and `null` when it
+ * answers nothing. `undefined` only when no extension is installed that gives roles, so the
+ * application keeps the role of its own table.
  */
 export async function roleOf(
   userId: string,
@@ -277,7 +304,9 @@ export async function roleOf(
   for (const extension of extensions) {
     for (const provider of extension.providers ?? []) {
       if (provider.kind !== "roles") continue;
-      return provider.roleOf(userId, contextOf(extension, services, environment));
+      // A provider that answers nothing gives no role: only the absence of a provider keeps the
+      // column of the application, never a provider that fails to answer.
+      return (await provider.roleOf(userId, contextOf(extension, services, environment))) ?? null;
     }
   }
   return undefined;

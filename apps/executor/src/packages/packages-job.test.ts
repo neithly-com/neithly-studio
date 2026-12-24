@@ -365,6 +365,20 @@ describe("a package change, worked out as drafts (ADR 0089)", { timeout: 90_000 
       .expect(400);
   });
 
+  it("refuses a folder the branch does not have, rather than answering that it was done (#1714)", async () => {
+    const id = await project();
+    const { body } = await call("post", `/v1/projects/${id}/packages/preview`)
+      .send({
+        branch: "main",
+        target: "apps/nowhere",
+        drafts: [],
+        action: "add",
+        name: "marque",
+      })
+      .expect(400);
+    expect(JSON.stringify(body)).toContain("apps/nowhere has no package.json");
+  });
+
   it("refuses a branch that is not there", async () => {
     const id = await project();
     await call("post", `/v1/projects/${id}/packages/preview`)

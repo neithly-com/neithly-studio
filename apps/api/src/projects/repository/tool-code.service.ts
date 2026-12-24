@@ -2,7 +2,6 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { projectName } from "@repo/generator";
 import {
   hasConflictMarks,
-  type RepositoryTree,
   type ToolCode,
   TOOL_SIDE,
   type toolCodeConflictQuerySchema,
@@ -13,7 +12,12 @@ import type { z } from "zod";
 import { bestEffort } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
-import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import {
+  ExecutorClient,
+  ExecutorError,
+  ifMissing,
+  textIfAny,
+} from "#src/projects/repository/executor-client";
 import {
   PLATFORM_AUTHOR,
   RepositoryService,
@@ -35,9 +39,6 @@ const DEFAULT_PORT = 3000;
 
 /** The pushes the server turned down or the branch it moved on: the tool takes its branches. */
 const REMOTE_REFUSALS = new Set(["remote_moved", "remote_refused", "remote_workflows"]);
-
-const isMissing = (error: unknown) =>
-  error instanceof ExecutorError && error.problem === "not_found";
 
 /**
  * The code the tool wrote in a project, brought up to date (ADR 0030, K2): what it writes today is
@@ -220,22 +221,13 @@ export class ToolCodeService {
   }
 
   private async portOf(projectId: string, branch: string, folder: string) {
-    try {
-      const { content } = await this.executor.file(projectId, branch, `${folder}/.env.example`);
-      return Number(/^PORT=(\d+)\s*$/m.exec(content ?? "")?.[1] ?? DEFAULT_PORT);
-    } catch (error) {
-      if (isMissing(error)) return DEFAULT_PORT;
-      throw error;
-    }
+    const content = await textIfAny(this.executor, projectId, branch, `${folder}/.env.example`);
+    return Number(/^PORT=(\d+)\s*$/m.exec(content ?? "")?.[1] ?? DEFAULT_PORT);
   }
 
   /** What a folder of a branch holds: nothing for one that is not there. */
   private async entriesOf(projectId: string, branch: string, path: string) {
-    try {
-      return (await this.executor.tree(projectId, branch, path)).entries;
-    } catch (error) {
-      if (isMissing(error)) return [] satisfies RepositoryTree["entries"];
-      throw error;
-    }
+    const tree = await this.executor.tree(projectId, branch, path).catch(ifMissing);
+    return tree?.entries ?? [];
   }
 }

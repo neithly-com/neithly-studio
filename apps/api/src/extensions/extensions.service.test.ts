@@ -104,7 +104,7 @@ function service(
 ) {
   class Testing extends ExtensionsService {
     protected override async uses() {
-      return { byKind: new Map(Object.entries(uses)), unread: 0 };
+      return { byKind: new Map(Object.entries(uses)), byModule: new Map(), unread: 0 };
     }
 
     protected override async addedTo(key: string) {
@@ -165,6 +165,66 @@ describe("the extensions of the instance", () => {
         uses: [use],
       }),
     ]);
+  });
+
+  it("counts the applications a module is added to, from the lock of the branches (#1729)", async () => {
+    const installed = temporary();
+    const folder = join(installed, "hello");
+    mkdirSync(folder);
+    writeFileSync(
+      join(folder, "extension.json"),
+      JSON.stringify({
+        manifest: 2,
+        kind: "module",
+        id: "alice/hello",
+        name: "Hello",
+        version: "1.0.0",
+        targets: ["nestjs"],
+      }),
+    );
+    writeFileSync(
+      join(folder, ".source.json"),
+      JSON.stringify({
+        repository: "alice/extensions",
+        folder: "hello",
+        ref: "v1.0.0",
+        commit: "c".repeat(40),
+        installedAt: "2026-12-20T00:00:00.000Z",
+      }),
+    );
+    const projects = [{ id: "p1", slug: "boutique", name: "Boutique" }];
+    const db = {
+      select: () => ({
+        from: () => ({ innerJoin: () => ({ where: () => ({ orderBy: async () => projects }) }) }),
+      }),
+    };
+    const applications = {
+      read: async () => ({
+        problem: null,
+        branch: "main",
+        devBranch: "dev",
+        kinds: {},
+        applications: [
+          { id: "a1", slug: "stats", name: "Stats" },
+          { id: "a2", slug: "site", name: "Site" },
+        ],
+      }),
+    };
+    const modules = {
+      appsOfModules: async (_: string, branches: string[]) =>
+        new Map(branches.includes("dev") ? [["alice--hello", new Set(["stats"])]] : []),
+    };
+    const extensions = new ExtensionsService(
+      db as unknown as Db,
+      new ExtensionStore(installed),
+      applications as unknown as ApplicationsService,
+      github({}).gitHub,
+      new FakeExecutor() as unknown as ExecutorClient,
+      {},
+      modules as unknown as ProjectExtensionsService,
+    );
+    const { extensions: listed } = await extensions.list();
+    expect(listed[0]!.uses).toEqual([use]);
   });
 
   it("tells what a repository offers at its latest tag, each folder with an extension.json", async () => {

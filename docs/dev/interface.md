@@ -167,7 +167,9 @@ forms; this guide says how they look and respond.
   "Activity · n", that counts what runs and keeps one width; pressed, it lists them, and a row
   unfolds what acts on it (`ActivityMenu`, `components/activity-menu.tsx`). A job that failed or
   waits for the user keeps a badge of its own; from two of them on a bar narrower than 80rem, those
-  badges show their icon alone.
+  badges show their icon alone; from three of them, on a bar narrower than 110rem too.
+- A pane beside the explorer lays itself out by its own width (container queries, `@container`),
+  never by that of the window: its side column goes under when it is narrow.
 - The header holds the state badges, then what acts, then the discreet download of the desktop
   application (`DesktopDownloadButton`), which only a browser shows. Local has no badge in a
   browser (it is greyed in the switch); the application says when it is not linked.

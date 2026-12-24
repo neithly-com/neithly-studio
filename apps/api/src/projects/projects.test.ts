@@ -56,6 +56,7 @@ import { SecurityLog, type SecurityNote } from "#src/accounts/security-log";
 import { SessionReader } from "#src/accounts/signed-in.guard";
 import { DB } from "#src/database";
 import { apiEnv } from "#src/env";
+import { DraftsService } from "#src/projects/branches/drafts.service";
 import { DevService } from "#src/projects/dev/dev.service";
 import { LOOKUP } from "#src/projects/environments/addresses";
 import { ADMIN_TIMEOUT_MS, AdminClient } from "#src/projects/environments/admin-client";
@@ -6848,6 +6849,39 @@ describe("the drafts of a project", () => {
       .expect(400);
   });
 
+  // Neither sees the other's draft when both check at once: both were saved, one was lost.
+  it("lets one of two first saves of a file made at the same moment through, not both", async () => {
+    const { id, head } = await started();
+    const file = await read(id, "README.md");
+    const typed = (content: string) =>
+      save(id, {
+        path: "README.md",
+        content,
+        base: head,
+        baseSha: file.sha,
+        previous: null,
+      });
+    const together = (content: string) =>
+      api()
+        .put(`/projects/${id}/repository/drafts/batch`)
+        .send({
+          branch: "main",
+          drafts: [{ path: "README.md", content, base: head, baseSha: file.sha, previous: null }],
+        });
+    for (const send of [typed, together]) {
+      for (let round = 0; round < 10; round++) {
+        const answers = await Promise.all([send("# Un\n"), send("# Deux\n")]);
+        expect(answers.map((answer) => answer.status).toSorted((a, b) => a - b)).toEqual([
+          200, 409,
+        ]);
+        await api()
+          .delete(`/projects/${id}/repository/drafts`)
+          .query({ branch: "main", path: "README.md" })
+          .expect(204);
+      }
+    }
+  });
+
   // Two people on one file (ADR 0034): a save over a draft saved since is merged, not refused.
   it("merges a text typed over a draft saved since, when the page says the text it typed over", async () => {
     const { id, head } = await started();
@@ -7501,6 +7535,79 @@ describe("the drafts of a project", () => {
         ["apps/api/src/orders/notify.workflow.ts", "added"],
         ["apps/api/src/orders/orders.module.ts", "added"],
       ]);
+    });
+
+    it("commits a new version of an extension whole, never its lock file alone (#1711)", async () => {
+      const { id, head } = await started();
+      const locked = {
+        id: "alice/hello",
+        version: "1.0.0",
+        settings: {},
+        plan: "default",
+        apps: ["api"],
+        source: { repository: "alice/extensions", folder: "hello", commit: "c".repeat(40) },
+        files: ["src/hello.ts"],
+        tables: [],
+        env: [],
+        routes: [],
+        providers: [],
+        nodes: [],
+        overrides: {},
+      };
+      const lock = "neithly-studio.extensions.json";
+      const code = "packages/alice--hello/src/hello.ts";
+      const own = "packages/alice--hello/data/menu.json";
+      for (const [path, content] of [
+        [lock, JSON.stringify({ version: 1, extensions: { "alice--hello": locked } })],
+        [code, "export default 1;\n"],
+        [own, "{}\n"],
+      ] as const) {
+        await save(id, { path, content, base: head, baseSha: null }).expect(200);
+      }
+      const commit = (paths: string[]) =>
+        api()
+          .post(`/projects/${id}/repository/commits`)
+          .send({ branch: "main", message: "feat: add hello", paths });
+
+      const { body } = await commit([lock]).expect(400);
+      expect(body).toMatchObject({
+        message: `An extension change is committed whole: also take ${code}`,
+      });
+      // The declaration it kept and the runtime of the extensions go with it too.
+      const kept = "packages/db/src/kept/alice--hello/users.table.ts";
+      const sdk = "packages/extension-sdk/src/index.ts";
+      for (const path of [kept, sdk]) {
+        await save(id, { path, content: "export {};\n", base: head, baseSha: null }).expect(200);
+      }
+      const both = await commit([lock, code]).expect(400);
+      expect(both.body).toMatchObject({
+        message: `An extension change is committed whole: also take ${kept}, ${sdk}`,
+      });
+      await commit([lock, code, kept, sdk]).expect(201);
+    });
+
+    it("keeps a draft saved since a change meant to give it up", async () => {
+      const { id, head } = await started();
+      const draft = { path: "notes.md", content: "# Un\n", base: head, baseSha: null };
+      const first = await save(id, draft).expect(200);
+      await save(id, { ...draft, content: "# Deux\n" }).expect(200);
+
+      await expect(
+        app.get(DraftsService).saveMany(id, {
+          branch: "main",
+          drafts: [],
+          remove: [{ path: draft.path, previous: (first.body as { updatedAt: string }).updatedAt }],
+        }),
+      ).rejects.toMatchObject({ problem: "draft_changed" });
+      expect(await listed(id)).toEqual([["notes.md", "added"]]);
+    });
+
+    it("says why an extension cannot be worked out, not that the server failed", async () => {
+      const { id } = await started();
+      await api()
+        .post(`/projects/${id}/extensions/alice--hello/removal/preview`)
+        .send({ branch: "nope", deleteTables: false, withDependants: false })
+        .expect(404);
     });
 
     it("saves a whole feature of more than three files at once", async () => {
@@ -8198,6 +8305,34 @@ describe("the drafts of a project", () => {
       const deleted = await remove(id, { path: SHIP, rewrites }).expect(404);
       expect(deleted.body).toMatchObject({ problem: "not_found" });
       expect(await listed(id)).toEqual([[SHIP, "deleted"]]);
+    });
+
+    it("changes nothing when a deletion is given up and the executor cannot read the files (#1761)", async () => {
+      const { id, head } = await withModule();
+      const module = await read(id, MODULE);
+      await remove(id, {
+        path: SHIP,
+        rewrites: [{ path: MODULE, content: texts.without, base: head, baseSha: module.sha }],
+      }).expect(200);
+      const discard = () =>
+        api().delete(`/projects/${id}/repository/drafts`).query({ branch: "main", path: SHIP });
+
+      const reading = vi
+        .spyOn(executor, "file")
+        .mockRejectedValue(
+          new ExecutorError(503, "executor_unavailable", "The executor does not answer"),
+        );
+      const refused = await discard().expect(503);
+      reading.mockRestore();
+      expect(refused.body).toMatchObject({ problem: "executor_unavailable" });
+      expect(await listed(id)).toEqual([
+        [SHIP, "deleted"],
+        [MODULE, "modified"],
+      ]);
+
+      // Given up once it answers: the module lists the file again.
+      await discard().expect(204);
+      expect(await listed(id)).toEqual([]);
     });
 
     it("brings back the controller a deletion emptied when the file is kept (G1)", async () => {

@@ -23,7 +23,8 @@
   "field": {
     "saveFailed": "The change could not be saved.",
     "loadFailed": "This value could not be read.",
-    "notOffered": "no longer offered"
+    "notOffered": "no longer offered",
+    "notSet": "nothing chosen"
   },
   "list": {
     "remove": "Remove"
@@ -87,7 +88,18 @@
       "none": "no index ⚠ {{ms}} ms",
       "unknown": "{{ms}} ms",
       "note": "Cost: whether an index serves the filtered query, and how long the count took. ⚠ means the scope asks for an index that is missing."
-    }
+    },
+    "from": {
+      "line": "{{action}}: {{source}}",
+      "title": "Comes from",
+      "role": "Role",
+      "refused": "The role turns down: {{actions}}"
+    },
+    "pickPerson": "Choose a person above: the role and profiles are theirs.",
+    "reading": "Reading the role and profiles of the person…",
+    "readFailed": "The role and profiles of this person could not be read.",
+    "noRole": "This person has no role.",
+    "ofPerson": "The role and profiles are those of the person chosen above."
   },
   "picker": {
     "placeholder": "Choose…",

@@ -40,6 +40,7 @@ import { EditorHome } from "#src/components/editor-home";
 import { ElementsExplorer } from "#src/components/elements-explorer";
 import { type DraftMark, FileExplorer, type MoveOutcome } from "#src/components/file-explorer";
 import { FilePane } from "#src/components/file-pane";
+import { FormError } from "#src/components/form";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { QueryState } from "#src/components/load-state";
 import {
@@ -552,8 +553,9 @@ export function EditorWorkspace({
             role="group"
             aria-label={t("workspace.stateOf", { branch })}
             // Two badges of their own beside that of the activity push the breadcrumb out of
-            // a narrow bar: they then keep their icon, their name still said.
-            className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3 max-xl:[&:has(>button:not([data-activity])~button:not([data-activity]))>button:not([data-activity])>span]:sr-only"
+            // a narrow bar: they then keep their icon, their name still said. Three or more do
+            // so up to a wider screen, in French above all.
+            className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3 max-xl:[&:has(>button:not([data-activity])~button:not([data-activity]))>button:not([data-activity])>span]:sr-only max-[110rem]:[&:has(>button:not([data-activity])~button:not([data-activity])~button:not([data-activity]))>button:not([data-activity])>span]:sr-only"
           >
             <ProblemsMenu
               projectId={project.id}
@@ -616,9 +618,7 @@ export function EditorWorkspace({
               <GitCommitHorizontal aria-hidden /> {t("workspace.changes", { count: list.length })}
             </Button>
           </WritersOnly>
-          {drafts.isError && !paneSaysIt && (
-            <p className="text-xs text-destructive">{draftsFailed}</p>
-          )}
+          {drafts.isError && !paneSaysIt && <FormError message={draftsFailed} size="xs" />}
         </div>
         <Tabs.Root
           value={side}
@@ -791,6 +791,9 @@ export function EditorWorkspace({
                   : undefined
             }
             onClose={() => setPkg(undefined)}
+            from={pkg.back?.name}
+            onBack={() => setPkg(pkg.back)}
+            onOpenPackage={(name) => setPkg({ name, back: pkg })}
           />
         ) : path && drafts.data ? (
           <PaneLife key={JSON.stringify([branch, path])} waiting={paneGone}>

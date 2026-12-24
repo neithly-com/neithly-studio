@@ -13,7 +13,7 @@ GDPR in particular. The author of the tool receives none of it.
 | Security log: email, what was done, browser                                                | 180 days               | It keeps the email of a deleted account until then      |
 | Commits: the name and email of the account                                                 | For ever               | They stay in git and on the remote repository           |
 | Logs of the containers: method and path; an error message may name an email                | As Docker is set       | See [Installation](installation.md) to rotate them      |
-| Backups made by the update button: the whole `/data`                                       | The three latest       | A deleted account stays in them until they are replaced |
+| Backups made by the update button: `/data`, without the packages of the projects           | The three latest       | A deleted account stays in them until they are replaced |
 
 Two cookies, both needed for the tool to work: the session cookie, and a cookie that tells the tool this browser has signed in to an account before (a year, one per account; it holds a hash, not a password), so that someone failing to sign in as you cannot keep you out.
 

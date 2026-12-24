@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { RemoveButton } from "#src/components/ui/icon-button";
@@ -148,7 +149,7 @@ export function TableIndexes({
           <Plus aria-hidden /> {t("indexes.add")}
         </Button>
       ) : null}
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      <FormError message={error} size="xs" />
     </div>
   );
 }

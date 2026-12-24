@@ -5,7 +5,7 @@ import type { z } from "zod";
 
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { ExtensionScreensService } from "#src/projects/branches/extension-screens.service";
-import { ExecutorError } from "#src/projects/repository/executor-client";
+import { ExecutorError, ifMissing, isMissing } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
 /**
@@ -51,7 +51,7 @@ export class ExtensionDocumentsService {
     }
     const path = `packages/${body.extension}/data/${body.file}`;
     const content = `${JSON.stringify(body.value, null, 2)}\n`;
-    return this.writeFile(projectId, body.branch, path, content, account);
+    return this.writeFile(projectId, body.branch, path, content, account, body);
   }
 
   /** The paths of the files of the branch at its head. */
@@ -66,16 +66,36 @@ export class ExtensionDocumentsService {
     path: string,
     content: string,
     account?: string,
+    {
+      previous: read,
+      baseSha: readSha,
+    }: { previous?: string | null; baseSha?: string | null } = {},
   ) {
     // What the document is now, as the editor shows it: its draft, else the file of the branch.
     const current = await this.drafts.get(projectId, branch, path).then(
-      (draft) => ({ base: draft.base, baseSha: draft.baseSha, previous: draft.updatedAt }),
+      (draft) => ({
+        base: draft.base,
+        baseSha: draft.baseSha,
+        // Read before this draft was saved: the save refuses it. A draft that deletes the file
+        // shows none to read.
+        previous:
+          read === undefined || (read === null && draft.content === null) ? draft.updatedAt : read,
+      }),
       async (error) => {
-        if ((error as { status?: number }).status !== 404) throw error;
-        const file = await this.repositories.file(projectId, branch, path).catch((failed) => {
-          if ((failed as { status?: number }).status !== 404) throw failed;
-          return undefined;
-        });
+        if (!isMissing(error)) throw error;
+        // The draft the screen read was committed or given up since: what is there now may differ.
+        if (typeof read === "string") {
+          throw new ExecutorError(
+            409,
+            "draft_changed",
+            `The draft of ${path} on ${branch} is gone`,
+          );
+        }
+        const file = await this.repositories.file(projectId, branch, path).catch(ifMissing);
+        // Committed by another since the screen read the branch.
+        if (read === null && readSha !== undefined && (file?.sha ?? null) !== readSha) {
+          throw new ExecutorError(409, "draft_changed", `${path} on ${branch} changed since`);
+        }
         if (file) return { base: file.commit, baseSha: file.sha, previous: null };
         const { head } = await this.drafts.list(projectId, branch);
         return { base: head, baseSha: null, previous: null };

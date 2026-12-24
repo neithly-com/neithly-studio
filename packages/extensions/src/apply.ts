@@ -119,8 +119,22 @@ export type InstallResult = {
 };
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+/** The names `declared` gives the table and the columns that `content` declares too. */
+function namesOf(declared: string, content: string): TableRename {
+  const names = new Map(columnsOf(declared).map((column) => [column.key, column.name]));
+  const columns = columnsOf(content).flatMap((column) => {
+    const name = names.get(column.key);
+    return name === undefined || name === column.name ? [] : [[column.key, name] as const];
+  });
+  const name = tableNameOf(declared);
+  return { ...(name === undefined ? {} : { name }), columns: Object.fromEntries(columns) };
+}
+
 /** The name of a kept table file in its folder: its name without folders nor extension. */
 const keptName = (file: string) => file.split("/").at(-1)!.replace(/\.ts$/, "");
+/** Where the declaration of a kept table of `slug` is, from its file in the module. */
+export const keptPath = (slug: string, file: string) =>
+  `${KEPT_FOLDER}/${slug}/${keptName(file)}.ts`;
 /**
  * Writes the lock under its name. A project made before the rename loses the old file, and its
  * bootstrap script, which reads the lock for the secrets of Local, is told the new name.
@@ -402,9 +416,14 @@ export function planInstall(input: InstallInput): InstallResult {
     return { changes: [], lock, problems, warnings, merges: [], tables: [] };
   }
 
-  // Tables kept by an earlier removal: the package declares them again.
+  // Tables kept by an earlier removal: the package declares them again, under the names they had,
+  // or the rows would be left behind by the next migration.
+  const kept = new Map<string, string>();
   for (const table of lock.kept?.[slug]?.tables ?? []) {
-    changes.set(`${KEPT_FOLDER}/${slug}/${keptName(table.file)}.ts`, null);
+    const path = keptPath(slug, table.file);
+    const declared = input.projectFile(path);
+    if (declared !== undefined) kept.set(table.file, declared);
+    changes.set(path, null);
   }
   if (lock.kept?.[slug]) {
     delete lock.kept[slug];
@@ -432,7 +451,20 @@ export function planInstall(input: InstallInput): InstallResult {
       const ancestor = base(path);
       const table = plan.operations.find((each) => each.op === "table" && each.file === path);
       if (table?.op === "table") {
-        const renamed = renameTable(theirs, previous ? {} : (input.renames?.[table.name] ?? {}));
+        const before = kept.get(path);
+        const had = before === undefined ? undefined : namesOf(before, theirs);
+        const typed = input.renames?.[table.name];
+        const renamed = renameTable(
+          theirs,
+          previous
+            ? {}
+            : {
+                ...had,
+                ...typed,
+                // Column by column: one typed again leaves the others as they were kept.
+                columns: { ...had?.columns, ...typed?.columns },
+              },
+        );
         if ("problems" in renamed) {
           problems.push(...renamed.problems.map((problem) => `${table.name}: ${problem}`));
         } else {
@@ -615,6 +647,9 @@ export function planInstall(input: InstallInput): InstallResult {
       ? [{ at: each.at, file: each.file, ...(each.order ? { order: each.order } : {}) }]
       : [],
   );
+  const checks = plan.operations.flatMap((each) =>
+    each.op === "check" ? [{ file: each.file }] : [],
+  );
   const reason = input.reason ?? previous?.reason ?? "chosen";
   lock.extensions[slug] = {
     ...(reason === "dependency" ? { reason } : {}),
@@ -649,6 +684,7 @@ export function planInstall(input: InstallInput): InstallResult {
       each.op === "node" ? [{ file: each.file, category: each.category }] : [],
     ),
     ...(hooks.length > 0 ? { hooks } : {}),
+    ...(checks.length > 0 ? { checks } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
   };
   if (previous) warnings.push(...changedPoints(previous, lock.extensions[slug]));
@@ -827,7 +863,7 @@ export function planRemove({
           `${table.file} imports other files of the module: check ${KEPT_FOLDER}/${slug} builds`,
         );
       }
-      changes.set(`${KEPT_FOLDER}/${slug}/${keptName(table.file)}.ts`, content);
+      changes.set(keptPath(slug, table.file), content);
     }
     lock.kept = {
       ...lock.kept,
@@ -842,6 +878,29 @@ export function planRemove({
   for (const file of [...locked.files, "package.json"]) changes.set(`${folder}/${file}`, null);
   if (projectFile(`${folder}/tsconfig.json`) !== undefined) {
     changes.set(`${folder}/tsconfig.json`, null);
+  }
+
+  // Scope narrows the rights of Permissions: with it gone, they must close, so the rules file says
+  // it is narrowed, whoever wrote it (an install of Scope did, a file edited by hand or a project
+  // from before may not have). A file that cannot be read stops the removal: closing is not possible.
+  if (locked.id === SCOPE_ID) {
+    const rules = changes.get(PERMISSIONS_FILE);
+    // Only where Permissions ships the file: a project whose lock has it without the file is told by
+    // its own check, and an install that wrote no rules has none to mark.
+    const core = lock.extensions[PERMISSIONS_ID.replace("/", "--")];
+    if (rules === undefined && core?.files.includes("data/permissions.json")) {
+      problems.push(
+        `${PERMISSIONS_FILE} is not there to read: removing Scope would open the rights it limited`,
+      );
+    }
+    if (rules !== undefined) {
+      const marked = markScoped(rules);
+      if (marked === undefined) {
+        problems.push(
+          `${PERMISSIONS_FILE} cannot be read: it cannot be marked as narrowed, so removing Scope would open the rights it limited`,
+        );
+      } else if (marked !== rules) changes.set(PERMISSIONS_FILE, marked);
+    }
   }
 
   // What links the project to it.

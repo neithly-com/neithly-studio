@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
-import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { isMap, isScalar, parseDocument } from "yaml";
 
 import type { Account } from "#src/command";
+import { collect, type Collected } from "#src/packages/store-collector";
 
 /**
  * One copy of the packages for every project (ADR 0095). pnpm's global virtual store keeps the
@@ -98,6 +99,29 @@ const WORKSPACE_KEYS = [
   "peersSuffixMaxLength",
 ];
 
+/**
+ * Makes `index.snapshot.db` from the index of the store, as the store user: `VACUUM INTO` writes
+ * a whole, consistent copy even while pnpm keeps the index in WAL mode, which a copy of the file
+ * would not. Written under another name and moved, so a view never copies a half-made one. Nothing
+ * when the store has no index yet.
+ */
+const SNAPSHOT_SCRIPT = `
+const fs = require("node:fs");
+const { DatabaseSync } = require("node:sqlite");
+const [store] = process.argv.slice(1);
+const index = store + "/index.db";
+const partial = store + "/index.snapshot.db.part";
+if (!fs.existsSync(index)) process.exit(0);
+fs.rmSync(partial, { force: true });
+const db = new DatabaseSync(index, { readOnly: true });
+try {
+  db.exec("VACUUM INTO '" + partial.replaceAll("'", "''") + "'");
+} finally {
+  db.close();
+}
+fs.renameSync(partial, store + "/index.snapshot.db");
+`;
+
 /** The arguments of Node that run COPY_SCRIPT from a folder into another. */
 function copyArguments(from: string, to: string) {
   return [
@@ -168,6 +192,67 @@ export class SharedStore {
     return join(this.dir, "packages");
   }
 
+  /** Installs running now, and the cleaning waiting for them: see `installing` and `clean`. */
+  private active = 0;
+  private cleaning: Promise<unknown> | undefined;
+  private drained: (() => void) | undefined;
+
+  /**
+   * Runs an install that fills the store and links from it. Installs run together; the cleaning
+   * waits for them and holds the next ones back, because what it removes is what no project links
+   * *yet*: a package a fill just reused would be removed between its fill and its link.
+   */
+  async installing<T>(work: () => Promise<T>): Promise<T> {
+    while (this.cleaning) await this.cleaning.catch(() => undefined);
+    this.active += 1;
+    try {
+      return await work();
+    } finally {
+      this.active -= 1;
+      if (this.active === 0) this.drained?.();
+    }
+  }
+
+  /**
+   * Removes the packages no project of `homes` reaches and that are older than `graceMs`
+   * (store-collector.ts), with no install running. Undefined when one is already under way.
+   */
+  async clean(homes: string[], graceMs: number): Promise<Collected | undefined> {
+    if (this.cleaning) return undefined;
+    const job = (async () => {
+      while (this.active > 0) await new Promise<void>((resolve) => (this.drained = resolve));
+      const account = await this.host.account();
+      // A cut in the middle of a fill leaves its scratch folder. No install runs now, so what is
+      // older than the grace belongs to no fill.
+      await this.dropOldScratch(graceMs, account);
+      return collect(
+        join(this.packages, "v11"),
+        homes,
+        {
+          command: (bin, args, cwd) => this.host.command(bin, args, cwd, account),
+          remove: (paths, cwd) => this.host.remove(paths, cwd, account),
+        },
+        graceMs,
+      );
+    })();
+    this.cleaning = job;
+    try {
+      return await job;
+    } finally {
+      this.cleaning = undefined;
+    }
+  }
+
+  private async dropOldScratch(graceMs: number, account: Account) {
+    const folder = join(this.dir, "scratch");
+    const old: string[] = [];
+    for (const name of await readdir(folder).catch(() => [] as string[])) {
+      const info = await lstat(join(folder, name)).catch(() => undefined);
+      if (info && Date.now() - info.mtimeMs >= graceMs) old.push(join(folder, name));
+    }
+    if (old.length > 0) await this.host.remove(old, this.dir, account);
+  }
+
   /**
    * Makes the user of the store again in a new container, with the numbers that own its folder.
    * Nothing when the store has never been filled.
@@ -204,6 +289,23 @@ export class SharedStore {
    * the safe way: the install is then the project's own.
    */
   async fill(work: string, project: { account: Account }, signal?: AbortSignal): Promise<boolean> {
+    // One at a time: each ends with a snapshot of the index, which a second fill writing to it
+    // would tear. A fill that finds everything already in the store is short.
+    const turn = this.filling.then(() => this.fillNow(work, project, signal));
+    this.filling = turn.then(
+      () => undefined,
+      () => undefined,
+    );
+    return turn;
+  }
+
+  private filling: Promise<void> = Promise.resolve();
+
+  private async fillNow(
+    work: string,
+    project: { account: Account },
+    signal?: AbortSignal,
+  ): Promise<boolean> {
     const account = await this.prepare();
     const scratch = join(this.dir, "scratch", randomBytes(8).toString("hex"));
     const clean = `${scratch}-clean`;
@@ -249,7 +351,14 @@ export class SharedStore {
         ],
         signal,
       );
-      return done.exitCode === 0;
+      if (done.exitCode !== 0) return false;
+      await this.host.command(
+        process.execPath,
+        ["-e", SNAPSHOT_SCRIPT, join(this.packages, "v11")],
+        this.dir,
+        account,
+      );
+      return true;
     } finally {
       await this.host.remove([scratch, clean], this.dir, account).catch(() => undefined);
       await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
@@ -285,8 +394,11 @@ export class SharedStore {
     // it would remove or hand over the real store.
     const as = (bin: string, args: string[]) => this.host.command(bin, args, home, account);
     await as("mkdir", ["-p", "--", join(root, "projects")]);
-    // `-n`: an index the project already has is its own, and is kept.
-    await as("cp", ["-n", "--", join(shared, "index.db"), join(root, "index.db")]);
+    // The index of the view is a copy of the last snapshot, made again at each install: a fill of
+    // another project has added packages to the store since, and an index without them would make
+    // the offline link fail. It is made under another name and moved, as the project's user.
+    await as("cp", ["-f", "--", join(shared, "index.snapshot.db"), join(root, "index.db.part")]);
+    await as("mv", ["-f", "--", join(root, "index.db.part"), join(root, "index.db")]);
     for (const name of ["files", "links"]) {
       await as("rm", ["-rf", "--", join(root, name)]);
       await as("ln", ["-s", "--", join(shared, name), join(root, name)]);

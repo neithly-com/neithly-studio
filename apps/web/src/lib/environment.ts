@@ -7,6 +7,7 @@ import {
 
 import type { EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
 import { i18n } from "#src/i18n/i18n";
+import { fold } from "#src/lib/fold";
 import { PROBLEM, type Tone } from "#src/lib/runs/runs";
 
 // How an environment is doing, derived once from its last check: the sidebar, the home page, the
@@ -201,7 +202,7 @@ export function healthOf(check: Check): Health {
  * « product-api ».
  */
 export function isProduction(name: string) {
-  const plain = name.normalize("NFD").replace(/\p{M}/gu, "");
+  const plain = fold(name);
   return /(?<!(?:pre|non)[\s_-]?|\bre)prod(?!ui|uct(?!ion))/i.test(plain);
 }
 

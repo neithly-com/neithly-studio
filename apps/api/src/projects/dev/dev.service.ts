@@ -6,12 +6,11 @@ import {
   type Db,
   deploymentsTable,
   environmentsTable,
-  projectsTable,
   repositoriesTable,
 } from "@repo/db";
 import { ExtensionStore } from "@repo/extensions/store";
 import { type DevState, servesAdmin } from "@repo/schemas";
-import { and, asc, eq, isNull, TransactionRollbackError } from "drizzle-orm";
+import { and, eq, TransactionRollbackError } from "drizzle-orm";
 
 import { DB } from "#src/database";
 import { type ApiEnv, ENV } from "#src/env";
@@ -23,11 +22,14 @@ import {
   sealedKey,
 } from "#src/projects/environments/environment-key";
 import { OneAtATime } from "#src/projects/one-at-a-time";
+import { apisOf, devEnvironmentOf, holdProject } from "#src/projects/project-rows";
 import { readFolder } from "#src/projects/repository/application-folders";
 import {
   ExecutorClient,
   ExecutorError,
   type ExecutorWorkspace,
+  ifMissing,
+  textIfAny,
 } from "#src/projects/repository/executor-client";
 import { KeyVault } from "#src/projects/repository/key-vault";
 import { RepositoryService } from "#src/projects/repository/repository.service";
@@ -75,16 +77,6 @@ export class DevService {
     this.host = new URL(env.EXECUTOR_URL).hostname;
   }
 
-  /** The row of the project, locked until the end of `tx`: whether it is there still. */
-  private async lockProject(tx: Tx, projectId: string) {
-    const locked = await tx
-      .select({ id: projectsTable.id })
-      .from(projectsTable)
-      .where(eq(projectsTable.id, projectId))
-      .for("update");
-    return locked.length > 0;
-  }
-
   /** What the deploy of an environment asks: refused when the project has no repository. */
   private async plan(tx: Tx, environment: DevEnvironment): Promise<DevPlan> {
     const { projectId } = environment;
@@ -98,17 +90,7 @@ export class DevService {
         "Dev needs the repository of the project: give it its code first",
       );
     }
-    const apis = await tx
-      .select({ id: applicationsTable.id, slug: applicationsTable.slug })
-      .from(applicationsTable)
-      .where(
-        and(
-          eq(applicationsTable.projectId, projectId),
-          eq(applicationsTable.type, "api"),
-          isNull(applicationsTable.missingSince),
-        ),
-      )
-      .orderBy(asc(applicationsTable.createdAt), asc(applicationsTable.id));
+    const apis = await apisOf(tx, projectId);
     // The key its APIs share (ADR 0022): the one kept, or a new one. A key that no longer opens
     // (another ENVIRONMENT_KEYS_SECRET) is replaced: Dev takes the new one at this deploy.
     let kept: EnvironmentKey | null;
@@ -142,14 +124,15 @@ export class DevService {
       if (read === undefined) return apis;
       const there = await Promise.all(
         apis.map(async ({ slug }) => {
-          try {
-            const file = await this.executor.file(projectId, read, `apps/${slug}/package.json`);
-            const folder = readFolder(slug, file.content ?? "", this.extensions.read().kinds);
-            return "type" in folder && servesAdmin(folder);
-          } catch (error) {
-            if (error instanceof ExecutorError && error.problem === "not_found") return false;
-            throw error;
-          }
+          const manifest = await textIfAny(
+            this.executor,
+            projectId,
+            read,
+            `apps/${slug}/package.json`,
+          );
+          if (manifest === null) return false;
+          const folder = readFolder(slug, manifest, this.extensions.read().kinds);
+          return "type" in folder && servesAdmin(folder);
         }),
       );
       return apis.filter((_, at) => there[at]);
@@ -196,7 +179,7 @@ export class DevService {
     });
     try {
       await this.db.transaction(async (tx) => {
-        if (!(await this.lockProject(tx, projectId))) {
+        if (!(await holdProject(tx, projectId))) {
           throw refuse.notFound("no_such_project", "No such project");
         }
         await change?.(tx);
@@ -276,7 +259,7 @@ export class DevService {
       const tried: { plan?: DevPlan } = {};
       try {
         await this.db.transaction(async (tx) => {
-          await this.lockProject(tx, projectId);
+          await holdProject(tx, projectId);
           tried.plan = await this.plan(tx, await change(tx));
           tx.rollback();
         });
@@ -298,7 +281,7 @@ export class DevService {
     return this.deploys.run(projectId, async () => {
       const plan = await this.db.transaction(async (tx) => {
         // Locked: an environment being saved gives the branch it is saved with.
-        await this.lockProject(tx, projectId);
+        await holdProject(tx, projectId);
         const [environment] = await tx
           .select({
             id: environmentsTable.id,
@@ -352,32 +335,9 @@ export class DevService {
     if (branch === undefined) return;
     const head = workspace.branches.find((known) => known.name === branch)?.head;
     if (head === undefined) return;
-    let running: string | null = null;
-    try {
-      running = (await this.executor.describeDev(projectId)).commit;
-    } catch (error) {
-      if (!(error instanceof ExecutorError && error.statusCode === 404)) throw error;
-    }
+    const dev = await this.executor.describeDev(projectId).catch(ifMissing);
+    const running = dev?.commit ?? null;
     if (running !== head) await this.redeploy(projectId);
-  }
-
-  /** The environment that is Dev: 404 for one the tool does not deploy. */
-  private async devEnvironment(projectId: string, environmentId: string) {
-    const [environment] = await this.db
-      .select({
-        branch: environmentsTable.branch,
-        deployedByTool: environmentsTable.deployedByTool,
-      })
-      .from(environmentsTable)
-      .where(
-        and(eq(environmentsTable.id, environmentId), eq(environmentsTable.projectId, projectId)),
-      );
-    if (!environment)
-      throw refuse.notFound("no_such_environment", "No such environment in this project");
-    if (!environment.deployedByTool) {
-      throw refuse.notFound("not_deployed_by_tool", "The tool does not deploy this environment");
-    }
-    return environment;
   }
 
   /**
@@ -386,29 +346,12 @@ export class DevService {
    * Not those its branch does not have: it runs none of them.
    */
   async state(projectId: string, environmentId: string): Promise<DevState> {
-    const environment = await this.devEnvironment(projectId, environmentId);
+    const environment = await devEnvironmentOf(this.db, projectId, environmentId);
     const [dev, workspace, jobs, applications] = await Promise.all([
-      this.executor.describeDev(projectId).catch((error: unknown) => {
-        if (error instanceof ExecutorError && error.statusCode === 404) return null;
-        throw error;
-      }),
+      this.executor.describeDev(projectId).catch((error: unknown) => ifMissing(error) ?? null),
       this.executor.describeWorkspace(projectId),
       this.executor.jobs(projectId, undefined, "dev"),
-      this.db
-        .select({
-          id: applicationsTable.id,
-          slug: applicationsTable.slug,
-          name: applicationsTable.name,
-        })
-        .from(applicationsTable)
-        .where(
-          and(
-            eq(applicationsTable.projectId, projectId),
-            eq(applicationsTable.type, "api"),
-            isNull(applicationsTable.missingSince),
-          ),
-        )
-        .orderBy(asc(applicationsTable.createdAt), asc(applicationsTable.id)),
+      apisOf(this.db, projectId),
     ]);
     const branch = dev?.branch ?? environment.branch ?? DEV_BRANCH;
     const running = new Map((dev?.apps ?? []).map((app) => [app.id, app]));
@@ -442,7 +385,7 @@ export class DevService {
    * no other way to bring a fix to Dev, and asks for it `anyway`, « Déployer quand même ».
    */
   async deployNow(projectId: string, environmentId: string, { anyway }: { anyway: boolean }) {
-    await this.devEnvironment(projectId, environmentId);
+    await devEnvironmentOf(this.db, projectId, environmentId);
     const job = await this.redeploy(projectId, { anyway });
     if (!job)
       throw refuse.notFound("not_deployed_by_tool", "The tool does not deploy this environment");
@@ -451,11 +394,7 @@ export class DevService {
 
   /** Stops the Dev of a project, and removes its database: a Dev already gone is no error. */
   async remove(projectId: string) {
-    try {
-      await this.executor.deleteDev(projectId);
-    } catch (error) {
-      if (!(error instanceof ExecutorError && error.statusCode === 404)) throw error;
-    }
+    await this.executor.deleteDev(projectId).catch(ifMissing);
   }
 
   /** A redeploy started in the background, after the change that asks for it went through. */

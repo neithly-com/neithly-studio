@@ -12,6 +12,7 @@ import { QueryState } from "#src/components/load-state";
 import { ProjectMark } from "#src/components/place-mark";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { CutText } from "#src/components/ui/cut-text";
+import { fold } from "#src/lib/fold";
 import { cn } from "#src/lib/utils";
 
 /** What someone may do, and where: their role, and the projects they see (ADR 0066). */
@@ -119,9 +120,6 @@ function RoleCards({
   );
 }
 
-/** Without its accents and its case: « Église » is found by « eglise ». */
-const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
 /**
  * Every project with a box to tick, found by a search: whoever gives access sees at once what is
  * given and what is not.
@@ -150,7 +148,7 @@ function ProjectChecklist({
             </p>
           );
         }
-        const shown = list.filter((project) => plain(project.name).includes(plain(query.trim())));
+        const shown = list.filter((project) => fold(project.name).includes(fold(query.trim())));
         return (
           <div className="flex min-w-0 flex-col rounded-lg border border-input">
             <div className="flex border-b p-1.5">

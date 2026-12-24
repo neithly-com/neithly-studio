@@ -15,7 +15,6 @@ import {
   type CreatedApplication,
   MAX_APPLICATIONS,
   type UnrecognisedFolder,
-  type RepositoryTree,
   servesAdmin,
 } from "@repo/schemas";
 import { and, asc, eq } from "drizzle-orm";
@@ -26,8 +25,14 @@ import { isUniqueViolation } from "#src/postgres-errors";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { shownFiles } from "#src/projects/branches/shown-files";
 import { DevService } from "#src/projects/dev/dev.service";
+import { lockProject } from "#src/projects/project-rows";
 import { type FolderRead, readFolder } from "#src/projects/repository/application-folders";
-import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import {
+  ExecutorClient,
+  ExecutorError,
+  ifMissing,
+  textIfAny,
+} from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
 
@@ -124,26 +129,20 @@ export class ApplicationsService {
    * `apps/`. Files beside the folders are not applications.
    */
   private async foldersOf(projectId: string, branch: string): Promise<FolderRead[]> {
-    let tree: RepositoryTree;
-    try {
-      tree = await this.executor.tree(projectId, branch, "apps");
-    } catch (error) {
-      if (error instanceof ExecutorError && error.problem === "not_found") return [];
-      throw error;
-    }
+    const tree = await this.executor.tree(projectId, branch, "apps").catch(ifMissing);
+    if (!tree) return [];
     const folders = await Promise.all(
       tree.entries.map(async (entry): Promise<FolderRead | undefined> => {
         if (entry.type === "submodule") return { folder: entry.name, reason: "submodule" };
         if (entry.type === "symlink") return { folder: entry.name, reason: "symlink" };
         if (entry.type !== "folder") return undefined;
-        let manifest: string | null = null;
-        try {
-          const file = await this.executor.file(projectId, branch, `${entry.path}/package.json`);
-          // Bytes that are not text read as no JSON.
-          manifest = file.content ?? "";
-        } catch (error) {
-          if (!(error instanceof ExecutorError && error.problem === "not_found")) throw error;
-        }
+        // Bytes that are not text read as no JSON.
+        const manifest = await textIfAny(
+          this.executor,
+          projectId,
+          branch,
+          `${entry.path}/package.json`,
+        );
         return readFolder(entry.name, manifest, this.extensions.read().kinds);
       }),
     );
@@ -431,13 +430,4 @@ async function deployedInProduction(tx: Tx, projectId: string, applicationId: st
       ),
     );
   return rows.length > 0;
-}
-
-async function lockProject(tx: Tx, projectId: string) {
-  const [project] = await tx
-    .select({ id: projectsTable.id })
-    .from(projectsTable)
-    .where(eq(projectsTable.id, projectId))
-    .for("update");
-  if (!project) throw refuse.notFound("no_such_project", "No such project");
 }

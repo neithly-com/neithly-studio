@@ -67,6 +67,8 @@ export const packageDetailsSchema = z.object({
   types: z.enum(["included", "none"]),
   dependencies: z.record(z.string(), z.string()),
   peerDependencies: z.record(z.string(), z.string()),
+  /** Those of the peer dependencies that the package works without. */
+  optionalPeers: z.array(z.string()),
   repository: z.string().nullable(),
   homepage: z.string().nullable(),
   maintainers: z.int(),

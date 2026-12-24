@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useListEnvironmentRows, useListProjects } from "#src/api/generated/api";
 import type { SimulatedExtension } from "#src/api/generated/api.schemas";
 import { type Where, useExtensionDocument } from "#src/components/extension-screens/document-field";
+import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
@@ -195,11 +196,7 @@ export function ScenariosView({
             </Button>
           </div>
         )}
-        {failed && (
-          <p role="alert" className="text-sm text-status-failed">
-            {t("scenarios.saveFailed")}
-          </p>
-        )}
+        {failed && <FormError message={t("scenarios.saveFailed")} />}
       </WritersOnly>
     </section>
   );

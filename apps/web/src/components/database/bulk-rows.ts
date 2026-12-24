@@ -8,6 +8,7 @@ import {
 } from "#src/components/database/column-kinds";
 import { i18n } from "#src/i18n/i18n";
 import { DELIMITERS, delimiterOf, parseCsv, readCsv } from "#src/lib/data/csv";
+import { fold } from "#src/lib/fold";
 
 // Rows pasted to be added at once (gardening test of 2026-12-13, J11): a list of objects in JSON,
 // or rows copied from a spreadsheet or a CSV file, the names of the columns on the first line.
@@ -67,10 +68,7 @@ const csvLines = (text: string) =>
 
 /** A name as a spreadsheet writes it, to be read as the column it means: `Catégorie` is `categorie`. */
 const plainName = (name: string) =>
-  name
-    .normalize("NFD")
-    .replaceAll(/\p{Diacritic}/gu, "")
-    .toLowerCase()
+  fold(name)
     .replaceAll(/[^a-z0-9]+/g, "_")
     .replaceAll(/^_+|_+$/g, "");
 

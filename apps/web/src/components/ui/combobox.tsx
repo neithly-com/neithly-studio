@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Matched } from "#src/components/ui/completion";
 import { type FieldVariant, Input } from "#src/components/ui/input";
 import { menuItem, SURFACE } from "#src/components/ui/menu";
+import { fold } from "#src/lib/fold";
 import { cn } from "#src/lib/utils";
 
 /** What a list with a search offers: a value, said by its label, with what helps to choose it. */
@@ -24,9 +25,6 @@ export interface ComboboxOption {
 }
 
 const labelOf = (option: ComboboxOption) => option.label ?? option.value;
-
-/** Lower case, without accents, as the other bars of the console compare their words. */
-const folded = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /**
  * A choice in a list that grows with the project (events, tables, workflows, branches…): the
@@ -94,9 +92,9 @@ export function Combobox({
   const query = typed?.trim() ?? "";
   const shown = useMemo(() => {
     if (query === "") return options;
-    const words = folded(query);
+    const words = fold(query);
     return options.filter((option) =>
-      folded([labelOf(option), option.value, option.description ?? ""].join(" ")).includes(words),
+      fold([labelOf(option), option.value, option.description ?? ""].join(" ")).includes(words),
     );
   }, [options, query]);
   const groups = useMemo(() => {

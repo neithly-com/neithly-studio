@@ -7,6 +7,7 @@ import type {
   TestEmissionsEmissionsItem as Emission,
 } from "#src/api/generated/api.schemas";
 import { LogsTab } from "#src/components/app-logs";
+import { FormError } from "#src/components/form";
 import { LoadError, Loading } from "#src/components/load-state";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { DockEdge } from "#src/components/test-mode/dock-edge";
@@ -68,10 +69,15 @@ function EventsPanel({
           : t("emissions.stays", { environment: tested.name })}
       </p>
       {failure !== undefined && (
-        <p role="alert" className="text-destructive">
-          <span>{failure.summary}</span>
-          {failure.reason !== "" && <span> {failure.reason}</span>}
-        </p>
+        <FormError
+          size="inherit"
+          message={
+            <>
+              <span>{failure.summary}</span>
+              {failure.reason !== "" && <span> {failure.reason}</span>}
+            </>
+          }
+        />
       )}
       {emissions === undefined ? null : emissions.length === 0 ? (
         <p className="text-muted-foreground">{t("emissions.none")}</p>

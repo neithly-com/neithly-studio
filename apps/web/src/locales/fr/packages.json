@@ -32,6 +32,20 @@
     "versions": "Versions",
     "dependencies": "Dépendances",
     "security": "Sécurité",
+    "securityTab": {
+      "unknown": "Non vérifié : le registre n'a pas pu dire si cette version a une faille connue.",
+      "none": "Aucune faille connue dans la {{version}}.",
+      "found_one": "1 faille connue dans la {{version}}.",
+      "found_many": "{{count}} failles connues dans la {{version}}.",
+      "found_other": "{{count}} failles connues dans la {{version}}.",
+      "touches": "Touche la {{version}}",
+      "fix": "Passer à la {{version}}",
+      "fixNote": "La plus proche version plus récente sans faille connue.",
+      "scripts": "Script d'installation",
+      "deprecated": "Dépréciée",
+      "license": "Licence et points à surveiller",
+      "noLicense": "Aucune licence déclarée."
+    },
     "noReadme": "Ce paquet n'a pas de lisez-moi.",
     "noDependencies": "Ce paquet n'a aucune dépendance.",
     "projectRoot": "la racine du projet",
@@ -135,7 +149,18 @@
       "brings_one": "Apporte {{count}} dépendance.",
       "brings_many": "Apporte {{count}} dépendances.",
       "brings_other": "Apporte {{count}} dépendances."
-    }
+    },
+    "deps": {
+      "present": "Présente",
+      "optional": "Facultative",
+      "missing": "Manque",
+      "add": "Ajouter",
+      "broughtNote": "npm les installe avec le paquet : le projet n'a rien à faire.",
+      "peerNote": "Le projet doit les fournir lui-même, à côté du paquet. Sans elles, le paquet ne marche pas.",
+      "optionalHeading": "Facultatives",
+      "optionalNote": "Le paquet marche sans elles ; elles ajoutent une fonction quand elles sont là."
+    },
+    "backTo": "Retour à {{name}}"
   },
   "popular": {
     "heading": "Populaires sur npm",

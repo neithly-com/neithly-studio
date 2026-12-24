@@ -1,17 +1,11 @@
 import { shownLanguage } from "#src/i18n/i18n";
 import { LANGUAGE_CODES, SOURCE_LANGUAGE } from "#src/i18n/languages";
+import { fold } from "#src/lib/fold";
 import { perLanguage } from "#src/lib/format";
 
 // The words of a query bar, whatever list it filters: `key:value`, `key:"two words"`, words, each
 // key and value compared without its accents. The runs (`run-query.ts`) and the workflows
 // (`workflow-query.ts`) each say their keys and values with these.
-
-/** A word as the bar compares it: without its accents, in lower case. */
-export const plain = (word: string) =>
-  word
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
 
 type SearchWords = typeof import("../../locales/en/search.json");
 
@@ -41,12 +35,12 @@ export function wordIndex<Table extends keyof SearchWords>(
     const index = new Map<string, Value>();
     const read = (words: object | undefined) => {
       for (const [value, word] of Object.entries(words ?? {}) as [Value, string][]) {
-        index.set(plain(word), value);
+        index.set(fold(word), value);
       }
     };
     for (const value of Object.keys(wordsIn(SOURCE_LANGUAGE)![table]) as Value[]) {
       for (const said of [value, ...(more[value] ?? [])]) {
-        index.set(plain(said), value);
+        index.set(fold(said), value);
       }
     }
     for (const language of LANGUAGE_CODES) {

@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { Ban, GitBranch, Link2, Puzzle, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,13 +15,15 @@ import type {
   Marketplace,
   Project,
 } from "#src/api/generated/api.schemas";
+import { DependencyList } from "#src/components/dependency-list";
 import { Part } from "#src/components/extensions/extension-parts";
-import { UnmaintainedMark } from "#src/components/extensions/maintenance";
-import { errorMessage } from "#src/components/form";
+import { UnmaintainedMark, useListedById } from "#src/components/extensions/maintenance";
+import { errorMessage, FormError } from "#src/components/form";
 import { pageColumn } from "#src/components/page-frame";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { startBranchOf } from "#src/lib/editor/editor-branch";
+import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
 /**
@@ -71,7 +74,7 @@ export function DependencySet({
         <div className="flex flex-col gap-2">
           <p
             role="status"
-            className="rounded-lg border border-amber-500/40 p-2.5 text-amber-600 dark:text-amber-400"
+            className="rounded-lg border border-status-waiting/40 p-2.5 text-status-waiting"
           >
             {t("add.changesWhatIsExpected", {
               names: followers.map((step) => step.name).join(", "),
@@ -116,9 +119,10 @@ export function DependencySet({
         </div>
       )}
       {breaks && preview.problems.length > 0 && (
-        <p role="alert" className="rounded-lg border border-destructive/40 p-2.5 text-destructive">
-          {t("add.updateRefused", { version: preview.installed })}
-        </p>
+        <FormError
+          className="rounded-lg border border-destructive/40 p-2.5"
+          message={t("add.updateRefused", { version: preview.installed })}
+        />
       )}
       {preview.set.length > 1 && (
         <div className="flex flex-col gap-1.5">
@@ -278,11 +282,7 @@ function ImportStep({ step }: { step: ExtensionPreview["set"][number] }) {
           {busy ? t("add.importing") : t("add.importAction", { name: step.name })}
         </Button>
       </div>
-      {failure !== undefined && (
-        <p role="alert" className="text-xs text-destructive">
-          {failure}
-        </p>
-      )}
+      <FormError message={failure} size="xs" />
     </div>
   );
 }
@@ -326,7 +326,7 @@ export function useProjectNeeds(
         each.extension === id || (each.capability !== undefined && mine.has(each.capability)),
     ),
   );
-  return { id, version, here, provides, neededBy };
+  return { id, version, here, provides, neededBy, others };
 }
 
 /**
@@ -346,7 +346,9 @@ export function DependenciesTab({
 }) {
   const { t, i18n } = useTranslation("extensions");
   const french = i18n.language.startsWith("fr");
-  const { version, here, provides, neededBy } = useProjectNeeds(extension, listed, project);
+  const { version, here, provides, neededBy, others } = useProjectNeeds(extension, listed, project);
+  const navigate = useNavigate();
+  const byId = useListedById();
   const requires = version?.requires ?? here?.requires ?? [];
   const conflicts = (version?.conflicts ?? []) as {
     extension?: string;
@@ -401,14 +403,39 @@ export function DependenciesTab({
         {requires.length === 0 ? (
           empty
         ) : (
-          <ul className="flex flex-col gap-1 text-sm">
-            {requires.map((each) => (
-              <li key={label(each)}>
-                <code className="font-mono text-xs">{label(each)}</code>
-                <UnmaintainedMark id={each.extension} />
-              </li>
-            ))}
-          </ul>
+          <DependencyList
+            label={t("dependencies.needs")}
+            rows={requires.map((each) => {
+              const id = each.extension;
+              const there =
+                id !== undefined
+                  ? others.find((other) => other.id === id)
+                  : others.find((other) => other.provides.includes(each.capability ?? ""));
+              const item = id !== undefined ? byId.get(id.toLowerCase()) : undefined;
+              return {
+                name: item?.name ?? id ?? each.capability ?? "",
+                ...(id !== undefined
+                  ? { ...(item ? { note: id } : {}), mark: <UnmaintainedMark id={id} /> }
+                  : {}),
+                requested: each.range ?? "—",
+                ...(there ? { installed: there.version } : {}),
+                // Only what the project has or lacks is said: nothing without a project open.
+                ...(project === undefined
+                  ? {}
+                  : {
+                      state: there
+                        ? { tone: "ok" as const, text: t("dependencies.present") }
+                        : { tone: "warning" as const, text: t("dependencies.missing") },
+                    }),
+                ...(item
+                  ? {
+                      onOpen: () =>
+                        void navigate(extensionLink(item.key, { project: project?.slug })),
+                    }
+                  : {}),
+              };
+            })}
+          />
         )}
       </Part>
       <Part title={t("dependencies.conflicts")} icon={Ban}>

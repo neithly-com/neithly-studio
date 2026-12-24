@@ -34,6 +34,7 @@ import { openRowMenu } from "#src/components/runs/run-row-menu";
 import { SecretOnce } from "#src/components/secret-once";
 import { Section } from "#src/components/settings-rows";
 import { Button } from "#src/components/ui/button";
+import { Checkbox } from "#src/components/ui/checkbox";
 import { CutText } from "#src/components/ui/cut-text";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { IconButton } from "#src/components/ui/icon-button";
@@ -321,9 +322,8 @@ function ResetDialog({ person, onClose }: { person: Person | undefined; onClose:
       ) : (
         <>
           <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="mt-1"
+            <Checkbox
+              className="mt-0.5"
               checked={force}
               onChange={(event) => setForce(event.target.checked)}
             />

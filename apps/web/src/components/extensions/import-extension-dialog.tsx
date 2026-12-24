@@ -156,10 +156,10 @@ export function ImportExtensionDialog({
               {t("importDialog.reading")}
             </p>
           ) : data === undefined ? (
-            <p role="alert" className="flex items-start gap-2 text-sm text-destructive">
-              <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-              {extensionRefusal(sources.error)}
-            </p>
+            <FormError
+              icon={<CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />}
+              message={extensionRefusal(sources.error)}
+            />
           ) : (
             <>
               <Field>

@@ -30,6 +30,7 @@ import { docPagesOf, filesWithDrafts } from "#src/components/documentation/pages
 import { KIND_WORDS } from "#src/components/element-heading";
 import { ElementIndexPanel } from "#src/components/element-index";
 import { fileIconOf } from "#src/components/file-explorer";
+import { FormError } from "#src/components/form";
 import { GoneBranchDrafts } from "#src/components/gone-branch-drafts";
 import { Loading } from "#src/components/load-state";
 import { NewApplicationDialog } from "#src/components/new-application-dialog";
@@ -304,12 +305,13 @@ function DevState({
         {/* The data first: a read again that fails keeps what Dev ran. */}
         {state === undefined ? (
           dev.isError ? (
-            <p className="text-destructive">
-              {t("home.dev.unread", {
+            <FormError
+              size="inherit"
+              message={t("home.dev.unread", {
                 environment: environment.name,
                 reason: repositoryRefusal(dev.error),
               })}
-            </p>
+            />
           ) : (
             <p className="text-muted-foreground">{t("home.reading")}</p>
           )
@@ -389,9 +391,10 @@ function ChecksState({ projectId, branch }: { projectId: string; branch: string 
         {/* Not read is not none. */}
         {jobs.data === undefined ? (
           jobs.isError ? (
-            <p className="text-destructive">
-              {t("home.checks.unread", { reason: repositoryRefusal(jobs.error) })}
-            </p>
+            <FormError
+              size="inherit"
+              message={t("home.checks.unread", { reason: repositoryRefusal(jobs.error) })}
+            />
           ) : (
             <p className="text-muted-foreground">{t("home.reading")}</p>
           )
@@ -458,11 +461,7 @@ function MakeDevBranch({
       >
         <GitBranchPlus aria-hidden /> {t("home.create.makeDev", { dev })}
       </Button>
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
     </div>
   );
 }
@@ -613,7 +612,7 @@ export function EditorHome({
               {drafts === undefined ? (
                 // Not read is not none.
                 draftsFailed ? (
-                  <p className="text-sm text-destructive">{draftsFailed}</p>
+                  <FormError message={draftsFailed} />
                 ) : (
                   <p className="text-sm text-muted-foreground">{t("drafts.reading")}</p>
                 )

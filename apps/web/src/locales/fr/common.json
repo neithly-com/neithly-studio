@@ -286,5 +286,11 @@
     "current": "Installée",
     "more": "Voir {{count}} de plus",
     "detail": "Détail de {{version}}"
+  },
+  "dependencyList": {
+    "name": "Nom",
+    "requested": "Demandée",
+    "installed": "Dans le projet",
+    "state": "État"
   }
 }

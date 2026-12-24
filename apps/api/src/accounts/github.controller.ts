@@ -18,7 +18,6 @@ import {
   ApiOkResponse,
 } from "@nestjs/swagger";
 import {
-  type Account,
   githubAccountSchema,
   githubCallbackQuery,
   githubStartQuery,
@@ -28,8 +27,13 @@ import type { z } from "zod";
 
 import { GithubService } from "#src/accounts/github.service";
 import { agentOf, sessionCookie } from "#src/accounts/session-cookie";
-import { ForReaders, NoKeys, Open, type SignedInRequest } from "#src/accounts/signed-in.guard";
-import { refuse } from "#src/refusals";
+import {
+  ForReaders,
+  NoKeys,
+  Open,
+  type SignedInRequest,
+  signedInAccount,
+} from "#src/accounts/signed-in.guard";
 
 /** The cookie that holds the state of the trip to GitHub, in the browser that started it. */
 const STATE_COOKIE = "neithly_studio_github";
@@ -52,11 +56,6 @@ const stateCookie = (request: Pick<IncomingMessage, "headers">, value: string, s
     `Max-Age=${seconds}`,
     ...(request.headers["x-forwarded-proto"] === "https" ? ["Secure"] : []),
   ].join("; ");
-
-function accountOf(request: SignedInRequest): Account {
-  if (!request.account) throw refuse.unauthorized("sign_in_first", "Sign in first");
-  return request.account;
-}
 
 /**
  * Sign in with GitHub (ADR 0039). The two routes of the trip are navigations of the browser, so
@@ -121,7 +120,7 @@ export class GithubController {
   @SerializeOptions({ schema: githubAccountSchema })
   @ApiOkResponse({ standardSchema: githubAccountSchema.meta({ id: "GithubAccount" }) })
   async readGithubAccount(@Req() request: SignedInRequest) {
-    return this.github.linked(accountOf(request).id);
+    return this.github.linked(signedInAccount(request).id);
   }
 
   @Delete("account/github")
@@ -131,6 +130,6 @@ export class GithubController {
   @ApiNoContentResponse({ description: "GitHub is unlinked" })
   @ApiConflictResponse({ description: "The account has no password and no passkey" })
   async unlinkGithub(@Req() request: SignedInRequest) {
-    await this.github.unlink(accountOf(request).id, agentOf(request));
+    await this.github.unlink(signedInAccount(request).id, agentOf(request));
   }
 }

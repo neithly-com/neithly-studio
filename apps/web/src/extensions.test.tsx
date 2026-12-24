@@ -383,8 +383,8 @@ describe("the extensions page", () => {
       const screen = await renderApp(
         "/extensions/neithly-com--basic-auth?view=discover&tab=dependencies",
       );
-      await expect.element(screen.getByText("neithly-com/permissions ^1.0.0")).toBeVisible();
-      const needed = screen.getByText("neithly-com/permissions ^1.0.0").element().closest("li")!;
+      await expect.element(screen.getByText("^1.0.0")).toBeVisible();
+      const needed = screen.getByText("^1.0.0").element().closest("li")!;
       await expect.poll(() => needed.textContent).toContain("Non maintenue");
     });
 
@@ -500,10 +500,23 @@ describe("the page of an extension", () => {
     );
 
     await expect.element(screen.getByText("auth.user@1")).toBeVisible();
-    await expect.element(screen.getByText("neithly-com/permissions ^1.0.0")).toBeVisible();
+    // What it needs is a row: the extension, the range it asks, and no state without a project.
+    const needs = screen.getByRole("list", { name: "Elle demande" });
+    await expect.element(needs.getByText("neithly-com/permissions")).toBeVisible();
+    await expect.element(needs.getByText("^1.0.0")).toBeVisible();
     await expect.element(screen.getByText("acme-corp/auth-express")).toBeVisible();
     await expect.element(screen.getByText("Même table d'utilisateurs.")).toBeVisible();
     await expect.element(screen.getByText("neithly-com/mailer")).toBeVisible();
+  });
+
+  it("says, with a project open, which of the extensions it needs the project lacks", async () => {
+    const screen = await renderApp(
+      "/extensions/neithly-com--basic-auth?view=discover&tab=dependencies&project=boutique",
+    );
+    const needs = screen.getByRole("list", { name: "Elle demande" });
+    await expect
+      .poll(() => needs.getByRole("listitem").first().element().textContent)
+      .toMatch(/Manque/);
   });
 
   it("offers the newer version of its repository, and installs it", async () => {
@@ -1310,6 +1323,13 @@ describe("adding a module to a project", () => {
       apps: ["api"],
       settings: { registration: false, session: "cookie" },
     });
+
+    // No application left: nothing to add, and the sentence that asks for one is said once.
+    await dialog.getByRole("button", { name: "Retirer API principale" }).click();
+    await expect
+      .element(dialog.getByRole("button", { name: "Mettre à jour en brouillons" }))
+      .toBeDisabled();
+    expect(dialog.getByText(/Choisissez au moins une application/).elements()).toHaveLength(0);
   });
 
   it("removes it from the branch, its tables kept unless its name is typed again", async () => {

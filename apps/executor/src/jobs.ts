@@ -61,6 +61,11 @@ export interface Job {
    * was saved, as the API gave them. None: the commit alone.
    */
   drafts?: { count: number; savedAt: string };
+  /**
+   * A checks job: the problems the checks of the extensions of the project found (ADR 0092), each
+   * with the file it speaks of; absent when they found none or the job did not run them.
+   */
+  problems?: { file: string; path?: string; message: string }[];
   /** A migrations job: the answers drizzle-kit was given, when it was given some. */
   hints?: MigrationHint[];
   /** A migrations job drizzle-kit stopped on a rename it could not tell: what it asked. */
