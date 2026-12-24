@@ -988,22 +988,68 @@ describe("the totals and the upsert of a route, written as a workflow's are", ()
     expect(sum("passwordHash")).toHaveProperty("refused");
   });
 
-  it("writes only the accepted fields in an upsert, which needs the body", () => {
+  it("upserts the row of :id with only the accepted fields", () => {
     const text = CONTROLLER.replace(
       "@Get()\n  async list() {",
-      "@Post()\n  async create(@Body() body: Record<string, unknown>) {",
-    ).replace("{ Controller, Get }", "{ Body, Controller, Get, Post }");
-    const result = editWorkflow(PATH, text, {
-      kind: "route-block-add",
-      route: "POST /clients",
-      place: "first",
-      block: { does: "upsert", table: "clientsTable", columns: COLS },
-    });
+      '@Put(":id")\n  async save(@Param("id") id: string, @Body() body: Record<string, unknown>) {',
+    ).replace("{ Controller, Get }", "{ Body, Controller, Get, Param, Put }");
+    const run = (route: string, source: string) =>
+      editWorkflow(PATH, source, {
+        kind: "route-block-add",
+        route,
+        place: "first",
+        block: { does: "upsert", table: "clientsTable", columns: COLS },
+      });
+    const result = run("PUT /clients/:id", text);
     const code = "changes" in result ? applyChanges(text, result.changes) : result.refused;
-    expect(code).toContain(
-      "onConflictDoUpdate({ target: clientsTable.id, set: { name: body.name, email: body.email } })",
-    );
+    expect(code).toContain("values({ id: id, ...{ name: body.name, email: body.email } })");
+    expect(code).toContain("set: { name: body.name, email: body.email }");
     expect(code).not.toContain("passwordHash");
+    // Without :id no row could conflict: the block is refused.
+    expect(run("GET /clients", CONTROLLER)).toHaveProperty("refused");
+  });
+  it("refuses a secret column even when the caller forgot to say it is one", () => {
+    const elements: KnownElement[] = [
+      {
+        kind: "table",
+        path: "packages/db/src/tables/clients.table.ts",
+        declaredAs: "clientsTable",
+        columns: [
+          { name: "id" },
+          { name: "name" },
+          { name: "passwordHash", private: true as const },
+        ],
+      },
+    ];
+    const forgetful = [
+      { name: "id", primaryKey: true },
+      { name: "name" },
+      { name: "passwordHash" },
+    ];
+    const sum = editWorkflow(
+      PATH,
+      CONTROLLER,
+      {
+        kind: "route-block-add",
+        route: "GET /clients",
+        place: "last",
+        block: { does: "sum", table: "clientsTable", column: "passwordHash", columns: forgetful },
+      },
+      elements,
+    );
+    expect(sum).toEqual({ refused: expect.stringContaining("secret column") });
+    const list = editWorkflow(
+      PATH,
+      CONTROLLER,
+      {
+        kind: "route-block-add",
+        route: "GET /clients",
+        place: "last",
+        block: { does: "list", table: "clientsTable", columns: forgetful },
+      },
+      elements,
+    );
+    expect(list).toEqual({ refused: expect.stringContaining("secret column") });
   });
 });
 

@@ -78,7 +78,7 @@ function expressionOf(
     };
   }
   if (block.does === "http") {
-    if (!/^[A-Z]+$/.test(block.method))
+    if (!["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"].includes(block.method))
       refuse(say("controller.notIdentifier", { name: block.method }));
     return {
       code: `fetch(${quoted(block.url)}, { method: ${quoted(block.method)} })`,
@@ -121,10 +121,12 @@ function expressionOf(
         keeps: "nothing",
       };
     case "upsert":
+      // The key is the one of the address: the row with it is updated, else added. A request does
+      // not choose a key, so a route without `:id` could never conflict.
+      byId();
       if (!given.body) refuse(say("controller.needs", { what: "@Body() body" }));
       return {
-        // The row with the same key is updated to what the request holds, as a workflow's upsert.
-        code: `this.db.insert(${table}).values(${picked(columns)}).onConflictDoUpdate({ target: ${table}.${keyOf(columns)}, set: ${picked(columns)} })`,
+        code: `this.db.insert(${table}).values({ ${keyOf(columns)}: id, ...${picked(columns)} }).onConflictDoUpdate({ target: ${table}.${keyOf(columns)}, set: ${picked(columns)} })`,
         needs,
         keeps: "nothing",
       };
