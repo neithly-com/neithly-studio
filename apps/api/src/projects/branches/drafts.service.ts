@@ -24,6 +24,7 @@ import {
   type startLockfileSchema,
   type startMigrationsSchema,
 } from "@repo/schemas";
+import { newlyAllowed } from "@repo/schemas/builds";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 
@@ -37,6 +38,7 @@ import type { CommitAuthor } from "#src/projects/repository/commit-author";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import { isIgnored } from "#src/projects/repository/ignored-paths";
 import { RepositoryService } from "#src/projects/repository/repository.service";
+import { refuse } from "#src/refusals";
 
 type Row = typeof draftsTable.$inferSelect;
 
@@ -988,6 +990,31 @@ export class DraftsService {
   }
 
   /**
+   * Only an admin allows the install script of a package (ADR 0089): the screen of the packages says
+   * so, and a commit of `pnpm-workspace.yaml` that allows one it did not must say the same, or the
+   * rule would hold only for the screen.
+   */
+  private async refuseScriptAllowance(
+    projectId: string,
+    branch: string,
+    rows: readonly { path: string; content: string | null; encoding: string }[],
+    admin: boolean,
+  ) {
+    const row = rows.find((one) => one.path === "pnpm-workspace.yaml");
+    if (admin || row === undefined || row.content === null || row.encoding !== "utf-8") return;
+    const allowed = newlyAllowed(
+      await this.textOnBranch(projectId, branch, "pnpm-workspace.yaml"),
+      row.content,
+    );
+    if (allowed.length > 0) {
+      throw refuse.forbidden(
+        "admin_only",
+        `Only an admin allows the install script of a package (${allowed.join(", ")}): take it out of pnpm-workspace.yaml, or ask an admin`,
+      );
+    }
+  }
+
+  /**
    * Gives up a draft: the file is as the branch has it. A deletion that is given up takes with it
    * the rewrites it was saved with (the export of a deleted table, an import): « Keep the file »
    * would leave them, and the next commit would drop the table (G1). When other files of the same
@@ -1277,7 +1304,13 @@ export class DraftsService {
    * Commits drafts of a branch on its head, if none is behind the branch nor holds conflict
    * markers; then they go, unless one was saved again meanwhile.
    */
-  async commit(projectId: string, body: z.output<typeof commitDraftsSchema>, author: CommitAuthor) {
+  async commit(
+    projectId: string,
+    body: z.output<typeof commitDraftsSchema>,
+    author: CommitAuthor,
+    /** An admin may allow an install script; whoever else commits may not (ADR 0089). */
+    admin: boolean,
+  ) {
     await this.repositories.existing(projectId);
     await this.branchCommits.refuseProtected(projectId, body.branch);
     const convention = await this.repositories.commitConvention(projectId);
@@ -1326,6 +1359,7 @@ export class DraftsService {
       );
     }
     await this.refuseIgnored(projectId, body.branch, rows, current);
+    await this.refuseScriptAllowance(projectId, body.branch, rows, admin);
     const lockfileChecked = await this.checkPackageCommit(projectId, body.branch, paths);
     const found = findSecrets(
       rows.flatMap((row) =>

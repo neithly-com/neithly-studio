@@ -9,6 +9,7 @@ import {
   addProjectExtension,
   previewProjectExtension,
   useGetRepository,
+  useListMarketplace,
   useListProjectExtensions,
 } from "#src/api/generated/api";
 import type {
@@ -20,6 +21,8 @@ import type {
 } from "#src/api/generated/api.schemas";
 import { BranchSelect } from "#src/components/branch-select";
 import { DependencySet } from "#src/components/extensions/dependency-set";
+import { isUnmaintained, listingOf } from "#src/components/extensions/listing";
+import { MaintenanceNotice } from "#src/components/extensions/maintenance";
 import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
 import { RouteOverridesForm } from "#src/components/extensions/route-overrides-form";
 import { errorMessage } from "#src/components/form";
@@ -35,7 +38,7 @@ import { Switch } from "#src/components/ui/switch";
 import { textLink } from "#src/components/ui/text-link";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { startBranchOf } from "#src/lib/editor/editor-branch";
-import { projectEditorLink } from "#src/lib/links";
+import { extensionLink, projectEditorLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
 type Settings = Record<string, boolean | string>;
@@ -199,6 +202,13 @@ function AddForm(props: FormProps) {
   const id = useId();
   const read = useApplicationsRead(props.project.id);
   const repository = useGetRepository(props.project.id);
+  // Said not maintained: the notice comes first, above the branch (the way to its replacement is by the buttons).
+  const marketplace = useListMarketplace({ query: { retry: false } });
+  const said = listingOf(props.extension, marketplace.data)?.item;
+  const notice =
+    said !== undefined && isUnmaintained(said) ? (
+      <MaintenanceNotice item={said} project={props.project.slug} action={false} />
+    ) : null;
   const workspace = repository.data?.workspace ?? null;
   const [chosen, setChosen] = useState<string>();
   const names = workspace?.branches.map((known) => known.name) ?? [];
@@ -242,6 +252,7 @@ function AddForm(props: FormProps) {
   if (there.data === undefined && !there.isError) {
     return (
       <>
+        {notice}
         {field}
         <p className="text-sm text-muted-foreground">{t("add.reading")}</p>
       </>
@@ -251,6 +262,7 @@ function AddForm(props: FormProps) {
   const installed = there.data?.extensions.find((each) => each.slug === props.extension.id);
   return (
     <>
+      {notice}
       {field}
       <Choices
         // What is installed, and so the starting choices, are those of the branch.
@@ -331,6 +343,11 @@ function Choices({
     placeholderData: keepPreviousData,
   });
   const french = i18n.language.startsWith("fr");
+  // Said not maintained: the notice and the way to its replacement come first; adding stays possible.
+  const marketplace = useListMarketplace({ query: { retry: false } });
+  const said = listingOf(extension, marketplace.data)?.item;
+  const unmaintained = isUnmaintained(said);
+  const replacement = said?.replacement ?? null;
 
   const kinds = read.kinds;
   const shown = preview.data;
@@ -489,7 +506,25 @@ function Choices({
         <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
           {t("common:actions.cancel")}
         </Dialog.Close>
-        <Button type="submit" disabled={!ready || busy}>
+        {unmaintained && replacement !== null && (
+          <Button
+            render={
+              <Link
+                {...extensionLink(replacement.key, {
+                  project: project.slug,
+                  view: "discover",
+                })}
+              />
+            }
+          >
+            {t("maintenance.see", { name: replacement.name })}
+          </Button>
+        )}
+        <Button
+          type="submit"
+          variant={unmaintained && replacement !== null ? "outline" : "default"}
+          disabled={!ready || busy}
+        >
           {busy
             ? t("add.adding")
             : shown !== undefined && shown.set.filter((step) => step.action !== "keep").length > 1
@@ -498,7 +533,9 @@ function Choices({
                 })
               : shown?.installed
                 ? t("add.confirmUpdate")
-                : t("add.confirm")}
+                : unmaintained
+                  ? t("maintenance.addAnyway")
+                  : t("add.confirm")}
         </Button>
       </div>
     </form>

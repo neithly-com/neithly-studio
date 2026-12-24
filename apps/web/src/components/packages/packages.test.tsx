@@ -33,6 +33,7 @@ const details = {
   flags: ["copyleft"],
   weeklyDownloads: 1200,
   advisories: [] as { id: string; title: string; severity: string; url: string | null }[],
+  fixedVersion: null as string | null,
 };
 let imports: string[] = [];
 
@@ -202,6 +203,20 @@ it("asks first for a version with a critical flaw, and only then adds it", async
   await screen.getByRole("button", { name: "Ajouter quand même" }).click();
   await expect.poll(() => sent).toHaveLength(1);
   details.advisories = [];
+});
+
+it("offers the version without the flaw first, and adds that one", async () => {
+  sent.length = 0;
+  details.advisories = [{ id: "1", title: "Prototype pollution", severity: "critical", url: null }];
+  details.fixedVersion = "7.1.3";
+  const screen = await render(page([{ target: "apps/bot", dependencies: [] }]));
+  await screen.getByRole("button", { name: /Ajouter à apps\/bot/ }).click();
+  await screen.getByRole("button", { name: "Ajouter 7.1.3 à la place" }).click();
+  await expect
+    .poll(() => sent)
+    .toEqual([expect.objectContaining({ action: "add", version: "7.1.3" })]);
+  details.advisories = [];
+  details.fixedVersion = null;
 });
 
 it("lets an admin allow the install script of the package", async () => {

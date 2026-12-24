@@ -17,10 +17,12 @@ import { useTranslation } from "react-i18next";
 import { CodeTokens } from "#src/components/code-text";
 import {
   type Complete,
+  type Answer,
   type ExpressionItem,
   TRIGGERS,
   wordStart,
 } from "#src/components/organigram/expression-completion";
+import { pickImport } from "#src/components/organigram/picked-imports";
 import { KindChip, Matched } from "#src/components/ui/completion";
 import { menuItem } from "#src/components/ui/menu";
 import { textLink } from "#src/components/ui/text-link";
@@ -85,6 +87,7 @@ interface Base {
 interface Offer extends Base {
   items: ExpressionItem[];
   incomplete: boolean;
+  importOf: Answer["importOf"];
 }
 
 /** A question on its way. */
@@ -322,6 +325,7 @@ export function ExpressionField({
         start: answer.start,
         items: answer.items,
         incomplete: answer.incomplete,
+        importOf: answer.importOf,
       });
       setCaret(now);
       setActive(-1);
@@ -386,6 +390,11 @@ export function ExpressionField({
     const start = element.selectionStart ?? text.length;
     const end = element.selectionEnd ?? text.length;
     const to = Math.max(item.from, item.to + (start - offer.caret), end);
+    // A name to import: what it asks of the file is waited for in the background; the write of
+    // the value then carries it (#1563).
+    if (item.raw) {
+      void offer.importOf?.(item).then((found) => found && pickImport(found));
+    }
     dismiss();
     element.setSelectionRange(item.from, to);
     // As typing: Ctrl Z takes it back. Written only on Entrée, or when the field is left.
@@ -671,6 +680,9 @@ export function ExpressionField({
               <span className="min-w-0 truncate">
                 <Matched label={item.label} typed={held.slice(item.from, caret)} />
               </span>
+              {item.source && (
+                <span className="ml-auto truncate pl-3 text-muted-foreground">{item.source}</span>
+              )}
             </div>
           ))}
         </div>

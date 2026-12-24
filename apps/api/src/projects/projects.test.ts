@@ -7600,6 +7600,39 @@ describe("the drafts of a project", () => {
       expect(executor.relockedOver).toEqual([]);
     });
 
+    it("refuses a commit by a developer that allows an install script, and lets an admin do it", async () => {
+      const { id, head } = await started();
+      const workspace = await read(id, "pnpm-workspace.yaml").catch(() => undefined);
+      const written = `${workspace?.content ?? "packages:\n  - apps/*\n"}\nallowBuilds: { evil: true } # allowed by hand\n`;
+      await save(id, {
+        path: "pnpm-workspace.yaml",
+        content: written,
+        base: head,
+        baseSha: workspace?.sha ?? null,
+      }).expect(200);
+      const send = () =>
+        api()
+          .post(`/projects/${id}/repository/commits`)
+          .send({
+            branch: "main",
+            message: "chore: allow a script",
+            paths: ["pnpm-workspace.yaml"],
+          });
+
+      const asDeveloper = vi
+        .spyOn(app.get(SessionReader), "read")
+        .mockResolvedValue({ ...TEST_ACCOUNT, role: "developer" });
+      const reaches = vi.spyOn(app.get(ProjectAccess), "reaches").mockResolvedValue(true);
+      const refused = await send().expect(403);
+      expect(refused.body.problem).toBe("admin_only");
+      expect(JSON.stringify(refused.body)).toContain("evil");
+      expect(executor.workspaces.get(id)!.branches.get("main")).toBe(head);
+      asDeveloper.mockRestore();
+      reaches.mockRestore();
+
+      await send().expect(201);
+    });
+
     it("refuses a commit that takes the manifest without its lockfile", async () => {
       const { id } = await started();
       await change(id).expect(200);
@@ -12044,7 +12077,6 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     expect(merged.body).toEqual({
       commit: head(id, "dev"),
       method: "fast_forward",
-      extensionProblems: [],
     });
     expect(head(id, "main")).toBe(head(id, "dev"));
   });
@@ -12244,7 +12276,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
 
     const body = answered(await merge(id, "dev", "main"), 200);
 
-    expect(body).toEqual({ commit: devHead, method: "fast_forward", extensionProblems: [] });
+    expect(body).toEqual({ commit: devHead, method: "fast_forward" });
     expect(head(id, "main")).toBe(devHead);
     await vi.waitFor(() =>
       expect(executor.checks).toContainEqual({ projectId: id, branch: "main" }),
@@ -12374,6 +12406,73 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     executor.devUnavailable = true;
     expect((await check().expect(503)).body.problem).toBe("dev_unavailable");
     answered(await merge(id, "dev", "main"), 200);
+  });
+
+  // ADR 0091: two branches right each alone, whose lock files git puts together without a conflict.
+  it("says before a merge what the extensions of both branches contradict once put together", async () => {
+    const id = await project();
+    const entry = (name: string, extra: object = {}) => ({
+      id: `neithly-com/${name}`,
+      version: "1.0.0",
+      settings: {},
+      plan: "",
+      apps: ["api"],
+      source: { repository: `neithly-com/${name}`, folder: "", commit: "abc" },
+      files: [],
+      tables: [],
+      env: [],
+      routes: [],
+      providers: [],
+      nodes: [],
+      overrides: {},
+      ...extra,
+    });
+    const lock = (...entries: ReturnType<typeof entry>[]) =>
+      `${JSON.stringify(
+        {
+          version: 3,
+          extensions: Object.fromEntries(entries.map((e) => [e.id.replace("/", "--"), e])),
+        },
+        null,
+        2,
+      )}\n`;
+    const LOCK = "neithly-studio.extensions.json";
+    const auth = entry("basic-auth", { provides: ["auth.user@1"] });
+    const filler = (n: number) => entry(`filler-${n}`);
+    const needy = entry("permissions", { requires: [{ capability: "auth.user@1" }] });
+    // The base: Basic Auth and fillers that keep the two changes apart; main then adds what needs it,
+    // dev removes what gives it.
+    await change(id, "main", { [LOCK]: lock(auth, filler(1), filler(2), filler(3)) }, "feat: auth");
+    answered(await merge(id, "main", "dev"), 200);
+    await change(
+      id,
+      "main",
+      { [LOCK]: lock(auth, filler(1), filler(2), filler(3), needy) },
+      "feat: permissions",
+    );
+    await change(id, "dev", { [LOCK]: lock(filler(1), filler(2), filler(3)) }, "chore: drop auth");
+    const check = () =>
+      api().get(`/projects/${id}/branch-merges/extension-check?${pair("dev", "main")}`);
+
+    // The fake executor does not merge two changed texts as git does: it answers what git would.
+    const together = vi
+      .spyOn(executor, "mergeTexts")
+      .mockResolvedValue({ content: lock(filler(1), filler(2), filler(3), needy), conflicts: 0 });
+    const { body } = await check().expect(200);
+    expect(together).toHaveBeenCalledWith(id, {
+      ours: lock(auth, filler(1), filler(2), filler(3), needy),
+      ancestor: lock(auth, filler(1), filler(2), filler(3)),
+      theirs: lock(filler(1), filler(2), filler(3)),
+    });
+    expect(body.conflict).toBe(false);
+    expect(body.problems.join()).toMatch(
+      /needs auth.user@1, which no extension of the project gives/,
+    );
+    // A lock that cannot be read is said as a problem, not a failure.
+    together.mockResolvedValue({ content: "{ not json", conflicts: 0 });
+    const broken = await check().expect(200);
+    expect(broken.body.problems.join()).toMatch(/cannot be read/);
+    together.mockRestore();
   });
 
   describe("settling the conflicts of a merge (K27)", () => {

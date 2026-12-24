@@ -181,3 +181,40 @@ export const popularPackages: readonly string[] = [
   "async",
   "underscore",
 ];
+
+const STABLE = /^(\d+)\.(\d+)\.(\d+)$/;
+
+const stableParts = (version: string) => STABLE.exec(version)?.slice(1).map(Number);
+
+/** Whether `a` is a later stable version than `b`, by number (no range library needed). */
+function isLater(a: number[], b: number[]) {
+  for (const [index, part] of a.entries()) {
+    if (part !== b[index]) return part > (b[index] ?? 0);
+  }
+  return false;
+}
+
+/**
+ * The nearest later stable version that `isSafe` accepts, so that the confirmation of a critical
+ * flaw can offer it. The audit gives only the vulnerable range, so the candidates are asked one by
+ * one: the few after the current one, and the newest. Null when none is safe or none can be told.
+ */
+export async function fixedVersion(
+  current: string,
+  all: readonly string[],
+  isSafe: (version: string) => Promise<boolean | undefined>,
+) {
+  const from = stableParts(current);
+  if (from === undefined) return null;
+  const later = all
+    .flatMap((version) => {
+      const parts = stableParts(version);
+      return parts !== undefined && isLater(parts, from) ? [{ version, parts }] : [];
+    })
+    .toSorted((a, b) => (isLater(a.parts, b.parts) ? 1 : -1))
+    .map((entry) => entry.version);
+  const candidates = [...new Set([...later.slice(0, 5), ...later.slice(-1)])];
+  const answers = await Promise.all(candidates.map((version) => isSafe(version)));
+  const index = answers.indexOf(true);
+  return index === -1 ? null : (candidates[index] ?? null);
+}

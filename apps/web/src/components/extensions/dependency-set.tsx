@@ -15,6 +15,7 @@ import type {
   Project,
 } from "#src/api/generated/api.schemas";
 import { Part } from "#src/components/extensions/extension-parts";
+import { UnmaintainedMark } from "#src/components/extensions/maintenance";
 import { errorMessage } from "#src/components/form";
 import { pageColumn } from "#src/components/page-frame";
 import { Button } from "#src/components/ui/button";
@@ -139,6 +140,7 @@ export function DependencySet({
                           by: step.requiredBy.map((key) => namesByKey.get(key) ?? key).join(", "),
                         })
                       : t("add.setChosen", { name: step.name, version: step.version })}
+                  <UnmaintainedMark id={step.id} />
                 </span>
                 <span className="text-xs text-muted-foreground">
                   {[
@@ -288,22 +290,15 @@ function ImportStep({ step }: { step: ExtensionPreview["set"][number] }) {
 type Listed = Marketplace["extensions"][number];
 
 /**
- * The tab "Dependencies" of the page of an extension (ADR 0091): why it is in the project, what it
- * gives, what it needs, what it does not go with and what it adapts to, in one place. What the
- * version says comes from the registry; why it is there, from the lock of the branch the editor
- * opens on.
+ * What the project does with an extension: its entry in the lock of the branch the editor opens
+ * on, the version the page is about, and the other extensions there that need it (by its id or by
+ * what it gives).
  */
-export function DependenciesTab({
-  extension,
-  listed,
-  project,
-}: {
-  extension: ExtensionItem | undefined;
-  listed: Listed | undefined;
-  project: Project | undefined;
-}) {
-  const { t, i18n } = useTranslation("extensions");
-  const french = i18n.language.startsWith("fr");
+export function useProjectNeeds(
+  extension: ExtensionItem | undefined,
+  listed: Listed | undefined,
+  project: Project | undefined,
+) {
   const version = listed?.versions.find(
     (each) => each.version === (extension?.version ?? listed.offered ?? listed.latest),
   );
@@ -322,14 +317,6 @@ export function DependenciesTab({
   const here = there.data?.extensions.find((each) => each.id === id);
   const others = there.data?.extensions.filter((each) => each.id !== id) ?? [];
   const provides = version?.provides ?? here?.provides ?? [];
-  const requires = version?.requires ?? here?.requires ?? [];
-  const conflicts = (version?.conflicts ?? []) as {
-    extension?: string;
-    capability?: string;
-    range?: string;
-    reason?: { en?: string; fr?: string };
-  }[];
-  const integrates = version?.integrates ?? [];
   const givesOf = (provided: readonly string[]) => new Set(provided);
   const mine = givesOf(provides);
   // The extensions of the project that need this one, by its id or by what it gives.
@@ -339,6 +326,35 @@ export function DependenciesTab({
         each.extension === id || (each.capability !== undefined && mine.has(each.capability)),
     ),
   );
+  return { id, version, here, provides, neededBy };
+}
+
+/**
+ * The tab "Dependencies" of the page of an extension (ADR 0091): why it is in the project, what it
+ * gives, what it needs, what it does not go with and what it adapts to, in one place. What the
+ * version says comes from the registry; why it is there, from the lock of the branch the editor
+ * opens on.
+ */
+export function DependenciesTab({
+  extension,
+  listed,
+  project,
+}: {
+  extension: ExtensionItem | undefined;
+  listed: Listed | undefined;
+  project: Project | undefined;
+}) {
+  const { t, i18n } = useTranslation("extensions");
+  const french = i18n.language.startsWith("fr");
+  const { version, here, provides, neededBy } = useProjectNeeds(extension, listed, project);
+  const requires = version?.requires ?? here?.requires ?? [];
+  const conflicts = (version?.conflicts ?? []) as {
+    extension?: string;
+    capability?: string;
+    range?: string;
+    reason?: { en?: string; fr?: string };
+  }[];
+  const integrates = version?.integrates ?? [];
   const label = (each: Record<string, string>) =>
     each.extension !== undefined
       ? `${each.extension}${each.range ? ` ${each.range}` : ""}`
@@ -389,6 +405,7 @@ export function DependenciesTab({
             {requires.map((each) => (
               <li key={label(each)}>
                 <code className="font-mono text-xs">{label(each)}</code>
+                <UnmaintainedMark id={each.extension} />
               </li>
             ))}
           </ul>

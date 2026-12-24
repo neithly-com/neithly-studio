@@ -29,6 +29,11 @@ import { ExtensionMark, TierBadge } from "#src/components/extensions/extension-l
 import { Part, Row, Uninstall, Update, Uses } from "#src/components/extensions/extension-parts";
 import { Install } from "#src/components/extensions/listed-install";
 import { listingOf, type MarketplaceItem } from "#src/components/extensions/listing";
+import {
+  MaintenanceNotice,
+  MaintenanceTag,
+  NeededByNote,
+} from "#src/components/extensions/maintenance";
 import { ListedBadges, ListedMark } from "#src/components/extensions/marketplace";
 import { LoadError } from "#src/components/load-state";
 import { Markdown } from "#src/components/markdown";
@@ -228,6 +233,7 @@ function Loaded({
                   {t(`type.${extension.type}`)}
                 </span>
               )}
+              <MaintenanceTag item={listed ?? listing?.item} />
             </div>
           </div>
         </div>
@@ -241,6 +247,20 @@ function Loaded({
                 })
               : t("market.revoked", { version: extension.version })}
           </p>
+        )}
+        {(listed ?? listing?.item) !== undefined && (
+          <div className="max-w-3xl">
+            <MaintenanceNotice
+              item={(listed ?? listing?.item)!}
+              project={search.project}
+              uses={extension?.uses.length ?? 0}
+            />
+            <NeededByNote
+              extension={extension}
+              listed={listed ?? listing?.item}
+              project={project}
+            />
+          </div>
         )}
         {listing?.listed === false && (
           <p className="text-xs text-muted-foreground">{t("market.unlistedHint")}</p>

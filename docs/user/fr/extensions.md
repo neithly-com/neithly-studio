@@ -19,6 +19,20 @@ L'outil n'en contient aucune : NestJS et Vite sont les siens. Les extensions off
 
 Une version révoquée par le registre est marquée sur sa carte, et sa page demande de la mettre à jour.
 
+## Une extension non maintenue
+
+Son auteur, ou le registre quand l'auteur ne répond plus, peut déclarer qu'une extension est **non maintenue**, avec une phrase et l'extension à utiliser à la place. Alors :
+
+- sa carte dans **Découvrir** est un peu plus pâle, passe après les autres et porte une puce ambre **Non maintenue** avec l'extension à utiliser à la place ; **Masquer les extensions non maintenues** les retire de la liste, et la recherche les trouve toujours ;
+- la même puce est sur sa carte parmi les installées, et sa page s'ouvre sur un avis qui dit qui l'a déclaré et quand, ce qu'on a écrit, et combien d'applications du projet l'utilisent, avec un bouton vers l'extension à utiliser à la place ;
+- l'ajouter à un projet montre d'abord l'avis. **Voir** l'autre extension est le bouton principal ; **Ajouter quand même** reste possible.
+
+Si une autre extension du projet en a besoin, sa page dit laquelle, et que la retirer bloquerait celle-ci : retirez d'abord celle-ci, ou remplacez-la. Une extension que vous ajoutez et qui a besoin d'une extension non maintenue montre la marque ambre à côté d'elle dans la liste de ce qui est ajouté, et dans son onglet **Dépendances**.
+
+Rien n'est bloqué ni retiré : une extension non maintenue continue de fonctionner, et les projets qui l'utilisent ne changent pas. Elle ne reçoit simplement plus de correctif.
+
+Une petite puce en pointillé, **Aucune version depuis 14 mois** ou **Aucune version ne convient à cet outil**, est seulement un indice que l'outil voit par lui-même. Elle ne déclare rien et ne change ni l'ordre ni l'avis. L'état est lu dans le registre à chaque ouverture de la page : si le registre ne répond pas, rien n'est affiché plutôt que deviné. Auteurs : voir [Écrire la vôtre](extensions.md#écrire-la-vôtre).
+
 ## Importer depuis GitHub
 
 Seul un administrateur installe, met à jour et désinstalle des extensions. Toute personne qui écrit ajoute
@@ -86,6 +100,7 @@ Une extension peut dire ce dont elle a besoin, ce avec quoi elle ne va pas, et c
 - Une limite de débit compte chaque appelant à part : derrière un proxy du même réseau privé, l'appelant est celui que le proxy nomme dans `X-Forwarded-For`.
 - Les changements de routes sont dans `neithly-studio.extensions.json`. Une mise à jour les garde, sauf pour une route que la nouvelle version n'a plus.
 - Avant de retirer, la fenêtre liste les étapes qui appellent encore le module, avec leurs fichiers. Changez-les, sinon la branche ne passe plus ses vérifications.
+- Retirer un module retire aussi de chaque application les paquets npm que seul ce module avait apportés. Un paquet dont un autre module de l'application a besoin, ou que le code de l'application importe encore, reste, et la fenêtre le dit.
 
 ## Mettre à jour ou désinstaller une extension
 
@@ -105,3 +120,11 @@ Un fichier `LICENSE` à la racine de ton module est copié dans chaque projet qu
 mention suive ton code.
 
 `build` écrit ses plans depuis `extension.ts`, et avec eux les `settings` de `extension.json` (les libellés que vous y avez écrits restent) ; il retire un plan que `extension.ts` ne construit plus. Une extension qui demande une permission que son manifeste ne nomme pas, ou qui utilise `dependencies` (dites `requires`), est refusée à l'import. Une extension dit ses liens dans `extension.json` : `provides` (capacités qu'elle donne), `requires` (une extension, avec une plage de versions comme `^1.2.0`, ou une capacité), `conflicts` (avec une raison en anglais et en français) et `integrates` (ce à quoi elle s'adapte, jamais exigé) ; chacun accepte dix entrées au plus. Une extension tierce peut se déclarer incompatible avec une officielle : le catalogue la relit. `check` dit ce qui manque avant de publier : une description, une licence, un README, une icône PNG de 256 × 256 (`init` en écrit une grise à remplacer), des plans périmés, une permission non déclarée, un branchement que ses applications n'ont pas, ou que la version de l'outil qu'il demande n'a pas encore.
+
+Pour dire que votre extension n'est plus maintenue, ajoutez ceci à son `extension.json` dans une nouvelle version (retirez-le dans une version suivante pour dire qu'elle l'est de nouveau) :
+
+```json
+"maintenance": { "status": "unmaintained", "message": "Utilisez Magic Link.", "replacedBy": "bob/magic-link", "since": "2026-12-24" }
+```
+
+Seul `status` est obligatoire. `replacedBy` est le `<propriétaire>/<nom>` d'une autre extension. Si vous ne répondez pas, les mainteneurs du registre peuvent écrire le même bloc dans votre entrée de `neithly-studio-registry`, par une pull request publique ; le leur l'emporte, et il se lève en le retirant.

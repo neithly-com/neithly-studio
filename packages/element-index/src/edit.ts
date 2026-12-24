@@ -285,7 +285,15 @@ export type WorkflowEdit =
 export type ValueInput =
   | { reference: string }
   | { fixed: string | number | boolean | null }
-  | { expression: string };
+  /**
+   * `imports`: what the expression reads that the file does not import yet, picked in the list of
+   * the field (a package, or a file of the project). Each is written with the value, in the same
+   * edit, when the expression reads its name.
+   */
+  | { expression: string; imports?: ValueImport[] };
+
+/** A name a value reads, and the module it comes from. */
+export type ValueImport = { name: string; module: string };
 
 /**
  * What a field belongs to: what an emission sends, what a wait matches, an HTTP request, the

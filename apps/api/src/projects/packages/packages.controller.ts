@@ -102,7 +102,8 @@ export class PackagesController {
     @Req() request: SignedInRequest,
   ) {
     // No account (the tool before its first account, or the tests' guard) is the tool itself.
-    const admin = request.account === undefined || request.account.role === "admin";
+    // Without an account nobody is an admin: the default refuses (the guard always sets one).
+    const admin = request.account?.role === "admin";
     return this.packages.change(projectId, body, { admin });
   }
 }

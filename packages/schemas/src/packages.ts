@@ -64,6 +64,8 @@ export const packageDetailsSchema = z.object({
       }),
     )
     .nullable(),
+  /** The nearest later version with no critical flaw, when this one has one. */
+  fixedVersion: z.string().nullable().optional(),
 });
 
 /**

@@ -214,3 +214,85 @@ describe("removing extensions that others need", () => {
     expect(result.problems).toEqual([]);
   });
 });
+
+describe("removing the packages an extension brought (#1562)", () => {
+  const withPackage = (id: string, name: string) => {
+    const manifest = module(id, "1.0.0");
+    const slug = id.replace("/", "--");
+    return {
+      slug,
+      extension: manifest,
+      plan: planSchema.parse({
+        plan: 1,
+        settings: {},
+        operations: [
+          { op: "files", paths: ["src/a.ts"] },
+          { op: "dependency", catalog: { [name]: "^1.0.0" } },
+        ],
+      }),
+    };
+  };
+  const installed = (...names: [string, string][]) => {
+    const inputs = names.map(([id, name]) => {
+      const each = withPackage(id, name);
+      return input(each.extension, PROJECT, { plan: each.plan });
+    });
+    const set = planInstallSet(inputs);
+    expect(set.problems).toEqual([]);
+    return applied(PROJECT, set.changes);
+  };
+  const dependenciesOfApp = (files: Record<string, string>) =>
+    Object.keys(JSON.parse(files["apps/api/package.json"]!).dependencies);
+
+  it("takes the packages only it brought out of the application, and keeps zod", () => {
+    const project = installed(["acme/pdf", "pdf-lib"]);
+    expect(dependenciesOfApp(project)).toContain("pdf-lib");
+    const result = planRemove({
+      slug: "acme--pdf",
+      deleteTables: false,
+      projectFile: (path) => project[path],
+      sdkFiles: [],
+      imported: (_app, name) => name === "zod",
+    });
+    expect(result.problems).toEqual([]);
+    const after = applied(project, result.changes);
+    expect(dependenciesOfApp(after)).not.toContain("pdf-lib");
+    expect(dependenciesOfApp(after)).toContain("zod");
+    expect(result.warnings.join()).toMatch(/apps\/api still imports zod/);
+  });
+
+  it("keeps a package that the code of the application still imports, and says so", () => {
+    const project = installed(["acme/pdf", "pdf-lib"]);
+    const result = planRemove({
+      slug: "acme--pdf",
+      deleteTables: false,
+      projectFile: (path) => project[path],
+      sdkFiles: [],
+      imported: () => true,
+    });
+    expect(dependenciesOfApp(applied(project, result.changes))).toContain("pdf-lib");
+    expect(result.warnings.join()).toMatch(/apps\/api still imports pdf-lib/);
+  });
+
+  it("keeps a package that another extension of the application also brought", () => {
+    const project = installed(["acme/pdf", "pdf-lib"], ["acme/invoice", "pdf-lib"]);
+    const result = planRemove({
+      slug: "acme--pdf",
+      deleteTables: false,
+      projectFile: (path) => project[path],
+      sdkFiles: [],
+      imported: () => false,
+    });
+    expect(dependenciesOfApp(applied(project, result.changes))).toContain("pdf-lib");
+    const both = planRemoveSet(
+      ["acme--invoice", "acme--pdf"].map((slug) => ({
+        slug,
+        deleteTables: false,
+        projectFile: (path: string) => project[path],
+        sdkFiles: [],
+        imported: () => false,
+      })),
+    );
+    expect(dependenciesOfApp(applied(project, both.changes))).not.toContain("pdf-lib");
+  });
+});

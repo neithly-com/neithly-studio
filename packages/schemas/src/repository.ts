@@ -1340,6 +1340,17 @@ export const branchComparisonSchema = z.object({
 });
 
 /**
+ * What the extensions of the two branches would contradict once merged (ADR 0091): two branches
+ * right each on its own can need what the other removed or updated. A warning, which refuses no
+ * merge; `conflict` when git cannot put the two lock files together (the merge asks to settle it).
+ */
+export const extensionCheckSchema = z.object({
+  problems: z.array(z.string()),
+  conflict: z.boolean(),
+});
+export type ExtensionCheck = z.infer<typeof extensionCheckSchema>;
+
+/**
  * Whether the migrations apply once the request is merged, replayed on an empty database (K29):
  * `failed` names the first that does not, and what Postgres said. `on: "target"`: on a database of
  * the target; `new`: only on a new database, where the dates order them otherwise. `unknown`: those
@@ -1371,11 +1382,6 @@ export const branchPairSchema = z.object({
 export const branchMergeSchema = z.object({
   commit: z.string(),
   method: z.enum(["fast_forward", "merge_commit", "created"]),
-  /**
-   * What the extensions of the target contradict once merged (ADR 0091): two branches right each on
-   * its own can need what the other removed or updated. A warning, the merge is done.
-   */
-  extensionProblems: z.array(z.string()),
 });
 
 /** What a branch made of a file in conflict: `binary` is not text, or too large to show. */
