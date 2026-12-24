@@ -6,7 +6,6 @@ import {
   Plus,
   Search,
   Send,
-  Trash2,
   Workflow,
   Eraser,
 } from "lucide-react";
@@ -343,19 +342,23 @@ export function blockOfNode(node: OutlineNode): DatabaseBlock | undefined {
   return { does: operation, table: table.local, ...(column ? { orderBy: column } : {}) };
 }
 
-/** What the chosen block of a route offers: change its table, or take it off. */
-export function RouteBlockPanel({
+/**
+ * What the drawer of a block of a route holds in place of the settings of a step: the table it
+ * works on, the order of a list, and the words to apply them. The rest of the drawer is the one of
+ * the workflows.
+ */
+export function RouteBlockFields({
   node,
   route,
   tables,
   onEdit,
-  onClose,
+  disabled = false,
 }: {
   node: OutlineNode;
   route: string;
   tables: readonly IndexedTable[];
   onEdit: RouteEdit;
-  onClose: () => void;
+  disabled?: boolean;
 }) {
   const { t } = useTranslation("editor");
   const block = blockOfNode(node);
@@ -363,74 +366,51 @@ export function RouteBlockPanel({
   const [order, setOrder] = useState(block?.orderBy ?? "");
   const [refused, setRefused] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const send = async (edit: Parameters<RouteEdit>[0]) => {
+  if (!block) return <p className="text-sm text-muted-foreground">{t("flows.block.other")}</p>;
+  const columns = columnsOf(tables.find((each) => exportOf(each) === table));
+  const apply = async () => {
     setBusy(true);
-    const why = await onEdit(edit);
+    const why = await onEdit({
+      kind: "route-block-set",
+      route,
+      at: node.at.from,
+      block: {
+        does: block.does,
+        table,
+        ...(columns ? { columns } : {}),
+        ...(order === "" ? {} : { orderBy: order }),
+      },
+    });
     setBusy(false);
     setRefused(why);
-    if (why === undefined) onClose();
   };
   return (
-    <aside
-      aria-label={t("flows.block.panel")}
-      className="absolute top-3 right-3 z-20 flex w-72 flex-col gap-3 rounded-xl border bg-popover p-3 text-popover-foreground shadow-lg"
-    >
-      <div className="flex items-center gap-2">
-        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">
-          {block ? t(`flows.block.kinds.${block.does}.label`) : t("flows.block.other")}
-        </h3>
-        <Button variant="ghost" size="sm" onClick={onClose}>
-          {t("flows.block.close")}
-        </Button>
-      </div>
-      {block && (
-        <>
-          <Target
-            does={block.does}
-            tables={tables}
-            workflows={[]}
-            table={table}
-            onTable={setTable}
-            order={order}
-            onOrder={setOrder}
-            workflow=""
-            onWorkflow={() => undefined}
-          />
-          <Button
-            variant="outline"
-            disabled={
-              busy || table === "" || (table === block.table && order === (block.orderBy ?? ""))
-            }
-            onClick={() =>
-              void send({
-                kind: "route-block-set",
-                route,
-                at: node.at.from,
-                block: {
-                  does: block.does,
-                  table,
-                  ...(columnsOf(tables.find((each) => exportOf(each) === table))
-                    ? { columns: columnsOf(tables.find((each) => exportOf(each) === table)) }
-                    : {}),
-                  ...(order === "" ? {} : { orderBy: order }),
-                },
-              })
-            }
-          >
-            <Send aria-hidden className="size-3.5" />
-            {t("flows.block.apply")}
-          </Button>
-        </>
-      )}
-      {refused !== undefined && <FieldError>{refused}</FieldError>}
+    <>
+      <Target
+        does={block.does}
+        tables={tables}
+        workflows={[]}
+        table={table}
+        onTable={setTable}
+        order={order}
+        onOrder={setOrder}
+        workflow=""
+        onWorkflow={() => undefined}
+      />
       <Button
         variant="outline"
-        disabled={busy}
-        onClick={() => void send({ kind: "route-block-remove", route, at: node.at.from })}
+        disabled={
+          disabled ||
+          busy ||
+          table === "" ||
+          (table === block.table && order === (block.orderBy ?? ""))
+        }
+        onClick={() => void apply()}
       >
-        <Trash2 aria-hidden className="size-3.5" />
-        {t("flows.block.remove")}
+        <Send aria-hidden className="size-3.5" />
+        {t("flows.block.apply")}
       </Button>
-    </aside>
+      {refused !== undefined && <FieldError>{refused}</FieldError>}
+    </>
   );
 }

@@ -1104,11 +1104,8 @@
       },
       "workflow": "Workflow",
       "add": "Ajouter",
-      "panel": "Bloc choisi",
       "other": "Bloc de code",
-      "close": "Fermer",
       "apply": "Appliquer",
-      "remove": "Supprimer le bloc",
       "start": "au début de la route",
       "end": "à la fin de la route"
     },

@@ -1035,11 +1035,8 @@
       },
       "workflow": "Workflow",
       "add": "Add",
-      "panel": "Chosen block",
       "other": "Block of code",
-      "close": "Close",
       "apply": "Apply",
-      "remove": "Delete the block",
       "start": "at the start of the route",
       "end": "at the end of the route"
     },

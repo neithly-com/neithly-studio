@@ -1,12 +1,5 @@
 import { Tabs } from "@base-ui/react/tabs";
-import type {
-  BlockPlace,
-  CodeFlow,
-  IndexedTable,
-  IndexedWorkflow,
-  OutlineNode,
-} from "@repo/element-index";
-import { walkOutline } from "@repo/element-index";
+import type { BlockPlace, CodeFlow, IndexedTable, IndexedWorkflow } from "@repo/element-index";
 import {
   ArrowUpRight,
   Database,
@@ -23,10 +16,12 @@ import { useTranslation } from "react-i18next";
 
 import { Markdown } from "#src/components/markdown";
 import type { Adds } from "#src/components/organigram/adding";
-import { Organigram } from "#src/components/organigram/organigram";
-import { nodeId } from "#src/components/organigram/outline-words";
-import { Pile } from "#src/components/organigram/pile";
-import { RouteBlockMenu, RouteBlockPanel } from "#src/components/route-blocks";
+import { ChartPane } from "#src/components/organigram/chart-pane";
+import type { Moves } from "#src/components/organigram/moving/use-chosen-parts";
+import { nodeId, undoesStep } from "#src/components/organigram/outline-words";
+import { StepDrawer } from "#src/components/organigram/step-drawer";
+import type { useVisualEdits } from "#src/components/organigram/use-visual-edits";
+import { RouteBlockFields, RouteBlockMenu } from "#src/components/route-blocks";
 import {
   NewRouteDialog,
   ReadRowsDialog,
@@ -101,6 +96,14 @@ export function FlowCharts({
   users,
   onShowCode,
   onOpen,
+  at,
+  onAt,
+  visual,
+  moves,
+  nodes,
+  problems,
+  constants,
+  mergeLocked = false,
 }: {
   path: string;
   text: string;
@@ -121,9 +124,20 @@ export function FlowCharts({
   onShowCode: (line: number, character?: number) => void;
   /** Opens the file of a workflow. */
   onOpen?: (path: string) => void;
+  /** The route shown, and the way to show another: the pane reads its outline (the part chosen). */
+  at: number;
+  onAt: (at: number) => void;
+  /** The part chosen, its edits, and what moves the parts: the ones of the workflows' pane. */
+  visual: ReturnType<typeof useVisualEdits>;
+  moves: Moves;
+  /** What the chart reads around its parts, as the workflows' pane gives it. */
+  nodes: React.ComponentProps<typeof ChartPane>["nodes"];
+  problems: React.ComponentProps<typeof ChartPane>["problems"];
+  constants: React.ComponentProps<typeof ChartPane>["constants"];
+  /** A merge on its way. */
+  mergeLocked?: boolean;
 }) {
   const { t } = useTranslation("editor");
-  const [chosen, setChosen] = useState(0);
   const [shown, setShown] = useState<"steps" | "documentation">("steps");
   const [dialog, setDialog] = useState<"new" | "read" | "remove">();
   // The « + » that opened the menu of blocks, and the block chosen in the chart.
@@ -133,9 +147,8 @@ export function FlowCharts({
     opener: HTMLElement;
     open: boolean;
   }>();
-  const [pick, setPick] = useState<{ route: string; at: number }>();
   const size = useDrawerWidth("flows");
-  const flow = flows[Math.min(chosen, flows.length - 1)];
+  const flow = flows[Math.min(at, flows.length - 1)];
   const workflow = useMemo(() => (flow ? asWorkflow(path, flow) : undefined), [path, flow]);
   // The workflow a route runs: `this.workflows.run(Name, …)` in its method. A heuristic on the
   // text: it misses `run<T>(Name` and a name held in a variable, and then says there is none.
@@ -154,18 +167,7 @@ export function FlowCharts({
     [runName, workflows],
   );
   if (!flow || !workflow) return null;
-  const onSelect = (node: OutlineNode) => {
-    if (onEdit && flow.trigger.type === "http") setPick({ route: flow.name, at: node.at.from });
-    else onShowCode(node.at.line);
-  };
-  const picked = (() => {
-    if (!pick || pick.route !== flow.name) return undefined;
-    let found: OutlineNode | undefined;
-    walkOutline(flow.outline, (node) => {
-      if (node.at.from === pick.at) found = node;
-    });
-    return found;
-  })();
+  const picked = visual.chosen;
   const adds: Adds | undefined =
     onEdit && flow.trigger.type === "http"
       ? {
@@ -196,7 +198,7 @@ export function FlowCharts({
               key={each.name}
               type="button"
               aria-pressed={each === flow}
-              onClick={() => setChosen(place)}
+              onClick={() => onAt(place)}
               className={cn(
                 "flex items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:inset-ring-2 focus-visible:inset-ring-ring",
                 each === flow && "bg-accent",
@@ -316,35 +318,64 @@ export function FlowCharts({
               swaggerUrl={swaggerUrl}
               onEdit={onEdit}
             />
-          ) : view === "organigram" ? (
-            <Organigram
-              key={flow.name}
-              workflow={workflow}
-              text={text}
-              selected={picked ? nodeId(picked) : undefined}
-              onSelect={onSelect}
-              {...(adds && { adds })}
-            />
           ) : (
-            <Pile
-              key={flow.name}
-              workflow={workflow}
-              text={text}
-              selected={picked ? nodeId(picked) : undefined}
-              onSelect={onSelect}
-              {...(adds && { adds })}
-            />
-          )}
-          {onEdit && picked && shown === "steps" && (
-            <RouteBlockPanel
-              // Another block, or what the code now says of it, starts the fields again.
-              key={`${flow.name}:${picked.at.from}:${JSON.stringify(picked.kind === "step" ? picked.database?.table : "")}`}
-              node={picked}
-              route={flow.name}
-              tables={tables ?? []}
-              onEdit={onEdit}
-              onClose={() => setPick(undefined)}
-            />
+            <div className="flex h-full min-h-0 flex-col">
+              <ChartPane
+                workflow={workflow}
+                view={view}
+                nodes={nodes}
+                problems={problems}
+                constants={constants}
+                moves={moves}
+                writes={onEdit !== undefined}
+                locked={mergeLocked}
+                chart={{
+                  text,
+                  drawerOpen: picked !== undefined,
+                  selected: picked ? nodeId(picked) : undefined,
+                  together: moves.ids,
+                  selectedAction: visual.action,
+                  onSelect: visual.choose,
+                  ...(adds && { adds }),
+                }}
+                onOpen={(node) => visual.open(node)}
+                onRemove={(node) => void visual.remove(node)}
+                onShowCode={(line) => onShowCode(line)}
+                drawer={
+                  picked && (
+                    <StepDrawer
+                      key={`${flow.name}:${visual.serial}`}
+                      node={picked}
+                      undoing={undoesStep(workflow.outline, picked)}
+                      onClose={visual.close}
+                      onShowCode={onShowCode}
+                      onEdit={onEdit ? visual.edit : undefined}
+                      onAdd={
+                        adds && flow.trigger.type === "http"
+                          ? (node, place, where, opener) => adds.near(node, place, where, opener)
+                          : undefined
+                      }
+                      busy={visual.editing}
+                      locked={mergeLocked}
+                      text={text}
+                      path={path}
+                      action={visual.action}
+                      settings={
+                        onEdit && flow.trigger.type === "http" ? (
+                          <RouteBlockFields
+                            node={picked}
+                            route={flow.name}
+                            tables={tables ?? []}
+                            onEdit={onEdit}
+                            disabled={mergeLocked}
+                          />
+                        ) : undefined
+                      }
+                    />
+                  )
+                }
+              />
+            </div>
           )}
         </div>
       </div>

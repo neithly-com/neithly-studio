@@ -126,6 +126,7 @@ export function StepDrawer({
   path,
   action,
   openFor,
+  settings,
 }: {
   node: OutlineNode;
   /** It is the step that undoes another: it takes no part after it, and goes only in the code. */
@@ -167,6 +168,11 @@ export function StepDrawer({
   action?: number | undefined;
   /** Opened from the menu of a right click: on its name. */
   openFor?: OpenFor | undefined;
+  /**
+   * What a route has in place of the settings of a step (a table, an order): the drawer is the same,
+   * its header, its way to the code, its « add » and « delete », and these fields instead.
+   */
+  settings?: React.ReactNode;
 }) {
   const { t } = useTranslation(["parts", "common"]);
   const { icon: Icon, type, title, detail } = useDescribed(node);
@@ -255,7 +261,13 @@ export function StepDrawer({
         </IconButton>
       </div>
       <div className="flex flex-col gap-5 overflow-auto p-4">
-        {onEdit &&
+        {settings !== undefined && (
+          <section aria-label={t("drawer.settings")} className="flex flex-col gap-4">
+            {settings}
+          </section>
+        )}
+        {settings === undefined &&
+          onEdit &&
           // Read only, an if has nothing here: its condition is the « Condition » row below.
           (SETTINGS.has(node.kind) ||
             (values &&
