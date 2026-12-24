@@ -237,7 +237,8 @@
     "reader": "votre rôle ne fait que lire",
     "sides": {
       "files": "Fichiers",
-      "search": "Rechercher"
+      "search": "Rechercher",
+      "packages": "Paquets"
     },
     "readOnly": "Lecture seule : branche protégée ({{environment}}).",
     "changes": "Changements · {{count, number}}"

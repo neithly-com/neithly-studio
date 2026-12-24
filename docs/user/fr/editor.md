@@ -41,6 +41,12 @@ La documentation de votre projet, c'est son `README.md` et les fichiers Markdown
 
 **Nouvelle page**, à l'accueil de l'éditeur, en crée une dans `docs/`. Dans l'aperçu, un lien vers une autre page (`[Installer](setup.md)`) l'ouvre dans l'éditeur.
 
+## Paquets
+
+L'onglet **Paquets** de l'explorateur liste ce qu'installent chaque application, chaque paquet partagé et la racine du projet, et cherche sur npm. Cliquez sur un paquet pour le lire là où se trouve le code : son lisez-moi, ses versions, ses dépendances et ce qu'il faut surveiller (une licence qui demande de partager le code qui l'utilise, une version très récente ou dépréciée, un nom proche d'un paquet populaire).
+
+En bas, **Installer dans** choisit l'application, puis **Ajouter** (ou **Mettre à jour**, **Retirer**) ajoute la modification à vos **Changements** sous forme de brouillons (package.json, le verrou et la décision sur le script d'installation) : rien n'est commité tant que vous ne les commitez pas, tous ensemble, et **Annuler ce changement** les abandonne tous. Le paquet est proposé dans le code tout de suite. Un paquet qui lance un script à son installation reste bloqué : rien ne s'exécute à l'installation, et seul un admin peut l'autoriser. Avant d'ajouter une version qui a une faille critique connue, ou de retirer un paquet que des fichiers importent encore, la page demande confirmation. Un admin peut cocher **Autoriser son script d'installation** en ajoutant un paquet qui en a un. Il peut aussi le faire plus tard sur un paquet déjà à cette version (le bouton **Mettre à jour** l'applique). Si vous annulez le second de deux changements, le premier reste. Un lecteur ne peut pas modifier les paquets, ni personne sur une branche protégée.
+
 ## Abandonner un brouillon
 
 **Abandonner le brouillon** (dans le panneau, ou **Abandonner ce changement** dans Changements) remet un fichier comme la branche l'a. Pour un fichier que seuls vos brouillons ajoutent, comme un workflow que vous venez de créer, cela retire aussi des autres fichiers ce que sa création y a écrit : son import, sa route, sa place dans un module. Ce que vous y avez écrit vous-même reste.

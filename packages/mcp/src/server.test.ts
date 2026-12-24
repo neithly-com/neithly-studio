@@ -56,6 +56,7 @@ describe("the tools", () => {
       "get_dev",
       "get_guide",
       "get_job",
+      "get_package",
       "get_run",
       "list_applications",
       "list_branches",
@@ -71,6 +72,7 @@ describe("the tools", () => {
       "read_index",
       "read_logs",
       "read_rows",
+      "search_packages",
     ]);
     expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true);
   });

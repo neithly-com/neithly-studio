@@ -53,6 +53,9 @@ import { NewFunctionDialog } from "#src/components/new-function-dialog";
 import { NewModuleDialog } from "#src/components/new-module-dialog";
 import { NewTableDialog } from "#src/components/new-table-dialog";
 import { NewWorkflowDialog } from "#src/components/new-workflow-dialog";
+import { PackagePage } from "#src/components/packages/package-page";
+import { type PackageChoice, PackagesPanel } from "#src/components/packages/packages-panel";
+import { useInstalled } from "#src/components/packages/use-installed";
 import type { CodeError, OpenProblems } from "#src/components/problems/listed";
 import { ProblemsMenu } from "#src/components/problems/problems-menu";
 import { repositoryRefusal } from "#src/components/repository-settings";
@@ -110,8 +113,8 @@ function PaneLife({
 /** The narrowest the explorer gets: its own width at the least, 14 rem. */
 const EXPLORER_MIN = 224;
 
-type Side = "files" | "search";
-const SIDES = ["files", "search"] as const satisfies Side[];
+type Side = "files" | "search" | "packages";
+const SIDES = ["files", "search", "packages"] as const satisfies Side[];
 
 /** The text selected in the code, if it is one line a search takes; undefined otherwise. */
 function selectedInCode() {
@@ -166,7 +169,7 @@ export function EditorWorkspace({
    */
   statusSlot?: HTMLElement | null | undefined;
 }) {
-  const { t } = useTranslation(["editor", "common"]);
+  const { t } = useTranslation(["editor", "common", "packages"]);
   const drafts = useListDrafts(project.id, { branch }, { query: { staleTime: 10_000 } });
   const canWrite = useCanWrite();
   // The test mode runs and sends: a reader who follows a link to it gets the file.
@@ -219,6 +222,9 @@ export function EditorWorkspace({
       return next;
     });
   const [side, setSide] = useState<Side>("files");
+  // The package whose page shows where the code is (ADR 0089); a file opened replaces it.
+  const [pkg, setPkg] = useState<PackageChoice>();
+  const installedPackages = useInstalled(project.id, branch);
   // The test mode starts on the workflow of the file open, an event from its schema (J40).
   const testIndex = useIndexWithDrafts(project.id, branch, { enabled: test });
   const testElements = testIndex.data?.elements ?? [];
@@ -272,6 +278,11 @@ export function EditorWorkspace({
       (changes &&
         (drafts.data?.drafts.some((draft) => LANGUAGE_IDS[languageOf(draft.path)] !== undefined) ??
           false)),
+    undefined,
+    undefined,
+    // A package change not committed is installed in the folder of the drafts, which TypeScript
+    // reads then (ADR 0089).
+    drafts.data?.drafts.some((draft) => draft.path === "pnpm-lock.yaml") ?? false,
   );
   useDraftsInServer(languageServer.client, project.id, branch, drafts.data, {
     shown: openProblems?.coded ? path : undefined,
@@ -730,6 +741,13 @@ export function EditorWorkspace({
               onOpen={onOpen}
             />
           </Tabs.Panel>
+          <Tabs.Panel
+            value="packages"
+            tabIndex={-1}
+            className="flex min-h-0 flex-1 flex-col outline-none"
+          >
+            <PackagesPanel projectId={project.id} branch={branch} chosen={pkg} onChoose={setPkg} />
+          </Tabs.Panel>
         </Tabs.Root>
         <ElementsExplorer
           projectId={project.id}
@@ -744,6 +762,22 @@ export function EditorWorkspace({
       >
         {test ? (
           <TestMode project={project} source={testSource} />
+        ) : pkg && side === "packages" ? (
+          <PackagePage
+            key={`${branch}\u0000${pkg.name}\u0000${pkg.version ?? ""}`}
+            projectId={project.id}
+            branch={branch}
+            choice={pkg}
+            installed={installedPackages.targets}
+            blocked={
+              !canWrite
+                ? t("packages:page.install.readers")
+                : protectedBy
+                  ? t("packages:page.install.protectedBranch")
+                  : undefined
+            }
+            onClose={() => setPkg(undefined)}
+          />
         ) : path && drafts.data ? (
           <PaneLife key={JSON.stringify([branch, path])} waiting={paneGone}>
             <FilePane

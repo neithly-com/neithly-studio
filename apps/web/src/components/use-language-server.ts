@@ -131,6 +131,8 @@ export function useLanguageServer(
   app?: string,
   /** `"lint"`: the project's linter instead of its type checker. */
   tool?: "lint",
+  /** The branch holds a package change that is not committed (ADR 0089). */
+  packageDrafts = false,
 ) {
   const [started, setStarted] = useState(wanted);
   if (wanted && !started) setStarted(true);
@@ -143,11 +145,11 @@ export function useLanguageServer(
   useEffect(() => {
     if (!started) return undefined;
     return session.connect(
-      languageServerUrl(projectId, branch, app, tool, retry ? "retry" : "auto"),
+      languageServerUrl(projectId, branch, app, tool, retry ? "retry" : "auto", packageDrafts),
       app === undefined ? undefined : `${ROOT}apps/${app}/`,
       tool === "lint",
     );
-  }, [session, projectId, branch, app, tool, started, attempt, retry]);
+  }, [session, projectId, branch, app, tool, started, attempt, retry, packageDrafts]);
 
   return {
     client,

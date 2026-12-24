@@ -15,6 +15,8 @@ with the rights of the account you give it.
 | `list_runs`         | The runs of an environment, by workflow or status, a page at a time |
 | `get_run`           | One run, with its steps, what each returned, and its error          |
 | `read_logs`         | The last lines an API wrote, by level, words or run                 |
+| `search_packages`   | The npm packages that match a text                                  |
+| `get_package`       | The page of a package: licence, install scripts, flags, readme      |
 
 ## Set it up
 

@@ -11,6 +11,8 @@ import { LoggerModule } from "nestjs-pino";
 import { type AppEnv, ENV, EnvModule } from "#src/env";
 import { HealthController } from "#src/health.controller";
 import { LanguageServerGateway } from "#src/language-servers/language-server.gateway";
+import { PackagesController } from "#src/packages/packages.controller";
+import { PackagesService } from "#src/packages/packages.service";
 import { SecretGuard } from "#src/secret";
 import { ToolchainsController } from "#src/toolchains/toolchains.controller";
 import { WorkspacesController } from "#src/workspaces.controller";
@@ -25,9 +27,10 @@ import { WorkspacesService } from "#src/workspaces.service";
     }),
     TerminusModule,
   ],
-  controllers: [HealthController, WorkspacesController, ToolchainsController],
+  controllers: [HealthController, WorkspacesController, ToolchainsController, PackagesController],
   providers: [
     WorkspacesService,
+    PackagesService,
     LanguageServerGateway,
     SecretGuard,
     // @Body({ schema }) validates, @SerializeOptions({ schema }) shapes responses.
