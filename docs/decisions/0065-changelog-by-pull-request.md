@@ -46,7 +46,8 @@ The notes had a line per commit. For the first release (2,300 commits), that mad
 refuses for their length, and lines that only their author understood.
 
 - **A line is now a pull request**, by its title, whose type decides the section. A pull request titled
-  `refactor`, `test`, `ci` or `chore` is not in the notes, even with a `fix` among its commits.
+  `refactor`, `test`, `ci` or `chore` is not in the notes, even with a `fix` among its commits. One
+  whose title has no type keeps a line per commit.
 - **The documentation has no section**: most of it is about the repository, and a feature brings its
   guide.
 - **A commit that breaks something is still listed**, whatever the title of its pull request.

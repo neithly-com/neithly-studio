@@ -100,6 +100,21 @@ describe("releaseNotes", () => {
     );
   });
 
+  it("lists the commits of a pull request whose title has no type", () => {
+    const pull = { pullRequest: 12, title: "Rename a column" };
+    const notes = releaseNotes(
+      [
+        { ...pull, message: "feat(web): add the dialog" },
+        { ...pull, message: "fix(web): read the name again" },
+      ],
+      REPOSITORY,
+    );
+    expect(notes).toBe(
+      `### ✨ Features\n\n- **Console**: add the dialog (${link(12)})\n\n` +
+        `### 🐛 Fixes\n\n- **Console**: read the name again (${link(12)})`,
+    );
+  });
+
   it("keeps a commit that breaks something, whatever the title of its pull request", () => {
     const notes = releaseNotes(
       [

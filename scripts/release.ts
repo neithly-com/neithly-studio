@@ -151,8 +151,8 @@ function listed(areas: ReadonlyMap<string, ReadonlySet<string>>) {
  * The notes of a release, in Markdown: the summary if there is one, then a section per kind, a line
  * per pull request: its title, whose type decides the section. Its commits are the steps of the
  * work, too many and too fine for whoever uses the tool; only one that breaks something is said too.
- * A commit whose pull request has no known title makes a line itself. The numbers are links written out: GitHub makes one of `#12` in a release,
- * but not in a file.
+ * A commit whose pull request has no title with a type makes a line itself. A line is said once. The
+ * numbers are links written out: GitHub makes one of `#12` in a release, but not in a file.
  */
 export function releaseNotes(
   changes: readonly Change[],
@@ -181,7 +181,8 @@ export function releaseNotes(
   for (const { message, pullRequest, title } of changes) {
     const [header = "", ...body] = message.split(/\r?\n/);
     const commit = read(header, pullRequest);
-    const told = title === undefined ? commit : read(title, pullRequest);
+    // A title with no type says no section: its commits speak then, rather than be lost.
+    const told = (title === undefined ? undefined : read(title, pullRequest)) ?? commit;
     if (told) add(told.type, told.area, told.line);
     if (told?.breaking) add("breaking", told.area, told.line);
     if (commit && (commit.breaking || body.some((one) => one.startsWith("BREAKING CHANGE:")))) {
