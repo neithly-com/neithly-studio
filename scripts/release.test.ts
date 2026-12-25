@@ -187,8 +187,27 @@ describe("the summary", () => {
   it("opens the notes, which are made without it too", () => {
     const changes = [{ message: "fix: a fix" }];
     const without = "### 🐛 Fixes\n\n- a fix";
-    expect(releaseNotes(changes, REPOSITORY, "In short.")).toBe(`In short.\n\n${without}`);
     expect(releaseNotes(changes, REPOSITORY)).toBe(without);
+  });
+
+  it("is followed by the list of the changes, folded, the breaking ones left in sight", () => {
+    const changes = [{ message: "fix: a fix" }, { message: "feat!: a break" }];
+    const notes = releaseNotes(changes, REPOSITORY, "In short.");
+    expect(notes).toBe(
+      "In short.\n\n### ⚠️ Breaking changes\n\n- a break\n\n" +
+        "<details>\n<summary><b>All changes</b></summary>\n\n" +
+        "### ✨ Features\n\n- a break\n\n### 🐛 Fixes\n\n- a fix\n\n</details>",
+    );
+  });
+
+  it("is not followed by an empty fold when nothing changes for the users", () => {
+    const hidden = { message: "feat!: a break", pullRequest: 12, title: "refactor: a move" };
+    expect(releaseNotes([hidden], REPOSITORY, "In short.")).toBe(
+      `In short.\n\n### ⚠️ Breaking changes\n\n- a break (${link(12)})`,
+    );
+    expect(releaseNotes([{ message: "ci: a cache" }], REPOSITORY, "In short.")).toBe(
+      "In short.\n\nNo change for the users of the tool.",
+    );
   });
 });
 

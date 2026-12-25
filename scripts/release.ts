@@ -148,11 +148,12 @@ function listed(areas: ReadonlyMap<string, ReadonlySet<string>>) {
 }
 
 /**
- * The notes of a release, in Markdown: the summary if there is one, then a section per kind, a line
- * per pull request: its title, whose type decides the section. Its commits are the steps of the
- * work, too many and too fine for whoever uses the tool; only one that breaks something is said too.
- * A commit whose pull request has no title with a type makes a line itself. A line is said once. The
- * numbers are links written out: GitHub makes one of `#12` in a release, but not in a file.
+ * The notes of a release, in Markdown: the summary if there is one, then a section per kind, folded
+ * under it, a line per pull request: its title, whose type decides the section. Its commits are the
+ * steps of the work, too many and too fine for whoever uses the tool; only one that breaks something
+ * is said too. A commit whose pull request has no title with a type makes a line itself. A line is
+ * said once. The numbers are links written out: GitHub makes one of `#12` in a release, but not in a
+ * file.
  */
 export function releaseNotes(
   changes: readonly Change[],
@@ -200,8 +201,18 @@ export function releaseNotes(
       return [`### ${title}\n\n${listed(kept)}${rest}`];
     },
   );
-  if (sections.length === 0) sections.push("No change for the users of the tool.");
-  return [...(summary ? [summary] : []), ...sections].join("\n\n");
+  if (sections.length === 0) return joined(summary, "No change for the users of the tool.");
+  if (!summary) return sections.join("\n\n");
+  // With a summary to read, the list of the changes is folded under it. The breaking changes stay
+  // in sight. The fold has the form of those of the areas, which the console unfolds.
+  const breaking = kinds.has("breaking") ? sections.splice(0, 1) : [];
+  if (sections.length === 0) return joined(summary, ...breaking);
+  const all = `<details>\n<summary><b>All changes</b></summary>\n\n${sections.join("\n\n")}\n\n</details>`;
+  return joined(summary, ...breaking, all);
+}
+
+function joined(...parts: (string | undefined)[]) {
+  return parts.filter(Boolean).join("\n\n");
 }
 
 /**

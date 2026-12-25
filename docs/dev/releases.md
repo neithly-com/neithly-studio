@@ -67,10 +67,13 @@ notes, and its type decides the section: write it for the people who use the too
 out, except those that break something. The scope gives the area it is listed under
 (`AREAS` in `scripts/release.ts`), and a long section folds its areas.
 
-The notes open with the section `## Summary` of the pull request of the promotion. Whoever prepares
-that pull request writes it for the people who use the tool, in English: a sentence or two, then about
-five points on what matters most, and what to do before updating. Without that section, the notes are
-made all the same.
+The notes open with the section `## Summary` of the pull request of the promotion, and the list of
+the changes is folded under it, breaking changes aside. Whoever prepares that pull request writes the
+summary for the people who use the tool, in English: a sentence on what the release is, five to eight
+new things in plain sentences, a screenshot (with its full address, at the tag or on `main`), and
+what to do before updating. No package, script or pull request names. The summary holds no `##`
+heading of its own, which would end it. Without that section, the notes are made all the same, not
+folded.
 
 [ROADMAP.md](../../ROADMAP.md) is brought up to date at the same time, before the owner is asked to
 approve: visitors read it on `main`, so a release is the only moment it can change for them. What
