@@ -62,8 +62,9 @@ which the CI of `dev` posts when it is green.
 
 Merging a promotion into `main` makes a release by itself (`.github/workflows/release.yml`): a tag
 named by the day (`v2026.12.19`, then `v2026.12.19.2`), a GitHub Release whose notes list the
-features, fixes, performance and documentation commits it brings. The subject of each commit is a line
-of the notes: write it for the people who use the tool. The scope gives the area it is listed under
+features, fixes and performance changes it brings. The title of each pull request is a line of the
+notes, and its type decides the section: write it for the people who use the tool. Its commits are left
+out, except those that break something. The scope gives the area it is listed under
 (`AREAS` in `scripts/release.ts`), and a long section folds its areas.
 
 The notes open with the section `## Summary` of the pull request of the promotion. Whoever prepares

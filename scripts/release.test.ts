@@ -13,6 +13,7 @@ import {
   releaseNotes,
   releaseNotesThatFit,
   summaryOf,
+  titlesOf,
   withRelease,
 } from "#scripts/release";
 
@@ -60,10 +61,6 @@ describe("releaseNotes", () => {
         "### ⚡ Performance",
         "",
         "- **Execution and updates**: index a branch once",
-        "",
-        "### 📚 Documentation",
-        "",
-        "- add v2026.12.18 to the changelog",
       ].join("\n"),
     );
   });
@@ -85,6 +82,44 @@ describe("releaseNotes", () => {
     ]);
     expect(notes).not.toContain("steady");
     expect(notes).not.toContain("move a file");
+  });
+
+  it("says a pull request once, by its title, whatever its commits", () => {
+    const pull = { pullRequest: 12, title: "feat(web): rename a column from its menu" };
+    const notes = releaseNotes(
+      [
+        { ...pull, message: "feat(web): add the dialog" },
+        { ...pull, message: "fix(api): read the name again" },
+        { ...pull, message: "Merge pull request #12 from owner/rename" },
+        { message: "fix(web): steady a wait", pullRequest: 13, title: "test(web): steady a test" },
+      ],
+      REPOSITORY,
+    );
+    expect(notes).toBe(
+      `### ✨ Features\n\n- **Console**: rename a column from its menu (${link(12)})`,
+    );
+  });
+
+  it("keeps a commit that breaks something, whatever the title of its pull request", () => {
+    const notes = releaseNotes(
+      [
+        {
+          message: "feat(api)!: drop the merge requests",
+          pullRequest: 12,
+          title: "refactor(api): remove the merge requests",
+        },
+        { message: "fix(web): a step", pullRequest: 13, title: "feat(web)!: rename the pages" },
+      ],
+      REPOSITORY,
+    );
+    expect(notes).toBe(
+      [
+        "### ⚠️ Breaking changes",
+        `- **Console**: rename the pages (${link(13)})\n- **API**: drop the merge requests (${link(12)})`,
+        "### ✨ Features",
+        `- **Console**: rename the pages (${link(13)})`,
+      ].join("\n\n"),
+    );
   });
 
   it("says when a release changes nothing for the users", () => {
@@ -186,6 +221,17 @@ describe("pullRequestsByCommit", () => {
   });
 });
 
+describe("titlesOf", () => {
+  it("reads the title under the subject of the merge commit, when it is there", () => {
+    const titles = titlesOf([
+      made("m10", "Merge pull request #10 from owner/a\n\nfeat(web): rename a column\n\nMore."),
+      made("m11", "Merge pull request #11 from owner/b"),
+      made("c", "fix: a fix\n\nMerge pull request #12 from owner/c"),
+    ]);
+    expect(Object.fromEntries(titles)).toEqual({ 10: "feat(web): rename a column" });
+  });
+});
+
 describe("changesOf", () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -236,6 +282,15 @@ describe("changesOf", () => {
     ]);
     // Not for the commit that the notes leave out.
     expect(asked).not.toContain("commits/build/pulls");
+  });
+
+  it("gives each commit the title of its pull request", async () => {
+    hold([
+      made("one", "fix: a step", "old"),
+      made("merge", "Merge pull request #10 from owner/a\n\nfeat: the whole", "old", "one"),
+    ]);
+    const [step] = await changesOf("owner/tool", "promotion");
+    expect(step).toEqual({ message: "fix: a step", pullRequest: 10, title: "feat: the whole" });
   });
 
   it("compares from the start it is given, to carry the promotions before it", async () => {

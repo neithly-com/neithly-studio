@@ -10,7 +10,6 @@ const SECTIONS = [
   ["feat", "✨ Features"],
   ["fix", "🐛 Fixes"],
   ["perf", "⚡ Performance"],
-  ["docs", "📚 Documentation"],
 ] as const;
 
 /** What the scopes of the commits are called for the people who use the tool, in the order shown. */
@@ -40,7 +39,8 @@ export const BODY_LIMIT = 120_000;
 
 const HEADER = /^(?<type>[a-z]+)(?:\((?<scope>[^()]*)\))?(?<breaking>!)?: (?<subject>\S.*)$/;
 
-export type Change = { message: string; pullRequest?: number };
+/** A commit, with the pull request that brought it. */
+export type Change = { message: string; pullRequest?: number; title?: string };
 
 /** A commit as GitHub gives it: its first parent is the branch it was made on. */
 export type Commit = {
@@ -77,6 +77,21 @@ export function pullRequestsByCommit(commits: readonly Commit[], head: string) {
     }
   }
   return found;
+}
+
+/**
+ * The title of each pull request, by number, as GitHub writes it under the subject of the merge
+ * commit. The merge commit of one merged by other means may not have it.
+ */
+export function titlesOf(commits: readonly Commit[]) {
+  const titles = new Map<number, string>();
+  for (const { commit } of commits) {
+    const [subject = "", ...body] = commit.message.split(/\r?\n/);
+    const number = Number(/^Merge pull request #(\d+) /.exec(subject)?.[1]);
+    const title = body.find((line) => line.trim() !== "")?.trim();
+    if (number && title) titles.set(number, title);
+  }
+  return titles;
 }
 
 /** The tag of a release on a day: `v2026.12.19`, then `v2026.12.19.2` for a second one. */
@@ -134,7 +149,9 @@ function listed(areas: ReadonlyMap<string, ReadonlySet<string>>) {
 
 /**
  * The notes of a release, in Markdown: the summary if there is one, then a section per kind, a line
- * per change, said once. The numbers are links written out: GitHub makes one of `#12` in a release,
+ * per pull request: its title, whose type decides the section. Its commits are the steps of the
+ * work, too many and too fine for whoever uses the tool; only one that breaks something is said too.
+ * A commit whose pull request has no known title makes a line itself. The numbers are links written out: GitHub makes one of `#12` in a release,
  * but not in a file.
  */
 export function releaseNotes(
@@ -149,20 +166,26 @@ export function releaseNotes(
     const areas = kinds.get(kind) ?? new Map<string, Set<string>>();
     kinds.set(kind, areas.set(area, (areas.get(area) ?? new Set()).add(line)));
   };
-  for (const { message, pullRequest } of changes) {
-    const [header = "", ...body] = message.split(/\r?\n/);
+  const read = (header: string, pullRequest: number | undefined) => {
     const parsed = HEADER.exec(header.trim());
-    if (!parsed) continue;
-    const { type, scope, subject } = parsed.groups!;
+    if (!parsed) return undefined;
+    const { type, scope, breaking, subject } = parsed.groups!;
     const number = pullRequest === undefined ? "" : ` (#${pullRequest})`;
     // The subject of a squashed pull request ends with it already.
     const line = `${subject}${subject!.endsWith(number) ? "" : number}`.replaceAll(
       /\(#(\d+)\)/g,
       `([#$1](https://github.com/${repository}/pull/$1))`,
     );
-    add(type!, areaOf(scope), line);
-    if (parsed.groups!.breaking || body.some((one) => one.startsWith("BREAKING CHANGE:"))) {
-      add("breaking", areaOf(scope), line);
+    return { type: type!, area: areaOf(scope), line, breaking: breaking !== undefined };
+  };
+  for (const { message, pullRequest, title } of changes) {
+    const [header = "", ...body] = message.split(/\r?\n/);
+    const commit = read(header, pullRequest);
+    const told = title === undefined ? commit : read(title, pullRequest);
+    if (told) add(told.type, told.area, told.line);
+    if (told?.breaking) add("breaking", told.area, told.line);
+    if (commit && (commit.breaking || body.some((one) => one.startsWith("BREAKING CHANGE:")))) {
+      add("breaking", commit.area, commit.line);
     }
   }
   const sections = [["breaking", "⚠️ Breaking changes"] as const, ...SECTIONS].flatMap(
@@ -266,17 +289,30 @@ export async function changesOf(repository: string, merge: string, from?: string
   }
 
   const known = pullRequestsByCommit(commits, head.sha);
+  const titles = titlesOf(commits);
   const changes: Change[] = [];
   for (const { sha, commit } of commits) {
     let pullRequest = known.get(sha);
     // Rebased onto dev, as pull requests were before its merge queue. GitHub also names the open
     // pull requests whose branch holds the commit.
     if (pullRequest === undefined && HEADER.test(commit.message.split("\n")[0]!)) {
-      type Pull = { number: number; merged_at: string | null; base: { ref: string } };
+      type Pull = {
+        number: number;
+        title: string;
+        merged_at: string | null;
+        base: { ref: string };
+      };
       const pulls = await github<Pull[]>(`repos/${repository}/commits/${sha}/pulls`);
-      pullRequest = pulls.find((pull) => pull.merged_at && pull.base.ref === "dev")?.number;
+      const merged = pulls.find((pull) => pull.merged_at && pull.base.ref === "dev");
+      pullRequest = merged?.number;
+      if (merged?.title) titles.set(merged.number, merged.title);
     }
-    changes.push({ message: commit.message, ...(pullRequest ? { pullRequest } : {}) });
+    const title = pullRequest === undefined ? undefined : titles.get(pullRequest);
+    changes.push({
+      message: commit.message,
+      ...(pullRequest ? { pullRequest } : {}),
+      ...(title ? { title } : {}),
+    });
   }
   return changes;
 }
