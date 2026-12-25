@@ -4,7 +4,7 @@ Each release of `main`, newest first. Its GitHub Release holds the same notes.
 
 ## v2026.12.24 (2026-12-24)
 
-Neithly Studio is a self-hosted visual builder for backends: you draw the workflows, and keep a real code repository. This is what the new release brings.
+Neithly Studio is a self-hosted visual builder for applications: you draw the workflows, and keep a real code repository. This is what the new release brings.
 
 ![A workflow drawn as a flowchart in the editor](https://raw.githubusercontent.com/neithly-com/neithly-studio/v2026.12.24/docs/images/editor-flowchart.webp)
 

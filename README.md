@@ -7,7 +7,7 @@
 [![Discord](https://img.shields.io/badge/discord-join-8fa2f0?logo=discord&logoColor=white)](https://discord.gg/fVkY9T5tPs)
 [![License](https://img.shields.io/badge/license-PolyForm%20Internal%20Use-8fa2f0)](LICENSE)
 
-A self-hosted tool to build backends: draw the workflows, keep the code. Behind every screen is a
+A self-hosted tool to build applications: draw the workflows, keep the code. Behind every screen is a
 plain TypeScript repository (NestJS, PostgreSQL, a small workflow engine) that you can open in your
 own editor, change, and host where you like.
 
