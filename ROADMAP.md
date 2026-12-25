@@ -28,6 +28,8 @@ Each release has a [milestone](https://github.com/neithly-com/neithly-studio/mil
   permissions.
 - **More room for extensions**: their own screens, what they depend on, their icons and banners, a
   signed list of the official ones, and the existing extensions moved to the new format.
+- **For extension authors**: translations and better tools, and a notice when an extension is no
+  longer maintained.
 
 ## Next
 
@@ -69,8 +71,8 @@ Each release has a [milestone](https://github.com/neithly-com/neithly-studio/mil
 
 ### [Release 6: AI assistant](https://github.com/neithly-com/neithly-studio/milestone/6)
 
-- **An assistant** inside the tool, an explanation of a failed run or incident, and **interactive
-  guides**.
+- **An assistant** inside the tool, an explanation of a failed run or incident, **interactive
+  guides**, then several conversations at once.
 
 ### Later, not in a release yet
 
@@ -97,8 +99,7 @@ These need a discussion before anything is built. Comments are welcome.
 - **A showcase website** with the latest documentation and examples, and a **public read-only demo**
   kept busy by scripts that simulate real activity.
 - **Data**: import of data from another tool, search indexing, AI features (vectors, RAG).
-- **Nodes and graphs that depend on the type of application**, and translations shipped by
-  extension authors.
+- **Nodes and graphs that depend on the type of application**.
 - A **mobile target**, and **error handlers** for workflows.
 
 ## Recently released
