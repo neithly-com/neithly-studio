@@ -148,8 +148,7 @@ function listed(areas: ReadonlyMap<string, ReadonlySet<string>>) {
 }
 
 /**
- * The notes of a release, in Markdown: the summary if there is one, then a section per kind, folded
- * under it, a line per pull request: its title, whose type decides the section. Its commits are the
+ * The notes of a release, in Markdown: the summary if there is one, then a section per kind, a line per pull request: its title, whose type decides the section. Its commits are the
  * steps of the work, too many and too fine for whoever uses the tool; only one that breaks something
  * is said too. A commit whose pull request has no title with a type makes a line itself. A line is
  * said once. The numbers are links written out: GitHub makes one of `#12` in a release, but not in a
@@ -201,22 +200,26 @@ export function releaseNotes(
       return [`### ${title}\n\n${listed(kept)}${rest}`];
     },
   );
-  if (sections.length === 0) return joined(summary, "No change for the users of the tool.");
-  if (!summary) return sections.join("\n\n");
-  // With a summary to read, the list of the changes is folded under it. The breaking changes stay
-  // in sight. The fold has the form of those of the areas, which the console unfolds.
-  const breaking = kinds.has("breaking") ? sections.splice(0, 1) : [];
-  if (sections.length === 0) return joined(summary, ...breaking);
-  const all = `<details>\n<summary><b>All changes</b></summary>\n\n${sections.join("\n\n")}\n\n</details>`;
-  return joined(summary, ...breaking, all);
-}
-
-function joined(...parts: (string | undefined)[]) {
-  return parts.filter(Boolean).join("\n\n");
+  if (sections.length === 0) sections.push("No change for the users of the tool.");
+  return [...(summary ? [summary] : []), ...sections].join("\n\n");
 }
 
 /**
- * The notes with every change if they fit in a release, else the most changes per section that do:
+ * The notes of a release that has a summary: the summary, written for the users, and a link to the
+ * commits in place of their list. A summary with no "Before you update" says nothing of what breaks,
+ * so the breaking changes then follow it.
+ */
+function shortNotes(changes: readonly Change[], repository: string, summary: string, url: string) {
+  const breaking = /before you update/i.test(summary)
+    ? []
+    : releaseNotes(changes, repository)
+        .split(/\n\n(?=### )/)
+        .filter((section) => section.startsWith("### ⚠️"));
+  return [summary, ...breaking, `[All commits](${url})`].join("\n\n");
+}
+
+/**
+ * The short notes when there is a summary. Else the notes with every change if they fit in a release, else the most changes per section that do:
  * the rest is one link away, in the commits of the promotion.
  */
 export function releaseNotesThatFit(
@@ -228,6 +231,10 @@ export function releaseNotesThatFit(
   reserved = 0,
 ) {
   const room = BODY_LIMIT - reserved;
+  if (summary) {
+    const short = shortNotes(changes, repository, summary, url);
+    if (short.length <= room) return short;
+  }
   const whole = releaseNotes(changes, repository, summary);
   if (whole.length <= room) return whole;
   for (const limit of [400, 200, 100, 50, 25, 10, 5, 0]) {
@@ -453,12 +460,14 @@ async function main() {
   const tags = await github<{ name: string }[]>(`repos/${repository}/tags?per_page=100`);
   const tag = nextTag(new Date(), new Set(tags.map((one) => one.name)));
   // Each promotion that this release carries, so that none is released twice.
-  const footer = `\n\n${[...covered, promotion.number].map((one) => `Promotion: #${one}`).join("\n")}`;
+  // In a comment, which GitHub does not show.
+  const promotions = [...covered, promotion.number].map((one) => `Promotion: #${one}`);
+  const footer = `\n\n<!--\n${promotions.join("\n")}\n-->`;
   const notes = releaseNotesThatFit(
     changes,
     repository,
     summaryOf(promotion.body),
-    `https://github.com/${repository}/pull/${promotion.number}/commits`,
+    `https://github.com/${repository}/commits/${tag}`,
     footer.length,
   );
   const release = await github<{ html_url: string }>(`repos/${repository}/releases`, {

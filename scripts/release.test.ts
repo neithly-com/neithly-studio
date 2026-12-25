@@ -170,6 +170,8 @@ describe("the lines of a section", () => {
 });
 
 describe("the summary", () => {
+  const URL = "https://github.com/owner/tool/commits/v2026.12.19";
+
   it("is the section of that name in the pull request of the promotion", () => {
     const description =
       "Intro\r\n\r\n## Summary\r\n\r\n<!-- For the users. -->\r\nTwo\r\nlines.\r\n\r\n## Why\r\n\r\nBecause.";
@@ -187,16 +189,20 @@ describe("the summary", () => {
   it("opens the notes, which are made without it too", () => {
     const changes = [{ message: "fix: a fix" }];
     const without = "### 🐛 Fixes\n\n- a fix";
+    expect(releaseNotesThatFit(changes, REPOSITORY, "In short.", URL)).toBe(
+      `In short.\n\n[All commits](${URL})`,
+    );
     expect(releaseNotes(changes, REPOSITORY)).toBe(without);
   });
 
-  it("is followed by the list of the changes, folded, the breaking ones left in sight", () => {
+  it("stands for the list of the commits, but not for the breaking changes it says nothing of", () => {
     const changes = [{ message: "fix: a fix" }, { message: "feat!: a break" }];
-    const notes = releaseNotes(changes, REPOSITORY, "In short.");
-    expect(notes).toBe(
-      "In short.\n\n### ⚠️ Breaking changes\n\n- a break\n\n" +
-        "<details>\n<summary><b>All changes</b></summary>\n\n" +
-        "### ✨ Features\n\n- a break\n\n### 🐛 Fixes\n\n- a fix\n\n</details>",
+    expect(releaseNotesThatFit(changes, REPOSITORY, "In short.", URL)).toBe(
+      `In short.\n\n### ⚠️ Breaking changes\n\n- a break\n\n[All commits](${URL})`,
+    );
+    const said = "In short.\n\n### Before you update\n\nBack up.";
+    expect(releaseNotesThatFit(changes, REPOSITORY, said, URL)).toBe(
+      `${said}\n\n[All commits](${URL})`,
     );
   });
 
@@ -404,6 +410,11 @@ describe("releaseNotesThatFit", () => {
 });
 
 describe("releasedAs", () => {
+  it("reads the lines that a release hides in a comment", () => {
+    const hidden = [{ tag_name: "v1", body: "Notes.\n\n<!--\nPromotion: #854\n-->" }];
+    expect(releasedAs(hidden, 854)).toBe("v1");
+  });
+
   const releases = [
     { tag_name: "v2026.12.24", body: "### Fixes\n\n- a fix\n\nPromotion: #854" },
     { tag_name: "v2026.12.20", body: "Promotion: #7" },
