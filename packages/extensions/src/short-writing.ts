@@ -3,7 +3,7 @@
  * from the older writing, and what changes in its files as they enter a project.
  */
 
-import { withTypeKeys } from "./table-needs";
+import { withTypeKeys } from "./type-keys";
 
 /** The first version of the tool that installs the short writing. */
 export const SHORT_WRITING_SINCE = "2026.12.26";

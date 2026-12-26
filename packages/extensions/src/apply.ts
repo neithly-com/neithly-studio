@@ -13,6 +13,14 @@ import { brokenEvent, eventFileProblem, eventName, KEPT_IN_PACKAGE } from "./eve
 import type { Extension } from "./extension";
 import { hookNeeds, missingHookPoints } from "./hook-points";
 import {
+  asksTables,
+  keptName,
+  keptPath,
+  keptTables,
+  lockedNeeds,
+  type RealLinks,
+} from "./keep-tables";
+import {
   BASE_ADDRESS,
   type Lock,
   LOCK_FILE,
@@ -36,7 +44,6 @@ import {
   tableExports,
   writtenExports,
 } from "./table-names";
-import { linkedNames } from "./table-needs";
 import {
   columnsOf,
   renameTable,
@@ -85,8 +92,8 @@ export const LOCK_FILES = [LOCK_FILE, OLD_LOCK_FILE, BOOTSTRAP];
 /** The text of the lock of a project, under either of its names. */
 export const lockSource = (projectFile: (path: string) => string | undefined) =>
   projectFile(LOCK_FILE) ?? projectFile(OLD_LOCK_FILE);
-/** Where the tables of a module removed without its data are kept, by slug. */
-export const KEPT_FOLDER = "packages/db/src/kept";
+export { asksTables, KEPT_FOLDER, keptPath } from "./keep-tables";
+
 /** What `packages/db` exports of the tables of the extensions. */
 const DB_EXTENSIONS = "packages/db/src/extensions.ts";
 /** Where the runtime of the extensions lives in a project: the tool's, written again on each change. */
@@ -190,11 +197,6 @@ function namesOf(declared: string, content: string): TableRename {
   return { ...(name === undefined ? {} : { name }), columns: Object.fromEntries(columns) };
 }
 
-/** The name of a kept table file in its folder: its name without folders nor extension. */
-const keptName = (file: string) => file.split("/").at(-1)!.replace(/\.ts$/, "");
-/** Where the declaration of a kept table of `slug` is, from its file in the module. */
-export const keptPath = (slug: string, file: string) =>
-  `${KEPT_FOLDER}/${slug}/${keptName(file)}.ts`;
 /**
  * Writes the lock under its name. A project made before the rename loses the old file, and its
  * bootstrap script, which reads the lock for the secrets of Local, is told the new name.
@@ -407,10 +409,6 @@ function takenRoutes(lock: Lock, key: string) {
  * Writes the files the lock says, for every application it names, and the runtime they import: a
  * list written today may use what the runtime copied by an older tool lacks (ADR 0068).
  */
-/** Whether an extension works on tables of the project (ADR 0100). */
-export const asksTables = ({ types, people }: Pick<LockedExtension, "types" | "people">) =>
-  types !== undefined || people !== undefined;
-
 function writeRegistries(
   changes: Changes,
   lock: Lock,
@@ -895,14 +893,6 @@ export function planInstall(input: InstallInput): InstallResult {
   const checks = plan.operations.flatMap((each) =>
     each.op === "check" ? [{ file: each.file }] : [],
   );
-  const types = plan.operations.flatMap((each) =>
-    each.op === "type"
-      ? [{ file: each.file, label: each.label, unique: each.unique, columns: each.columns }]
-      : [],
-  );
-  const asked = plan.operations.flatMap((each) => (each.op === "people" ? [each.columns] : []));
-  // A column asked by two files is one: the build refuses it asked in two ways.
-  const people = [...new Map(asked.flat().map((need) => [need.name, need])).values()];
   const reason = input.reason ?? previous?.reason ?? "chosen";
   lock.extensions[slug] = {
     ...(reason === "dependency" ? { reason } : {}),
@@ -940,8 +930,7 @@ export function planInstall(input: InstallInput): InstallResult {
     ...(hooks.length > 0 ? { hooks } : {}),
     ...(checks.length > 0 ? { checks } : {}),
     ...(events.length > 0 ? { events } : {}),
-    ...(types.length > 0 ? { types } : {}),
-    ...(asked.length > 0 ? { people } : {}),
+    ...lockedNeeds(plan),
     ...(workflows.length > 0 ? { workflows } : {}),
     ...(calls.length > 0 ? { calls } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
@@ -1095,15 +1084,7 @@ export type RemoveInput = {
    * `package.json`, with a warning. Unknown means kept.
    */
   imported?: (app: string, name: string) => boolean;
-  /**
-   * A table kept with the foreign keys of the project in place of what it points at a row with
-   * (`people.link()`): `types` says the type of each name. Undefined when the project has none.
-   */
-  realLinks?: (
-    path: string,
-    text: string,
-    types: Readonly<Record<string, string>>,
-  ) => string | undefined;
+  realLinks?: RealLinks;
 };
 
 export type RemoveResult = Omit<InstallResult, "merges" | "tables"> & {
@@ -1145,37 +1126,10 @@ export function planRemove({
   // Its tables, kept unless asked: the declaration first, before the package goes.
   const keep = !deleteTables && locked.tables.length > 0;
   if (keep) {
-    const own = Object.fromEntries(
-      locked.files.flatMap((file) => {
-        const text = file.endsWith(".ts") ? projectFile(`${folder}/${file}`) : undefined;
-        return text === undefined ? [] : [[file, text]];
-      }),
-    );
-    for (const table of locked.tables) {
-      const declared = projectFile(`${folder}/${table.file}`);
-      const types = asksTables(locked) ? linkedNames(own, table.file, slug) : {};
-      const content =
-        declared !== undefined && Object.keys(types).length > 0
-          ? realLinks?.(keptPath(slug, table.file), declared, types)
-          : declared;
-      if (declared !== undefined && content === undefined) {
-        problems.push(messageText({ code: "linkUnknown", table: table.name }));
-        continue;
-      }
-      if (content === undefined) {
-        problems.push(
-          `${folder}/${table.file} is not there: the table ${table.name} cannot be kept`,
-        );
-        continue;
-      }
-      // Its links to the tables of the project aside, which are where they were.
-      if (/from "\.{1,2}\/(?!\.\.\/tables\/)/.test(content)) {
-        warnings.push(
-          `${table.file} imports other files of the module: check ${KEPT_FOLDER}/${slug} builds`,
-        );
-      }
-      changes.set(keptPath(slug, table.file), content);
-    }
+    const kept = keptTables({ slug, locked, projectFile, realLinks });
+    problems.push(...kept.problems);
+    warnings.push(...kept.warnings);
+    for (const { path, content } of kept.files) changes.set(path, content);
     lock.kept = {
       ...lock.kept,
       [slug]: {

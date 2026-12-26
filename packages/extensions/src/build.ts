@@ -1,5 +1,6 @@
 import { matchesGlob } from "node:path";
 
+import { emptiedColumnProblems } from "./emptied-columns";
 import { eventFileProblem, eventLabel, eventName } from "./event-files";
 import { slugOf } from "./extension";
 import {
@@ -13,7 +14,7 @@ import {
 } from "./plan";
 import { providerName, withTablePrefix } from "./short-writing";
 import { nameProblems } from "./table-names";
-import { emptiedColumnProblems, tableNeedsOf } from "./table-needs";
+import { tableNeedsOf } from "./table-needs";
 import { readWorkflow } from "./workflow-files";
 
 /**
