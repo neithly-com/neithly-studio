@@ -269,7 +269,8 @@ async function runExtension(
         ? await initExtension(folder, id!, model)
         : await buildExtension(folder);
     io.out(built.plans.map((plan) => `Wrote ${plan}\n`).join(""));
-    if (built.settingsWritten) io.out("Wrote the settings of extension.json\n");
+    if (built.manifest === "settings") io.out("Wrote the settings of extension.json\n");
+    if (built.manifest === "whole" && command === "build") io.out("Wrote extension.json\n");
     io.out(built.problems.map((problem) => `✗ ${problem}\n`).join(""));
     return built.problems.length === 0 ? 0 : 1;
   } catch (error) {

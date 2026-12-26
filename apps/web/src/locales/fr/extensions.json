@@ -129,11 +129,27 @@
       "other": "L'import a échoué : {{reason}}"
     }
   },
+  "settingsTab": {
+    "protectedTag": "protégée",
+    "installedOn": "Installée sur {{branch}}",
+    "read": "Version {{version}} · réglages lus sur la branche",
+    "notThere": "{{name}} n'est pas sur {{branch}} : choisissez la branche où elle est ajoutée.",
+    "protected": "{{branch}} est protégée : ses réglages se lisent ici, ils se modifient sur une autre branche.",
+    "changed_one": "{{count}} réglage modifié.",
+    "changed_many": "{{count}} réglages modifiés.",
+    "changed_other": "{{count}} réglages modifiés.",
+    "pending_one": "{{count}} réglage modifié · {{files}} fichiers seraient réécrits en brouillons sur {{branch}}, rien n'est commité.",
+    "pending_many": "{{count}} réglages modifiés · {{files}} fichiers seraient réécrits en brouillons sur {{branch}}, rien n'est commité.",
+    "pending_other": "{{count}} réglages modifiés · {{files}} fichiers seraient réécrits en brouillons sur {{branch}}, rien n'est commité.",
+    "done": "Appliqué en brouillons sur {{branch}}.",
+    "apply": "Appliquer en brouillons"
+  },
   "add": {
     "pickApps": "Choisissez au moins une application pour voir ce que le module écrit.",
     "open": "Ajouter aux applications de {{project}}",
     "openProject": "Ouvrez un projet pour ajouter ce module à ses applications.",
     "title": "Ajouter {{name}} à {{project}}",
+    "titleUpdate": "Mettre à jour {{name}} dans {{project}}",
     "reading": "Lecture des applications du projet…",
     "unread": "Les applications du projet n'ont pas pu être lues. Réessayez dans un instant.",
     "apps": "Applications ({{targets}})",
@@ -238,7 +254,23 @@
       "routes": "Routes",
       "env": "Variables",
       "packages": "Paquets"
-    }
+    },
+    "baseAddress": "Adresse de base",
+    "baseHint": "Toutes les routes de l'extension répondent sous cette adresse, après le préfixe du projet. L'adresse d'une seule route reste modifiable ensuite.",
+    "baseWrong": "Une adresse de base commence par une barre oblique et contient des lettres, des chiffres, des tirets et des tirets bas, séparés par des barres obliques, par exemple /facturation.",
+    "alerts_one": "{{count}} à regarder",
+    "alerts_many": "{{count}} à regarder",
+    "alerts_other": "{{count}} à regarder",
+    "taken": {
+      "title_one": "Une route du projet répond déjà à cette adresse",
+      "title_many": "Des routes du projet répondent déjà à ces adresses",
+      "title_other": "Des routes du projet répondent déjà à ces adresses",
+      "line": "{{route}} est déjà servie par le projet, dans {{file}} : celle de l'extension ne serait jamais appelée. Changez l'adresse de base, par exemple /stripe.",
+      "tag": "Déjà prise",
+      "note": "Déjà servie par {{file}}"
+    },
+    "baseHintPrefix": "Toutes les routes de l'extension répondent sous cette adresse, après le préfixe {{prefix}} du projet. L'adresse d'une seule route reste modifiable ensuite.",
+    "baseKept": "Conservée depuis l'ajout : une mise à jour ne la change pas. L'adresse d'une seule route reste modifiable."
   },
   "remove": {
     "open": "Retirer de {{project}}",
@@ -349,6 +381,7 @@
       "label": "Parties de la page de {{name}}",
       "docs": "Documentation",
       "brings": "Ce qu'elle apporte",
+      "settings": "Réglages",
       "versions": "Versions",
       "uses": "Applications",
       "source": "Source",

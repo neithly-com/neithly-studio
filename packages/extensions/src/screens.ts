@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { flattenTexts } from "./flatten-texts";
 import { lineOf } from "./json-lines";
 import { removalListSchema } from "./removal-list";
 
@@ -74,7 +75,7 @@ export type Words = string | { key: string } | Record<string, string>;
 /** The texts of an extension by language, then by key: its `locales/<language>.json` files. */
 export type Messages = Record<string, Record<string, string>>;
 
-function keyOf(said: Words): string | undefined {
+export function keyOf(said: Words): string | undefined {
   if (typeof said === "string") return undefined;
   const key = (said as { key?: unknown }).key;
   return typeof key === "string" ? key : undefined;
@@ -167,38 +168,16 @@ export function readLocales(files: Record<string, string>): {
       continue;
     }
     const flat: Record<string, string> = {};
-    const bad = flatten(parsed, "", flat, 0);
+    const bad = flattenTexts(parsed, "", flat, 0);
     if (bad) problems.push({ file, message: bad });
     else messages[language] = flat;
   }
   return { messages, problems };
 }
 
-function flatten(
-  value: unknown,
-  prefix: string,
-  out: Record<string, string>,
-  depth: number,
-): string | undefined {
-  if (typeof value !== "object" || value === null || Array.isArray(value) || depth > 4)
-    return "A language file is an object of texts, at most four levels deep";
-  for (const [name, item] of Object.entries(value)) {
-    const key = prefix ? `${prefix}.${name}` : name;
-    if (typeof item === "string") {
-      if (item.length === 0 || item.length > 200)
-        return `The text of "${key}" must hold 1 to 200 characters`;
-      out[key] = item;
-    } else {
-      const bad = flatten(item, key, out, depth + 1);
-      if (bad) return bad;
-    }
-  }
-  return undefined;
-}
-
 type ChoicesSource = z.output<typeof choicesSource>;
 
-function keysOf(components: readonly Component[], title: Words, found = new Set<string>()) {
+export function keysOf(components: readonly Component[], title: Words, found = new Set<string>()) {
   const take = (said: Words | undefined) => {
     if (said === undefined) return;
     const key = keyOf(said);

@@ -1,4 +1,5 @@
 import { callerless } from "./caller-checks";
+import { translatorOf } from "./extension-texts";
 import { KEPT_VERSION } from "./keep-version";
 import { columnsGoneForOldVersions } from "./old-versions";
 import { turnProblems } from "./one-at-a-time";
@@ -220,15 +221,18 @@ export function combine(read: IndexedFile[]): ProjectIndex {
   };
   // What only the project knows in an outline: events given by their definition, function slugs.
   const nodeFunctions = read.flatMap((file) => file.nodeFunctions ?? []);
+  const translated = translatorOf(read);
   const eventConstants = read.flatMap((file) => file.eventConstants ?? []);
-  const known = found.map((element) => {
-    if (element.kind === "event" && element.extension !== undefined) {
+  const known = found.map((each) => {
+    if (each.kind === "event" && each.extension !== undefined) {
+      const event = translated(each);
       const constants = eventConstants
-        .filter((each) => each.event === element.name)
+        .filter((constant) => constant.event === each.name)
         .map(({ app, constant }) => ({ app, name: constant }));
-      return constants.length > 0 ? { ...element, constants } : element;
+      return constants.length > 0 ? { ...event, constants } : event;
     }
-    if (element.kind !== "node") return element;
+    if (each.kind !== "node") return each;
+    const element = translated(each);
     const calledAs = nodeFunctions
       .filter((each) => each.extension === element.extension && each.node === element.slug)
       .map(({ app, object, function: name }) => ({ app, object, function: name }));
