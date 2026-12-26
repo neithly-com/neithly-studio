@@ -50,7 +50,7 @@ Les `dependencies` de votre `package.json` sont les paquets dont votre code a be
 
 La même extension, avec des fonctions qui disent d'abord leur nom et donnent les types à l'éditeur. Elles font ce que font les fonctions ci-dessus, qui marchent toujours.
 
-> Une extension qui s'en sert demande `"engines": { "neithly-studio": ">=2026.12.26" }` dans `extension.json` : un Neithly Studio plus ancien ne les a pas.
+> Une extension qui s'en sert demande Neithly Studio 2026.12.26 ou plus récent : `extension build` l'écrit dans `extension.json`.
 
 | Fonction                                          | Importée de              | Pareil que                                                                              |
 | ------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------- |
@@ -92,7 +92,7 @@ export default route.get(
 - `return reply(statut, corps, en-têtes)` répond avec un autre statut, de 200 à 399, ou avec des en-têtes. Son corps est lui aussi réduit à `output`.
 - `errors` liste les statuts qu'elle lève, pour le document OpenAPI.
 - Une extension peut être ajoutée avec une adresse de base (`/billing`) : toutes ses routes répondent dessous, après le préfixe du projet, et une mise à jour la garde. Une route sur `/` répond à l'adresse de base elle-même.
-- `table("users", …)` s'appelle `basic_auth_users` dans le projet : le nom de l'extension est ajouté devant à l'installation. `permissions.tables` donne le nom entier.
+- `table("users", …)` s'appelle `basic_auth_users` dans le projet : le nom de l'extension est ajouté devant à l'installation. Une colonne marquée `secret` est inscrite dans `secretColumns` de `extension.json` par `extension build` : l'outil ne la montre à personne.
 - Les enums, les index et les `unique` nommés d'un fichier de table prennent le même préfixe : `pgEnum("status", …)` s'appelle `basic_auth_status`. Avec `defineTable`, écrivez-le vous-même : `check` le demande.
 - Le projet exporte chaque table sous un nom à elle, `export default` compris : `users` de Basic Auth est `basicAuthUsers` dans `@repo/db`. Votre code continue d'importer `users` depuis son fichier. Écrivez un `pgEnum` dans un fichier `*.table.ts` et exportez-le, sinon la migration ne le crée pas.
 - Quand le projet a déjà une table de ce nom, la fenêtre le dit avant d'écrire quoi que ce soit : donnez-y un autre nom à la table de l'extension.

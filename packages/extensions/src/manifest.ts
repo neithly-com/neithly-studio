@@ -1,0 +1,128 @@
+import { type BuildDefinition, type BuiltPlan, manifestSettings } from "./build";
+import { engineVersion, slugOf, toolEngine } from "./extension";
+import { hookPoint } from "./index";
+import { readScreens } from "./screens";
+import { isShortTable, isShortWriting, SHORT_WRITING_SINCE } from "./short-writing";
+
+/**
+ * The `extension.json` that the code of a module says (ADR 0099): `extension.ts` presents it, its
+ * plans say what it touches, its tables which columns are secret. What only the manifest says stays,
+ * so that one written by hand is still read.
+ */
+
+type Json = Record<string, unknown>;
+
+/** What `defineExtension` holds for `build` alone: no manifest has it. */
+const NOT_SAID = new Set(["kind", "include", "exclude", "settings", "engines", "permissions"]);
+
+/** The columns of a table written as `passwordHash: secret(…)`, by their key in the code. */
+function secretsOf(text: string) {
+  const code = text.replaceAll(/\/\/.*|\/\*[^]*?\*\//g, "");
+  return [...code.matchAll(/\b(\w+)\s*:\s*secret\s*\(/g)].map((found) => found[1]!);
+}
+
+/** The secret columns of the tables of a module, by file, as `secretColumns` of a manifest. */
+export function secretColumnsIn(files: Readonly<Record<string, string>>, plans: BuiltPlan[]) {
+  const tables = new Set(
+    plans.flatMap(({ plan }) =>
+      plan.operations.flatMap((each) => (each.op === "table" ? [each.file] : [])),
+    ),
+  );
+  return Object.fromEntries(
+    [...tables]
+      .filter((file) => isShortTable(files[file]!))
+      .map((file) => [file, secretsOf(files[file]!)] as const)
+      .filter(([, columns]) => columns.length > 0),
+  );
+}
+
+/** What the plans and the screens of a module do, as the manifest announces it before an install. */
+function permissionsIn(files: Readonly<Record<string, string>>, plans: BuiltPlan[]) {
+  const lists = {
+    tables: new Set<string>(),
+    routes: new Set<string>(),
+    env: new Set<string>(),
+    hooks: new Set<string>(),
+    screens: new Set(readScreens({ ...files }).screens.map((screen) => screen.at)),
+  };
+  for (const operation of plans.flatMap(({ plan }) => plan.operations)) {
+    if (operation.op === "table") lists.tables.add(operation.name);
+    if (operation.op === "route") lists.routes.add(`${operation.method} ${operation.path}`);
+    if (operation.op === "env") lists.env.add(operation.name);
+    if (operation.op === "hook") lists.hooks.add(operation.at);
+  }
+  return Object.fromEntries(Object.entries(lists).map(([list, names]) => [list, [...names]]));
+}
+
+/** The oldest version of the tool that has all that a module uses, if it asks for one. */
+function toolNeeded(files: Readonly<Record<string, string>>, plans: BuiltPlan[]) {
+  const short = Object.entries(files).some(
+    ([path, text]) => path.endsWith(".ts") && isShortWriting(text),
+  );
+  const hooks = plans.flatMap(({ plan }) =>
+    plan.operations.flatMap((each) =>
+      each.op === "hook" ? [hookPoint(each.at)?.since ?? ""] : [],
+    ),
+  );
+  return [short ? SHORT_WRITING_SINCE : "", ...hooks].toSorted().at(-1) || undefined;
+}
+
+/** Without the lists and objects that hold nothing: a manifest leaves them out. */
+const filled = (value: Json) =>
+  Object.fromEntries(
+    Object.entries(value).filter(
+      ([, each]) =>
+        each !== undefined && (typeof each !== "object" || Object.keys(each ?? {}).length > 0),
+    ),
+  );
+
+/** The names found, in the order the manifest had them if they are the same ones: no needless diff. */
+function inOrder(found: string[], written: unknown) {
+  if (!Array.isArray(written) || written.length !== found.length) return found;
+  return found.every((name) => written.includes(name)) ? (written as string[]) : found;
+}
+
+/** What `extension.ts` says of the presentation of a module: each wins over `extension.json`. */
+export const saidBy = (definition: BuildDefinition): Json =>
+  filled(Object.fromEntries(Object.entries(definition).filter(([field]) => !NOT_SAID.has(field))));
+
+export function manifestOf(
+  definition: BuildDefinition,
+  files: Readonly<Record<string, string>>,
+  plans: BuiltPlan[],
+  written: Json = {},
+): Json {
+  const said = definition as BuildDefinition & { engines?: Json; permissions?: Json };
+  const engines = { ...(written.engines as Json | undefined), ...said.engines };
+  const asked = toolEngine(engines);
+  const needed = toolNeeded(files, plans);
+  const secrets = secretColumnsIn(files, plans);
+  const announced = (written.permissions ?? {}) as Json;
+  const permissions = Object.entries(permissionsIn(files, plans)).map(
+    ([list, names]) => [list, inOrder(names, announced[list])] as const,
+  );
+  return filled({
+    manifest: 2,
+    kind: "module",
+    id: definition.id,
+    name: slugOf(definition.id),
+    ...written,
+    ...saidBy(definition),
+    settings: manifestSettings(definition.settings, written.settings),
+    secretColumns: { ...(written.secretColumns as Json | undefined), ...secrets },
+    // `network` is the only one the code does not say: its author writes it.
+    permissions: filled({
+      ...announced,
+      ...said.permissions,
+      ...Object.fromEntries(permissions),
+    }),
+    docs: written.docs ?? (files["README.md"] === undefined ? undefined : { readme: "README.md" }),
+    engines: {
+      plan: "1",
+      ...engines,
+      ...(needed !== undefined && (asked === undefined || engineVersion(asked) < needed)
+        ? { "neithly-studio": `>=${needed}` }
+        : {}),
+    },
+  });
+}

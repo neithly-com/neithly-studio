@@ -2,6 +2,7 @@ import { type BuildDefinition, buildPlans, manifestSettings } from "./build";
 import { engineVersion, type Extension, extensionSchema, slugOf, toolEngine } from "./extension";
 import { missingHookPoints } from "./hook-points";
 import { type ImageInfo, imageProblems, readImage } from "./images";
+import { saidBy, secretColumnsIn } from "./manifest";
 import { permissionProblems } from "./permissions";
 import { planSchema, problemsOfPlan } from "./plan";
 import { screenProblems } from "./screens";
@@ -77,6 +78,30 @@ function relationProblems(extension: Extension): string[] {
   return problems;
 }
 
+/**
+ * What the code says and `extension.json` does not (ADR 0099): each field `extension.ts` gives, and
+ * each secret column, which a manifest left behind would let the tool show.
+ */
+function notWritten(
+  said: Record<string, unknown> & { secretColumns: Record<string, string[]> },
+  manifest: Record<string, unknown>,
+) {
+  const { id: _id, secretColumns, ...presented } = said;
+  const differs = (left: unknown, right: unknown) =>
+    JSON.stringify(canonical(left)) !== JSON.stringify(canonical(right));
+  const problems = Object.entries(presented)
+    .filter(([field, value]) => differs(value, manifest[field]))
+    .map(([field]) => `extension.json: ${field} is not what extension.ts says`);
+  const declared = (manifest.secretColumns ?? {}) as Record<string, string[] | undefined>;
+  for (const [file, columns] of Object.entries(secretColumns)) {
+    const missing = columns.filter((column) => !declared[file]?.includes(column));
+    if (missing.length > 0) {
+      problems.push(`extension.json: secretColumns does not name ${missing.join(", ")} of ${file}`);
+    }
+  }
+  return problems.map((problem) => `${problem}: run neithly-studio extension build`);
+}
+
 export function checkExtension({ manifest, definition, files, images }: CheckInput): string[] {
   if (manifest === undefined) return ["extension.json is missing, or is not JSON"];
   const parsed = extensionSchema.safeParse(manifest);
@@ -133,6 +158,8 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
 
   const built = buildPlans(definition, files);
   problems.push(...built.problems);
+  const said = { ...saidBy(definition), secretColumns: secretColumnsIn(files, built.plans) };
+  problems.push(...notWritten(said, manifest as Record<string, unknown>));
   // The settings are written twice, in `extension.ts` and in `extension.json`: they must agree.
   const written = (manifest as { settings?: unknown }).settings;
   if (
