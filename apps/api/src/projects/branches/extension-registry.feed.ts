@@ -21,6 +21,25 @@ const MAX_BYTES = 1024 * 1024;
 /** What reaches the network: `fetch`, or the tests' own. */
 export const REGISTRY_FETCH = Symbol("REGISTRY_FETCH");
 
+/** The body as text, stopped at the limit: a body that never ends is not read to its end. */
+async function boundedText(response: Response) {
+  const reader = response.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BYTES) {
+      await reader.cancel();
+      return undefined;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 /** The file the tool reads the registry from: the one it was told, else its own kept copy. */
 export function registryFile(env: Pick<ApiEnv, "EXTENSION_REGISTRY_FILE" | "EXTENSIONS_DIR">) {
   return (
@@ -103,8 +122,11 @@ export class ExtensionRegistryFeed implements OnModuleInit, OnModuleDestroy {
         this.logger.log(`The signed registry is not available (${response.status})`);
         return;
       }
-      const text = await response.text();
-      if (text.length > MAX_BYTES) return;
+      const text = await boundedText(response);
+      if (text === undefined) {
+        this.logger.warn("The signed registry that was read is too large: refused");
+        return;
+      }
       const fetched = await this.sequenceOf(text);
       if (fetched === undefined) {
         this.logger.warn("The signed registry that was read does not check out: kept the last one");
@@ -113,8 +135,11 @@ export class ExtensionRegistryFeed implements OnModuleInit, OnModuleDestroy {
       const current = await readFile(registryFile(this.env), "utf8")
         .then((read) => this.sequenceOf(read))
         .catch(() => undefined);
-      if (current !== undefined && fetched < current) {
-        this.logger.warn("The signed registry that was read is older than the kept one: refused");
+      if (current !== undefined && fetched <= current) {
+        // An equal sequence is the same registry (or a second signature of it, which is not news).
+        if (fetched < current) {
+          this.logger.warn("The signed registry that was read is older than the kept one: refused");
+        }
         return;
       }
       await this.keep(text);

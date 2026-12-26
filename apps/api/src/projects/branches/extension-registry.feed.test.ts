@@ -74,11 +74,19 @@ describe("the signed registry, read from the site of the owner", () => {
     expect(await readFile(kept, "utf8")).toBe(good);
   });
 
-  it("refuses a replayed copy, of a lower sequence", async () => {
+  it("refuses a replayed copy, of a lower or equal sequence", async () => {
     const current = await signed(5);
     await writeFile(kept, current);
     const old = await signed(2);
     answer = () => new Response(old);
+    await feed().refresh();
+    expect(await readFile(kept, "utf8")).toBe(current);
+  });
+
+  it("refuses a body over the limit", async () => {
+    const current = await signed(5);
+    await writeFile(kept, current);
+    answer = () => new Response("x".repeat(1024 * 1024 + 1));
     await feed().refresh();
     expect(await readFile(kept, "utf8")).toBe(current);
   });

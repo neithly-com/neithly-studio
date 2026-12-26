@@ -1,5 +1,5 @@
 /**
- * The public key that checks the signed registry of official extensions (ADR 0090, 0098): raw
+ * The public key that checks the signed registry of official extensions (ADR 0090): raw
  * Ed25519, base64. The private half is the owner's and never leaves their hands. Lost, it means a
  * new pair, a new key here and a new release of the tool.
  */
