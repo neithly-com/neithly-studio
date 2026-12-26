@@ -1,0 +1,125 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+import { type Command, type DevInput, startDev } from "#src/dev";
+import { checkExtensionFolder } from "#src/extension";
+
+/**
+ * `neithly-studio extension check` in three levels (ADR 0106), each said by its name: the files read
+ * as they are, then the extension built in a witness project (the starter of the tool, where it is
+ * installed as the tool installs it, then linted, type-checked and built), then its own tests.
+ */
+
+export const LEVELS = ["files", "build", "tests"] as const;
+export type Level = (typeof LEVELS)[number];
+
+export const isLevel = (name: string): name is Level =>
+  (LEVELS as readonly string[]).includes(name);
+
+const TITLES: Record<Level, string> = {
+  files: "Level 1, the files",
+  build: "Level 2, the build in a witness project",
+  tests: "Level 3, the tests",
+};
+
+export interface CheckInput extends Omit<DevInput, "port"> {
+  /** Only this level, else the three in order. */
+  level?: Level | undefined;
+}
+
+/** The file and the line of an error of a tool, as the extension names them: `src/a.ts:12`. */
+const LOCATION = /(?:^|[\s"'])(?:\.\/)?(?:[\w./-]*?)packages\/[^/\s]+\/([^\s(:]+\.\w+)[(:](\d+)/;
+
+/**
+ * What a failed command said, as lines that name a file of the extension and what to do: each
+ * line of the output that points at a file of its package, else the end of the output.
+ */
+export function problemsOf(output: string, what: string): string[] {
+  const found = new Set<string>();
+  for (const line of output.split("\n")) {
+    const match = LOCATION.exec(line);
+    if (!match) continue;
+    const message = line
+      .slice(line.indexOf(match[1]!) + match[1]!.length)
+      .replace(/^[(:\d,)\s]+/, "");
+    found.add(`${match[1]}:${match[2]} ${message.trim()}`.trim());
+  }
+  if (found.size > 0) {
+    return [...found].slice(0, 20).map((line) => `${line}. Fix that line, then check again.`);
+  }
+  const tail = output
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+    .slice(-8)
+    .join(" | ");
+  return [`${what} failed and names no file of the extension: ${tail || "no output"}`];
+}
+
+/** Level 2: installed in a witness project, then what the project checks of its code. */
+async function build(input: CheckInput): Promise<string[]> {
+  const errors: string[] = [];
+  const dev = await startDev(
+    {
+      ...input,
+      port: 3000,
+      // The progress of the witness project is not the check's to say: what fails is.
+      out: () => {},
+      err: (text) => errors.push(text.replace(/^✗ /, "").trim()),
+    },
+    "check-project",
+  );
+  if (!dev) return errors.length > 0 ? errors : ["The witness project could not be made"];
+  const run = await input.command(
+    "pnpm",
+    ["turbo", "run", "lint", "typecheck", "build", "--output-logs=errors-only"],
+    dev.project,
+    { quiet: true },
+  );
+  return run.ok ? [] : problemsOf(run.output, "The build in the witness project");
+}
+
+/** Level 3: the tests of the extension, as its own `test` script runs them. */
+async function tests(input: CheckInput): Promise<string[] | "none"> {
+  const manifest = await readFile(join(input.folder, "package.json"), "utf8").catch(() => "{}");
+  let script: unknown;
+  try {
+    script = (JSON.parse(manifest) as { scripts?: { test?: unknown } }).scripts?.test;
+  } catch {
+    return ["package.json is not JSON: fix it, then check again"];
+  }
+  if (typeof script !== "string") return "none";
+  const run = await input.command("pnpm", ["run", "test"], input.folder, { quiet: true });
+  return run.ok ? [] : problemsOf(run.output, "The tests");
+}
+
+/** Runs the levels asked, in order; a level that fails stops those after it. Exit code 0 or 1. */
+export async function checkExtensionFully(input: CheckInput): Promise<number> {
+  let failed = false;
+  for (const level of LEVELS) {
+    if (input.level !== undefined && input.level !== level) continue;
+    const skipped = failed;
+    let problems: string[] | "none" = [];
+    if (!skipped) {
+      problems =
+        level === "files"
+          ? await checkExtensionFolder(input.folder)
+          : level === "build"
+            ? await build(input)
+            : await tests(input);
+    }
+    if (skipped) input.out(`- ${TITLES[level]}: not run, fix the level before it first\n`);
+    else if (problems === "none") {
+      input.out(`- ${TITLES[level]}: no test script in package.json, nothing to run\n`);
+    } else if (problems.length === 0) input.out(`✓ ${TITLES[level]}: passes\n`);
+    else {
+      failed = true;
+      input.out(
+        `✗ ${TITLES[level]}: fails\n${problems.map((problem) => `  ✗ ${problem}\n`).join("")}`,
+      );
+    }
+  }
+  return failed ? 1 : 0;
+}
+
+export type { Command };

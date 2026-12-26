@@ -1,0 +1,126 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { afterEach, describe, expect, it } from "vitest";
+
+import { checkExtensionFully, problemsOf } from "#src/check-extension";
+import type { Command } from "#src/dev";
+import { devAssets } from "#src/dev-assets";
+import { initExtension } from "#src/init";
+
+const folders: string[] = [];
+afterEach(async () => {
+  await Promise.all(
+    folders.splice(0).map((folder) => rm(folder, { recursive: true, force: true })),
+  );
+});
+
+async function extension() {
+  const parent = await mkdtemp(join(tmpdir(), "check-"));
+  folders.push(parent);
+  const folder = join(parent, "my-extension");
+  await initExtension(folder, "ada/my-extension", "nodes");
+  return folder;
+}
+
+/** Answers what `turbo` and `test` are told to say; everything else (install, bootstrap) passes. */
+function run(folder: string, answers: { turbo?: string; test?: string } = {}, level?: "files") {
+  const commands: string[] = [];
+  const out: string[] = [];
+  const command: Command = async (program, args) => {
+    const line = `${program} ${args.join(" ")}`;
+    commands.push(line);
+    const failure = line.includes("turbo")
+      ? answers.turbo
+      : line.includes("run test")
+        ? answers.test
+        : undefined;
+    return failure === undefined ? { ok: true, output: "" } : { ok: false, output: failure };
+  };
+  const done = checkExtensionFully({
+    folder,
+    with: [],
+    settings: [],
+    assets: devAssets(),
+    command,
+    out: (text) => out.push(text),
+    err: () => {},
+    level,
+  });
+  return { done, commands, out };
+}
+
+describe("extension check, in three levels", () => {
+  it("says each level by its name, and passes when all do", async () => {
+    const folder = await extension();
+    const { done, out, commands } = run(folder);
+    expect(await done).toBe(0);
+    expect(out.join("")).toBe(
+      "✓ Level 1, the files: passes\n✓ Level 2, the build in a witness project: passes\n✓ Level 3, the tests: passes\n",
+    );
+    expect(commands.some((line) => line.includes("turbo run lint typecheck build"))).toBe(true);
+    expect(commands.at(-1)).toBe("pnpm run test");
+  });
+
+  it("names the file and the line of a build that fails, and does not run the tests", async () => {
+    const folder = await extension();
+    const { done, out, commands } = run(folder, {
+      turbo:
+        "packages/ada--my-extension/src/count-words.node.ts(12,5): error TS2322: Type 'string' is not assignable to type 'number'.\n",
+    });
+    expect(await done).toBe(1);
+    const text = out.join("");
+    expect(text).toContain("✗ Level 2, the build in a witness project: fails");
+    expect(text).toContain("✗ src/count-words.node.ts:12 error TS2322");
+    expect(text).toContain("Fix that line, then check again.");
+    expect(text).toContain("Level 3, the tests: not run");
+    expect(commands.at(-1)).not.toBe("pnpm run test");
+  });
+
+  it("stops at the files when they fail, without making a project", async () => {
+    const folder = await extension();
+    await writeFile(join(folder, "extension.json"), JSON.stringify({ id: "ada/my-extension" }));
+    const { done, out, commands } = run(folder);
+    expect(await done).toBe(1);
+    expect(out.join("")).toContain("✗ Level 1, the files: fails");
+    expect(out.join("")).toContain("Level 2, the build in a witness project: not run");
+    expect(commands).toEqual([]);
+  });
+
+  it("says when there are no tests to run", async () => {
+    const folder = await extension();
+    await writeFile(join(folder, "package.json"), JSON.stringify({ name: "x" }));
+    const { done, out } = run(folder);
+    expect(await done).toBe(0);
+    expect(out.join("")).toContain("Level 3, the tests: no test script in package.json");
+  });
+
+  it("runs only the level it is asked", async () => {
+    const folder = await extension();
+    const { done, out, commands } = run(folder, {}, "files");
+    expect(await done).toBe(0);
+    expect(out).toEqual(["✓ Level 1, the files: passes\n"]);
+    expect(commands).toEqual([]);
+  });
+});
+
+describe("what a failed command says", () => {
+  it("reads the lines of tsc and of oxlint, and each file once", () => {
+    const output = [
+      "packages/ada--x/src/a.ts(3,1): error TS1: bad",
+      "packages/ada--x/src/a.ts(3,1): error TS1: bad",
+      "packages/ada--x/src/b.ts:9:2: error lint: unused",
+    ].join("\n");
+    expect(problemsOf(output, "The build")).toEqual([
+      "src/a.ts:3 error TS1: bad. Fix that line, then check again.",
+      "src/b.ts:9 error lint: unused. Fix that line, then check again.",
+    ]);
+  });
+
+  it("gives the end of the output when no file is named", () => {
+    expect(problemsOf("one\n\ntwo\n", "The tests")).toEqual([
+      "The tests failed and names no file of the extension: one | two",
+    ]);
+  });
+});

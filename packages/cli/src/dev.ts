@@ -334,10 +334,10 @@ function hasTables(loaded: Loaded, given: readonly string[]) {
  * Makes the test project if it is not there and installs the extension. The result is what `run`
  * keeps up to date, and what the tests call.
  */
-export async function startDev(input: DevInput): Promise<Dev | undefined> {
+export async function startDev(input: DevInput, projectName = PROJECT): Promise<Dev | undefined> {
   const folder = input.folder;
   const main = await load(folder);
-  const project = join(folder, DEV_FOLDER, PROJECT);
+  const project = join(folder, DEV_FOLDER, projectName);
   const first = !existsSync(join(project, "package.json"));
   // The packages are installed at the first install, then when a package.json changes.
   let installed = false;
