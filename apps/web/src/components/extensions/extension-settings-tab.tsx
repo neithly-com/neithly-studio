@@ -32,6 +32,7 @@ export function ExtensionSettingsTab({
   const { repository, names, branch, isProtected, field } = useDraftBranch(project, {
     readsProtected: true,
   });
+  const [busy, setBusy] = useState(false);
   const [written, setWritten] = useState<AddedExtension>();
   const onWritten = useExtensionsWritten(project);
   const read = useApplicationsRead(project.id);
@@ -68,6 +69,7 @@ export function ExtensionSettingsTab({
           {...field}
           id={`${id}-branch`}
           value={branch}
+          disabled={busy}
           badge={
             isProtected(branch) ? (
               <span className={TAG}>{t("settingsTab.protectedTag")}</span>
@@ -79,7 +81,7 @@ export function ExtensionSettingsTab({
           }}
         />
       </Field>
-      {read.data !== undefined && there.data !== undefined && !services.isPending ? (
+      {read.data !== undefined && there.data !== undefined && services.isFetched ? (
         installed === undefined ? (
           <p className="text-sm text-muted-foreground">
             {t("settingsTab.notThere", { name: extension.name, branch })}
@@ -87,7 +89,7 @@ export function ExtensionSettingsTab({
         ) : (
           <BranchSettings
             // What the branch says is where the form starts from, again once it is written.
-            key={JSON.stringify([branch, installed, asks])}
+            key={JSON.stringify([branch, installed])}
             extension={extension}
             project={project}
             branch={branch}
@@ -95,6 +97,8 @@ export function ExtensionSettingsTab({
             installed={installed}
             asks={asks}
             read={read.data}
+            busy={busy}
+            onBusy={setBusy}
             written={written}
             onChanged={() => setWritten(undefined)}
             onWritten={async (result) => {

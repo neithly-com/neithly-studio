@@ -44,6 +44,8 @@ export function BranchSettings({
   installed,
   asks,
   read,
+  busy,
+  onBusy,
   written,
   onChanged,
   onWritten,
@@ -55,6 +57,9 @@ export function BranchSettings({
   installed: ProjectExtensionsExtensionsItem;
   asks: AskedService[];
   read: Applications;
+  /** Held by the tab, whose branch must not change during a write. */
+  busy: boolean;
+  onBusy: (busy: boolean) => void;
   written: AddedExtension | undefined;
   /** A new change is a new thing to apply: the last result no longer holds. */
   onChanged: () => void;
@@ -72,7 +77,6 @@ export function BranchSettings({
   const [choice, setChoice] = useState(NO_CHOICE);
   /** The person tried to take it out of an application: said why it stays. */
   const [stays, setStays] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   // Its files are those of the version this tool has: changing them would update it unasked.
   const older = installed.version !== extension.version;
@@ -95,7 +99,7 @@ export function BranchSettings({
   const ready = planChanged ? plan.ready : count > 0;
 
   const apply = async () => {
-    setBusy(true);
+    onBusy(true);
     setFailure(undefined);
     try {
       await onWritten(
@@ -109,7 +113,7 @@ export function BranchSettings({
         (error instanceof Error ? repositoryRefusal(error) : String(error));
       setFailure(t("add.failed", { reason }));
     } finally {
-      setBusy(false);
+      onBusy(false);
     }
   };
 
