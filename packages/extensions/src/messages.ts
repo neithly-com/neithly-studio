@@ -38,6 +38,8 @@ const TEMPLATES = {
     "The setting {{setting}} goes from {{before}} to {{after}} in {{apps}} too: an extension has the same settings in the whole project",
   noManifest: "apps/{{folder}} has no package.json",
   tableTaken: "The table {{table}} is the table of {{other}} already",
+  tableInProject:
+    "The project has a table {{table}} already, in {{path}}: rename that of the extension",
   tableTwice: "Two tables of the module are named {{table}}",
   notRenamable: "{{table}}: The table is not declared the way modules do, so it cannot be renamed",
   badTableName: "{{table}}: {{name}} is not a table name: lower-case letters, digits and _",
@@ -58,7 +60,7 @@ const TEMPLATES = {
   noRoute: "{{key}} has no route {{route}}",
   noAppModule: "apps/{{folder}} has no src/app.module.ts, which lists its extensions",
   noEngine:
-    "apps/{{folder}} has no workflow engine, which carries the events of {{id}}: add the workflows to it, or update the code of the tool, first",
+    "apps/{{folder}} has no workflow engine, which {{id}} needs for its events or its workflows: add the workflows to it, or update the code of the tool, first",
   eventField:
     "{{name}} {{version}} changes {{field}} in the event {{event}}, which a workflow under way may still read as it was: it cannot replace the version of the project",
   eventContent:
