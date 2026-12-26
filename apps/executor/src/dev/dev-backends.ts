@@ -3,6 +3,10 @@ import { randomBytes } from "node:crypto";
 import { Redis } from "ioredis";
 import pg from "pg";
 
+import { testingRules, valkeyRules } from "#src/dev/valkey-rules";
+
+export { valkeyRules };
+
 /** Dev cannot run: the executor was given no Postgres or no Valkey to make its bases in. */
 export class DevUnavailable extends Error {}
 
@@ -29,44 +33,6 @@ function scratchName() {
 
 /** How long a temporary database may be there, in milliseconds: no work on one lasts as much. */
 const SCRATCH_AGE_MS = 3_600_000;
-
-/**
- * What a project's Dev may do in Valkey: everything on the keys and channels of its prefix, and
- * nothing that reaches past them (KEYS, FLUSHALL, CONFIG…, the `dangerous` commands), but for
- * what its queues ask when they connect.
- */
-export function valkeyRules(name: string, password: string) {
-  return [
-    "reset",
-    "on",
-    `>${password}`,
-    `~${name}:*`,
-    `&${name}:*`,
-    "+@all",
-    "-@dangerous",
-    "+info",
-    "+client|setname",
-    "+client|getname",
-    "+client|id",
-  ];
-}
-
-/**
- * What the tests of a project may do in Valkey: what its Dev may, and the two things the tests of
- * a generated project's queues do more. They write under prefixes of their own, `<name>-tests-…`,
- * and they list keys, whose names SCAN tells any user already. `tests-…`, which any project's
- * tests reach, is that of projects whose code was not updated since.
- */
-function testingRules(name: string, password: string) {
-  return [
-    ...valkeyRules(name, password),
-    `~${name}-tests-*`,
-    `&${name}-tests-*`,
-    "~tests-*",
-    "&tests-*",
-    "+keys",
-  ];
-}
 
 /**
  * The bases of Dev: a role and a database per project in a Postgres, a user per project in a
