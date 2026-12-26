@@ -1,4 +1,5 @@
 import { type BuildDefinition, buildPlans, manifestSettings } from "./build";
+import { planElements } from "./elements";
 import { engineVersion, type Extension, extensionSchema, slugOf, toolEngine } from "./extension";
 import { missingHookPoints } from "./hook-points";
 import { type ImageInfo, imageProblems, readImage } from "./images";
@@ -151,6 +152,11 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
         `${path} is not a plan extension.ts builds any more: run neithly-studio extension build`,
       );
     }
+  }
+  // An element it calls optional, in no plan, is a typo: nothing could ever be turned off by it.
+  const known = new Set(built.plans.flatMap(({ plan }) => planElements(plan).map(({ id }) => id)));
+  for (const id of extension.optional ?? []) {
+    if (!known.has(id)) problems.push(`extension.json: optional names ${id}, which no plan has`);
   }
   for (const { key, plan } of built.plans) {
     const path = `plans/${key}.json`;

@@ -135,6 +135,11 @@ const lockedExtension = z.object({
    * application that has it needs the workflow engine.
    */
   calls: z.array(z.string()).optional(),
+  /**
+   * The elements the developer turned off (ADR 0097, `elements.ts`), by id; absent when none. The
+   * turned-off ones are kept, not the active: an element a later version adds is on.
+   */
+  off: z.array(z.string()).optional(),
   /** The checks of its own rules that run with those of the project; absent when none (ADR 0092). */
   checks: z.array(z.object({ file: z.string() })).optional(),
   /**
@@ -178,6 +183,7 @@ export const lockSchema = z.object({
     z.literal(6),
     z.literal(7),
     z.literal(8),
+    z.literal(9),
   ]),
   extensions: z.record(z.string(), lockedExtension),
   /**
@@ -219,21 +225,23 @@ export const hasRelations = (locked: LockedExtension) =>
  */
 export function lockText(lock: Lock) {
   const extensions = Object.values(lock.extensions);
-  const version = extensions.some((locked) => (locked.calls ?? []).length > 0)
-    ? 8
-    : extensions.some((locked) => locked.baseAddress !== undefined)
-      ? 7
-      : extensions.some((locked) => (locked.events ?? []).length > 0)
-        ? 6
-        : extensions.some((locked) => locked.variables !== undefined)
-          ? 5
-          : extensions.some((locked) => (locked.checks ?? []).length > 0)
-            ? 4
-            : extensions.some(hasRelations)
-              ? 3
-              : extensions.some((locked) => (locked.hooks ?? []).length > 0)
-                ? 2
-                : 1;
+  const version = extensions.some((locked) => (locked.off ?? []).length > 0)
+    ? 9
+    : extensions.some((locked) => (locked.calls ?? []).length > 0)
+      ? 8
+      : extensions.some((locked) => locked.baseAddress !== undefined)
+        ? 7
+        : extensions.some((locked) => (locked.events ?? []).length > 0)
+          ? 6
+          : extensions.some((locked) => locked.variables !== undefined)
+            ? 5
+            : extensions.some((locked) => (locked.checks ?? []).length > 0)
+              ? 4
+              : extensions.some(hasRelations)
+                ? 3
+                : extensions.some((locked) => (locked.hooks ?? []).length > 0)
+                  ? 2
+                  : 1;
   return `${JSON.stringify({ ...lock, version }, null, 2)}\n`;
 }
 
