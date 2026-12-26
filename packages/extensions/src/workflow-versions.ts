@@ -17,7 +17,30 @@ export type ReadFile = (path: string) => string | undefined;
 /** Never kept twice: the runs read the tables of today, and an event only gains optional fields. */
 const SHARED = /\.(?:table|event)\.ts$/;
 
-const IMPORTED = /(\b(?:from|import)\s*\(?\s*)(["'])(\.{1,2}\/[^"']+)\2/g;
+const IMPORTED = /(\b(?:from|import)\s*(?:\(\s*)?)(["'])(\.{1,2}\/[^"']+)\2/g;
+
+/** What one file says, read once however many workflows and names lead to it. */
+type Said = { text: string; imports: string[]; code?: string };
+const SAID = new WeakMap<ReadFile, Map<string, Said>>();
+
+function saidBy(path: string, read: ReadFile) {
+  const files = SAID.get(read) ?? new Map<string, Said>();
+  SAID.set(read, files);
+  const text = read(path) ?? "";
+  let said = files.get(path);
+  if (said?.text !== text) {
+    said = { text, imports: [...text.matchAll(IMPORTED)].map(([, , , from]) => from!) };
+    files.set(path, said);
+  }
+  return said;
+}
+
+/** The code of a file, the same whatever its formatter. */
+function codeOf(path: string, read: ReadFile) {
+  const said = saidBy(path, read);
+  said.code ??= tokensOf(said.text).join(" ");
+  return said.code;
+}
 
 /** The file that `from` names in `file`, among those `read` knows. */
 function resolved(file: string, from: string, read: ReadFile) {
@@ -29,15 +52,15 @@ function resolved(file: string, from: string, read: ReadFile) {
 /** The files of the package that `file` runs with, itself included, but its tables and its events. */
 export function filesOfWorkflow(file: string, read: ReadFile): string[] {
   const seen = new Set<string>();
-  const visit = (path: string) => {
-    if (seen.has(path) || SHARED.test(path)) return;
+  const left = [file];
+  for (let path = left.pop(); path !== undefined; path = left.pop()) {
+    if (seen.has(path) || SHARED.test(path)) continue;
     seen.add(path);
-    for (const [, , , from] of (read(path) ?? "").matchAll(IMPORTED)) {
-      const next = resolved(path, from!, read);
-      if (next !== undefined) visit(next);
+    for (const from of saidBy(path, read).imports) {
+      const next = resolved(path, from, read);
+      if (next !== undefined) left.push(next);
     }
-  };
-  visit(file);
+  }
   return [...seen].sort();
 }
 
@@ -91,6 +114,9 @@ function replayed(file: string, read: ReadFile): string | undefined {
   for (const name of namesIn(kept)) used.add(name);
 
   const from: string[] = [];
+  // Each file is said once, in the order it is met, then by its number: many names may come from it.
+  const targets = new Map<string, number>();
+  const codes = new Map<string, number>();
   for (const [name, source] of [...names].sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (!used.has(name)) continue;
     const [quoted = "", what = ""] = source.split("#");
@@ -99,8 +125,15 @@ function replayed(file: string, read: ReadFile): string | undefined {
     if (target === undefined) from.push(`${name} ${source}`);
     else if (SHARED.test(target)) from.push(`${name} ${what} ${target.split("/").at(-1)}`);
     else {
-      const files = filesOfWorkflow(target, read);
-      from.push(`${name} ${what}`, ...files.map((each) => tokensOf(read(each) ?? "").join(" ")));
+      const met = targets.get(target);
+      from.push(`${name} ${what} ${met ?? targets.size}`);
+      if (met !== undefined) continue;
+      targets.set(target, targets.size);
+      for (const each of filesOfWorkflow(target, read)) {
+        const known = codes.get(each);
+        from.push(known === undefined ? codeOf(each, read) : `${known}`);
+        if (known === undefined) codes.set(each, codes.size);
+      }
     }
   }
   const { start } = said;
@@ -119,9 +152,7 @@ export function sameRun(file: string, before: ReadFile, after: ReadFile, now = f
   return (
     file === now &&
     files.join() === filesOfWorkflow(now, after).join() &&
-    files.every(
-      (path) => tokensOf(before(path) ?? "").join(" ") === tokensOf(after(path) ?? "").join(" "),
-    )
+    files.every((path) => codeOf(path, before) === codeOf(path, after))
   );
 }
 

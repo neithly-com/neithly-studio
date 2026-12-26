@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { expectLinear } from "./testing";
 import { filesOfWorkflow, keptCode, keptFolder, sameRun } from "./workflow-versions";
 
 const FILE = "src/thank-customer.workflow.ts";
@@ -158,4 +159,57 @@ describe("the code kept for the runs under way", () => {
     const files = { "a.workflow.ts": `import "./b";`, "b.ts": `import "./a.workflow";` };
     expect(filesOfWorkflow("a.workflow.ts", reader(files))).toEqual(["a.workflow.ts", "b.ts"]);
   });
+});
+
+describe("the files a workflow runs with", () => {
+  const using = (head: string, body: string) => ({
+    ...FILES,
+    [FILE]: FILES[FILE]!.replace("const ask", `${head}\nconst ask`).replace(
+      "const rows",
+      `${body}\n  const rows`,
+    ),
+  });
+
+  it("go on when one moves, and stop when two change places", () => {
+    const two = (a: string, b: string, more: Record<string, string>) => ({
+      ...using(
+        `import { count as first } from "${a}";\nimport { count as last } from "${b}";`,
+        "first(); last();",
+      ),
+      ...more,
+    });
+    const ONE = "export const count = () => 1;\n";
+    const TWO = "export const count = () => 2;\n";
+    const before = two("./one", "./two", { "src/one.ts": ONE, "src/two.ts": TWO });
+    const moved = two("./a/one", "./two", { "src/a/one.ts": ONE, "src/two.ts": TWO });
+    const swapped = two("./two", "./one", { "src/one.ts": ONE, "src/two.ts": TWO });
+    expect(sameRun(FILE, reader(before), reader(moved))).toBe(true);
+    expect(sameRun(FILE, reader(before), reader(swapped))).toBe(false);
+  });
+
+  it("are read once each, however many names come from them and however long their chain", () => {
+    const filesOf = (count: number) => {
+      const names = Array.from({ length: count }, (_, index) => `n${index}`);
+      const chain = Array.from({ length: count * 4 }, (_, index) => [
+        `src/f${index}.ts`,
+        `import "./f${index + 1}";\n`,
+      ]);
+      return {
+        ...using(`import { ${names.join(", ")} } from "./f0";`, `${names.join("(); ")}();`),
+        ...Object.fromEntries(chain),
+        [`src/f${count * 4}.ts`]: `export const text = "${"a".repeat(count * 50)}";\n`,
+      };
+    };
+    const changedAt = (count: number, text: string) => ({
+      ...filesOf(count),
+      [`src/f${count * 4}.ts`]: text,
+    });
+    const long = reader(filesOf(4000));
+    expect(sameRun(FILE, long, reader(filesOf(4000)))).toBe(true);
+    expect(sameRun(FILE, long, reader(changedAt(4000, "const a = 1;\n")))).toBe(false);
+    expectLinear(4000, String, (count) => {
+      const files = filesOf(Number(count));
+      sameRun(FILE, reader(files), reader({ ...files }));
+    });
+  }, 30_000);
 });
