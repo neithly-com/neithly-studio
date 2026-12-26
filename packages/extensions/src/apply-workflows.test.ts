@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { type InstallInput, LOCK_FILE, planInstall, planRemove, readLock } from "./apply";
+import {
+  type InstallInput,
+  LOCK_FILE,
+  planEditedRuns,
+  planInstall,
+  planRemove,
+  readLock,
+} from "./apply";
 import { buildPlans } from "./build";
 import { extensionSchema } from "./extension";
 import { withWorkflowsPoint } from "./fixtures";
@@ -275,6 +282,50 @@ describe("once an application takes workflows", () => {
       expect(locked(again).workflows).toMatchObject([{ version: 3 }]);
       expect(locked(again).keptWorkflows).toBeUndefined();
       expect(readLock(remove(again)[LOCK_FILE]).workflowVersions).toEqual({ [KEY]: { thank: 3 } });
+    });
+
+    describe("or edited by hand", () => {
+      const path = `packages/${KEY}/src/thank.workflow.ts`;
+      const commit = (head: Record<string, string>, next: Record<string, string>) =>
+        applied(
+          next,
+          planEditedRuns({ headFile: (file) => head[file], projectFile: (file) => next[file] }),
+        );
+      const edited = (from: Record<string, string>, step: string) => ({
+        ...from,
+        [path]: from[path]!.replace(/step\("[^"]*"/, `step("${step}"`),
+      });
+
+      it("keeps the code of the runs under way with the commit", () => {
+        const head = first();
+        const next = edited(head, "Email");
+        const after = commit(head, next);
+        expect(after[path]).toBe(next[path]);
+        expect(after[keptAt("thank.workflow.ts")]).toContain(`step("Send"`);
+        expect(after[keptAt("send.ts")]).toBe(V1["src/send.ts"]);
+        expect(locked(after)).toMatchObject({
+          workflows: [{ version: 2 }],
+          keptWorkflows: [{ name: "thank", version: 1 }],
+        });
+        expect(locked(after).files).toContain("kept/thank.v1/src/orders.ts");
+        expect(after[LIST]).toContain(`versions: { "thank": 2 }`);
+        const third = commit(after, edited(after, "Print"));
+        expect(locked(third).keptWorkflows!.map(({ version }) => version)).toEqual([1, 2]);
+      });
+
+      it("writes nothing when the runs go on, or when the update set the version itself", () => {
+        const head = first();
+        const send = `packages/${KEY}/src/send.ts`;
+        const updated = update(OTHER, head).after;
+        for (const next of [head, { ...head, [send]: `${head[send]}// Ours\n` }, updated]) {
+          expect(commit(head, next)).toEqual(next);
+        }
+        // A conflict of the update solved in the same commit.
+        const solved = edited(updated, "Print");
+        expect(commit(head, solved)).toEqual(solved);
+        expect(commit(PROJECT, head)).toEqual(head);
+        expect(commit(head, PROJECT)).toEqual(PROJECT);
+      });
     });
   });
 });

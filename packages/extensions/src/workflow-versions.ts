@@ -22,6 +22,7 @@ const IMPORTED = /(\b(?:from|import)\s*\(?\s*)(["'])(\.{1,2}\/[^"']+)\2/g;
 /** The file that `from` names in `file`, among those `read` knows. */
 function resolved(file: string, from: string, read: ReadFile) {
   const path = posix.join(posix.dirname(file), from);
+  if (path.startsWith("..")) return undefined;
   return [path, `${path}.ts`, `${path}/index.ts`].find((each) => read(each) !== undefined);
 }
 

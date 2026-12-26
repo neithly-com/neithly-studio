@@ -18,13 +18,11 @@ import {
 
 type Workflow = NonNullable<LockedExtension["workflows"]>[number];
 type KeptWorkflow = NonNullable<LockedExtension["keptWorkflows"]>[number];
+type Runs = Pick<LockedExtension, "workflows" | "keptWorkflows"> & { files?: readonly string[] };
 type Numbers = Readonly<Record<string, number>>;
 
 /** The last number each workflow of an extension took, `gone` being those of a former install. */
-export function lastNumbers(
-  locked: Pick<LockedExtension, "workflows" | "keptWorkflows"> | undefined,
-  gone: Numbers = {},
-): Record<string, number> {
+export function lastNumbers(locked: Runs | undefined, gone: Numbers = {}): Record<string, number> {
   const last = new Map(Object.entries(gone));
   const raise = (name: string, version: number) =>
     last.set(name, Math.max(last.get(name) ?? 0, version));
@@ -34,7 +32,7 @@ export function lastNumbers(
 }
 
 export type KeepInput = {
-  previous: LockedExtension | undefined;
+  previous: Runs | undefined;
   /** The workflows of the new code, their versions still to be said. */
   workflows: readonly Workflow[];
   /** The numbers of the workflows the project no longer has. */

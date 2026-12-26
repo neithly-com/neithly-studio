@@ -46,7 +46,7 @@ import {
   type TypedColumn,
   typedColumnsOf,
 } from "./tables";
-import { workflowSizeProblem } from "./workflow-files";
+import { workflowName, workflowSizeProblem } from "./workflow-files";
 
 /**
  * What installing an extension writes in a project (ADR 0051), worked out from its plan and the
@@ -735,13 +735,7 @@ export function planInstall(input: InstallInput): InstallResult {
     events.push({ file: keptFile, label });
   }
   // The kept code imports the tables and the events of today, wherever this version put them.
-  const nameIn = (path: string) => path.slice(path.lastIndexOf("/") + 1);
-  const shared = [...copied, ...events.map(({ file }) => file)].filter((path) =>
-    /\.(?:table|event)\.ts$/.test(path),
-  );
-  const keptFiles = runs.files((path) =>
-    shared.includes(path) ? path : (shared.find((each) => nameIn(each) === nameIn(path)) ?? path),
-  );
+  const keptFiles = runs.files(placeIn([...copied, ...events.map(({ file }) => file)]));
   for (const [path, text] of Object.entries(keptFiles)) {
     changes.set(`${folder}/${path}`, text);
     files.push(path);
@@ -991,6 +985,17 @@ function changedElsewhere(
   });
 }
 
+/** Where a table or an event of a package is now among its `files`: known by its name in its folder. */
+function placeIn(files: readonly string[]) {
+  const nameIn = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+  return (path: string) =>
+    files.includes(path)
+      ? path
+      : (files.find(
+          (each) => !/^kept\/[^/]+\.v\d+\//.test(each) && nameIn(each) === nameIn(path),
+        ) ?? path);
+}
+
 /** The last numbers of the workflows of `slug` the project no longer has, in place of those said before. */
 function setGone(lock: Lock, slug: string, gone: Record<string, number>) {
   const { [slug]: _, ...others } = lock.workflowVersions ?? {};
@@ -1020,6 +1025,59 @@ function keptOverrides(
     if (!known.has(key)) warnings.push(`${key} is gone from this version: its override goes too`);
   }
   return Object.fromEntries(Object.entries(overrides).filter(([key]) => known.has(key)));
+}
+
+export type EditInput = {
+  /** A file of the project at the head of the branch, then as the commit will leave it. */
+  headFile: (path: string) => string | undefined;
+  projectFile: (path: string) => string | undefined;
+};
+
+/**
+ * What a commit of files edited by hand writes with them, a conflict of an update solved there
+ * included: the version of each workflow of an extension whose runs under way cannot go on with
+ * its new code, and the old code kept for them (ADR 0097). An update of the same commit has set its own.
+ */
+export function planEditedRuns({ headFile, projectFile }: EditInput): Change[] {
+  const changes = new Changes(projectFile);
+  const lock = readLock(lockSource(projectFile));
+  const head = readLock(lockSource(headFile));
+  const apps = new Set<string>();
+  for (const [slug, locked] of Object.entries(lock.extensions)) {
+    const folder = `packages/${slug}`;
+    const were = new Map(
+      (head.extensions[slug]?.workflows ?? []).map((each) => [workflowName(each.file), each]),
+    );
+    const same = (locked.workflows ?? []).filter(
+      ({ file, version }) =>
+        were.has(workflowName(file)) && were.get(workflowName(file))!.version === version,
+    );
+    if (same.length === 0) continue;
+    const runs = planRuns({
+      previous: {
+        workflows: same.map(({ file }) => were.get(workflowName(file))!),
+      },
+      workflows: same,
+      gone: undefined,
+      before: (path) => headFile(`${folder}/${path}`),
+      after: (path) => projectFile(`${folder}/${path}`),
+    });
+    if (runs.kept.length === 0) continue;
+    const keptFiles = runs.files(placeIn(locked.files));
+    for (const [path, text] of Object.entries(keptFiles)) changes.set(`${folder}/${path}`, text);
+    const numbered = new Map(runs.workflows.map((each) => [each.file, each]));
+    locked.workflows = locked.workflows!.map((each) => numbered.get(each.file) ?? each);
+    locked.keptWorkflows = [...(locked.keptWorkflows ?? []), ...runs.kept];
+    locked.files = [...new Set([...locked.files, ...Object.keys(keptFiles)])];
+    for (const app of locked.apps) apps.add(app);
+  }
+  if (apps.size === 0) return [];
+  saveLock(changes, projectFile, lock);
+  for (const app of apps) {
+    const { files } = SOCKETS[LOCKED_KIND]!(lock, app, (path) => changes.get(path));
+    for (const file of files) changes.set(file.path, file.content);
+  }
+  return changes.list();
 }
 
 export type OverridesInput = {
