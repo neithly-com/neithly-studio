@@ -76,8 +76,8 @@ has the root of the project as its `rootDir`: TypeScript refuses a relative impo
 
 ### An extension asks for columns, under its own name
 
-- A request has a key, a kind of data, whether it is required, and optionally a meaning the tool knows
-  (`blocked`, `email`). It is recorded under the key of the extension.
+- A request has a key, a kind of data, whether it is required, and sometimes a meaning the tool knows, by its key
+  (`blocked`). It is recorded under the key of the extension.
 - Two extensions may be matched to the same column when the kind of data is the same. When it
   differs, the tool says so before adding and offers another column or a new one.
 - An extension can neither make a column of the type itself required nor remove one.
@@ -174,7 +174,12 @@ create the row first.
 - **The row is never written after its creation**, but for `blocked`.
 - **A sign-in of the project's own** is one function that returns the identifier of the caller. It
   counts as a provider of `auth.user@1`, so Permissions works with it.
-- **Blocked**: a caller is refused when any column matched with the meaning `blocked` is true. The
+- **Who may enter is what the table says**, whoever asks: the runtime of the extensions checks the row before
+  their routes and before the guard of the project, so a project whose guard is older than the types is safe too.
+  Only the extensions that ask for the type sign people in there: the id 5 of one that keeps its own accounts
+  is not the row 5 of the project. The version 1 of the sign-in extensions therefore needs `auth_users`.
+- **Blocked**: a caller is refused when any column matched with the meaning `blocked` is true. A request has
+  that meaning by its key, `blocked`, on a boolean column: nothing more for an author to write. The
   action of Production that blocks a person writes all of them. With none matched, that action is
   not shown.
 - **The identifier of a token** is text. It is checked against the kind of the column before the
@@ -213,8 +218,9 @@ The exact names (`action`, `on`, `allows`, `keeps`) are settled when it is built
 
 ### Existing projects
 
-Nothing moves. `auth_users` receives the type Users when the code of the tool is updated in the
-project. Versions 1 of the sign-in extensions keep working. Version 2 fills its link to the person
+Nothing moves. While no table has the type, `auth_users` holds the people, as if it had it; it is written in
+`table-types.ts` when an extension that asks for the type is added and the developer chooses that table. With it, a caller is
+still copied there at their first call, and its `role` still read. Versions 1 of the sign-in extensions keep working. Version 2 fills its link to the person
 once per environment, at start, in a transaction that leaves a mark in the database, as Permissions did for the
 old roles.
 
@@ -258,7 +264,9 @@ The format carries the types of extensions from the start, so adding Groups late
 - With a table other than `auth_users`, roles need the Permissions extension: there is no `role`
   column to fall back on.
 - `auth_users` is named in the console (people, test mode), the element index, the guard and the
-  admin API of generated projects, and the Permissions extension. All of them read the type instead.
+  admin API of generated projects, and the Permissions extension. All of them read the type instead. The admin
+  API says which table holds the people and by which columns (revision 30, `tables[].people`): the console asks
+  it rather than know a name. `auth_users` is assumed for an older project.
 
 ## What was checked
 

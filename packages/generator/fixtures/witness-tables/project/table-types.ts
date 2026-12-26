@@ -9,7 +9,7 @@ export const types = tableTypes({
   users: linked(clientsTable, {
     id: "id",
     name: ["prenom", "nom"],
-    columns: { "nocode--teams": { email: "courriel" } },
+    columns: { "nocode--teams": { email: "courriel", blocked: "bloque" } },
   }),
   "nocode--teams:groups": [
     linked(teamsTable, { id: "id", columns: { "nocode--teams": { label: "libelle" } } }),
