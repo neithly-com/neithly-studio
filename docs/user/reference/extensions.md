@@ -62,6 +62,7 @@ A `*.check.ts` file exports `defineCheck({ name, run })`. `run` receives the pro
 | `api.roles@1`          | The role of a person: the `roles` provider that the guards ask                                                                                                                                                                    |
 | `api.services@1`       | A service lent to the other extensions: the `service` provider                                                                                                                                                                    |
 | `api.person-created@1` | Called when the application makes a person, again after a deletion included: clear what the extension kept under that id, so that a person made again takes nothing back. If it throws, the person is not made and the call fails |
+| `api.simulation@1`     | Answers the simulation of Dev: given a role, some profiles and maybe a person, tells what they could do, with the extension's own rules; it reads, never writes                                                                   |
 
 ## Testing
 
