@@ -16,7 +16,8 @@ export const FIXTURE_EXTENSIONS = fileURLToPath(new URL("../fixtures/extensions"
  * takes the point back.
  */
 export function withWorkflowsPoint() {
-  const nestjs = APP_KINDS.find((kind) => kind.id === "nestjs")!;
+  const nestjs = APP_KINDS.find((kind) => kind.id === "nestjs");
+  if (!nestjs) throw new Error("No kind of application is named nestjs");
   const { hookPoints = [] } = nestjs;
   nestjs.hookPoints = [...hookPoints, { id: WORKFLOWS_POINT, operation: "workflow" }];
   return () => void (nestjs.hookPoints = hookPoints);

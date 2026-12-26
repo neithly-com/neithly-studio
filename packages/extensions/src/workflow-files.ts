@@ -30,7 +30,8 @@ const text = (tokens: readonly string[] | undefined) => {
   const [token, ...more] = tokens ?? [];
   if (token === undefined || more.length > 0 || !token.startsWith('"')) return undefined;
   try {
-    return JSON.parse(token) as string;
+    const value: unknown = JSON.parse(token);
+    return typeof value === "string" ? value : undefined;
   } catch {
     return undefined;
   }
@@ -64,19 +65,20 @@ function startOf(
   const fields = fieldsOf(options);
   const on = fields?.get("on");
   const every = fields?.get("every");
-  if (!fields || (on === undefined) === (every === undefined)) {
-    return `${file}: it says what starts it once, { on: anEvent } or { every: "day at 8:00" }`;
-  }
-  if (on) {
-    const source = on.length === 1 ? imports.get(on[0]!) : undefined;
-    const from = source === undefined ? undefined : text([source.split("#")[0]!]);
+  if (on && !every) {
+    const [name = "", ...more] = on;
+    const source = more.length === 0 ? imports.get(name) : undefined;
+    const from = text(source?.split("#").slice(0, 1));
     return from?.startsWith(".") && /\.event(?:\.ts)?$/.test(from)
       ? { on: imported(file, from) }
       : `${file}: it starts on an event it imports from its file, such as "./payment-received.event"`;
   }
+  if (!fields || !every || on) {
+    return `${file}: it says what starts it once, { on: anEvent } or { every: "day at 8:00" }`;
+  }
   const time = text(every);
   if (time === undefined || cronOfEvery(time) === undefined) {
-    return `${file}: ${every!.join("")} is not a time it can start at: "15 minutes", "hour", "day at 8:00", "monday at 8:00", "month on 1 at 8:00"`;
+    return `${file}: ${every.join("")} is not a time it can start at: "15 minutes", "hour", "day at 8:00", "monday at 8:00", "month on 1 at 8:00"`;
   }
   const said = fields.get("timezone");
   if (said === undefined) return { every: time };
@@ -93,7 +95,7 @@ const MAX_ASIDE = 1000;
 function callAt(tokens: readonly string[], at: number) {
   let depth = 0;
   for (let index = at + 1; index < tokens.length && index < at + MAX_ASIDE; index += 1) {
-    const token = tokens[index]!;
+    const token = tokens[index];
     if (token === "(" && depth === 0) return index;
     if (token === "<") depth += 1;
     else if (token === ">") depth -= 1;
@@ -118,7 +120,8 @@ export function stepCalls(handler: readonly string[]): StepCall[] {
     if (open === undefined || !call) return [];
     const { end, commas } = call;
     // Its name is its first token alone: the work beside it is not copied, a step may be in it.
-    const name = (commas[0] ?? end) === open + 2 ? text([handler[open + 1]!]) : undefined;
+    const name =
+      (commas[0] ?? end) === open + 2 ? text(handler.slice(open + 1, open + 2)) : undefined;
     if (name === undefined) return [{ at, end }];
     const beside = commas[1] === undefined ? [] : [commas[1] + 1, commas[2] ?? end];
     const [from = 0, to = 0] = beside;
