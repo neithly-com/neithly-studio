@@ -4,7 +4,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 
-import type { Command } from "#src/dev";
+import { type Command, splitPair } from "#src/dev-process";
 import { postgresBin } from "#src/postgres-binaries";
 
 /**
@@ -24,6 +24,25 @@ interface Saved {
   super: string;
   rw: string;
   ro: string;
+}
+
+/** What an earlier run saved, checked: a file edited by hand or cut short is refused with a clear word. */
+function savedOf(value: unknown): Saved {
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "port" in value &&
+    typeof value.port === "number" &&
+    "super" in value &&
+    typeof value.super === "string" &&
+    "rw" in value &&
+    typeof value.rw === "string" &&
+    "ro" in value &&
+    typeof value.ro === "string"
+  ) {
+    return { port: value.port, super: value.super, rw: value.rw, ro: value.ro };
+  }
+  throw new Error("postgres.json is not what the command wrote: delete .neithly-studio/postgres");
 }
 
 export interface Database {
@@ -100,7 +119,7 @@ export function envOf(example: string, urls: { rw: string; ro: string }, existin
   const keys = new Map<string, string>(
     existing
       .split("\n")
-      .map((line): [string, string] => [line.split("=")[0]!, line.slice(line.indexOf("=") + 1)])
+      .map(splitPair)
       .filter(
         ([name, value]) =>
           ["ADMIN_API_KEY", "APPS_SECRET", "API_KEY"].includes(name) && value !== "",
@@ -109,13 +128,13 @@ export function envOf(example: string, urls: { rw: string; ro: string }, existin
   return example
     .split("\n")
     .map((line) => {
-      const [name, ...rest] = line.split("=");
-      const value = rest.join("=");
+      const [name, value] = splitPair(line);
       if (name === "DATABASE_URL") return `${name}=${urls.rw}`;
       if (name === "DATABASE_URL_RO") return `${name}=${urls.ro}`;
-      if (["ADMIN_API_KEY", "APPS_SECRET", "API_KEY"].includes(name!) && value === "") {
-        if (!keys.has(name!)) keys.set(name!, secret());
-        return `${name}=${keys.get(name!)}`;
+      if (["ADMIN_API_KEY", "APPS_SECRET", "API_KEY"].includes(name) && value === "") {
+        const key = keys.get(name) ?? secret();
+        keys.set(name, key);
+        return `${name}=${key}`;
       }
       return line;
     })
@@ -191,7 +210,7 @@ export async function startDatabase(input: DatabaseInput): Promise<Database> {
       throw new Error(`initdb failed: ${made.output.trim().split("\n").slice(-3).join(" | ")}`);
     await writeFile(savedFile, JSON.stringify(saved), { mode: 0o600 });
   } else {
-    saved = JSON.parse(await readFile(savedFile, "utf8")) as Saved;
+    saved = savedOf(JSON.parse(await readFile(savedFile, "utf8")));
   }
 
   // The port of an earlier run may be taken since, by another program: another is chosen then.

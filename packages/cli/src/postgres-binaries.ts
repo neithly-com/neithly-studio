@@ -52,7 +52,10 @@ export function postgresBin(
   const npm = process.platform === "win32" ? "npm.cmd" : "npm";
   const run = (args: string[], cwd?: string) =>
     execFileSync(npm, args, { encoding: "utf8", shell: process.platform === "win32", cwd });
-  const versions = JSON.parse(run(["view", name, "versions", "--json"])) as string[];
+  const listed: unknown = JSON.parse(run(["view", name, "versions", "--json"]));
+  const versions = Array.isArray(listed)
+    ? listed.filter((entry): entry is string => typeof entry === "string")
+    : [];
   const exact = binariesVersion(versions, version);
   if (!exact) throw new Error(`${name} ships no Postgres ${version}`);
   say(`Fetching Postgres ${version} once (${name}@${exact}), kept in ${cache}\n`);
@@ -62,7 +65,8 @@ export function postgresBin(
   const file = run(["pack", `${name}@${exact}`, "--pack-destination", download])
     .trim()
     .split(/\r?\n/)
-    .at(-1)!;
+    .at(-1);
+  if (!file) throw new Error(`npm pack of ${name}@${exact} named no file`);
   // `tar` is on Windows 10 and later, as on the others.
   execFileSync("tar", ["-xzf", join(download, file), "-C", download]);
   // The package keeps its links in a list that its install script makes again: `npm pack` runs none.
