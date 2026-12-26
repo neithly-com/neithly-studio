@@ -87,15 +87,16 @@ function Part({
       ) : (
         <h2 className="text-base font-semibold">{say(component.text)}</h2>
       );
-    case "stack":
+    case "stack": {
+      const widths = widthsOf(component.widths, component.columns);
       return (
         <div
-          style={widthsOf(component.widths, component.columns)}
+          style={widths}
           className={cn(
             component.columns > 1
               ? [
                   "grid items-start gap-4",
-                  component.widths !== undefined && component.widths.length === component.columns
+                  widths !== undefined
                     ? "md:grid-cols-[var(--screen-columns)]"
                     : component.columns === 2
                       ? "md:grid-cols-2"
@@ -110,6 +111,7 @@ function Part({
           <ScreenBody body={component.children} where={where} depth={depth} />
         </div>
       );
+    }
     case "section":
       return (
         <section

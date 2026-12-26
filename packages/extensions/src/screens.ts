@@ -450,17 +450,23 @@ const component: z.ZodType<Component> = z.lazy(() =>
   z.discriminatedUnion("type", [
     z.object({ when, type: z.literal("text"), text }),
     z.object({ type: z.literal("heading"), text, level: z.int().min(1).max(3).default(2) }),
-    z.object({
-      type: z.literal("stack"),
-      direction: z.enum(["row", "column"]).default("column"),
-      /** Side by side in this many equal columns (a grid), instead of one after the other. */
-      columns: z.int().min(1).max(3).default(1),
-      /** Relative widths of those columns (`[2, 1]`: the first twice as wide); one per column. */
-      widths: z.array(z.int().min(1).max(12)).min(2).max(3).optional(),
-      /** Drawn as a card of its own: a bordered panel. */
-      panel: z.boolean().default(false),
-      children: z.array(component).max(50),
-    }),
+    z
+      .object({
+        type: z.literal("stack"),
+        direction: z.enum(["row", "column"]).default("column"),
+        /** Side by side in this many equal columns (a grid), instead of one after the other. */
+        columns: z.int().min(1).max(3).default(1),
+        /** Relative widths of those columns (`[2, 1]`: the first twice as wide); one per column. */
+        widths: z.array(z.int().min(1).max(12)).min(2).max(3).optional(),
+        /** Drawn as a card of its own: a bordered panel. */
+        panel: z.boolean().default(false),
+        children: z.array(component).max(50),
+      })
+      // A share missing or left over would be dropped without a word by the console.
+      .refine((one) => one.widths === undefined || one.widths.length === one.columns, {
+        message: "`widths` needs one share for each column",
+        path: ["widths"],
+      }),
     z.object({
       // A titled block, with a line of explanation and a tone for its edge.
       type: z.literal("section"),

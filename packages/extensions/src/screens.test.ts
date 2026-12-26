@@ -767,6 +767,13 @@ describe("a section and columns of different widths", () => {
       }),
     });
     expect(bad.problems).toHaveLength(1);
+    const short = readScreens({
+      "p.screen.json": JSON.stringify({
+        ...valid,
+        body: [{ type: "stack", columns: 3, widths: [2, 1], children: [] }],
+      }),
+    });
+    expect(short.problems.map((one) => one.message).join()).toContain("one share for each column");
   });
 
   it("asks for the texts of a section by key, like any other", () => {
