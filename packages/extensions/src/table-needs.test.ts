@@ -5,7 +5,7 @@ import { buildPlans } from "./build";
 import { extensionSchema } from "./extension";
 import { permissionProblems } from "./permissions";
 import { planSchema, problemsOfPlan } from "./plan";
-import { emptiedColumnProblems, linkedNames, tableNeedsOf, withTypeKeys } from "./table-needs";
+import { tableNeedsOf } from "./table-needs";
 
 const PEOPLE = `import { column, users } from "@neithly-com/sdk/table";
 import { boolean, text } from "drizzle-orm/pg-core";
@@ -133,56 +133,6 @@ import { text } from "drizzle-orm/pg-core";\n`;
     expect(tableNeedsOf(open).problems).toEqual([
       expect.stringContaining("unique as true or false"),
     ]);
-  });
-});
-
-describe("a column emptied when its person goes", () => {
-  const table = (person: string, extras = "") =>
-    emptiedColumnProblems(
-      "src/notes.table.ts",
-      `import { table } from "@neithly-com/sdk/table";
-export const notes = table("notes", { id: uuid().primaryKey(), person: ${person} }${extras});`,
-    );
-  const emptied = `people.link({ onDelete: "set null" })`;
-
-  it("is refused where it may not be empty", () => {
-    const refused = [expect.stringContaining("person is emptied when its person goes")];
-    expect(table(`${emptied}.notNull()`)).toEqual(refused);
-    expect(table(`${emptied}.primaryKey()`)).toEqual(refused);
-    expect(table(emptied, ", (t) => [primaryKey({ columns: [t.id, t.person] })]")).toEqual(refused);
-  });
-
-  it("is taken where it may, and so is one that goes with its person", () => {
-    expect(table(emptied, ", (t) => [primaryKey({ columns: [t.id] })]")).toEqual([]);
-    expect(table("people.link().primaryKey()")).toEqual([]);
-    expect(table(`people.link({ onDelete: "cascade" }).notNull()`)).toEqual([]);
-  });
-});
-
-describe("the key of the extension in its files", () => {
-  it("is written after what each file asks, and nothing else changes", () => {
-    expect(withTypeKeys("src/people.ts", PEOPLE, "acme--login")).toBe(
-      PEOPLE.replace("\n});", '\n}, "acme--login");'),
-    );
-    expect(withTypeKeys("src/types/groups.type.ts", GROUPS, "acme--teams")).toBe(
-      GROUPS.replace("\n});", '\n}, "acme--teams:groups");'),
-    );
-  });
-
-  it("takes the place of one its author wrote: an extension reads its own columns", () => {
-    const other = PEOPLE.replace("\n});", '\n}, "neithly-com--basic-auth");');
-    expect(withTypeKeys("src/people.ts", other, "acme--login")).toBe(
-      PEOPLE.replace("\n});", '\n}, "acme--login");'),
-    );
-  });
-
-  it("leaves a file that asks for nothing as it is, and a trailing comma in its place", () => {
-    const text = `import { table } from "@neithly-com/sdk/table";\ndb.with(users).select();\n`;
-    expect(withTypeKeys("src/a.ts", text, "acme--login")).toBe(text);
-    const comma = `import { users } from "@neithly-com/sdk/table";\nusers.with({},);\n`;
-    expect(withTypeKeys("src/a.ts", comma, "acme--login")).toContain(
-      'users.with({}, "acme--login",)',
-    );
   });
 });
 
@@ -327,21 +277,5 @@ export const sessions = table("sessions", { id: uuid().primaryKey(), person: per
         "The table teams_sessions cannot be kept: packages/db/src/table-types.ts no longer says which table it points at",
       ]);
     });
-  });
-});
-
-describe("the names a file points at a row by", () => {
-  it("are those of the people and of the types of the extension, as the project names them", () => {
-    const files = {
-      ...FILES,
-      "src/a.table.ts": `import { people as persons } from "./people";
-import { groups } from "./types/groups.type";
-import { other } from "./other";`,
-    };
-    expect(linkedNames(files, "src/a.table.ts", "acme--teams")).toEqual({
-      persons: "users",
-      groups: "acme--teams:groups",
-    });
-    expect(linkedNames(files, "src/people.ts", "acme--teams")).toEqual({ people: "users" });
   });
 });

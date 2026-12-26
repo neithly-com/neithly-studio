@@ -41,7 +41,8 @@ export function stringOf(tokens: readonly string[] | undefined) {
   const [token, ...more] = tokens ?? [];
   if (token === undefined || more.length > 0 || !token.startsWith('"')) return undefined;
   try {
-    return JSON.parse(token) as string;
+    const text: unknown = JSON.parse(token);
+    return typeof text === "string" ? text : undefined;
   } catch {
     return undefined;
   }
@@ -59,19 +60,22 @@ export function importedFile(file: string, from: string) {
 
 /** What is between the bracket at `open` and its own closing one, cut at its commas. */
 export function partsIn(tokens: readonly string[], open: number) {
-  const parts: string[][] = [[]];
+  let part: string[] = [];
+  const parts = [part];
   let depth = 0;
-  for (let index = open; index < tokens.length; index += 1) {
-    const token = tokens[index]!;
+  for (let index = open; ; index += 1) {
+    const token = tokens[index];
+    if (token === undefined) return undefined;
     if (/^[)\]}]$/.test(token)) depth -= 1;
     if (depth === 0 && index > open) {
-      return { parts: parts[0]!.length === 0 ? [] : parts, end: index };
+      return { parts: parts.length === 1 && part.length === 0 ? [] : parts, end: index };
     }
-    if (token === "," && depth === 1) parts.push([]);
-    else if (depth > 0) parts.at(-1)!.push(token);
+    if (token === "," && depth === 1) {
+      part = [];
+      parts.push(part);
+    } else if (depth > 0) part.push(token);
     if (/^[([{]$/.test(token)) depth += 1;
   }
-  return undefined;
 }
 
 /** Where the bracket at `open` closes, and the commas that cut what is in it. */
@@ -106,15 +110,17 @@ export function importsOf(tokens: readonly string[]) {
   const names = new Map<string, string>();
   const rest: string[] = [];
   let from = -1;
-  for (let index = 0; index < tokens.length; index += 1) {
+  for (let index = 0; ; index += 1) {
+    const token = tokens[index];
+    if (token === undefined) return { names, rest };
     // Looked for once per `from`, not once per token: an event may have none.
     if (from < index) from = tokens.indexOf("from", index);
     if (from < 0) return { names, rest: [...rest, ...tokens.slice(index)] };
-    if (tokens[index] !== "import" || /^["'`(.]/.test(tokens[index + 1] ?? "")) {
-      rest.push(tokens[index]!);
+    if (token !== "import" || /^["'`(.]/.test(tokens[index + 1] ?? "")) {
+      rest.push(token);
       continue;
     }
-    const source = tokens[from + 1]!;
+    const source = tokens[from + 1] ?? "";
     const words = tokens.slice(index + 1, from).filter((token) => !/^[{}]$/.test(token));
     for (const said of words.join(" ").split(",")) {
       const [name = "", local = name] = said
@@ -125,7 +131,6 @@ export function importsOf(tokens: readonly string[]) {
     }
     index = from + 1;
   }
-  return { names, rest };
 }
 
 /** The fields of an object written as `{ orderId: z.string() }`; none when it is written otherwise. */

@@ -36,14 +36,25 @@ function usedBy(lock: Lock, locked: Lock["extensions"][string], folder: string) 
 }
 
 /** Where the project keeps its engine, a copy of the package of the base of the generator. */
-export const ENGINE_SOURCE = "packages/workflow/src/engine.ts";
+const ENGINE_SOURCE = "packages/workflow/src/engine.ts";
 
 /** The workflow engine in an API the generator wrote, and its file. */
 const ENGINE_MODULE = "#src/workflows/workflows.module";
-export const engineFile = (folder: string) => `apps/${folder}/src/workflows/workflows.module.ts`;
+const engineFile = (folder: string) => `apps/${folder}/src/workflows/workflows.module.ts`;
 
 /** Where the engine of the project says what may start a workflow. */
-export const ENGINE_REGISTRY = "packages/workflow/src/registry.ts";
+const ENGINE_REGISTRY = "packages/workflow/src/registry.ts";
+
+/**
+ * The files that say what the engine of the project can do for an extension: whether each application
+ * has it, whether it starts a workflow at a time, and whether it runs one for an extension. The code
+ * of the tool in the project may be older.
+ */
+export const engineFiles = (folders: Iterable<string>) => [
+  ...Array.from(folders, engineFile),
+  ENGINE_REGISTRY,
+  ENGINE_SOURCE,
+];
 
 /** The list of the extensions of an application, which it hands to `ExtensionsModule`. */
 export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {

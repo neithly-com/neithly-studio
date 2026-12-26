@@ -69,7 +69,7 @@ function inSteps<Db>(db: Db, stepInfo: WorkflowParts["stepInfo"]): Db {
         );
       }
       const value: unknown = Reflect.get(target, property);
-      return typeof value === "function" ? (value as () => unknown).bind(target) : value;
+      return typeof value === "function" ? value.bind(target) : value;
     },
   });
 }

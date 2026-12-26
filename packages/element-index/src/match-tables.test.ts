@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs";
-
 import { describe, expect, it } from "vitest";
 
-import { type AskedColumn, matchTables, type TypeMatch, withRealLinks } from "./match-tables";
+import type { AskedColumn } from "./match-columns";
+import { matchTables, type TypeMatch } from "./match-tables";
 import { readTableTypes, TABLE_TYPES_PATH } from "./table-types";
 
 const SCHEMA = "packages/db/src/schema.ts";
@@ -253,97 +252,5 @@ describe("tables matched to what an extension asks", () => {
     ]);
     const first = matchTables(files(), [people([], {})]).files[0]!.text;
     expect(codes({ table: { name: "teams" } }, [[TABLE_TYPES_PATH, first]])).toEqual(["typeTaken"]);
-  });
-});
-
-describe("the project check-project runs", () => {
-  const written = (name: string) =>
-    readFileSync(
-      new URL(`../../generator/fixtures/witness-tables/project/${name}`, import.meta.url),
-      "utf8",
-    );
-  /** As the formatter of a project leaves it or not: on one line, with no comma before a bracket. */
-  const flat = (text: string | undefined) =>
-    text?.replaceAll(/\s+/g, "").replaceAll(/,(?=[)}\]])/g, "");
-
-  it("has its tables matched as the tool writes it", () => {
-    const before = written("clients.table.ts")
-      .replace(/,\s*\(table\) => \[.*?\],\s*\)/s, ")")
-      .replace('import { sql } from "drizzle-orm";\n', "")
-      .replace(", uniqueIndex", "");
-    const result = matchTables(
-      [
-        [SCHEMA, ""],
-        [CLIENTS, before],
-        [TEAMS, written("teams.table.ts")],
-      ],
-      [
-        {
-          type: "users",
-          label: "Users",
-          unique: true,
-          table: { name: "clients" },
-          name: ["prenom", "nom"],
-          asked: [
-            {
-              extension: "nocode--teams",
-              columns: [
-                ask("email", "text", { unique: true, ignoreCase: true }),
-                ask("blocked", "boolean", { optional: true }),
-              ],
-              answers: { email: { column: "courriel" }, blocked: { column: "bloque" } },
-            },
-          ],
-        },
-        {
-          type: "nocode--teams:groups",
-          label: "Groups",
-          unique: true,
-          table: { name: "teams" },
-          asked: [
-            {
-              extension: "nocode--teams",
-              columns: [ask("label", "text")],
-              answers: { label: { column: "libelle" } },
-            },
-          ],
-        },
-      ],
-    );
-    expect(result.problems).toEqual([]);
-    const of = (path: string) => result.files.find((file) => file.path === path)?.text;
-    expect(flat(of(TABLE_TYPES_PATH))).toBe(flat(written("table-types.ts")));
-    expect(flat(of(CLIENTS))).toBe(flat(written("clients.table.ts")));
-  });
-});
-
-describe("a table kept after its extension", () => {
-  const PATH = "packages/db/src/kept/acme--login/sessions.table.ts";
-  const text = `import { snakeCase, text, uuid } from "drizzle-orm/pg-core";
-
-import { people } from "./people.people";
-
-export const sessionsTable = snakeCase.table("acme_sessions", {
-  id: uuid().primaryKey(),
-  person: people.link({ onDelete: "cascade" }).notNull(),
-  token: text().notNull(),
-});
-`;
-
-  it("points at the table of the project with a real foreign key", () => {
-    const types = matchTables(files(), [people([], {})]).files[0]!.text;
-    const kept = withRealLinks(PATH, text, { people: "users" }, [
-      ...files(),
-      [TABLE_TYPES_PATH, types],
-    ])!;
-    expect(kept).toContain(
-      'person: uuid().references(() => clientsTable.id, { onDelete: "cascade" }).notNull()',
-    );
-    expect(kept).toContain('import { clientsTable } from "../../tables/clients.table";');
-    expect(kept).not.toContain("people");
-  });
-
-  it("is not written when the table it points at has no type any more", () => {
-    expect(withRealLinks(PATH, text, { people: "users" }, files())).toBeUndefined();
   });
 });

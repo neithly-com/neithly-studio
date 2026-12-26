@@ -93,7 +93,7 @@ function matchesOf(
     const names = new Set(own.flatMap(({ table }) => ("name" in table ? [table.name] : [])));
     const already = typed.filter((each) => each.type === type && !names.has(each.tableName));
     if (unique && own.length + already.length === 0) {
-      const name = nameOf(from ?? asks[0]!.extension);
+      const name = nameOf(from ?? asks[0]?.extension ?? "");
       problems.push({ code: "typeUnmatched", name, type: label });
     }
     for (const { columns } of own) {

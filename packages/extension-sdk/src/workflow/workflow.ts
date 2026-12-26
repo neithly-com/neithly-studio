@@ -102,7 +102,7 @@ export function workflow(
   start: EventStart | ScheduleStart,
   handler: (context: never) => unknown,
 ): ExtensionWorkflow {
-  // Its input is what the schema of its event gave: what each form above says of it.
-  const run = handler as (context: WorkflowHandlerContext<unknown>) => unknown;
-  return { kind: "workflow", name: both(name), start, run: async (context) => run(context) };
+  // Its input is what the schema of its event gave, as each form above says: a method takes it.
+  const own: { run(context: WorkflowHandlerContext<unknown>): unknown } = { run: handler };
+  return { kind: "workflow", name: both(name), start, run: async (context) => own.run(context) };
 }

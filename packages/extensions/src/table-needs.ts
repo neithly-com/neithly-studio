@@ -1,15 +1,6 @@
 import { z } from "zod";
 
-import {
-  bracketsOf,
-  fieldsOf,
-  importedFile,
-  importsOf,
-  partsIn,
-  placedTokensOf,
-  stringOf,
-  tokensOf,
-} from "./source-tokens";
+import { fieldsOf, importedFile, importsOf, partsIn, stringOf, tokensOf } from "./source-tokens";
 
 /**
  * What an extension asks of the tables of a project (ADR 0100), read from its text without running
@@ -73,14 +64,14 @@ const FROM_TABLE = /^"(?:@neithly-com\/sdk|@repo\/extension-sdk)\/table"#(\w+)$/
 const FROM_DRIZZLE = /^"drizzle-orm\/pg-core"#(\w+)$/;
 
 /** The names a file gives the functions of the SDK it asks with, which it may import under another. */
-function sdkNames(imports: ReadonlyMap<string, string>) {
+export function sdkNames(imports: ReadonlyMap<string, string>) {
   const local = (name: string) =>
     [...imports].find(([, from]) => FROM_TABLE.exec(from)?.[1] === name)?.[0];
   return { users: local("users"), tableType: local("tableType"), column: local("column") };
 }
 
 /** Where a file opens each call `name(…)` or `name.with(…)` of the SDK, a method of the same name aside. */
-function callsOf(tokens: readonly string[], name: string | undefined, method?: string) {
+export function callsOf(tokens: readonly string[], name: string | undefined, method?: string) {
   if (name === undefined) return [];
   return tokens.flatMap((token, at) => {
     if (token !== name || tokens[at - 1] === ".") return [];
@@ -110,7 +101,7 @@ export type AskedColumns = { file: string; columns: TableNeed[] };
 export type BroughtType = AskedColumns & { label: string; unique: boolean };
 
 /** The files of an extension that may ask, each with the names it imports. */
-const filesRead = (files: Readonly<Record<string, string>>) =>
+export const filesRead = (files: Readonly<Record<string, string>>) =>
   Object.entries(files).flatMap(([file, text]) => {
     if (!file.endsWith(".ts") || file.endsWith(".test.ts")) return [];
     const { names, rest } = importsOf(tokensOf(text));
@@ -118,7 +109,7 @@ const filesRead = (files: Readonly<Record<string, string>>) =>
   });
 
 /** What each file calls the tables it can point at, for the columns that hold an identifier. */
-function targetsIn(read: ReturnType<typeof filesRead>) {
+export function targetsIn(read: ReturnType<typeof filesRead>) {
   const targets = new Map<string, string>();
   for (const { file, rest, sdk } of read) {
     for (const { at } of callsOf(rest, sdk.users, "with")) {
@@ -129,33 +120,6 @@ function targetsIn(read: ReturnType<typeof filesRead>) {
     }
   }
   return targets;
-}
-
-/**
- * The names a file of the extension `key` can point at a row by (`people.link()`), each with its
- * type as the project names it.
- */
-export function linkedNames(
-  files: Readonly<Record<string, string>>,
-  file: string,
-  key: string,
-): Record<string, string> {
-  const read = filesRead(files);
-  const targets = targetsIn(read);
-  const own = read.find((each) => each.file === file);
-  const local = [...targets].flatMap(([target, type]) =>
-    target.startsWith(`${file}#`) ? [[target.slice(file.length + 1), type] as const] : [],
-  );
-  const imported = [...(own?.names ?? [])].flatMap(([name, source]) => {
-    const type = targets.get(targetOf(file, name, source));
-    return type === undefined ? [] : [[name, type] as const];
-  });
-  return Object.fromEntries(
-    [...local, ...imported].map(([name, type]) => [
-      name,
-      type === USERS ? USERS : typeKey(key, type),
-    ]),
-  );
 }
 
 /** What an extension asks of the tables of a project, and what could not be read, one line each. */
@@ -196,14 +160,15 @@ export function tableNeedsOf(files: Readonly<Record<string, string>>): {
       );
     }
     const brought = callsOf(rest, sdk.tableType);
-    if (brought.length === 0) continue;
+    const [call] = brought;
+    if (!call) continue;
     if (!file.endsWith(".type.ts") || brought.length > 1 || !TYPE_NAME.test(typeName(file))) {
       problems.push(
         `${file}: a type of a table is alone in a file named after it, in lowercase words joined by dashes: groups.type.ts`,
       );
       continue;
     }
-    const [label, options] = partsIn(rest, brought[0]!.open)?.parts ?? [];
+    const [label, options] = partsIn(rest, call.open)?.parts ?? [];
     const said = options && fieldsOf(options);
     const text = stringOf(label);
     const unique = said?.get("unique")?.join("");
@@ -217,7 +182,7 @@ export function tableNeedsOf(files: Readonly<Record<string, string>>): {
       file,
       label: text,
       unique: unique === "true",
-      columns: columnsOf(said!.get("columns")),
+      columns: columnsOf(said?.get("columns")),
     });
   }
   const seen = new Map<string, string>();
@@ -259,7 +224,7 @@ function needOf(
   const call = value[0] === where.column && value[1] === "(" ? partsIn(value, 1) : undefined;
   const [label, builder, options] = call?.parts ?? [];
   const text = stringOf(label);
-  if (!NEED_NAME.test(name) || !text || !builder || call!.end !== value.length - 1) {
+  if (!NEED_NAME.test(name) || !text || !builder || call?.end !== value.length - 1) {
     return `${name} is written column("E-mail", text(), { optional: true }), its label as a string`;
   }
   const kind = kindOf(builder, where);
@@ -267,9 +232,9 @@ function needOf(
     return `${name} asks for ${builder.join("")}: write one of ${NEED_KINDS.map((each) => `${each}()`).join(", ")}, self() or link(), with nothing after it`;
   }
   const said = options === undefined ? new Map<string, readonly string[]>() : fieldsOf(options);
-  const flags = ["optional", "unique", "ignoreCase"] as const;
+  const flags = ["optional", "unique", "ignoreCase"];
   const known =
-    said && [...said].every(([key, is]) => flags.includes(key as never) && is.join("") === "true");
+    said && [...said].every(([key, is]) => flags.includes(key) && is.join("") === "true");
   if (!known)
     return `${name}: its options are optional, unique and ignoreCase, each true or left out`;
   if (said.has("ignoreCase") && kind.kind !== "text" && kind.kind !== "varchar") {
@@ -302,67 +267,9 @@ function kindOf(
 }
 
 /** Where what a file calls `local` is made: there, or in the file it imports it from. */
-function targetOf(file: string, local: string, source: string | undefined) {
+export function targetOf(file: string, local: string, source: string | undefined) {
   const [from = "", name = ""] = source?.split("#") ?? [];
   return source === undefined
     ? `${file}#${local}`
     : `${importedFile(file, stringOf([from]) ?? "")}#${name}`;
-}
-
-/**
- * What is wrong with the columns of a table of the extension that point at a row and are emptied when
- * it goes: one that may not be empty has PostgreSQL refuse to delete the person.
- */
-export function emptiedColumnProblems(file: string, text: string): string[] {
-  const { rest } = importsOf(tokensOf(text));
-  const at = rest.findIndex((token, index) => token === "table" && rest[index + 1] === "(");
-  const call = at < 0 ? undefined : partsIn(rest, at + 1);
-  const columns = call?.parts[1] && fieldsOf(call.parts[1]);
-  if (!call || !columns) return [];
-  const extras = (call.parts[2] ?? []).join(" ");
-  const keys = [...extras.matchAll(/\bprimaryKey \( \{ columns : \[([^\]]*)\]/g)].flatMap(
-    ([, list]) => [...list!.matchAll(/\. (\w+)/g)].map(([, name]) => name!),
-  );
-  return [...columns].flatMap(([name, value]) => {
-    const link = value.findIndex((token, index) => token === "link" && value[index + 1] === "(");
-    const options = link < 0 ? undefined : partsIn(value, link + 1);
-    if (!options?.parts[0]?.includes('"set null"')) return [];
-    const after = value.slice(options.end);
-    return after.includes("notNull") || after.includes("primaryKey") || keys.includes(name)
-      ? [
-          `${file}: ${name} is emptied when its person goes (set null), so it cannot be notNull() nor in a primary key: PostgreSQL would refuse to delete the person`,
-        ]
-      : [];
-  });
-}
-
-/**
- * A file with the key of its extension in what it asks for (`users.with({ … }, "acme--login")`), as a
- * project holds it: the columns matched are written under that key. One an author wrote is replaced:
- * an extension reads its own columns.
- */
-export function withTypeKeys(path: string, text: string, key: string) {
-  if (!/\bfrom\s*["'](?:@neithly-com\/sdk|@repo\/extension-sdk)\/table["']/.test(text)) return text;
-  const placed = placedTokensOf(text);
-  const tokens = placed.map(({ token }) => token);
-  const { users, tableType } = sdkNames(importsOf(tokens).names);
-  const brackets = bracketsOf(tokens);
-  const written = [
-    ...callsOf(tokens, users, "with").map(({ open }) => ({ open, given: 1, key })),
-    ...callsOf(tokens, tableType).map(({ open }) => ({
-      open,
-      given: 2,
-      key: typeKey(key, typeName(path)),
-    })),
-  ].toSorted((a, b) => b.open - a.open);
-  let next = text;
-  for (const call of written) {
-    const bracket = brackets.get(call.open);
-    if (!bracket || bracket.end === call.open + 1) continue;
-    const last = bracket.commas[call.given - 1] ?? bracket.end;
-    const from = placed[last - 1]!.to;
-    const to = placed[bracket.end - 1]!.to;
-    next = `${next.slice(0, from)}, "${call.key}"${next.slice(to)}`;
-  }
-  return next;
 }
