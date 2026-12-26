@@ -150,6 +150,16 @@ describe("a route written by its method", () => {
     await expect(call(wrong)).rejects.toThrow(OutputError);
   });
 
+  it("cuts the body of a reply whatever its status, and leaves the errors to error()", async () => {
+    const row = { id: "u1", passwordHash: "never sent" };
+    const moved = route.get("/a", { access: "public", output: { id: z.string() } }, () =>
+      reply(303, row),
+    );
+
+    expect(await call(moved)).toEqual({ status: 303, body: { id: "u1" } });
+    expect(() => reply(404, row)).toThrow(RangeError);
+  });
+
   it("asks for a person even once opened to everybody by whoever installed it", async () => {
     const mine = route.get("/me", { access: "user" }, ({ user }) => ({ id: user.id }));
 

@@ -79,7 +79,7 @@ export default route.get(
 - The handler is given `body`, `query`, `params`, `headers`, `request`, `user`, `settings`, `db` and `error`. That of a node is given `input`, `caller`, `settings` and `db`.
 - `throw error(status, message, { code })` answers `{ message, code }`. Without `code`, it is that of the status: `not_found`.
 - What the route gives back is checked and cut to `output`. `status` changes its status, 200 without it.
-- `return reply(status, body, headers)` answers with another status, or with headers.
+- `return reply(status, body, headers)` answers with another status, 200 to 399, or with headers. Its body is cut to `output` too.
 - `errors` lists the statuses it throws, for the OpenAPI document.
 
 ## Providers, services and the person who calls

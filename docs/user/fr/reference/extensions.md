@@ -79,7 +79,7 @@ export default route.get(
 - Le handler reçoit `body`, `query`, `params`, `headers`, `request`, `user`, `settings`, `db` et `error`. Celui d'un nœud reçoit `input`, `caller`, `settings` et `db`.
 - `throw error(statut, message, { code })` répond `{ message, code }`. Sans `code`, c'est celui du statut : `not_found`.
 - Ce que rend la route est vérifié et réduit à `output`. `status` change son statut, 200 sinon.
-- `return reply(statut, corps, en-têtes)` répond avec un autre statut, ou avec des en-têtes.
+- `return reply(statut, corps, en-têtes)` répond avec un autre statut, de 200 à 399, ou avec des en-têtes. Son corps est lui aussi réduit à `output`.
 - `errors` liste les statuts qu'elle lève, pour le document OpenAPI.
 
 ## Fournisseurs, services et la personne qui appelle

@@ -37,9 +37,16 @@ class Reply {
 }
 export type { Reply };
 
-/** Answers with a status or headers of its own: `return reply(302, undefined, { location })`. */
-export const reply = (status: number, body?: unknown, headers?: Record<string, string>) =>
-  new Reply(status, body, headers);
+/**
+ * Answers with a status or headers of its own: `return reply(302, undefined, { location })`. Its
+ * body is that of the `output`, checked as any other; an error is thrown, with `error()`.
+ */
+export function reply(status: number, body?: unknown, headers?: Record<string, string>): Reply {
+  if (!Number.isInteger(status) || status < 200 || status > 399) {
+    throw new RangeError(`${status} is not the status of a reply: 200 to 399, or throw error()`);
+  }
+  return new Reply(status, body, headers);
+}
 
 export type RouteOptions<A extends Access, Body, Query, Params, Headers, Output> = {
   /** Who may call it: `public`, `key` (the key of the application), `user`, or `{ role }`. */
@@ -82,7 +89,8 @@ export type RouteHandlerContext<
 /** The error of a route that gives back something else than its `output`: where, never the value. */
 export class OutputError extends Error {}
 
-const errorBody = z.object({ message: z.string(), code: z.string() });
+/** The runtime refuses some requests before the handler (no key, a wrong body), without a code. */
+const errorBody = z.object({ message: z.string(), code: z.string().optional() });
 
 type Any = Described | undefined;
 
@@ -160,10 +168,9 @@ function routeOf(method: HttpMethod) {
         };
         const answer = await handler(given);
         if (answer instanceof Reply) {
-          const good = answer.status >= 200 && answer.status < 300 && answer.body !== undefined;
           return {
             status: answer.status,
-            body: good ? sent(answer.body) : answer.body,
+            body: answer.body === undefined ? undefined : sent(answer.body),
             ...(answer.headers ? { headers: answer.headers } : {}),
           };
         }
