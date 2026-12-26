@@ -673,7 +673,7 @@ export function useVisualEdits({
   /** What an edit would do in the text of the latest reading, nothing written: why not, else. */
   const check = (asked: Edit): "same" | "moves" | { refused: string } => {
     if (text === undefined) return { refused: i18n.t("parts:edits.notRead") };
-    const result = editWorkflow(path, text, asked);
+    const result = editWorkflow(path, text, asked, latest.current.elements ?? NO_ELEMENTS);
     if ("refused" in result) return result;
     return result.changes.length === 0 ? "same" : "moves";
   };
@@ -687,7 +687,12 @@ export function useVisualEdits({
       if (adding.anchor && !anchor) return { refused: i18n.t("parts:edits.gone") };
       const place = adding.place(anchor);
       const named = freeNamed(path, text, place, part);
-      const result = editWorkflow(path, text, { kind: "insert", place, part: named });
+      const result = editWorkflow(
+        path,
+        text,
+        { kind: "insert", place, part: named },
+        latest.current.elements ?? NO_ELEMENTS,
+      );
       if ("refused" in result) return result;
       const after = applyChanges(text, result.changes);
       const node = insertedPart(path, text, after, throughChanges(result.changes));
