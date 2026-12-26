@@ -1023,6 +1023,7 @@ describe("adding a module to a project", () => {
     tables: ["basic_auth_users"],
     baseAddress: null,
     takenRoutes: [],
+    addressChanges: [],
     globalPrefix: null,
     renamable: [],
     routes: [{ method: "POST", path: "/auth/login" }],
@@ -1311,6 +1312,40 @@ describe("adding a module to a project", () => {
     await expect.element(field).toBeDisabled();
     await expect
       .element(dialog.getByText(/Conservée depuis l'ajout : une mise à jour ne la change pas/))
+      .toBeVisible();
+  });
+
+  it("warns, in the last step of an update, which extensions change their address, before and after (#1977)", async () => {
+    const changing = [
+      { extension: "Stripe", routes: 3, before: "/stripe", after: "/api/stripe" },
+      { extension: "Basic Auth", routes: 2, before: "/auth", after: "/api/auth" },
+    ];
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({ ...preview, globalPrefix: "/api", addressChanges: changing }),
+      ),
+      getListExtensionsMockHandler({ extensions: [fastapi, basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog");
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+    await goOn(dialog, 2);
+
+    await expect
+      .element(dialog.getByText("L'adresse des routes de 2 extensions change"))
+      .toBeVisible();
+    await expect.element(dialog.getByRole("cell", { name: /\/api\/stripe$/ })).toBeVisible();
+    await expect.element(dialog.getByRole("cell", { name: "/auth", exact: true })).toBeVisible();
+    await expect.element(dialog.getByText(/Ce projet a le préfixe \/api/)).toBeVisible();
+    await expect
+      .element(dialog.getByText("Vous pouvez rester sur la version actuelle : rien n'est écrit."))
       .toBeVisible();
   });
 
