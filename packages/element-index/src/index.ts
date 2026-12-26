@@ -52,15 +52,15 @@ export {
   TABLES_FOLDER,
   tableVariableOf,
 } from "./create-elements";
+export type { AskedColumn } from "./match-columns";
+export type { MatchProblem } from "./matched-project";
+export { withRealLinks } from "./real-links";
 export {
-  type AskedColumn,
   type ColumnAnswer,
-  type MatchProblem,
   matchTables,
   type TypedTableIn,
   typedTablesIn,
   type TypeMatch,
-  withRealLinks,
 } from "./match-tables";
 export {
   readTableTypes,

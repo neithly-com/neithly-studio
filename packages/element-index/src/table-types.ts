@@ -180,7 +180,8 @@ export function withTypedTable(text: string | undefined, typed: TypedTable): str
     );
 
   const source = sourceOf(next);
-  if (find(source, typesObject(source)!)) {
+  const types = typesObject(source);
+  if (types && find(source, types)) {
     const inOptions = (key: string, value: string) =>
       write((writer, object) => {
         const call = find(writer.source, object);
