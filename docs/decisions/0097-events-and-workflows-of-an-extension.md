@@ -1,9 +1,11 @@
 # 0097. Events and workflows brought by an extension
 
-Date: 26 December 2026. Status: proposed, waiting for the owner's approval of the diagram; nothing is
-built (#1856, feature #1849). It lifts the refusal of the `workflow` operation in ADR 0076, builds
-`workflow.events@1`, which that record left for later, and completes ADR 0022 (versions of a workflow)
-and ADR 0096 (short writing of extensions).
+Date: 26 December 2026. Status: accepted, not built (#1856, feature #1849).
+
+The owner approved the writing on the author's side. They have been shown the diagram below and have
+not approved it yet: no code is written before they do. This record lifts the refusal of the
+`workflow` operation in ADR 0076, builds `workflow.events@1`, which that record left for later, and
+completes ADR 0022 (versions of a workflow) and ADR 0096 (short writing of extensions).
 
 ## Context
 
@@ -214,7 +216,7 @@ Each is a pull request, once #1851 and #1852 are in `dev`:
 
 ## Decision diagram
 
-Waiting for the owner's approval.
+Shown to the owner on 26 December 2026, not approved yet. No code before it is.
 
 ```mermaid
 flowchart TB
