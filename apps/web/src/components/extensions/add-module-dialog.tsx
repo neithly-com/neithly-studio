@@ -4,18 +4,7 @@ import { addExtensionSchema } from "@repo/schemas";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import {
-  ArrowLeftRight,
-  FileText,
-  GitBranch,
-  KeyRound,
-  Package,
-  Plug,
-  Route,
-  Table2,
-  Workflow,
-  Zap,
-} from "lucide-react";
+import { GitBranch, Route, Table2 } from "lucide-react";
 import { type ReactNode, useDeferredValue, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -37,12 +26,7 @@ import { Consequence } from "#src/components/confirmation";
 import { AddressChanges } from "#src/components/extensions/address-changes";
 import { CommunityNotice } from "#src/components/extensions/community-notice";
 import { DependencySet } from "#src/components/extensions/dependency-set";
-import {
-  ALL_OPEN_UP_TO,
-  brought,
-  BringsList,
-  type BringsKind,
-} from "#src/components/extensions/extension-brings";
+import { ALL_OPEN_UP_TO, brought, BringsList } from "#src/components/extensions/extension-brings";
 import {
   defaultSettings,
   type Settings,
@@ -82,6 +66,7 @@ import {
   PlanWarnings,
 } from "#src/components/extensions/settings/plan-notices";
 import { GoneNamesStep } from "#src/components/extensions/updates/gone-names";
+import { useBringsOf } from "#src/components/extensions/what-it-brings";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { BusyBar, Spinner } from "#src/components/ui/busy";
@@ -95,28 +80,12 @@ import { Steps } from "#src/components/ui/steps";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { wordsOf } from "#src/lib/data/type-words";
 import { extensionLink, projectEditorLink } from "#src/lib/links";
-import { cronSaid } from "#src/lib/schedule-said";
 import { PLACE_COLOR } from "#src/lib/ui/appearance";
 import { useOverflowing } from "#src/lib/use-overflowing";
 import { cn } from "#src/lib/utils";
 
 /** What the person renamed of the tables, by the name the module gives them. */
 type Renames = Record<string, { name?: string; columns?: Record<string, string> }>;
-
-/**
- * What each hook point lets an extension do, and what to know of it before accepting it (ADR 0076).
- * One that is not here, of a newer API, is said by its name.
- */
-const HOOK_POINT_TEXTS = {
-  "nestjs.imports@1": {
-    label: "add.hookPoints.nestjsModule",
-    note: "add.hookPoints.nestjsModuleNote",
-  },
-  "api.request@1": { label: "add.hookPoints.apiRequest", note: undefined },
-} as const;
-
-const textsOf = (at: string) =>
-  at in HOOK_POINT_TEXTS ? HOOK_POINT_TEXTS[at as keyof typeof HOOK_POINT_TEXTS] : undefined;
 
 /**
  * "Add to…" a module (ADR 0051): the applications of the project, those of a kind it is not made
@@ -767,143 +736,6 @@ function filesLine(files: ExtensionPreview["files"], t: TFunction<"extensions">)
     .filter(([, count]) => count > 0)
     .map(([key, count]) => t(`add.${key}`, { count }))
     .join(", ");
-}
-
-/** As the changes of the editor colour them: added green, changed amber, removed red. */
-const FILE_TONE = {
-  added: "text-status-completed",
-  changed: "text-status-waiting",
-  removed: "text-destructive",
-} as const;
-
-function bringsOf(
-  preview: ExtensionPreview,
-  t: TFunction<"extensions">,
-  saidTime: (schedule: { cron: string; timezone: string }) => string,
-): BringsKind[] {
-  return [
-    {
-      id: "workflows",
-      label: t("add.brings.workflows"),
-      icon: Workflow,
-      color: "violet",
-      items: preview.workflows.map(({ file, label, event, schedule }) => ({
-        key: file,
-        name: label,
-        origin: t("add.definedIn", { file }),
-        ...(event === null ? {} : { note: t("add.onEvent", { event }) }),
-        ...(schedule === null ? {} : { note: saidTime(schedule), tag: t("add.startsAlone") }),
-      })),
-    },
-    {
-      id: "events",
-      label: t("add.brings.events"),
-      icon: Zap,
-      color: "amber",
-      items: preview.events.map(({ file, label }) => ({
-        key: file,
-        name: label,
-        origin: t("add.definedIn", { file }),
-      })),
-    },
-    {
-      id: "hooks",
-      label: t("add.brings.hooks"),
-      icon: Plug,
-      color: "amber",
-      items: preview.hooks.map(({ at, before, after }) => {
-        const texts = textsOf(at);
-        const details = [
-          ...(texts?.note ? [t(texts.note)] : []),
-          // Those that run before it: it comes after them.
-          ...(before.length > 0 ? [t("add.hookAfter", { names: before.join(", ") })] : []),
-          ...(after.length > 0 ? [t("add.hookBefore", { names: after.join(", ") })] : []),
-        ].join(", ");
-        return {
-          key: at,
-          name: texts ? t(texts.label) : at,
-          ...(details === "" ? {} : { note: details }),
-        };
-      }),
-    },
-    {
-      id: "tables",
-      label: t("add.brings.tables"),
-      icon: Table2,
-      color: "green",
-      items: preview.tables.map((name) => {
-        const columns = preview.renamable.find((table) => table.name === name)?.columns.length;
-        return {
-          key: name,
-          name,
-          code: true,
-          ...(columns === undefined ? {} : { note: t("add.columns", { count: columns }) }),
-        };
-      }),
-    },
-    {
-      id: "routes",
-      label: t("add.brings.routes"),
-      icon: ArrowLeftRight,
-      color: "blue",
-      // Where each answers, under the base address; the ones a route of the project answers first are marked.
-      items: preview.routes.map(({ method, path }) => {
-        const address = normalRoute(preview.baseAddress ?? "", path);
-        const taker = preview.takenRoutes.find(
-          (taken) => taken.method === method && taken.path === address,
-        );
-        return {
-          key: `${method} ${path}`,
-          name: address,
-          ...(preview.globalPrefix === null ? {} : { prefix: normalRoute(preview.globalPrefix) }),
-          method,
-          code: true,
-          ...(taker === undefined
-            ? {}
-            : {
-                tag: t("add.taken.tag"),
-                alert: true,
-                note: t("add.taken.note", { file: taker.project.file }),
-              }),
-        };
-      }),
-    },
-    {
-      id: "env",
-      label: t("add.brings.env"),
-      icon: KeyRound,
-      color: "slate",
-      items: preview.env.map(({ name }) => ({ key: name, name, code: true })),
-    },
-    {
-      id: "files",
-      folded: true,
-      label: t("add.brings.files"),
-      icon: FileText,
-      color: "slate",
-      items: preview.files.map((file) => ({
-        key: file.path,
-        name: `${t(`add.change.${file.change}`)} ${file.path}`,
-        code: true,
-        tone: FILE_TONE[file.change],
-      })),
-    },
-    {
-      id: "packages",
-      label: t("add.brings.packages"),
-      icon: Package,
-      color: "orange",
-      items: preview.dependencies.map((name) => ({ key: name, name, code: true })),
-    },
-  ];
-}
-
-/** `bringsOf` in the language of the console. */
-function useBringsOf() {
-  const { t, i18n } = useTranslation("extensions");
-  const { t: creating } = useTranslation("creating");
-  return (preview: ExtensionPreview) =>
-    bringsOf(preview, t, (schedule) => cronSaid(schedule, creating, i18n.language));
 }
 
 /** What the plan would write: its problems first, which stop it, then its warnings and its parts. */

@@ -26,6 +26,7 @@ import {
   project,
   signedIn,
 } from "#src/test-fixtures";
+import { emptyPreview } from "#src/test-preview";
 import { mockApi, renderApp } from "#src/testing";
 
 const fastapi: ExtensionItem = {
@@ -1012,34 +1013,17 @@ describe("adding a module to a project", () => {
     unrecognised: [],
   };
   const preview = {
+    ...emptyPreview,
     plan: "registration=false,session=token",
     settings: { registration: false, session: "token" },
-    installed: null,
-    conflicts: [],
     files: [
       { path: "packages/basic-auth/src/users.table.ts", change: "added" },
       { path: "apps/api/src/app.module.ts", change: "changed" },
     ],
     tables: ["basic_auth_users"],
-    baseAddress: null,
-    takenRoutes: [],
-    addressChanges: [],
-    globalPrefix: null,
-    renamable: [],
     routes: [{ method: "POST", path: "/auth/login" }],
     env: [{ name: "BASIC_AUTH_SECRET", secret: true }],
     providers: [{ kind: "auth", name: "basic" }],
-    events: [],
-    workflows: [],
-    hooks: [],
-    dependencies: [],
-    set: [],
-    choices: [],
-    satisfied: [],
-    declaredConflicts: [],
-    adaptations: [],
-    problems: [],
-    warnings: [],
   };
 
   it("says, on the page of an unmaintained extension, which extension of the project needs it", async () => {
@@ -1411,61 +1395,6 @@ describe("adding a module to a project", () => {
     await expect.element(dialog.getByText("basic_auth_users")).toBeVisible();
     await expect.element(dialog.getByText("/auth/login")).toBeVisible();
     await expect.element(dialog.getByText("BASIC_AUTH_SECRET")).toBeVisible();
-  });
-
-  it("says the workflows a module brings, what starts each, and which starts by itself", async () => {
-    const starts = { event: null, schedule: null };
-    const answer = {
-      ...preview,
-      tables: [],
-      routes: [],
-      events: [{ file: "src/payment-received.event.ts", label: "Payment received" }],
-      workflows: [
-        {
-          ...starts,
-          file: "src/thank-customer.workflow.ts",
-          label: "Thank the customer",
-          event: "Payment received",
-        },
-        {
-          ...starts,
-          file: "src/retry-failed-payments.workflow.ts",
-          label: "Retry the failed payments",
-          schedule: { cron: "0 8 * * *", timezone: "UTC" },
-        },
-        {
-          ...starts,
-          file: "src/sweep.workflow.ts",
-          label: "Sweep",
-          schedule: { cron: "*/12 * * * *", timezone: "Europe/Paris" },
-        },
-      ],
-    };
-    withOneApplication({ [MAIN_API]: "nestjs" });
-    worker.use(
-      http.post("*/projects/:projectId/extensions/:id/preview", () => HttpResponse.json(answer)),
-    );
-    const screen = await renderApp("/extensions/basic-auth?project=boutique");
-    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
-    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
-    await goOn(dialog);
-
-    const row = (name: string) => dialog.getByRole("listitem").filter({ hasText: name }).last();
-    const thank = row("Thank the customer");
-    await expect.element(thank.getByText("À chaque « Payment received »")).toBeVisible();
-    await expect.element(thank.getByText("Démarre tout seul")).not.toBeInTheDocument();
-    for (const [name, time] of [
-      ["Retry the failed payments", "Chaque jour à 08:00, heure UTC."],
-      ["Sweep", "Toutes les 12 minutes, heure de Paris."],
-    ] as const) {
-      await expect.element(row(name).getByText(time)).toBeVisible();
-      await expect.element(row(name).getByText("Démarre tout seul")).toBeVisible();
-    }
-    await expect.element(dialog.getByText("Événements", { exact: true })).toBeVisible();
-    await dialog.getByText("Retry the failed payments").hover();
-    await expect
-      .element(screen.getByText("Défini dans src/retry-failed-payments.workflow.ts"))
-      .toBeVisible();
   });
 
   it("starts with the only application checked when the module fits it", async () => {

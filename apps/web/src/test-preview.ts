@@ -1,0 +1,31 @@
+import type { ExtensionPreview } from "#src/api/generated/api.schemas";
+
+/** What adding an extension that brings nothing comes to: a test says what its own brings. */
+export const emptyPreview: ExtensionPreview = {
+  plan: "default",
+  settings: {},
+  installed: null,
+  conflicts: [],
+  files: [],
+  tables: [],
+  baseAddress: null,
+  takenRoutes: [],
+  addressChanges: [],
+  globalPrefix: null,
+  renamable: [],
+  routes: [],
+  env: [],
+  providers: [],
+  events: [],
+  workflows: [],
+  hooks: [],
+  dependencies: [],
+  set: [],
+  choices: [],
+  satisfied: [],
+  declaredConflicts: [],
+  adaptations: [],
+  problems: [],
+  warnings: [],
+  said: [],
+};
