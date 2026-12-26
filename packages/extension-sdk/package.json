@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./nestjs": "./src/nestjs.ts",
+    "./screens": "./src/screens/index.ts",
     "./testing": "./src/testing.ts"
   },
   "scripts": {
@@ -21,6 +22,7 @@
     "@nestjs/core": "catalog:",
     "@nestjs/platform-express": "catalog:",
     "@nestjs/testing": "catalog:",
+    "@repo/extensions": "workspace:*",
     "@repo/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "@types/supertest": "catalog:",
