@@ -1,4 +1,4 @@
-import { EVENTS_POINT, eventName } from "./event-files";
+import { CALL_POINT, EVENTS_POINT, eventName } from "./event-files";
 import { engineVersion, type Extension, toolEngine } from "./extension";
 import { hookPoint } from "./index";
 import type { Plan } from "./plan";
@@ -38,13 +38,21 @@ export function permissionProblems(plan: Plan, extension: Extension, path: strin
                 ? (["events", eventName(operation.file)] as const)
                 : operation.op === "workflow"
                   ? (["workflows", workflowName(operation.file)] as const)
-                  : [undefined, undefined];
+                  : operation.op === "call"
+                    ? (["workflows", operation.workflow] as const)
+                    : [undefined, undefined];
     if (list && !(permissions[list] ?? []).includes(name)) {
       problems.push(`extension.json: permissions.${list} does not name ${name}, which ${path} has`);
     }
     // An older tool has no such point: it must not offer the extension.
     const point =
-      operation.op === "hook" ? operation.at : operation.op === "event" ? EVENTS_POINT : undefined;
+      operation.op === "hook"
+        ? operation.at
+        : operation.op === "event"
+          ? EVENTS_POINT
+          : operation.op === "call"
+            ? CALL_POINT
+            : undefined;
     const asksTables = operation.op === "type" || operation.op === "people";
     const since = asksTables
       ? TABLE_TYPES_SINCE

@@ -16,6 +16,7 @@
     "./apply": "./src/apply.ts",
     "./dependencies": "./src/dependencies.ts",
     "./table-needs": "./src/table-needs.ts",
+    "./tables": "./src/tables.ts",
     "./versions": "./src/versions.ts",
     "./capabilities": "./src/capabilities.ts",
     "./lock": "./src/lock.ts",
