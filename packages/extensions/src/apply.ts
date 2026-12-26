@@ -4,6 +4,7 @@ import {
   ROLES_FILE,
   SCOPE_ID,
   adoptRoles,
+  droppedSpellings,
   markScoped,
 } from "./adopt-roles";
 import { dependantsOf, lockProblems } from "./dependencies";
@@ -484,7 +485,13 @@ export function planInstall(input: InstallInput): InstallResult {
       }
       // The first install of Permissions keeps the roles the project already had (ADR 0092).
       if (extension.id === PERMISSIONS_ID && !previous && path === "data/permissions.json") {
-        theirs = adoptRoles(theirs, input.projectFile(ROLES_FILE));
+        const roles = input.projectFile(ROLES_FILE);
+        theirs = adoptRoles(theirs, roles);
+        warnings.push(
+          ...droppedSpellings(roles).map((spelling) =>
+            messageText({ code: "spellingDropped", ...spelling }),
+          ),
+        );
       }
       changes.set(target, theirs);
     }

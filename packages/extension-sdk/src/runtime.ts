@@ -17,6 +17,7 @@ import type {
   RouteInput,
   RouteResult,
   Settings,
+  SimulationRequest,
 } from "./index";
 
 /**
@@ -147,6 +148,36 @@ export async function personCreated(
   }
   if (failed.length > 0) {
     throw new Error(`What ${failed.join(", ")} kept for the person could not be cleared`);
+  }
+}
+
+/** The extensions that answer a simulation (`api.simulation@1`), by their key. */
+export function simulatorsOf(extensions: readonly InstalledExtension[]): string[] {
+  return [
+    ...new Set(hooksAt(extensions, "api.simulation@1").map(({ extension }) => extension.slug)),
+  ];
+}
+
+/**
+ * What the extension `slug` says a role, some profiles and a person could do (`api.simulation@1`):
+ * the answer of its first hook, which the application cuts to its closed schema. Throws when the
+ * extension has none, so that a mistake is not read as "nothing to simulate".
+ */
+export async function simulate(
+  slug: string,
+  input: SimulationRequest,
+  extensions: readonly InstalledExtension[],
+  services: Record<string, unknown>,
+  environment: Record<string, string | undefined> = process.env,
+): Promise<unknown> {
+  const found = hooksAt(extensions, "api.simulation@1").find(
+    ({ extension }) => extension.slug === slug,
+  );
+  if (!found) throw new Error(`${slug} has no hook at api.simulation@1`);
+  try {
+    return await found.hook.run(input, contextOf(found.extension, services, environment));
+  } catch (error) {
+    throw new Error(`The hook api.simulation@1 of ${slug} failed`, { cause: error });
   }
 }
 

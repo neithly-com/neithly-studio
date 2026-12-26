@@ -439,6 +439,32 @@ describe("the routes of an extension in a NestJS app", () => {
     errors.mockRestore();
   });
 
+  it("asks the hook of an extension for a simulation, and names only those that have one", async () => {
+    const hook = defineHook({
+      at: "api.simulation@1",
+      run: (input) => ({
+        seen: `${input.role}:${input.profiles.join(",")}:${input.person ?? "-"}`,
+      }),
+    });
+    const nest = await app([
+      { ...demo(), slug: "a", hooks: [hook] },
+      { ...demo(), slug: "b" },
+    ]);
+    const users = nest.get<{
+      simulators: () => string[];
+      simulate: (slug: string, input: unknown) => Promise<unknown>;
+    }>(EXTENSION_USERS);
+    expect(users.simulators()).toEqual(["a"]);
+    const signal = new AbortController().signal;
+    expect(await users.simulate("a", { role: "r_user", profiles: ["p1", "p2"], signal })).toEqual({
+      seen: "r_user:p1,p2:-",
+    });
+    // An extension with no such hook is a mistake, not "nothing to simulate".
+    await expect(users.simulate("b", { role: "r_user", profiles: [], signal })).rejects.toThrow(
+      /b has no hook at api.simulation@1/,
+    );
+  });
+
   it("does not start when a service that another extension declares failed to build", async () => {
     const broken = defineProvider({
       kind: "service",

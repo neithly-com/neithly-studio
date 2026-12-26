@@ -15,6 +15,7 @@ import {
 } from "./apply";
 import { extensionSchema } from "./extension";
 import { APP_KINDS } from "./index";
+import { messageText } from "./messages";
 import { nodeFunction, nodesObject } from "./node-names";
 import { planSchema } from "./plan";
 import { SOCKETS } from "./sockets";
@@ -1224,6 +1225,17 @@ describe("the install of Permissions and of Scope", () => {
       "User",
       "Shop Manager",
     ]);
+  });
+
+  it("says which spelling of a role the first install does not keep (#1748)", () => {
+    const project = {
+      ...PROJECT,
+      "packages/db/src/roles.ts": `export const ROLES = ["admin", "Admin"] as const;\n`,
+    };
+    const result = installWith(core, project, { "data/permissions.json": SHIPPED });
+    expect(result.warnings).toContain(
+      messageText({ code: "spellingDropped", kept: "admin", dropped: "Admin" }),
+    );
   });
 
   it("does not adopt again on an update: the file the project holds is kept", () => {

@@ -2,7 +2,7 @@
 // same seen from a project, its own first; the page of one, with the applications that use it, its
 // update and its removal, refused while it is used; the import from a public GitHub repository.
 import "./styles.css";
-import { messageText } from "@repo/extensions/messages";
+import { type Message, messageText } from "@repo/extensions/messages";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -1612,12 +1612,18 @@ describe("adding a module to a project", () => {
   });
 
   it("says in the console's language why an add or a removal is refused (#1730)", async () => {
-    const messages = [
-      { code: "neededBy" as const, needers: ["basic-auth"], needed: "sessions" },
-      { code: "noDatabase" as const },
-      { code: "missingPackage" as const, package: "drizzle-orm", extension: "Sessions" },
+    const messages: Message[] = [
+      { code: "neededBy", needers: ["basic-auth"], needed: "sessions" },
+      { code: "noDatabase" },
+      { code: "spellingDropped", kept: "admin", dropped: "Admin" },
+      { code: "sameFunction", file: "a.node.ts", other: "src/b.node.ts", name: "posts.send" },
+      { code: "missingExtension", name: "basic-auth", needed: "ada/unknown" },
+      { code: "exclusive", names: "ada/one, ada/two", capability: "auth.user@1" },
+      { code: "missingPackage", package: "drizzle-orm", extension: "Sessions" },
     ];
     const said = messages.map((message) => ({ text: messageText(message), message }));
+    // A code this console does not know yet: the server's sentence is shown.
+    const newer = { text: "A newer sentence of the server", message: { code: "newerCode" } };
     worker.use(
       http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
       http.get("*/projects/:projectId/extensions", () =>
@@ -1626,8 +1632,8 @@ describe("adding a module to a project", () => {
       http.post("*/projects/:projectId/extensions/:id/preview", () =>
         HttpResponse.json({
           ...preview,
-          problems: said.map((each) => each.text),
-          said,
+          problems: [...said.map((each) => each.text), newer.text],
+          said: [...said, newer],
         }),
       ),
       getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
@@ -1656,6 +1662,12 @@ describe("adding a module to a project", () => {
     await expect
       .element(dialog.getByText(/Le projet n'a pas le paquet drizzle-orm, dont Sessions/))
       .toBeVisible();
+    await expect.element(dialog.getByText(/« Admin » ne l'est pas/)).toBeVisible();
+    // What is no extension of the instance stays as the server wrote it.
+    await expect.element(dialog.getByText(/a\.node\.ts et src\/b\.node\.ts/)).toBeVisible();
+    await expect.element(dialog.getByText(/a besoin de ada\/unknown/)).toBeVisible();
+    await expect.element(dialog.getByText(/ada\/one et ada\/two fournissent/)).toBeVisible();
+    await expect.element(dialog.getByText(newer.text)).toBeVisible();
   });
 
   it("says that the extension is broken, its technical reason folded (#1730)", async () => {
