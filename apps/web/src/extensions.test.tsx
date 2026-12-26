@@ -1877,10 +1877,10 @@ describe("adding a module to a project", () => {
       ),
       http.put("*/projects/:projectId/extensions/:id/overrides", () => {
         const message = {
-          code: "sameRoute" as const,
-          key: "POST /auth/login",
-          other: "GET /auth/me",
-          route: "GET /login",
+          code: "routeTaken" as const,
+          key: "basic-auth",
+          other: "neithly-com--other",
+          route: "POST /login",
         };
         const text = messageText(message);
         return HttpResponse.json(
@@ -1905,7 +1905,7 @@ describe("adding a module to a project", () => {
     await dialog.getByRole("button", { name: "Enregistrer en brouillons" }).click();
 
     await expect
-      .element(dialog.getByText(/répondraient toutes les deux à GET \/login/))
+      .element(dialog.getByText(/changez d'abord le chemin de cette route/))
       .toBeVisible();
   });
 
