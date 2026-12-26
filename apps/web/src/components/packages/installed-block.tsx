@@ -1,8 +1,11 @@
 import { useMutationState } from "@tanstack/react-query";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getChangePackageMutationKey } from "#src/api/generated/api";
 import { BottomBlock } from "#src/components/bottom-block";
+import { FoldHeading } from "#src/components/fold-heading";
+import { PackageLogo } from "#src/components/packages/package-logo";
 import type { PackageChoice } from "#src/components/packages/packages-panel";
 import type { InstalledDependency } from "#src/components/packages/use-installed";
 import { useInstalled } from "#src/components/packages/use-installed";
@@ -54,21 +57,24 @@ export function InstalledBlock({
 }) {
   const { t } = useTranslation("packages");
   const installed = useInstalled(projectId, branch);
+  // The groups folded, by target: kept while the panel is open, not in the preferences (yet).
+  const [folded, setFolded] = useState<string[]>([]);
   // The changes under way on this branch: the page of a package starts them, the list shows them,
   // a package being added included, which is in no manifest until its drafts are written.
   const pending = useMutationState({
     filters: { mutationKey: getChangePackageMutationKey(), status: "pending" },
     select: (mutation) => mutation.state.variables as ChangeVariables | undefined,
-  }).filter((each) => each?.projectId === projectId && each.data.branch === branch);
+  }).filter(
+    (each): each is ChangeVariables => each?.projectId === projectId && each.data.branch === branch,
+  );
   const working = (target: string, name: string) =>
-    pending.find((each) => each?.data.target === target && each.data.name === name);
+    pending.find((each) => each.data.target === target && each.data.name === name);
   const targets = installed.targets
     .map((entry) => ({
       ...entry,
-      dependencies: entry.dependencies,
       adding: pending.filter(
         (each) =>
-          each?.data.target === entry.target &&
+          each.data.target === entry.target &&
           each.data.action === "add" &&
           !entry.dependencies.some((dependency) => dependency.name === each.data.name),
       ),
@@ -77,14 +83,10 @@ export function InstalledBlock({
       pending
         .filter(
           (each) =>
-            each?.data.action === "add" &&
+            each.data.action === "add" &&
             !installed.targets.some((entry) => entry.target === each.data.target),
         )
-        .map((each) => ({
-          target: each!.data.target,
-          dependencies: [],
-          adding: [each],
-        })),
+        .map((each) => ({ target: each.data.target, dependencies: [], adding: [each] })),
     )
     .filter((entry) => entry.dependencies.length > 0 || entry.adding.length > 0);
   return (
@@ -99,21 +101,52 @@ export function InstalledBlock({
             key={entry.target}
             aria-label={entry.target === "." ? t("installed.root") : entry.target}
           >
-            <h3 className="px-2 pt-2 pb-0.5 text-xs font-medium text-muted-foreground">
+            <FoldHeading
+              folded={folded.includes(entry.target)}
+              onToggle={() =>
+                setFolded((now) =>
+                  now.includes(entry.target)
+                    ? now.filter((other) => other !== entry.target)
+                    : [...now, entry.target],
+                )
+              }
+            >
               {entry.target === "." ? t("installed.root") : entry.target}
-            </h3>
-            <ul>
+            </FoldHeading>
+            <ul hidden={folded.includes(entry.target)}>
               {entry.dependencies.map((dependency) => {
+                // What a click opens: the real name for an alias, the source for what is not from
+                // the registry. Two rows may share a registry name (a package and an alias to it).
+                const own: PackageChoice = dependency.source
+                  ? { name: dependency.name, source: dependency.source }
+                  : dependency.registryName
+                    ? { name: dependency.registryName, installedAs: dependency.name }
+                    : { name: dependency.name };
                 const change = working(entry.target, dependency.name);
                 return (
                   <li key={dependency.name}>
                     <button
                       type="button"
-                      aria-pressed={chosen?.name === dependency.name}
+                      aria-pressed={
+                        chosen?.name === own.name && chosen.installedAs === own.installedAs
+                      }
                       className={cn(row)}
-                      onClick={() => onChoose({ name: dependency.name })}
+                      onClick={() => onChoose(own)}
                     >
-                      {change && <Spinner className="size-3.5 text-primary" />}
+                      {/* The ring takes the place of the logo, at its size, with or without one. */}
+                      {change ? (
+                        <Spinner className="size-4 text-primary" />
+                      ) : (
+                        <PackageLogo
+                          projectId={projectId}
+                          name={
+                            dependency.source
+                              ? undefined
+                              : (dependency.registryName ?? dependency.name)
+                          }
+                          className="size-4"
+                        />
+                      )}
                       <span className="min-w-0 flex-1 truncate">{dependency.name}</span>
                       {change && (
                         <span className="shrink-0 text-xs text-primary">
@@ -139,10 +172,10 @@ export function InstalledBlock({
                 );
               })}
               {entry.adding.map((each) => (
-                <li key={`adding-${each?.data.name}`}>
+                <li key={`adding-${each.data.name}`}>
                   <div className={cn(row, "cursor-progress")}>
-                    <Spinner className="size-3.5 text-primary" />
-                    <span className="min-w-0 flex-1 truncate">{each?.data.name}</span>
+                    <Spinner className="size-4 text-primary" />
+                    <span className="min-w-0 flex-1 truncate">{each.data.name}</span>
                     <span className="shrink-0 text-xs text-primary">
                       {t("installed.installing")}
                     </span>

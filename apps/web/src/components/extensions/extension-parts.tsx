@@ -27,6 +27,7 @@ import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { textLink } from "#src/components/ui/text-link";
+import { statusOf } from "#src/lib/api-error";
 import { projectLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -244,14 +245,13 @@ export function Uninstall({
       onRemoved();
       await changed();
     } catch (error) {
-      const failed = error as Error & { status?: number };
-      if (failed.status === 404) {
+      if (statusOf(error) === 404) {
         setOpen(false);
         onRemoved();
         await changed();
         return;
       }
-      setFailure(t("uninstall.failed", { reason: errorMessage(failed) }));
+      setFailure(t("uninstall.failed", { reason: errorMessage(error as Error) }));
     } finally {
       setBusy(false);
     }

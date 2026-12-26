@@ -52,6 +52,8 @@
     "noDependencies": "Ce paquet n'a aucune dépendance.",
     "projectRoot": "la racine du projet",
     "installedIn": "Installé dans {{where}}",
+    "alias": "Installé sous le nom {{alias}}",
+    "notFromNpm": "Ce paquet ne vient pas de npm (sa source est {{source}}), il n'a donc pas de page.",
     "types": {
       "included": "Types inclus",
       "none": "Pas de types inclus"

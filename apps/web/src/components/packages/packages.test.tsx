@@ -78,6 +78,14 @@ const worker = mockApi(
       content,
     });
   }),
+  // Only zod has a logo (a GitHub repository); the others, like a failing answer, keep the box.
+  http.get(`*/projects/${PROJECT}/packages/logo`, ({ request }) => {
+    const name = new URL(request.url).searchParams.get("name");
+    if (name === "helmet") return HttpResponse.json({ title: "down" }, { status: 503 });
+    return HttpResponse.json({
+      logo: name === "zod" ? "data:image/png;base64,iVBORw0KGgo=" : null,
+    });
+  }),
   http.get(`*/projects/${PROJECT}/packages/popular`, ({ request }) => {
     asked.push(new URL(request.url).searchParams.get("frameworks") ?? "");
     return HttpResponse.json({
@@ -168,6 +176,24 @@ it("lists the installed packages under the explorer and opens one", async () => 
   expect(chosen).toEqual([{ name: "necord" }]);
 });
 
+it("folds a group of the installed packages from the chevron at its right, and opens it again (24 Dec)", async () => {
+  const screen = await render(
+    withClient(
+      <InstalledBlock projectId={PROJECT} branch="main" chosen={undefined} onChoose={() => {}} />,
+    ),
+  );
+  await expect.element(screen.getByText("necord")).toBeVisible();
+  const group = screen.getByRole("button", { name: /apps\/bot/ });
+  await expect.element(group).toHaveAttribute("aria-expanded", "true");
+  await group.click();
+  await expect.element(group).toHaveAttribute("aria-expanded", "false");
+  // The other group stays open, and the folded one hides its packages.
+  await expect.element(screen.getByText("necord")).not.toBeVisible();
+  await expect.element(screen.getByText("prettier")).toBeVisible();
+  await group.click();
+  await expect.element(screen.getByText("necord")).toBeVisible();
+});
+
 it("offers npm's popular packages for the frameworks of the project, without the installed ones", async () => {
   asked.length = 0;
   const chosen: unknown[] = [];
@@ -190,6 +216,14 @@ it("offers npm's popular packages for the frameworks of the project, without the
     .element(screen.getByRole("button", { name: /Already here/ }))
     .not.toBeInTheDocument();
   await expect.element(screen.getByRole("button", { name: /helmet/ })).toBeVisible();
+  // The logo the server gave is shown in the row of zod; the other rows (none, or a failed
+  // request) keep their box, and the list is the same.
+  const row = (name: RegExp) => screen.getByRole("button", { name }).element();
+  await expect
+    .poll(() => row(/zod/).querySelector("img")?.getAttribute("src"))
+    .toBe("data:image/png;base64,iVBORw0KGgo=");
+  expect(row(/helmet/).querySelector("img")).toBeNull();
+  expect(row(/helmet/).querySelector("svg")).not.toBeNull();
   // Only the name of a framework goes to npm.
   expect(asked).toEqual(["nestjs"]);
   await screen.getByRole("button", { name: /zod/ }).click();
@@ -237,6 +271,91 @@ it("shows the page of a package, with its scripts and flags, and removes it in o
   await expect
     .poll(() => sent)
     .toEqual([{ branch: "main", action: "remove", name: "necord", target: "apps/bot" }]);
+});
+
+it("opens an installed alias by the name of the registry, and offers no change to it yet (24 Dec)", async () => {
+  sent.length = 0;
+  const screen = await render(
+    withClient(
+      <PackagePage
+        projectId={PROJECT}
+        branch="main"
+        // `"native": "catalog:"` standing for `npm:necord@^7`: the page reads `necord`.
+        choice={{ name: "necord", installedAs: "native" }}
+        installed={[
+          {
+            target: "apps/bot",
+            dependencies: [{ ...dep("native", "catalog:"), registryName: "necord" }],
+          },
+        ]}
+        blocked={undefined}
+        onClose={() => {}}
+      />,
+    ),
+  );
+  await expect.element(screen.getByRole("heading", { name: /necord/ })).toBeVisible();
+  await expect.element(screen.getByText("Ce paquet n'existe pas.")).not.toBeInTheDocument();
+  // The name the manifest gives it stays visible.
+  await expect.element(screen.getByText(/Installé sous le nom native/)).toBeVisible();
+  // A change would write the name of the registry beside the alias: not offered until it is handled.
+  await expect.element(screen.getByRole("button", { name: "Retirer" })).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: /Mettre à jour|Ajouter/ }))
+    .not.toBeInTheDocument();
+  expect(sent).toEqual([]);
+});
+
+it("takes the package itself, not its alias, when both are installed (24 Dec)", async () => {
+  const screen = await render(
+    withClient(
+      <PackagePage
+        projectId={PROJECT}
+        branch="main"
+        choice={{ name: "necord" }}
+        installed={[
+          {
+            target: "apps/bot",
+            dependencies: [
+              // The alias sorts first: it must not be taken for the package.
+              { ...dep("a-native", "catalog:"), registryName: "necord" },
+              dep("necord", "^7.0.0"),
+            ],
+          },
+        ]}
+        blocked={undefined}
+        onClose={() => {}}
+      />,
+    ),
+  );
+  await expect.element(screen.getByRole("button", { name: "Retirer" })).toBeVisible();
+  await expect.element(screen.getByText(/Installé sous le nom/)).not.toBeInTheDocument();
+});
+
+it("says a package that is not from npm has no page there, and asks the registry nothing (24 Dec)", async () => {
+  const before = asked.length;
+  let read = 0;
+  worker.use(
+    http.get(`*/projects/${PROJECT}/packages/details`, () => {
+      read += 1;
+      return HttpResponse.json({}, { status: 404 });
+    }),
+  );
+  const screen = await render(
+    withClient(
+      <PackagePage
+        projectId={PROJECT}
+        branch="main"
+        choice={{ name: "@repo/tsconfig", source: "workspace:*" }}
+        installed={[]}
+        blocked={undefined}
+        onClose={() => {}}
+      />,
+    ),
+  );
+  await expect.element(screen.getByText(/sa source est workspace:\*/)).toBeVisible();
+  await expect.element(screen.getByText("Ce paquet n'existe pas.")).not.toBeInTheDocument();
+  expect(read).toBe(0);
+  expect(asked.length).toBe(before);
 });
 
 it("offers nothing to change for a role that only reads", async () => {

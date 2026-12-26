@@ -1285,6 +1285,13 @@ export class FakeExecutor implements Public<ExecutorClient> {
     return this.popularOfRegistry;
   }
 
+  /** The logos the tests have, by package name; a package not here has none. */
+  readonly logos = new Map<string, string>();
+
+  async packageLogo(name: string) {
+    return { logo: this.logos.get(name) ?? null };
+  }
+
   /** The package changes asked, in order, with the drafts they were worked out over. */
   readonly packageChanges: (ChangePackage & {
     projectId: string;
