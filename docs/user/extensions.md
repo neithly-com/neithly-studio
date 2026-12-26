@@ -58,10 +58,10 @@ A module adds code to the applications of a kind (NestJS), such as routes, table
 ![The window that adds a module to a project](images/en/extensions-add-module.webp)
 
 1. With the project open, open the module and choose **Add to the applications of** the project.
-2. Pick the branch, the applications and the settings. You can rename its tables and columns here: only the names in the database change, and an update keeps yours.
+2. The window goes by steps, each there only when it has something to ask. **Where to add it**: a warning comes first for an extension that is not official (its code runs in your application, with your data and secrets: add it only if you trust its author, and read its code through the link). Then pick the branch (a protected branch is greyed: it receives no module, update or setting) and the applications. **Settings**, when the module has some. **Tables**, when the module brings some: name the table and give each column the name it will have in the database, with its type beside it (with several tables, each is a section folded by a chevron, the first open); only the names in the database change, so the extension keeps working, and an update keeps yours. **What it brings**: what the module would write, by kind (what it plugs into, tables, routes, variables, packages), each kind folded by a chevron once the list is long.
 3. The tool adds the files as drafts of the branch you picked. It commits nothing: read the changes in the editor, then commit them like any other change. If a file it writes was saved in the meantime, from another tab for instance, nothing is written: start again.
 
-Before writing, the dialog shows the files, tables, routes and variables. **Plugs into** says what else of the application the module reaches, and which modules come before or after it there:
+Before writing, the last step shows the files, tables, routes and variables. **Plugs into** says what else of the application the module reaches, and which modules come before or after it there:
 
 | It plugs into                | What it can do                                        |
 | ---------------------------- | ----------------------------------------------------- |
@@ -106,6 +106,7 @@ An extension can say what it needs, what it does not go with, and what it adapts
 - An update raises an npm package that only the module uses. A package your code uses too keeps your version. If the module needs another major version, adding or updating it is refused: change the version in your project first.
 - A path another module has is refused.
 - A rate limit counts each caller apart: behind a proxy of the same private network, the caller is the one the proxy names in `X-Forwarded-For`.
+- An event of the module that the new version no longer sends stays as long as a file of the application uses it: the preview names those files. A version that would break the workflows on an event is refused.
 - Route changes live in `neithly-studio.extensions.json`. An update keeps them, except for a route the new version no longer has.
 - Before removing, the box lists the steps that still call the module, with their files. Change them, or the branch no longer passes its checks.
 - Removing a module also takes out of each application the npm packages only that module brought. A package that another module of the application needs, or that the code of the application still imports, stays, and the box says so.
@@ -119,12 +120,14 @@ An extension can say what it needs, what it does not go with, and what it adapts
 ## Write your own
 
 ```bash
-pnpm neithly-studio extension init <folder> --id <owner>/<name>
+pnpm neithly-studio extension init <folder> --id <owner>/<name> [--model screens|nodes|sign-in]
 pnpm neithly-studio extension build <folder>
 pnpm neithly-studio extension check <folder>
 ```
 
 To see the screens of your extension while you write them, run `pnpm neithly-studio extension preview <folder>` and open the address it prints (on your machine only). The page redraws when you save a file, lists the missing texts of each language, and writes nothing in your folder. Counts and simulations come from made-up data; the screen of a third-party extension is never shown in the tool itself.
+
+To try your extension where it really lives, run `pnpm neithly-studio extension dev <folder>`. It makes a test project in `<folder>/.neithly-studio` (hidden, and out of git), installs your extension in it the way the tool does, and runs its API; each time you save a file, the extension is installed again and the API restarts. The extensions yours requires are installed too, from the folders beside it or given with `--with <folder>` (repeat it for several). `--set name=value` picks the setting a plan is for, and `--port` the port of the API (3000). It needs `pnpm` and the network, and refuses an extension with tables for now. A mistake in `extension.ts` is told with its line.
 
 A `LICENSE` file at the root of your module is copied into each project that adds it, so that its
 notice goes with your code.
