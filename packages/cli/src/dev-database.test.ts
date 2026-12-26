@@ -37,6 +37,13 @@ describe("the .env files of the test project", () => {
     expect(lines.APPS_SECRET).toBe("keep");
   });
 
+  it("keeps the keys of an earlier run, and changes the database to the one of now", () => {
+    const first = envOf("DATABASE_URL=a\nAPI_KEY=\n", urls);
+    const again = envOf("DATABASE_URL=a\nAPI_KEY=\n", { ...urls, rw: "postgres://other" }, first);
+    expect(again).toContain("DATABASE_URL=postgres://other");
+    expect(again.split("\n")[1]).toBe(first.split("\n")[1]);
+  });
+
   it("writes one for the database package and each application, from their examples", async () => {
     const project = await mkdtemp(join(tmpdir(), "env-"));
     folders.push(project);

@@ -423,12 +423,24 @@ export async function startDev(input: DevInput): Promise<Dev | undefined> {
     );
     return true;
   };
-  if (!(await refresh())) return undefined;
+  // A database started and then a step that fails: it is stopped, not left running behind the author.
+  const failed = async () => {
+    await database?.stop();
+    return undefined;
+  };
+  if (
+    !(await refresh().catch(async (error: unknown) => {
+      await database?.stop();
+      throw error;
+    }))
+  ) {
+    return failed();
+  }
   // Bootstrap writes the .env of the API: where it is missing, an earlier run failed before it.
   const bootstrapped = withDatabase || existsSync(join(project, "apps/api/.env"));
   if (!bootstrapped && !(await input.command("pnpm", ["bootstrap"], project)).ok) {
     input.err("✗ pnpm bootstrap failed in the test project\n");
-    return undefined;
+    return failed();
   }
   return {
     refresh,

@@ -168,11 +168,18 @@ describe("extension dev", () => {
       ok: !args.includes("push"),
       output: "relation exists",
     });
+    let stopped = 0;
     const { input, err } = fakeInput(folder, {
       command: failing,
-      database: async () => ({ port: 1, url: () => "postgres://x", stop: async () => {} }),
+      database: async () => ({
+        port: 1,
+        url: () => "postgres://x",
+        stop: async () => void (stopped += 1),
+      }),
     });
     expect(await startDev(input)).toBeUndefined();
+    // The database it started is not left running behind the author.
+    expect(stopped).toBe(1);
     expect(err.join("")).toMatch(/The tables could not be made: relation exists/);
   });
 

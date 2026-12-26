@@ -45,17 +45,21 @@ export interface DatabaseInput {
 
 const secret = () => randomBytes(18).toString("hex");
 
-/** The first free port from `start` (a port of 127.0.0.1 that nothing listens on). */
-export function freePort(start: number): Promise<number> {
-  return new Promise((resolve, reject) => {
+/** Whether nothing listens on a port of 127.0.0.1. */
+export function portIsFree(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
     const server = createServer();
-    server.once("error", () => {
-      server.close();
-      if (start >= start + 200) reject(new Error("No free port"));
-      else void freePort(start + 1).then(resolve, reject);
-    });
-    server.listen(start, "127.0.0.1", () => server.close(() => resolve(start)));
+    server.once("error", () => resolve(false));
+    server.listen(port, "127.0.0.1", () => server.close(() => resolve(true)));
   });
+}
+
+/** The first free port from `start`, within 200 of it. */
+export async function freePort(start: number): Promise<number> {
+  for (let port = start; port < start + 200; port += 1) {
+    if (await portIsFree(port)) return port;
+  }
+  throw new Error(`No free port from ${start} to ${start + 199}`);
 }
 
 /** Postgres refuses to run as root, which a container or a CI job is: it runs as another user. */
@@ -91,8 +95,17 @@ await run(${JSON.stringify(url(DATABASE))}, [
 }
 
 /** What a `.env.example` becomes in the test project: its database and its keys filled in. */
-export function envOf(example: string, urls: { rw: string; ro: string }) {
-  const keys = new Map<string, string>();
+export function envOf(example: string, urls: { rw: string; ro: string }, existing = "") {
+  // The keys of an earlier run stay, so that what was set up with them (a client, a script) still works.
+  const keys = new Map<string, string>(
+    existing
+      .split("\n")
+      .map((line): [string, string] => [line.split("=")[0]!, line.slice(line.indexOf("=") + 1)])
+      .filter(
+        ([name, value]) =>
+          ["ADMIN_API_KEY", "APPS_SECRET", "API_KEY"].includes(name) && value !== "",
+      ),
+  );
   return example
     .split("\n")
     .map((line) => {
@@ -125,9 +138,9 @@ export async function writeEnvFiles(project: string, urls: { rw: string; ro: str
     const example = join(project, folder, ".env.example");
     const target = join(project, folder, ".env");
     if (!existsSync(example)) continue;
-    const text = envOf(await readFile(example, "utf8"), urls);
-    // The URLs and the keys of an earlier run stay as they were, but the database is the one now.
-    await writeFile(target, text);
+    const before = existsSync(target) ? await readFile(target, "utf8") : "";
+    // The database is the one of now; the keys are those of an earlier run.
+    await writeFile(target, envOf(await readFile(example, "utf8"), urls, before));
   }
 }
 
@@ -181,6 +194,11 @@ export async function startDatabase(input: DatabaseInput): Promise<Database> {
     saved = JSON.parse(await readFile(savedFile, "utf8")) as Saved;
   }
 
+  // The port of an earlier run may be taken since, by another program: another is chosen then.
+  if (!fresh && !existsSync(join(data, "postmaster.pid")) && !(await portIsFree(saved.port))) {
+    saved = { ...saved, port: await freePort(FIRST_PORT) };
+    await writeFile(savedFile, JSON.stringify(saved), { mode: 0o600 });
+  }
   const [program, args] = asServer(exe("pg_ctl"), [
     "-D",
     data,
