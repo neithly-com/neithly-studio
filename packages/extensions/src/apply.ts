@@ -9,7 +9,7 @@ import {
 } from "./adopt-roles";
 import { askedBefore, askedBy, catalogEntries, catalogOf, withCatalog } from "./catalog";
 import { dependantsOf, lockProblems } from "./dependencies";
-import { lockOf, planElements, withoutElements } from "./elements";
+import { elementsOff, withoutElements } from "./elements";
 import { brokenEvent, eventFileProblem, eventName, KEPT_IN_PACKAGE } from "./event-files";
 import type { Extension } from "./extension";
 import { hookNeeds, missingHookPoints } from "./hook-points";
@@ -509,21 +509,14 @@ export function planInstall(input: InstallInput): InstallResult {
     problems.push(`${folder} is already in the project, and is not ${extension.id}`);
   }
   if (apps.length === 0) problems.push("Choose at least one application");
-  // The elements turned off: asked for, else what the lock says. What an update no longer finds is
-  // dropped, and a first choice of one that is locked or unknown is a problem.
-  const offAsked = input.off !== undefined;
-  const elements = new Map(planElements(input.plan).map((element) => [element.id, element]));
-  const optional = new Set(extension.optional ?? []);
-  const off = new Set<string>();
-  for (const id of input.off ?? previous?.off ?? []) {
-    const element = elements.get(id);
-    if (element === undefined) {
-      if (offAsked) problems.push(`${id} is not an element of ${extension.id}`);
-    } else if (lockOf(input.plan, element, optional) !== undefined) {
-      // A version that makes it required again turns it back on, without a word.
-      if (offAsked) problems.push(`${id} cannot be turned off: ${extension.name} needs it`);
-    } else off.add(id);
-  }
+  const chosen = elementsOff({
+    plan: input.plan,
+    extension,
+    asked: input.off,
+    kept: previous?.off,
+  });
+  problems.push(...chosen.problems);
+  const off = chosen.off;
   const plan = withoutElements(input.plan, off);
   for (const app of apps) {
     if (!(extension.targets ?? []).includes(app.kind)) {

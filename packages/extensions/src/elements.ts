@@ -88,7 +88,8 @@ export function lockOf(
 ): ElementLock | undefined {
   if (element.kind === "workflow") {
     const called = plan.operations.some(
-      (operation) => operation.op === "call" && operation.workflow === workflowSlug(element.file!),
+      (operation) =>
+        operation.op === "call" && operation.workflow === workflowSlug(element.file ?? ""),
     );
     if (called) return "called";
   }
@@ -116,7 +117,9 @@ export function withoutElements(plan: Plan, off: ReadonlySet<string>): Plan {
     (element !== undefined && goneIds.has(element.id) ? leaves : stays).add(operation.file);
   }
   for (const element of planElements(plan)) {
-    if (element.kind === "file" && goneIds.has(element.id)) leaves.add(element.file!);
+    if (element.kind === "file" && element.file !== undefined && goneIds.has(element.id)) {
+      leaves.add(element.file);
+    }
   }
   const goneFiles = new Set([...leaves].filter((file) => !stays.has(file)));
   return {
@@ -129,4 +132,32 @@ export function withoutElements(plan: Plan, off: ReadonlySet<string>): Plan {
       return paths.length === 0 ? [] : [{ ...operation, paths }];
     }),
   };
+}
+
+/**
+ * The elements that are off: those asked for, else those the lock kept. One an update no longer
+ * finds is dropped, and a locked or unknown one that is asked for is a problem. A version that makes
+ * a kept one required again turns it back on, without a word.
+ */
+export function elementsOff(input: {
+  plan: Plan;
+  extension: { id: string; name: string; optional?: readonly string[] | undefined };
+  asked: readonly string[] | undefined;
+  kept: readonly string[] | undefined;
+}) {
+  const { plan, extension, asked, kept } = input;
+  const elements = new Map(planElements(plan).map((element) => [element.id, element]));
+  const optional = new Set(extension.optional ?? []);
+  const off = new Set<string>();
+  const problems: string[] = [];
+  for (const id of asked ?? kept ?? []) {
+    const element = elements.get(id);
+    if (element === undefined) {
+      if (asked !== undefined) problems.push(`${id} is not an element of ${extension.id}`);
+    } else if (lockOf(plan, element, optional) !== undefined) {
+      if (asked !== undefined)
+        problems.push(`${id} cannot be turned off: ${extension.name} needs it`);
+    } else off.add(id);
+  }
+  return { off, problems };
 }
