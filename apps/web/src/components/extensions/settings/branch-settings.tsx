@@ -108,9 +108,7 @@ export function BranchSettings({
           : await setProjectServices(project.id, { branch, ...chosen }),
       );
     } catch (error) {
-      const reason =
-        refusal(error, extension.name) ??
-        (error instanceof Error ? repositoryRefusal(error) : String(error));
+      const reason = refusal(error, extension.name) ?? repositoryRefusal(error);
       setFailure(t("add.failed", { reason }));
     } finally {
       onBusy(false);
