@@ -1,24 +1,30 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { LOCK_FILE, planRemove, readLock } from "./apply";
-import { withWorkflowsPoint } from "./fixtures";
+import { extensionSchema } from "./extension";
 import { CLEAN, FILES, KEY, LIST, PROJECT, applied, install } from "./workflows.fixture";
 
 // An extension with workflows (ADR 0097): how the engine of an application is given them.
 
-it("is refused until an update can keep the code of the runs under way", () => {
-  const { problems, changes } = install(FILES);
-  expect(problems).toEqual(["apps/api has no hook point for the workflow src/thank.workflow.ts"]);
+it("is refused by an application that runs no workflow", () => {
+  const extension = extensionSchema.parse({
+    manifest: 2,
+    kind: "module",
+    id: "acme/stripe",
+    name: "Stripe",
+    version: "1.0.0",
+    targets: ["nestjs", "vite"],
+  });
+  const apps = [{ folder: "api", kind: "vite" }];
+  const { problems, changes } = install(FILES, PROJECT, { extension, apps });
+  expect(problems).toEqual([
+    "apps/api has no hook point for the event src/paid.event.ts",
+    "apps/api has no hook point for the workflow src/thank.workflow.ts",
+  ]);
   expect(changes).toEqual([]);
 });
 
-describe("once an application takes workflows", () => {
-  let takeBack = () => {};
-  beforeAll(() => {
-    takeBack = withWorkflowsPoint();
-  });
-  afterAll(() => takeBack());
-
+describe("an application that takes workflows", () => {
   it("gives each to the engine of the application, by the name of its file", () => {
     const { problems, after } = install(FILES);
     expect(problems).toEqual([]);

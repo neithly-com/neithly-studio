@@ -390,7 +390,7 @@ function Choices({
   initialApps: string[];
   initialSettings: Settings;
 }) {
-  const { t, i18n } = useTranslation(["extensions", "common"]);
+  const { t } = useTranslation(["extensions", "common"]);
   const kindsOf = useBringsOf();
   const scroller = useRef<HTMLDivElement>(null);
   const overflowing = useOverflowing(scroller);

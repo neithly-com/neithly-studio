@@ -7,6 +7,7 @@
  */
 import { CALL_POINT, EVENTS_POINT } from "./event-files";
 import { ANSWERS_POINT } from "./services";
+import { WORKFLOWS_POINT } from "./workflow-files";
 
 /**
  * What an application is to the console: an API or a web app. It is what the platform keeps of an
@@ -159,6 +160,7 @@ const nestjs: AppKind = {
     { id: EVENTS_POINT, operation: "event", since: "2026.12.27" },
     { id: ANSWERS_POINT, operation: "answer", since: "2026.12.28" },
     { id: CALL_POINT, operation: "call", since: "2026.12.27" },
+    { id: WORKFLOWS_POINT, operation: "workflow", since: "2026.12.27" },
     {
       id: "nestjs.imports@1",
       operation: "hook",

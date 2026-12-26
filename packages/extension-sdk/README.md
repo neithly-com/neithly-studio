@@ -187,8 +187,8 @@ export default route.post("/webhook", { access: "public", body }, async ({ body,
 
 `workflow(name, { on }, handler)` in a `*.workflow.ts` file is a workflow of the extension, which the engine of
 the application runs (ADR 0097): `run-workflow.ts` makes it a class with the `@Workflow` of the application, known as
-`acme--stripe--thank-customer`. The tool refuses to install one yet: its preview has to say
-what starts by itself first (#1939).
+`acme--stripe--thank-customer`. The preview of the tool says what starts it, and that one
+of a time starts by itself.
 
 ```ts
 import paymentReceived from "./payment-received.event";
