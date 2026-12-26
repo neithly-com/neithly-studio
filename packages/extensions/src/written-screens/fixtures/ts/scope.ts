@@ -1,5 +1,5 @@
-import type { Cell } from "../../fields";
-import type { ChoiceOption } from "../../fields";
+import type { Cell } from "@repo/extension-sdk/screens";
+import type { ChoiceOption } from "@repo/extension-sdk/screens";
 import {
   badge,
   boolean,
@@ -21,7 +21,7 @@ import {
   string,
   text,
   toggle,
-} from "../../index";
+} from "@repo/extension-sdk/screens";
 
 const scope = data("scope", {
   groups: shape({

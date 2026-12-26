@@ -15,7 +15,7 @@ export {
   textInput,
   toggle,
 } from "./fields";
-export type { ChoiceOption, Icon, SlotId, Tone } from "./fields";
+export type { Cell, ChoiceOption, Icon, SlotId, Tone } from "./fields";
 export {
   badge,
   callout,
