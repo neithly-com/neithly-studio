@@ -255,7 +255,7 @@ describe("an extension that asks, in its plan and in a project", () => {
     const { result, written } = install("acme/teams");
     expect(result.problems).toEqual([]);
     const lock = readLock(written.get(LOCK_FILE)!);
-    expect(lock.version).toBe(8);
+    expect(lock.version).toBe(9);
     expect(lock.extensions["acme--teams"]).toMatchObject({
       types: [{ file: "src/types/groups.type.ts", label: "Groups", unique: true }],
       people: [email, blocked],

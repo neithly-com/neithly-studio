@@ -5,7 +5,7 @@
  * languages (FastAPI) come from extensions (`./extension`), which the servers read at startup and
  * pass to the functions here.
  */
-import { EVENTS_POINT } from "./event-files";
+import { CALL_POINT, EVENTS_POINT } from "./event-files";
 import { TABLE_POINTS } from "./table-needs";
 
 /**
@@ -90,6 +90,7 @@ export type HookPoint = {
     | "node"
     | "event"
     | "workflow"
+    | "call"
     | "table"
     | "type"
     | "people"
@@ -157,6 +158,7 @@ const nestjs: AppKind = {
     { id: "api.services@1", operation: "provider", provider: "service" },
     { id: "workflow.nodes@1", operation: "node" },
     { id: EVENTS_POINT, operation: "event", since: "2026.12.27" },
+    { id: CALL_POINT, operation: "call", since: "2026.12.27" },
     {
       id: "nestjs.imports@1",
       operation: "hook",

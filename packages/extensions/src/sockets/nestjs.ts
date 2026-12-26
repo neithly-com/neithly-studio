@@ -35,6 +35,9 @@ function usedBy(lock: Lock, locked: Lock["extensions"][string], folder: string) 
   return [...keys].sort();
 }
 
+/** Where the project keeps its engine, a copy of the package of the base of the generator. */
+export const ENGINE_SOURCE = "packages/workflow/src/engine.ts";
+
 /** The workflow engine in an API the generator wrote, and its file. */
 const ENGINE_MODULE = "#src/workflows/workflows.module";
 export const engineFile = (folder: string) => `apps/${folder}/src/workflows/workflows.module.ts`;
@@ -206,14 +209,20 @@ export const nestjsSocket: Socket = (lock, folder, read) => {
   };
   // What a kind alone cannot tell: an API may have been made without the engine, or before it.
   const here = Object.values(lock.extensions).filter((locked) => locked.apps.includes(folder));
-  const sender = here.find((locked) => (locked.events ?? []).length > 0);
-  const runner = here.find((locked) => (locked.workflows ?? []).length > 0);
-  if ((sender ?? runner) && !read(engineFile(folder))?.includes("static forFeature(")) {
+  const calls = here.some((locked) => (locked.calls ?? []).length > 0);
+  const needs = here.find((locked) =>
+    [locked.events, locked.workflows, locked.calls].some((list) => (list ?? []).length > 0),
+  );
+  // The engine of the project is its own copy of `packages/workflow`: a call needs `callWorkflow`,
+  // which a project generated before it lacks, though it has `forFeature`.
+  if (
+    needs &&
+    (!read(engineFile(folder))?.includes("static forFeature(") ||
+      (calls && !read(ENGINE_SOURCE)?.includes("callWorkflow")))
+  ) {
     return {
       files: [list],
-      problem: sender
-        ? messageText({ code: "noEngine", folder, id: sender.id })
-        : messageText({ code: "noEngineRuns", folder, id: runner!.id }),
+      problem: messageText({ code: "noEngine", folder, id: needs.id }),
     };
   }
   const scheduled = here.find((locked) =>
