@@ -592,12 +592,7 @@ const component: z.ZodType<Component> = z.lazy(() =>
         .array(z.object({ text, tone: tone().optional() }))
         .max(10)
         .optional(),
-      /**
-       * A last column, « Used by »: where the code of the project asks for what each row names, as
-       * the tool reads it (`@repo/element-index`). `permissions`: the named permission of the row,
-       * by its title (`orders.cancel`). It draws one icon per kind of place (route, workflow, event,
-       * scheduled start, code); an icon lists the files in a tooltip, the first ones only.
-       */
+      // A last column, « Used by »: where the code asks for what each row names (docs/dev/extension-screens.md).
       usedBy: z.object({ title: text, tool: z.literal("permissions") }).optional(),
     }),
     z.object({ when, type: z.literal("badge"), text, tone: tone().default("neutral") }),
