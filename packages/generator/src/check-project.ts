@@ -31,7 +31,7 @@ import { withWorkflowsPoint } from "@repo/extensions/fixtures";
 import { runtimeFiles } from "@repo/extensions/runtime-files";
 
 import { blockDocument, type BlockDocument, blockFilesOf, importBlock } from "./blocks";
-import { checkRestarts } from "./check-restarts";
+import { checkRestarts, checkUpdate } from "./check-restarts";
 import { projectName } from "./monorepo";
 import { ALL_PIECES, type Piece } from "./pieces";
 import { generateInto } from "./project";
@@ -461,14 +461,17 @@ function addExtension(
   project: string,
   { folder, id, paths }: typeof WITNESS,
   apps: readonly string[] = ["api"],
+  /** What a release changes of the first one. */
+  release?: { version: string; change: (path: string, text: string) => string },
 ) {
-  const extensionFile = witnessFile(folder);
+  const first = witnessFile(folder);
+  const extensionFile = (path: string) => release?.change(path, first(path)) ?? first(path);
   const extension = extensionSchema.parse({
     manifest: 2,
     kind: "module",
     id,
     name: "Witness",
-    version: "1.0.0",
+    version: release?.version ?? "1.0.0",
     targets: ["nestjs"],
   });
   const built = buildPlans(
@@ -484,10 +487,40 @@ function addExtension(
     source: { repository: id, folder: "", commit: "0".repeat(40) },
     extensionFile,
     projectFile: fileOf(project),
+    baseFile: first,
     sdkFiles,
   });
   const written = write(project, { ...added, problems: [...built.problems, ...added.problems] });
   return { slug: extension.key, sdkFiles, written };
+}
+
+/** The witness of the workflows updated, then removed and added again, in the applications of `project`. */
+function changesOf(project: string, apps: readonly string[], build: () => void) {
+  const release = {
+    version: "2.0.0",
+    change: (path: string, text: string) =>
+      path === "src/print-ticket.workflow.ts"
+        ? text
+            .replace(`"Tell the project"`, `"Tell everyone"`)
+            .replace(`say("told")`, `say("told otherwise")`)
+        : text,
+  };
+  const add = () => addExtension(project, TICKETS, apps, release);
+  return {
+    update() {
+      add();
+      build();
+    },
+    addAgain() {
+      const { slug, sdkFiles } = add();
+      write(
+        project,
+        planRemove({ slug, deleteTables: false, projectFile: fileOf(project), sdkFiles }),
+      );
+      add();
+      build();
+    },
+  };
 }
 
 /**
@@ -560,9 +593,8 @@ async function check(keep: boolean) {
   }
   // An extension that sends an event to the engine of the boutique, and a workflow it starts; its own
   // workflows, in both applications.
-  const takeBack = withWorkflowsPoint();
+  withWorkflowsPoint();
   const { written } = addExtension(PROJECT, TICKETS, ["api", "shipping"]);
-  takeBack();
   cpSync(
     join(FIXTURES, TICKETS.folder, "witness-events.test.ts"),
     join(PROJECT, "apps/api/src/witness-events.test.ts"),
@@ -582,6 +614,15 @@ async function check(keep: boolean) {
   run("pnpm turbo run lint typecheck test build");
   console.log("\nIts applications, killed while the workflows of the extension run.");
   await checkRestarts(PROJECT, ["api", "shipping"]);
+  console.log("\nThe extension updated while one of its workflows waits, then added again.");
+  await checkUpdate(
+    PROJECT,
+    "api",
+    changesOf(PROJECT, ["api", "shipping"], () => {
+      run("pnpm install --no-frozen-lockfile");
+      run("pnpm turbo run lint typecheck build");
+    }),
+  );
 
   console.log("\nThe generated project passes its full check.");
   if (keep) {
