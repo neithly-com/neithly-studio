@@ -124,6 +124,19 @@
       "other": "The import failed: {{reason}}"
     }
   },
+  "settingsTab": {
+    "protectedTag": "protected",
+    "installedOn": "Installed on {{branch}}",
+    "read": "Version {{version}} · settings read from the branch",
+    "notThere": "{{name}} is not on {{branch}}: pick the branch where it is added.",
+    "protected": "{{branch}} is protected: its settings are read here and changed on another branch.",
+    "changed_one": "{{count}} setting changed.",
+    "changed_other": "{{count}} settings changed.",
+    "pending_one": "{{count}} setting changed · {{files}} files would be rewritten as drafts on {{branch}}, nothing is committed.",
+    "pending_other": "{{count}} settings changed · {{files}} files would be rewritten as drafts on {{branch}}, nothing is committed.",
+    "done": "Applied as drafts on {{branch}}.",
+    "apply": "Apply as drafts"
+  },
   "add": {
     "pickApps": "Pick at least one application to see what the module writes.",
     "open": "Add to the applications of {{project}}",
@@ -359,6 +372,7 @@
       "label": "Parts of the page of {{name}}",
       "docs": "Documentation",
       "brings": "What it brings",
+      "settings": "Settings",
       "versions": "Versions",
       "uses": "Applications",
       "source": "Source",
@@ -463,6 +477,7 @@
     "settingElsewhere": "The setting {{setting}} goes from {{before}} to {{after}} in {{apps}} too: an extension has the same settings in the whole project.",
     "noManifest": "apps/{{folder}} has no package.json.",
     "tableTaken": "The table {{table}} is the table of {{other}} already.",
+    "tableInProject": "The project has a table {{table}} already, in {{path}}: give that of the extension another name.",
     "tableTwice": "Two tables of the module are named {{table}}.",
     "notRenamable": "{{table}}: The table is not declared the way modules do, so it cannot be renamed.",
     "badTableName": "{{table}}: {{name}} is not a table name: lower-case letters, digits and _.",
@@ -507,7 +522,7 @@
     "typedCallsCut": "Some calls of runExtensionNode may keep that form: the search of the project was cut short.",
     "stepStillCalls": "{{path}}, step {{step}}, still calls {{call}}: it fails without the extension.",
     "stillCalls": "{{path}} still calls {{call}}: it fails without the extension.",
-    "noEngine": "apps/{{folder}} has no workflow engine, which carries the events of {{id}}. Add the workflows to it, or update the code of the tool, first.",
+    "noEngine": "apps/{{folder}} has no workflow engine, which {{id}} needs for its events or its workflows. Add the workflows to it, or update the code of the tool, first.",
     "eventField": "{{name}} {{version}} changes {{field}} in the event {{event}}. A workflow under way may still read it as it was, so this version cannot replace the one of the project.",
     "eventContent": "{{name}} {{version}} changes what the event {{event}} carries. A workflow under way may still read it as it was, so this version cannot replace the one of the project.",
     "eventKept": "{{name}} {{version}} no longer sends the event {{event}}, still used in {{files}}. It stays declared, but starts nothing any more.",
