@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { checkExtensionFully, problemsOf } from "#src/check-extension";
-import type { Command } from "#src/dev";
 import { devAssets } from "#src/dev-assets";
+import type { Command } from "#src/dev-process";
 import { initExtension } from "#src/init";
 
 const folders: string[] = [];

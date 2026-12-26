@@ -4,8 +4,10 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { type Command, chosenSettings, DEV_FOLDER, type DevInput, startDev } from "#src/dev";
+import { DEV_FOLDER, type DevInput, startDev } from "#src/dev";
 import { devAssets } from "#src/dev-assets";
+import { chosenSettings } from "#src/dev-load";
+import type { Command } from "#src/dev-process";
 import { readExtension } from "#src/extension";
 import { initExtension } from "#src/init";
 

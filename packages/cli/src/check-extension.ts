@@ -2,7 +2,8 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { type Command, type DevInput, startDev } from "#src/dev";
+import { type DevInput, startDev } from "#src/dev";
+import type { Command } from "#src/dev-process";
 import { checkExtensionFolder } from "#src/extension";
 
 /**
