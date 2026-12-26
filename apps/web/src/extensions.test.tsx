@@ -1021,6 +1021,9 @@ describe("adding a module to a project", () => {
       { path: "apps/api/src/app.module.ts", change: "changed" },
     ],
     tables: ["basic_auth_users"],
+    baseAddress: null,
+    takenRoutes: [],
+    globalPrefix: null,
     renamable: [],
     routes: [{ method: "POST", path: "/auth/login" }],
     env: [{ name: "BASIC_AUTH_SECRET", secret: true }],
@@ -1202,6 +1205,112 @@ describe("adding a module to a project", () => {
     ]);
     await expect
       .element(dialog.getByRole("link", { name: "Ouvrir la branche dans l'éditeur" }))
+      .toBeVisible();
+  });
+
+  it("asks the base address after the applications and warns of the routes of the project that answer there (#1993)", async () => {
+    const asked: { baseAddress?: string }[] = [];
+    const taken = {
+      method: "GET",
+      path: "/billing/payments",
+      project: {
+        method: "GET",
+        path: "/billing/payments",
+        file: "src/billing/billing.controller.ts",
+      },
+    };
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", async ({ request }) => {
+        const body = (await request.json()) as { baseAddress?: string };
+        asked.push(body);
+        return HttpResponse.json({
+          ...preview,
+          baseAddress: body.baseAddress ?? null,
+          globalPrefix: "/api",
+          routes: [
+            { method: "POST", path: "/webhook" },
+            { method: "GET", path: "/payments" },
+          ],
+          takenRoutes: body.baseAddress === "/billing" ? [taken] : [],
+        });
+      }),
+      getListExtensionsMockHandler({ extensions: [fastapi, basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+    const field = dialog.getByRole("textbox", { name: "Adresse de base" });
+    await expect.element(field).toBeVisible();
+    // The prefix of the project is said before the field, as the mockup draws it.
+    await expect.element(dialog.getByText("/api", { exact: true })).toBeVisible();
+    await expect.element(dialog.getByText(/après le préfixe \/api du projet/)).toBeVisible();
+
+    // Typed half way, it is said under the field and not sent: the preview keeps what it read.
+    await field.fill("b");
+    await expect.element(dialog.getByText(/Une adresse de base commence par/)).toBeVisible();
+    await expect.element(dialog.getByRole("button", { name: "Continuer" })).toBeDisabled();
+    expect(asked.some((body) => body.baseAddress === "b")).toBe(false);
+
+    await field.fill("/billing");
+    await expect
+      .element(dialog.getByText(/GET \/api\/billing\/payments est déjà servie par le projet/))
+      .toBeVisible();
+
+    // The settings of the module, then what it brings.
+    await goOn(dialog, 2);
+    await expect
+      .element(dialog.getByRole("listitem").filter({ hasText: /^POST\/api\/billing\/webhook$/ }))
+      .toBeVisible();
+    await expect.element(dialog.getByText("Déjà prise", { exact: true })).toBeVisible();
+    await expect
+      .element(dialog.getByText("Déjà servie par src/billing/billing.controller.ts"))
+      .toBeVisible();
+  });
+
+  it("shows the base address of an installed extension and keeps it: an update does not change it (#1993)", async () => {
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({
+          branch: "main",
+          extensions: [
+            {
+              slug: "basic-auth",
+              id: "neithly-com/basic-auth",
+              version: "1.0.0",
+              apps: ["api"],
+              settings: { registration: false, session: "token" },
+              tables: [],
+              routes: [],
+            },
+          ],
+        }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({
+          ...preview,
+          installed: "1.0.0",
+          baseAddress: "/auth",
+          globalPrefix: "/api",
+        }),
+      ),
+      getListExtensionsMockHandler({ extensions: [fastapi, basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog");
+    const field = dialog.getByRole("textbox", { name: "Adresse de base" });
+    await expect.element(field).toHaveValue("/auth");
+    await expect.element(field).toBeDisabled();
+    await expect
+      .element(dialog.getByText(/Conservée depuis l'ajout : une mise à jour ne la change pas/))
       .toBeVisible();
   });
 
@@ -1495,6 +1604,96 @@ describe("adding a module to a project", () => {
     await expect.poll(() => asked.map((each) => each.branch)).toContain("main");
   });
 
+  describe("the tab of the settings of an installed extension", () => {
+    const here = (branch: string) => ({
+      branch,
+      extensions: [
+        {
+          slug: "basic-auth",
+          id: "neithly-com/basic-auth",
+          version: "1.0.0",
+          apps: ["api"],
+          settings: { registration: true, session: "token" },
+          tables: [],
+          routes: [],
+        },
+      ],
+    });
+
+    it("applies a changed setting as drafts on the branch", async () => {
+      const added: Record<string, unknown>[] = [];
+      worker.use(
+        http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+        http.get("*/projects/:projectId/extensions", ({ request }) =>
+          HttpResponse.json(here(new URL(request.url).searchParams.get("branch") ?? "")),
+        ),
+        http.post("*/projects/:projectId/extensions/:id/preview", () =>
+          HttpResponse.json({ ...preview, files: [{ path: "a.ts", change: "changed" }] }),
+        ),
+        http.post("*/projects/:projectId/extensions/:id", async ({ request }) => {
+          added.push((await request.json()) as Record<string, unknown>);
+          return HttpResponse.json(
+            { branch: "ext/basic-auth", files: [], extensions: ["basic-auth"] },
+            { status: 201 },
+          );
+        }),
+        getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+      );
+      const screen = await renderApp("/extensions/basic-auth?project=boutique&tab=settings");
+      const apply = screen.getByRole("button", { name: "Appliquer en brouillons" });
+      await expect.element(screen.getByRole("switch", { name: "Inscription" })).toBeChecked();
+      // Nothing changed, nothing to apply.
+      await expect.element(apply).toBeDisabled();
+      await screen.getByRole("switch", { name: "Inscription" }).click();
+      await expect.element(screen.getByText(/1 réglage modifié/)).toBeVisible();
+      await expect.element(apply).toBeEnabled();
+      await apply.click();
+      await expect.poll(() => added.length).toBe(1);
+      expect(added[0]?.settings).toEqual({ registration: false, session: "token" });
+      // Another setting changed after it is a new thing to apply, counted again.
+      await screen.getByRole("switch", { name: "Inscription" }).click();
+      await expect.element(screen.getByText(/Appliqué en brouillons sur/)).not.toBeInTheDocument();
+    });
+
+    it("reads the settings of a protected branch and never changes them there", async () => {
+      worker.use(
+        getListProjectsMockHandler({
+          projects: [
+            {
+              ...project,
+              environments: project.environments.map((environment, index) =>
+                index === 0
+                  ? { ...environment, readByBrowser: true, branch: "main", protected: true }
+                  : environment,
+              ),
+            },
+          ],
+        }),
+        getGetRepositoryMockHandler({
+          ...localRepository,
+          workspace: {
+            defaultBranch: "main",
+            branches: [{ name: "main", head: "1".repeat(40) }],
+          },
+        }),
+        http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+        http.get("*/projects/:projectId/extensions", ({ request }) =>
+          HttpResponse.json(here(new URL(request.url).searchParams.get("branch") ?? "")),
+        ),
+        getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+      );
+      const screen = await renderApp("/extensions/basic-auth?project=boutique&tab=settings");
+      await expect
+        .element(screen.getByText(/main est protégée : ses réglages se lisent ici/))
+        .toBeVisible();
+      await expect.element(screen.getByRole("switch", { name: "Inscription" })).toBeChecked();
+      await expect.element(screen.getByRole("switch", { name: "Inscription" })).toBeDisabled();
+      await expect
+        .element(screen.getByRole("button", { name: "Appliquer en brouillons" }))
+        .toBeDisabled();
+    });
+  });
+
   it("never offers a protected branch: the module goes on another one, and main stays greyed", async () => {
     const asked: string[] = [];
     worker.use(
@@ -1706,6 +1905,56 @@ describe("adding a module to a project", () => {
     await name.fill("members");
     await expect.element(dialog.getByRole("alert")).not.toBeInTheDocument();
     await expect.element(name).toHaveValue("members");
+  });
+
+  it("lets a table be renamed when the project has one of its name already (#1969)", async () => {
+    const path = "packages/db/src/tables/basic-auth-users.table.ts";
+    const message: Message = { code: "tableInProject", table: "basic_auth_users", path };
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", async ({ request }) => {
+        const body = (await request.json()) as { tables?: Record<string, { name?: string }> };
+        const name = body.tables?.["basic_auth_users"]?.name ?? "basic_auth_users";
+        const isTaken = name === "basic_auth_users";
+        const said = isTaken ? [{ text: messageText(message), message }] : [];
+        return HttpResponse.json({
+          ...preview,
+          tables: [name],
+          renamable: [{ original: "basic_auth_users", name, columns: [{ key: "id", name: "id" }] }],
+          problems: said.map((each) => each.text),
+          said,
+        });
+      }),
+      getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+
+    await goOn(dialog);
+    await expect
+      .element(dialog.getByRole("alert"))
+      .toHaveTextContent(
+        `Le projet a déjà une table basic_auth_users, dans ${path} : donnez un autre nom à celle de l'extension.`,
+      );
+    // The last step says it as well, and adds nothing until the table has another name.
+    await goOn(dialog, 1);
+    await expect
+      .element(dialog.getByRole("button", { name: "Ajouter en brouillons" }))
+      .toBeDisabled();
+    await dialog.getByRole("button", { name: "Retour" }).click();
+    await dialog.getByRole("textbox", { name: "Nom de la table" }).fill("members");
+    await expect.element(dialog.getByRole("alert")).not.toBeInTheDocument();
+    await goOn(dialog, 1);
+    await expect
+      .element(dialog.getByRole("button", { name: "Ajouter en brouillons" }))
+      .toBeEnabled();
   });
 
   it("does not add it while its plan has a problem, and says the problem", async () => {

@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
-import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import { ConflictException, Inject, Injectable, Logger } from "@nestjs/common";
 import {
   CONTROLLER_FILE,
   extensionCalls,
@@ -11,6 +11,7 @@ import {
 } from "@repo/element-index";
 import { PERMISSIONS_FILE, ROLES_FILE } from "@repo/extensions/adopt-roles";
 import {
+  ENGINE_SOURCE,
   engineFile,
   eventConstant,
   eventName,
@@ -19,6 +20,7 @@ import {
   importsPackage,
   type Lock,
   type LockedExtension,
+  KEPT_FOLDER,
   keptPath,
   LOCK_FILES,
   lockSource,
@@ -52,6 +54,7 @@ import {
   readExtensionFile,
   readPlan,
 } from "@repo/extensions/store";
+import { declaresTable } from "@repo/extensions/tables";
 import { compareVersions, parseVersion } from "@repo/extensions/versions";
 import type {
   AddExtension,
@@ -74,6 +77,7 @@ import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-cli
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
 
+import { globalPrefixOf } from "./global-prefix";
 import { type ProjectRoute, takenByProject } from "./taken-routes";
 
 /** Why a module cannot be added: the API says it as `problem`, with the list of reasons. */
@@ -125,6 +129,8 @@ type Shown = { head: string; read: ReadShown };
  */
 @Injectable()
 export class ProjectExtensionsService {
+  private readonly logger = new Logger(ProjectExtensionsService.name);
+
   constructor(
     @Inject(ExtensionStore) private readonly store: ExtensionStore,
     @Inject(ApplicationsService) private readonly applications: ApplicationsService,
@@ -224,6 +230,7 @@ export class ProjectExtensionsService {
         installed: previous?.version ?? null,
         baseAddress: (body.baseAddress ?? previous?.baseAddress) || null,
         takenRoutes: [],
+        globalPrefix: null,
         conflicts: [],
         files: [],
         tables: [],
@@ -245,21 +252,32 @@ export class ProjectExtensionsService {
       result.changes.filter((change) => change.content !== null).map((change) => change.path),
     );
     const existing = await this.existingOf(projectId, body.branch, [...before]);
-    const locked = result.lock.extensions[key];
+    const locked = result.lock.extensions[slug];
     const takenRoutes = locked
       ? takenByProject(
           locked,
+          // A warning, not a refusal: an executor that cannot search leaves the preview without it.
           await this.projectRoutes(projectId, body.branch, locked.apps, (path) =>
             this.read(projectId, body.branch, path),
-          ),
+          ).catch((error: unknown) => {
+            this.logger.warn(
+              `The routes of ${projectId} not read: ${error instanceof Error ? error.message : String(error)}`,
+            );
+            return [];
+          }),
         )
       : [];
     return {
       plan: key,
       settings,
       installed: previous?.version ?? null,
-      baseAddress: result.lock.extensions[key]?.baseAddress ?? null,
+      baseAddress: result.lock.extensions[slug]?.baseAddress ?? null,
       takenRoutes,
+      globalPrefix: locked
+        ? await this.globalPrefix(projectId, body.branch, locked.apps, (path) =>
+            this.read(projectId, body.branch, path),
+          )
+        : null,
       conflicts,
       files: result.changes.map((change) => ({
         path: change.path,
@@ -294,6 +312,39 @@ export class ProjectExtensionsService {
       warnings: [...resolution.warnings, ...result.warnings],
       said: saidOf([...result.problems, ...resolution.warnings, ...result.warnings]),
     };
+  }
+
+  /**
+   * The prefix the first application that sets one gives to its routes, from a search of the branch.
+   * Said in the field of the base address; a search that fails leaves it out, nothing depends on it.
+   */
+  private async globalPrefix(
+    projectId: string,
+    branch: string,
+    apps: readonly string[],
+    reader: (path: string) => Promise<string | undefined>,
+  ): Promise<string | null> {
+    try {
+      const { files } = await this.executor.search(projectId, {
+        branch,
+        query: "setGlobalPrefix(",
+        caseSensitive: true,
+        wholeWord: false,
+        regex: false,
+        drafts: [],
+      });
+      for (const app of apps) {
+        for (const { path } of files.filter((file) => file.path.startsWith(`apps/${app}/`))) {
+          const prefix = globalPrefixOf((await reader(path)) ?? "");
+          if (prefix !== undefined) return prefix;
+        }
+      }
+    } catch (error) {
+      this.logger.warn(
+        `The prefix of ${projectId} not read: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    return null;
   }
 
   /**
@@ -619,7 +670,7 @@ export class ProjectExtensionsService {
         // A manifest that does not read brought nothing that can be told.
       }
     }
-    const linesOf = await this.packageLines(projectId, branch, names);
+    const linesOf = await this.linesWith(projectId, branch, names);
     return (app: string, name: string) =>
       linesOf(name)?.some(
         (hit) => hit.path.startsWith(`apps/${app}/`) && importsPackage(hit.text, name),
@@ -636,7 +687,7 @@ export class ProjectExtensionsService {
     lock: Lock,
     names: ReadonlySet<string>,
   ) {
-    const linesOf = await this.packageLines(projectId, branch, names);
+    const linesOf = await this.linesWith(projectId, branch, names);
     const extensions = Object.entries(lock.extensions);
     const theirs = extensions.map(([key]) => `packages/${key}/`);
     const written = new Set(
@@ -654,10 +705,50 @@ export class ProjectExtensionsService {
   }
 
   /**
-   * The lines that name each package, in the branch as the editor shows it, its drafts included;
+   * The file of the project that declares a table one of its extensions would add (#1969). Asked of
+   * the names new to the project only. A search cut short says none: the migration then refuses.
+   */
+  private async projectTables(
+    projectId: string,
+    branch: string,
+    lock: Lock,
+    installs: readonly InstallInput[],
+    reader: (path: string) => Promise<string | undefined>,
+  ) {
+    const names = new Set(
+      installs.flatMap(({ extension, plan, renames }) => {
+        const own = [lock.extensions[extension.key], lock.kept?.[extension.key]]
+          .flatMap((each) => each?.tables ?? [])
+          .map((table) => table.file);
+        return plan.operations.flatMap((each) =>
+          each.op === "table" && !own.includes(each.file)
+            ? [renames?.[each.name]?.name ?? each.name]
+            : [],
+        );
+      }),
+    );
+    const linesOf = await this.linesWith(projectId, branch, names);
+    const declared = new Map<string, string>();
+    for (const name of names) {
+      const paths = new Set(
+        (linesOf(name) ?? [])
+          .map((line) => line.path)
+          .filter((path) => path.startsWith("packages/db/src/"))
+          .filter((path) => !path.startsWith(`${KEPT_FOLDER}/`)),
+      );
+      // The whole file: the name of a table with indexes is on a line of its own.
+      for (const path of paths) {
+        if (declaresTable((await reader(path)) ?? "", name)) declared.set(name, path);
+      }
+    }
+    return (name: string) => declared.get(name);
+  }
+
+  /**
+   * The lines that hold each name, in the branch as the editor shows it, its drafts included;
    * nothing for one whose search was cut short or failed.
    */
-  private async packageLines(projectId: string, branch: string, names: Iterable<string>) {
+  private async linesWith(projectId: string, branch: string, names: Iterable<string>) {
     const found = new Map<string, { path: string; text: string }[]>();
     await Promise.all(
       [...names].map(async (name) => {
@@ -873,7 +964,8 @@ export class ProjectExtensionsService {
       ),
     );
     const usedInProject = await this.packagesInUse(projectId, body.branch, lock, asked);
-    for (const install of installs) install.usedInProject = usedInProject;
+    const tableInProject = await this.projectTables(projectId, body.branch, lock, installs, reader);
+    for (const install of installs) Object.assign(install, { usedInProject, tableInProject });
     const result: InstallResult = planInstallSet(installs, {
       allowDeclared: body.allowDeclared === true,
     });
@@ -1204,6 +1296,8 @@ export class ProjectExtensionsService {
       ),
       // Whether the application has the engine the events of an extension go to.
       ...[...folders].map(engineFile),
+      // Whether that engine can run a workflow for an extension: the code of the tool may be older.
+      ENGINE_SOURCE,
     ];
     const read = reader ?? ((path: string) => this.read(projectId, branch, path));
     const files = new Map<string, string>();

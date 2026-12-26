@@ -129,6 +129,21 @@
       "other": "L'import a échoué : {{reason}}"
     }
   },
+  "settingsTab": {
+    "protectedTag": "protégée",
+    "installedOn": "Installée sur {{branch}}",
+    "read": "Version {{version}} · réglages lus sur la branche",
+    "notThere": "{{name}} n'est pas sur {{branch}} : choisissez la branche où elle est ajoutée.",
+    "protected": "{{branch}} est protégée : ses réglages se lisent ici, ils se modifient sur une autre branche.",
+    "changed_one": "{{count}} réglage modifié.",
+    "changed_many": "{{count}} réglages modifiés.",
+    "changed_other": "{{count}} réglages modifiés.",
+    "pending_one": "{{count}} réglage modifié · {{files}} fichiers seraient réécrits en brouillons sur {{branch}}, rien n'est commité.",
+    "pending_many": "{{count}} réglages modifiés · {{files}} fichiers seraient réécrits en brouillons sur {{branch}}, rien n'est commité.",
+    "pending_other": "{{count}} réglages modifiés · {{files}} fichiers seraient réécrits en brouillons sur {{branch}}, rien n'est commité.",
+    "done": "Appliqué en brouillons sur {{branch}}.",
+    "apply": "Appliquer en brouillons"
+  },
   "add": {
     "pickApps": "Choisissez au moins une application pour voir ce que le module écrit.",
     "open": "Ajouter aux applications de {{project}}",
@@ -238,7 +253,23 @@
       "routes": "Routes",
       "env": "Variables",
       "packages": "Paquets"
-    }
+    },
+    "baseAddress": "Adresse de base",
+    "baseHint": "Toutes les routes de l'extension répondent sous cette adresse, après le préfixe du projet. L'adresse d'une seule route reste modifiable ensuite.",
+    "baseWrong": "Une adresse de base commence par une barre oblique et contient des lettres, des chiffres, des tirets et des tirets bas, séparés par des barres obliques, par exemple /facturation.",
+    "alerts_one": "{{count}} à regarder",
+    "alerts_many": "{{count}} à regarder",
+    "alerts_other": "{{count}} à regarder",
+    "taken": {
+      "title_one": "Une route du projet répond déjà à cette adresse",
+      "title_many": "Des routes du projet répondent déjà à ces adresses",
+      "title_other": "Des routes du projet répondent déjà à ces adresses",
+      "line": "{{route}} est déjà servie par le projet, dans {{file}} : celle de l'extension ne serait jamais appelée. Changez l'adresse de base, par exemple /stripe.",
+      "tag": "Déjà prise",
+      "note": "Déjà servie par {{file}}"
+    },
+    "baseHintPrefix": "Toutes les routes de l'extension répondent sous cette adresse, après le préfixe {{prefix}} du projet. L'adresse d'une seule route reste modifiable ensuite.",
+    "baseKept": "Conservée depuis l'ajout : une mise à jour ne la change pas. L'adresse d'une seule route reste modifiable."
   },
   "remove": {
     "open": "Retirer de {{project}}",
@@ -349,6 +380,7 @@
       "label": "Parties de la page de {{name}}",
       "docs": "Documentation",
       "brings": "Ce qu'elle apporte",
+      "settings": "Réglages",
       "versions": "Versions",
       "uses": "Applications",
       "source": "Source",
@@ -458,6 +490,7 @@
     "settingElsewhere": "Le réglage {{setting}} passe aussi de {{before}} à {{after}} dans {{apps}} : une extension a les mêmes réglages dans tout le projet.",
     "noManifest": "apps/{{folder}} n'a pas de fichier package.json : ajoutez-le d'abord.",
     "tableTaken": "La table {{table}} appartient déjà à {{other}} : choisissez un autre nom.",
+    "tableInProject": "Le projet a déjà une table {{table}}, dans {{path}} : donnez un autre nom à celle de l'extension.",
     "tableTwice": "Deux tables de l'extension s'appellent {{table}} : donnez-leur des noms différents.",
     "notRenamable": "{{table}} : cette table ne peut pas être renommée, car elle n'est pas déclarée comme celles des extensions.",
     "badTableName": "{{table}} : {{name}} n'est pas un nom de table. Utilisez des minuscules, des chiffres et _.",
@@ -502,7 +535,7 @@
     "typedCallsCut": "Certains appels de runExtensionNode peuvent garder cette forme : la recherche dans le projet a été interrompue.",
     "stepStillCalls": "{{path}}, étape {{step}}, appelle encore {{call}} : cet appel échouera sans l'extension.",
     "stillCalls": "{{path}} appelle encore {{call}} : cet appel échouera sans l'extension.",
-    "noEngine": "apps/{{folder}} n'a pas de moteur de workflows, qui transporte les événements de {{id}}. Ajoutez-lui d'abord les workflows, ou mettez à jour le code de l'outil.",
+    "noEngine": "apps/{{folder}} n'a pas de moteur de workflows, dont {{id}} a besoin pour ses événements ou ses workflows. Ajoutez-lui d'abord les workflows, ou mettez à jour le code de l'outil.",
     "eventField": "{{name}} {{version}} change {{field}} dans l'événement {{event}}. Un workflow en cours peut encore le lire comme avant : cette version ne peut pas remplacer celle du projet.",
     "eventContent": "{{name}} {{version}} change le contenu de l'événement {{event}}. Un workflow en cours peut encore le lire comme avant : cette version ne peut pas remplacer celle du projet.",
     "eventKept": "{{name}} {{version}} n'envoie plus l'événement {{event}}, encore utilisé dans {{files}}. Il reste déclaré, mais ne démarre plus rien.",
