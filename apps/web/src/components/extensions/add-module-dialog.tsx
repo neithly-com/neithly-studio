@@ -13,6 +13,8 @@ import {
   Plug,
   Route,
   Table2,
+  Workflow,
+  Zap,
 } from "lucide-react";
 import { type ReactNode, useDeferredValue, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -93,6 +95,7 @@ import { Steps } from "#src/components/ui/steps";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { wordsOf } from "#src/lib/data/type-words";
 import { extensionLink, projectEditorLink } from "#src/lib/links";
+import { cronSaid } from "#src/lib/schedule-said";
 import { PLACE_COLOR } from "#src/lib/ui/appearance";
 import { useOverflowing } from "#src/lib/use-overflowing";
 import { cn } from "#src/lib/utils";
@@ -387,7 +390,8 @@ function Choices({
   initialApps: string[];
   initialSettings: Settings;
 }) {
-  const { t } = useTranslation(["extensions", "common"]);
+  const { t, i18n } = useTranslation(["extensions", "common"]);
+  const kindsOf = useBringsOf();
   const scroller = useRef<HTMLDivElement>(null);
   const overflowing = useOverflowing(scroller);
   const [apps, setApps] = useState<string[]>(initialApps);
@@ -465,7 +469,7 @@ function Choices({
   // A small extension with nothing else to ask is one window, with no steps: the branch, the
   // applications and what it brings under them (mockup P4).
   const single =
-    shown !== undefined && steps.length === 2 && brought(bringsOf(shown, t)) <= ALL_OPEN_UP_TO;
+    shown !== undefined && steps.length === 2 && brought(kindsOf(shown)) <= ALL_OPEN_UP_TO;
   if (single) steps.splice(1, 1);
 
   // By its name: a setting changed may bring a step before the one shown.
@@ -772,8 +776,36 @@ const FILE_TONE = {
   removed: "text-destructive",
 } as const;
 
-function bringsOf(preview: ExtensionPreview, t: TFunction<"extensions">): BringsKind[] {
+function bringsOf(
+  preview: ExtensionPreview,
+  t: TFunction<"extensions">,
+  saidTime: (schedule: { cron: string; timezone: string }) => string,
+): BringsKind[] {
   return [
+    {
+      id: "workflows",
+      label: t("add.brings.workflows"),
+      icon: Workflow,
+      color: "violet",
+      items: preview.workflows.map(({ file, label, event, schedule }) => ({
+        key: file,
+        name: label,
+        origin: t("add.definedIn", { file }),
+        ...(event === null ? {} : { note: t("add.onEvent", { event }) }),
+        ...(schedule === null ? {} : { note: saidTime(schedule), tag: t("add.startsAlone") }),
+      })),
+    },
+    {
+      id: "events",
+      label: t("add.brings.events"),
+      icon: Zap,
+      color: "amber",
+      items: preview.events.map(({ file, label }) => ({
+        key: file,
+        name: label,
+        origin: t("add.definedIn", { file }),
+      })),
+    },
     {
       id: "hooks",
       label: t("add.brings.hooks"),
@@ -866,6 +898,14 @@ function bringsOf(preview: ExtensionPreview, t: TFunction<"extensions">): Brings
   ];
 }
 
+/** `bringsOf` in the language of the console. */
+function useBringsOf() {
+  const { t, i18n } = useTranslation("extensions");
+  const { t: creating } = useTranslation("creating");
+  return (preview: ExtensionPreview) =>
+    bringsOf(preview, t, (schedule) => cronSaid(schedule, creating, i18n.language));
+}
+
 /** What the plan would write: its problems first, which stop it, then its warnings and its parts. */
 function Preview({
   extensionName,
@@ -879,6 +919,7 @@ function Preview({
   version: string;
 }) {
   const { t } = useTranslation("extensions");
+  const kindsOf = useBringsOf();
   if (preview.problems.length > 0) {
     return <PlanProblems preview={preview} extensionName={extensionName} />;
   }
@@ -893,7 +934,7 @@ function Preview({
       )}
       <PlanConflicts preview={preview} />
       <AddressChanges changes={preview.addressChanges} prefix={preview.globalPrefix} />
-      <BringsList kinds={bringsOf(preview, t)} />
+      <BringsList kinds={kindsOf(preview)} />
       <PlanWarnings preview={preview} extensionName={extensionName} />
     </div>
   );

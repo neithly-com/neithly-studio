@@ -49,6 +49,7 @@ import { permissionProblems } from "@repo/extensions/permissions";
 import { type Plan, planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
 import { FORMER_RUNTIME_FILES } from "@repo/extensions/project-runtime";
 import { closedRows } from "@repo/extensions/removal-list";
+import { startsOf } from "@repo/extensions/starts";
 import {
   answerersOf,
   answerFile,
@@ -274,6 +275,7 @@ export class ProjectExtensionsService {
         routes: plan.operations.flatMap((each) =>
           each.op === "route" ? [{ method: each.method, path: each.path }] : [],
         ),
+        ...startsOf(plan),
         env: [],
         providers: [],
         hooks: [],
@@ -338,6 +340,7 @@ export class ProjectExtensionsService {
       routes: plan.operations.flatMap((each) =>
         each.op === "route" ? [{ method: each.method, path: each.path }] : [],
       ),
+      ...startsOf(plan),
       env: plan.operations.flatMap((each) =>
         each.op === "env" ? [{ name: each.name, secret: each.secret ?? false }] : [],
       ),

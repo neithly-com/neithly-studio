@@ -478,6 +478,19 @@ export const extensionPreviewSchema = z.object({
     }),
   ),
   routes: z.array(z.object({ method: z.string(), path: z.string() })),
+  /** The events it sends, by the text of each and the file that says it (ADR 0097). */
+  events: z.array(z.object({ file: z.string(), label: z.string() })),
+  /** Its workflows, with what starts each: nothing that starts by itself is added unsaid. */
+  workflows: z.array(
+    z.object({
+      file: z.string(),
+      label: z.string(),
+      /** The text of the event of the extension that starts it. */
+      event: z.string().nullable(),
+      /** Or the time it starts at: a cron expression of five fields, read in the time zone. */
+      schedule: z.object({ cron: z.string(), timezone: z.string() }).nullable(),
+    }),
+  ),
   env: z.array(z.object({ name: z.string(), secret: z.boolean() })),
   providers: z.array(z.object({ kind: z.string(), name: z.string() })),
   /** The hook points it plugs into (ADR 0076), by their name: the console says what each is. */

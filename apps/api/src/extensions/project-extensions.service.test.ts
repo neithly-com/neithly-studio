@@ -92,6 +92,7 @@ function instance() {
   bellModule(join(dir, "bell"));
   servicesModule(join(dir, "invoices"), "invoices", { asks: ["email", "files"] });
   servicesModule(join(dir, "smtp"), "smtp", { answers: "email" });
+  chimeModule(join(dir, "chime"));
   relatedModule(join(dir, "needy"), "needy", { requires: [{ extension: "alice/hello" }] });
   relatedModule(join(dir, "pay"), "pay", {}, "2.0.0", { stripe: "^17.0.0" });
   writeFileSync(
@@ -239,6 +240,35 @@ function servicesModule(
         { op: "files", paths: [file] },
         ...asks.map((service) => ({ op: "ask", service })),
         ...(answers ? [{ op: "answer", service: answers, file }] : []),
+      ],
+    }),
+  );
+}
+
+/** A module with an event, a workflow it starts, and one that starts at a time (ADR 0097). */
+function chimeModule(folder: string) {
+  relatedModule(folder, "chime", {
+    permissions: { events: ["struck"], workflows: ["echo", "wind"] },
+    engines: { "neithly-studio": ">=2026.12.27" },
+  });
+  const workflow = (name: string, start: string) =>
+    `import { workflow } from "@neithly-com/sdk";\nimport struck from "./struck.event";\n\nexport default workflow("${name}", { ${start} }, () => 1);\n`;
+  const files = {
+    "src/struck.event.ts": eventFile("Struck"),
+    "src/echo.workflow.ts": workflow("Echo", "on: struck"),
+    "src/wind.workflow.ts": workflow("Wind up", 'every: "day at 8:00"'),
+  };
+  for (const [path, content] of Object.entries(files)) writeFileSync(join(folder, path), content);
+  writeFileSync(
+    join(folder, "plans/default.json"),
+    JSON.stringify({
+      plan: 1,
+      settings: {},
+      operations: [
+        { op: "files", paths: Object.keys(files) },
+        { op: "event", file: "src/struck.event.ts", label: "Struck" },
+        { op: "workflow", file: "src/echo.workflow.ts", label: "Echo", on: "struck" },
+        { op: "workflow", file: "src/wind.workflow.ts", label: "Wind up", every: "day at 8:00" },
       ],
     }),
   );
@@ -1636,6 +1666,25 @@ describe("an extension that sends events (ADR 0097)", () => {
     expect(project["apps/api/src/extensions.ts"]).toContain(
       'export const bellRungEvent = engineEvent("alice--bell.rung"',
     );
+  });
+
+  it("says in the preview the events it sends and what starts each of its workflows", async () => {
+    const { extensions } = service({
+      ...WITH_ENGINE,
+      "packages/workflow/src/registry.ts": "schedule?: string;\n",
+    });
+    const preview = await extensions.preview("p", "alice--chime", add);
+    expect(preview.problems).toEqual([]);
+    expect(preview.events).toEqual([{ file: "src/struck.event.ts", label: "Struck" }]);
+    expect(preview.workflows).toEqual([
+      { file: "src/echo.workflow.ts", label: "Echo", event: "Struck", schedule: null },
+      {
+        file: "src/wind.workflow.ts",
+        label: "Wind up",
+        event: null,
+        schedule: { cron: "0 8 * * *", timezone: "UTC" },
+      },
+    ]);
   });
 
   it("keeps an event a new version no longer sends while a file uses it, a draft included", async () => {
