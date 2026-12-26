@@ -44,7 +44,7 @@ export function cronOfEvery(every: string): string | undefined {
   if (daily) return `${at(daily[1], daily[2])} * * *`;
   const weekly = WEEKLY.exec(every);
   if (weekly) {
-    return `${at(weekly[2], weekly[3])} * * ${WEEKDAYS.indexOf(weekly[1] as Weekday)}`;
+    return `${at(weekly[2], weekly[3])} * * ${WEEKDAYS.findIndex((day) => day === weekly[1])}`;
   }
   const monthly = MONTHLY.exec(every);
   return monthly ? `${at(monthly[2], monthly[3])} ${monthly[1]} * *` : undefined;

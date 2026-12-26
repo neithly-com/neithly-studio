@@ -63,11 +63,12 @@ export function partsIn(tokens: readonly string[], open: number) {
   let part: string[] = [];
   const parts = [part];
   let depth = 0;
-  for (const [index, token] of tokens.entries()) {
-    if (index < open) continue;
+  for (let index = open; ; index += 1) {
+    const token = tokens[index];
+    if (token === undefined) return undefined;
     if (/^[)\]}]$/.test(token)) depth -= 1;
     if (depth === 0 && index > open) {
-      return { parts: parts[0]?.length === 0 ? [] : parts, end: index };
+      return { parts: parts.length === 1 && part.length === 0 ? [] : parts, end: index };
     }
     if (token === "," && depth === 1) {
       part = [];
@@ -75,7 +76,6 @@ export function partsIn(tokens: readonly string[], open: number) {
     } else if (depth > 0) part.push(token);
     if (/^[([{]$/.test(token)) depth += 1;
   }
-  return undefined;
 }
 
 /** Where the bracket at `open` closes, and the commas that cut what is in it. */
@@ -110,8 +110,9 @@ export function importsOf(tokens: readonly string[]) {
   const names = new Map<string, string>();
   const rest: string[] = [];
   let from = -1;
-  for (let index = 0; index < tokens.length; index += 1) {
-    const token = tokens[index] ?? "";
+  for (let index = 0; ; index += 1) {
+    const token = tokens[index];
+    if (token === undefined) return { names, rest };
     // Looked for once per `from`, not once per token: an event may have none.
     if (from < index) from = tokens.indexOf("from", index);
     if (from < 0) return { names, rest: [...rest, ...tokens.slice(index)] };
@@ -130,7 +131,6 @@ export function importsOf(tokens: readonly string[]) {
     }
     index = from + 1;
   }
-  return { names, rest };
 }
 
 /** The fields of an object written as `{ orderId: z.string() }`; none when it is written otherwise. */
