@@ -224,6 +224,45 @@ describe("turning elements off at the install", () => {
   });
 });
 
+describe("what an element that is off takes with it, at the install", () => {
+  const linked: Record<string, string> = {
+    ...FILES,
+    "src/register.route.ts": `import { reset } from "./reset";\nexport default reset;\n`,
+    "src/reset.ts": `export const reset = process.env.AUTH_RESET_URL;\n`,
+  };
+
+  it("leaves out the file and the variable only the route used, and keeps only the choice in the lock", () => {
+    const result = install(PROJECT, {
+      off: ["route:POST /auth/register"],
+      extensionFile: (path) => linked[path],
+    });
+    expect(result.problems).toEqual([]);
+    const after = applied(PROJECT, result.changes);
+    expect(after[`packages/${KEY}/src/reset.ts`]).toBeUndefined();
+    expect(after["apps/api/.env.example"]).not.toContain("AUTH_RESET_URL");
+    const locked = readLock(after[LOCK_FILE]).extensions[KEY]!;
+    expect(locked.off).toEqual(["route:POST /auth/register"]);
+    expect(locked.files).not.toContain("src/reset.ts");
+    expect(locked.env.map(({ name }) => name)).toEqual(["AUTH_SECRET"]);
+  });
+
+  it("brings them back with the route", () => {
+    const first = applied(
+      PROJECT,
+      install(PROJECT, {
+        off: ["route:POST /auth/register"],
+        extensionFile: (path) => linked[path],
+      }).changes,
+    );
+    const again = applied(
+      first,
+      install(first, { off: [], extensionFile: (path) => linked[path] }).changes,
+    );
+    expect(again[`packages/${KEY}/src/reset.ts`]).toBeDefined();
+    expect(again["apps/api/.env.example"]).toContain("AUTH_RESET_URL");
+  });
+});
+
 describe("turning elements off at an update", () => {
   const first = applied(PROJECT, install(PROJECT, { off: ["route:POST /auth/register"] }).changes);
 
