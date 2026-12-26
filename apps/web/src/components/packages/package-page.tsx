@@ -13,6 +13,7 @@ import {
 } from "#src/api/generated/api";
 import { DetailLayout, InfoColumn, safeLink } from "#src/components/detail-layout";
 import { PackageDependencies } from "#src/components/packages/dependencies-tab";
+import { DownloadsChart } from "#src/components/packages/downloads-chart";
 import { importersOf, versionOf } from "#src/components/packages/manifests";
 import { PackageLogo } from "#src/components/packages/package-logo";
 import type { PackageChoice } from "#src/components/packages/packages-panel";
@@ -188,7 +189,9 @@ export function PackagePage({
                       ? [{ kind: "repository" as const, href: safeLink(data.repository)! }]
                       : []),
                   ]}
-                />
+                >
+                  <DownloadsChart projectId={projectId} name={data.name} />
+                </InfoColumn>
               }
             >
               <header className="flex flex-col gap-1">

@@ -157,7 +157,16 @@
       "optionalHeading": "Optional",
       "optionalNote": "The package works without these; they add a feature when present."
     },
-    "backTo": "Back to {{name}}"
+    "backTo": "Back to {{name}}",
+    "chart": {
+      "title": "Downloads, 30 days",
+      "loading": "Loading…",
+      "error": "The downloads could not be loaded.",
+      "empty": "No data yet.",
+      "label": "Downloads of the last 30 days: {{count}} in total",
+      "caption": "{{total}} in 30 days, up to {{peak}} a day",
+      "day": "{{day}}: {{count}} downloads"
+    }
   },
   "popular": {
     "heading": "Popular on npm",

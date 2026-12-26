@@ -162,7 +162,16 @@
       "optionalHeading": "Facultatives",
       "optionalNote": "Le paquet marche sans elles ; elles ajoutent une fonction quand elles sont là."
     },
-    "backTo": "Retour à {{name}}"
+    "backTo": "Retour à {{name}}",
+    "chart": {
+      "title": "Téléchargements, 30 jours",
+      "loading": "Chargement…",
+      "error": "Les téléchargements n'ont pas pu être chargés.",
+      "empty": "Pas encore de données.",
+      "label": "Téléchargements des 30 derniers jours : {{count}} au total",
+      "caption": "{{total}} en 30 jours, jusqu'à {{peak}} par jour",
+      "day": "{{day}} : {{count}} téléchargements"
+    }
   },
   "popular": {
     "heading": "Populaires sur npm",
