@@ -15,7 +15,21 @@ export type ExtensionDefinition<D extends Record<string, SettingDefinition>> = {
   id: string;
   name: string;
   version: string;
+  /** The language you write its texts in: `fr`. English when not said. */
+  language?: string;
+  /** One sentence, shown on its card. */
   description?: string;
+  /** An SPDX id: `MIT`. */
+  license?: string;
+  /** Its images, by their path in the folder: a PNG of 256 × 256, and one of 1280 × 320. */
+  icon?: string;
+  banner?: string;
+  author?: string;
+  categories?: readonly string[];
+  keywords?: readonly string[];
+  /** The hosts it calls. The rest of what it touches is read from its files. */
+  permissions?: { network?: readonly string[] };
+  /** The kinds of application it is added to. */
   targets?: readonly string[];
   settings?: D;
   /** Patterns of paths copied only when their condition holds. */
