@@ -10,9 +10,10 @@ import { startBranchOf } from "#src/lib/editor/editor-branch";
 /**
  * The branch the changes of the extensions go to, as drafts: the one the editor opens on (Local's),
  * where the work of the person is, not the default branch, which holds none of it (R17). A protected
- * branch receives none (the API refuses it): it stays in the list, greyed.
+ * branch receives none (the API refuses it): it stays in the list, greyed, unless what the branch
+ * has is to be read there too (`readsProtected`).
  */
-export function useDraftBranch(project: Project) {
+export function useDraftBranch(project: Project, { readsProtected = false } = {}) {
   const repository = useGetRepository(project.id);
   const [chosen, setChosen] = useState<string>();
   const workspace = repository.data?.workspace ?? null;
@@ -24,17 +25,21 @@ export function useDraftBranch(project: Project) {
   );
   const open = names.filter((name) => !locked.has(name));
   const start = workspace === null ? undefined : startBranchOf(project, workspace);
-  const wanted = [chosen, start].find((name) => name !== undefined && open.includes(name));
+  const wanted =
+    readsProtected && chosen !== undefined && names.includes(chosen)
+      ? chosen
+      : [chosen, start].find((name) => name !== undefined && open.includes(name));
   return {
     repository,
     names,
     /** Undefined while the repository is read, without one, or when every branch is protected. */
-    branch: wanted ?? open[0],
+    branch: wanted ?? open[0] ?? (readsProtected ? names[0] : undefined),
+    isProtected: (name: string) => locked.has(name),
     field: {
       project,
       names,
       ...(workspace === null ? {} : { defaultBranch: workspace.defaultBranch }),
-      isDisabled: (name: string) => locked.has(name),
+      isDisabled: (name: string) => !readsProtected && locked.has(name),
       onValueChange: setChosen,
     },
   };

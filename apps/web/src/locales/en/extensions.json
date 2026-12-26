@@ -124,6 +124,23 @@
       "other": "The import failed: {{reason}}"
     }
   },
+  "settingsTab": {
+    "protectedTag": "protected",
+    "installedOn": "Installed on {{branch}}",
+    "read": "Version {{version}} · settings read from the branch",
+    "notThere": "{{name}} is not on {{branch}}: pick the branch where it is added.",
+    "protected": "{{branch}} is protected: its settings are read here and changed on another branch.",
+    "changed_one": "{{count}} setting changed.",
+    "changed_other": "{{count}} settings changed.",
+    "pending_one": "{{count}} setting changed · {{files}} files would be rewritten as drafts on {{branch}}, nothing is committed.",
+    "pending_other": "{{count}} settings changed · {{files}} files would be rewritten as drafts on {{branch}}, nothing is committed.",
+    "done": "Applied as drafts on {{branch}}.",
+    "apply": "Apply as drafts",
+    "installedVersion": "This branch has version {{installed}}, and this tool has {{version}}: update it on the branch to change its applications and its settings.",
+    "unread": "The extensions of the branch could not be read.",
+    "services": "Allowed services",
+    "kept": "To take it out of an application, remove it from the project, then add it to those that keep it."
+  },
   "add": {
     "pickApps": "Pick at least one application to see what the module writes.",
     "open": "Add to the applications of {{project}}",
@@ -226,7 +243,21 @@
       "env": "Variables",
       "packages": "Packages"
     },
-    "updateTitle": "Update {{name}} from {{from}} to {{to}}"
+    "updateTitle": "Update {{name}} from {{from}} to {{to}}",
+    "baseAddress": "Base address",
+    "baseHint": "Every route of the extension answers under this address, after the prefix of the project. The address of a single route can still be changed afterwards.",
+    "baseWrong": "A base address starts with a slash and holds letters, digits, dashes, underscores and slashes between them, for example /billing.",
+    "alerts_one": "{{count}} to look at",
+    "alerts_other": "{{count}} to look at",
+    "taken": {
+      "title_one": "A route of the project already answers at this address",
+      "title_other": "Routes of the project already answer at these addresses",
+      "line": "{{route}} is already served by the project, in {{file}}: the one of the extension would never be called. Change the base address, for example /stripe.",
+      "tag": "Taken",
+      "note": "Already served by {{file}}"
+    },
+    "baseHintPrefix": "Every route of the extension answers under this address, after the {{prefix}} prefix of the project. The address of a single route can still be changed afterwards.",
+    "baseKept": "Kept from the addition: an update does not change it. The address of a single route can still be changed."
   },
   "remove": {
     "open": "Remove from {{project}}",
@@ -335,11 +366,11 @@
       "label": "Parts of the page of {{name}}",
       "docs": "Documentation",
       "brings": "What it brings",
+      "settings": "Settings",
       "versions": "Versions",
       "uses": "Applications",
       "source": "Source",
-      "dependencies": "Dependencies",
-      "settings": "Settings"
+      "dependencies": "Dependencies"
     },
     "noDocs": "The marketplace does not list it, so it has no documentation here: open its repository on the Source tab.",
     "bringsKind": "A type of application for “New application”.",
@@ -571,17 +602,6 @@
       "notSaved": "The choice was not written: {{reason}}",
       "nobody": "No one answers: each call fails."
     }
-  },
-  "settingsTab": {
-    "installedVersion": "This branch has version {{installed}}, and this tool has {{version}}: update it on the branch to change its applications and its settings.",
-    "absent": "{{name}} is not on {{branch}}: add it to an application to set it.",
-    "reading": "Reading the branch…",
-    "unread": "The extensions of the branch could not be read.",
-    "services": "Allowed services",
-    "kept": "To take it out of an application, remove it from the project, then add it to those that keep it.",
-    "apply": "Apply as drafts",
-    "applying": "Writing…",
-    "failed": "The settings were not applied: {{reason}}"
   },
   "updates": {
     "title": "Names that disappear",
