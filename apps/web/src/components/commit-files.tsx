@@ -58,10 +58,7 @@ export function CommitFiles({
                 type="button"
                 aria-expanded={open}
                 aria-controls={open ? `${id}-folder-${at}` : undefined}
-                aria-label={t("commit.folder", {
-                  folder: name,
-                  count: files.length,
-                })}
+                aria-label={t("commit.folder", { folder: name, count: files.length })}
                 onClick={() => onOpen([folder], !open)}
                 className="hit-area flex min-h-[24px] items-center gap-1.5 px-1 text-xs text-muted-foreground"
               >
