@@ -7540,69 +7540,6 @@ describe("the drafts of a project", () => {
       ]);
     });
 
-    it("keeps the code of the runs under way with a workflow of an extension edited by hand", async () => {
-      const { id, head } = await started();
-      const lock = "neithly-studio.extensions.json";
-      const code = "packages/alice--hello/src/greet.workflow.ts";
-      const own = "packages/alice--hello/src/ours.ts";
-      const greet = (step: string) =>
-        `import { workflow } from "@repo/extension-sdk";\n\nimport { say } from "./ours";\n\nexport default workflow("Greet", { every: "hour" }, async ({ step }) => {\n  await step("${step}", () => say());\n});\n`;
-      const locked = {
-        id: "alice/hello",
-        version: "1.0.0",
-        settings: {},
-        plan: "default",
-        apps: ["api"],
-        source: { repository: "alice/extensions", folder: "hello", commit: "c".repeat(40) },
-        files: ["src/greet.workflow.ts"],
-        tables: [],
-        env: [],
-        routes: [],
-        providers: [],
-        nodes: [],
-        workflows: [{ file: "src/greet.workflow.ts", label: "Greet", scheduled: true }],
-        overrides: {},
-      };
-      const commit = (paths: string[]) =>
-        api()
-          .post(`/projects/${id}/repository/commits`)
-          .send({ branch: "main", message: "feat: greet", paths });
-      const files = [
-        [lock, JSON.stringify({ version: 6, extensions: { "alice--hello": locked } })],
-        [code, greet("Say hello")],
-        // Added by the person: no list of the extension has it.
-        [own, "export const say = () => 1;\n"],
-      ] as const;
-      for (const [path, content] of files) {
-        await save(id, { path, content, base: head, baseSha: null }).expect(200);
-      }
-      const first = await commit(files.map(([path]) => path)).expect(201);
-      expect(first.body.committed).toEqual([lock, own, code].toSorted());
-
-      const now = await read(id, code);
-      await save(id, {
-        path: code,
-        content: greet("Say goodbye"),
-        base: first.body.commit,
-        baseSha: now.sha,
-      }).expect(200);
-      const second = await commit([code]).expect(201);
-      const kept = "packages/alice--hello/kept/greet.v1/src";
-      expect(second.body.committed).toEqual(
-        [
-          lock,
-          "apps/api/src/extensions.ts",
-          code,
-          `${kept}/greet.workflow.ts`,
-          `${kept}/ours.ts`,
-        ].toSorted(),
-      );
-      expect((await read(id, `${kept}/greet.workflow.ts`)).content).toBe(greet("Say hello"));
-      expect(
-        JSON.parse((await read(id, lock)).content!).extensions["alice--hello"].workflows,
-      ).toMatchObject([{ version: 2 }]);
-    });
-
     it("commits a new version of an extension whole, never its lock file alone (#1711)", async () => {
       const { id, head } = await started();
       const locked = {

@@ -25,7 +25,6 @@ import {
   lockSource,
   askedBy,
   catalogOf,
-  planInstallSet,
   planOverrides,
   planRemoveSet,
   pluggedHooks,
@@ -67,7 +66,7 @@ import type {
 import { type ApiEnv, ENV } from "#src/env";
 import { GitHub } from "#src/extensions/github";
 import { type Listed, MarketplaceService } from "#src/extensions/marketplace.service";
-import { readAsNeeded } from "#src/extensions/read-as-needed";
+import { planMerged } from "#src/extensions/plan-merged";
 import { sdkFiles } from "#src/extensions/sdk-files";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
@@ -966,38 +965,13 @@ export class ProjectExtensionsService {
     const usedInProject = await this.packagesInUse(projectId, body.branch, lock, asked);
     const tableInProject = await this.projectTables(projectId, body.branch, lock, installs, reader);
     for (const install of installs) Object.assign(install, { usedInProject, tableInProject });
-    // A file the person added to the package is in no lock: read as the workflows import it.
-    const planned = async (merged?: ReadonlyMap<string, string>) => {
-      const { value } = await readAsNeeded(reader, (read) =>
-        planInstallSet(
-          installs.map((each) => ({
-            ...each,
-            projectFile: (path: string) =>
-              project.get(path) ??
-              (path.startsWith(`packages/${each.extension.key}/`) && path.endsWith(".ts")
-                ? read(path)
-                : undefined),
-            ...(merged ? { mergedFile: (path: string) => merged.get(path) } : {}),
-          })),
-          { allowDeclared: body.allowDeclared === true },
-        ),
-      );
-      return value;
-    };
-    let result: InstallResult = await planned();
-    // Both the person and the new version changed these: merged as git does, in conflict markers
-    // where they touch the same lines, to solve in the editor before the branch is merged.
-    const conflicts: string[] = [];
-    if (result.merges.length > 0) {
-      const texts = new Map<string, string>();
-      for (const merge of result.merges) {
-        const merged = await this.executor.mergeTexts(projectId, merge);
-        if (merged.conflicts > 0) conflicts.push(merge.path);
-        texts.set(merge.path, merged.content);
-      }
-      // Again with them: whether the runs under way go on is told of what is written (ADR 0097).
-      result = await planned(texts);
-    }
+    const { result, conflicts } = await planMerged({
+      installs,
+      project,
+      reader,
+      allowDeclared: body.allowDeclared === true,
+      merge: (texts) => this.executor.mergeTexts(projectId, texts),
+    });
     if (unread.length > 0) {
       result.problems.push(
         ...unread.map(

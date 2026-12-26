@@ -8,22 +8,22 @@ import {
   markScoped,
 } from "./adopt-roles";
 import { askedBefore, askedBy, catalogEntries, catalogOf, withCatalog } from "./catalog";
+import { type Change, Changes, lockSource, saveLock } from "./changes";
 import { dependantsOf, lockProblems } from "./dependencies";
-import { brokenEvent, eventFileProblem, eventName, KEPT_IN_PACKAGE } from "./event-files";
+import { brokenEvent, eventFileProblem, eventName } from "./event-files";
 import type { Extension } from "./extension";
 import { hookNeeds, missingHookPoints } from "./hook-points";
-import { lastNumbers, planRuns } from "./keep-runs";
+import { keepOldCode } from "./keep-old-code";
+import { lastNumbers, setGone } from "./keep-runs";
 import {
   BASE_ADDRESS,
   type Lock,
-  LOCK_FILE,
-  lockText,
   type LockedExtension,
   type LockedOverride,
   moduleOf,
   readLock,
 } from "./lock";
-import { lockedParts, lockedWorkflows } from "./locked-parts";
+import { lockedParts } from "./locked-parts";
 import { messageText } from "./messages";
 import { eventConstant, nodeFunction, nodesObject } from "./node-names";
 import { type Plan, planKey } from "./plan";
@@ -46,7 +46,7 @@ import {
   type TypedColumn,
   typedColumnsOf,
 } from "./tables";
-import { workflowName, workflowSizeProblem } from "./workflow-files";
+import { workflowSizeProblem } from "./workflow-files";
 
 /**
  * What installing an extension writes in a project (ADR 0051), worked out from its plan and the
@@ -63,31 +63,20 @@ import { workflowName, workflowSizeProblem } from "./workflow-files";
  */
 
 export { askedBy, catalogOf } from "./catalog";
+export { type Change, LOCK_FILES, lockSource, OLD_LOCK_FILE } from "./changes";
+export { planEditedRuns } from "./edited-runs";
 export { type Lock, LOCK_FILE, type LockedExtension, readLock } from "./lock";
 export { eventName } from "./event-files";
 export { type PluggedHook, pluggedHooks } from "./hook-points";
 export { eventConstant } from "./node-names";
 export { appRegistry, engineFiles, withExtensionsModule } from "./sockets/nestjs";
 
-/** The name of the lock before the rename: read, and replaced at the next change. */
-export const OLD_LOCK_FILE = "nocode.extensions.json";
-/** The script of a generated project that reads the lock, which a project keeps as it was made. */
-const BOOTSTRAP = "scripts/bootstrap.ts";
-
-/** The files of a project `saveLock` needs, beside the lock itself. */
-export const LOCK_FILES = [LOCK_FILE, OLD_LOCK_FILE, BOOTSTRAP];
-
-/** The text of the lock of a project, under either of its names. */
-export const lockSource = (projectFile: (path: string) => string | undefined) =>
-  projectFile(LOCK_FILE) ?? projectFile(OLD_LOCK_FILE);
 /** Where the tables of a module removed without its data are kept, by slug. */
 export const KEPT_FOLDER = "packages/db/src/kept";
 /** What `packages/db` exports of the tables of the extensions. */
 const DB_EXTENSIONS = "packages/db/src/extensions.ts";
 /** Where the runtime of the extensions lives in a project: the tool's, written again on each change. */
 export const SDK_FOLDER = "packages/extension-sdk";
-
-export type Change = { path: string; content: string | null };
 
 /** An application of the project the extension is added to: its folder in `apps/` and its kind. */
 export type TargetApp = { folder: string; kind: string };
@@ -195,47 +184,6 @@ const keptName = (file: string) => file.split("/").at(-1)!.replace(/\.ts$/, "");
 /** Where the declaration of a kept table of `slug` is, from its file in the module. */
 export const keptPath = (slug: string, file: string) =>
   `${KEPT_FOLDER}/${slug}/${keptName(file)}.ts`;
-/**
- * Writes the lock under its name. A project made before the rename loses the old file, and its
- * bootstrap script, which reads the lock for the secrets of Local, is told the new name.
- */
-function saveLock(changes: Changes, projectFile: (path: string) => string | undefined, lock: Lock) {
-  changes.set(LOCK_FILE, lockText(lock));
-  if (projectFile(OLD_LOCK_FILE) === undefined) return;
-  changes.set(OLD_LOCK_FILE, null);
-  const bootstrap = changes.get(BOOTSTRAP);
-  // A script that already knows the new name reads both: it is left as the tool wrote it.
-  if (bootstrap !== undefined && !bootstrap.includes(LOCK_FILE)) {
-    changes.set(BOOTSTRAP, bootstrap.replaceAll(OLD_LOCK_FILE, LOCK_FILE));
-  }
-}
-
-/** Changes kept by path: the last one written wins, as several steps may touch one file. */
-class Changes {
-  private readonly byPath = new Map<string, string | null>();
-  private readonly read: (path: string) => string | undefined;
-
-  // Not a parameter property: check-project runs this file with Node, which only strips the types.
-  constructor(read: (path: string) => string | undefined) {
-    this.read = read;
-  }
-
-  /** The file as the changes so far leave it. */
-  get(path: string) {
-    if (this.byPath.has(path)) return this.byPath.get(path) ?? undefined;
-    return this.read(path);
-  }
-
-  set(path: string, content: string | null) {
-    if (content !== null && this.read(path) === content) this.byPath.delete(path);
-    else this.byPath.set(path, content);
-  }
-
-  list(): Change[] {
-    return [...this.byPath].map(([path, content]) => ({ path, content }));
-  }
-}
-
 /** A `package.json` with `dependencies` added, as `workspace:*` or `catalog:`. */
 function withDependencies(text: string, dependencies: Record<string, string>) {
   const manifest = JSON.parse(text) as { dependencies?: Record<string, string> };
@@ -680,66 +628,11 @@ export function planInstall(input: InstallInput): InstallResult {
       );
     } else changes.set(PERMISSIONS_FILE, marked);
   }
-  // The runs under way go on with the new code, or the old one is kept for them.
-  const copied = new Set(files);
-  const runs = planRuns({
-    previous,
-    workflows: lockedWorkflows(plan),
-    gone: lock.workflowVersions?.[slug],
-    before: (path) => input.projectFile(`${folder}/${path}`),
-    after: (path) => (copied.has(path) ? changes.get(`${folder}/${path}`) : undefined),
-  });
-  for (const { label, dropped } of runs.said) {
-    warnings.push(
-      messageText({
-        code: dropped ? "workflowDropped" : "workflowKept",
-        name: extension.name,
-        version: extension.version,
-        workflow: label,
-      }),
-    );
-  }
-  setGone(lock, slug, runs.gone);
-  const usedByRuns = new Set(
-    [...runs.shared].filter((path) => path.endsWith(".event.ts")).map(eventName),
-  );
-
-  // An event the new version no longer has: declared as long as the code of the project names it, or
-  // its triggers would name nothing, and the runs it started could not read their input again.
-  const events = plan.operations.flatMap((each) =>
-    each.op === "event" ? [{ file: each.file, label: each.label }] : [],
-  );
-  const sent = new Set(events.map(({ file }) => eventName(file)));
-  const movedToKept = new Set<string>();
-  for (const [name, { file, label, text }] of eventsBefore) {
-    if (sent.has(name) || text === undefined) continue;
-    const users = input.eventUsers?.(eventConstant(slug, file));
-    if (users?.length === 0 && !usedByRuns.has(name)) continue;
-    const said = { name: extension.name, version: extension.version, event: name };
-    const keptFile = `${KEPT_IN_PACKAGE}${name}.event.ts`;
-    if (file !== keptFile) {
-      changes.set(`${folder}/${keptFile}`, text);
-      movedToKept.add(file);
-      // Kept for the runs alone, it goes with their code: what is said of the workflow says it.
-      if (users?.length !== 0) {
-        warnings.push(
-          messageText(
-            users === undefined
-              ? { code: "eventMaybeKept", ...said }
-              : { code: "eventKept", ...said, files: users.join(", ") },
-          ),
-        );
-      }
-    }
-    files.push(keptFile);
-    events.push({ file: keptFile, label });
-  }
-  // The kept code imports the tables and the events of today, wherever this version put them.
-  const keptFiles = runs.files(placeIn([...copied, ...events.map(({ file }) => file)]));
-  for (const [path, text] of Object.entries(keptFiles)) {
-    changes.set(`${folder}/${path}`, text);
-    files.push(path);
-  }
+  // The old code the runs under way end with, and the events the project still counts on.
+  const old = keepOldCode({ ...input, lock, previous, files, changes, eventsBefore });
+  const { events, workflows, keptWorkflows, movedToKept } = old;
+  files.push(...old.files);
+  warnings.push(...old.warnings);
   for (const stale of previous?.files ?? []) {
     if (files.includes(stale)) continue;
     const target = `${folder}/${stale}`;
@@ -933,8 +826,8 @@ export function planInstall(input: InstallInput): InstallResult {
     ),
     ...lockedParts(plan),
     ...(events.length > 0 ? { events } : {}),
-    ...(runs.workflows.length > 0 ? { workflows: runs.workflows } : {}),
-    ...(runs.kept.length > 0 ? { keptWorkflows: runs.kept } : {}),
+    ...(workflows.length > 0 ? { workflows } : {}),
+    ...(keptWorkflows.length > 0 ? { keptWorkflows } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
     ...baseOf(input.baseAddress ?? previous?.baseAddress, problems),
   };
@@ -985,25 +878,6 @@ function changedElsewhere(
   });
 }
 
-/** Where a table or an event of a package is now among its `files`: known by its name in its folder. */
-function placeIn(files: readonly string[]) {
-  const nameIn = (path: string) => path.slice(path.lastIndexOf("/") + 1);
-  return (path: string) =>
-    files.includes(path)
-      ? path
-      : (files.find(
-          (each) => !/^kept\/[^/]+\.v\d+\//.test(each) && nameIn(each) === nameIn(path),
-        ) ?? path);
-}
-
-/** The last numbers of the workflows of `slug` the project no longer has, in place of those said before. */
-function setGone(lock: Lock, slug: string, gone: Record<string, number>) {
-  const { [slug]: _, ...others } = lock.workflowVersions ?? {};
-  const next = Object.keys(gone).length > 0 ? { ...others, [slug]: gone } : others;
-  if (Object.keys(next).length > 0) lock.workflowVersions = next;
-  else delete lock.workflowVersions;
-}
-
 /** The hook points an update plugs the extension into, or no longer, one line each. */
 function changedPoints(previous: LockedExtension, next: LockedExtension) {
   const before = new Set((previous.hooks ?? []).map((hook) => hook.at));
@@ -1025,59 +899,6 @@ function keptOverrides(
     if (!known.has(key)) warnings.push(`${key} is gone from this version: its override goes too`);
   }
   return Object.fromEntries(Object.entries(overrides).filter(([key]) => known.has(key)));
-}
-
-export type EditInput = {
-  /** A file of the project at the head of the branch, then as the commit will leave it. */
-  headFile: (path: string) => string | undefined;
-  projectFile: (path: string) => string | undefined;
-};
-
-/**
- * What a commit of files edited by hand writes with them, a conflict of an update solved there
- * included: the version of each workflow of an extension whose runs under way cannot go on with
- * its new code, and the old code kept for them (ADR 0097). An update of the same commit has set its own.
- */
-export function planEditedRuns({ headFile, projectFile }: EditInput): Change[] {
-  const changes = new Changes(projectFile);
-  const lock = readLock(lockSource(projectFile));
-  const head = readLock(lockSource(headFile));
-  const apps = new Set<string>();
-  for (const [slug, locked] of Object.entries(lock.extensions)) {
-    const folder = `packages/${slug}`;
-    const were = new Map(
-      (head.extensions[slug]?.workflows ?? []).map((each) => [workflowName(each.file), each]),
-    );
-    const same = (locked.workflows ?? []).filter(
-      ({ file, version }) =>
-        were.has(workflowName(file)) && were.get(workflowName(file))!.version === version,
-    );
-    if (same.length === 0) continue;
-    const runs = planRuns({
-      previous: {
-        workflows: same.map(({ file }) => were.get(workflowName(file))!),
-      },
-      workflows: same,
-      gone: undefined,
-      before: (path) => headFile(`${folder}/${path}`),
-      after: (path) => projectFile(`${folder}/${path}`),
-    });
-    if (runs.kept.length === 0) continue;
-    const keptFiles = runs.files(placeIn(locked.files));
-    for (const [path, text] of Object.entries(keptFiles)) changes.set(`${folder}/${path}`, text);
-    const numbered = new Map(runs.workflows.map((each) => [each.file, each]));
-    locked.workflows = locked.workflows!.map((each) => numbered.get(each.file) ?? each);
-    locked.keptWorkflows = [...(locked.keptWorkflows ?? []), ...runs.kept];
-    locked.files = [...new Set([...locked.files, ...Object.keys(keptFiles)])];
-    for (const app of locked.apps) apps.add(app);
-  }
-  if (apps.size === 0) return [];
-  saveLock(changes, projectFile, lock);
-  for (const app of apps) {
-    const { files } = SOCKETS[LOCKED_KIND]!(lock, app, (path) => changes.get(path));
-    for (const file of files) changes.set(file.path, file.content);
-  }
-  return changes.list();
 }
 
 export type OverridesInput = {

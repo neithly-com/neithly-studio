@@ -2,7 +2,7 @@ import { posix } from "node:path";
 
 import { eventName } from "./event-files";
 import { importsOf, partsIn, tokensOf } from "./source-tokens";
-import { readWorkflow, stepCalls } from "./workflow-files";
+import { readWorkflow, stepCalls, textOf } from "./workflow-files";
 
 /**
  * Whether the runs under way of a workflow of an extension can go on with another code of it, and
@@ -19,6 +19,9 @@ const SHARED = /\.(?:table|event)\.ts$/;
 
 const IMPORTED = /(\b(?:from|import)\s*(?:\(\s*)?)(["'])(\.{1,2}\/[^"']+)\2/g;
 
+/** The files of its package a code imports, as it says them. */
+const importedBy = (text: string) => [...text.matchAll(IMPORTED)].map(([, , , from = ""]) => from);
+
 /** What one file says, read once however many workflows and names lead to it. */
 type Said = { text: string; imports: string[]; code?: string };
 const SAID = new WeakMap<ReadFile, Map<string, Said>>();
@@ -29,7 +32,7 @@ function saidBy(path: string, read: ReadFile) {
   const text = read(path) ?? "";
   let said = files.get(path);
   if (said?.text !== text) {
-    said = { text, imports: [...text.matchAll(IMPORTED)].map(([, , , from]) => from!) };
+    said = { text, imports: importedBy(text) };
     files.set(path, said);
   }
   return said;
@@ -82,9 +85,9 @@ function aroundSteps(handler: readonly string[]) {
   // What it is given, `({ input, step })`: asking for one more thing changes nothing by itself.
   const open = out.indexOf("(");
   const given = open < 0 || open > 1 ? undefined : partsIn(out, open);
-  const plain =
-    given?.parts.length === 1 && given.parts[0]!.every((token) => /^[\w${},]+$/.test(token)); //
-  return plain ? [...out.slice(0, open), ...out.slice(given.end + 1)] : out;
+  const [first, ...more] = given?.parts ?? [];
+  const plain = more.length === 0 && first?.every((token) => /^[\w${},]+$/.test(token));
+  return given && plain ? [...out.slice(0, open), ...out.slice(given.end + 1)] : out;
 }
 
 /** What a run does again of the workflow in `file`: none when it cannot be told. */
@@ -96,8 +99,10 @@ function replayed(file: string, read: ReadFile): string | undefined {
   // `import "./file"` and `import(…)` name nothing: what uses them is not followed.
   if (rest.includes("import")) return undefined;
   const at = rest.findIndex((token, index) => token === "workflow" && rest[index + 1] === "(");
-  const call = partsIn(rest, at + 1)!;
-  const code = aroundSteps(call.parts[2]!);
+  const call = partsIn(rest, at + 1);
+  const handler = call?.parts[2];
+  if (!call || !handler) return undefined;
+  const code = aroundSteps(handler);
   const used = namesIn(code);
 
   // The rest of its file, when the code around the steps uses something it declares.
@@ -120,8 +125,8 @@ function replayed(file: string, read: ReadFile): string | undefined {
   for (const [name, source] of [...names].sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (!used.has(name)) continue;
     const [quoted = "", what = ""] = source.split("#");
-    const path = JSON.parse(quoted) as string;
-    const target = path.startsWith(".") ? resolved(file, path, read) : undefined;
+    const path = textOf([quoted]);
+    const target = path?.startsWith(".") ? resolved(file, path, read) : undefined;
     if (target === undefined) from.push(`${name} ${source}`);
     else if (SHARED.test(target)) from.push(`${name} ${what} ${target.split("/").at(-1)}`);
     else {
@@ -161,8 +166,8 @@ export const keptFolder = (name: string, version: number) => `kept/${name}.v${ve
 
 /** The tables and the events of the package that `text`, at `path`, imports. */
 export const sharedBy = (path: string, text: string, read: ReadFile) =>
-  [...text.matchAll(IMPORTED)].flatMap(([, , , from]) => {
-    const target = resolved(path, from!, read);
+  importedBy(text).flatMap((from) => {
+    const target = resolved(path, from, read);
     return target !== undefined && SHARED.test(target) ? [target] : [];
   });
 

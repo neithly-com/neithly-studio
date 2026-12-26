@@ -172,13 +172,15 @@ async function releaseOf(folder: string, since: string) {
     ).trim();
     const listed = await git(folder, ["ls-tree", "-r", "-z", "--name-only", commit, "--", "."]);
     const paths = listed.split("\0").filter((path) => /\.(?:event|workflow)\.ts$/.test(path));
-    return Object.fromEntries(
-      await Promise.all(
-        paths.map(async (path) => [path, await git(folder, ["show", `${commit}:./${path}`])]),
-      ),
-    ) as Record<string, string>;
+    const texts = paths.map(async (path) => {
+      const text = await git(folder, ["show", `${commit}:./${path}`]);
+      return [path, text] as const;
+    });
+    return Object.fromEntries(await Promise.all(texts));
   } catch (error) {
-    const said = (error as { stderr?: string }).stderr?.trim() || (error as Error).message;
+    const { stderr, message = "" }: { stderr?: string; message?: string } =
+      error instanceof Error ? error : {};
+    const said = stderr?.trim() || message;
     throw new ExtensionError(`${since} cannot be read in the git repository of ${folder}: ${said}`);
   }
 }

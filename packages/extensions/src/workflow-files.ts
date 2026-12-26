@@ -26,7 +26,8 @@ export const workflowName = (file: string) =>
 /** What starts a workflow: an event of its extension, by the file of that event, or a time. */
 export type WorkflowStart = { on: string } | { every: string; timezone?: string };
 
-const text = (tokens: readonly string[] | undefined) => {
+/** The string its only token is; none when it is anything else. */
+export const textOf = (tokens: readonly string[] | undefined) => {
   const [token, ...more] = tokens ?? [];
   if (token === undefined || more.length > 0 || !token.startsWith('"')) return undefined;
   try {
@@ -68,7 +69,7 @@ function startOf(
   if (on && !every) {
     const [name = "", ...more] = on;
     const source = more.length === 0 ? imports.get(name) : undefined;
-    const from = text(source?.split("#").slice(0, 1));
+    const from = textOf(source?.split("#").slice(0, 1));
     return from?.startsWith(".") && /\.event(?:\.ts)?$/.test(from)
       ? { on: imported(file, from) }
       : `${file}: it starts on an event it imports from its file, such as "./payment-received.event"`;
@@ -76,13 +77,13 @@ function startOf(
   if (!fields || !every || on) {
     return `${file}: it says what starts it once, { on: anEvent } or { every: "day at 8:00" }`;
   }
-  const time = text(every);
+  const time = textOf(every);
   if (time === undefined || cronOfEvery(time) === undefined) {
     return `${file}: ${every.join("")} is not a time it can start at: "15 minutes", "hour", "day at 8:00", "monday at 8:00", "month on 1 at 8:00"`;
   }
   const said = fields.get("timezone");
   if (said === undefined) return { every: time };
-  const timezone = text(said);
+  const timezone = textOf(said);
   return timezone !== undefined && isTimeZone(timezone)
     ? { every: time, timezone }
     : `${file}: ${said.join("")} is not a time zone: "Europe/Paris"`;
@@ -121,13 +122,13 @@ export function stepCalls(handler: readonly string[]): StepCall[] {
     const { end, commas } = call;
     // Its name is its first token alone: the work beside it is not copied, a step may be in it.
     const name =
-      (commas[0] ?? end) === open + 2 ? text(handler.slice(open + 1, open + 2)) : undefined;
+      (commas[0] ?? end) === open + 2 ? textOf(handler.slice(open + 1, open + 2)) : undefined;
     if (name === undefined) return [{ at, end }];
     const beside = commas[1] === undefined ? [] : [commas[1] + 1, commas[2] ?? end];
     const [from = 0, to = 0] = beside;
     if (to - from > MAX_ASIDE) return [{ at, end, name }];
     const said = fieldsOf(handler.slice(from, to))?.get("key");
-    const key = said === undefined ? stepKey(name) : text(said);
+    const key = said === undefined ? stepKey(name) : textOf(said);
     return [{ at, end, name, ...(key && key === stepKey(key) ? { key } : {}) }];
   });
 }
@@ -178,7 +179,7 @@ export function readWorkflow(
       rest[index + 3] === "(",
   );
   const [name, options, handler] = (at < 0 ? undefined : partsIn(rest, at + 3))?.parts ?? [];
-  const label = text(name);
+  const label = textOf(name);
   if (!label || !options || !handler) {
     return {
       problems: [

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { type Db, accountsTable, draftsTable, environmentsTable } from "@repo/db";
 import { afterDeletion, type DeletedFile, deletedFile } from "@repo/element-index";
-import { planEditedRuns, SDK_FOLDER } from "@repo/extensions/apply";
+import { SDK_FOLDER } from "@repo/extensions/apply";
 import { LOCK_FILE, readLock } from "@repo/extensions/lock";
 import {
   type BlockingMigrations,
@@ -31,10 +31,10 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 
 import { DB } from "#src/database";
-import { readAsNeeded } from "#src/extensions/read-as-needed";
 import { inBackground } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { composeRenames } from "#src/projects/branches/column-renames";
+import { keptRuns } from "#src/projects/branches/kept-runs";
 import { type ReadShown, shownFiles } from "#src/projects/branches/shown-files";
 import { DevService } from "#src/projects/dev/dev.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
@@ -1097,34 +1097,6 @@ export class DraftsService {
   }
 
   /**
-   * What the commit writes for the runs under way of the workflows of an extension whose files it
-   * changes: their old code and their number, which no one has to think of (ADR 0097).
-   */
-  private async keptRuns(
-    projectId: string,
-    branch: string,
-    rows: readonly { path: string; content: string | null }[],
-  ) {
-    // The package of an extension is named by its owner and its name.
-    if (!rows.some((row) => /^packages\/[^/]+--[^/]+\/.*\.ts$/.test(row.path))) return [];
-    const written = new Map(rows.map((row) => [row.path, row.content]));
-    const { value } = await readAsNeeded(
-      (path) => this.textOnBranch(projectId, branch, path),
-      (headFile) => {
-        const projectFile = (path: string) =>
-          written.has(path) ? (written.get(path) ?? undefined) : headFile(path);
-        try {
-          return planEditedRuns({ headFile, projectFile });
-        } catch {
-          // A lock file the tool cannot read says nothing of the workflows.
-          return [];
-        }
-      },
-    );
-    return value;
-  }
-
-  /**
    * Only an admin allows the install script of a package (ADR 0089): the screen of the packages says
    * so, and a commit of `pnpm-workspace.yaml` that allows one it did not must say the same, or the
    * rule would hold only for the screen.
@@ -1505,7 +1477,7 @@ export class DraftsService {
     // the commit adds another file under that folder, it holds nothing, and it went in all the
     // same (test of 2026-12-13, J41). Left out, its draft is given up with the others.
     const kept = rows.filter((row) => !holdsOnlyAFolder(row, rows));
-    const runs = await this.keptRuns(projectId, body.branch, kept);
+    const runs = await keptRuns((path) => this.textOnBranch(projectId, body.branch, path), kept);
     const withRuns = new Set(runs.map((change) => change.path));
     const keepers = await this.gitkeepChanges(projectId, body.branch, kept);
     const result = await this.repositories.commit(projectId, {

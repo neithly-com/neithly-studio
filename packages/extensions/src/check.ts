@@ -201,19 +201,23 @@ const byName = (
 function renamedSteps(before: readonly string[], after: readonly string[]) {
   const stay = new Set(before).intersection(new Set(after));
   const gaps = (keys: readonly string[]) => {
-    const found: string[][] = [[]];
+    let gap: string[] = [];
+    const found = [gap];
     for (const key of keys) {
-      if (stay.has(key)) found.push([]);
-      else found.at(-1)!.push(key);
+      if (stay.has(key)) found.push((gap = []));
+      else gap.push(key);
     }
     return found;
   };
   const come = gaps(after);
-  return gaps(before).flatMap((gone, index) =>
-    gone.length === come[index]?.length
-      ? gone.map((key, place) => ({ was: key, is: come[index]![place]! }))
-      : [],
-  );
+  return gaps(before).flatMap((gone, index) => {
+    const here = come[index] ?? [];
+    if (gone.length !== here.length) return [];
+    return gone.flatMap((was, place) => {
+      const is = here[place];
+      return is === undefined ? [] : [{ was, is }];
+    });
+  });
 }
 
 /**
@@ -230,7 +234,7 @@ export function compareReleases(
   const events = byName(after, ".event.ts", eventName);
   for (const [name, path] of byName(before, ".event.ts", eventName)) {
     const now = events.get(name);
-    const field = now && brokenEvent(before[path]!, after[now]!);
+    const field = now && brokenEvent(before[path] ?? "", after[now] ?? "");
     if (field === undefined) continue;
     problems.push(
       `${now}: it changes ${field === "content" ? "what the event carries" : field} since the last release, and an event only gains optional fields: write a new event in a new file`,
@@ -245,9 +249,9 @@ export function compareReleases(
       );
       continue;
     }
-    const steps = stepsOf(after[now]!);
+    const steps = stepsOf(after[now] ?? "");
     const keys = (text: string) => [...stepsOf(text).keys()];
-    for (const { was, is } of renamedSteps(keys(before[path]!), keys(after[now]!))) {
+    for (const { was, is } of renamedSteps(keys(before[path] ?? ""), keys(after[now] ?? ""))) {
       notices.push(
         `${now}: the step ${was} is now ${is}. If only its text changed, keep its key: step("${steps.get(is)}", …, { key: "${was}" })`,
       );

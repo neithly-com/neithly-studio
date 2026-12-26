@@ -1,4 +1,4 @@
-import type { LockedExtension } from "./lock";
+import type { Lock, LockedExtension } from "./lock";
 import { workflowName } from "./workflow-files";
 import {
   filesOfWorkflow,
@@ -103,4 +103,23 @@ export function planRuns({ previous, workflows, gone, before, after }: KeepInput
       ),
     }),
   };
+}
+
+/** Where a table or an event of a package is now among its `files`: known by its name in its folder. */
+export function placeIn(files: readonly string[]) {
+  const nameIn = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+  return (path: string) =>
+    files.includes(path)
+      ? path
+      : (files.find(
+          (each) => !/^kept\/[^/]+\.v\d+\//.test(each) && nameIn(each) === nameIn(path),
+        ) ?? path);
+}
+
+/** The last numbers of the workflows of `slug` the project no longer has, in place of those said before. */
+export function setGone(lock: Lock, slug: string, gone: Record<string, number>) {
+  const { [slug]: _, ...others } = lock.workflowVersions ?? {};
+  const next = Object.keys(gone).length > 0 ? { ...others, [slug]: gone } : others;
+  if (Object.keys(next).length > 0) lock.workflowVersions = next;
+  else delete lock.workflowVersions;
 }
