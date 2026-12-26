@@ -7,9 +7,10 @@
  * - a file may hold 300 lines. One above that may not grow, and a new one may not start above it;
  * - a file may hold no forced type. One that has some may not gain any.
  *
- * Going down must be written down too: a file that went under its count fails until the count in
- * the JSON follows (`pnpm code-limits --update`), so a ceiling never leaves room to climb back.
- * `--update` only lowers or removes entries. A file that moved is carried in the JSON by hand, in
+ * Going down is written down with `pnpm code-limits --update`, which only lowers or removes
+ * entries. A file that went under its count is a notice, not a failure: a pull request that
+ * shortens a file must not break the ones merged after it. The room it leaves is taken back by the
+ * next `--update`, which anyone may commit. A file that moved is carried in the JSON by hand, in
  * the commit that moves it, where a reviewer sees it.
  *
  * Tests count for size, not for forced types: a test builds a partial value on purpose. Generated
@@ -87,28 +88,27 @@ function compare(
   allowed: Baseline["lines"],
 ) {
   const problems: string[] = [];
+  const notices: string[] = [];
   for (const [file, count] of current) {
     const limit = Math.max(ceiling, allowed[file] ?? 0);
     if (count > limit) problems.push(`${file}: ${count} ${kind}, at most ${limit}`);
   }
   for (const [file, limit] of Object.entries(allowed)) {
     const count = current.get(file) ?? 0;
-    if (count < limit) {
-      problems.push(
-        `${file}: ${count} ${kind}, the limit is still ${limit}: run pnpm code-limits --update`,
-      );
-    }
+    if (count < limit) notices.push(`${file}: ${count} ${kind}, the limit is still ${limit}`);
   }
-  return problems;
+  return { problems, notices };
 }
 
-/** What is wrong with the files compared with the baseline; empty when all is well. */
+/** What breaks a ceiling (`problems`), and what went down without the baseline following. */
 export function findProblems(measures: Map<string, Measure>, baseline: Baseline) {
   const pick = (key: keyof Measure) => new Map([...measures].map(([f, m]) => [f, m[key]]));
-  return [
-    ...compare("lines", MAX_LINES, pick("lines"), baseline.lines),
-    ...compare("forced types", 0, pick("forced"), baseline.forced),
-  ];
+  const lines = compare("lines", MAX_LINES, pick("lines"), baseline.lines);
+  const forced = compare("forced types", 0, pick("forced"), baseline.forced);
+  return {
+    problems: [...lines.problems, ...forced.problems],
+    notices: [...lines.notices, ...forced.notices],
+  };
 }
 
 /** The baseline with every entry that went down lowered, and every one at the ceiling removed. */
@@ -146,7 +146,9 @@ if (process.argv[1] === import.meta.filename) {
   } else if (args.includes("--update")) {
     writeFileSync(baselineFile, `${JSON.stringify(lowered(measures, readBaseline()), null, 2)}\n`);
   } else {
-    const problems = findProblems(measures, readBaseline());
+    const { problems, notices } = findProblems(measures, readBaseline());
+    for (const notice of notices) console.warn(`notice: ${notice}`);
+    if (notices.length > 0) console.warn("Lower these limits with: pnpm code-limits --update\n");
     for (const problem of problems) console.error(problem);
     if (problems.length > 0) {
       console.error(

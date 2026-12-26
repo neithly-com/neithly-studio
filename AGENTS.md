@@ -116,8 +116,8 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
 - Size and types: a source file holds 300 lines at most, tests included, and a file holds no forced
   type (`!`, `as X`; `as const` is fine, and tests are left out). The files already over a ceiling
   are listed in `scripts/code-limits.json` with their count, which can only go down: CI
-  (`pnpm code-limits`) fails on a file that grows, a new one over 300 lines, a forced type added,
-  and a count that went down but was not lowered (`pnpm code-limits --update`). Never raise an
+  (`pnpm code-limits`) fails on a file that grows, a new one over 300 lines or a forced type added; a count that went
+  down is only a notice, and `pnpm code-limits --update` lowers it. Never raise an
   entry, never add one: split the file, or write the type so that it needs no cast. A file that
   moves carries its entry in the same commit, by hand.
 - Imports have no file extension. App-internal imports use `#src/*` (package.json `imports`;
