@@ -220,7 +220,11 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
         take(one.hint);
       }
     }
-    if (component.type === "stack" || component.type === "if")
+    if (component.type === "section") {
+      take(component.title);
+      take(component.description);
+    }
+    if (component.type === "stack" || component.type === "if" || component.type === "section")
       keysOf(component.children, title, found);
     if (component.type === "list") {
       keysOf(component.item, title, found);
@@ -451,8 +455,18 @@ const component: z.ZodType<Component> = z.lazy(() =>
       direction: z.enum(["row", "column"]).default("column"),
       /** Side by side in this many equal columns (a grid), instead of one after the other. */
       columns: z.int().min(1).max(3).default(1),
+      /** Relative widths of those columns (`[2, 1]`: the first twice as wide); one per column. */
+      widths: z.array(z.int().min(1).max(12)).min(2).max(3).optional(),
       /** Drawn as a card of its own: a bordered panel. */
       panel: z.boolean().default(false),
+      children: z.array(component).max(50),
+    }),
+    z.object({
+      // A titled block, with a line of explanation and a tone for its edge.
+      type: z.literal("section"),
+      title: text,
+      description: text.optional(),
+      tone: tone().default("neutral"),
       children: z.array(component).max(50),
     }),
     z.object({
@@ -713,7 +727,15 @@ export type Component =
       type: "stack";
       direction: "row" | "column";
       columns: number;
+      widths?: number[] | undefined;
       panel: boolean;
+      children: Component[];
+    }
+  | {
+      type: "section";
+      title: Words;
+      description?: Words | undefined;
+      tone: Tone;
       children: Component[];
     }
   | { type: "if"; document: string; path: string; equals: unknown; children: Component[] }
