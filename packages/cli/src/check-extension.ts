@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -70,13 +71,30 @@ async function build(input: CheckInput): Promise<string[]> {
     "check-project",
   );
   if (!dev) return errors.length > 0 ? errors : ["The witness project could not be made"];
-  const run = await input.command(
-    "pnpm",
-    ["turbo", "run", "lint", "typecheck", "build", "--output-logs=errors-only"],
-    dev.project,
-    { quiet: true },
-  );
-  return run.ok ? [] : problemsOf(run.output, "The build in the witness project");
+  try {
+    const run = await input.command(
+      "pnpm",
+      ["turbo", "run", "lint", "typecheck", "build", "--output-logs=errors-only"],
+      dev.project,
+      { quiet: true },
+    );
+    if (!run.ok) return problemsOf(run.output, "The build in the witness project");
+    // Tables: the migration the tool would write for them is made and applied on the witness database.
+    if (existsSync(join(dev.project, "packages/db/drizzle.config.ts"))) {
+      for (const [step, args] of [
+        ["The migration of the tables", ["db:generate", "--name", "check"]],
+        ["The migration of the tables, applied", ["db:migrate"]],
+      ] as const) {
+        const done = await input.command("pnpm", ["--filter", "@repo/db", ...args], dev.project, {
+          quiet: true,
+        });
+        if (!done.ok) return problemsOf(done.output, step);
+      }
+    }
+    return [];
+  } finally {
+    await dev.stop();
+  }
 }
 
 /** Level 3: the tests of the extension, as its own `test` script runs them. */

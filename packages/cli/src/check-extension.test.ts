@@ -105,6 +105,41 @@ describe("extension check, in three levels", () => {
   });
 });
 
+describe("the build of an extension with tables", () => {
+  it("makes and applies their migration on a database it stops after", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "check-"));
+    folders.push(parent);
+    const folder = join(parent, "my-extension");
+    await initExtension(folder, "ada/my-extension", "sign-in");
+    let stopped = 0;
+    const commands: string[] = [];
+    const out: string[] = [];
+    const command: Command = async (program, args) => {
+      commands.push(`${program} ${args.join(" ")}`);
+      return { ok: true, output: "" };
+    };
+    const done = await checkExtensionFully({
+      folder,
+      with: [],
+      settings: [],
+      assets: devAssets(),
+      command,
+      out: (text) => out.push(text),
+      err: () => {},
+      level: "build",
+      database: async () => ({
+        port: 1,
+        url: () => "postgres://x",
+        stop: async () => void (stopped += 1),
+      }),
+    });
+    expect(done).toBe(0);
+    expect(commands.some((line) => line.includes("db:generate --name check"))).toBe(true);
+    expect(commands.some((line) => line.endsWith("db:migrate"))).toBe(true);
+    expect(stopped).toBe(1);
+  });
+});
+
 describe("what a failed command says", () => {
   it("reads the lines of tsc and of oxlint, and each file once", () => {
     const output = [
