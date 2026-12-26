@@ -15,8 +15,7 @@ import { checkExtensionFolder } from "#src/extension";
 export const LEVELS = ["files", "build", "tests"] as const;
 export type Level = (typeof LEVELS)[number];
 
-export const isLevel = (name: string): name is Level =>
-  (LEVELS as readonly string[]).includes(name);
+export const isLevel = (name: string): name is Level => LEVELS.some((level) => level === name);
 
 const TITLES: Record<Level, string> = {
   files: "Level 1, the files",
@@ -41,10 +40,9 @@ export function problemsOf(output: string, what: string): string[] {
   for (const line of output.split("\n")) {
     const match = LOCATION.exec(line);
     if (!match) continue;
-    const message = line
-      .slice(line.indexOf(match[1]!) + match[1]!.length)
-      .replace(/^[(:\d,)\s]+/, "");
-    found.add(`${match[1]}:${match[2]} ${message.trim()}`.trim());
+    const [, file = "", at = ""] = match;
+    const message = line.slice(line.indexOf(file) + file.length).replace(/^[(:\d,)\s]+/, "");
+    found.add(`${file}:${at} ${message.trim()}`.trim());
   }
   if (found.size > 0) {
     return [...found].slice(0, 20).map((line) => `${line}. Fix that line, then check again.`);
@@ -103,7 +101,13 @@ async function tests(input: CheckInput): Promise<string[] | "none"> {
   const manifest = await readFile(join(input.folder, "package.json"), "utf8").catch(() => "{}");
   let script: unknown;
   try {
-    script = (JSON.parse(manifest) as { scripts?: { test?: unknown } }).scripts?.test;
+    const parsed: unknown = JSON.parse(manifest);
+    const scripts =
+      typeof parsed === "object" && parsed !== null && "scripts" in parsed ? parsed.scripts : {};
+    script =
+      typeof scripts === "object" && scripts !== null && "test" in scripts
+        ? scripts.test
+        : undefined;
   } catch {
     return ["package.json is not JSON: fix it, then check again"];
   }
