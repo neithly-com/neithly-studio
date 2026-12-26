@@ -26,6 +26,15 @@ import { messageText } from "./messages";
 import { eventConstant, nodeFunction, nodesObject } from "./node-names";
 import { packageManifest } from "./package-manifest";
 import { type Plan, planKey } from "./plan";
+import {
+  type Change,
+  Changes,
+  dependenciesOf,
+  json,
+  overlay,
+  withDependencies,
+  withoutDependencies,
+} from "./project-changes";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { readLocales, sayIn, type Words } from "./screens";
 import { asInstalled, databaseNames, isShortWriting } from "./short-writing";
@@ -85,7 +94,7 @@ const DB_EXTENSIONS = "packages/db/src/extensions.ts";
 /** Where the runtime of the extensions lives in a project: the tool's, written again on each change. */
 export const SDK_FOLDER = "packages/extension-sdk";
 
-export type Change = { path: string; content: string | null };
+export type { Change } from "./project-changes";
 
 /** An application of the project the extension is added to: its folder in `apps/` and its kind. */
 export type TargetApp = { folder: string; kind: string };
@@ -171,7 +180,6 @@ export type InstallResult = {
   tables: { original: string; name: string; columns: TypedColumn[] }[];
 };
 
-const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 /** The names `declared` gives the table and the columns that `content` declares too. */
 function namesOf(declared: string, content: string): TableRename {
   const names = new Map(columnsOf(declared).map((column) => [column.key, column.name]));
@@ -201,43 +209,6 @@ function saveLock(changes: Changes, projectFile: (path: string) => string | unde
   if (bootstrap !== undefined && !bootstrap.includes(LOCK_FILE)) {
     changes.set(BOOTSTRAP, bootstrap.replaceAll(OLD_LOCK_FILE, LOCK_FILE));
   }
-}
-
-/** Changes kept by path: the last one written wins, as several steps may touch one file. */
-class Changes {
-  private readonly byPath = new Map<string, string | null>();
-  private readonly read: (path: string) => string | undefined;
-
-  // Not a parameter property: check-project runs this file with Node, which only strips the types.
-  constructor(read: (path: string) => string | undefined) {
-    this.read = read;
-  }
-
-  /** The file as the changes so far leave it. */
-  get(path: string) {
-    if (this.byPath.has(path)) return this.byPath.get(path) ?? undefined;
-    return this.read(path);
-  }
-
-  set(path: string, content: string | null) {
-    if (content !== null && this.read(path) === content) this.byPath.delete(path);
-    else this.byPath.set(path, content);
-  }
-
-  list(): Change[] {
-    return [...this.byPath].map(([path, content]) => ({ path, content }));
-  }
-}
-
-/** A `package.json` with `dependencies` added, as `workspace:*` or `catalog:`. */
-function withDependencies(text: string, dependencies: Record<string, string>) {
-  const manifest = JSON.parse(text) as { dependencies?: Record<string, string> };
-  const merged = { ...manifest.dependencies };
-  for (const [name, range] of Object.entries(dependencies)) merged[name] ??= range;
-  manifest.dependencies = Object.fromEntries(
-    Object.entries(merged).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-  );
-  return json(manifest);
 }
 
 /**
@@ -1001,16 +972,6 @@ export function planOverrides({ slug, overrides, projectFile, sdkFiles }: Overri
   return { changes: changes.list(), lock, problems };
 }
 
-/** A `package.json` without `dependencies` named. */
-function withoutDependencies(text: string, names: readonly string[]) {
-  const manifest = JSON.parse(text) as { dependencies?: Record<string, string> };
-  if (!manifest.dependencies || !names.some((name) => name in manifest.dependencies!)) return text;
-  manifest.dependencies = Object.fromEntries(
-    Object.entries(manifest.dependencies).filter(([name]) => !names.includes(name)),
-  );
-  return json(manifest);
-}
-
 /** `.env.example` without the variables of the extension `id` and the line the install wrote above them. */
 function withoutVariables(text: string, names: readonly string[], id: string) {
   return text
@@ -1200,26 +1161,6 @@ export function importsPackage(line: string, name: string) {
     `(?:\\bfrom\\s*|\\bimport\\s*(?:\\(\\s*)?|\\brequire\\s*\\(\\s*)["'\`]${RegExp.escape(name)}(?:/[^"'\`]*)?["'\`]`,
   );
   return way.test(line);
-}
-
-/** The dependencies of the package of an extension in the project: none when it has no manifest. */
-function dependenciesOf(projectFile: (path: string) => string | undefined, slug: string) {
-  const text = projectFile(`packages/${slug}/package.json`);
-  if (text === undefined) return {};
-  try {
-    return (JSON.parse(text) as { dependencies?: Record<string, string> }).dependencies ?? {};
-  } catch {
-    return {};
-  }
-}
-
-/** A project file as the changes so far leave it: a null change is a file that is gone. */
-function overlay(
-  projectFile: (path: string) => string | undefined,
-  changes: ReadonlyMap<string, string | null>,
-) {
-  return (path: string) =>
-    changes.has(path) ? (changes.get(path) ?? undefined) : projectFile(path);
 }
 
 /**
