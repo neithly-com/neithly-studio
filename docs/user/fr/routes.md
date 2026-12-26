@@ -21,7 +21,7 @@ Les colonnes secrètes d'une table ne sont jamais lues ni écrites par ses route
 
 ## Modifier une route
 
-L'organigramme s'utilise comme [celui d'un workflow](visual-editor.md). Dans une route simple, **+** propose ce qui ne demande pas de run : des requêtes, l'appel d'une adresse, un workflow à lancer, du code, une condition, une boucle et une transaction.
+L'organigramme s'utilise comme [celui d'un workflow](visual-editor.md). Dans une route simple, **+** propose ce qui ne demande pas de run : des requêtes, l'appel d'une adresse, un workflow à lancer, du code, une condition, un choix selon une valeur, une boucle, la gestion d'une erreur et une transaction.
 
 Ce que l'éditeur ne sait pas lire reste dans la [vue Code](code-view.md).
 

@@ -21,7 +21,7 @@ The secret columns of a table are never read nor written by its routes, and such
 
 ## Change a route
 
-The chart works as the [chart of a workflow](visual-editor.md). In a simple route, **+** offers what needs no run: queries, a call to an address, a workflow to run, code, a condition, a loop and a transaction.
+The chart works as the [chart of a workflow](visual-editor.md). In a simple route, **+** offers what needs no run: queries, a call to an address, a workflow to run, code, a condition, a switch, a loop, error handling and a transaction.
 
 What the editor cannot read stays in the [Code view](code-view.md).
 
