@@ -189,6 +189,13 @@ export function withTypedTable(text: string | undefined, typed: TypedTable): str
       });
     if (typed.id !== undefined) inOptions("id", quoted(typed.id));
     if (typed.name.length > 0) inOptions("name", `[${typed.name.map(quoted).join(", ")}]`);
+    else {
+      write((writer, object) => {
+        const call = find(writer.source, object);
+        const name = call && propertyOf(writer.source, call.options, "name");
+        if (name) removeItem(writer, name.property);
+      });
+    }
     for (const [extension, columns] of Object.entries(typed.columns)) {
       write((writer, object) => {
         const call = find(writer.source, object);
@@ -238,6 +245,20 @@ export function withoutExtension(text: string, extension: string): string {
       });
     });
     syncImports(writer, ranges, [], SDK);
+  });
+  return next;
+}
+
+/** The file without the type of a table: what the extensions asked of it goes with it. */
+export function withoutTypedTable(text: string, type: string, table: string): string {
+  const [next] = edited(TABLE_TYPES_PATH, text, (writer) => {
+    const { source } = writer;
+    const typed = propertyOf(source, typesObject(source), type);
+    const calls = linkedCalls(source, typed?.value ?? null);
+    const own = calls.find((each) => source.of(each.table) === table);
+    if (!typed || !own) return;
+    const range = removeItem(writer, calls.length === 1 ? typed.property : own.call);
+    syncImports(writer, [range], [], SDK);
   });
   return next;
 }

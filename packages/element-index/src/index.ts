@@ -52,7 +52,7 @@ export {
   TABLES_FOLDER,
   tableVariableOf,
 } from "./create-elements";
-export type { AskedColumn } from "./match-columns";
+export { type AskedColumn, holds } from "./match-columns";
 export type { MatchProblem } from "./matched-project";
 export { withRealLinks } from "./real-links";
 export {
@@ -68,6 +68,7 @@ export {
   type TypedTable,
   USERS_TYPE,
   withoutExtension,
+  withoutTypedTable,
 } from "./table-types";
 export { hiddenEffects } from "./helper-effects";
 export { controllerFilesOf, reregisterMovedFile } from "./move-registrations";

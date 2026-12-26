@@ -116,6 +116,23 @@ describe("tables matched to what an extension asks", () => {
     expect(written(again, CLIENTS)).toBeUndefined();
   });
 
+  it("creates the people's table with the columns of their name", () => {
+    const result = matchTables(files(), [
+      {
+        ...people([ask("phone", "text")], { phone: { create: "phone" } }, { name: ["full_name"] }),
+        table: { create: "members" },
+      },
+    ]);
+    expect(result.problems).toEqual([]);
+    const table = written(result, "packages/db/src/tables/members.table.ts");
+    expect(table).toMatch(/full_name: text\(\)/);
+    expect(table).toMatch(/phone: text\(\)/);
+    const types = result.files.find(({ path }) => path === TABLE_TYPES_PATH)!;
+    expect(readTableTypes(types.text)).toMatchObject([
+      { table: "membersTable", id: "id", name: ["full_name"] },
+    ]);
+  });
+
   it("creates the table of a type, and links the people to it", () => {
     const result = matchTables(files(), [
       people([ask("group", "link", { to: "groups", optional: true })], {}),
