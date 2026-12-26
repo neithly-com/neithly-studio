@@ -280,7 +280,10 @@ function AddForm(props: FormProps) {
   const title = (
     <Title>
       {installed === undefined || installed.version === extension.version
-        ? t("add.title", { name: extension.name, project: project.name })
+        ? t(installed === undefined ? "add.title" : "add.titleUpdate", {
+            name: extension.name,
+            project: project.name,
+          })
         : t("add.updateTitle", {
             name: extension.name,
             from: installed.version,
