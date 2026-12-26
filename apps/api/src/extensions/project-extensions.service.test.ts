@@ -892,6 +892,11 @@ describe("updating a module of a project", () => {
     expect(preview.addressChanges).toEqual([
       { extension: "Hello", routes: 1, before: "/", after: "/api" },
     ]);
+    // A project that holds no copy of the runtime of its own: nothing of it is rewritten.
+    const { "packages/extension-sdk/src/nestjs/extension-routes.ts": __, ...noRuntime } = project;
+    expect(
+      (await service(noRuntime).extensions.preview("p", "alice--hello", body)).addressChanges,
+    ).toEqual([]);
     // With no prefix nothing moves.
     const { "apps/api/src/main.ts": _, ...unprefixed } = project;
     expect(

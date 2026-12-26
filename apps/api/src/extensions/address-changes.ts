@@ -19,7 +19,8 @@ export function addressChanges(
     nameOf: (slug: string) => string;
   },
 ): AddressChange[] {
-  if (options.prefix === null || !options.rewritten) return [];
+  const { prefix } = options;
+  if (prefix === null || !options.rewritten) return [];
   return Object.entries(extensions).flatMap(([slug, locked]) =>
     slug === options.added || locked.routes.length === 0
       ? []
@@ -28,7 +29,7 @@ export function addressChanges(
             extension: options.nameOf(slug),
             routes: locked.routes.length,
             before: normalRoute(locked.baseAddress ?? ""),
-            after: normalRoute(options.prefix!, locked.baseAddress ?? ""),
+            after: normalRoute(prefix, locked.baseAddress ?? ""),
           },
         ],
   );
