@@ -43,6 +43,7 @@ import {
   resolveInstall,
 } from "@repo/extensions/dependencies";
 import { extensionSchema } from "@repo/extensions/extension";
+import { listedOf } from "@repo/extensions/listed";
 import { messageText, saidOf } from "@repo/extensions/messages";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { type Plan, planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
@@ -239,9 +240,8 @@ export class ProjectExtensionsService {
         files: [],
         tables: [],
         renamable: [],
-        routes: plan.operations.flatMap((each) =>
-          each.op === "route" ? [{ method: each.method, path: each.path }] : [],
-        ),
+        routes: listedOf(plan.operations).routes,
+        blocks: listedOf(plan.operations).blocks,
         env: [],
         providers: [],
         hooks: [],
@@ -294,23 +294,12 @@ export class ProjectExtensionsService {
           ? result.tables.map((table) => table.name)
           : plan.operations.flatMap((each) => (each.op === "table" ? [each.name] : [])),
       renamable: result.tables,
-      routes: plan.operations.flatMap((each) =>
-        each.op === "route" ? [{ method: each.method, path: each.path }] : [],
-      ),
-      env: plan.operations.flatMap((each) =>
-        each.op === "env" ? [{ name: each.name, secret: each.secret ?? false }] : [],
-      ),
-      providers: plan.operations.flatMap((each) =>
-        each.op === "provider" ? [{ kind: each.kind, name: each.name }] : [],
-      ),
+      ...listedOf(plan.operations),
       hooks: pluggedHooks(result.lock, installed.extension.key).map(({ at, before, after }) => ({
         at,
         before: before.map((key) => this.nameOf(key)),
         after: after.map((key) => this.nameOf(key)),
       })),
-      dependencies: plan.operations.flatMap((each) =>
-        each.op === "dependency" ? Object.keys(each.catalog) : [],
-      ),
       ...shared,
       problems: result.problems,
       warnings: [...resolution.warnings, ...result.warnings],

@@ -405,6 +405,8 @@ export const extensionPreviewSchema = z.object({
     }),
   ),
   routes: z.array(z.object({ method: z.string(), path: z.string() })),
+  /** The blocks it adds to the editor, by the name of their file and their category: no code is read. */
+  blocks: z.array(z.object({ name: z.string(), category: z.string() })),
   env: z.array(z.object({ name: z.string(), secret: z.boolean() })),
   providers: z.array(z.object({ kind: z.string(), name: z.string() })),
   /** The hook points it plugs into (ADR 0076), by their name: the console says what each is. */

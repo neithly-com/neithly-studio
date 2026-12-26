@@ -1028,6 +1028,7 @@ describe("adding a module to a project", () => {
     routes: [{ method: "POST", path: "/auth/login" }],
     env: [{ name: "BASIC_AUTH_SECRET", secret: true }],
     providers: [{ kind: "auth", name: "basic" }],
+    blocks: [],
     hooks: [],
     dependencies: [],
     set: [],
