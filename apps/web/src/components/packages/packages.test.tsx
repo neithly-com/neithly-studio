@@ -78,6 +78,14 @@ const worker = mockApi(
       content,
     });
   }),
+  http.get(`*/projects/${PROJECT}/packages/downloads`, () =>
+    HttpResponse.json({
+      days: Array.from({ length: 30 }, (_, index) => ({
+        day: `2026-12-${String(index + 1).padStart(2, "0")}`,
+        downloads: index === 4 ? 900 : 100,
+      })),
+    }),
+  ),
   // Only zod has a logo (a GitHub repository); the others, like a failing answer, keep the box.
   http.get(`*/projects/${PROJECT}/packages/logo`, ({ request }) => {
     const name = new URL(request.url).searchParams.get("name");
@@ -271,6 +279,72 @@ it("shows the page of a package, with its scripts and flags, and removes it in o
   await expect
     .poll(() => sent)
     .toEqual([{ branch: "main", action: "remove", name: "necord", target: "apps/bot" }]);
+});
+
+it("draws the downloads of the last 30 days in the info column, with the total and the peak (24 Dec)", async () => {
+  const screen = await render(
+    withClient(
+      <PackagePage
+        projectId={PROJECT}
+        branch="main"
+        choice={{ name: "necord" }}
+        installed={[]}
+        blocked={undefined}
+        onClose={() => {}}
+      />,
+    ),
+  );
+  const info = screen.getByRole("complementary", { name: "Informations" });
+  await expect.element(info.getByText("Téléchargements, 30 jours")).toBeVisible();
+  // 29 days of 100 and one of 900: 3 800 in total, 900 at the peak.
+  await expect.element(info.getByRole("img", { name: /3[\s\u202f]800 au total/ })).toBeVisible();
+  await expect.element(info.getByText(/jusqu'à 900 par jour/)).toBeVisible();
+  expect(info.element().querySelectorAll("polyline")).toHaveLength(1);
+});
+
+it("says there is no data yet when npm gave no days, and draws no flat line (24 Dec)", async () => {
+  worker.use(
+    http.get(`*/projects/${PROJECT}/packages/downloads`, () => HttpResponse.json({ days: null })),
+  );
+  const screen = await render(
+    withClient(
+      <PackagePage
+        projectId={PROJECT}
+        branch="main"
+        choice={{ name: "necord" }}
+        installed={[]}
+        blocked={undefined}
+        onClose={() => {}}
+      />,
+    ),
+  );
+  const info = screen.getByRole("complementary", { name: "Informations" });
+  await expect.element(info.getByText("Pas encore de données.")).toBeVisible();
+  expect(info.element().querySelector("polyline")).toBeNull();
+});
+
+it("says the downloads could not be loaded, and keeps the rest of the page (24 Dec)", async () => {
+  worker.use(
+    http.get(`*/projects/${PROJECT}/packages/downloads`, () =>
+      HttpResponse.json({ title: "down" }, { status: 503 }),
+    ),
+  );
+  const screen = await render(
+    withClient(
+      <PackagePage
+        projectId={PROJECT}
+        branch="main"
+        choice={{ name: "necord" }}
+        installed={[]}
+        blocked={undefined}
+        onClose={() => {}}
+      />,
+    ),
+  );
+  await expect
+    .element(screen.getByText("Les téléchargements n'ont pas pu être chargés."))
+    .toBeVisible();
+  await expect.element(screen.getByRole("heading", { name: /necord/ })).toBeVisible();
 });
 
 it("opens an installed alias by the name of the registry, and offers no change to it yet (24 Dec)", async () => {
