@@ -1,4 +1,4 @@
-import { Body, Controller, Inject, Param } from "@nestjs/common";
+import { Body, Controller, Inject, Param, Req } from "@nestjs/common";
 import {
   type Account,
   apiKeyParams,
@@ -10,14 +10,22 @@ import {
 } from "@repo/schemas";
 
 import { ApiKeysService } from "#src/accounts/api-keys.service";
+import { type SignedInRequest, signedInAccount } from "#src/accounts/signed-in.guard";
 import { refuse } from "#src/refusals";
-import { Owner, Route } from "#src/routes/route";
+import { Route } from "#src/routes/route";
 
-/** A key never makes or lists keys, which would let a leak spread. */
-const KEYS_REFUSED = {
-  code: "api_key_cannot_manage_keys",
-  message: "An API key cannot manage API keys",
-};
+/**
+ * The account of the browser session: a key never makes or lists keys, which would let a leak
+ * spread. Asked in the handler, not by a parameter decorator, so that an invalid body is still a
+ * 400 before the 403 of a key.
+ */
+function ownerOf(request: SignedInRequest): Account {
+  const account = signedInAccount(request);
+  if (request.viaKey) {
+    throw refuse.forbidden("api_key_cannot_manage_keys", "An API key cannot manage API keys");
+  }
+  return account;
+}
 const FROM_A_KEY = { 403: "The request came with an API key" };
 
 /**
@@ -33,8 +41,8 @@ export class ApiKeysController {
     returns: { schema: apiKeysSchema, id: "ApiKeys" },
     errors: FROM_A_KEY,
   })
-  async listApiKeys(@Owner({ refuseKey: KEYS_REFUSED }) owner: Account) {
-    return { apiKeys: await this.keys.list(owner) };
+  async listApiKeys(@Req() request: SignedInRequest) {
+    return { apiKeys: await this.keys.list(ownerOf(request)) };
   }
 
   /** Its text is in the answer, and nowhere else: it is shown once. */
@@ -45,9 +53,9 @@ export class ApiKeysController {
   })
   async createApiKey(
     @Body({ schema: newApiKeySchema }) body: NewApiKey,
-    @Owner({ refuseKey: KEYS_REFUSED }) owner: Account,
+    @Req() request: SignedInRequest,
   ) {
-    return this.keys.create(owner, body);
+    return this.keys.create(ownerOf(request), body);
   }
 
   @Route.delete(":apiKeyId", {
@@ -57,9 +65,9 @@ export class ApiKeysController {
   })
   async revokeApiKey(
     @Param({ schema: apiKeyParams }) { apiKeyId }: ApiKeyParams,
-    @Owner({ refuseKey: KEYS_REFUSED }) owner: Account,
+    @Req() request: SignedInRequest,
   ) {
-    if (!(await this.keys.revoke(owner, apiKeyId))) {
+    if (!(await this.keys.revoke(ownerOf(request), apiKeyId))) {
       throw refuse.notFound("no_such_api_key", "No such API key");
     }
   }

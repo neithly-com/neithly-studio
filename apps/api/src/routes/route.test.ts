@@ -7,6 +7,7 @@ import { createOpenApiDocument } from "#src/app.setup";
 import { Route } from "#src/routes/route";
 
 const item = z.object({ name: z.string() });
+type Item = z.output<typeof item>;
 
 @Controller("things")
 class ThingsController {
@@ -19,7 +20,7 @@ class ThingsController {
     returns: { schema: item, id: "Thing" },
     errors: { 403: "Not for a key" },
   })
-  make(@Body({ schema: item }) body: z.output<typeof item>) {
+  make(@Body({ schema: item }) body: Item) {
     return body;
   }
 

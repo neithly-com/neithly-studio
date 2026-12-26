@@ -23,14 +23,14 @@ import {
   type SignedInRequest,
   signedInAccount,
 } from "#src/accounts/signed-in.guard";
-import { refuse } from "#src/refusals";
 
 /**
- * Who may call a route (ADR 0039, ADR 0088). `developer` is the default of a route that writes; the
- * others lift or lower it: `open` asks no session, `reader` lets a reader through a route that
- * writes, `admin-role` asks the role of an admin of an API key too, `admin` the admins alone.
+ * Who may call a route (ADR 0039). Left out, a route asks a session, and the guard lets a reader
+ * through the safe methods only. `open` asks no session, `reader` lets a reader through a route
+ * that writes, `admin-role` asks the role of an admin (an admin's API key too), `admin` the
+ * admins alone.
  */
-export type RouteAccess = "open" | "reader" | "developer" | "admin-role" | "admin";
+export type RouteAccess = "open" | "reader" | "admin-role" | "admin";
 
 /** What a route answers: a body its schema reads, or nothing (204). */
 export type RouteReturns =
@@ -110,19 +110,9 @@ export const Route = {
 };
 
 /**
- * The account the request is signed in with. A route that does not let a key through says so in
- * its options (`noKeys`); `refuseKey` is for the one that answers a code of its own.
+ * The account the request is signed in with. It only reads the request: a refusal thrown here
+ * would come before the 400 of an invalid body, which the pipes give once the handler is reached.
  */
-export const Owner = createParamDecorator(
-  (
-    options: { refuseKey?: { code: string; message: string } } | undefined,
-    context: ExecutionContext,
-  ): Account => {
-    const request = context.switchToHttp().getRequest<SignedInRequest>();
-    const account = signedInAccount(request);
-    if (request.viaKey && options?.refuseKey) {
-      throw refuse.forbidden(options.refuseKey.code, options.refuseKey.message);
-    }
-    return account;
-  },
-);
+export const Owner = createParamDecorator((_data: unknown, context: ExecutionContext): Account => {
+  return signedInAccount(context.switchToHttp().getRequest<SignedInRequest>());
+});
