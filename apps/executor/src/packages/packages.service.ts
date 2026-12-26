@@ -28,6 +28,8 @@ export type PackagePreview = Omit<PackageManifest, "versions" | "readme"> & {
 };
 
 const PUBLIC_REGISTRY = "https://registry.npmjs.org";
+/** The most a day-by-day answer of npm may weigh: it is about 3 KB. */
+const MAX_DOWNLOADS_BYTES = 100_000;
 const DOWNLOADS = "https://api.npmjs.org/downloads/point/last-week";
 const DOWNLOADS_RANGE = "https://api.npmjs.org/downloads/range/last-month";
 
@@ -155,12 +157,35 @@ export class PackagesService {
   async dailyDownloads(name: string): Promise<{ day: string; downloads: number }[] | null> {
     const clean = packageName(name);
     if (!this.publicRegistry) return null;
+    const kept = this.dailyKept.get(clean);
+    if (kept && Date.now() - kept.at < 3_600_000) return kept.days;
+    const days = await this.readDailyDownloads(clean);
+    // A miss is kept too, so a page opened again does not ask npm again at once.
+    if (this.dailyKept.size >= 500)
+      this.dailyKept.delete(this.dailyKept.keys().next().value as string);
+    this.dailyKept.set(clean, { at: Date.now(), days });
+    return days;
+  }
+
+  /** What npm said of the last month for a package, an hour: the figures move slowly. */
+  private readonly dailyKept = new Map<
+    string,
+    { at: number; days: { day: string; downloads: number }[] | null }
+  >();
+
+  private async readDailyDownloads(clean: string) {
     try {
+      // A redirect is not followed (a 3xx is not ok): this asks one host.
       const response = await fetch(`${DOWNLOADS_RANGE}/${clean.replace("/", "%2F")}`, {
         signal: AbortSignal.timeout(5000),
+        redirect: "manual",
       });
       if (!response.ok) return null;
-      const body = (await response.json()) as { downloads?: unknown };
+      // The answer is a few KB (30 days): a larger one is not read.
+      if (Number(response.headers.get("content-length") ?? 0) > MAX_DOWNLOADS_BYTES) return null;
+      const text = await response.text();
+      if (text.length > MAX_DOWNLOADS_BYTES) return null;
+      const body = JSON.parse(text) as { downloads?: unknown };
       if (!Array.isArray(body.downloads)) return null;
       const days = body.downloads.flatMap((entry: { day?: unknown; downloads?: unknown }) =>
         typeof entry?.day === "string" && typeof entry.downloads === "number"

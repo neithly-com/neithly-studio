@@ -53,4 +53,39 @@ describe("the downloads of each day (docs/test-plan: npm packages)", () => {
     await expect(service().dailyDownloads("../etc/passwd")).rejects.toBeInstanceOf(InvalidRequest);
     expect(fetched).not.toHaveBeenCalled();
   });
+
+  it("asks npm once an hour for a package, and not at all for a page opened again", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetched = vi.fn(async (_url: string) =>
+        Response.json({ downloads: [{ day: "2026-12-01", downloads: 1 }] }),
+      );
+      vi.stubGlobal("fetch", fetched);
+      const instance = service();
+      await instance.dailyDownloads("necord");
+      await instance.dailyDownloads("necord");
+      expect(fetched).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(3_600_001);
+      await instance.dailyDownloads("necord");
+      expect(fetched).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not read a too large answer, and does not follow a redirect", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("x".repeat(200_000), { status: 200 })),
+    );
+    expect(await service().dailyDownloads("necord")).toBeNull();
+    const fetched = vi.fn(
+      async (_url: string, _init?: RequestInit) =>
+        new Response("", { status: 302, headers: { location: "http://169.254.169.254/" } }),
+    );
+    vi.stubGlobal("fetch", fetched);
+    expect(await service().dailyDownloads("other")).toBeNull();
+    expect(fetched).toHaveBeenCalledTimes(1);
+    expect(fetched.mock.calls[0]?.[1]?.redirect).toBe("manual");
+  });
 });
