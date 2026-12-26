@@ -1,6 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 
-import { databaseFieldOf } from "./database";
+import { databaseFieldOf, transactionNamesAt } from "./database";
 import type { MoveEdit } from "./edit";
 import { inTemplate } from "./edit-code";
 import { dropUnusedImports, ensureImport, syncImports } from "./edit-imports";
@@ -350,6 +350,15 @@ export function movePart(writer: Writer, edit: Extract<MoveEdit, { kind: "move" 
   const returns = leaves.includes("ReturnStatement");
   if (!within && (ends || returns) && inFinally(to, end.name === "ThrowStatement")) {
     refuse(say("move.hidesError"));
+  }
+  // In a route a block writes through the connection of the transaction it is in (`tx`, or
+  // `this.db` outside): moved across the border it would run outside the transaction, or name a
+  // `tx` that is no longer in scope. Wrapping and unwrapping rewrite it; a drag does not.
+  if (CONTROLLER_FILE.test(writer.path) && to.block) {
+    const klass = range.workflow.klass as Parameters<typeof transactionNamesAt>[2];
+    const here = transactionNamesAt(statements[0]!, writer.source, klass).length;
+    const there = transactionNamesAt(to.block.firstChild ?? to.block, writer.source, klass).length;
+    if (here !== there) refuse(say("move.crossesTransaction"));
   }
   const transaction = transactionAt(range.workflow, to.at);
   if (transaction && transactionAt(range.workflow, statements[0]!.from) !== transaction) {

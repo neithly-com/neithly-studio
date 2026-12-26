@@ -40,6 +40,7 @@
     "endsBlock": "Nothing runs after a return, a failure, a break or a continue: it stays last in its block.",
     "hidesError": "Not possible: a return or a failure that always runs hides the error of its Try.",
     "leaves": "Not possible: a return, a break or a continue in it would no longer leave the same thing.",
+    "crossesTransaction": "Not possible: this block would enter or leave a transaction of the route, and its queries use the connection of the one it is in. Put it in or take it out with the Transaction block.",
     "apart": "These nodes do not follow each other in the same block.",
     "notBlock": "Only a Transaction, a Try or a Group is taken off its nodes.",
     "comment": "A comment beside this block would be lost: take the block off in the Code view.",

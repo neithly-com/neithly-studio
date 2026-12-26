@@ -241,3 +241,47 @@ export class ClientsController {
     );
   });
 });
+
+describe("moving blocks of a route across a transaction", () => {
+  const BOTH = `import { Controller, Get } from "@nestjs/common";
+import { clientsTable, type Db } from "@repo/db";
+
+@Controller("clients")
+export class ClientsController {
+  constructor(private readonly db: Db) {}
+
+  @Get()
+  async list() {
+    await this.db.delete(clientsTable);
+    await this.db.transaction(async (tx) => {
+      await tx.delete(clientsTable);
+      await tx.delete(clientsTable);
+    });
+    return [];
+  }
+}
+`;
+  const flow = () => readFile(PATH, BOTH).flows?.[0]?.outline ?? [];
+  const move = (at: number, place: object) => {
+    const result = editWorkflow(PATH, BOTH, { kind: "move", at, place } as never);
+    return "refused" in result ? { refused: result.refused } : applyChanges(BOTH, result.changes);
+  };
+
+  it("refuses a block that would go into the transaction, or out of it, which a drag does not rewrite", () => {
+    const outside = flow()[0]!.at.from;
+    const transaction = flow()[1] as Extract<OutlineNode, { kind: "transaction" }>;
+    const inside = transaction.body[0]!.at.from;
+    expect(move(outside, { first: transaction.at.from })).toEqual({
+      refused: expect.stringContaining("transaction of the route"),
+    });
+    expect(move(inside, { after: outside })).toEqual({
+      refused: expect.stringContaining("transaction of the route"),
+    });
+  });
+
+  it("still moves a block inside the same transaction", () => {
+    const transaction = flow()[1] as Extract<OutlineNode, { kind: "transaction" }>;
+    const [one, two] = transaction.body;
+    expect(move(one!.at.from, { after: two!.at.from })).not.toHaveProperty("refused");
+  });
+});

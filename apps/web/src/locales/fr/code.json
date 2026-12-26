@@ -40,6 +40,7 @@
     "endsBlock": "Rien ne s'exécute après un retour, un échec, un break ou un continue : il reste le dernier de son bloc.",
     "hidesError": "Impossible : un retour ou un échec dans « Toujours » cacherait l'erreur de son Essayer.",
     "leaves": "Impossible : un retour, un break ou un continue qu'il contient ne quitterait plus la même chose.",
+    "crossesTransaction": "Impossible : ce bloc entrerait dans une transaction de la route, ou en sortirait, et ses requêtes utilisent la connexion de celle où il est. Mettez-le dedans ou sortez-le avec le bloc Transaction.",
     "apart": "Ces nœuds ne se suivent pas dans un même bloc.",
     "notBlock": "Seuls une Transaction, un Essayer ou un Groupe se retirent en gardant leurs nœuds.",
     "comment": "Un commentaire à côté de ce bloc serait perdu : retirez le bloc dans la vue Code.",
