@@ -22,9 +22,9 @@ export function MissingRowNotice({
   const { t } = useTranslation("parts");
   const { name, read, table } = missing;
   return (
-    <div className="flex flex-col items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+    <div className="flex flex-col items-start gap-2 rounded-lg border border-status-waiting/30 bg-status-waiting/10 p-3 text-sm">
       <p className="flex items-center gap-2">
-        <TriangleAlert aria-hidden className="size-4 flex-none text-amber-500" />
+        <TriangleAlert aria-hidden className="size-4 flex-none text-status-waiting" />
         <span>
           <Trans
             ns="parts"

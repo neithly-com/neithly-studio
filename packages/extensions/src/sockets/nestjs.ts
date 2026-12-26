@@ -10,6 +10,28 @@ import type { Socket } from "./index";
 const identifier = (text: string) =>
   text.replace(/[^A-Za-z0-9]+(.)?/g, (_, next: string | undefined) => (next ?? "").toUpperCase());
 
+/**
+ * The extensions of the application that `locked` may ask for a service (`context.use`, ADR 0091):
+ * those it requires or integrates with, by id or by the capability they give, and that are installed
+ * on this application. The SDK refuses a service nobody declared, so the tool is the one to write it.
+ */
+function usedBy(lock: Lock, locked: Lock["extensions"][string], folder: string) {
+  const here = Object.entries(lock.extensions).filter(([, other]) => other.apps.includes(folder));
+  const named = (id: string) => here.filter(([, other]) => other.id === id).map(([key]) => key);
+  const giving = (capability: string) =>
+    here.filter(([, other]) => (other.provides ?? []).includes(capability)).map(([key]) => key);
+  const keys = new Set<string>();
+  for (const need of locked.requires ?? []) {
+    for (const key of "extension" in need ? named(need.extension) : giving(need.capability)) {
+      keys.add(key);
+    }
+  }
+  for (const link of locked.integrates ?? []) {
+    for (const key of named(link.extension)) keys.add(key);
+  }
+  return [...keys].sort();
+}
+
 /** The list of the extensions of an application, which it hands to `ExtensionsModule`. */
 export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
   const imports: string[] = [];
@@ -52,6 +74,7 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
         "});",
       );
     }
+    const uses = usedBy(lock, locked, folder);
     entries.push(
       [
         "  {",
@@ -63,6 +86,7 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
         ...(nodes.length > 0 ? [`    nodes: { ${nodes.join(", ")} },`] : []),
         ...(hooks.length > 0 ? [`    hooks: [${hooks.join(", ")}],`] : []),
         `    overrides: ${JSON.stringify(locked.overrides)},`,
+        ...(uses.length > 0 ? [`    uses: ${JSON.stringify(uses)},`] : []),
         "  },",
       ].join("\n"),
     );

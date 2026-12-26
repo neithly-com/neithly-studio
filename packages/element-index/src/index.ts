@@ -62,6 +62,14 @@ export {
   type FileAfterDeletion,
 } from "./delete-file";
 export {
+  type DeletionSource,
+  type Mention,
+  planDeletion,
+  type PlannedDeletion,
+  type PlannedMention,
+  type ShownFile,
+} from "./delete-plan";
+export {
   checkNewWorkflow,
   type ControllerPlace,
   controllerOf,
@@ -105,6 +113,8 @@ export {
   withRouteAccess,
   withRouteRoles,
 } from "./route-access";
+export { PERMISSIONS_PATH, permissionsProblems, type RoleAsked } from "./permissions-problems";
+export { rolesOfRules, withRulesRoles } from "./rules-roles";
 export { cleanRole, ROLES_PATH, rolesOf, sameRole, withRoles } from "./roles";
 export { stepDocOf } from "./edit-doc";
 export {
@@ -123,6 +133,7 @@ export {
   type PartPlace,
   type TextChange,
   type ValueEdit,
+  type ValueImport,
   type ValueInput,
   type WhereLayout,
   type WorkflowEdit,
@@ -164,6 +175,7 @@ export {
   readRoutes,
   sameRoute,
 } from "./routes";
+export { moveRouteBefore } from "./move-route";
 export {
   columnsGoneForOldVersions,
   columnsOf,
@@ -213,3 +225,6 @@ export type * from "./types";
 export { flatConditions, MAX_GROUP_DEPTH } from "./types";
 export { walkOutline } from "./workflow";
 export { inEnglish, say, type Said, type SayKey, type SayValues, speakWith } from "./say";
+export { type ControllerEdit, isControllerEdit } from "./edit-controller";
+export type { BlockPlace, RouteBlock } from "./edit-route-block";
+export type { RouteColumn } from "./route-table";

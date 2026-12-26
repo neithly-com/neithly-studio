@@ -1,0 +1,130 @@
+{
+  "nav": "Extensions",
+  "providedBy": "Fourni par {{extension}}",
+  "loading": "Ouverture de l'écran…",
+  "loadFailed": "Les écrans des extensions n'ont pas pu être lus.",
+  "notFound": "Cet écran n'existe pas sur la branche {{branch}}. L'extension a peut-être été retirée ou ses changements annulés.",
+  "hidden": {
+    "title": "Non affiché",
+    "unknown": "{{extension}} n'est pas une extension officielle, ou sa version n'est pas dans le registre.",
+    "revoked": "{{extension}} a été retirée des extensions officielles.",
+    "modified": "Les écrans de {{extension}} ne correspondent plus à la version officielle {{version}} : quelqu'un les a retouchés. Les écrans non officiels ne sont pas affichés sur cette instance.",
+    "extra_file": "{{extension}} contient un fichier d'écran que la version officielle n'a pas : ses écrans sont masqués.",
+    "no_registry": "Cette instance n'a pas de registre d'extensions officielles : aucun écran d'extension n'est affiché.",
+    "heading": "{{extension}} : écrans modifiés dans ce projet",
+    "headingNotShown": "{{extension}} : écrans non affichés",
+    "badge": "non officiel",
+    "restore": "Rétablir la version officielle",
+    "restoreFailed": "La version officielle n'a pas pu être rétablie : l'outil n'en garde pas de copie signée.",
+    "restored": "Les fichiers officiels sont dans les changements de {{branch}}. Leurs écrans s'affichent de nouveau dès que les changements sont relus.",
+    "entry": "{{extension}} (masquée)"
+  },
+  "problem": "{{file}} n'est pas un écran valide : {{message}}",
+  "stale": "La liste des extensions officielles est périmée et n'a pas pu être revérifiée.",
+  "field": {
+    "saveFailed": "Le changement n'a pas pu être enregistré.",
+    "loadFailed": "Cette valeur n'a pas pu être lue.",
+    "notOffered": "n'est plus proposé",
+    "notSet": "rien de choisi"
+  },
+  "list": {
+    "remove": "Retirer"
+  },
+  "table": {
+    "notShared": "Les colonnes viennent de {{extension}}, qui n'est pas installée ou ne les partage pas.",
+    "search": "Chercher dans les lignes"
+  },
+  "tree": {
+    "people_one": "{{count}} personne sur Dev",
+    "people_many": "{{count}} personnes sur Dev",
+    "people_other": "{{count}} personnes sur Dev",
+    "menu": "Menu de {{name}}",
+    "rename": "Renommer",
+    "placeUnder": "Placer sous…",
+    "topLevel": "Au premier niveau",
+    "remove": "Retirer",
+    "views": "Affichage",
+    "viewTree": "Arbre",
+    "viewList": "Liste"
+  },
+  "dialog": {
+    "close": "Fermer"
+  },
+  "simulate": {
+    "role": "Rôle",
+    "profiles": "Profils",
+    "person": "Personne (facultatif)",
+    "run": "Lancer la simulation",
+    "failed": "La simulation n'a pas pu être lancée : Dev doit être déployé avec l'extension installée.",
+    "rules": "Compté sur les lignes de Dev, avec les règles qui tournent sur Dev.",
+    "drafts_one": "{{count}} fichier de cette extension modifié dans la branche n'est pas encore déployé et n'est pas compté.",
+    "drafts_many": "{{count}} fichiers de cette extension modifiés dans la branche ne sont pas encore déployés et ne sont pas comptés.",
+    "drafts_other": "{{count}} fichiers de cette extension modifiés dans la branche ne sont pas encore déployés et ne sont pas comptés.",
+    "tooLong": "Dev a mis trop de temps à compter : rien n'est affiché. Essayez un rôle avec moins de lignes, ou plus tard.",
+    "table": "Table",
+    "dependsOnPerson": "Dépend de la personne",
+    "rowTooLong": "Trop long à compter",
+    "actions": {
+      "read": "Lire",
+      "create": "Créer",
+      "update": "Modifier",
+      "delete": "Supprimer"
+    },
+    "answers": {
+      "yes": "{{action}} : oui",
+      "no": "{{action}} : non",
+      "depends": "{{action}} : dépend de la personne"
+    },
+    "who": "Qui ?",
+    "devData": "Base de Dev, lecture seule.",
+    "readOnly": "Rien n'est écrit, aucune route ni aucun workflow n'est lancé.",
+    "empty": "Choisissez un rôle et lancez la simulation : les nombres viennent des données de Dev.",
+    "visibleOfTotal": "{{visible}} sur {{total}}",
+    "verdict": {
+      "yes": "oui",
+      "no": "non",
+      "depends": "dépend"
+    },
+    "cost": {
+      "title": "Coût",
+      "used": "index ✓ {{ms}} ms",
+      "none": "sans index ⚠ {{ms}} ms",
+      "unknown": "{{ms}} ms",
+      "note": "Coût : un index sert-il la requête filtrée, et le temps du comptage. ⚠ veut dire que la portée demande un index qui manque."
+    },
+    "from": {
+      "line": "{{action}} : {{source}}",
+      "title": "Vient de",
+      "role": "Rôle",
+      "refused": "Le rôle écarte : {{actions}}"
+    },
+    "pickPerson": "Choisissez une personne au-dessus : le rôle et les profils sont les siens.",
+    "reading": "Lecture du rôle et des profils de la personne…",
+    "readFailed": "Le rôle et les profils de cette personne n'ont pas pu être lus.",
+    "noRole": "Cette personne n'a aucun rôle.",
+    "ofPerson": "Le rôle et les profils sont ceux de la personne choisie au-dessus."
+  },
+  "picker": {
+    "placeholder": "Choisir…",
+    "failed": "La liste n'a pas pu être lue."
+  },
+  "scenarios": {
+    "title": "Scénarios",
+    "none": "Aucun scénario pour l'instant. Lancez la simulation, puis gardez ici ses réponses pour une table.",
+    "add": "Ajouter",
+    "name": "Nom",
+    "table": "Table",
+    "replay": "Rejouer",
+    "personGone": "Cette personne n'existe plus : les réponses peuvent différer pour cette raison.",
+    "person": "personne {{id}}",
+    "mismatch": "{{action}} sur {{table}} : attendu « {{expected}} », obtenu « {{got}} »",
+    "error": "Ce scénario n'a pas pu être lancé sur Dev.",
+    "saveFailed": "Les scénarios n'ont pas pu être enregistrés.",
+    "state": {
+      "unknown": "Pas encore rejoué",
+      "pass": "Mêmes réponses",
+      "fail": "Réponses différentes",
+      "error": "N'a pas pu être lancé"
+    }
+  }
+}

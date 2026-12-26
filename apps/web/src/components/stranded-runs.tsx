@@ -5,6 +5,7 @@ import { useTranslation, Trans } from "react-i18next";
 
 import { getReadRepositoryFileQueryOptions, useReadElementIndex } from "#src/api/generated/api";
 import type { Drafts, DraftsDraftsItem, Project } from "#src/api/generated/api.schemas";
+import { FormError } from "#src/components/form";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { saveCreation, settledFile } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-settings";
@@ -267,11 +268,7 @@ export function StrandedRuns({
           {unknown.map(line)}
         </ul>
       )}
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
     </>
   );
 }

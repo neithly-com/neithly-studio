@@ -2,13 +2,14 @@ import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { GitMerge } from "lucide-react";
-import { type ReactNode, type RefObject, useId, useRef, useState } from "react";
+import { type RefObject, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
   getGetRepositoryQueryKey,
   getListJobsQueryKey,
   mergeBranches,
+  useCheckBranchExtensions,
   useCheckBranchMigrations,
   useCompareBranches,
   useListJobs,
@@ -19,6 +20,8 @@ import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
 import { BranchSelect } from "#src/components/branch-select";
 import { failedStepOf, WARNING_TEXT } from "#src/components/checks-status";
 import { ConfirmHeading, Consequence } from "#src/components/confirmation";
+import { MergeFixes } from "#src/components/extensions/merge-fixes";
+import { FormError } from "#src/components/form";
 import { LoadError } from "#src/components/load-state";
 import { refusedBy } from "#src/components/migration-fix/trial-summary";
 import { readDevAgain } from "#src/components/plan-follows-dev";
@@ -30,6 +33,7 @@ import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
+import { answeredProblem, answeredSaid } from "#src/lib/api-error";
 import { readApplicationsAgain } from "#src/lib/applications-read";
 import { fixMigrationLink } from "#src/lib/links";
 import { hideToast, showToast } from "#src/lib/toasts";
@@ -45,22 +49,19 @@ const LOSSES = new Set(["drop_column", "drop_table", "drop_schema"]);
 
 const MERGEABLE = new Set<BranchComparison["state"]>(["fast_forward", "merge", "absent"]);
 
-const problemOf = (error: unknown) =>
-  (error as { info?: { problem?: string } } | null)?.info?.problem;
-
 /** The protected environment whose branch is merged into, if it is one's. */
 const protectedTarget = (project: Project, target: string) =>
   project.environments.find((candidate) => candidate.protected && candidate.branch === target);
 
 /** Why a merge was refused, in the words of the page. */
 function refusal(error: unknown) {
-  switch (problemOf(error)) {
+  switch (answeredProblem(error)) {
     case "branch_moved":
       return i18n.t("requests:refused.branchMoved");
     case "remote_moved":
       return i18n.t("requests:refused.remoteMoved");
     case "remote_refused": {
-      const said = (error as { info?: { said?: string } }).info?.said;
+      const said = answeredSaid(error);
       return said
         ? i18n.t("requests:refused.remoteRefusedSaying", { said })
         : i18n.t("requests:refused.remoteRefused");
@@ -155,6 +156,15 @@ export function BranchMergeDialog({
     { query: { enabled: open && mergeable && target !== undefined } },
   );
   const migrationState = migrations.data?.state;
+  // Extensions that need what the other branch removed or updated (ADR 0091): warned too.
+  const extensions = useCheckBranchExtensions(
+    project.id,
+    { source, target: target ?? "" },
+    { query: { enabled: open && mergeable && target !== undefined } },
+  );
+  const extensionProblems = extensions.data?.problems ?? [];
+  const extensionConflict = extensions.data?.conflict === true;
+  const extensionFixes = extensions.data?.fixes ?? [];
   // What Dev would refuse of the migrations the merge brings, tried on its rows: only when the
   // merge goes into the branch Dev deploys (H4).
   const dev = project.environments.find(({ slug }) => slug === "dev");
@@ -171,6 +181,8 @@ export function BranchMergeDialog({
   const losesData = rowWarnings.some(({ kind }) => LOSSES.has(kind));
   const warned =
     checksFailed ||
+    extensionProblems.length > 0 ||
+    extensionConflict ||
     migrationState === "failed" ||
     migrationState === "unknown" ||
     !!refused ||
@@ -254,7 +266,7 @@ export function BranchMergeDialog({
             }}
           />
         </Field>
-        {targets.length === 0 && <Said>{t("branchMerge.alone")}</Said>}
+        {targets.length === 0 && <FormError message={t("branchMerge.alone")} />}
         {target !== undefined && comparison.isPending && (
           <p role="status" className="text-sm text-muted-foreground">
             {t("compare.loading")}
@@ -347,6 +359,30 @@ export function BranchMergeDialog({
                 })}
               </Consequence>
             )}
+            {extensionProblems.length > 0 && (
+              <Consequence tone="warning" title={t("warnings.extensions", { target })}>
+                {[...extensionProblems, t("warnings.extensionsWhy", { source, target })].join(" ")}
+              </Consequence>
+            )}
+            {extensionFixes.length > 0 && compared !== undefined && target !== undefined && (
+              <MergeFixes
+                project={project}
+                source={source}
+                target={target}
+                heads={{ source: compared.source.head, target: compared.target.head }}
+                fixes={extensionFixes}
+                focusAfter={settledFocus}
+                onChanged={() => {
+                  void extensions.refetch();
+                  void comparison.refetch();
+                }}
+              />
+            )}
+            {extensionConflict && (
+              <Consequence tone="warning" title={t("warnings.extensionsConflict")}>
+                {t("warnings.extensionsConflictLine", { target })}
+              </Consequence>
+            )}
             {migrationState === "unknown" && (
               <Consequence tone="warning" title={t("warnings.migrationUnknown")}>
                 {t("warnings.migrationUnknownLine", { target })}
@@ -383,7 +419,7 @@ export function BranchMergeDialog({
             <FieldDescription id={`${id}-hint`}>{typeHint(environment.name)}</FieldDescription>
           </Field>
         )}
-        {failure !== undefined && <Said>{failure}</Said>}
+        <FormError message={failure} />
         <DialogActions className="max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
           <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
             {t("back")}
@@ -410,13 +446,5 @@ export function BranchMergeDialog({
         {environment !== undefined && <TypeAllHint done={exact}>{t("merge.typeAll")}</TypeAllHint>}
       </form>
     </DialogShell>
-  );
-}
-
-function Said({ children }: { children: ReactNode }) {
-  return (
-    <p role="alert" className="text-sm text-destructive">
-      {children}
-    </p>
   );
 }

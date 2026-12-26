@@ -225,7 +225,8 @@
     "reader": "your role only reads",
     "sides": {
       "files": "Files",
-      "search": "Search"
+      "search": "Search",
+      "packages": "Packages"
     },
     "readOnly": "Read-only: protected branch ({{environment}}).",
     "changes": "Changes · {{count, number}}"
@@ -582,6 +583,14 @@
     "noErrors_one": "No TypeScript error in the file of the commit, nor in the workflows, functions and tables around it.",
     "noErrors_other": "No TypeScript error in the {{count, number}} files of the commit, nor in the workflows, functions and tables around them.",
     "notChecked": "TypeScript could not check the files of the commit.",
+    "unchecked": {
+      "busy": "This project already has three TypeScript checks open, in editor tabs of yours or of other people. Close one, then retry.",
+      "notInstalled": "The packages of the branch are not installed, so TypeScript cannot check yet.",
+      "installFailed": "Installing the packages of the branch failed, so TypeScript cannot check. See the jobs of the branch.",
+      "unreachable": "The TypeScript server does not answer. Committing is still possible: the checks of the commit run anyway."
+    },
+    "retry": "Retry",
+    "retryInstall": "Retry the install",
     "secrets": {
       "title": "This commit may hold secrets",
       "kinds": {
@@ -756,7 +765,9 @@
       "function": "function",
       "workflow": "workflow",
       "node": "node"
-    }
+    },
+    "wrapStep": "Put the step in a Transaction",
+    "routeBefore": "Put {{route}} before"
   },
   "bar": {
     "errors_one": "{{count, number}} error",
@@ -895,7 +906,103 @@
     "width": "Width of the list of routes",
     "runs": "Runs the workflow",
     "undocumented": "This workflow has no documentation yet.",
-    "noWorkflow": "This route does not run a workflow of the project."
+    "noWorkflow": "A simple route: its own code answers, no workflow runs.",
+    "tabs": "What of the route is shown",
+    "steps": "Steps",
+    "documentation": "Documentation",
+    "doc": {
+      "summary": "Summary",
+      "description": "Description",
+      "markdown": "Markdown",
+      "inputs": "Inputs",
+      "responses": "Responses",
+      "readFromCode": "Read from the code",
+      "name": "Name",
+      "where": "Where",
+      "descriptionColumn": "Description",
+      "status": "Status",
+      "query": "query",
+      "path": "path",
+      "required": "required",
+      "example": "Example of the response {{status}}",
+      "json": "JSON",
+      "none": "This route says nothing of itself to Swagger yet. Add `@ApiOperation`, `@ApiQuery` or `@ApiResponse` to its method in the Code view, and it shows here.",
+      "summaryPlaceholder": "What the route does, in a few words",
+      "descriptionPlaceholder": "What it answers, in Markdown",
+      "notSaved": "Not saved: {{reason}}",
+      "preview": "Preview in Swagger",
+      "previewParameters": "Parameters",
+      "inputDescription": "Description of {{name}}",
+      "removeInput": "Remove the input {{name}}",
+      "newInput": "New input",
+      "addInput": "Add the input",
+      "responseDescription": "Description of the {{status}} response",
+      "removeResponse": "Remove the {{status}} response",
+      "newStatus": "Status of the new response",
+      "newResponse": "Add a response",
+      "addResponse": "Add the response",
+      "openSwagger": "Open Swagger"
+    },
+    "new": {
+      "open": "New route…",
+      "title": "New route",
+      "table": "Table",
+      "method": "Method",
+      "path": "Path",
+      "cancel": "Cancel",
+      "create": "Create",
+      "simple": "Simple route",
+      "simpleText": "Answers at once: reads or writes a row, calls a function. No run and no resume after a stop: use it to list, read, add.",
+      "withWorkflow": "Route with a workflow",
+      "withWorkflowText": "Several steps, resume after a stop, waits, retries, history of runs. Also creates the workflow.",
+      "does": "What does it do?",
+      "summary": "Summary",
+      "kinds": {
+        "list": "List",
+        "read": "Read a row",
+        "insert": "Add",
+        "update": "Update",
+        "delete": "Delete",
+        "crud": "The five routes",
+        "empty": "Empty"
+      },
+      "answer": "Answer",
+      "access": "Access",
+      "status": {
+        "200": "200 OK",
+        "201": "201 Created",
+        "202": "202 Accepted",
+        "204": "204 No content"
+      },
+      "accesses": {
+        "public": "Public",
+        "key": "API key",
+        "user": "Signed-in user"
+      }
+    },
+    "read": {
+      "open": "Read rows",
+      "title": "Read rows of a table",
+      "order": "Order by",
+      "noOrder": "No order",
+      "add": "Add"
+    },
+    "remove": {
+      "open": "Remove the route",
+      "title": "Remove {{route}}?",
+      "text": "The method and its decorators leave the controller. The code it called stays where it is.",
+      "confirm": "Remove"
+    },
+    "block": {
+      "start": "at the start of the route",
+      "end": "at the end of the route"
+    },
+    "badge": {
+      "noWorkflow": "No workflow",
+      "public": "Public",
+      "key": "API key",
+      "user": "Signed-in user"
+    }
   },
   "problems": {
     "all": "All · {{count, number}}",
@@ -911,5 +1018,101 @@
     "warnings_one": "{{count, number}} warning",
     "warnings_other": "{{count, number}} warnings",
     "typescript": "TypeScript errors: only for the files opened in the code or modified."
+  },
+  "breaking": {
+    "titleRuns": "{{name}} can no longer resume its runs under way.",
+    "titleNone": "No run of {{name}} is under way, but its code is no longer compatible with version {{kept}}.",
+    "titleUnknown": "The runs of {{name}} started before could no longer resume.",
+    "bodyRuns": "Since version {{kept}}: {{reasons}}. {{runs}} would be stuck.",
+    "bodyNone": "Since version {{kept}}: {{reasons}}. Create version {{version}} before the next deployment: a run started until then could not resume.",
+    "bodyUnknown": "Since version {{kept}}: {{reasons}}. The runs started before would be stuck.",
+    "runsOf_one": "{{count, number}} run started before (on {{name}})",
+    "runsOf_other": "{{count, number}} runs started before (on {{name}})",
+    "hint": "Create version {{version}} keeps the old code for them and moves the workflow to version {{version}}. Two drafts, for you to commit.",
+    "detail": "Changed since commit {{commit}}, where version {{kept}} started."
+  },
+  "parts": {
+    "columnGone": {
+      "title": "Runs of {{name}} will fail: the column {{column}} of {{table}} no longer exists.",
+      "body": "Version {{version}} still uses it, and its unfinished runs would be stuck at that step.",
+      "hint": "Put the column back, or retire version {{version}} once no run uses it.",
+      "detail": "Column removed from {{table}}."
+    },
+    "columnGoneRuns": "Under way on this version: {{runs}}.",
+    "columnGoneNone": "No run is under way on version {{version}}: you can retire it.",
+    "insertTwice": {
+      "title": "A stop just after “{{step}}” would add the row twice.",
+      "body": "On restart, the step runs again.",
+      "detail": "Another way: give the row a unique key."
+    },
+    "changeTwice": {
+      "title": "A stop just after “{{step}}” would change the value twice.",
+      "body": "On restart, the step runs again.",
+      "detail": "In a Transaction, the step runs again whole or not at all."
+    },
+    "throwInRun": {
+      "title": "This error will not behave the same when the run resumes.",
+      "body": "Outside a step, a plain throw is run again with the code at each resumption.",
+      "hint": "Put it in a step, or throw a WorkflowError.",
+      "detail": "The engine replays the code of run from its start at each resumption."
+    },
+    "instanceof": {
+      "title": "This type check will stop working after a resumption.",
+      "body": "A replayed error is no longer a {{type}}.",
+      "hint": "Compare error.name, or the status of a WorkflowError."
+    },
+    "assignedInTransaction": {
+      "title": "{{name}} will lose its value if the transaction fails.",
+      "body": "It is declared outside the transaction and changed in it: a resumed run no longer has it.",
+      "hint": "Return it from the transaction instead."
+    },
+    "routeCaptured": {
+      "title": "The route {{route}} will never receive a request.",
+      "body": "{{other}}, declared before it in this controller, takes every request.",
+      "detail": "Routes are tried in the order the controller declares them."
+    },
+    "routeMaybeCaptured": {
+      "title": "The route {{route}} may never receive a request.",
+      "body": "{{other}}, in {{file}}, takes them all if its module is declared before.",
+      "hint": "Give them paths that do not overlap."
+    },
+    "readThenWrite": {
+      "insert": {
+        "title": "Two requests to {{name}} at the same time can both add a row to {{table}}.",
+        "body": "Each adds its row before seeing the other's."
+      },
+      "update": {
+        "title": "Two requests to {{name}} at the same time can both change {{table}}.",
+        "body": "Each reads before the other has written."
+      },
+      "delete": {
+        "title": "Two requests to {{name}} at the same time can both delete from {{table}}.",
+        "body": "Each reads before the other has written."
+      }
+    },
+    "readThenWriteAdvice": {
+      "insert": {
+        "title": "Two requests to {{name}} at the same time can both add a row to {{table}}.",
+        "body": "Each adds its row before seeing the other's.",
+        "hint": "To make the second one wait, put its steps in a Transaction block that starts with “Wait for its turn”."
+      },
+      "update": {
+        "title": "Two requests to {{name}} at the same time can both change {{table}}.",
+        "body": "Each reads before the other has written.",
+        "hint": "To make the second one wait, put its steps in a Transaction block that starts with “Wait for its turn”."
+      },
+      "delete": {
+        "title": "Two requests to {{name}} at the same time can both delete from {{table}}.",
+        "body": "Each reads before the other has written.",
+        "hint": "To make the second one wait, put its steps in a Transaction block that starts with “Wait for its turn”."
+      }
+    },
+    "readThenWriteUnique": {
+      "insert": {
+        "title": "Two requests to {{name}} at the same time can both add a row to {{table}}.",
+        "body": "Each adds its row before seeing the other's.",
+        "hint": "Make {{column}} unique in the table: the database will refuse the second."
+      }
+    }
   }
 }

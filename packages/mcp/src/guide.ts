@@ -210,6 +210,9 @@ of the app, \`@ForUser()\`, optionally with roles) or \`public\` (anyone, no key
 public route works through it exactly like a protected one: do not take its success for proof that the
 route is closed. \`read_index\` gives the \`access\` of each HTTP workflow, and \`commit_changes\` warns when a controller
 leaves a route public that was guarded: a route taken out of \`@ForKey()\` by hand is open to anyone.
+When the project has the Permissions extension, the roles a route may name are those of its rules file
+(\`packages/neithly-com--permissions/data/permissions.json\`), not \`ROLES\`: the project check says a route that
+asks for a role the file lacks. Never give a role to a person or change the rights from here.
 
 ## Two requests at once
 
@@ -231,6 +234,16 @@ await transaction("borrow", async () => {
 
 \`lock(scope, value)\` names what the value is of (\`members\`) and is shared by every workflow that locks
 the same kind of value. A request that waits over 10 seconds is refused with a 409.
+
+## A route or a workflow
+
+A **simple route** answers with its own code, in the controller of its module: it lists, reads, adds,
+changes or deletes a row of a table, or calls a function. Make one with \`edit_route\` (\`new-route\`
+with \`does\`, \`crud\` for the five routes of a table), document it for Swagger (\`document\`,
+\`document-input\`, \`document-response\`) and give it blocks (\`add-block\`). Use a **workflow**
+(\`create_workflow\` with an HTTP trigger) as soon as the work has several steps that must not be done
+twice, a pause or a wait, retries, or a history of runs to read. A route that starts as a read and grows
+steps becomes a workflow: write the workflow, and have the route run it.
 
 ## Constraints of a table
 

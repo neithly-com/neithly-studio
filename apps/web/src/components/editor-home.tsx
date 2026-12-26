@@ -30,6 +30,7 @@ import { docPagesOf, filesWithDrafts } from "#src/components/documentation/pages
 import { KIND_WORDS } from "#src/components/element-heading";
 import { ElementIndexPanel } from "#src/components/element-index";
 import { fileIconOf } from "#src/components/file-explorer";
+import { FormError } from "#src/components/form";
 import { GoneBranchDrafts } from "#src/components/gone-branch-drafts";
 import { Loading } from "#src/components/load-state";
 import { NewApplicationDialog } from "#src/components/new-application-dialog";
@@ -43,6 +44,7 @@ import { Kbd } from "#src/components/ui/kbd";
 import { textLink } from "#src/components/ui/text-link";
 import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
+import { statusOf } from "#src/lib/api-error";
 import { fileName, folderOf } from "#src/lib/editor/files";
 import { listOf } from "#src/lib/format";
 import { overviewLink, projectEditorLink } from "#src/lib/links";
@@ -87,7 +89,7 @@ function useStillThere(
     if (drafted.has(file)) return true;
     const folder = byFolder.get(folderOf(file))!;
     if (folder.data) return folder.data.entries.some((entry) => entry.path === file);
-    return (folder.error as { status?: number } | null)?.status !== 404;
+    return statusOf(folder.error) !== 404;
   });
 }
 const ROW_LINK = "flex rounded-md px-2 py-1.5 transition-colors hover:bg-muted";
@@ -304,12 +306,13 @@ function DevState({
         {/* The data first: a read again that fails keeps what Dev ran. */}
         {state === undefined ? (
           dev.isError ? (
-            <p className="text-destructive">
-              {t("home.dev.unread", {
+            <FormError
+              size="inherit"
+              message={t("home.dev.unread", {
                 environment: environment.name,
                 reason: repositoryRefusal(dev.error),
               })}
-            </p>
+            />
           ) : (
             <p className="text-muted-foreground">{t("home.reading")}</p>
           )
@@ -389,9 +392,10 @@ function ChecksState({ projectId, branch }: { projectId: string; branch: string 
         {/* Not read is not none. */}
         {jobs.data === undefined ? (
           jobs.isError ? (
-            <p className="text-destructive">
-              {t("home.checks.unread", { reason: repositoryRefusal(jobs.error) })}
-            </p>
+            <FormError
+              size="inherit"
+              message={t("home.checks.unread", { reason: repositoryRefusal(jobs.error) })}
+            />
           ) : (
             <p className="text-muted-foreground">{t("home.reading")}</p>
           )
@@ -458,11 +462,7 @@ function MakeDevBranch({
       >
         <GitBranchPlus aria-hidden /> {t("home.create.makeDev", { dev })}
       </Button>
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
     </div>
   );
 }
@@ -613,7 +613,7 @@ export function EditorHome({
               {drafts === undefined ? (
                 // Not read is not none.
                 draftsFailed ? (
-                  <p className="text-sm text-destructive">{draftsFailed}</p>
+                  <FormError message={draftsFailed} />
                 ) : (
                   <p className="text-sm text-muted-foreground">{t("drafts.reading")}</p>
                 )

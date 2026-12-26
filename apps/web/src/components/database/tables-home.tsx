@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { AdminTablesTablesItem } from "#src/api/generated/api.schemas";
 import { shortType } from "#src/components/database/column-kinds";
 import { ExtensionTag } from "#src/components/extensions/extension-tag";
-import { Input } from "#src/components/ui/input";
+import { SearchField } from "#src/components/list-head";
 import { TypeBadge } from "#src/components/ui/type-badge";
 
 /** Whether a table answers a search: its name, or one of its columns, as typed anywhere in it. */
@@ -38,15 +38,7 @@ export function TablesHome({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Input
-          type="search"
-          aria-label={t("home.search")}
-          placeholder={t("home.search")}
-          maxLength={200}
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-          className="min-w-48 flex-1 text-sm"
-        />
+        <SearchField label={t("home.search")} maxLength={200} value={typed} onChange={setTyped} />
       </div>
       {shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("home.noMatch")}</p>

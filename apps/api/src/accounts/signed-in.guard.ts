@@ -61,6 +61,12 @@ export type SignedInRequest = IncomingMessage & {
   viaKey?: boolean;
 };
 
+/** The account the guard signed the request in with: before the first account, none. */
+export function signedInAccount(request: SignedInRequest): Account {
+  if (!request.account) throw refuse.unauthorized("sign_in_first", "Sign in first");
+  return request.account;
+}
+
 /** The API key a request carries in `Authorization: Bearer <key>`, if any. */
 export function keyOf(request: Pick<IncomingMessage, "headers">) {
   const match = /^Bearer\s+(\S+)$/i.exec(request.headers.authorization ?? "");

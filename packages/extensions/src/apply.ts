@@ -1,3 +1,13 @@
+import {
+  PERMISSIONS_FILE,
+  PERMISSIONS_ID,
+  ROLES_FILE,
+  SCOPE_ID,
+  adoptRoles,
+  droppedSpellings,
+  markScoped,
+} from "./adopt-roles";
+import { dependantsOf, lockProblems } from "./dependencies";
 import type { Extension } from "./extension";
 import { hookNeeds, missingHookPoints } from "./hook-points";
 import {
@@ -9,8 +19,10 @@ import {
   moduleOf,
   readLock,
 } from "./lock";
+import { messageText } from "./messages";
 import { nodeFunction, nodesObject } from "./node-names";
 import { type Plan, planKey } from "./plan";
+import { readLocales, sayIn, type Words } from "./screens";
 import { LOCKED_KIND, SOCKETS } from "./sockets";
 import { columnsOf, renameTable, type TableColumn, type TableRename, tableNameOf } from "./tables";
 
@@ -77,6 +89,16 @@ export type InstallInput = {
    * their files on a first install. On an update the file already holds them, and the merge keeps them.
    */
   renames?: Record<string, TableRename>;
+  /**
+   * Why it is installed: asked for, or brought by an extension that needs it (ADR 0091). An update
+   * keeps what the lock says.
+   */
+  reason?: "chosen" | "dependency";
+  /**
+   * Whether the lock as it would be is judged as a whole: what each extension needs is there and
+   * none refuses another. `planInstallSet` turns it off for each step and judges the last.
+   */
+  checkRelations?: boolean;
 };
 
 /** A file both the person and the new version changed: merged as git does by the caller. */
@@ -99,8 +121,22 @@ export type InstallResult = {
 };
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+/** The names `declared` gives the table and the columns that `content` declares too. */
+function namesOf(declared: string, content: string): TableRename {
+  const names = new Map(columnsOf(declared).map((column) => [column.key, column.name]));
+  const columns = columnsOf(content).flatMap((column) => {
+    const name = names.get(column.key);
+    return name === undefined || name === column.name ? [] : [[column.key, name] as const];
+  });
+  const name = tableNameOf(declared);
+  return { ...(name === undefined ? {} : { name }), columns: Object.fromEntries(columns) };
+}
+
 /** The name of a kept table file in its folder: its name without folders nor extension. */
 const keptName = (file: string) => file.split("/").at(-1)!.replace(/\.ts$/, "");
+/** Where the declaration of a kept table of `slug` is, from its file in the module. */
+export const keptPath = (slug: string, file: string) =>
+  `${KEPT_FOLDER}/${slug}/${keptName(file)}.ts`;
 /**
  * Writes the lock under its name. A project made before the rename loses the old file, and its
  * bootstrap script, which reads the lock for the secrets of Local, is told the new name.
@@ -382,9 +418,14 @@ export function planInstall(input: InstallInput): InstallResult {
     return { changes: [], lock, problems, warnings, merges: [], tables: [] };
   }
 
-  // Tables kept by an earlier removal: the package declares them again.
+  // Tables kept by an earlier removal: the package declares them again, under the names they had,
+  // or the rows would be left behind by the next migration.
+  const kept = new Map<string, string>();
   for (const table of lock.kept?.[slug]?.tables ?? []) {
-    changes.set(`${KEPT_FOLDER}/${slug}/${keptName(table.file)}.ts`, null);
+    const path = keptPath(slug, table.file);
+    const declared = input.projectFile(path);
+    if (declared !== undefined) kept.set(table.file, declared);
+    changes.set(path, null);
   }
   if (lock.kept?.[slug]) {
     delete lock.kept[slug];
@@ -412,7 +453,20 @@ export function planInstall(input: InstallInput): InstallResult {
       const ancestor = base(path);
       const table = plan.operations.find((each) => each.op === "table" && each.file === path);
       if (table?.op === "table") {
-        const renamed = renameTable(theirs, previous ? {} : (input.renames?.[table.name] ?? {}));
+        const before = kept.get(path);
+        const had = before === undefined ? undefined : namesOf(before, theirs);
+        const typed = input.renames?.[table.name];
+        const renamed = renameTable(
+          theirs,
+          previous
+            ? {}
+            : {
+                ...had,
+                ...typed,
+                // Column by column: one typed again leaves the others as they were kept.
+                columns: { ...had?.columns, ...typed?.columns },
+              },
+        );
         if ("problems" in renamed) {
           problems.push(...renamed.problems.map((problem) => `${table.name}: ${problem}`));
         } else {
@@ -429,8 +483,33 @@ export function planInstall(input: InstallInput): InstallResult {
           `${target} is replaced: the version installed could not be read to keep your changes`,
         );
       }
+      // The first install of Permissions keeps the roles the project already had (ADR 0092).
+      if (extension.id === PERMISSIONS_ID && !previous && path === "data/permissions.json") {
+        const roles = input.projectFile(ROLES_FILE);
+        theirs = adoptRoles(theirs, roles);
+        warnings.push(
+          ...droppedSpellings(roles).map((spelling) =>
+            messageText({ code: "spellingDropped", ...spelling }),
+          ),
+        );
+      }
       changes.set(target, theirs);
     }
+  }
+  // Scope narrows the rights of Permissions: the rules file says so, so that its removal closes them.
+  const rules = changes.get(PERMISSIONS_FILE);
+  if (extension.id === SCOPE_ID && rules === undefined) {
+    warnings.push(
+      `Permissions is not installed: Scope has no rules to mark, and narrows nothing until it is`,
+    );
+  }
+  if (extension.id === SCOPE_ID && rules !== undefined) {
+    const marked = markScoped(rules);
+    if (marked === undefined) {
+      warnings.push(
+        `${PERMISSIONS_FILE} cannot be read: Scope is installed without its mark (scoped)`,
+      );
+    } else changes.set(PERMISSIONS_FILE, marked);
   }
   for (const stale of previous?.files ?? []) {
     if (files.includes(stale)) continue;
@@ -462,7 +541,7 @@ export function planInstall(input: InstallInput): InstallResult {
   for (const needed of ["zod", ...(tables.length > 0 ? ["drizzle-orm"] : []), ...framework]) {
     if (!catalog.has(needed) && !(needed in added)) {
       problems.push(
-        `The catalog of pnpm-workspace.yaml has no ${needed}, which the extension needs`,
+        messageText({ code: "missingPackage", package: needed, extension: extension.name }),
       );
     }
   }
@@ -535,7 +614,7 @@ export function planInstall(input: InstallInput): InstallResult {
     const schemaPath = "packages/db/src/schema.ts";
     const schema = changes.get(schemaPath);
     if (schema === undefined) {
-      problems.push(`The project has no ${schemaPath}: add the database to it first`);
+      problems.push(messageText({ code: "noDatabase" }));
     } else {
       if (!schema.includes(`from "./extensions"`)) {
         const separator = schema === "" || schema.endsWith("\n") ? "" : "\n";
@@ -576,7 +655,17 @@ export function planInstall(input: InstallInput): InstallResult {
       ? [{ at: each.at, file: each.file, ...(each.order ? { order: each.order } : {}) }]
       : [],
   );
+  const checks = plan.operations.flatMap((each) =>
+    each.op === "check" ? [{ file: each.file }] : [],
+  );
+  const reason = input.reason ?? previous?.reason ?? "chosen";
   lock.extensions[slug] = {
+    ...(reason === "dependency" ? { reason } : {}),
+    ...(extension.provides?.length ? { provides: [...extension.provides] } : {}),
+    ...(extension.requires?.length ? { requires: [...extension.requires] } : {}),
+    ...(extension.conflicts?.length ? { conflicts: [...extension.conflicts] } : {}),
+    ...(extension.integrates?.length ? { integrates: [...extension.integrates] } : {}),
+    ...removalOf(extension, input.extensionFile),
     id: extension.id,
     version: extension.version,
     settings,
@@ -603,10 +692,12 @@ export function planInstall(input: InstallInput): InstallResult {
       each.op === "node" ? [{ file: each.file, category: each.category }] : [],
     ),
     ...(hooks.length > 0 ? { hooks } : {}),
+    ...(checks.length > 0 ? { checks } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
   };
   if (previous) warnings.push(...changedPoints(previous, lock.extensions[slug]));
   problems.push(...sameNames(lock, appFolders), ...takenRoutes(lock, slug));
+  if (input.checkRelations !== false) problems.push(...lockProblems(lock));
   saveLock(changes, input.projectFile, lock);
   writeRegistries(changes, lock, appFolders, input.sdkFiles, problems);
 
@@ -720,6 +811,11 @@ export type RemoveInput = {
   deleteTables: boolean;
   projectFile: (path: string) => string | undefined;
   sdkFiles: SdkFiles;
+  /**
+   * Whether the code of an application still imports a package: one it does is kept in its
+   * `package.json`, with a warning. Unknown means kept.
+   */
+  imported?: (app: string, name: string) => boolean;
 };
 
 export type RemoveResult = Omit<InstallResult, "merges" | "tables"> & {
@@ -737,6 +833,7 @@ export function planRemove({
   deleteTables,
   projectFile,
   sdkFiles,
+  imported,
 }: RemoveInput): RemoveResult {
   const problems: string[] = [];
   const warnings: string[] = [];
@@ -748,6 +845,13 @@ export function planRemove({
     return { changes: [], lock, problems, warnings, tables: [] };
   }
   const folder = `packages/${slug}`;
+
+  // What another extension needs of it: they go first, or together (ADR 0091).
+  const needers = dependantsOf(lock, slug);
+  if (needers.length > 0) {
+    problems.push(messageText({ code: "neededBy", needers, needed: slug }));
+    return { changes: [], lock, problems, warnings, tables: [] };
+  }
 
   // Its tables, kept unless asked: the declaration first, before the package goes.
   const keep = !deleteTables && locked.tables.length > 0;
@@ -765,7 +869,7 @@ export function planRemove({
           `${table.file} imports other files of the module: check ${KEPT_FOLDER}/${slug} builds`,
         );
       }
-      changes.set(`${KEPT_FOLDER}/${slug}/${keptName(table.file)}.ts`, content);
+      changes.set(keptPath(slug, table.file), content);
     }
     lock.kept = {
       ...lock.kept,
@@ -782,14 +886,60 @@ export function planRemove({
     changes.set(`${folder}/tsconfig.json`, null);
   }
 
+  // Scope narrows the rights of Permissions: with it gone, they must close, so the rules file says
+  // it is narrowed, whoever wrote it (an install of Scope did, a file edited by hand or a project
+  // from before may not have). A file that cannot be read stops the removal: closing is not possible.
+  if (locked.id === SCOPE_ID) {
+    const rules = changes.get(PERMISSIONS_FILE);
+    // Only where Permissions ships the file: a project whose lock has it without the file is told by
+    // its own check, and an install that wrote no rules has none to mark.
+    const core = lock.extensions[PERMISSIONS_ID.replace("/", "--")];
+    if (rules === undefined && core?.files.includes("data/permissions.json")) {
+      problems.push(
+        `${PERMISSIONS_FILE} is not there to read: removing Scope would open the rights it limited`,
+      );
+    }
+    if (rules !== undefined) {
+      const marked = markScoped(rules);
+      if (marked === undefined) {
+        problems.push(
+          `${PERMISSIONS_FILE} cannot be read: it cannot be marked as narrowed, so removing Scope would open the rights it limited`,
+        );
+      } else if (marked !== rules) changes.set(PERMISSIONS_FILE, marked);
+    }
+  }
+
   // What links the project to it.
   delete lock.extensions[slug];
   const dependency = `@repo/${slug}`;
   for (const app of locked.apps) {
     const manifestPath = `apps/${app}/package.json`;
     const manifest = changes.get(manifestPath);
-    if (manifest !== undefined)
-      changes.set(manifestPath, withoutDependencies(manifest, [dependency]));
+    if (manifest !== undefined) {
+      // The packages it brought to the application, unless another extension of it, or the code
+      // of the application, still needs them (ADR 0089).
+      const stillNeeded = new Set(
+        Object.entries(lock.extensions).flatMap(([other, kept]) =>
+          kept.apps.includes(app) ? Object.keys(dependenciesOf(projectFile, other)) : [],
+        ),
+      );
+      const brought = Object.keys(dependenciesOf(projectFile, slug)).filter(
+        (name) => !name.startsWith("@repo/") && !stillNeeded.has(name),
+      );
+      const kept = brought.filter((name) => imported === undefined || imported(app, name));
+      for (const name of kept) {
+        warnings.push(
+          `apps/${app} still imports ${name}: it stays in its package.json, remove it there when the code no longer needs it`,
+        );
+      }
+      changes.set(
+        manifestPath,
+        withoutDependencies(manifest, [
+          dependency,
+          ...brought.filter((name) => !kept.includes(name)),
+        ]),
+      );
+    }
     const examplePath = `apps/${app}/.env.example`;
     const example = changes.get(examplePath);
     if (example !== undefined) {
@@ -820,5 +970,158 @@ export function planRemove({
     problems,
     warnings,
     tables: locked.tables.map((table) => ({ name: table.name, kept: keep })),
+  };
+}
+
+/**
+ * Whether a line of code imports the package `name`, or a path under it: `from "x"`,
+ * `import("x")`, `require("x")`. A mention in a comment or a string is not one.
+ */
+export function importsPackage(line: string, name: string) {
+  const way = new RegExp(
+    `(?:\\bfrom\\s*|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)["'\`]${RegExp.escape(name)}(?:/[^"'\`]*)?["'\`]`,
+  );
+  return way.test(line);
+}
+
+/** The dependencies of the package of an extension in the project: none when it has no manifest. */
+function dependenciesOf(projectFile: (path: string) => string | undefined, slug: string) {
+  const text = projectFile(`packages/${slug}/package.json`);
+  if (text === undefined) return {};
+  try {
+    return (JSON.parse(text) as { dependencies?: Record<string, string> }).dependencies ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** A project file as the changes so far leave it: a null change is a file that is gone. */
+function overlay(
+  projectFile: (path: string) => string | undefined,
+  changes: ReadonlyMap<string, string | null>,
+) {
+  return (path: string) =>
+    changes.has(path) ? (changes.get(path) ?? undefined) : projectFile(path);
+}
+
+/**
+ * What installing several extensions together writes (ADR 0091): one plan, one set of changes, all
+ * or nothing. Each is applied over what the one before wrote, dependencies first, and the lock as
+ * the last one leaves it is judged once. The registries and the lock are written from that final
+ * state, so no step leaves a file that names an extension not yet there.
+ */
+export function planInstallSet(
+  inputs: readonly InstallInput[],
+  options: { allowDeclared?: boolean } = {},
+): InstallResult {
+  const done = new Map<string, string | null>();
+  const merges: FileMerge[] = [];
+  const tables: InstallResult["tables"] = [];
+  const problems: string[] = [];
+  const warnings: string[] = [];
+  let lock: Lock = readLock(lockSource(inputs[0]?.projectFile ?? (() => undefined)));
+  for (const input of inputs) {
+    const result = planInstall({
+      ...input,
+      projectFile: overlay(input.projectFile, done),
+      checkRelations: false,
+    });
+    problems.push(...result.problems);
+    warnings.push(...result.warnings);
+    if (result.problems.length > 0) break;
+    for (const change of result.changes) done.set(change.path, change.content);
+    merges.push(...result.merges);
+    tables.push(...result.tables);
+    lock = result.lock;
+  }
+  if (problems.length === 0) {
+    problems.push(...lockProblems(lock, { conflicts: options.allowDeclared !== true }));
+  }
+  if (problems.length > 0) return { changes: [], lock, problems, warnings, merges: [], tables: [] };
+  return {
+    changes: [...done].map(([path, content]) => ({ path, content })),
+    lock,
+    problems,
+    warnings,
+    merges,
+    tables,
+  };
+}
+
+/**
+ * What removing several extensions together writes: those that need another first, in the order
+ * `removalSet` gives. A removal that leaves something needing what went is refused.
+ */
+export function planRemoveSet(inputs: readonly RemoveInput[]): RemoveResult {
+  const done = new Map<string, string | null>();
+  const problems: string[] = [];
+  const warnings: string[] = [];
+  const tables: RemoveResult["tables"] = [];
+  let lock: Lock = readLock(lockSource(inputs[0]?.projectFile ?? (() => undefined)));
+  for (const input of inputs) {
+    const result = planRemove({ ...input, projectFile: overlay(input.projectFile, done) });
+    problems.push(...result.problems);
+    warnings.push(...result.warnings);
+    if (result.problems.length > 0) break;
+    for (const change of result.changes) done.set(change.path, change.content);
+    tables.push(...result.tables);
+    lock = result.lock;
+  }
+  if (problems.length > 0) return { changes: [], lock, problems, warnings, tables: [] };
+  return {
+    changes: [...done].map(([path, content]) => ({ path, content })),
+    lock,
+    problems,
+    warnings,
+    tables,
+  };
+}
+
+/** The languages of the console: what an extension says on its removal is written in each. */
+const MESSAGE_LANGUAGES = ["en", "fr"] as const;
+
+/**
+ * Its removal message in each language of the console (ADR 0091), a key read in its own
+ * `locales/<language>.json`: the lock keeps the sentences, not the files. Nothing when it says none.
+ */
+function removalOf(
+  extension: Extension,
+  fileOf: (path: string) => string | undefined,
+): { removal: NonNullable<LockedExtension["removal"]> } | Record<string, never> {
+  if (extension.removal === undefined) return {};
+  const messages = readLocales(
+    Object.fromEntries(
+      MESSAGE_LANGUAGES.flatMap((language) => {
+        const path = `locales/${language}.json`;
+        const content = fileOf(path);
+        return content === undefined ? [] : [[path, content] as const];
+      }),
+    ),
+  ).messages;
+  const say = (words: Words) =>
+    Object.fromEntries(
+      MESSAGE_LANGUAGES.flatMap((language) => {
+        const said = sayIn(language, words, messages);
+        return said === "" ? [] : [[language, said] as const];
+      }),
+    );
+  const list = extension.removal.list;
+  return {
+    removal: {
+      title: say(extension.removal.title),
+      text: say(extension.removal.text),
+      ...(list
+        ? {
+            list: {
+              ...list,
+              columns: list.columns.map((column) =>
+                "text" in column
+                  ? { title: say(column.title), text: say(column.text) }
+                  : { ...column, title: say(column.title) },
+              ),
+            },
+          }
+        : {}),
+    },
   };
 }

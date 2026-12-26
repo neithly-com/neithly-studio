@@ -111,6 +111,15 @@ class BookWorkflow implements WorkflowRun<z.output<typeof bookInput>, string> {
   }
 }
 
+/** The person the nodes of the extensions would see, as `contextOf` of the SDK reads it. */
+const calledBy: (string | undefined)[] = [];
+const visibleCaller = () =>
+  (
+    globalThis as {
+      [key: symbol]: { getStore(): { id: string } | undefined } | undefined;
+    }
+  )[Symbol.for("nocode.workflow-caller")]?.getStore()?.id;
+
 /** Who calls comes beside the input: `Workflows.run` gives it, nothing else can. */
 @Workflow({
   slug: "probe-mine",
@@ -121,6 +130,8 @@ class MineWorkflow implements WorkflowRun<{ word: string }, string, { id: string
   constructor(@Inject(Greeter) private readonly greeter: Greeter) {}
 
   async run(input: { word: string }, currentUser: { id: string }) {
+    // What the nodes of the extensions see of the person, beside the argument.
+    calledBy.push(visibleCaller());
     return `${this.greeter.greet(currentUser.id)}: ${JSON.stringify(input)}`;
   }
 }
@@ -232,6 +243,7 @@ describe("the workflows of the modules of the app", () => {
   it("gives a workflow its caller, which the input cannot replace", async () => {
     const workflows = app.get(Workflows);
     const forged = { word: "hi", currentUser: { id: "eve" } };
+    calledBy.length = 0;
 
     await expect(workflows.run(MineWorkflow, forged, { id: "ada" })).resolves.toBe(
       'hello ada: {"word":"hi"}',
@@ -240,6 +252,12 @@ describe("the workflows of the modules of the app", () => {
     await expect(
       Promise.all(["ada", "bob"].map((id) => workflows.run(MineWorkflow, { word: id }, { id }))),
     ).resolves.toEqual(['hello ada: {"word":"ada"}', 'hello bob: {"word":"bob"}']);
+    // The nodes of the extensions see the person of the route, each call its own, never the input's.
+    expect([...calledBy].sort((a, b) => String(a).localeCompare(String(b)))).toEqual([
+      "ada",
+      "ada",
+      "bob",
+    ]);
   });
 
   it("refuses a workflow that asks for a caller and gets none", async () => {

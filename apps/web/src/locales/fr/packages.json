@@ -1,0 +1,177 @@
+{
+  "search": {
+    "label": "Chercher un paquet sur npm",
+    "placeholder": "Chercher un paquet sur npm",
+    "results": "Depuis npm",
+    "none": "Aucun paquet ne correspond.",
+    "failed": "npm n'a pas pu être interrogé : réessayez dans un instant.",
+    "reading": "Recherche…"
+  },
+  "installed": {
+    "heading": "Installés",
+    "root": "Projet (outils de développement)",
+    "none": "Aucun paquet installé.",
+    "reading": "Lecture des manifestes…",
+    "dev": "dev",
+    "origin": {
+      "lockedManifest": "Version du verrou (pnpm-lock.yaml). Demandée dans {{file}} : {{range}}",
+      "lockedCatalog": "Version du verrou (pnpm-lock.yaml). Demandée par le catalogue de pnpm-workspace.yaml : {{range}}",
+      "askedManifest": "Pas encore dans le verrou. Demandée dans {{file}} : {{range}}",
+      "askedCatalog": "Pas encore dans le verrou. Demandée par le catalogue de pnpm-workspace.yaml : {{range}}",
+      "workspace": "Paquet du dépôt ({{range}})",
+      "unknown": "Version non résolue : {{range}}"
+    }
+  },
+  "page": {
+    "reading": "Lecture du paquet…",
+    "failed": "Le paquet n'a pas pu être lu.",
+    "missing": "Ce paquet n'existe pas.",
+    "close": "Retour au code",
+    "tabs": "Parties du paquet",
+    "readme": "Lisez-moi",
+    "versions": "Versions",
+    "dependencies": "Dépendances",
+    "security": "Sécurité",
+    "securityTab": {
+      "unknown": "Non vérifié : le registre n'a pas pu dire si cette version a une faille connue.",
+      "none": "Aucune faille connue dans la {{version}}.",
+      "found_one": "1 faille connue dans la {{version}}.",
+      "found_many": "{{count}} failles connues dans la {{version}}.",
+      "found_other": "{{count}} failles connues dans la {{version}}.",
+      "touches": "Touche la {{version}}",
+      "fix": "Passer à la {{version}}",
+      "fixNote": "La plus proche version plus récente sans faille connue.",
+      "scripts": "Script d'installation",
+      "deprecated": "Dépréciée",
+      "license": "Licence et points à surveiller",
+      "noLicense": "Aucune licence déclarée."
+    },
+    "noReadme": "Ce paquet n'a pas de lisez-moi.",
+    "noDependencies": "Ce paquet n'a aucune dépendance.",
+    "projectRoot": "la racine du projet",
+    "installedIn": "Installé dans {{where}}",
+    "alias": "Installé sous le nom {{alias}}",
+    "notFromNpm": "Ce paquet ne vient pas de npm (sa source est {{source}}), il n'a donc pas de page.",
+    "types": {
+      "included": "Types inclus",
+      "none": "Pas de types inclus"
+    },
+    "downloads": "{{count}} téléchargements par semaine",
+    "info": {
+      "version": "Version",
+      "published": "Publié",
+      "license": "Licence",
+      "maintainers": "Mainteneurs"
+    },
+    "unknown": "inconnue",
+    "dependenciesHeading": "Dépendances",
+    "peerHeading": "Dépendances attendues",
+    "scripts": {
+      "title": "{{name}} lance un script à l'installation",
+      "blocked": "Il reste bloqué : rien ne s'exécute à l'installation. Seul un admin peut l'autoriser.",
+      "image": "Un projet généré s'installe sans scripts : un paquet qui a besoin du sien marche en Dev mais pas dans l'image.",
+      "none": "Aucun script ne s'exécute à l'installation."
+    },
+    "flags": {
+      "copyleft": "Sa licence demande de partager le code qui l'utilise : vérifiez qu'elle convient au code que vous livrez.",
+      "no_license": "Il ne déclare aucune licence : vous n'avez pas le droit de l'utiliser sans l'accord de son auteur.",
+      "deprecated": "Son auteur l'a déprécié.",
+      "recent": "Publié il y a moins d'une semaine.",
+      "few_downloads": "Très peu de personnes le téléchargent.",
+      "similar_name": "Son nom est très proche de celui d'un paquet populaire : vérifiez que c'est le bon."
+    },
+    "noFlags": "Rien à signaler sur ce paquet.",
+    "install": {
+      "where": "Installer dans",
+      "add": "Ajouter à {{where}}",
+      "update": "Mettre à jour dans {{where}}",
+      "remove": "Retirer",
+      "sameVersion": "Déjà à cette version",
+      "dev": "Outil de développement",
+      "running": "Modification du paquet…",
+      "done": "Ajouté à vos changements : vous les commitez quand vous voulez. Le paquet est prêt dans l'éditeur.",
+      "failed": "La modification a échoué : rien n'a été ajouté.",
+      "readers": "Votre rôle ne fait que lire : il ne peut pas modifier les paquets.",
+      "protectedBranch": "Cette branche est protégée : passez sur une autre pour modifier les paquets.",
+      "allowScripts": "Autoriser son script d'installation",
+      "doneNotInstalled": "Ajouté à vos changements : vous les commitez quand vous voulez. Il n'a pas encore pu être installé pour l'éditeur.",
+      "nothing": "Rien à changer : le paquet est déjà comme demandé.",
+      "cancel": "Annuler ce changement"
+    },
+    "usedIn_one": "Utilisé dans {{count}} fichier",
+    "usedIn_other": "Utilisé dans {{count}} fichiers",
+    "advisories": {
+      "title": "Failles connues",
+      "none": "Aucune faille connue pour cette version.",
+      "unknown": "Le registre n'a pas pu dire si cette version a une faille connue.",
+      "severity": {
+        "info": "Info",
+        "low": "Faible",
+        "moderate": "Moyenne",
+        "high": "Haute",
+        "critical": "Critique"
+      }
+    },
+    "confirm": {
+      "cancel": "Annuler",
+      "flaw": {
+        "title": "{{name}} {{version}} a une faille critique connue.",
+        "addAnyway": "Ajouter quand même",
+        "updateAnyway": "Mettre à jour quand même",
+        "addFixed": "Ajouter {{version}} à la place",
+        "updateFixed": "Mettre à jour vers {{version}} à la place"
+      },
+      "imports": {
+        "title_one": "{{count}} fichier importe encore {{name}}.",
+        "title_other": "{{count}} fichiers importent encore {{name}}.",
+        "more_one": "et {{count}} autre",
+        "more_other": "et {{count}} autres",
+        "removeAnyway": "Retirer quand même",
+        "title_many": "{{count}} fichiers importent encore {{name}}.",
+        "more_many": "et {{count}} autres"
+      }
+    },
+    "usedIn_many": "Utilisé dans {{count}} fichiers",
+    "versionDetail": {
+      "reading": "Lecture de cette version…",
+      "failed": "Cette version n'a pas pu être lue.",
+      "deprecated": "Dépréciée par son auteur : {{message}}",
+      "dependencies": "Dépendances",
+      "installedOne": "C'est la version installée.",
+      "same": "Comme la version installée.",
+      "added": "ajoute {{name}} {{to}}",
+      "removed": "retire {{name}} (était {{from}})",
+      "changed": "{{name}} {{from}} → {{to}}",
+      "script": "Script d'installation",
+      "noScript": "Aucun",
+      "runs": "Lance {{hooks}} à l'installation.",
+      "notes": "Notes de version",
+      "releases": "Voir les releases sur GitHub",
+      "noNotes": "npm n'en donne pas pour cette version.",
+      "brings_one": "Apporte {{count}} dépendance.",
+      "brings_many": "Apporte {{count}} dépendances.",
+      "brings_other": "Apporte {{count}} dépendances."
+    },
+    "deps": {
+      "present": "Présente",
+      "optional": "Facultative",
+      "missing": "Manque",
+      "add": "Ajouter",
+      "broughtNote": "npm les installe avec le paquet : le projet n'a rien à faire.",
+      "peerNote": "Le projet doit les fournir lui-même, à côté du paquet. Sans elles, le paquet ne marche pas.",
+      "optionalHeading": "Facultatives",
+      "optionalNote": "Le paquet marche sans elles ; elles ajoutent une fonction quand elles sont là."
+    },
+    "backTo": "Retour à {{name}}"
+  },
+  "popular": {
+    "heading": "Populaires sur npm",
+    "note": "Dans l'ordre de popularité de npm pour {{frameworks}} : chercher pour trouver autre chose. Téléchargements de la dernière semaine.",
+    "downloads": "{{amount}} / sem.",
+    "failed": "npm n'a pas pu être interrogé : réessayez dans un instant.",
+    "names": {
+      "nestjs": "NestJS",
+      "react": "React"
+    }
+  }
+}

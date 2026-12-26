@@ -1,5 +1,8 @@
+import type { ReactNode } from "react";
+
 import { i18n } from "#src/i18n/i18n";
 import { SOURCE_WORDS } from "#src/i18n/source";
+import { cn } from "#src/lib/utils";
 // What the forms of the console say of a failure. TanStack Form is in app-form.tsx: a page that
 // imports only these does not load it.
 
@@ -49,9 +52,31 @@ export function errorMessage(error: Error & { status?: number; info?: unknown })
 }
 
 /** What the server refused, said next to the form. */
-export function FormError({ message }: { message: string | null | undefined }) {
+export function FormError({
+  message,
+  size = "sm",
+  icon,
+  className,
+}: {
+  message: ReactNode;
+  /** `xs` beside a field or in a narrow panel; `inherit` in a block that sets its own size. */
+  size?: "sm" | "xs" | "inherit";
+  /** Drawn before the message, for a refusal that stands on its own in a page. */
+  icon?: ReactNode;
+  className?: string | undefined;
+}) {
   return message ? (
-    <p role="alert" className="text-sm text-destructive">
+    <p
+      role="alert"
+      className={cn(
+        "text-destructive",
+        size === "xs" && "text-xs",
+        size === "sm" && "text-sm",
+        icon !== undefined && "flex items-start gap-2",
+        className,
+      )}
+    >
+      {icon}
       {message}
     </p>
   ) : null;

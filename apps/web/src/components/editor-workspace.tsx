@@ -4,8 +4,10 @@ import { servesAdmin } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronsDownUp, FilePlus, GitCommitHorizontal, Plus } from "lucide-react";
 import {
+  lazy,
   type ReactNode,
   type RefObject,
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -40,6 +42,7 @@ import { EditorHome } from "#src/components/editor-home";
 import { ElementsExplorer } from "#src/components/elements-explorer";
 import { type DraftMark, FileExplorer, type MoveOutcome } from "#src/components/file-explorer";
 import { FilePane } from "#src/components/file-pane";
+import { FormError } from "#src/components/form";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { QueryState } from "#src/components/load-state";
 import {
@@ -53,6 +56,9 @@ import { NewFunctionDialog } from "#src/components/new-function-dialog";
 import { NewModuleDialog } from "#src/components/new-module-dialog";
 import { NewTableDialog } from "#src/components/new-table-dialog";
 import { NewWorkflowDialog } from "#src/components/new-workflow-dialog";
+import { InstalledBlock } from "#src/components/packages/installed-block";
+import { type PackageChoice, PackagesPanel } from "#src/components/packages/packages-panel";
+import { useInstalled } from "#src/components/packages/use-installed";
 import type { CodeError, OpenProblems } from "#src/components/problems/listed";
 import { ProblemsMenu } from "#src/components/problems/problems-menu";
 import { repositoryRefusal } from "#src/components/repository-settings";
@@ -72,6 +78,7 @@ import {
   LANGUAGE_IDS,
   useDraftsInServer,
   useLanguageServer,
+  useRetryTypeChecks,
   useReconnectWhenInstalled,
 } from "#src/components/use-language-server";
 import { WritersOnly } from "#src/components/writers-only";
@@ -106,11 +113,21 @@ function PaneLife({
   return children;
 }
 
+/**
+ * The page of a package comes after the editor: its code (the readme drawn as npm draws it, the
+ * version list) is 154 KB compressed, which the editor does not need until a package is opened. It
+ * is fetched as the Packages side opens, so that it is there by the time one is chosen.
+ */
+const loadPackagePage = () => import("#src/components/packages/package-page");
+const PackagePage = lazy(() =>
+  loadPackagePage().then((module) => ({ default: module.PackagePage })),
+);
+
 /** The narrowest the explorer gets: its own width at the least, 14 rem. */
 const EXPLORER_MIN = 224;
 
-type Side = "files" | "search";
-const SIDES = ["files", "search"] as const satisfies Side[];
+type Side = "files" | "search" | "packages";
+const SIDES = ["files", "search", "packages"] as const satisfies Side[];
 
 /** The text selected in the code, if it is one line a search takes; undefined otherwise. */
 function selectedInCode() {
@@ -165,7 +182,7 @@ export function EditorWorkspace({
    */
   statusSlot?: HTMLElement | null | undefined;
 }) {
-  const { t } = useTranslation(["editor", "common"]);
+  const { t } = useTranslation(["editor", "common", "packages"]);
   const drafts = useListDrafts(project.id, { branch }, { query: { staleTime: 10_000 } });
   const canWrite = useCanWrite();
   // The test mode runs and sends: a reader who follows a link to it gets the file.
@@ -218,6 +235,12 @@ export function EditorWorkspace({
       return next;
     });
   const [side, setSide] = useState<Side>("files");
+  // The package whose page shows where the code is (ADR 0089); a file opened replaces it.
+  const [pkg, setPkg] = useState<PackageChoice>();
+  const installedPackages = useInstalled(project.id, branch, { enabled: side === "packages" });
+  useEffect(() => {
+    if (side === "packages") void loadPackagePage();
+  }, [side]);
   // The test mode starts on the workflow of the file open, an event from its schema (J40).
   const testIndex = useIndexWithDrafts(project.id, branch, { enabled: test });
   const testElements = testIndex.data?.elements ?? [];
@@ -271,6 +294,11 @@ export function EditorWorkspace({
       (changes &&
         (drafts.data?.drafts.some((draft) => LANGUAGE_IDS[languageOf(draft.path)] !== undefined) ??
           false)),
+    undefined,
+    undefined,
+    // A package change not committed is installed in the folder of the drafts, which TypeScript
+    // reads then (ADR 0089).
+    drafts.data?.drafts.some((draft) => draft.path === "pnpm-lock.yaml") ?? false,
   );
   useDraftsInServer(languageServer.client, project.id, branch, drafts.data, {
     shown: openProblems?.coded ? path : undefined,
@@ -313,6 +341,7 @@ export function EditorWorkspace({
     undefined,
     "lint",
   );
+  useRetryTypeChecks(languageServer, changes);
   useReconnectWhenInstalled(
     project.id,
     branch,
@@ -538,8 +567,9 @@ export function EditorWorkspace({
             role="group"
             aria-label={t("workspace.stateOf", { branch })}
             // Two badges of their own beside that of the activity push the breadcrumb out of
-            // a narrow bar: they then keep their icon, their name still said.
-            className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3 max-xl:[&:has(>button:not([data-activity])~button:not([data-activity]))>button:not([data-activity])>span]:sr-only"
+            // a narrow bar: they then keep their icon, their name still said. Three or more do
+            // so up to a wider screen, in French above all.
+            className="flex shrink-0 items-center gap-1 pointer-coarse:gap-3 max-xl:[&:has(>button:not([data-activity])~button:not([data-activity]))>button:not([data-activity])>span]:sr-only max-[110rem]:[&:has(>button:not([data-activity])~button:not([data-activity])~button:not([data-activity]))>button:not([data-activity])>span]:sr-only"
           >
             <ProblemsMenu
               projectId={project.id}
@@ -548,6 +578,8 @@ export function EditorWorkspace({
               open={openProblems}
               codeErrors={codeErrors}
               onOpen={onOpen}
+              environments={project.environments}
+              readOnly={creationRefused}
             />
             <ActivityMenu>
               <ChecksStatus projectId={project.id} branch={branch} />
@@ -600,22 +632,22 @@ export function EditorWorkspace({
               <GitCommitHorizontal aria-hidden /> {t("workspace.changes", { count: list.length })}
             </Button>
           </WritersOnly>
-          {drafts.isError && !paneSaysIt && (
-            <p className="text-xs text-destructive">{draftsFailed}</p>
-          )}
+          {drafts.isError && !paneSaysIt && <FormError message={draftsFailed} size="xs" />}
         </div>
         <Tabs.Root
           value={side}
           onValueChange={(next) => setSide(next as Side)}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="flex shrink-0 items-center gap-1 border-b pr-1">
-            <TabList
-              label={t("workspace.panes")}
-              tabs={SIDES.map((value) => ({ value, label: t(`workspace.sides.${value}`) }))}
-              className="min-w-0 flex-1 border-b-0 px-1"
-            />
-            {side === "files" && (
+          <TabList
+            tight
+            label={t("workspace.panes")}
+            tabs={SIDES.map((value) => ({ value, label: t(`workspace.sides.${value}`) }))}
+            className="shrink-0 px-0"
+          />
+          {/* A row of their own: three buttons beside the three tabs squeezed them (24 Dec). */}
+          {side === "files" && (
+            <div className="flex h-8 shrink-0 items-center justify-end gap-1 border-b px-1">
               <IconButton
                 label={t("workspace.collapseAll")}
                 disabled={expanded.size === 0}
@@ -623,42 +655,39 @@ export function EditorWorkspace({
               >
                 <ChevronsDownUp aria-hidden />
               </IconButton>
-            )}
-            {side === "files" && canWrite && (
-              // It was only in the menu of the right click (test of 2026-12-15, K35), where it stays
-              // on a touch screen: a third target of 44 px would cut « Rechercher » off.
-              <IconButton
-                label={t("create.file")}
-                className="pointer-coarse:hidden"
-                disabled={creationRefused}
-                onClick={() => {
-                  const folder = place ?? (path ? folderOf(path) : "");
-                  const above = folder === "" ? [] : [...foldersAbove(folder), folder];
-                  setExpanded((current) => new Set([...current, ...above]));
-                  setNewFile({ folder });
-                }}
-              >
-                <FilePlus aria-hidden />
-              </IconButton>
-            )}
-            {/* Every kind of element, where it was a workflow only (ED-5). */}
-            <WritersOnly>
-              <MenuRoot>
-                <Menu.Trigger
-                  render={<IconButton label={t("create.menu")} disabled={creationRefused} />}
+              {canWrite && (
+                <IconButton
+                  label={t("create.file")}
+                  disabled={creationRefused}
+                  onClick={() => {
+                    const folder = place ?? (path ? folderOf(path) : "");
+                    const above = folder === "" ? [] : [...foldersAbove(folder), folder];
+                    setExpanded((current) => new Set([...current, ...above]));
+                    setNewFile({ folder });
+                  }}
                 >
-                  <Plus aria-hidden />
-                </Menu.Trigger>
-                <MenuPopup align="end" sideOffset={4} className="min-w-48">
-                  {(["workflow", "function", "event", "table"] as const).map((kind) => (
-                    <Menu.Item key={kind} className={menuItem} onClick={() => setCreating(kind)}>
-                      {t(`create.${kind}`)}
-                    </Menu.Item>
-                  ))}
-                </MenuPopup>
-              </MenuRoot>
-            </WritersOnly>
-          </div>
+                  <FilePlus aria-hidden />
+                </IconButton>
+              )}
+              {/* Every kind of element, where it was a workflow only (ED-5). */}
+              <WritersOnly>
+                <MenuRoot>
+                  <Menu.Trigger
+                    render={<IconButton label={t("create.menu")} disabled={creationRefused} />}
+                  >
+                    <Plus aria-hidden />
+                  </Menu.Trigger>
+                  <MenuPopup align="end" sideOffset={4} className="min-w-48">
+                    {(["workflow", "function", "event", "table"] as const).map((kind) => (
+                      <Menu.Item key={kind} className={menuItem} onClick={() => setCreating(kind)}>
+                        {t(`create.${kind}`)}
+                      </Menu.Item>
+                    ))}
+                  </MenuPopup>
+                </MenuRoot>
+              </WritersOnly>
+            </div>
+          )}
           {/* Both stay mounted: the tree keeps its place, the search its text and its lines. */}
           <Tabs.Panel
             ref={filesPanel}
@@ -728,13 +757,32 @@ export function EditorWorkspace({
               onOpen={onOpen}
             />
           </Tabs.Panel>
+          <Tabs.Panel
+            value="packages"
+            tabIndex={-1}
+            className="flex min-h-0 flex-1 flex-col outline-none"
+          >
+            <PackagesPanel
+              projectId={project.id}
+              branch={branch}
+              project={project}
+              chosen={pkg}
+              onChoose={setPkg}
+            />
+          </Tabs.Panel>
         </Tabs.Root>
-        <ElementsExplorer
-          projectId={project.id}
-          branch={branch}
-          selected={path}
-          onOpen={(file) => onOpen(file)}
-        />
+        {/* The elements are of the files: Search takes the whole height. */}
+        {side === "files" && (
+          <ElementsExplorer
+            projectId={project.id}
+            branch={branch}
+            selected={path}
+            onOpen={(file) => onOpen(file)}
+          />
+        )}
+        {side === "packages" && (
+          <InstalledBlock projectId={project.id} branch={branch} chosen={pkg} onChoose={setPkg} />
+        )}
       </nav>
       <section
         aria-label={test ? t("test.title") : t("common:nav.editor")}
@@ -742,6 +790,27 @@ export function EditorWorkspace({
       >
         {test ? (
           <TestMode project={project} source={testSource} />
+        ) : pkg && side === "packages" ? (
+          <Suspense fallback={null}>
+            <PackagePage
+              key={`${branch}\u0000${pkg.name}\u0000${pkg.version ?? ""}`}
+              projectId={project.id}
+              branch={branch}
+              choice={pkg}
+              installed={installedPackages.targets}
+              blocked={
+                !canWrite
+                  ? t("packages:page.install.readers")
+                  : protectedBy
+                    ? t("packages:page.install.protectedBranch")
+                    : undefined
+              }
+              onClose={() => setPkg(undefined)}
+              from={pkg.back?.name}
+              onBack={() => setPkg(pkg.back)}
+              onOpenPackage={(name) => setPkg({ name, back: pkg })}
+            />
+          </Suspense>
         ) : path && drafts.data ? (
           <PaneLife key={JSON.stringify([branch, path])} waiting={paneGone}>
             <FilePane
@@ -767,6 +836,7 @@ export function EditorWorkspace({
               at={at}
               onArrived={onArrived}
               onOpen={onOpen}
+              onNewWorkflow={() => setCreating("workflow")}
               onErrors={countErrors}
               installDue={moduleDue}
               silent={path !== undefined && silentFor(path)}
@@ -851,6 +921,7 @@ export function EditorWorkspace({
           }}
           languageServer={languageServer.client}
           typeStatus={languageServer.client ? languageServer.status : undefined}
+          onRetryTypeChecks={(again) => languageServer.reconnect(again)}
           moduleDue={moduleDue}
         />
       )}

@@ -433,6 +433,7 @@ export class OrdersModule {}
     };
     const reason = said("change.step.removed", { name: "label" });
     const breaking = said("problem.breaking", {
+      name: "pack-order",
       reasons: reason.message,
       commit: "5555555",
       kept: 1,
@@ -513,7 +514,7 @@ export class OrdersModule {}
     await expect
       .element(
         elements.getByText(
-          /^Changement cassant sans nouvelle version : étape label supprimée depuis le commit 5555555/,
+          "Les exécutions de pack-order commencées avant ne pourraient plus reprendre.",
         ),
       )
       .toBeVisible();
@@ -992,6 +993,146 @@ export class OrdersModule {}
       )
       .toBeVisible();
     await expect.element(again.getByRole("button", { name: "Retirer" })).not.toBeInTheDocument();
+    index = indexed;
+  });
+});
+
+describe("the version broken without a new one, said in plain words (ADR 0022)", () => {
+  const path = "apps/api/src/orders/pack-order.workflow.ts";
+  const reason = said("change.step.removed", { name: "label" });
+  const withProblem: ElementIndex = {
+    ...indexed,
+    elements: [
+      ...indexed.elements,
+      {
+        kind: "workflow",
+        path,
+        at: at(3),
+        declaredAs: "PackOrderWorkflow",
+        slug: "pack-order",
+        version: 1,
+        trigger: { type: "event", event: "order.paid" },
+        emits: [],
+        waits: [],
+        modules: ["apps/api/src/orders/orders.module.ts"],
+      },
+    ],
+    problems: [
+      {
+        severity: "error",
+        code: "breaking-without-version",
+        ...said("problem.breaking", {
+          name: "pack-order",
+          reasons: reason.message,
+          commit: "5555555",
+          kept: 1,
+          file: "pack-order.v1.workflow.ts",
+          version: 2,
+        }),
+        reasons: [reason],
+        path,
+        at: at(3),
+        since: "5".repeat(40),
+      },
+    ],
+  };
+  /** Every environment up, with `unfinished` runs of pack-order on its version 1. */
+  const answering = (unfinished: number) => [
+    http.get("*/projects/:projectId/environments/:environmentId/health", () =>
+      HttpResponse.json({ ...health, environment: { ...health.environment, revision: 14 } }),
+    ),
+    http.get("*/projects/:projectId/environments/:environmentId/workflows", () =>
+      HttpResponse.json({
+        workflows: [
+          {
+            ...workflows.workflows[0]!,
+            slug: "pack-order",
+            currentVersion: 1,
+            versions: [
+              { version: 1, status: "active", trigger: "event", createdAt: null, unfinished },
+            ],
+          },
+        ],
+      }),
+    ),
+  ];
+
+  it("says the runs at risk, with their number by environment, and the button comes under the text", async () => {
+    index = withProblem;
+    worker.use(...answering(3));
+    const screen = await renderApp(editor);
+    const elements = screen.getByRole("region", { name: "Éléments" });
+
+    await expect
+      .element(elements.getByText("pack-order ne peut plus reprendre ses exécutions en cours."))
+      .toBeVisible();
+    await expect
+      .element(elements.getByText(/3 exécutions commencées avant \(sur .+\) seraient bloquées\./))
+      .toBeVisible();
+    const button = elements.getByRole("button", { name: "Créer la version 2" });
+    const text = elements.getByText("pack-order ne peut plus reprendre ses exécutions en cours.");
+    // Under the text, never at its side.
+    expect(button.element().getBoundingClientRect().top).toBeGreaterThan(
+      text.element().getBoundingClientRect().bottom,
+    );
+    index = indexed;
+  });
+
+  it("says that none is under way, and still advises the version, once every environment answered", async () => {
+    index = withProblem;
+    worker.use(...answering(0));
+    const screen = await renderApp(editor);
+    const elements = screen.getByRole("region", { name: "Éléments" });
+
+    await expect
+      .element(
+        elements.getByText(
+          "Aucune exécution de pack-order n'est en cours, mais son code n'est plus compatible avec la version 1.",
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(elements.getByText(/Créez la version 2 avant le prochain déploiement/))
+      .toBeVisible();
+    index = indexed;
+  });
+
+  it("claims no run count while an environment does not answer", async () => {
+    index = withProblem;
+    worker.use(
+      http.get("*/projects/:projectId/environments/:environmentId/health", () =>
+        HttpResponse.json({ statusCode: 503, message: "Down" }, { status: 503 }),
+      ),
+    );
+    const screen = await renderApp(editor);
+    const elements = screen.getByRole("region", { name: "Éléments" });
+
+    await expect
+      .element(
+        elements.getByText(
+          "Les exécutions de pack-order commencées avant ne pourraient plus reprendre.",
+        ),
+      )
+      .toBeVisible();
+    index = indexed;
+  });
+
+  it("offers « Créer la version 2 » in the list of the problems, under the text", async () => {
+    index = withProblem;
+    worker.use(...answering(3));
+    const screen = await renderApp(editor);
+
+    await screen.getByRole("button", { name: /^Alertes et erreurs :/ }).click();
+    const dialog = screen.getByRole("dialog", { name: "Alertes et erreurs" });
+    await expect
+      .element(dialog.getByText("pack-order ne peut plus reprendre ses exécutions en cours."))
+      .toBeVisible();
+    const button = dialog.getByRole("button", { name: "Créer la version 2" });
+    await expect.element(button).toBeVisible();
+    const text = dialog.getByText("pack-order ne peut plus reprendre ses exécutions en cours.");
+    expect(button.element().getBoundingClientRect().top).toBeGreaterThan(
+      text.element().getBoundingClientRect().bottom,
+    );
     index = indexed;
   });
 });

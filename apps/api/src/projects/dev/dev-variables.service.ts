@@ -1,18 +1,17 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { applicationsTable, type Db, environmentsTable } from "@repo/db";
+import { type Db } from "@repo/db";
 import { generatedBytes } from "@repo/extensions/apply";
 import { ExtensionStore } from "@repo/extensions/store";
 import { type DevVariables, isToolVariable } from "@repo/schemas";
-import { and, asc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 
 import { DB } from "#src/database";
 import { DEV_BRANCH } from "#src/projects/dev/dev.service";
 import { storedNames, storedVariables } from "#src/projects/dev/stored-variables";
 import { EnvironmentVariablesService } from "#src/projects/environments/environment-variables.service";
-import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { apisOf, devEnvironmentOf } from "#src/projects/project-rows";
+import { ExecutorClient, isMissing } from "#src/projects/repository/executor-client";
 import { KeyVault } from "#src/projects/repository/key-vault";
-import { refuse } from "#src/refusals";
 
 /** The tool's own variables that the card shows: the others are its plumbing. */
 const SHOWN_TOOL_VARIABLES = ["API_KEY", "DATABASE_URL"];
@@ -49,35 +48,11 @@ export class DevVariablesService {
   ) {}
 
   async read(projectId: string, environmentId: string): Promise<DevVariables> {
-    const [environment] = await this.db
-      .select({
-        branch: environmentsTable.branch,
-        deployedByTool: environmentsTable.deployedByTool,
-      })
-      .from(environmentsTable)
-      .where(
-        and(eq(environmentsTable.id, environmentId), eq(environmentsTable.projectId, projectId)),
-      );
-    if (!environment) {
-      throw refuse.notFound("no_such_environment", "No such environment in this project");
-    }
-    if (!environment.deployedByTool) {
-      throw refuse.notFound("not_deployed_by_tool", "The tool does not deploy this environment");
-    }
+    const environment = await devEnvironmentOf(this.db, projectId, environmentId);
     const branch = environment.branch ?? DEV_BRANCH;
     const given = await storedVariables(this.db, this.vault, environmentId);
     const stored = await storedNames(this.db, environmentId);
-    const apis = await this.db
-      .select({ slug: applicationsTable.slug })
-      .from(applicationsTable)
-      .where(
-        and(
-          eq(applicationsTable.projectId, projectId),
-          eq(applicationsTable.type, "api"),
-          isNull(applicationsTable.missingSince),
-        ),
-      )
-      .orderBy(asc(applicationsTable.createdAt), asc(applicationsTable.id));
+    const apis = await apisOf(this.db, projectId);
     const code = await this.code(
       projectId,
       branch,
@@ -130,7 +105,7 @@ export class DevVariablesService {
       }
       return { expected: expected.flat(), generated: this.generated(lock), workflows };
     } catch (error) {
-      if (error instanceof ExecutorError && error.statusCode === 404) {
+      if (isMissing(error)) {
         return { expected: [], generated: new Set<string>(), workflows: new Map<string, string>() };
       }
       throw error;
@@ -196,7 +171,7 @@ export class DevVariablesService {
         }
       }
     } catch (error) {
-      if (!(error instanceof ExecutorError && error.statusCode === 404)) throw error;
+      if (!isMissing(error)) throw error;
     }
     return new Map(
       [...found].map(([name, reader]) => [

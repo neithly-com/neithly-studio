@@ -10,6 +10,11 @@ import { BranchProtectionService } from "#src/projects/branches/branch-protectio
 import { BranchesService } from "#src/projects/branches/branches.service";
 import { DraftsController } from "#src/projects/branches/drafts.controller";
 import { DraftsService } from "#src/projects/branches/drafts.service";
+import { ExtensionDocumentsService } from "#src/projects/branches/extension-documents.service";
+import { ExtensionRestoreService } from "#src/projects/branches/extension-restore.service";
+import { ExtensionScreensController } from "#src/projects/branches/extension-screens.controller";
+import { ExtensionScreensService } from "#src/projects/branches/extension-screens.service";
+import { ExtensionSimulationService } from "#src/projects/branches/extension-simulation.service";
 import { PiecesService } from "#src/projects/branches/pieces.service";
 import { ViewsService } from "#src/projects/branches/views.service";
 import { DevVariablesService } from "#src/projects/dev/dev-variables.service";
@@ -27,6 +32,8 @@ import { RunActionsController } from "#src/projects/environments/run-actions.con
 import { SecretColumnsService } from "#src/projects/environments/secret-columns.service";
 import { TestModeController } from "#src/projects/environments/test-mode.controller";
 import { JobsController } from "#src/projects/jobs.controller";
+import { PackagesController } from "#src/projects/packages/packages.controller";
+import { PackagesService } from "#src/projects/packages/packages.service";
 import { ProjectsController } from "#src/projects/projects.controller";
 import { ProjectsService } from "#src/projects/projects.service";
 import { ExecutorClient } from "#src/projects/repository/executor-client";
@@ -48,6 +55,7 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     ProjectsController,
     ConnectionTestsController,
     RepositoryController,
+    ExtensionScreensController,
     DraftsController,
     JobsController,
     DevController,
@@ -55,10 +63,11 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     RunActionsController,
     PeopleAccessController,
     BranchMergesController,
+    PackagesController,
   ],
   // The extensions read the applications of each project, to tell which they serve, and ask the
   // executor to remove the tools of those gone.
-  exports: [ApplicationsService, ExecutorClient, RepositoryService],
+  exports: [ApplicationsService, DraftsService, ExecutorClient, RepositoryService],
   providers: [
     ProjectsService,
     ApplicationsService,
@@ -80,7 +89,12 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     BranchMergesService,
     ToolCodeService,
     DraftsService,
+    ExtensionScreensService,
+    ExtensionDocumentsService,
+    ExtensionRestoreService,
+    ExtensionSimulationService,
     PiecesService,
+    PackagesService,
     DevService,
     DevVariablesService,
     LanguageServerRelay,

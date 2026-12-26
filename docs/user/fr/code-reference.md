@@ -70,7 +70,7 @@ l'API (`API_KEY`) dans l'en-tête `x-api-key`, et refuse les autres par un 401. 
 Une route écrite à la main dans un workflow a aussi besoin de sa méthode dans le contrôleur de
 l'application : sans elle, l'application répond 404, et le panneau Problèmes le signale.
 
-`/docs` ne peut pas lire dans une telle méthode ce qu'elle répond : déclarez-le là. Ici `Order` est
+`/swagger` ne peut pas lire dans une telle méthode ce qu'elle répond : déclarez-le là. Ici `Order` est
 un schéma à vous, et la réponse est vérifiée contre lui, ses autres champs laissés de côté :
 
 ```ts

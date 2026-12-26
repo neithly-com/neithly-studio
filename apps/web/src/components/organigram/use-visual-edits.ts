@@ -3,6 +3,7 @@ import {
   type Edit,
   type EditResult,
   editWorkflow,
+  isControllerEdit,
   ENGINE_INDEX_PATH,
   freeNamed,
   type KnownElement,
@@ -40,8 +41,10 @@ import {
   unkeyed,
 } from "#src/components/organigram/outline-words";
 import { type MakeEdit, writeFailed } from "#src/components/organigram/part-settings";
+import { forgetPickedImports, withPickedImports } from "#src/components/organigram/picked-imports";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { i18n } from "#src/i18n/i18n";
+import { answeredProblem } from "#src/lib/api-error";
 import { fileName } from "#src/lib/editor/files";
 import { hideToast, showToast } from "#src/lib/toasts";
 import { announce } from "#src/lib/ui/announce";
@@ -258,6 +261,8 @@ export function moveEdit(edit: Edit, map: OffsetMap): Edit | undefined {
   // its table and its name).
   if (
     "workflow" in edit ||
+    // A route of a controller is named by its method and its path.
+    isControllerEdit(edit) ||
     edit.kind === "field-add" ||
     edit.kind === "column-add" ||
     edit.kind === "column-constraints" ||
@@ -329,7 +334,7 @@ export function useVisualEdits({
   readOnly,
   locked,
   saveDetached,
-  elements = NO_ELEMENTS,
+  elements,
 }: {
   projectId: string;
   branch: string;
@@ -495,14 +500,21 @@ export function useVisualEdits({
       : i18n.t("parts:edits.engineOld", { names: names.join(", ") });
   };
 
-  const write = async (asked: Edit, readIn: string | undefined): Promise<string | undefined> => {
+  const writeEdit = async (
+    asked: Edit,
+    readIn: string | undefined,
+  ): Promise<string | undefined> => {
     const handle = editor.current;
     if (!handle || readIn === undefined) return i18n.t("parts:edits.notRead");
     const text = detached.current ?? handle.text();
     const map = carry(landed.current, readIn, text);
     if (!map) return i18n.t("parts:edits.stillChanging");
-    const edit = moveEdit(asked, map);
+    const edit = withPickedImports(moveEdit(asked, map));
     if (!edit) return i18n.t("parts:edits.gone");
+    // A route is guarded by the columns of the tables the index knows: without the index, no edit.
+    if (path.endsWith(".controller.ts") && latest.current.elements === undefined) {
+      return i18n.t("parts:edits.notRead");
+    }
     let result: EditResult;
     try {
       // A new part takes the name of its kind, numbered when the code already has it.
@@ -510,7 +522,7 @@ export function useVisualEdits({
         edit.kind === "insert"
           ? { ...edit, part: freeNamed(path, text, edit.place, edit.part) }
           : edit;
-      result = editWorkflow(path, text, named, latest.current.elements);
+      result = editWorkflow(path, text, named, latest.current.elements ?? NO_ELEMENTS);
     } catch (error) {
       console.error(error);
       return writeFailed();
@@ -530,9 +542,9 @@ export function useVisualEdits({
       // A file the formatter cannot read: the writer's code parses, so it did not before the edit
       // (an error of its own, the settings of the branch). Written as it is, and said. With no
       // formatter to be had, it is written as it is, which the code reads alike.
-      const failed = error as { info?: { problem?: string } };
-      if (failed.info?.problem === "unformatted" || failed.info?.problem === "too_nested") {
-        unformatted = repositoryRefusal(failed);
+      const problem = answeredProblem(error);
+      if (problem === "unformatted" || problem === "too_nested") {
+        unformatted = repositoryRefusal(error);
       }
     }
     if ((detached.current ?? handle.text()) !== text) return i18n.t("parts:edits.changedMeanwhile");
@@ -562,6 +574,15 @@ export function useVisualEdits({
       setChosenRef({ ...refOf(after, added), serial: serial.current, awaiting: next });
     }
     return undefined;
+  };
+
+  /** One write takes the imports picked before it, and only that one. */
+  const write = async (asked: Edit, readIn: string | undefined) => {
+    try {
+      return await writeEdit(asked, readIn);
+    } finally {
+      forgetPickedImports();
+    }
   };
 
   /**

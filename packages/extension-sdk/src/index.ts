@@ -116,6 +116,20 @@ export type ExtensionContext = {
   settings: Settings;
   /** What the application lends its extensions, such as `db`. */
   services: Record<string, unknown>;
+  /**
+   * What another extension lends (`api.services@1`), by its folder key (`neithly-com--profiles`).
+   * Only an extension this one declares in `requires` or `integrates` (and that is installed) is
+   * readable: any other gives undefined, "not installed". One that is installed and failed to build
+   * throws, so that whoever decides on a right refuses instead of reading it as absent.
+   */
+  use: (extension: string) => unknown;
+  /**
+   * The person signed in on the route that started the workflow this node is called from: their id
+   * and their role as the sign-in module said it (the role of the core is read again by id, never
+   * taken from here). Read only. Undefined in an event, a schedule, a `launch`, a run resumed after a
+   * pause, and outside a workflow: a node that acts for a person refuses without it.
+   */
+  caller?: { id: string; role: string | null } | undefined;
 };
 
 export type RouteInput = {
@@ -187,7 +201,51 @@ export type AuthProviderDefinition = {
     context: ExtensionContext,
   ) => Promise<AuthUser | null> | AuthUser | null;
 };
-export type ProviderDefinition = AuthProviderDefinition;
+/**
+ * The provider of roles (hook point `api.roles@1`, ADR 0092): the Permissions core says which role
+ * a person has. The application asks it at each call; `null` is no role, which opens nothing.
+ */
+export type RolesProviderDefinition = {
+  kind: "roles";
+  name: string;
+  roleOf: (userId: string, context: ExtensionContext) => Promise<string | null> | string | null;
+  /**
+   * The role of a person as a stable reference: its id (what the rules of the other extensions
+   * name) and whether it passes every rule on data (the Admin of the application). Null when the
+   * person has none. For extensions that decide on rights, never for a screen.
+   */
+  roleRefOf?: (
+    userId: string,
+    context: ExtensionContext,
+  ) => Promise<{ id: string; bypass: boolean } | null> | { id: string; bypass: boolean } | null;
+  /**
+   * Gives a person a role by its name, or takes it away with null (the person then has the default
+   * role). Throws, with a sentence for the admin, when the role does not exist. The application
+   * calls it from the admin API of the tool (revision 26), never from a route a person reaches.
+   */
+  setRole?: (
+    userId: string,
+    role: string | null,
+    context: ExtensionContext,
+  ) => Promise<void> | void;
+};
+/**
+ * What an extension lends to the others at runtime, under its `name` in the services of the
+ * application (`profiles`, `scope`): the functions the other extensions and the code of the project
+ * call. Made once, when the services are first read, from the services of the app (`context.services`).
+ * It lends nothing the extension would not give to a route: a service reads and decides, it never
+ * opens a right by itself.
+ */
+export type ServiceProviderDefinition = {
+  kind: "service";
+  name: string;
+  /** Lent under the folder key of the extension, whatever the `name`. */
+  build: (context: ExtensionContext) => Record<string, unknown>;
+};
+export type ProviderDefinition =
+  | AuthProviderDefinition
+  | RolesProviderDefinition
+  | ServiceProviderDefinition;
 export type ExtensionProvider = ProviderDefinition & { contribution: "provider" };
 
 export function defineProvider(definition: ProviderDefinition): ExtensionProvider {
@@ -252,11 +310,71 @@ export type HookDefinition = {
         context: ExtensionContext,
       ) => Promise<RouteResult | void> | RouteResult | void;
     }
+  | {
+      /**
+       * Called when the application makes a person (the first call after a sign-in, or again after
+       * their row was deleted), before that call goes on: the place to clear what the extension kept
+       * under that id, a role, a profile, a group, so a person made again never takes it back. If a
+       * hook throws, the person is not made and the call fails; the next call tries again.
+       */
+      at: "api.person-created@1";
+      run: (person: CreatedPerson, context: ExtensionContext) => Promise<void> | void;
+    }
+  | {
+      /**
+       * Called by the simulation of Dev (`POST /admin/v1/simulate/<extension>`, ADR 0090) to tell what
+       * a role, some profiles and maybe one person could do: the place to run the extension's own
+       * `can()`. It reads, never writes; what it returns is cut by the closed schema of the answer
+       * (numbers and the words of the list), and `input.signal` stops it after 8 s.
+       */
+      at: "api.simulation@1";
+      run: (input: SimulationRequest, context: ExtensionContext) => unknown;
+    }
 );
+
+/** Who the simulation asks about: a role and some profiles of the rules, and, when known, one person. */
+export type SimulationRequest = {
+  role: string;
+  profiles: string[];
+  person?: string | undefined;
+  signal: AbortSignal;
+};
+
+/** The person the application has just made: who the sign-in said they are. */
+export type CreatedPerson = { id: string; provider: string; name: string | null };
 export type ExtensionHook = HookDefinition & { kind: "hook" };
 
 export function defineHook(definition: HookDefinition): ExtensionHook {
   return { kind: "hook", ...definition };
+}
+
+// ----- Checks -----
+
+/** What a check says is wrong: the file, where in it, and a sentence. */
+export type CheckProblem = { file: string; path?: string; message: string };
+
+/** The project a check reads, from its root: it reads, it never writes. */
+export type CheckProject = {
+  /** The text of a file by its path from the root of the project, `undefined` when there is none. */
+  read(path: string): Promise<string | undefined>;
+  /** The paths of the files whose path starts with `prefix`, in order. */
+  list(prefix: string): Promise<string[]>;
+};
+
+export type CheckDefinition = {
+  /** Says what it checks, for the log of the executor. */
+  name: string;
+  run(project: CheckProject): CheckProblem[] | Promise<CheckProblem[]>;
+};
+export type ExtensionCheck = CheckDefinition & { kind: "check" };
+
+/**
+ * A check of the rules the extension keeps in the project (`*.check.ts`). The tool never runs it:
+ * the executor does, with the code of the project and a time limit, and the problems it returns are
+ * shown with the others of the project (ADR 0092).
+ */
+export function defineCheck(definition: CheckDefinition): ExtensionCheck {
+  return { kind: "check", ...definition };
 }
 
 // ----- Tables -----

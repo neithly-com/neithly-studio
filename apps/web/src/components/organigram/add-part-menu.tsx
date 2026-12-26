@@ -51,6 +51,7 @@ import { Combobox } from "#src/components/ui/combobox";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { i18n } from "#src/i18n/i18n";
 import { fileName } from "#src/lib/editor/files";
+import { fold } from "#src/lib/fold";
 import { cn } from "#src/lib/utils";
 
 // Adding a part to a workflow (P7 A of the big test, board R-ajouter): a menu under what opened
@@ -124,6 +125,54 @@ type Kind =
   | "node"
   | "return"
   | "fail";
+
+/** Where a kind of part runs: in a workflow, in a route of a controller, or both. */
+export type Context = "workflow" | "route";
+
+/**
+ * Each kind of part says where it works: one catalogue serves the workflows and the routes. What a
+ * route holds is written as a statement of its method; what needs the durable engine (a pause, a
+ * wait, an event, a lock, a group, a step of a function or a node, a failure of the workflow) or
+ * rewrites the parts it holds (a transaction would need its parts to use `tx`) is for workflows.
+ */
+export const CONTEXTS: Readonly<Record<Kind, readonly Context[]>> = {
+  read: ["workflow", "route"],
+  list: ["workflow", "route"],
+  count: ["workflow", "route"],
+  sum: ["workflow", "route"],
+  insert: ["workflow", "route"],
+  upsert: ["workflow", "route"],
+  update: ["workflow", "route"],
+  delete: ["workflow", "route"],
+  if: ["workflow", "route"],
+  for: ["workflow", "route"],
+  while: ["workflow", "route"],
+  switch: ["workflow", "route"],
+  try: ["workflow", "route"],
+  http: ["workflow", "route"],
+  code: ["workflow", "route"],
+  launch: ["workflow", "route"],
+  transaction: ["workflow"],
+  group: ["workflow"],
+  sleep: ["workflow"],
+  lock: ["workflow"],
+  emit: ["workflow"],
+  wait: ["workflow"],
+  call: ["workflow"],
+  node: ["workflow"],
+  return: ["workflow"],
+  fail: ["workflow"],
+};
+
+/** The kind of a part the menu adds: the key of the catalogue. */
+export function kindOf(part: NewPart): Kind {
+  if (part.kind !== "step") return part.kind as Kind;
+  return (part.does === "insert" && part.upsert ? "upsert" : part.does) as Kind;
+}
+
+/** Whether the part may be added where `context` runs. */
+export const worksIn = (part: NewPart, context: Context) =>
+  CONTEXTS[kindOf(part)].includes(context);
 
 /** The kinds that read or write a row of a table: the menu asks which. */
 const DATABASE: ReadonlySet<Kind> = new Set([
@@ -454,13 +503,6 @@ function nameOf(part: NewPart) {
       return undefined;
   }
 }
-
-/** Lower case, without accents: « etape » finds « Étape ». */
-const folded = (text: string) =>
-  text
-    .normalize("NFD")
-    .replaceAll(/\p{Diacritic}/gu, "")
-    .toLowerCase();
 
 /** What a kind needs that the project may lack, and the menu then creates. */
 type Need = "table" | "event" | "function";
@@ -830,7 +872,13 @@ export function AddPartMenu({
   const catalogue = useMemo(
     () =>
       CATALOGUE.flatMap(({ id: section, kinds }) => [
-        { label: t(`add.groups.${section}`), items: kinds.map(itemOf), byName: false },
+        {
+          label: t(`add.groups.${section}`),
+          // The workflows' menu reads the same rule as the routes': what is not for a workflow
+          // is not offered here.
+          items: kinds.filter((kind) => CONTEXTS[kind].includes("workflow")).map(itemOf),
+          byName: false,
+        },
         ...(section === "calls" && workflows.length > 0
           ? [{ label: t("add.groups.workflows"), items: workflows.map(launching), byName: true }]
           : []),
@@ -885,7 +933,7 @@ export function AddPartMenu({
   // kind: found by the name, or by the kind's words and the name when the kind alone is not (one
   // looking for « Émettre » gets the kind, its event chosen in its preview). Only those found are
   // written to preview, and only those that go here.
-  const words = folded(query.trim());
+  const words = fold(query.trim());
   // « If » must not offer Switch, Try, Transaction or HTTP call because their description holds
   // « if »: a short word is read in the names, and in the descriptions only when no name holds it.
   // A longer one still reads what the nodes do (« pause », « étape de »).
@@ -893,12 +941,12 @@ export function AddPartMenu({
     () =>
       words !== "" &&
       (words.length > SHORT_WORD ||
-        !catalogue.some((group) => group.items.some((item) => folded(item.label).includes(words)))),
+        !catalogue.some((group) => group.items.some((item) => fold(item.label).includes(words)))),
     [catalogue, words],
   );
   const matches = useCallback(
     (item: Item) =>
-      folded(readsWhatItDoes ? `${item.label} ${item.does}` : item.label).includes(words),
+      fold(readsWhatItDoes ? `${item.label} ${item.does}` : item.label).includes(words),
     [readsWhatItDoes, words],
   );
   const named = useMemo(() => {
@@ -917,7 +965,7 @@ export function AddPartMenu({
             : tables.map((known) => ({ ...item, table: known, label: label(known.name) }));
         for (const one of ones) {
           const name = one.event?.name ?? one.table?.name ?? "";
-          if (!folded(name).includes(words) && (kindFound || !folded(one.label).includes(words)))
+          if (!fold(name).includes(words) && (kindFound || !fold(one.label).includes(words)))
             continue;
           const part = partOf(item.kind, one.event ?? event, one.table ?? table, workflow, step);
           const offer = typeof part === "string" ? undefined : preview(part);
@@ -937,9 +985,9 @@ export function AddPartMenu({
   // them. The closest comes first, so that Enter adds the node that was typed.
   const distance = (item: Item) => {
     if (words === "") return 0;
-    const label = folded(item.label);
+    const label = fold(item.label);
     // An item made for an event or a table is also called by that name.
-    const name = folded(item.event?.name ?? item.table?.name ?? item.label);
+    const name = fold(item.event?.name ?? item.table?.name ?? item.label);
     if (label === words || name === words) return 0;
     if (label.startsWith(words)) return 1;
     return label.includes(words) ? 2 : 3;
@@ -1248,7 +1296,7 @@ export function AddPartMenu({
             )}
           </div>
           <div className="flex flex-col gap-1.5 border-t px-3 py-2 text-[11.5px] text-muted-foreground">
-            {error && <FormError message={error} />}
+            <FormError message={error} />
             {waiting && <p role="status">{t("add.waiting")}</p>}
             <p className="self-end whitespace-nowrap max-sm:hidden">{t("add.keys")}</p>
           </div>

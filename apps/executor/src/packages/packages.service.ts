@@ -1,0 +1,147 @@
+import { Inject, Injectable } from "@nestjs/common";
+
+import { type AppEnv, ENV } from "#src/env";
+import { InvalidRequest } from "#src/names";
+import { Logos } from "#src/packages/logos";
+import {
+  fixedVersion,
+  flagsOf,
+  type PackageFlag,
+  popularPackages,
+} from "#src/packages/package-rules";
+import {
+  type Advisory,
+  type PackageManifest,
+  type PopularHit,
+  Registry,
+} from "#src/packages/registry";
+
+/** What a person reads before adding a package (ADR 0089): its manifest, its flags, its use. */
+export type PackagePreview = Omit<PackageManifest, "versions" | "readme"> & {
+  flags: PackageFlag[];
+  weeklyDownloads: number | null;
+  /** null when the registry could not be asked. */
+  advisories: Advisory[] | null;
+  /** The nearest later version with no critical flaw, when this one has one; else null. */
+  fixedVersion: string | null;
+};
+
+const PUBLIC_REGISTRY = "https://registry.npmjs.org";
+const DOWNLOADS = "https://api.npmjs.org/downloads/point/last-week";
+
+@Injectable()
+export class PackagesService {
+  private readonly registry: Registry;
+  private readonly publicRegistry: boolean;
+  private readonly logos = new Logos();
+
+  constructor(@Inject(ENV) env: AppEnv) {
+    this.registry = new Registry(env.NPM_REGISTRY);
+    this.publicRegistry = env.NPM_REGISTRY.replace(/\/+$/, "") === PUBLIC_REGISTRY;
+  }
+
+  /**
+   * The logo of a package as a `data:` URL, or null: the avatar of the GitHub owner of its
+   * repository. Never an error: a registry or GitHub that does not answer is a package without one.
+   */
+  async logo(name: string) {
+    try {
+      return await this.logos.of(await this.registry.repositoryOf(name));
+    } catch (error) {
+      // A name npm refuses is the caller's mistake and says so; every other failure is a missing logo.
+      if (error instanceof InvalidRequest) throw error;
+      return null;
+    }
+  }
+
+  search(text: string) {
+    return this.registry.search(text);
+  }
+
+  /** What npm says is popular for a framework, kept an hour: the figures move slowly. */
+  private readonly popularKept = new Map<string, { at: number; hits: PopularHit[] }>();
+
+  /**
+   * The popular packages of the frameworks asked for, in npm's order: one list per framework, taken
+   * in turn so that each framework is represented, a package of two lists once.
+   */
+  async popular(frameworks: readonly string[]) {
+    const lists = await Promise.all(frameworks.map((framework) => this.popularOf(framework)));
+    const seen = new Set<string>();
+    const merged: PopularHit[] = [];
+    for (let rank = 0; rank < Math.max(...lists.map((list) => list.length)); rank += 1) {
+      for (const list of lists) {
+        const hit = list[rank];
+        if (hit && !seen.has(hit.name)) {
+          seen.add(hit.name);
+          merged.push(hit);
+        }
+      }
+    }
+    return merged;
+  }
+
+  private async popularOf(framework: string) {
+    const kept = this.popularKept.get(framework);
+    if (kept && Date.now() - kept.at < 3_600_000) return kept.hits;
+    const hits = await this.registry.popular(framework);
+    this.popularKept.set(framework, { at: Date.now(), hits });
+    return hits;
+  }
+
+  /** The whole page of a package: its manifest and readme, with the flags and the downloads. */
+  async details(name: string, version?: string) {
+    const { versions, readme, ...manifest } = await this.registry.manifest(name, version);
+    const [weeklyDownloads, advisories] = await Promise.all([
+      this.weeklyDownloads(name),
+      this.registry.advisories(name, manifest.version),
+    ]);
+    const flags = flagsOf(
+      {
+        name,
+        license: manifest.license,
+        deprecated: manifest.deprecated,
+        publishedAt: manifest.publishedAt ? new Date(manifest.publishedAt) : null,
+        weeklyDownloads,
+      },
+      new Date(),
+      popularPackages,
+    );
+    const fixed = advisories?.some((advisory) => advisory.severity === "critical")
+      ? await fixedVersion(
+          manifest.version,
+          versions.map((entry) => entry.version),
+          async (candidate) => {
+            const found = await this.registry.advisories(name, candidate);
+            return found === null ? undefined : !found.some((a) => a.severity === "critical");
+          },
+        )
+      : null;
+    const preview: PackagePreview = {
+      ...manifest,
+      flags,
+      weeklyDownloads,
+      advisories,
+      fixedVersion: fixed,
+    };
+    return { ...preview, versions, readme };
+  }
+
+  /**
+   * The downloads of the last week, from the public service of npm: a private registry has none,
+   * and a failure only leaves the figure out, since it flags a package and blocks nothing.
+   */
+  private async weeklyDownloads(name: string) {
+    if (!this.publicRegistry) return null;
+    try {
+      const response = await fetch(`${DOWNLOADS}/${name.replace("/", "%2F")}`, {
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) return null;
+      const body = (await response.json()) as { downloads?: unknown };
+      return typeof body.downloads === "number" ? body.downloads : null;
+    } catch {
+      return null;
+    }
+  }
+}

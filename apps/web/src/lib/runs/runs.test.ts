@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { isClientError } from "#src/lib/api-error";
 import {
   diagnosis,
-  isClientError,
   problemOf,
   retryUnlessEnvironment,
   roleOf,

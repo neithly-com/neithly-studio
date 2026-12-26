@@ -19,7 +19,72 @@ const routeOverride = z.object({
 });
 export type LockedOverride = z.infer<typeof routeOverride>;
 
+/**
+ * What an extension said of how it knows the others, copied at install (ADR 0091): the checks of a
+ * project then need neither the network nor the manifest of a version that may be gone. Read
+ * loosely: a name this tool does not know stays, and is judged where it is used.
+ */
+const reasonText = z.object({ en: z.string(), fr: z.string() });
+const lockedRelations = {
+  /** Why it is here: asked for by the person, or brought by an extension that needs it. */
+  reason: z.enum(["chosen", "dependency"]).optional(),
+  provides: z.array(z.string()).optional(),
+  requires: z
+    .array(
+      z.union([
+        z.object({ extension: z.string(), range: z.string().optional() }),
+        z.object({ capability: z.string() }),
+      ]),
+    )
+    .optional(),
+  conflicts: z
+    .array(
+      z.union([
+        z.object({ extension: z.string(), range: z.string().optional(), reason: reasonText }),
+        z.object({ capability: z.string(), reason: reasonText }),
+      ]),
+    )
+    .optional(),
+  integrates: z.array(z.object({ extension: z.string(), range: z.string().optional() })).optional(),
+  /**
+   * What it says on its removal, read once at install in each language of the console (its
+   * `locales/` files are not kept): the console shows its own language, else English.
+   */
+  removal: z
+    .object({
+      title: z.record(z.string(), z.string()),
+      text: z.record(z.string(), z.string()),
+      /** The table of what closes: where to read it, its titles read in each language. */
+      list: z
+        .object({
+          document: z.string(),
+          path: z.string(),
+          when: z.array(z.object({ path: z.string(), equals: z.union([z.boolean(), z.string()]) })),
+          columns: z
+            .array(
+              z.union([
+                z.object({
+                  title: z.record(z.string(), z.string()),
+                  capture: z.union([z.number(), z.literal("value")]),
+                  lookup: z
+                    .object({ path: z.string(), match: z.string(), show: z.string() })
+                    .optional(),
+                }),
+                z.object({
+                  title: z.record(z.string(), z.string()),
+                  text: z.record(z.string(), z.string()),
+                }),
+              ]),
+            )
+            .min(1),
+        })
+        .optional(),
+    })
+    .optional(),
+};
+
 const lockedExtension = z.object({
+  ...lockedRelations,
   id: z.string(),
   version: z.string(),
   settings: z.record(z.string(), z.union([z.boolean(), z.string()])),
@@ -57,6 +122,8 @@ const lockedExtension = z.object({
       z.object({ at: z.string(), file: z.string(), order: z.enum(["first", "last"]).optional() }),
     )
     .optional(),
+  /** The checks of its own rules that run with those of the project; absent when none (ADR 0092). */
+  checks: z.array(z.object({ file: z.string() })).optional(),
   /** What the person changed on its routes, by `METHOD /path`: kept through its updates. */
   overrides: z.record(z.string(), routeOverride),
 });
@@ -64,10 +131,10 @@ export type LockedExtension = z.infer<typeof lockedExtension>;
 
 export const lockSchema = z.object({
   /**
-   * 2 as soon as an extension has a hook: a tool from before them refuses the file, where it would
-   * drop the hooks as it writes it back.
+   * 2 as soon as an extension has a hook, 3 with relations, 4 with a check: a tool from before them
+   * refuses the file, where it would drop what it does not know as it writes it back.
    */
-  version: z.union([z.literal(1), z.literal(2)]),
+  version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   extensions: z.record(z.string(), lockedExtension),
   /**
    * The tables of modules removed without their data (ADR 0051), by slug: their declarations live
@@ -94,10 +161,28 @@ export function readLock(text: string | undefined): Lock {
   return text === undefined ? emptyLock() : lockSchema.parse(JSON.parse(text));
 }
 
-/** The lock file as it is written, at the lowest version that says all it holds. */
+/** Whether an extension of the lock says how it knows others, or was brought by one (ADR 0091). */
+export const hasRelations = (locked: LockedExtension) =>
+  locked.reason === "dependency" ||
+  locked.removal !== undefined ||
+  [locked.provides, locked.requires, locked.conflicts, locked.integrates].some(
+    (list) => (list ?? []).length > 0,
+  );
+
+/**
+ * The lock file as it is written, at the lowest version that says all it holds: a tool from before
+ * a version refuses the file, where it would drop what it does not know as it writes it back.
+ */
 export function lockText(lock: Lock) {
-  const hooked = Object.values(lock.extensions).some((locked) => (locked.hooks ?? []).length > 0);
-  return `${JSON.stringify({ ...lock, version: hooked ? 2 : 1 }, null, 2)}\n`;
+  const extensions = Object.values(lock.extensions);
+  const version = extensions.some((locked) => (locked.checks ?? []).length > 0)
+    ? 4
+    : extensions.some(hasRelations)
+      ? 3
+      : extensions.some((locked) => (locked.hooks ?? []).length > 0)
+        ? 2
+        : 1;
+  return `${JSON.stringify({ ...lock, version }, null, 2)}\n`;
 }
 
 /** An import of a file of a package, as the project writes it: without its extension. */

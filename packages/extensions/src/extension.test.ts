@@ -191,14 +191,15 @@ describe("a manifest 2", () => {
     );
   });
 
-  it("refuses a dependency on another extension, which this version has not (E8)", () => {
-    for (const key of ["dependencies", "requires"]) {
-      const read = extensionSchema.safeParse({ ...v2, [key]: { "neithly-com/basic-auth": "^1" } });
-      expect(read.success).toBe(false);
-      expect(issuesOf(read.error!)).toMatch(
-        new RegExp(`^${key}: Extensions cannot depend on each other`),
-      );
-    }
+  it("refuses the key `dependencies`, which no version of the tool read (E8)", () => {
+    const read = extensionSchema.safeParse({
+      ...v2,
+      dependencies: { "neithly-com/basic-auth": "^1" },
+    });
+    expect(read.success).toBe(false);
+    expect(issuesOf(read.error!)).toMatch(
+      /^dependencies: Say what the extension needs with `requires`/,
+    );
   });
 
   it("refuses an id without its owner, a version that is not SemVer, and files out of its folder", () => {
@@ -293,5 +294,26 @@ describe("the version of the tool an extension asks for", () => {
     expect(toolEngine(OLD_engines)).toBe(">=2026.12.01");
     expect(toolEngine({ ...OLD_engines, "neithly-studio": ">=2027.01.01" })).toBe(">=2027.01.01");
     expect(toolEngine(undefined)).toBeUndefined();
+  });
+});
+
+describe("the manifest of an extension with screens", () => {
+  it("reads the version of the screen vocabulary and where the screens plug in", () => {
+    const module = {
+      manifest: 2,
+      kind: "module",
+      id: "neithly-com/screens",
+      name: "Screens",
+      version: "1.0.0",
+      targets: ["nestjs"],
+    };
+    const good = {
+      ...module,
+      engines: { ui: "1" },
+      permissions: { screens: ["ui.project-page@1", "permissions#matrix.column@1"] },
+    };
+    expect(extensionSchema.safeParse(good).success).toBe(true);
+    const bad = { ...module, permissions: { screens: ["Matrix column"] } };
+    expect(extensionSchema.safeParse(bad).success).toBe(false);
   });
 });

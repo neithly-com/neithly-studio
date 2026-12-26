@@ -10,11 +10,21 @@
     "./runtime-files": "./src/runtime-files.ts",
     "./fixtures": "./src/fixtures.ts",
     "./plan": "./src/plan.ts",
+    "./adopt-roles": "./src/adopt-roles.ts",
     "./apply": "./src/apply.ts",
+    "./dependencies": "./src/dependencies.ts",
+    "./versions": "./src/versions.ts",
+    "./capabilities": "./src/capabilities.ts",
+    "./lock": "./src/lock.ts",
     "./build": "./src/build.ts",
     "./check": "./src/check.ts",
     "./permissions": "./src/permissions.ts",
-    "./secret-columns": "./src/secret-columns.ts"
+    "./secret-columns": "./src/secret-columns.ts",
+    "./removal-list": "./src/removal-list.ts",
+    "./messages": "./src/messages.ts",
+    "./screens": "./src/screens.ts",
+    "./signature": "./src/signature.ts",
+    "./screens-of-branch": "./src/screens-of-branch.ts"
   },
   "scripts": {
     "lint": "oxlint",

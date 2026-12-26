@@ -21,11 +21,12 @@ import {
 } from "#src/components/confirmation";
 import { projectsOf } from "#src/components/extensions/extension-look";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
-import { errorMessage } from "#src/components/form";
+import { errorMessage, FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { textLink } from "#src/components/ui/text-link";
+import { statusOf } from "#src/lib/api-error";
 import { projectLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -243,14 +244,13 @@ export function Uninstall({
       onRemoved();
       await changed();
     } catch (error) {
-      const failed = error as Error & { status?: number };
-      if (failed.status === 404) {
+      if (statusOf(error) === 404) {
         setOpen(false);
         onRemoved();
         await changed();
         return;
       }
-      setFailure(t("uninstall.failed", { reason: errorMessage(failed) }));
+      setFailure(t("uninstall.failed", { reason: errorMessage(error as Error) }));
     } finally {
       setBusy(false);
     }
@@ -288,11 +288,7 @@ export function Uninstall({
             {t("uninstall.kept", { repository: extension.source.repository })}
           </Consequence>
         </Consequences>
-        {failure !== undefined && (
-          <p role="alert" className="text-sm text-destructive">
-            {failure}
-          </p>
-        )}
+        {failure !== undefined && <FormError message={failure} />}
         <ConfirmActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
             {t("common:actions.cancel")}

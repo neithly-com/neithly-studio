@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { type Db, accountsTable, draftsTable, environmentsTable } from "@repo/db";
 import { afterDeletion, type DeletedFile, deletedFile } from "@repo/element-index";
+import { SDK_FOLDER } from "@repo/extensions/apply";
+import { LOCK_FILE, readLock } from "@repo/extensions/lock";
 import {
   type BlockingMigrations,
   type MigrationFix,
@@ -24,6 +26,7 @@ import {
   type startLockfileSchema,
   type startMigrationsSchema,
 } from "@repo/schemas";
+import { scriptRuleRefusal } from "@repo/schemas/builds";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 
@@ -31,11 +34,18 @@ import { DB } from "#src/database";
 import { inBackground } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { composeRenames } from "#src/projects/branches/column-renames";
+import { type ReadShown, shownFiles } from "#src/projects/branches/shown-files";
 import { DevService } from "#src/projects/dev/dev.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
-import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import {
+  ExecutorClient,
+  ExecutorError,
+  ifUnreadable,
+  isMissing,
+} from "#src/projects/repository/executor-client";
 import { isIgnored } from "#src/projects/repository/ignored-paths";
 import { RepositoryService } from "#src/projects/repository/repository.service";
+import { refuse } from "#src/refusals";
 
 type Row = typeof draftsTable.$inferSelect;
 
@@ -71,6 +81,14 @@ const blobOf = (bytes: Buffer) =>
  * The drafts of the editor (ADR 0019): kept by the platform, by branch and path, saved as they
  * are typed; merged with what the branch committed since; committed together, after which they go.
  */
+/**
+ * What a package change writes (ADR 0089): the manifests, the decision on install scripts and the
+ * lockfile. Drafts of these written by one call are one change: given up and committed together.
+ */
+const PACKAGE_FILE = /(?:^|\/)package\.json$|^pnpm-(?:workspace|lock)\.yaml$/;
+const PACKAGE_FILE_SQL = "(^|/)package\\.json$|^pnpm-(workspace|lock)\\.yaml$";
+const LOCKFILE = "pnpm-lock.yaml";
+
 @Injectable()
 export class DraftsService {
   private readonly logger = new Logger(DraftsService.name);
@@ -82,6 +100,20 @@ export class DraftsService {
     @Inject(DevService) private readonly dev: DevService,
     @Inject(BranchCommits) private readonly branchCommits: BranchCommits,
   ) {}
+
+  /**
+   * A branch as the editor shows it: its head, and a reader of its files, the drafts over the head.
+   * What an extension is written over, so that a draft already there is kept and merged, not lost.
+   */
+  async shown(projectId: string, branch: string): Promise<{ head: string; read: ReadShown }> {
+    await this.repositories.existing(projectId);
+    const { branches } = await this.executor.describeWorkspace(projectId);
+    const head = branches.find((known) => known.name === branch)?.head;
+    if (head === undefined) {
+      throw new ExecutorError(404, "not_found", `No branch ${branch} with a commit`);
+    }
+    return { head, read: await shownFiles(this.db, this.executor, { projectId, branch, head }) };
+  }
 
   private where(projectId: string, branch: string, path: string) {
     return and(
@@ -339,6 +371,16 @@ export class DraftsService {
   }
 
   /**
+   * Makes the saves of the drafts of a branch wait for each other until the transaction ends: two
+   * that both find no draft of a file lock no row, and the later one would write over the other.
+   */
+  private async oneSaveAtATime(tx: Tx, projectId: string, branch: string) {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`drafts:${projectId}:${branch}`}, 0))`,
+    );
+  }
+
+  /**
    * Refuses a text typed over a draft that is no longer the one there (`previous`, the
    * `updatedAt` the tool gave it; null, no draft): another tab, or someone else, saved it since,
    * and the last save would win over a text the editor never showed. Locks the draft until the
@@ -399,6 +441,7 @@ export class DraftsService {
     await this.branchCommits.refuseProtected(projectId, body.branch);
     const { previous, ancestor, savedBy = null, renames, ...typedDraft } = body;
     return this.db.transaction(async (tx) => {
+      await this.oneSaveAtATime(tx, projectId, typedDraft.branch);
       const merged = await this.refuseChanged(
         tx,
         projectId,
@@ -466,8 +509,8 @@ export class DraftsService {
       drafts: (Omit<z.output<typeof saveDraftsSchema>["drafts"][number], "content"> & {
         content: string | null;
       })[];
-      /** Paths whose draft is given up with the same save. */
-      remove?: readonly string[];
+      /** Drafts given up with the same save, refused when saved since (`previous`). */
+      remove?: readonly { path: string; previous: string | null }[];
     },
   ) {
     await this.repositories.existing(projectId);
@@ -494,6 +537,7 @@ export class DraftsService {
       }
     }
     return this.db.transaction(async (tx) => {
+      await this.oneSaveAtATime(tx, projectId, body.branch);
       const saved: Draft[] = [];
       for (const { previous, ...draft } of body.drafts) {
         await this.refuseChanged(tx, projectId, body.branch, draft.path, previous);
@@ -527,7 +571,8 @@ export class DraftsService {
         }
         saved.push(draftOf(row));
       }
-      for (const path of body.remove ?? []) {
+      for (const { path, previous } of body.remove ?? []) {
+        await this.refuseChanged(tx, projectId, body.branch, path, previous);
         await tx.delete(draftsTable).where(this.where(projectId, body.branch, path));
       }
       return { drafts: saved };
@@ -882,6 +927,186 @@ export class DraftsService {
       .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)));
   }
 
+  /** The texts of the drafts of the manifests, the workspace file and the lockfile of a branch. */
+  async packageDrafts(projectId: string, branch: string) {
+    const rows = await this.db
+      .select({
+        path: draftsTable.path,
+        content: draftsTable.content,
+        encoding: draftsTable.encoding,
+        updatedAt: draftsTable.updatedAt,
+      })
+      .from(draftsTable)
+      .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)));
+    return rows.flatMap((row) =>
+      PACKAGE_FILE.test(row.path) && row.content !== null && row.encoding === "utf-8"
+        ? [{ path: row.path, content: row.content, updatedAt: row.updatedAt }]
+        : [],
+    );
+  }
+
+  /**
+   * Saves the files a package change wrote as drafts, all or none and with one date: they are one
+   * change, which giving up one of them gives up with the others.
+   */
+  async savePackageFiles(
+    projectId: string,
+    branch: string,
+    files: readonly { path: string; content: string }[],
+    /** The drafts the change was worked out over: one saved since refuses the save (draft_changed). */
+    over: readonly { path: string; updatedAt: Date }[],
+  ) {
+    const held = new Map(over.map((draft) => [draft.path, draft.updatedAt]));
+    const status = await this.executor.status(projectId, {
+      branch,
+      paths: files.map((file) => file.path),
+    });
+    const onBranch = new Map(status.files.map((file) => [file.path, file.sha]));
+    const saved = await this.saveMany(projectId, {
+      branch,
+      drafts: files.map((file) => ({
+        path: file.path,
+        content: file.content,
+        base: status.head,
+        baseSha: onBranch.get(file.path) ?? null,
+        // Written over the draft it was worked out from: not a new file, whatever the branch has.
+        previous: held.get(file.path)?.toISOString() ?? null,
+      })),
+    });
+    return saved.drafts;
+  }
+
+  /**
+   * A package change is committed whole (ADR 0089): when the branch holds a draft of the lockfile,
+   * the commit takes every draft of the manifests, of the workspace file and of that lockfile, and
+   * the lockfile must be the one the manifests ask, or the branch would refuse every install.
+   * True when it did the check, so that the tool does not write the lockfile again after it.
+   */
+  private async checkPackageCommit(projectId: string, branch: string, paths: readonly string[]) {
+    if (!paths.some((path) => PACKAGE_FILE.test(path))) return false;
+    const held = await this.packageDrafts(projectId, branch);
+    if (!held.some((draft) => draft.path === LOCKFILE)) return false;
+    const apart = held.filter((draft) => !paths.includes(draft.path));
+    if (apart.length > 0) {
+      throw new ExecutorError(
+        400,
+        "invalid",
+        `A package change is committed whole: also take ${apart.map((draft) => draft.path).join(", ")}`,
+      );
+    }
+    const checked = await this.executor.verifyPackages(
+      projectId,
+      branch,
+      held.map(({ path, content }) => ({ path, content })),
+    );
+    if (!checked.consistent) {
+      throw new ExecutorError(
+        400,
+        "invalid",
+        "The lockfile does not hold what the manifests ask: change the package again, or give up its drafts",
+      );
+    }
+    return true;
+  }
+
+  /**
+   * A new version of an extension is committed whole (#1711): the lock file alone would say the
+   * project has it, and adding it again would find nothing to change. Its `data/` folder is the
+   * person's, committed when they like.
+   */
+  private async checkExtensionCommit(
+    projectId: string,
+    branch: string,
+    paths: readonly string[],
+    rows: readonly { path: string; content: string | null }[],
+  ) {
+    const next = rows.find((row) => row.path === LOCK_FILE);
+    if (next === undefined) return;
+    const head = await this.textOnBranch(projectId, branch, LOCK_FILE);
+    let before, after;
+    try {
+      before = readLock(head).extensions;
+      after = readLock(next.content ?? undefined).extensions;
+    } catch {
+      // A lock file the tool cannot read says nothing of what goes with it.
+      return;
+    }
+    const changed = Object.keys({ ...before, ...after }).filter(
+      (slug) => before[slug]?.version !== after[slug]?.version,
+    );
+    if (changed.length === 0) return;
+    const apps = new Set(
+      changed.flatMap((slug) => [...(before[slug]?.apps ?? []), ...(after[slug]?.apps ?? [])]),
+    );
+    const prefixes = [
+      ...changed.flatMap((slug) => [`packages/${slug}/`, `packages/db/src/kept/${slug}/`]),
+      // The runtime the extensions run on is written with them.
+      `${SDK_FOLDER}/`,
+    ];
+    const shared = new Set([
+      "pnpm-workspace.yaml",
+      "pnpm-lock.yaml",
+      "packages/db/package.json",
+      "packages/db/src/extensions.ts",
+      "packages/db/src/schema.ts",
+      ...[...apps].flatMap((app) =>
+        [
+          "package.json",
+          ".env.example",
+          "src/app.module.ts",
+          "src/database.ts",
+          "src/extensions.ts",
+        ].map((file) => `apps/${app}/${file}`),
+      ),
+    ]);
+    const held = await this.db
+      .select({ path: draftsTable.path })
+      .from(draftsTable)
+      .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)));
+    const apart = held.filter(
+      ({ path }) =>
+        !paths.includes(path) &&
+        (shared.has(path) ||
+          (prefixes.some((prefix) => path.startsWith(prefix)) &&
+            !changed.some((slug) => path.startsWith(`packages/${slug}/data/`)))),
+    );
+    if (apart.length > 0) {
+      throw new ExecutorError(
+        400,
+        "invalid",
+        `An extension change is committed whole: also take ${apart
+          .map((draft) => draft.path)
+          .toSorted()
+          .join(", ")}`,
+      );
+    }
+  }
+
+  /**
+   * Only an admin allows the install script of a package (ADR 0089): the screen of the packages says
+   * so, and a commit of `pnpm-workspace.yaml` that allows one it did not must say the same, or the
+   * rule would hold only for the screen.
+   */
+  private async refuseScriptAllowance(
+    projectId: string,
+    branch: string,
+    rows: readonly { path: string; content: string | null; encoding: string }[],
+    admin: boolean,
+  ) {
+    const row = rows.find((one) => one.path === "pnpm-workspace.yaml");
+    if (admin || row === undefined || row.content === null || row.encoding !== "utf-8") return;
+    const reason = scriptRuleRefusal(
+      await this.textOnBranch(projectId, branch, "pnpm-workspace.yaml"),
+      row.content,
+    );
+    if (reason !== undefined) {
+      throw refuse.forbidden(
+        "admin_only",
+        `Only an admin allows the install script of a package, and pnpm-workspace.yaml cannot be checked otherwise (${reason}): change it back, or ask an admin`,
+      );
+    }
+  }
+
   /**
    * Gives up a draft: the file is as the branch has it. A deletion that is given up takes with it
    * the rewrites it was saved with (the export of a deleted table, an import): « Keep the file »
@@ -891,6 +1116,44 @@ export class DraftsService {
    */
   async discard(projectId: string, branch: string, path: string) {
     await this.repositories.existing(projectId);
+    const relock =
+      PACKAGE_FILE.test(path) &&
+      (await this.packageDrafts(projectId, branch)).some((draft) => draft.path === LOCKFILE);
+    await this.discardDraft(projectId, branch, path);
+    if (relock) await this.relockPackages(projectId, branch);
+  }
+
+  /**
+   * A package change given up while another is pending leaves the lockfile of both: it is worked out
+   * again over the drafts that are left (ADR 0089). With no manifest left there is no change, and
+   * the lockfile and the decisions are given up too. A decision an admin took for a change that
+   * stays is taken again by the admin, the scripts being blocked until then.
+   */
+  private async relockPackages(projectId: string, branch: string) {
+    const held = await this.packageDrafts(projectId, branch);
+    if (!held.some((draft) => /(?:^|\/)package\.json$/.test(draft.path))) {
+      await this.db
+        .delete(draftsTable)
+        .where(
+          and(
+            eq(draftsTable.projectId, projectId),
+            eq(draftsTable.branch, branch),
+            sql`${draftsTable.path} ~ ${PACKAGE_FILE_SQL}`,
+          ),
+        );
+      return;
+    }
+    const relocked = await this.executor.relockPackages(
+      projectId,
+      branch,
+      held.map(({ path, content }) => ({ path, content })),
+    );
+    if (relocked.files.length > 0) {
+      await this.savePackageFiles(projectId, branch, relocked.files, held);
+    }
+  }
+
+  private async discardDraft(projectId: string, branch: string, path: string) {
     await this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({ content: draftsTable.content })
@@ -914,7 +1177,23 @@ export class DraftsService {
               )
           : []
       ).filter((sibling) => sibling.path !== path);
+      // The files of one package change (same call, same date) are given up together, the
+      // authorization of a script with them.
+      if (row !== undefined && PACKAGE_FILE.test(path)) {
+        await tx
+          .delete(draftsTable)
+          .where(
+            and(
+              eq(draftsTable.projectId, projectId),
+              eq(draftsTable.branch, branch),
+              sameCall,
+              sql`${draftsTable.path} ~ ${PACKAGE_FILE_SQL}`,
+            ),
+          );
+      }
       await tx.delete(draftsTable).where(this.where(projectId, branch, path));
+      // Alone, it asks nothing of the executor: it is given up even while it does not answer.
+      if (siblings.length === 0) return;
       const deleted = siblings.filter((sibling) => sibling.content === null);
       // A file the deletion emptied (a controller it took the last route from) was deleted with
       // it: it comes back with the file kept, with the route.
@@ -959,28 +1238,18 @@ export class DraftsService {
     });
   }
 
-  /** The text of a file at the head of the branch; undefined when it has none. */
+  /** The text of a file at the head of the branch; undefined when it has none to read. */
   private async textOnBranch(projectId: string, branch: string, path: string) {
-    try {
-      return (await this.executor.file(projectId, branch, path)).content ?? undefined;
-    } catch {
-      return undefined;
-    }
+    const file = await this.executor.file(projectId, branch, path).catch(ifUnreadable);
+    return file?.content ?? undefined;
   }
 
   /** The files of the branch that stay deleted, as `afterDeletion` reads them. */
   private async stillDeleted(projectId: string, branch: string, paths: readonly string[]) {
     return Promise.all(
-      paths.map(async (path) => {
-        try {
-          return deletedFile(
-            path,
-            (await this.executor.file(projectId, branch, path)).content ?? "",
-          );
-        } catch {
-          return deletedFile(path, "");
-        }
-      }),
+      paths.map(async (path) =>
+        deletedFile(path, (await this.textOnBranch(projectId, branch, path)) ?? ""),
+      ),
     );
   }
 
@@ -995,13 +1264,8 @@ export class DraftsService {
     path: string,
     deleted: readonly DeletedFile[],
   ) {
-    let before: string | null;
-    try {
-      before = (await this.executor.file(projectId, branch, path)).content;
-    } catch {
-      return undefined;
-    }
-    if (before === null) return undefined;
+    const before = await this.textOnBranch(projectId, branch, path);
+    if (before === undefined) return undefined;
     let text = before;
     for (const file of deleted) text = afterDeletion(path, text, file).text;
     return text === before ? undefined : text;
@@ -1096,7 +1360,7 @@ export class DraftsService {
       try {
         text = (await this.executor.file(projectId, branch, ".gitignore")).content;
       } catch (error) {
-        if (!(error instanceof ExecutorError && error.problem === "not_found")) throw error;
+        if (!isMissing(error)) throw error;
       }
     }
     const patterns = (text ?? "")
@@ -1120,7 +1384,13 @@ export class DraftsService {
    * Commits drafts of a branch on its head, if none is behind the branch nor holds conflict
    * markers; then they go, unless one was saved again meanwhile.
    */
-  async commit(projectId: string, body: z.output<typeof commitDraftsSchema>, author: CommitAuthor) {
+  async commit(
+    projectId: string,
+    body: z.output<typeof commitDraftsSchema>,
+    author: CommitAuthor,
+    /** An admin may allow an install script; whoever else commits may not (ADR 0089). */
+    admin: boolean,
+  ) {
     await this.repositories.existing(projectId);
     await this.branchCommits.refuseProtected(projectId, body.branch);
     const convention = await this.repositories.commitConvention(projectId);
@@ -1169,6 +1439,9 @@ export class DraftsService {
       );
     }
     await this.refuseIgnored(projectId, body.branch, rows, current);
+    await this.refuseScriptAllowance(projectId, body.branch, rows, admin);
+    await this.checkExtensionCommit(projectId, body.branch, paths, rows);
+    const lockfileChecked = await this.checkPackageCommit(projectId, body.branch, paths);
     const found = findSecrets(
       rows.flatMap((row) =>
         row.encoding === "utf-8" && row.content !== null
@@ -1222,6 +1495,7 @@ export class DraftsService {
       commit: result.commit,
       paths: rows.map((row) => row.path),
       renames: rows.flatMap((row) => row.renames),
+      lockfileChecked,
     });
     return { ...result, committed: kept.map((row) => row.path).toSorted() };
   }
@@ -1297,7 +1571,7 @@ export class DraftsService {
         heldBy: await this.migrationsElsewhere(projectId, branch, found.pending),
       };
     } catch (error) {
-      if (!(error instanceof ExecutorError && error.problem === "not_found")) throw error;
+      if (!isMissing(error)) throw error;
       return { pending: [], heldBy: null, trial: { state: "none" } };
     }
   }
@@ -1315,7 +1589,7 @@ export class DraftsService {
         heldBy: await this.migrationsElsewhere(projectId, branch, blocking.migrations),
       };
     } catch (error) {
-      if (!(error instanceof ExecutorError && error.problem === "not_found")) throw error;
+      if (!isMissing(error)) throw error;
       return { failed: null, migrations: [], heldBy: null };
     }
   }
@@ -1350,7 +1624,7 @@ export class DraftsService {
         if (files.some((file) => file.sha !== null)) return environment.name;
       } catch (error) {
         // Its branch is not there yet: it runs nothing of this repository.
-        if (!(error instanceof ExecutorError && error.problem === "not_found")) throw error;
+        if (!isMissing(error)) throw error;
       }
     }
     return null;

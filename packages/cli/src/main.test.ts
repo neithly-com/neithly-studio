@@ -436,6 +436,31 @@ describe("neithly-studio extension", () => {
     expect(checked.text).toBe("The extension passes the first level of the check.\n");
   });
 
+  it("starts with a screen, a document and two languages that the check reads and the editor completes", async () => {
+    const folder = join(root, "shown");
+    await run(["extension", "init", folder, "--id", "alice/shown"], {}, output());
+    const screen = JSON.parse(await readFile(join(folder, "screens", "shown.screen.json"), "utf8"));
+    expect(screen.$schema).toBe("./screen.schema.json");
+    const schema = JSON.parse(
+      await readFile(join(folder, "screens", "screen.schema.json"), "utf8"),
+    );
+    expect(schema.type).toBe("object");
+    expect(
+      Object.keys(JSON.parse(await readFile(join(folder, "locales", "fr.json"), "utf8"))),
+    ).toEqual(Object.keys(JSON.parse(await readFile(join(folder, "locales", "en.json"), "utf8"))));
+    // The schema is for the editor: a project that installs the extension does not get it.
+    expect(await readFile(join(folder, "extension.ts"), "utf8")).toContain(
+      "screens/screen.schema.json",
+    );
+    const checked = output();
+    expect(await run(["extension", "check", folder], {}, checked)).toBe(0);
+    // A key the screen uses and the English file lacks is named, with the file to write it in.
+    await writeFile(join(folder, "locales", "en.json"), "{}\n");
+    const broken = output();
+    expect(await run(["extension", "check", folder], {}, broken)).toBe(1);
+    expect(broken.text).toContain("locales/en.json");
+  });
+
   it("says a folder is not an extension, and what to give, rather than read its whole tree", async () => {
     const folder = join(root, "repository");
     await mkdir(folder);
@@ -506,9 +531,18 @@ export default defineExtension({
     expect(rebuilt.text).not.toContain("default.json");
     const plan = (key: string) =>
       readFile(join(folder, "plans", `${key}.json`), "utf8").then((text) => JSON.parse(text));
-    expect((await plan("loud=false")).operations[0].paths).toEqual(["src/hello.route.ts"]);
-    expect((await plan("loud=true")).operations[0].paths).toEqual([
+    // The example screen of `init` is part of the extension: its screen, document and texts travel.
+    const started = [
+      "documents/settings.document.json",
+      "locales/en.json",
+      "locales/fr.json",
+      "screens/greet.screen.json",
+      "screens/screen.schema.json",
       "src/hello.route.ts",
+    ];
+    expect((await plan("loud=false")).operations[0].paths).toEqual(started);
+    expect((await plan("loud=true")).operations[0].paths).toEqual([
+      ...started,
       "src/shout.route.ts",
     ]);
   });

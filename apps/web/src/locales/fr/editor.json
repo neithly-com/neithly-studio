@@ -237,7 +237,8 @@
     "reader": "votre rôle ne fait que lire",
     "sides": {
       "files": "Fichiers",
-      "search": "Rechercher"
+      "search": "Rechercher",
+      "packages": "Paquets"
     },
     "readOnly": "Lecture seule : branche protégée ({{environment}}).",
     "changes": "Changements · {{count, number}}"
@@ -640,6 +641,14 @@
     "noErrors_many": "Aucune erreur TypeScript dans les {{count, number}} fichiers du commit, ni dans les workflows, fonctions et tables autour.",
     "noErrors_other": "Aucune erreur TypeScript dans les {{count, number}} fichiers du commit, ni dans les workflows, fonctions et tables autour.",
     "notChecked": "TypeScript n'a pas pu vérifier les fichiers du commit.",
+    "unchecked": {
+      "busy": "Ce projet a déjà trois vérifications TypeScript ouvertes, dans vos onglets de l'éditeur ou ceux d'autres personnes. Fermez-en une, puis réessayez.",
+      "notInstalled": "Les paquets de la branche ne sont pas installés : TypeScript ne peut pas encore vérifier.",
+      "installFailed": "L'installation des paquets de la branche a échoué : TypeScript ne peut pas vérifier. Voir les tâches de la branche.",
+      "unreachable": "Le serveur TypeScript ne répond pas. Valider reste possible : les vérifications du commit s'exécutent de toute façon."
+    },
+    "retry": "Réessayer",
+    "retryInstall": "Réessayer l'installation",
     "secrets": {
       "title": "Ce commit contient peut-être des secrets",
       "kinds": {
@@ -819,7 +828,9 @@
       "function": "fonction",
       "workflow": "workflow",
       "node": "nœud"
-    }
+    },
+    "wrapStep": "Mettre l'étape dans une Transaction",
+    "routeBefore": "Mettre {{route}} avant"
   },
   "bar": {
     "errors_one": "{{count, number}} erreur",
@@ -964,7 +975,103 @@
     "width": "Largeur de la liste des routes",
     "runs": "Lance le workflow",
     "undocumented": "Ce workflow n'a pas encore de documentation.",
-    "noWorkflow": "Cette route ne lance aucun workflow du projet."
+    "noWorkflow": "Une route simple : son propre code répond, aucun workflow ne tourne.",
+    "tabs": "Ce qui est montré de la route",
+    "steps": "Étapes",
+    "documentation": "Documentation",
+    "doc": {
+      "summary": "Résumé",
+      "description": "Description",
+      "markdown": "Markdown",
+      "inputs": "Entrées",
+      "responses": "Réponses",
+      "readFromCode": "Lu dans le code",
+      "name": "Nom",
+      "where": "Où",
+      "descriptionColumn": "Description",
+      "status": "Statut",
+      "query": "query",
+      "path": "chemin",
+      "required": "obligatoire",
+      "example": "Exemple de réponse {{status}}",
+      "json": "JSON",
+      "none": "Cette route ne dit encore rien d'elle à Swagger. Ajoutez `@ApiOperation`, `@ApiQuery` ou `@ApiResponse` à sa méthode dans la vue Code, et cela s'affichera ici.",
+      "summaryPlaceholder": "Ce que fait la route, en quelques mots",
+      "descriptionPlaceholder": "Ce qu'elle répond, en Markdown",
+      "notSaved": "Pas enregistré : {{reason}}",
+      "preview": "Aperçu dans Swagger",
+      "previewParameters": "Paramètres",
+      "inputDescription": "Description de {{name}}",
+      "removeInput": "Retirer l'entrée {{name}}",
+      "newInput": "Nouvelle entrée",
+      "addInput": "Ajouter l'entrée",
+      "responseDescription": "Description de la réponse {{status}}",
+      "removeResponse": "Retirer la réponse {{status}}",
+      "newStatus": "Statut de la nouvelle réponse",
+      "newResponse": "Ajouter une réponse",
+      "addResponse": "Ajouter la réponse",
+      "openSwagger": "Ouvrir Swagger"
+    },
+    "new": {
+      "open": "Nouvelle route…",
+      "title": "Nouvelle route",
+      "table": "Table",
+      "method": "Méthode",
+      "path": "Chemin",
+      "cancel": "Annuler",
+      "create": "Créer",
+      "simple": "Route simple",
+      "simpleText": "Répond tout de suite : lit ou écrit une ligne, appelle une fonction. Pas de run ni de reprise après un arrêt : à utiliser pour lister, lire, ajouter.",
+      "withWorkflow": "Route avec workflow",
+      "withWorkflowText": "Plusieurs étapes, reprise après un arrêt, attente, nouvelles tentatives, historique des runs. Crée aussi le workflow.",
+      "does": "Que fait-elle ?",
+      "summary": "Résumé",
+      "kinds": {
+        "list": "Lister",
+        "read": "Lire une ligne",
+        "insert": "Ajouter",
+        "update": "Modifier",
+        "delete": "Supprimer",
+        "crud": "Les cinq routes",
+        "empty": "Vide"
+      },
+      "answer": "Réponse",
+      "access": "Accès",
+      "status": {
+        "200": "200 OK",
+        "201": "201 Créé",
+        "202": "202 Accepté",
+        "204": "204 Sans contenu"
+      },
+      "accesses": {
+        "public": "Publique",
+        "key": "Clé de l'API",
+        "user": "Utilisateur connecté"
+      }
+    },
+    "read": {
+      "open": "Lire des lignes",
+      "title": "Lire des lignes d'une table",
+      "order": "Trier par",
+      "noOrder": "Sans tri",
+      "add": "Ajouter"
+    },
+    "remove": {
+      "open": "Supprimer la route",
+      "title": "Supprimer {{route}} ?",
+      "text": "La méthode et ses décorateurs quittent le contrôleur. Le code qu'elle appelait reste où il est.",
+      "confirm": "Supprimer"
+    },
+    "block": {
+      "start": "au début de la route",
+      "end": "à la fin de la route"
+    },
+    "badge": {
+      "noWorkflow": "Sans workflow",
+      "public": "Publique",
+      "key": "Clé de l'API",
+      "user": "Utilisateur connecté"
+    }
   },
   "problems": {
     "all": "Tout · {{count, number}}",
@@ -982,5 +1089,102 @@
     "warnings_many": "{{count, number}} alertes",
     "warnings_other": "{{count, number}} alertes",
     "typescript": "Erreurs TypeScript : seulement pour les fichiers ouverts en code ou modifiés."
+  },
+  "breaking": {
+    "titleRuns": "{{name}} ne peut plus reprendre ses exécutions en cours.",
+    "titleNone": "Aucune exécution de {{name}} n'est en cours, mais son code n'est plus compatible avec la version {{kept}}.",
+    "titleUnknown": "Les exécutions de {{name}} commencées avant ne pourraient plus reprendre.",
+    "bodyRuns": "Depuis la version {{kept}} : {{reasons}}. {{runs}} seraient bloquées.",
+    "bodyNone": "Depuis la version {{kept}} : {{reasons}}. Créez la version {{version}} avant le prochain déploiement : une exécution commencée d'ici là ne pourrait pas reprendre.",
+    "bodyUnknown": "Depuis la version {{kept}} : {{reasons}}. Les exécutions commencées avant seraient bloquées.",
+    "runsOf_one": "{{count, number}} exécution commencée avant (sur {{name}})",
+    "runsOf_many": "{{count, number}} exécutions commencées avant (sur {{name}})",
+    "runsOf_other": "{{count, number}} exécutions commencées avant (sur {{name}})",
+    "hint": "Créer la version {{version}} garde l'ancien code pour elles et passe le workflow en version {{version}}. Deux brouillons, à commiter.",
+    "detail": "Changé depuis le commit {{commit}}, où la version {{kept}} a commencé."
+  },
+  "parts": {
+    "columnGone": {
+      "title": "Des exécutions de {{name}} vont échouer : la colonne {{column}} de {{table}} n'existe plus.",
+      "body": "La version {{version}} l'utilise encore, et ses exécutions pas finies seraient bloquées à cette étape.",
+      "hint": "Remettez la colonne, ou retirez la version {{version}} quand plus aucune exécution ne l'utilise.",
+      "detail": "Colonne retirée de {{table}}."
+    },
+    "columnGoneRuns": "En cours sur cette version : {{runs}}.",
+    "columnGoneNone": "Aucune exécution n'est en cours sur la version {{version}} : vous pouvez la retirer.",
+    "insertTwice": {
+      "title": "Une coupure juste après « {{step}} » ajouterait la ligne deux fois.",
+      "body": "Au redémarrage, l'étape est refaite.",
+      "detail": "Autre voie : donner une clé unique à la ligne."
+    },
+    "changeTwice": {
+      "title": "Une coupure juste après « {{step}} » changerait la valeur deux fois.",
+      "body": "Au redémarrage, l'étape est refaite.",
+      "detail": "Dans une Transaction, l'étape est refaite en entier ou pas du tout."
+    },
+    "throwInRun": {
+      "title": "Cette erreur ne se comportera pas pareil quand l'exécution reprendra.",
+      "body": "Hors d'une étape, un throw ordinaire est refait avec le code à chaque reprise.",
+      "hint": "Mettez-le dans une étape, ou levez une WorkflowError.",
+      "detail": "Le moteur rejoue le code de run depuis le début à chaque reprise."
+    },
+    "instanceof": {
+      "title": "Ce test de type ne marchera plus après une reprise.",
+      "body": "Une erreur rejouée n'est plus une {{type}}.",
+      "hint": "Comparez error.name, ou le statut d'une WorkflowError."
+    },
+    "assignedInTransaction": {
+      "title": "{{name}} perdra sa valeur si la transaction échoue.",
+      "body": "Elle est déclarée hors de la transaction et changée dedans : un run repris ne l'a plus.",
+      "hint": "Faites-la plutôt rendre par la transaction."
+    },
+    "routeCaptured": {
+      "title": "La route {{route}} ne recevra jamais de requête.",
+      "body": "{{other}}, déclarée avant dans ce contrôleur, prend toutes les requêtes.",
+      "detail": "Les routes sont essayées dans l'ordre où le contrôleur les déclare."
+    },
+    "routeMaybeCaptured": {
+      "title": "La route {{route}} peut ne jamais recevoir de requête.",
+      "body": "{{other}}, dans {{file}}, les prend toutes si son module est déclaré avant.",
+      "hint": "Donnez-leur des chemins qui ne se recouvrent pas."
+    },
+    "readThenWrite": {
+      "insert": {
+        "title": "Deux demandes simultanées de {{name}} peuvent toutes deux ajouter une ligne dans {{table}}.",
+        "body": "Chacune ajoute sa ligne avant de voir celle de l'autre."
+      },
+      "update": {
+        "title": "Deux demandes simultanées de {{name}} peuvent toutes deux modifier {{table}}.",
+        "body": "Chacune lit avant que l'autre n'ait écrit."
+      },
+      "delete": {
+        "title": "Deux demandes simultanées de {{name}} peuvent toutes deux supprimer dans {{table}}.",
+        "body": "Chacune lit avant que l'autre n'ait écrit."
+      }
+    },
+    "readThenWriteAdvice": {
+      "insert": {
+        "title": "Deux demandes simultanées de {{name}} peuvent toutes deux ajouter une ligne dans {{table}}.",
+        "body": "Chacune ajoute sa ligne avant de voir celle de l'autre.",
+        "hint": "Pour faire attendre la seconde, mettez ses étapes dans un bloc Transaction qui commence par « Attendre son tour »."
+      },
+      "update": {
+        "title": "Deux demandes simultanées de {{name}} peuvent toutes deux modifier {{table}}.",
+        "body": "Chacune lit avant que l'autre n'ait écrit.",
+        "hint": "Pour faire attendre la seconde, mettez ses étapes dans un bloc Transaction qui commence par « Attendre son tour »."
+      },
+      "delete": {
+        "title": "Deux demandes simultanées de {{name}} peuvent toutes deux supprimer dans {{table}}.",
+        "body": "Chacune lit avant que l'autre n'ait écrit.",
+        "hint": "Pour faire attendre la seconde, mettez ses étapes dans un bloc Transaction qui commence par « Attendre son tour »."
+      }
+    },
+    "readThenWriteUnique": {
+      "insert": {
+        "title": "Deux demandes simultanées de {{name}} peuvent toutes deux ajouter une ligne dans {{table}}.",
+        "body": "Chacune ajoute sa ligne avant de voir celle de l'autre.",
+        "hint": "Rendez {{column}} unique dans la table : la base refusera la seconde."
+      }
+    }
   }
 }

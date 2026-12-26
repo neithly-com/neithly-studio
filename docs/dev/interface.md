@@ -31,7 +31,7 @@ forms; this guide says how they look and respond.
 - Above a list, every control is 30 px tall (the default size: search, chips, views, actions), in
   every list and toolbar of a list, and the title and the icons sit on the same middle line as the
   controls beside them. 24 px is only for the controls inside the rows and the header of a dense
-  table. There is no third height. A page title is a line of 30 px with a mouse, controls beside it
+  table. There is no third height, but for a list set in a line of text ("Linked by [and]"): `compact` on `Select` and `Combobox`, 24 px with a mouse and 44 px under a finger. A page title is a line of 30 px with a mouse, controls beside it
   or not, so that it does not move from one page to the next.
 - A log of who did what and when (the activity of the accounts, later that of a project) is `ActivityTable` (`components/accounts/activity-table.tsx`) under a `ListHead`: a search, `FacetMenu` chips and a count of the lines that match, then a table of 30 px rows whose headers sort and whose pages go by `offset`. The server searches, filters and sorts the whole log; the query stays in the address.
 - An extensions list with nothing in it, or a catalogue that does not answer, says it with
@@ -167,7 +167,9 @@ forms; this guide says how they look and respond.
   "Activity · n", that counts what runs and keeps one width; pressed, it lists them, and a row
   unfolds what acts on it (`ActivityMenu`, `components/activity-menu.tsx`). A job that failed or
   waits for the user keeps a badge of its own; from two of them on a bar narrower than 80rem, those
-  badges show their icon alone.
+  badges show their icon alone; from three of them, on a bar narrower than 110rem too.
+- A pane beside the explorer lays itself out by its own width (container queries, `@container`),
+  never by that of the window: its side column goes under when it is narrow.
 - The header holds the state badges, then what acts, then the discreet download of the desktop
   application (`DesktopDownloadButton`), which only a browser shows. Local has no badge in a
   browser (it is greyed in the switch); the application says when it is not linked.

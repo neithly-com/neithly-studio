@@ -2,6 +2,7 @@ import type { SyntaxNode } from "@lezer/common";
 
 import type { TextChange } from "./edit";
 import { kindOfPath, type WorkflowIn, workflowsIn } from "./read-file";
+import { CONTROLLER_FILE, routeWorkflowsIn } from "./routes";
 import { say } from "./say";
 import { children, parseErrors, Source, sourceOf } from "./syntax";
 import type { Location, OutlineNode } from "./types";
@@ -44,7 +45,12 @@ export class Writer {
     readonly text: string,
   ) {
     this.source = sourceOf(text);
-    this.workflows = kindOfPath(path) === "workflow" ? workflowsIn(path, this.source) : [];
+    this.workflows =
+      kindOfPath(path) === "workflow"
+        ? workflowsIn(path, this.source)
+        : CONTROLLER_FILE.test(path)
+          ? routeWorkflowsIn(path, this.source)
+          : [];
     this.unit = this.unitOfFile();
   }
 
@@ -345,6 +351,9 @@ export function statementOf(writer: Writer, at: number, node: OutlineNode): Synt
     "TryStatement",
     "SwitchStatement",
     "ReturnStatement",
+    // A step of a route is its statement itself: the query it makes is written in place.
+    "VariableDeclaration",
+    "ExpressionStatement",
   );
   let statement: SyntaxNode = syntax;
   while (statement.parent && statement.parent.name !== "Block") {

@@ -25,7 +25,7 @@
   "responseOf": "Réponse {{status}} de {{route}}",
   "copyCall": "Copier l'appel de {{route}}",
   "callOf": "Appel de {{route}} avec curl",
-  "outdated": "Cette API ne sert pas la documentation de ses routes (<code>/docs-json</code>) : mettez à jour le code de l'outil, dans les réglages du projet.",
+  "outdated": "Cette API ne sert pas la documentation de ses routes (<code>/swagger-json</code>) : mettez à jour le code de l'outil, dans les réglages du projet.",
   "root": "racine",
   "type": {
     "text": "texte",

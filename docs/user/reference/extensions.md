@@ -4,15 +4,16 @@ What an extension is written with: `@repo/extension-sdk`. `extension.ts` is the 
 
 ## Contributions
 
-| Function          | File            | Adds                                    |
-| ----------------- | --------------- | --------------------------------------- |
-| `defineExtension` | `extension.ts`  | The extension: `id`, `name`, `version`  |
-| `defineRoute`     | `*.route.ts`    | A route                                 |
-| `defineProvider`  | `*.provider.ts` | A way to sign users in (`kind: "auth"`) |
-| `defineNode`      | `*.node.ts`     | A node of the editor                    |
-| `defineTable`     | `*.table.ts`    | A table                                 |
-| `defineHook`      | `*.hook.ts`     | Code plugged into a hook point          |
-| `privateColumn`   |                 | A column the console hides by default   |
+| Function          | File            | Adds                                                                                                                                           |
+| ----------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defineExtension` | `extension.ts`  | The extension: `id`, `name`, `version`                                                                                                         |
+| `defineRoute`     | `*.route.ts`    | A route                                                                                                                                        |
+| `defineProvider`  | `*.provider.ts` | A way to sign users in (`kind: "auth"`), the role of a person (`kind: "roles"`), or a service lent to the other extensions (`kind: "service"`) |
+| `defineNode`      | `*.node.ts`     | A node of the editor                                                                                                                           |
+| `defineTable`     | `*.table.ts`    | A table                                                                                                                                        |
+| `defineHook`      | `*.hook.ts`     | Code plugged into a hook point                                                                                                                 |
+| `defineCheck`     | `*.check.ts`    | A check of the rules the extension keeps in the project, run with the checks of the project and shown with its problems                        |
+| `privateColumn`   |                 | A column the console hides by default                                                                                                          |
 
 ## Settings asked at install
 
@@ -41,12 +42,27 @@ What an extension is written with: `@repo/extension-sdk`. `extension.ts` is the 
 | `middleware` | Run in order before `handle`                            |
 | `handle`     | Answers `{ status, body, headers }`                     |
 
+## Providers, services and the person who calls
+
+- `kind: "roles"` answers which role a person has (`roleOf`, and `setRole` to give one). The Permissions extension is the one that does.
+- `kind: "service"` lends an object to the other extensions, under the key of its folder (`neithly-com--profiles`). An extension reads one with `context.use("neithly-com--profiles")`, and only if it declared that extension in `requires` or `integrates`.
+- `context.use` gives `undefined` only for an extension that is not installed. For one that is installed and not declared, or whose service failed, it throws, and the application does not start while a declared service cannot be built: a right is never opened by a failure.
+- `context.caller` is the person who called the route that started the run (`id` and `role`), read only. It is empty for an event, a schedule or a run that resumed.
+
+## Checks of an extension
+
+A `*.check.ts` file exports `defineCheck({ name, run })`. `run` receives the project, which it can only read (`read(path)` and `list(prefix)` from the root), and returns the problems it finds: `{ file, path?, message }`. The tool never runs it. The checks of a branch do, with the code of the project and a time limit, and the problems appear in the list of the problems of the project with the others.
+
 ## Hook points
 
-| `at`               | What it does                                                        |
-| ------------------ | ------------------------------------------------------------------- |
-| `api.request@1`    | A function before each request: it may answer in place of the route |
-| `nestjs.imports@1` | Imports a NestJS module into the application                        |
+| `at`                   | What it does                                                                                                                                                                                                                      |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `api.request@1`        | A function before each request: it may answer in place of the route                                                                                                                                                               |
+| `nestjs.imports@1`     | Imports a NestJS module into the application                                                                                                                                                                                      |
+| `api.roles@1`          | The role of a person: the `roles` provider that the guards ask                                                                                                                                                                    |
+| `api.services@1`       | A service lent to the other extensions: the `service` provider                                                                                                                                                                    |
+| `api.person-created@1` | Called when the application makes a person, again after a deletion included: clear what the extension kept under that id, so that a person made again takes nothing back. If it throws, the person is not made and the call fails |
+| `api.simulation@1`     | Answers the simulation of Dev: given a role, some profiles and maybe a person, tells what they could do, with the extension's own rules; it reads, never writes                                                                   |
 
 ## Testing
 

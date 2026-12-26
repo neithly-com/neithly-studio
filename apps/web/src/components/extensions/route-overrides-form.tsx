@@ -9,7 +9,8 @@ import type {
   Project,
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
-import { errorMessage } from "#src/components/form";
+import { FormError } from "#src/components/form";
+import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
@@ -85,7 +86,7 @@ export function RouteOverridesForm({
       );
       onSaved(await setProjectExtensionOverrides(project.id, extension.id, { branch, overrides }));
     } catch (error) {
-      setFailure(t("routes.failed", { reason: errorMessage(error as Error) }));
+      setFailure(t("routes.failed", { reason: repositoryRefusal(error as Error) }));
     } finally {
       setBusy(false);
     }
@@ -163,11 +164,7 @@ export function RouteOverridesForm({
           );
         })}
       </ul>
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" disabled={busy} onClick={onBack}>
           {t("remove.back")}

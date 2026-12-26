@@ -11,6 +11,7 @@
   },
   "scripts": {
     "build": "vite build",
+    "build:preview": "vite build -c vite.preview.config.ts",
     "dev": "vite",
     "generate": "tsr generate && orval",
     "lint": "oxlint",
@@ -36,6 +37,7 @@
     "@lezer/highlight": "catalog:",
     "@repo/element-index": "workspace:*",
     "@repo/environment-reader": "workspace:*",
+    "@repo/extensions": "workspace:*",
     "@repo/schemas": "workspace:*",
     "@simplewebauthn/browser": "catalog:",
     "@t3-oss/env-core": "catalog:",
@@ -53,6 +55,11 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-i18next": "catalog:",
+    "react-markdown": "catalog:",
+    "rehype-highlight": "catalog:",
+    "rehype-raw": "catalog:",
+    "rehype-sanitize": "catalog:",
+    "remark-gfm": "catalog:",
     "shadcn": "catalog:",
     "zod": "catalog:"
   },

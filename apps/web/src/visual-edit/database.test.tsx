@@ -115,6 +115,23 @@ export class ChargeOrderWorkflow {
     );
   });
 
+  // The grip was a column of its own, which pushed everything under the first line to its right
+  // (24 Dec): it sits on the first line, and the value keeps the left edge of the row.
+  it("keeps the value of a condition at the left edge of its grip", async () => {
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const where = drawer.getByRole("region", { name: "Où" });
+    const value = where.getByRole("group", { name: "id =", exact: true });
+    await expect.element(value).toBeVisible();
+    const grip = where.getByLabelText("Glisser pour déplacer").first().element();
+    const row = grip.closest("[data-condition]")!.getBoundingClientRect();
+    const box = value.element().getBoundingClientRect();
+    expect(Math.abs(box.left - grip.getBoundingClientRect().left)).toBeLessThanOrEqual(1);
+    // The whole inner width of the row, 8 px of padding and 1 of border each side.
+    expect(row.right - box.right).toBeLessThanOrEqual(10);
+  });
+
   it("shows a read's table and conditions, and writes a condition added and taken off, with its operators", async () => {
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
@@ -1164,6 +1181,65 @@ type Input = z.output<typeof chargeInput>;
       .toContain("inArray(ordersTable.total_cents, [100, 2.5])");
   });
 
+  // Held until the code was read again, the field was disabled on each value picked: its list
+  // closed, the focus went to the page, and an Échap then closed the whole drawer.
+  it("keeps the list of « est dans » open, with the focus, while a picked value is written and read (K14)", async () => {
+    served.chargeOrder = STOCK.replace(
+      ".where(eq(ordersTable.id, orderId))\n      .limit(1);",
+      '.where(and(eq(ordersTable.id, orderId), inArray(ordersTable.status, ["new"])))\n      .limit(1);',
+    ).replace(
+      'import { eq } from "drizzle-orm";',
+      'import { and, eq, inArray } from "drizzle-orm";',
+    );
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([
+          ...INDEXED,
+          {
+            ...ORDERS,
+            columns: [
+              { name: "id", type: "uuid", at: AT },
+              { name: "status", type: "text", values: ["new", "paid", "shipped"], at: AT },
+            ],
+          },
+        ]),
+      ),
+    );
+    const screen = await open(CHARGE_ORDER);
+    const card = screen.getByRole("button", { name: /^order Lire une ligne/ });
+    await card.click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const group = drawer.getByRole("group", { name: "status est dans", exact: true });
+    const field = group.getByRole("combobox");
+    // Taken before: the open list hides the rest of the page from role queries.
+    const step = card.element();
+    await field.click();
+    const input = field.element();
+    // Every time, not only at the end: it was disabled for the moment of a read, then given back.
+    let disabled = false;
+    const seen = new MutationObserver(() => {
+      disabled ||= input.matches(":disabled");
+    });
+    seen.observe(input, { attributes: true });
+    onTestFinished(() => seen.disconnect());
+    for (const [picked, list] of [
+      ["paid", '["new", "paid"]'],
+      ["shipped", '["new", "paid", "shipped"]'],
+    ] as const) {
+      await screen.getByRole("option", { name: picked, exact: true }).click();
+      await expect
+        .poll(() => formats.at(-1), SOON)
+        .toContain(`inArray(ordersTable.status, ${list})`);
+      // Read again: the card says the new list.
+      await expect.poll(() => step.textContent, SOON).toContain(`est dans ${list}`);
+      expect(disabled).toBe(false);
+      expect(document.activeElement).toBe(input);
+    }
+    await userEvent.keyboard("{Escape}");
+    await expect.element(screen.getByRole("listbox")).not.toBeInTheDocument();
+    await expect.element(drawer).toBeVisible();
+  });
+
   it("shows a step as its form or as its code, and writes the code of its method", async () => {
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^mark Mettre à jour/ }).click();
@@ -1709,7 +1785,7 @@ return orderRow;`);
     await screen.getByRole("button", { name: /^mark Mettre à jour/ }).click();
     await screen.getByRole("button", { name: "Ajouter après" }).click();
     const menu = screen.getByRole("dialog", { name: "Ajouter après mark" });
-    const field = menu.getByRole("combobox", { name: "Filtrer les nœuds" });
+    const field = menu.getByRole("combobox", { name: "Filtrer les blocs" });
     const offered = () => menu.getByRole("option").elements().map(label);
 
     // By a part of its name: what sends it. Charge-order is an HTTP workflow, which runs in the
@@ -2025,7 +2101,7 @@ return orderRow;`);
       "Mettre à jour",
       "Supprimer des lignes",
     ]);
-    await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("Mettre à jour");
+    await menu.getByRole("combobox", { name: "Filtrer les blocs" }).fill("Mettre à jour");
     // The upsert matches the filter too, and comes first: point at the update itself.
     await menu.getByRole("option", { name: "Mettre à jour", exact: true }).hover();
     await expect

@@ -11,15 +11,15 @@ import {
   Consequences,
 } from "#src/components/confirmation";
 import { ChoiceChips } from "#src/components/database/choice-chips";
-import { errorMessage } from "#src/components/form";
+import { errorMessage, FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { Switch } from "#src/components/ui/switch";
+import { statusOf } from "#src/lib/api-error";
 import { writeFailure } from "#src/lib/data/data-writes";
 import type { EnvironmentPlace } from "#src/lib/links";
-import { statusOf } from "#src/lib/runs/runs";
 
 /** The table of the people who sign in to the applications of a project (ADR 0069). */
 const PEOPLE_TABLE = "auth_users";
@@ -211,11 +211,7 @@ function AccessDialog({
             onChange={(event) => setTyped(event.target.value)}
           />
         </Field>
-        {failure !== undefined && (
-          <p role="alert" className="text-sm text-destructive">
-            {failure}
-          </p>
-        )}
+        {failure !== undefined && <FormError message={failure} />}
         <ConfirmActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={change.isPending}>
             {t("common:actions.cancel")}

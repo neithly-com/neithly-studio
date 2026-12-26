@@ -24,12 +24,7 @@ import type { z } from "zod";
 
 import { accountOf, avatarUrlOf } from "#src/accounts/account-row";
 import { AccountsService } from "#src/accounts/accounts.service";
-import {
-  invitationEnd,
-  invitationHashOf,
-  newInvitationToken,
-  takeInvitation,
-} from "#src/accounts/invitations";
+import { invitationEnd, invitationHashOf, takeInvitation } from "#src/accounts/invitations";
 import { checkPassword } from "#src/accounts/password-rules";
 import { hashPassword } from "#src/accounts/passwords";
 import {
@@ -39,6 +34,7 @@ import {
   orNoSuchProject,
 } from "#src/accounts/project-access";
 import { SecurityLog } from "#src/accounts/security-log";
+import { newToken } from "#src/accounts/token-hash";
 import { DB } from "#src/database";
 import { isUniqueViolation } from "#src/postgres-errors";
 import { invitationBinding, KeyVault } from "#src/projects/repository/key-vault";
@@ -242,7 +238,7 @@ export class PeopleService {
   /** Makes a link for a role and projects. An admin reaches them all: theirs are left out. */
   async invite(by: Account, { role, projectIds }: z.output<typeof newInvitationSchema>) {
     const id = randomUUIDv7();
-    const token = newInvitationToken();
+    const token = newToken();
     const projects = role === "admin" ? [] : [...new Set(projectIds)];
     return this.db.transaction(async (tx) => {
       const [row] = await tx

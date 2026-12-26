@@ -1,10 +1,19 @@
 import type { SyntaxNode } from "@lezer/common";
 
-import { classes, classInfoOf, decoratorSettings, EXTENSIONS_FILE, kindOfPath } from "./read-file";
+import {
+  classes,
+  classInfoOf,
+  decoratorSettings,
+  EXTENSIONS_FILE,
+  importsOf,
+  kindOfPath,
+  type WorkflowIn,
+} from "./read-file";
 import type { RouteAccess } from "./route-access";
+import { routeDocOf } from "./route-doc";
 import { said } from "./say";
 import { argumentsOf, type Source } from "./syntax";
-import type { CodeFlow, Location, Problem, Trigger } from "./types";
+import type { CodeFlow, IndexedWorkflow, Location, Problem, Trigger } from "./types";
 import { outlineOf } from "./workflow";
 
 /** A controller file: the routes Nest registers, in the order of its methods. */
@@ -15,7 +24,12 @@ export const CONTROLLER_FILE = /\.controller\.ts$/;
  * tool lists of the extensions in each application.
  */
 export const isIndexSource = (path: string) =>
-  kindOfPath(path) !== undefined || CONTROLLER_FILE.test(path) || EXTENSIONS_FILE.test(path);
+  kindOfPath(path) !== undefined ||
+  CONTROLLER_FILE.test(path) ||
+  EXTENSIONS_FILE.test(path) ||
+  // The rules of the Permissions extension, and the roles of the code they are read against (ADR 0092).
+  path === "packages/neithly-com--permissions/data/permissions.json" ||
+  path === "packages/db/src/roles.ts";
 
 const METHODS = ["Get", "Post", "Put", "Patch", "Delete", "All"] as const;
 
@@ -57,7 +71,7 @@ export function normalRoute(...parts: string[]) {
 }
 
 /** The path a decorator gives: a string, nothing, or `{ path }`; undefined when it is code. */
-function pathOf(call: SyntaxNode, source: Source): string | undefined {
+export function pathOf(call: SyntaxNode, source: Source): string | undefined {
   const [first] = argumentsOf(call);
   if (!first) return "";
   const text = source.string(first);
@@ -82,7 +96,7 @@ function runsOf(text: string) {
   return runs === undefined ? {} : { runs };
 }
 
-function handledRoutes(path: string, source: Source): Handled[] {
+export function handledRoutes(path: string, source: Source): Handled[] {
   const routes: Handled[] = [];
   for (const declared of classes(source)) {
     const controller = decoratorSettings(declared.decorators, "Controller", source);
@@ -154,12 +168,42 @@ export function readRouteFlows(
   source: Source,
   imports: Record<string, string>,
 ): CodeFlow[] {
-  return handledRoutes(path, source).map(({ route, member, body }) => ({
-    name: `${route.method} ${route.route}`,
-    at: route.at,
-    trigger: { type: "http", method: route.method, path: route.route },
-    outline: outlineOf(member, source, classInfoOf(body, source, imports), imports),
-  }));
+  return handledRoutes(path, source).map(({ route, member, body }) => {
+    const doc = routeDocOf(member, source);
+    return {
+      name: `${route.method} ${route.route}`,
+      at: route.at,
+      trigger: { type: "http", method: route.method, path: route.route },
+      outline: outlineOf(member, source, classInfoOf(body, source, imports), imports, true),
+      ...(doc ? { doc } : {}),
+      access: route.access,
+    };
+  });
+}
+
+/**
+ * The route methods of a controller as the writer sees a workflow: the method is its `run`, and its
+ * statements are parts, so that the edits of parts that are written in a block (move, wrap, unwrap)
+ * work on a route as they do on a workflow. No class is given: what a route does not have, a step
+ * method, is refused as it is for a `defineWorkflow`.
+ */
+export function routeWorkflowsIn(path: string, source: Source): WorkflowIn[] {
+  const imports = importsOf(source);
+  return handledRoutes(path, source).map(({ route, member, body }) => {
+    const klass = classInfoOf(body, source, imports);
+    const outline = outlineOf(member, source, klass, imports, true);
+    const indexed = {
+      path,
+      at: route.at,
+      trigger: { type: "http", method: route.method, path: route.route },
+      outline,
+    } as unknown as IndexedWorkflow;
+    return {
+      indexed,
+      run: member,
+      klass: { steps: new Map(), fields: klass.fields, methods: klass.methods },
+    };
+  });
 }
 
 /** A segment Express matches with anything: a parameter, `:id`. */

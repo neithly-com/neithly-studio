@@ -6,6 +6,7 @@ import { addPiece, getListDraftsQueryKey } from "#src/api/generated/api";
 import { readShown } from "#src/components/new-element";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { i18n } from "#src/i18n/i18n";
+import { answeredProblem, answeredSaid } from "#src/lib/api-error";
 
 // The database and the engine come with the first element that needs one (ADR 0025): the dialog
 // says it adds them, and adds them as drafts before it writes its own files over them.
@@ -18,12 +19,13 @@ const ENGINE = "packages/workflow/package.json";
 
 /** Why a piece was not added: a file changed by hand is named, an engine with no API said. */
 export function pieceRefusal(error: unknown, piece?: "users") {
-  const info = (error as { info?: { problem?: string; said?: string } }).info;
+  const problem = answeredProblem(error);
+  const said = answeredSaid(error);
   // The one thing this route finds invalid: the engine with no API to run in.
-  if (info?.problem === "invalid") return i18n.t("creating:pieces.noApi");
-  return info?.problem === "file_exists" && info.said !== undefined
+  if (problem === "invalid") return i18n.t("creating:pieces.noApi");
+  return problem === "file_exists" && said !== undefined
     ? i18n.t(piece === "users" ? "creating:pieces.usersChanged" : "creating:pieces.changed", {
-        file: info.said,
+        file: said,
       })
     : repositoryRefusal(error);
 }

@@ -50,6 +50,13 @@ of the extension, so an update keeps them.
 A handler that throws answers a 500 that says nothing of its inside. The rate limit counts in the
 process: an application on several instances counts on each.
 
+## Roles and services between extensions
+
+- `defineProvider({ kind: "roles", roleOf, roleRefOf?, setRole? })` (hook point `api.roles@1`) answers which role a person has; the Permissions extension is the one that does.
+- `defineProvider({ kind: "service", name, build(context) })` (hook point `api.services@1`) lends the object it builds to the other extensions, under the key of its folder.
+- `context.use("neithly-com--profiles")` reads a service. `undefined` means the extension is not installed; an extension that is installed and not in `requires` or `integrates`, or whose service failed, throws, so a failure never reads as "no limit". The application does not start while a service another extension declares cannot be built.
+- `context.caller` is the person of the route that started the run (`id`, `role`), `undefined` for an event, a schedule or a resumed run. Never take the person from the input of a block.
+
 ## Calling a node
 
 The list the tool writes in an application, `src/extensions.ts`, exports the nodes of each extension

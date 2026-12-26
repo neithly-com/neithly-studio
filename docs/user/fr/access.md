@@ -30,7 +30,7 @@ Les valeurs d'un nœud proposent alors `currentUser.id`, `currentUser.name` et `
 
 **Rôles**, à côté d'**Accès**, dit quels rôles la route accepte. Tapez un nouveau rôle pour le créer. Avec **Tous**, toute personne connectée peut appeler ; sinon, une personne qui a un autre rôle, ou aucun, reçoit un 403.
 
-Une personne a un seul rôle au plus, et aucun à son premier appel. Quand la méthode de connexion laisse n’importe qui s’inscrire, **Tous** est ouvert à tous ces comptes : donnez des rôles à une route réservée à vos utilisateurs.
+Avec l’extension Permissions installée, les rôles sont ceux de son fichier de règles, avec un arbre : un rôle ne donne et ne retire que les rôles placés sous lui, et celui que vous tapez est ajouté au fichier sous Admin. Une personne a un seul rôle au plus. Une personne sans rôle a le rôle par défaut de Permissions (User au départ, jamais Admin) dès qu’elle est installée : une route qui demande ce rôle est donc ouverte aux gens qui n’en avaient pas, et le contrôle du projet dit lesquelles. Une personne dont le rôle n’est plus dans le fichier n’a aucun rôle, et rien ne s’ouvre pour elle. Quand la méthode de connexion laisse n’importe qui s’inscrire, **Tous** est ouvert à tous ces comptes : donnez des rôles à une route réservée à vos utilisateurs.
 
 ## L'essayer dans le mode test
 

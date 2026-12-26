@@ -1,10 +1,10 @@
 {
   "place": {
     "start": "at the start of the workflow",
-    "add": "Add a node {{where}}",
+    "add": "Add a block {{where}}",
     "end": "at the end of the workflow",
     "after": "after {{name}}",
-    "addOne": "Add a node",
+    "addOne": "Add a block",
     "addIn": "Add {{where}}",
     "inBlock": "{{place}} of {{name}}"
   },
@@ -13,15 +13,15 @@
     "previewOf": "Preview: {{part}}",
     "preview": "Preview",
     "whenToUse": "When to use it:",
-    "draft": "A draft until the commit, like the node added.",
+    "draft": "A draft until the commit, like the block added.",
     "code": "The code it writes",
     "functionNotProvided": "{{file}} is created, but no module of this workflow provides its function: it cannot call it.",
     "notUsable": "{{file}} is created, but cannot be used here.",
     "notReadYet": "{{file}} is created as a draft, but the editor does not read it yet: choose it here in a moment.",
-    "filter": "Filter the nodes",
+    "filter": "Filter the blocks",
     "filterHint": "Filter: a name, or what it does",
     "parts": "Nodes",
-    "none": "No node matches “{{query}}”.",
+    "none": "No block matches “{{query}}”.",
     "enterCreates": "Enter: create",
     "enter": "Enter",
     "waiting": "A change is being written: the addition waits for it to finish.",
@@ -199,7 +199,8 @@
       "event": "New event…",
       "function": "New function…"
     },
-    "nameGiven": "Name given <part>{{name}}</part> <hint>· to change in its drawer, or with a double-click on its row</hint>"
+    "nameGiven": "Name given <part>{{name}}</part> <hint>· to change in its drawer, or with a double-click on its row</hint>",
+    "noRoute": "A route does not hold this part: it needs a run that lasts."
   },
   "choice": {
     "event": "Event",

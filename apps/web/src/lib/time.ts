@@ -127,6 +127,22 @@ export function absolute(
     .concat(timeZone === "utc" ? " UTC" : "");
 }
 
+/**
+ * « 02/11/2026 », or « Nov 2, 2026 » in English: the day of a date, in the zone the viewer chose,
+ * for what is dated and not timed.
+ */
+export function day(
+  iso: string,
+  timeZone: Preferences["timeZone"],
+  { long = false }: { long?: boolean } = {},
+) {
+  return format({
+    // As `absolute`: the month in letters in English. `long` for a date written in a sentence.
+    dateStyle: long ? "long" : shownLanguage() === "en" ? "medium" : "short",
+    ...(timeZone === "utc" && { timeZone: "UTC" }),
+  }).format(new Date(iso));
+}
+
 /** What a date reads as, by the preferences, and its full value for a tooltip. */
 export function describe(
   iso: string,

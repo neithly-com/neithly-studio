@@ -148,6 +148,14 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
 
 - Stay in scope: change what the task needs, nothing more. A refactor or optimization pass
   changes no behavior and no test file.
+- Build on what exists, and make it grow: before writing a component, a hook, a function, a format
+  or a logic the console shares with a server, search by what it does, not only by the name you
+  would give it, in the app and in `packages/`. Reusing is not only calling the same function as it
+  is. When the need is close but not the same, make one core that holds what is common, and build the
+  cases on it: variants, types, subclasses, sub-components that use the core component, a hook that
+  extends another. The existing case is rebuilt on that core in the same change or in its own
+  refactor, never left beside a copy, and never bent by a pile of flags. The pull request says what
+  core it builds on or draws out, and why anything written apart could not be a variant of it.
 - Tests are the contract. Never weaken one to make it pass: no edited assertion, skip, `.only`,
   deletion or looser matcher unless the task is about that test. When a test fails after your
   change, assume the code is wrong: fix it, or stop and say why the test should change.
@@ -251,6 +259,7 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
 - The pull request description is the summary of the task:
   - why: the task or the problem;
   - what changed, by workspace;
+  - what it reuses, and why anything new was needed;
   - what you decided alone, and what you are unsure of;
   - on a line of its own each, any change to the data model (tables, migrations), the API
     contract (routes, schemas, `operationId`s), dependencies, environment variables or features;

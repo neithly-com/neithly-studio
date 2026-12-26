@@ -32,6 +32,7 @@ export function useChosenParts({
   onEdit,
   onCheck,
   closeNotice,
+  route,
 }: {
   /** The outline as last read. */
   outline: OutlineNode[] | undefined;
@@ -44,6 +45,8 @@ export function useChosenParts({
   onCheck: (edit: Edit) => "same" | "moves" | { refused: string };
   /** The name of the button that closes a notice. */
   closeNotice: string;
+  /** In a controller: where the route the parts are of starts, which its `run` is. */
+  route?: number | undefined;
 }) {
   // By their ids: a part that goes, or whose key changes, ends the choice.
   const [ends, setEnds] = useState<{ from: string; to: string }>();
@@ -68,9 +71,16 @@ export function useChosenParts({
     if (refused === undefined) clear();
     else setRefusal(refused);
   };
+  // The start and the end of `run` are those of the route, where a controller holds several.
+  const placed = (place: PartPlace): PartPlace =>
+    route !== undefined && "first" in place && place.first === "run"
+      ? { first: "run", route }
+      : route !== undefined && "last" in place
+        ? { last: "run", route }
+        : place;
   const moving = (moved: OutlineNode[], place: PartPlace): Edit | undefined => {
     const range = rangeOf(moved);
-    return range && { kind: "move", ...range, place };
+    return range && { kind: "move", ...range, place: placed(place) };
   };
 
   return {

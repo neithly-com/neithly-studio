@@ -11,6 +11,10 @@ import {
   type MigrationTrial,
   type BranchComparison,
   type BranchDeletion,
+  type ChangePackage,
+  type PackageDetails,
+  type PackageHit,
+  type PopularPackageHit,
   type ElementIndex,
   FAILED_DEPENDENCY,
   type Job,
@@ -54,6 +58,40 @@ export class ExecutorError extends Error {
     super(message);
     this.name = "ExecutorError";
   }
+}
+
+/** The executor has no such file, folder or branch. */
+export const isMissing = (error: unknown) =>
+  error instanceof ExecutorError && error.problem === "not_found";
+
+/** For a `.catch`: nothing when the executor does not have what was asked, else the error. */
+export function ifMissing(error: unknown) {
+  if (isMissing(error)) return undefined;
+  throw error;
+}
+
+/**
+ * For a `.catch` on the read of a file that may have no text to give: nothing when the branch does
+ * not have it, or when it is past what the executor reads, else the error. An executor that does
+ * not answer never passes for an absent file.
+ */
+export function ifUnreadable(error: unknown) {
+  if (error instanceof ExecutorError && error.problem === "too_large") return undefined;
+  return ifMissing(error);
+}
+
+/**
+ * The text of a file of a branch, null when the branch does not have it. Bytes that are not text
+ * read as "".
+ */
+export async function textIfAny(
+  executor: Pick<ExecutorClient, "file">,
+  projectId: string,
+  branch: string,
+  path: string,
+) {
+  const file = await executor.file(projectId, branch, path).catch(ifMissing);
+  return file ? (file.content ?? "") : null;
 }
 
 /** An executor error is the API's answer: its status, its problem, its message. */
@@ -110,6 +148,9 @@ const CODES = new Set<RepositoryProblem>([
 function problemOf(status: number, body: ExecutorProblem): [number, RepositoryProblem] {
   if (status === 409) {
     return [409, [...CODES].find((code) => code === body.code) ?? "branch_moved"];
+  }
+  if (status === 502 && body.code === "registry_unavailable") {
+    return [FAILED_DEPENDENCY, "registry_unavailable"];
   }
   if (status === 502) {
     return [
@@ -650,6 +691,68 @@ export class ExecutorClient {
     },
   ) {
     return this.call<Job>("POST", projectId, "jobs", { body: { kind: "lockfile", ...input } });
+  }
+
+  /** The packages of the installation's registry that match a text (ADR 0089). */
+  searchPackages(text: string) {
+    return this.request<PackageHit[]>("GET", "packages/search", { query: { text } });
+  }
+
+  /** The popular packages of some frameworks, in npm's order (cached an hour by the executor). */
+  popularPackages(frameworks: readonly string[]) {
+    return this.request<PopularPackageHit[]>("GET", "packages/popular", {
+      query: { frameworks: frameworks.join(",") },
+    });
+  }
+
+  /** The logo of a package as a `data:` URL, or null: the executor never fails on it. */
+  packageLogo(name: string) {
+    return this.request<{ logo: string | null }>("GET", "packages/logo", { query: { name } });
+  }
+
+  /** The page of a package: its manifest, readme and flags. */
+  packageDetails(name: string, version?: string) {
+    return this.request<PackageDetails>("GET", "packages/details", {
+      query: { name, ...(version === undefined ? {} : { version }) },
+    });
+  }
+
+  /**
+   * The files a package change writes, worked out over the drafts given and committed by no one
+   * (ADR 0089): the manifest, the lockfile and the decisions on install scripts, as texts.
+   */
+  previewPackages(
+    projectId: string,
+    input: ChangePackage & { drafts: { path: string; content: string }[] },
+  ) {
+    return this.call<{ files: { path: string; content: string }[]; installed: boolean }>(
+      "POST",
+      projectId,
+      "packages/preview",
+      { body: input },
+    );
+  }
+
+  /** The lockfile and the script decisions again, over the drafts that are left of a change. */
+  relockPackages(projectId: string, branch: string, drafts: { path: string; content: string }[]) {
+    return this.call<{ files: { path: string; content: string }[]; installed: boolean }>(
+      "POST",
+      projectId,
+      "packages/relock",
+      { body: { branch, drafts } },
+    );
+  }
+
+  /** Whether the lockfile among these drafts is the one their manifests ask. */
+  verifyPackages(projectId: string, branch: string, drafts: { path: string; content: string }[]) {
+    return this.call<{ consistent: boolean; output: string }>(
+      "POST",
+      projectId,
+      "packages/verify",
+      {
+        body: { branch, drafts },
+      },
+    );
   }
 
   /** The jobs of a kind, the checks by default, of a branch if asked: the latest first. */

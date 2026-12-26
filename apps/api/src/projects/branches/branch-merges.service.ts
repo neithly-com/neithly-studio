@@ -1,4 +1,7 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
+import { LOCK_FILE } from "@repo/extensions/apply";
+import { lockBreaks, lockProblems } from "@repo/extensions/dependencies";
+import { type Lock, readLock } from "@repo/extensions/lock";
 import {
   hasConflictMarks,
   type mergeMergeRequestSchema,
@@ -11,7 +14,7 @@ import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { DevService } from "#src/projects/dev/dev.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
-import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { ExecutorClient, ExecutorError, isMissing } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
 /** The pushes the server turned down or the branch it moved on: the tool takes its branches. */
@@ -206,6 +209,91 @@ export class BranchMergesService {
     );
     this.dev.inBackground(projectId, () => this.dev.redeploy(projectId, { branch: target }));
     return { commit: merged.commit, method: merged.method };
+  }
+
+  /**
+   * What the extensions of the two branches say against each other once merged (ADR 0091): the lock
+   * files are put together as git would, from their last commit in common, and judged as a whole,
+   * before anything is merged. A warning: the person may merge all the same.
+   */
+  async checkExtensions(projectId: string, source: string, target: string) {
+    await this.fresh(projectId);
+    const {
+      base,
+      source: from,
+      target: into,
+    } = await this.executor.compare(projectId, source, target);
+    if (into.head === null) return { problems: [], conflict: false, fixes: [] };
+    const lockAt = async (branch: string, commit: string | null) => {
+      if (commit === null) return "";
+      try {
+        return (await this.executor.file(projectId, branch, LOCK_FILE, commit)).content ?? "";
+      } catch (error) {
+        if (isMissing(error)) return "";
+        throw error;
+      }
+    };
+    const [theirs, ours, ancestor] = await Promise.all([
+      lockAt(source, from.head),
+      lockAt(target, into.head),
+      lockAt(target, base),
+    ]);
+    // Only one side moved, or both the same: no merge of texts to make.
+    let merged = ours;
+    if (ours === ancestor) merged = theirs;
+    else if (theirs !== ancestor && theirs !== ours) {
+      const result = await this.executor.mergeTexts(projectId, { ours, ancestor, theirs });
+      if (result.conflicts > 0) return { problems: [], conflict: true, fixes: [] };
+      merged = result.content;
+    }
+    if (merged === "") return { problems: [], conflict: false, fixes: [] };
+    try {
+      const lock = readLock(merged);
+      return {
+        problems: lockProblems(lock),
+        conflict: false,
+        fixes: this.fixes(lock, ancestor, theirs),
+      };
+    } catch (error) {
+      // A lock a person broke by hand, or one a newer tool wrote: said, not a failure of the dialog.
+      this.logger.warn(`Extensions of ${projectId} not checked: ${String(error)}`);
+      return {
+        problems: [`${LOCK_FILE} cannot be read once both branches are merged`],
+        conflict: false,
+        fixes: [],
+      };
+    }
+  }
+
+  /**
+   * What the dialog can offer for each requirement a missing extension breaks: put back the
+   * extension the source branch removed since the last commit in common, when it gives what is
+   * lacking. Removing the one that needs it is offered whatever the case.
+   */
+  private fixes(merged: Lock, ancestor: string, theirs: string) {
+    const was = readLock(ancestor === "" ? undefined : ancestor).extensions;
+    const source = readLock(theirs === "" ? undefined : theirs).extensions;
+    const removed = Object.entries(was).filter(([key]) => !(key in source));
+    return lockBreaks(merged).map(({ broken, lacks }) => {
+      const given = removed.find(([key, locked]) =>
+        "extension" in lacks
+          ? key === lacks.extension.replace("/", "--")
+          : (locked.provides ?? []).includes(lacks.capability),
+      );
+      const slugOf = (id: string) => id.split("/").pop() ?? id;
+      return {
+        broken: { key: broken, name: broken.replace("--", "/") },
+        lacks: "extension" in lacks ? lacks.extension : lacks.capability,
+        keep: given
+          ? {
+              id: given[1].id,
+              slug: slugOf(given[1].id),
+              name: given[1].id,
+              apps: given[1].apps,
+            }
+          : null,
+      };
+    });
   }
 
   private async refetchAfter(projectId: string, error: unknown) {

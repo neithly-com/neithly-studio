@@ -300,6 +300,34 @@ jobs:
           grep -q ' 404' gone.txt
           if grep -qi immutable gone.txt; then exit 1; fi
 
+      # The shared package store (ADR 0095) in the built image, with real system users: filled by
+      # a store user, linked by ten project users who cannot write it. Prints the disk at 1, 2 and 10.
+      - name: Shared package store, in the image
+        run: |
+          docker cp scripts/image-shared-store.sh neithly-studio:/tmp/image-shared-store.sh
+          docker exec -u root neithly-studio sh /tmp/image-shared-store.sh
+
+      # The same, with a project that the generator writes (the boutique fixture): installed from the
+      # store as ten project users, typechecked, built and tested by the first, then installed with
+      # its own store as an older image does. Its lockfile is made here, without the Node runtime
+      # that its devEngines ask for: the image has its own.
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: A generated project, in the image
+        run: |
+          pnpm --filter @repo/generator generate \
+            "$GITHUB_WORKSPACE/packages/definition/src/fixtures/boutique" "$RUNNER_TEMP/boutique"
+          mkdir -p "$RUNNER_TEMP/boutique/apps/api/src/billing/blocks"
+          cp packages/generator/fixtures/send-invoice.ts \
+            "$RUNNER_TEMP/boutique/apps/api/src/billing/blocks/"
+          cd "$RUNNER_TEMP/boutique"
+          node --eval 'const fs = require("fs"); const p = JSON.parse(fs.readFileSync("package.json")); delete p.devEngines; fs.writeFileSync("package.json", JSON.stringify(p, null, 2))'
+          pnpm install --lockfile-only --ignore-scripts
+          cd "$GITHUB_WORKSPACE"
+          docker cp "$RUNNER_TEMP/boutique" neithly-studio:/tmp/boutique
+          docker cp scripts/image-generated-project.sh neithly-studio:/tmp/image-generated-project.sh
+          docker exec -u root neithly-studio sh /tmp/image-generated-project.sh /tmp/boutique
+
       - name: Logs of the image
         if: failure()
         run: docker logs neithly-studio

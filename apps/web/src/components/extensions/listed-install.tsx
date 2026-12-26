@@ -59,7 +59,7 @@ export function Install({
       {offered === undefined ? (
         <p className="text-sm text-muted-foreground">{t("market.page.noneOffered")}</p>
       ) : current ? (
-        <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+        <p className="inline-flex min-h-8 items-center gap-1.5 text-sm text-muted-foreground pointer-coarse:min-h-11">
           <Check aria-hidden className="text-status-success size-4" />
           {t("market.page.upToDate", { version: item.installed })}
         </p>

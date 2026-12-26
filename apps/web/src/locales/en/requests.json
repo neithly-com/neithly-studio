@@ -59,6 +59,30 @@
     "rowsLost": "The merge brings migrations that delete data from {{target}}",
     "rowsList": "Changes the migrations make to the rows",
     "migrationUnknown": "The migrations could not be tried",
-    "migrationUnknownLine": "Whether they apply to a database could not be told: they may stop the deploy of {{target}}."
+    "migrationUnknownLine": "Whether they apply to a database could not be told: they may stop the deploy of {{target}}.",
+    "extensions": "The merge leaves extensions of {{target}} that contradict each other",
+    "extensionsConflict": "The lock files of the extensions conflict",
+    "extensionsConflictLine": "Git could not put the lock files of both branches together: settle them in the editor, or the extensions of {{target}} may disagree.",
+    "extensionsWhy": "Each branch is valid on its own, not together. Before merging, settle it on {{source}}: put back the extension that one branch removed, or remove the one that needs it."
+  },
+  "fix": {
+    "lacks": "{{name}} needs {{lacks}}, which {{source}} no longer has.",
+    "keepTitle": "Keep {{name}}",
+    "keepBody": "Puts it back as drafts of {{source}}. You read them, commit, then merge.",
+    "keepAction": "Put {{name}} back",
+    "removeTitle": "Remove {{name}} too",
+    "removeBody": "Brings {{target}} into {{source}} first, then writes the removal as drafts of {{source}}. {{target}} is never broken.",
+    "removeAction": "Remove {{name}} too",
+    "step1": "Bring {{target}} into {{source}}: one merge commit on {{source}}.",
+    "step2": "Write the removal of {{name}} as drafts of {{source}}, to read in the editor.",
+    "stopsOnConflict": "If both branches changed the same lines, the first step stops and nothing is written: you settle the conflicts first.",
+    "conflicts": "{{target}} and {{source}} changed the same lines. Nothing is written yet: settle them, and the removal follows.",
+    "cancel": "Cancel",
+    "bringAndRemove": "Bring {{target}} into {{source}}, then remove",
+    "keptDone": "{{name}} is back as drafts of {{source}}. Read them in the editor and commit them, then merge.",
+    "removedDone": "The removal of {{name}} is written as drafts of {{source}}. Read them in the editor and commit them, then merge.",
+    "keepNeedsChoice": "Putting {{name}} back needs a choice: add it from the extensions page.",
+    "failed": "It could not be written: nothing was changed.",
+    "failedAfterMerge": "{{target}} is already brought into {{source}} (a merge commit), but the removal could not be written. Try the removal again."
   }
 }

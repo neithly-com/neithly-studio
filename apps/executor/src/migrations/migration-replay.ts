@@ -1,6 +1,7 @@
 import type pg from "pg";
 
 import type { DevBackends } from "#src/dev/dev-backends";
+import { BREAKPOINT } from "#src/migrations/sql";
 
 // What merging two branches does to the migrations of a project (ADR 0029, K29): git merges two
 // folders that never conflict, and the first deploy says that both add the same column. Replayed
@@ -25,9 +26,6 @@ export type MigrationCheck =
   | { state: "failed"; on: "target" | "new"; path: string; message: string }
   /** Not told: the target's own do not replay, one was not read, or they take too long. */
   | { state: "unknown"; path: string; message: string };
-
-/** What drizzle-kit puts between two statements, and drizzle splits on. */
-const BREAKPOINT = "--> statement-breakpoint";
 
 /** The longest the replay of one sequence of migrations may take, in milliseconds. */
 const TIMEOUT_MS = 60_000;

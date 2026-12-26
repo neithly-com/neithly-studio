@@ -1,10 +1,12 @@
 import { declarationGaps, type Problem, readFile, turnProblems } from "@repo/element-index";
 import { useQueries } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, CircleAlert, TriangleAlert, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { getReadDraftQueryOptions } from "#src/api/generated/api";
+import { getReadDraftQueryOptions, useListJobs } from "#src/api/generated/api";
+import type { ElementIndex, Project } from "#src/api/generated/api.schemas";
+import { BreakingActions, BreakingText, useBreaking } from "#src/components/breaking-version";
 import { DiskRow, useToolDisk } from "#src/components/disk/disk-alert";
 import { drafted, useIndexWithDrafts } from "#src/components/index-with-drafts";
 import {
@@ -13,13 +15,15 @@ import {
   type OpenProblems,
   problemKey,
 } from "#src/components/problems/listed";
+import { RunsAtRisk, riskOf } from "#src/components/problems/runs-at-risk";
 import { badgeClassName } from "#src/components/project-status";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Segmented } from "#src/components/ui/segmented";
 import type { CodeTarget } from "#src/components/use-code-commands";
-import { saidText } from "#src/lib/ui/said";
+import { i18n } from "#src/i18n/i18n";
+import { partsOf, saidText } from "#src/lib/ui/said";
 import { cn } from "#src/lib/utils";
 
 type Filter = "all" | "error" | "warning";
@@ -29,15 +33,168 @@ const listed = (problem: Problem): ListedProblem => ({
   key: problemKey(problem),
   severity: problem.severity,
   said: saidText(problem),
+  parts: partsOf(problem),
+  risk: riskOf(problem),
   line: problem.at?.line,
   ...(problem.protect ? { action: { label: "protect", disabled: false } } : {}),
+  ...fixOf(problem),
+  ...(problem.code === "breaking-without-version" ? { breaking: problem } : {}),
 });
+
+/**
+ * The fix the pane of the file offers for these, whose button the list shows before the file is
+ * open: a step put in a Transaction, a route declared before the one that takes its requests.
+ */
+function fixOf(problem: Pick<Problem, "code" | "key" | "values">) {
+  if (problem.code === "db-write-not-transactional") {
+    return { action: { label: i18n.t("editor:file.wrapStep"), disabled: false } };
+  }
+  if (problem.key === "problem.routeCaptured") {
+    return {
+      action: {
+        label: i18n.t("editor:file.routeBefore", { route: String(problem.values?.route ?? "") }),
+        disabled: false,
+      },
+    };
+  }
+  return {};
+}
+
+const elementOf = (elements: ElementIndex["elements"] | undefined, path: string) =>
+  elements?.find((element) => element.kind === "workflow" && element.path === path);
+
+/**
+ * A problem of the list: its place and its text, a way to it, and under the text what mends it, a
+ * button each (never at the side, where it takes the width of the text).
+ */
+function ProblemRow({
+  problem,
+  projectId,
+  environments,
+  readOnly,
+  text,
+  extra,
+  onGo,
+  onRun,
+}: {
+  problem: ListedProblem;
+  projectId: string;
+  environments: Project["environments"];
+  readOnly: boolean;
+  /** Its text, when it says more than a sentence. */
+  text?: ReactNode;
+  /** What comes under its text, before its own action. */
+  extra?: ReactNode;
+  onGo: () => void;
+  onRun: () => void;
+}) {
+  const { t } = useTranslation("editor");
+  return (
+    <li className="flex flex-col px-3">
+      <button
+        type="button"
+        className="flex min-w-0 items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-muted"
+        onClick={onGo}
+      >
+        {iconOf(problem.severity)}
+        <span className="flex min-w-0 flex-1 flex-col">
+          {(problem.where ?? problem.line !== undefined) && (
+            <span className="font-mono text-xs text-muted-foreground">
+              {problem.where ?? t("problems.line", { line: problem.line })}
+            </span>
+          )}
+          {text ??
+            (problem.parts ? (
+              <>
+                <span className="font-medium">{problem.parts.title}</span>
+                <span>{problem.parts.body}</span>
+                {problem.risk && (
+                  <RunsAtRisk
+                    projectId={projectId}
+                    environments={environments}
+                    risk={problem.risk}
+                  />
+                )}
+              </>
+            ) : (
+              <span>{problem.said}</span>
+            ))}
+          {problem.action?.hint && !problem.parts && (
+            <span className="text-xs text-muted-foreground">{problem.action.hint}</span>
+          )}
+        </span>
+        <ChevronRight aria-hidden className="size-4 flex-none text-muted-foreground" />
+      </button>
+      {(problem.action || extra || problem.parts?.hint || problem.parts?.detail) && (
+        <div className="flex flex-col items-start gap-1 pr-2 pb-2 pl-9">
+          {problem.parts?.hint && (
+            <span className="text-xs text-muted-foreground">{problem.parts.hint}</span>
+          )}
+          {problem.parts && problem.action?.hint && (
+            <span className="text-xs text-muted-foreground">{problem.action.hint}</span>
+          )}
+          {extra}
+          {problem.action && (
+            <Button size="xs" disabled={problem.action.disabled || readOnly} onClick={onRun}>
+              {problem.action.label === "protect" ? t("file.protect") : problem.action.label}
+            </Button>
+          )}
+          {problem.parts?.detail && (
+            <span className="text-xs text-muted-foreground">{problem.parts.detail}</span>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** A version broken without a new one: said in plain words, with its button under the text. */
+function BreakingRow({
+  problem,
+  projectId,
+  branch,
+  environments,
+  readOnly,
+  workflow,
+  onGo,
+  onRun,
+}: {
+  problem: ListedProblem & { breaking: Problem };
+  projectId: string;
+  branch: string;
+  environments: Project["environments"];
+  readOnly: boolean;
+  workflow: ElementIndex["elements"][number] | undefined;
+  onGo: () => void;
+  onRun: () => void;
+}) {
+  const breaking = useBreaking({
+    projectId,
+    branch,
+    environments,
+    problem: problem.breaking,
+    workflow,
+    readOnly,
+  });
+  return (
+    <ProblemRow
+      problem={problem}
+      projectId={projectId}
+      environments={environments}
+      readOnly={readOnly}
+      text={<BreakingText breaking={breaking} />}
+      extra={<BreakingActions breaking={breaking} />}
+      onGo={onGo}
+      onRun={onRun}
+    />
+  );
+}
 
 const iconOf = (severity: "error" | "warning", className?: string) =>
   severity === "error" ? (
     <CircleAlert aria-hidden className={cn("size-4 flex-none text-destructive", className)} />
   ) : (
-    <TriangleAlert aria-hidden className={cn("size-4 flex-none text-amber-500", className)} />
+    <TriangleAlert aria-hidden className={cn("size-4 flex-none text-status-waiting", className)} />
   );
 
 /**
@@ -52,6 +209,8 @@ export function ProblemsMenu({
   open,
   codeErrors,
   onOpen,
+  environments,
+  readOnly = false,
 }: {
   projectId: string;
   branch: string;
@@ -61,6 +220,10 @@ export function ProblemsMenu({
   /** The errors TypeScript found, by file opened as code or with a draft. */
   codeErrors: ReadonlyMap<string, CodeError[]>;
   onOpen: (path: string, at?: CodeTarget) => void;
+  /** Where the runs of a workflow are counted when its code breaks them. */
+  environments: Project["environments"];
+  /** A protected branch: what is wrong is said, nothing is written. */
+  readOnly?: boolean;
 }) {
   const { t } = useTranslation("editor");
   const [shown, setShown] = useState(false);
@@ -74,6 +237,16 @@ export function ProblemsMenu({
       return next;
     });
   const index = useIndexWithDrafts(projectId, branch);
+  // What the checks of the extensions found on the last checks of the branch (ADR 0092): a failed
+  // list of jobs leaves the list as it is, the other problems still show.
+  const jobs = useListJobs(projectId, { branch });
+  const brought = useMemo(
+    () =>
+      jobs.data?.jobs.find(
+        (job) => job.kind === "checks" && (job.status === "passed" || job.status === "failed"),
+      )?.problems,
+    [jobs.data],
+  );
   const changed = useMemo(
     () => (index.drafts?.drafts ?? []).filter((draft) => /\.tsx?$/.test(draft.path)),
     [index.drafts],
@@ -141,10 +314,18 @@ export function ProblemsMenu({
         });
       }
     }
+    for (const found of brought ?? []) {
+      add(found.file, {
+        key: `extension:${found.path ?? ""}:${found.message}`,
+        severity: "error",
+        said: found.message,
+        ...(found.path ? { where: found.path } : {}),
+      });
+    }
     return [...byFile].toSorted(
       ([a], [b]) => Number(b === path) - Number(a === path) || a.localeCompare(b),
     );
-  }, [index.data, changed, read, path, open, codeErrors, t]);
+  }, [index.data, changed, read, path, open, codeErrors, brought, t]);
 
   // Asked of a file not open yet: done once its pane says that problem, at that line. A click
   // left unanswered for ten seconds is forgotten: nothing is written long after it.
@@ -273,45 +454,31 @@ export function ProblemsMenu({
                 </button>
               </h3>
               <ul hidden={folded.has(file)}>
-                {rows.map((problem) => (
-                  <li key={problem.key} className="flex items-center gap-3 px-3">
-                    <button
-                      type="button"
-                      className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-muted"
-                      onClick={() => act(file, problem, false)}
-                    >
-                      {iconOf(problem.severity)}
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        {(problem.where ?? problem.line !== undefined) && (
-                          <span className="font-mono text-xs text-muted-foreground">
-                            {problem.where ?? t("problems.line", { line: problem.line })}
-                          </span>
-                        )}
-                        <span>{problem.said}</span>
-                        {problem.action?.hint && (
-                          <span className="text-xs text-muted-foreground">
-                            {problem.action.hint}
-                          </span>
-                        )}
-                      </span>
-                      <ChevronRight
-                        aria-hidden
-                        className="size-4 flex-none text-muted-foreground"
-                      />
-                    </button>
-                    {problem.action && (
-                      <Button
-                        size="xs"
-                        disabled={problem.action.disabled || (open?.locked ?? false)}
-                        onClick={() => act(file, problem, true)}
-                      >
-                        {problem.action.label === "protect"
-                          ? t("file.protect")
-                          : problem.action.label}
-                      </Button>
-                    )}
-                  </li>
-                ))}
+                {rows.map((problem) =>
+                  problem.breaking ? (
+                    <BreakingRow
+                      key={problem.key}
+                      problem={{ ...problem, breaking: problem.breaking }}
+                      projectId={projectId}
+                      branch={branch}
+                      environments={environments}
+                      readOnly={readOnly || (open?.locked ?? false)}
+                      workflow={elementOf(index.data?.elements, problem.breaking.path)}
+                      onGo={() => act(file, problem, false)}
+                      onRun={() => act(file, problem, true)}
+                    />
+                  ) : (
+                    <ProblemRow
+                      key={problem.key}
+                      problem={problem}
+                      projectId={projectId}
+                      environments={environments}
+                      readOnly={open?.locked ?? false}
+                      onGo={() => act(file, problem, false)}
+                      onRun={() => act(file, problem, true)}
+                    />
+                  ),
+                )}
               </ul>
             </section>
           );

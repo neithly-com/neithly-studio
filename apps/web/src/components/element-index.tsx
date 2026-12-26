@@ -1,15 +1,15 @@
-import { KEPT_VERSION, keepVersion } from "@repo/element-index";
-import { useQueryClient } from "@tanstack/react-query";
+import { KEPT_VERSION } from "@repo/element-index";
 import { Link } from "@tanstack/react-router";
-import { Archive, CircleX, Hourglass, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import { Archive, ChevronDown, CircleX, Hourglass, TriangleAlert } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { readRepositoryFile, useListDrafts, useReadElementIndex } from "#src/api/generated/api";
+import { useReadElementIndex } from "#src/api/generated/api";
 import type { ElementIndex, Project } from "#src/api/generated/api.schemas";
+import { BreakingActions, BreakingText, useBreaking } from "#src/components/breaking-version";
 import { KIND_WORDS, TriggerChip } from "#src/components/element-heading";
 import { QueryState } from "#src/components/load-state";
-import { saveCreation, settledFile } from "#src/components/new-element";
+import { RunsAtRisk, riskOf } from "#src/components/problems/runs-at-risk";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { useEnvironmentReadings } from "#src/components/runs-left";
 import { Button } from "#src/components/ui/button";
@@ -17,13 +17,12 @@ import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { projectEditorLink } from "#src/lib/links";
+import { setElementsFolded, usePreference } from "#src/lib/preferences";
 import { type Retiring, retiringOf } from "#src/lib/runs/retiring";
-import { announce } from "#src/lib/ui/announce";
-import { saidText } from "#src/lib/ui/said";
+import { partsOf, saidText } from "#src/lib/ui/said";
 import { cn } from "#src/lib/utils";
 
 type Element = ElementIndex["elements"][number];
-type Problem = ElementIndex["problems"][number];
 
 const ORDER = ["workflow", "event", "table", "function"] as const;
 type Kind = (typeof ORDER)[number];
@@ -84,6 +83,75 @@ export function ElementIndexPanel({
   );
 }
 
+/**
+ * A problem as the panel says it: in parts (what happens, why, what to do, the detail and its
+ * place) for those written so, else its sentence and its place.
+ */
+function Said({
+  problem,
+  project,
+  children,
+}: {
+  problem: ElementIndex["problems"][number];
+  project: Project;
+  children: ReactNode;
+}) {
+  const parts = partsOf(problem);
+  const risk = riskOf(problem);
+  if (!parts) {
+    return (
+      <span>
+        {saidText(problem)} {children}
+      </span>
+    );
+  }
+  return (
+    <>
+      <span className="font-medium">{parts.title}</span>
+      <span>{parts.body}</span>
+      {risk && (
+        <RunsAtRisk projectId={project.id} environments={project.environments} risk={risk} />
+      )}
+      {parts.hint && <span className="text-xs text-muted-foreground">{parts.hint}</span>}
+      <span className="text-xs text-muted-foreground">
+        {parts.detail} {children}
+      </span>
+    </>
+  );
+}
+
+/** The problem of a version broken without a new one, in the panel: its text, then what mends it. */
+function Breaking({
+  problem,
+  project,
+  branch,
+  readOnly,
+  workflow,
+  link,
+}: {
+  problem: ElementIndex["problems"][number];
+  project: Project;
+  branch: string;
+  readOnly: boolean;
+  workflow: ElementIndex["elements"][number] | undefined;
+  link: ReactNode;
+}) {
+  const breaking = useBreaking({
+    projectId: project.id,
+    branch,
+    environments: project.environments,
+    problem,
+    workflow,
+    readOnly,
+  });
+  return (
+    <>
+      <BreakingText breaking={breaking} />
+      <BreakingActions breaking={breaking} link={link} />
+    </>
+  );
+}
+
 function IndexBody({
   project,
   branch,
@@ -98,6 +166,8 @@ function IndexBody({
   onRetire: ((path: string) => void) | undefined;
 }) {
   const { t } = useTranslation(["editor", "common"]);
+  // The kinds folded are the ones of the Elements panel of the editor: one choice for both.
+  const folded = usePreference((preferences) => preferences.elementsFolded[project.id]) ?? [];
   const link = (path: string) => projectEditorLink(project.slug, { branch, path });
   const retiring = useRetiring(project, index).filter(
     (entry) => entry.retiring.kind === "retirable" || entry.retiring.kind === "waiting",
@@ -134,26 +204,30 @@ function IndexBody({
                   />
                 )}
                 <span className="flex flex-col items-start gap-1">
-                  <span>
-                    {saidText(problem)}{" "}
-                    <Link {...link(problem.path)} className={cn("font-mono text-xs", textLink)}>
-                      {fileOf(problem.path)}
-                      {problem.at ? `:${problem.at.line}` : ""}
-                    </Link>
-                  </span>
-                  {problem.code === "breaking-without-version" &&
-                    problem.since !== undefined &&
-                    !readOnly && (
-                      <KeepVersion
-                        project={project}
-                        branch={branch}
-                        problem={problem}
-                        since={problem.since}
-                        workflow={index.elements.find(
-                          (element) => element.kind === "workflow" && element.path === problem.path,
-                        )}
-                      />
-                    )}
+                  {problem.code === "breaking-without-version" ? (
+                    <Breaking
+                      problem={problem}
+                      project={project}
+                      branch={branch}
+                      readOnly={readOnly}
+                      workflow={index.elements.find(
+                        (element) => element.kind === "workflow" && element.path === problem.path,
+                      )}
+                      link={
+                        <Link {...link(problem.path)} className={cn("font-mono text-xs", textLink)}>
+                          {fileOf(problem.path)}
+                          {problem.at ? `:${problem.at.line}` : ""}
+                        </Link>
+                      }
+                    />
+                  ) : (
+                    <Said problem={problem} project={project}>
+                      <Link {...link(problem.path)} className={cn("font-mono text-xs", textLink)}>
+                        {fileOf(problem.path)}
+                        {problem.at ? `:${problem.at.line}` : ""}
+                      </Link>
+                    </Said>
+                  )}
                 </span>
               </li>
             ))}
@@ -205,9 +279,30 @@ function IndexBody({
         return (
           <div key={kind} className="flex flex-col gap-1">
             <h3 className="text-xs font-medium text-muted-foreground">
-              {PLURALS[kind]} · {elements.length}
+              <button
+                type="button"
+                aria-expanded={!folded.includes(kind)}
+                onClick={() =>
+                  setElementsFolded(
+                    project.id,
+                    folded.includes(kind)
+                      ? folded.filter((other) => other !== kind)
+                      : [...folded, kind],
+                  )
+                }
+                className="flex w-full items-center gap-1.5 rounded text-left outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                {PLURALS[kind]} · {elements.length}
+                <ChevronDown
+                  aria-hidden
+                  className={cn(
+                    "ml-auto size-3.5 shrink-0 transition-transform duration-fast",
+                    folded.includes(kind) && "-rotate-90",
+                  )}
+                />
+              </button>
             </h3>
-            <ul className="flex flex-col gap-1 text-sm">
+            <ul hidden={folded.includes(kind)} className="flex flex-col gap-1 text-sm">
               {elements.map((element) => (
                 <li
                   key={`${element.path}:${element.at.from}`}
@@ -241,137 +336,6 @@ function IndexBody({
         <p className="text-xs text-muted-foreground">
           {t("elements.truncated", { count: index.elements.length })}
         </p>
-      )}
-    </>
-  );
-}
-
-/**
- * « Créer la version N » (ADR 0022): the code its runs need, at the commit the problem names, kept beside the workflow,
- * its class renamed and listed in the module, and the workflow one version up, as drafts the
- * user commits from Changements.
- */
-function KeepVersion({
-  project,
-  branch,
-  problem,
-  since,
-  workflow,
-}: {
-  project: Project;
-  branch: string;
-  problem: Problem;
-  /** The commit where the version started. */
-  since: string;
-  workflow: Element | undefined;
-}) {
-  const { t } = useTranslation(["editor", "common"]);
-  const queryClient = useQueryClient();
-  const drafts = useListDrafts(project.id, { branch });
-  const [sending, setSending] = useState(false);
-  const [said, setSaid] = useState<{ text: string; failed: boolean }>();
-  const version = workflow?.kind === "workflow" ? workflow.version + 1 : undefined;
-  const modulePath = workflow?.kind === "workflow" ? workflow.modules?.[0] : undefined;
-
-  const keep = async () => {
-    if (!drafts.data) return;
-    setSaid(undefined);
-    if (modulePath === undefined) {
-      setSaid({
-        text: t("elements.noModule", { file: fileOf(problem.path) }),
-        failed: true,
-      });
-      return;
-    }
-    setSending(true);
-    try {
-      const path = problem.path;
-      // After what the panes of these files save is saved: a save landing after would write over.
-      const [started, workflowSettled, moduleSettled] = await Promise.all([
-        readRepositoryFile(project.id, { branch, path, commit: since }),
-        settledFile(project.id, branch, path),
-        settledFile(project.id, branch, modulePath),
-      ]);
-      for (const settled of [workflowSettled, moduleSettled]) {
-        if ("failure" in settled) {
-          setSaid({ text: settled.failure, failed: true });
-          return;
-        }
-      }
-      const workflowNow = "shown" in workflowSettled ? workflowSettled.shown : null;
-      const moduleNow = "shown" in moduleSettled ? moduleSettled.shown : null;
-      if (!workflowNow || !moduleNow || started.content === null) {
-        setSaid({
-          text: t("elements.cannotRead", { file: !moduleNow ? modulePath : path }),
-          failed: true,
-        });
-        return;
-      }
-      const kept = keepVersion({
-        path,
-        before: started.content,
-        after: workflowNow.text,
-        module: { path: modulePath, text: moduleNow.text },
-      });
-      if (kept === undefined) {
-        setSaid({
-          text: t("elements.nothingToKeep"),
-          failed: false,
-        });
-        return;
-      }
-      if ("refused" in kept) {
-        setSaid({ text: kept.refused, failed: true });
-        return;
-      }
-      await saveCreation({
-        projectId: project.id,
-        branch,
-        drafts: drafts.data,
-        files: kept.files,
-        read: new Map([
-          [path, workflowNow],
-          [modulePath, moduleNow],
-        ]),
-        queryClient,
-      });
-      const text = t("elements.versionKept", {
-        version: kept.version,
-        file: fileOf(kept.keptPath),
-      });
-      setSaid({ text, failed: false });
-      announce(text);
-    } catch (error) {
-      setSaid({
-        text: t("elements.notCreated", { reason: repositoryRefusal(error) }),
-        failed: true,
-      });
-    } finally {
-      setSending(false);
-    }
-  };
-
-  return (
-    <>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={sending || !drafts.data || version === undefined}
-        onClick={() => void keep()}
-      >
-        {sending
-          ? t("common:creating")
-          : version === undefined
-            ? t("elements.createAVersion")
-            : t("elements.createVersion", { version })}
-      </Button>
-      {said !== undefined && (
-        <span
-          role={said.failed ? "alert" : "status"}
-          className={cn("text-xs", said.failed && "text-destructive")}
-        >
-          {said.text}
-        </span>
       )}
     </>
   );

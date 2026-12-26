@@ -1,0 +1,17 @@
+{
+  "$schema": "../../node_modules/turbo/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      // build.ts builds the page of the preview from apps/web and embeds it: a change there must not
+      // restore an older command file from the cache.
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../../apps/web/src/**",
+        "../../apps/web/preview.html",
+        "../../apps/web/vite.preview.config.ts",
+        "../../apps/web/package.json"
+      ]
+    }
+  }
+}

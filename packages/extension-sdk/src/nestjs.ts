@@ -14,7 +14,7 @@ import {
 } from "@nestjs/common";
 import { APP_GUARD, HttpAdapterHost, ModuleRef } from "@nestjs/core";
 
-import type { ExtensionRequest, RouteResult } from "./index";
+import type { CreatedPerson, ExtensionRequest, RouteResult, SimulationRequest } from "./index";
 import { openApiPathsOf } from "./openapi";
 import {
   answerBefore,
@@ -28,6 +28,15 @@ import {
   RateLimiter,
   routesToMount,
   runRoute,
+  roleOf,
+  roleRefOf,
+  LENT,
+  servicesMissing,
+  lentServices,
+  personCreated,
+  simulate,
+  simulatorsOf,
+  setRoleOf,
   signedInOf,
   checked,
 } from "./runtime";
@@ -142,20 +151,36 @@ class ExtensionRoutes implements OnModuleInit {
     this.hooked = hooksAt(extensions, "api.request@1").length > 0;
   }
 
-  /** The providers of the app lent to the extensions, by name. */
+  /** What the extensions lend to each other (`api.services@1`), made at the first read, by name. */
+  private lent: Record<string, unknown> | undefined;
+
+  /**
+   * The providers of the app lent to the extensions, by name, and beside them what each extension
+   * lends under its own name (`profiles`, `scope`): the one registry the extensions and the code of
+   * the project read. The app's own come first: an extension cannot take the name of one.
+   */
   services(): Record<string, unknown> {
-    return Object.fromEntries(
+    const own = Object.fromEntries(
       Object.entries(this.tokens).map(([name, token]) => [
         name,
         this.modules.get(token, { strict: false }),
       ]),
     );
+    this.lent ??= lentServices(this.extensions, own);
+    Object.defineProperty(own, LENT, { value: this.lent, enumerable: false });
+    return own;
   }
 
   onModuleInit() {
     const adapter = this.host.httpAdapter;
     const services = this.services();
     lendToNodes(services);
+    const missing = servicesMissing(this.extensions, this.lent ?? {});
+    if (missing.length > 0) {
+      throw new Error(
+        `The application does not start: a service that another extension reads could not be built (${missing.join(", ")})`,
+      );
+    }
     for (const mounted of routesToMount(this.extensions)) {
       const method = mounted.route.method.toLowerCase() as
         | "get"
@@ -238,6 +263,36 @@ class ExtensionRoutes implements OnModuleInit {
     return signedInOf(rawOf(request as Request), this.extensions, this.services());
   }
 
+  /** The role a roles provider gives a person, or undefined when none is installed (ADR 0092). */
+  roleOf(userId: string) {
+    return roleOf(userId, this.extensions, this.services());
+  }
+
+  /** The role of a person by its id, and whether it passes every rule; undefined when no provider says. */
+  roleRefOf(userId: string) {
+    return roleRefOf(userId, this.extensions, this.services());
+  }
+
+  /** Gives a person a role through the roles provider: false when none is installed (ADR 0092). */
+  setRoleOf(userId: string, role: string | null) {
+    return setRoleOf(userId, role, this.extensions, this.services());
+  }
+
+  /** Tells the extensions the application has made a person; throws if one could not clear (ADR 0092). */
+  personCreated(person: CreatedPerson) {
+    return personCreated(person, this.extensions, this.services());
+  }
+
+  /** The extensions that answer a simulation (`api.simulation@1`), by key. */
+  simulators() {
+    return simulatorsOf(this.extensions);
+  }
+
+  /** What the simulation of one extension answers for a role, some profiles and a person. */
+  simulate(slug: string, input: SimulationRequest) {
+    return simulate(slug, input, this.extensions, this.services());
+  }
+
   /**
    * The routes of the extensions as OpenAPI paths: the app merges them into its document, which
    * Nest writes from its controllers alone (`createOpenApiDocument`).
@@ -258,6 +313,13 @@ class ExtensionRoutes implements OnModuleInit {
  * by it without importing this package, which a project with no extension does not have.
  */
 export const EXTENSION_USERS = Symbol.for("nocode.extension-users");
+
+/**
+ * The token of the services of the app lent to the extensions (`{ db }` and the like), for the Nest
+ * module of an extension (`nestjs.imports@1`), which has no other way to reach them. Read as the
+ * module needs them, not as it is made: the providers of the app do not exist yet at that point.
+ */
+export const EXTENSION_SERVICES = Symbol.for("nocode.extension-services");
 
 /**
  * The hooks at `api.request@1` as one middleware. Nest registers the middleware of the modules before
@@ -295,6 +357,27 @@ const adminOnly: CanActivate = {
   },
 };
 
+/** The services of the app, looked up when they are read: the object stands for them before they exist. */
+function lazyServices(routes: ExtensionRoutes): Record<string, unknown> {
+  return new Proxy<Record<string, unknown>>(
+    {},
+    {
+      // The registry the extensions lend each other rides on two hidden symbols: relayed, so a Nest
+      // module that builds a context with these services reads what a block reads.
+      get: (_target, name) =>
+        typeof name === "string" || name === LENT
+          ? (routes.services() as Record<string | symbol, unknown>)[name]
+          : undefined,
+      has: (_target, name) => typeof name === "string" && name in routes.services(),
+      ownKeys: () => Object.keys(routes.services()),
+      getOwnPropertyDescriptor: (_target, name) =>
+        typeof name === "string" && name in routes.services()
+          ? { enumerable: true, configurable: true, value: routes.services()[name] }
+          : undefined,
+    },
+  );
+}
+
 export class ExtensionsModule {
   static forRoot(
     extensions: readonly InstalledExtension[],
@@ -311,13 +394,18 @@ export class ExtensionsModule {
       providers: [
         ...(hooked ? [{ provide: APP_GUARD, useValue: adminOnly }] : []),
         {
+          provide: EXTENSION_SERVICES,
+          inject: [EXTENSION_USERS],
+          useFactory: (routes: ExtensionRoutes) => lazyServices(routes),
+        },
+        {
           provide: EXTENSION_USERS,
           inject: [HttpAdapterHost, ModuleRef],
           useFactory: (host: HttpAdapterHost, modules: ModuleRef) =>
             new ExtensionRoutes(extensions, options.services ?? {}, host, modules),
         },
       ],
-      exports: [EXTENSION_USERS],
+      exports: [EXTENSION_USERS, EXTENSION_SERVICES],
     };
   }
 }

@@ -15,13 +15,12 @@ import {
   completerIn,
   copyUriOf,
   ExpressionDocument,
-  offsetAt,
   type Place,
-  positionAt,
   referencesIn,
   SENTINEL,
   slotOf,
 } from "#src/components/organigram/expression-completion";
+import { offsetIn, positionIn } from "#src/lib/editor/code-locations";
 import type { CompletionAnswer, Position } from "#src/lib/editor/completion-items";
 import type { LanguageServerClient, LanguageServerStatus } from "#src/lib/editor/language-server";
 
@@ -272,19 +271,19 @@ describe("asking TypeScript about an expression of the drawer", () => {
   it("counts positions as the protocol does: CRLF, CR, and characters outside the BMP", async () => {
     // a, CRLF, bc, CR, d, LF, an emoji in two UTF-16 units, e.
     const text = "a\r\nbc\rd\n😀e";
-    expect(positionAt(text, 1)).toEqual({ line: 0, character: 1 });
-    expect(positionAt(text, 3)).toEqual({ line: 1, character: 0 });
-    expect(positionAt(text, 5)).toEqual({ line: 1, character: 2 });
-    expect(positionAt(text, 6)).toEqual({ line: 2, character: 0 });
-    expect(positionAt(text, 8)).toEqual({ line: 3, character: 0 });
-    expect(positionAt(text, 10)).toEqual({ line: 3, character: 2 });
-    expect(positionAt(text, 11)).toEqual({ line: 3, character: 3 });
+    expect(positionIn(text, 1)).toEqual({ line: 0, character: 1 });
+    expect(positionIn(text, 3)).toEqual({ line: 1, character: 0 });
+    expect(positionIn(text, 5)).toEqual({ line: 1, character: 2 });
+    expect(positionIn(text, 6)).toEqual({ line: 2, character: 0 });
+    expect(positionIn(text, 8)).toEqual({ line: 3, character: 0 });
+    expect(positionIn(text, 10)).toEqual({ line: 3, character: 2 });
+    expect(positionIn(text, 11)).toEqual({ line: 3, character: 3 });
     for (const offset of [0, 1, 3, 5, 6, 8, 10, 11]) {
-      expect(offsetAt(text, positionAt(text, offset))).toBe(offset);
+      expect(offsetIn(text, positionIn(text, offset))).toBe(offset);
     }
     // Past the end of a line, its end; past the text, the end of the text.
-    expect(offsetAt(text, { line: 1, character: 9 })).toBe(5);
-    expect(offsetAt(text, { line: 7, character: 0 })).toBe(text.length);
+    expect(offsetIn(text, { line: 1, character: 9 })).toBe(5);
+    expect(offsetIn(text, { line: 7, character: 0 })).toBe(text.length);
 
     // A file written with CRLF, a value with an emoji: asked at the caret.
     const crlf = TEXT.replaceAll("\n", "\r\n");
@@ -301,7 +300,7 @@ describe("asking TypeScript about an expression of the drawer", () => {
     );
   });
 
-  it("keeps what TypeScript offers and drops what the drawer would not write (snippets, auto-imports, this./super. inserts, the this keyword, names declared further down, ranges outside the field)", async () => {
+  it("keeps what TypeScript offers and drops what the drawer would not write (snippets, this./super. inserts, the this keyword, names declared further down, ranges outside the field)", async () => {
     const typed = "lab";
     const server = fakeServer((_text, at) => {
       const word = { start: { ...at, character: at.character - 3 }, end: at };
@@ -327,7 +326,7 @@ describe("asking TypeScript about an expression of the drawer", () => {
             sortText: "11",
             textEdit: { range: word, newText: "super.logger" },
           },
-          // Imports the console would not write.
+          // Names to import: kept, the pick writes their import with the value (#1563).
           { label: "labelOf", kind: 3, sortText: "16", data: { autoImport: true } },
           {
             label: "lastOf",
@@ -379,6 +378,7 @@ describe("asking TypeScript about an expression of the drawer", () => {
       status: "ready",
       start: 0,
       incomplete: false,
+      importOf: expect.any(Function),
       items: [
         item("delivered", "variable"),
         item("input", "variable"),
@@ -386,8 +386,57 @@ describe("asking TypeScript about an expression of the drawer", () => {
         item("Math", "variable"),
         item("typeof", "keyword"),
         item("undefined", "variable"),
+        { ...item("labelOf", "function"), raw: expect.objectContaining({ label: "labelOf" }) },
+        { ...item("lastOf", "function"), raw: expect.objectContaining({ label: "lastOf" }) },
       ],
     });
+  });
+
+  it("says what a name to import asks of the file: the line TypeScript gives, or what it answers once asked", async () => {
+    const edit = (newText: string, character = 0) => ({
+      range: { start: { line: 0, character }, end: { line: 0, character } },
+      newText,
+    });
+    const server = fakeServer(() => ({
+      isIncomplete: false,
+      items: [
+        {
+          label: "lastOf",
+          kind: 3,
+          sortText: "16",
+          additionalTextEdits: [edit('import { lastOf } from "#src/lists";\n')],
+        },
+        { label: "Client", kind: 7, sortText: "16", data: { autoImport: true } },
+      ],
+    }));
+    const resolved: string[] = [];
+    const request = server.fake.request.bind(server.fake);
+    server.fake.request = ((method: string, params: Params, signal?: AbortSignal) => {
+      if (method !== "completionItem/resolve") return request(method, params, signal);
+      resolved.push((params as unknown as { label: string }).label);
+      const label = (params as unknown as { label: string }).label;
+      return Promise.resolve({
+        label,
+        additionalTextEdits: [edit('import { Client } from "discord.js";\n')],
+      });
+    }) as typeof server.fake.request;
+    const answer = await completerIn(server.document(), PATH, TEXT)(condition())(
+      { typed: "x", caret: 1 },
+      signal(),
+    );
+    const byLabel = (label: string) => answer.items.find((item) => item.label === label)!;
+    expect(await answer.importOf?.(byLabel("lastOf"))).toEqual({
+      name: "lastOf",
+      module: "#src/lists",
+    });
+    expect(resolved).toEqual([]);
+    expect(await answer.importOf?.(byLabel("Client"))).toEqual({
+      name: "Client",
+      module: "discord.js",
+    });
+    expect(resolved).toEqual(["Client"]);
+    // Not the name of the item, or nothing to write: no import.
+    expect(await answer.importOf?.({ ...byLabel("lastOf"), raw: undefined })).toBeUndefined();
   });
 
   it("keeps a name the expression declares itself: the parameter of an arrow function", async () => {
@@ -899,6 +948,7 @@ describe("asking TypeScript about an expression of the drawer", () => {
       status: "ready",
       start: 10,
       incomplete: false,
+      importOf: expect.any(Function),
       // Of one rank: by label.
       items: [
         {

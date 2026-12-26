@@ -177,6 +177,14 @@ export const marketplaceVersionSchema = z.object({
   targets: z.array(z.string()),
   permissions: z.record(z.string(), z.array(z.string())),
   engines: z.record(z.string(), z.string()),
+  /**
+   * How the version knows other extensions (ADR 0091), copied from its manifest by the registry.
+   * Absent while the registry does not publish them: the version is then taken to need nothing.
+   */
+  provides: z.array(z.string()).optional(),
+  requires: z.array(z.record(z.string(), z.string())).optional(),
+  conflicts: z.array(z.record(z.string(), z.unknown())).optional(),
+  integrates: z.array(z.record(z.string(), z.string())).optional(),
   docs: z.object({
     icon: z.string().nullable(),
     banner: z.string().nullable(),
@@ -189,6 +197,40 @@ export const marketplaceVersionSchema = z.object({
 });
 
 export const MARKETPLACE_BADGES = ["official", "verified"] as const;
+
+/**
+ * What says that an extension is no longer looked after (ADR 0093, #1605): its author in
+ * `extension.json` or the registry in its entry, the registry winning. Never worked out by the tool.
+ */
+export const maintenanceSchema = z.object({
+  status: z.literal("unmaintained"),
+  message: z.string().max(300).optional(),
+  /** `owner/name` of the extension to use instead. */
+  replacedBy: z.string().optional(),
+  /** The day it was said, `YYYY-MM-DD`. */
+  since: z.string().optional(),
+});
+
+export const listedMaintenanceSchema = maintenanceSchema.extend({
+  by: z.enum(["author", "registry"]),
+});
+
+/** What the index and the tool see by themselves: a hint, never a declaration. */
+export const marketplaceSignalsSchema = z.object({
+  /** The date of its newest release. */
+  lastRelease: z.string().nullable(),
+  /** No release for a year. */
+  stale: z.boolean(),
+  /** No version of it is accepted by this tool. */
+  incompatible: z.boolean(),
+});
+
+/** The extension a declaration points to, when the registry lists it. */
+export const marketplaceReplacementSchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  name: z.string(),
+});
 
 export const marketplaceItemSchema = z.object({
   /** `owner/name`. */
@@ -212,6 +254,11 @@ export const marketplaceItemSchema = z.object({
   latest: z.string(),
   /** The newest version not revoked that this tool accepts: the one offered. */
   offered: z.string().nullable(),
+  /** Said by the author or the registry: no longer maintained. Null when nobody said so. */
+  maintenance: listedMaintenanceSchema.nullable(),
+  /** The extension it names to use instead, when the registry lists it. */
+  replacement: marketplaceReplacementSchema.nullable(),
+  signals: marketplaceSignalsSchema,
   versions: z.array(marketplaceVersionSchema),
   /** The version installed in the instance from this listing, if any. */
   installed: z.string().nullable(),
@@ -267,8 +314,30 @@ export const addExtensionSchema = z.object({
       }),
     )
     .optional(),
+  /**
+   * The extension chosen for each capability it asks for, by capability (ADR 0091): `auth.user@1`
+   * to `neithly-com/basic-auth`. The tool never chooses between several.
+   */
+  use: z.record(z.string().max(100), z.string().max(100)).optional(),
+  /**
+   * The person read the reasons of the conflicts that an extension nobody verified declares, and
+   * goes on. Only the console sends it; an extension a verified author declared stays refused.
+   */
+  allowDeclared: z.boolean().optional(),
 });
 export type AddExtension = z.infer<typeof addExtensionSchema>;
+
+/**
+ * The code and values of the sentences of `problems` and `warnings` that the console says in its
+ * own words (`@repo/extensions/messages`).
+ */
+const saidSchema = z.array(
+  z.object({
+    text: z.string(),
+    /** The code, and the values of the sentence by name. */
+    message: z.object({ code: z.string() }).catchall(z.union([z.string(), z.array(z.string())])),
+  }),
+);
 
 /** What adding a module would write, before anything is: what the console shows. */
 export const extensionPreviewSchema = z.object({
@@ -305,10 +374,66 @@ export const extensionPreviewSchema = z.object({
     }),
   ),
   dependencies: z.array(z.string()),
+  /** The extensions it writes, dependencies first, the one asked for last (ADR 0091). */
+  set: z.array(
+    z.object({
+      id: z.string(),
+      key: z.string(),
+      name: z.string(),
+      version: z.string(),
+      action: z.enum(["add", "update", "keep"]),
+      /** Asked for, or brought by an extension that needs it. */
+      reason: z.enum(["chosen", "dependency"]),
+      /** The keys of the extensions that need it. */
+      requiredBy: z.array(z.string()),
+      follows: z.array(z.string()),
+      verified: z.boolean(),
+      /** Where to import it from first, when the instance does not have this version yet. */
+      importFrom: z
+        .object({ repository: z.string(), folder: z.string(), ref: z.string() })
+        .nullable(),
+    }),
+  ),
+  /** Capabilities asked for that several extensions give: the person chooses one (`use`). */
+  choices: z.array(
+    z.object({
+      capability: z.string(),
+      options: z.array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          version: z.string(),
+          verified: z.boolean(),
+          installed: z.boolean(),
+        }),
+      ),
+    }),
+  ),
+  /** Capabilities the project gives already, and by which extension. */
+  satisfied: z.array(z.object({ capability: z.string(), by: z.string(), version: z.string() })),
+  /** What an extension of the set declares it cannot live with. */
+  declaredConflicts: z.array(
+    z.object({
+      by: z.string(),
+      against: z.string(),
+      reason: z.object({ en: z.string(), fr: z.string() }),
+      overridable: z.boolean(),
+    }),
+  ),
+  /** The extensions that adapt to another one, and whether it is there. */
+  adaptations: z.array(
+    z.object({
+      extension: z.string(),
+      to: z.string(),
+      range: z.string().nullable(),
+      active: z.boolean(),
+    }),
+  ),
   /** Why it cannot be added as asked: nothing would be written. */
   problems: z.array(z.string()),
   /** What to know, which does not stop it. */
   warnings: z.array(z.string()),
+  said: saidSchema,
 });
 export type ExtensionPreview = z.infer<typeof extensionPreviewSchema>;
 
@@ -320,6 +445,8 @@ export const removeProjectExtensionSchema = z
     deleteTables: z.boolean().default(false),
     /** The slug of the module typed again: needed to delete its tables. */
     confirm: z.string().max(100).optional(),
+    /** Also remove the extensions that need it, those that need them first (ADR 0091). */
+    withDependants: z.boolean().default(false),
   })
   .refine((body) => !body.deleteTables || body.confirm !== undefined, {
     message: "Type the name of the module to delete its tables",
@@ -329,15 +456,46 @@ export type RemoveProjectExtension = z.infer<typeof removeProjectExtensionSchema
 
 /** What removing a module would write. */
 export const extensionRemovalSchema = z.object({
+  /** The extensions of the project that need it, with their names: removed too with `withDependants`. */
+  neededBy: z.array(z.object({ key: z.string(), name: z.string() })),
+  /** The extensions that go, in the order they go. */
+  removes: z.array(z.string()),
   files: z.array(z.object({ path: z.string(), change: z.enum(["added", "changed", "removed"]) })),
   tables: z.array(z.object({ name: z.string(), kept: z.boolean() })),
   problems: z.array(z.string()),
   warnings: z.array(z.string()),
+  said: saidSchema,
+  /**
+   * What the extensions that go say of their removal (ADR 0091), each in the languages of the
+   * console: the dialog shows its own language, else English.
+   */
+  notices: z.array(
+    z.object({
+      key: z.string(),
+      name: z.string(),
+      title: z.record(z.string(), z.string()),
+      text: z.record(z.string(), z.string()),
+      /** What closes, read from the files of the extension on the branch (mockup 9a). */
+      list: z
+        .object({
+          columns: z.array(z.record(z.string(), z.string())),
+          /** A cell is a text, or the same words by language. */
+          rows: z.array(z.array(z.union([z.string(), z.record(z.string(), z.string())]))),
+        })
+        .optional(),
+    }),
+  ),
 });
 export type ExtensionRemoval = z.infer<typeof extensionRemovalSchema>;
 
 /** The branch that holds a module added, to merge from the editor. */
-export const addedExtensionSchema = z.object({ branch: z.string(), commit: z.string() });
+export const addedExtensionSchema = z.object({
+  branch: z.string(),
+  /** The files written as drafts of the branch: the tool commits nothing, the developer does. */
+  files: z.array(z.string()),
+  /** The extensions written, dependencies first. */
+  extensions: z.array(z.string()),
+});
 
 /** What the person changes on a route of a module (ADR 0051): kept apart from its files. */
 export const routeOverrideSchema = z.object({
@@ -390,6 +548,11 @@ export const projectExtensionsSchema = z.object({
       providers: z.array(z.object({ kind: z.string(), name: z.string() })),
       /** What the person changed on its routes, by `METHOD /path`. */
       overrides: z.record(z.string(), routeOverrideSchema),
+      /** Asked for by the person, or brought by another extension that needs it (ADR 0091). */
+      reason: z.enum(["chosen", "dependency"]),
+      /** The capabilities it gives, and what it needs, as the lock copied them. */
+      provides: z.array(z.string()),
+      requires: z.array(z.record(z.string(), z.string())),
     }),
   ),
 });

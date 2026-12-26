@@ -15,6 +15,8 @@ with the rights of the account you give it.
 | `list_runs`         | The runs of an environment, by workflow or status, a page at a time |
 | `get_run`           | One run, with its steps, what each returned, and its error          |
 | `read_logs`         | The last lines an API wrote, by level, words or run                 |
+| `search_packages`   | The npm packages that match a text                                  |
+| `get_package`       | The page of a package: licence, install scripts, flags, readme      |
 
 ## Set it up
 
@@ -64,14 +66,15 @@ With writes allowed, the assistant works on the code as you do in the editor: it
 branch as drafts, then commits them. It may work on any branch except those of a protected
 environment, which the tool refuses.
 
-| Tool                                                         | What it does                                                          |
-| ------------------------------------------------------------ | --------------------------------------------------------------------- |
-| `list_branches`, `list_files`, `list_directory`, `read_file` | Read the repository (`read_file` gives the draft first)               |
-| `list_drafts`, `read_index`                                  | What is not committed yet; the elements and the problems of a branch  |
-| `write_file`                                                 | Creates or replaces a file; TypeScript is formatted, then checked     |
-| `move_file`, `delete_file`                                   | Moves or deletes a file, as drafts; a delete cleans the imports       |
-| `commit_changes`                                             | Runs the checks (40 s at most; `skipChecks` skips them), then commits |
-| `create_branch`, `compare_branches`, `merge_branches`        | Branches; a merge runs the checks and asks before a risky migration   |
+| Tool                                                         | What it does                                                                                                                                |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_branches`, `list_files`, `list_directory`, `read_file` | Read the repository (`read_file` gives the draft first)                                                                                     |
+| `list_drafts`, `read_index`                                  | What is not committed yet; the elements and the problems of a branch                                                                        |
+| `write_file`                                                 | Creates or replaces a file; TypeScript is formatted, then checked                                                                           |
+| `move_file`, `delete_file`                                   | Moves or deletes a file, as drafts; a delete cleans the imports                                                                             |
+| `commit_changes`                                             | Runs the checks (40 s at most; `skipChecks` skips them), then commits                                                                       |
+| `list_extensions`, `preview_extension`, `add_extension`      | The extensions of a branch; what adding one brings along; adding it as drafts, never committed, never past a conflict an extension declares |
+| `create_branch`, `compare_branches`, `merge_branches`        | Branches; a merge runs the checks and asks before a risky migration                                                                         |
 
 Each `write_file` answers with the problems the checks of the editor find, so the assistant can
 correct them. Code that cannot even be parsed is refused, and nothing is saved. `read_index` also warns about a module that nothing imports. Neither `write_file`
@@ -123,7 +126,10 @@ key, and the test mode runs on Dev alone, never on Staging, Production or a prot
 
 `create_table` also takes `unique` on a column and `indexes` over several; `edit_table` adds a
 column, a uniqueness or an index to a table that exists, and `create_workflows` creates several
-workflows in one call.
+workflows in one call. `edit_route` changes a controller as the organigram of a route does: it adds a
+route (one that lists, reads, adds, changes or deletes a row of a table, the five of a table, or an
+empty one), documents it for Swagger, adds a block to it or removes it. A simple route answers with its
+own code; use a workflow for several steps, a pause, retries or a history of runs.
 
 `write_file` does not check types unless asked: with `check: true` it runs the checks of the branch
 with its drafts and gives their output. It also reports a workflow that reads the clock or draws a

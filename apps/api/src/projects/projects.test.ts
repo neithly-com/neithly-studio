@@ -56,6 +56,7 @@ import { SecurityLog, type SecurityNote } from "#src/accounts/security-log";
 import { SessionReader } from "#src/accounts/signed-in.guard";
 import { DB } from "#src/database";
 import { apiEnv } from "#src/env";
+import { DraftsService } from "#src/projects/branches/drafts.service";
 import { DevService } from "#src/projects/dev/dev.service";
 import { LOOKUP } from "#src/projects/environments/addresses";
 import { ADMIN_TIMEOUT_MS, AdminClient } from "#src/projects/environments/admin-client";
@@ -464,7 +465,7 @@ function serveAdminApi(incoming: IncomingMessage, response: ServerResponse) {
     return response.writeHead(302, { location: "/elsewhere?token=a-secret#part" }).end();
   }
   // The OpenAPI of the API: public, served whether its admin API is open or not.
-  if (url.pathname.endsWith("/docs-json")) {
+  if (url.pathname.endsWith("/swagger-json")) {
     if (mode === "no-docs") {
       return answer(404, { statusCode: 404, message: "Not Found" });
     }
@@ -1685,7 +1686,9 @@ describe("the projects of the platform and their environments", () => {
       body: { required: true, schema: { title: "CreateOrderBody" } },
     });
     // The key goes as it does to the admin API, in the header, never in the address.
-    expect(received).toEqual([{ path: "/docs-json", query: "", authorization: `Bearer ${KEY}` }]);
+    expect(received).toEqual([
+      { path: "/swagger-json", query: "", authorization: `Bearer ${KEY}` },
+    ]);
   });
 
   // An API of production closes its documentation to whoever has no key (API_DOCS).
@@ -3295,6 +3298,23 @@ describe("the projects of the platform and their environments", () => {
         const refused = await api().get(`${orders}?${query}`).expect(403);
         expect(refused.body.problem).toBe("private_column");
       }
+    });
+
+    it("gives only the columns asked for, and refuses a secret one asked for by name", async () => {
+      const { projectId, environmentId } = await deployedAt([
+        { slug: "api", url: `${adminUrl}/r2/api` },
+      ]);
+      const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
+      rows.rows[0]!.status = "paid";
+      onTestFinished(() => void delete rows.rows[0]!.status);
+      const page = await api().get(`${orders}?columns=id,status`).expect(200);
+      expect(page.body.rows).toEqual([{ id: RUN, status: "paid" }]);
+      // Asked of the tool only: the application never receives it.
+      expect(JSON.stringify(received)).not.toContain("columns");
+      await api().get(`${orders}?columns=id%3B`).expect(400);
+      secrets.mockResolvedValue(new Map([["orders", new Set(["status"])]]));
+      const refused = await api().get(`${orders}?columns=id,status`).expect(403);
+      expect(refused.body.problem).toBe("private_column");
     });
 
     it("never gives anybody what a secret column of a module holds, in a page, a write or the tables", async () => {
@@ -6829,6 +6849,39 @@ describe("the drafts of a project", () => {
       .expect(400);
   });
 
+  // Neither sees the other's draft when both check at once: both were saved, one was lost.
+  it("lets one of two first saves of a file made at the same moment through, not both", async () => {
+    const { id, head } = await started();
+    const file = await read(id, "README.md");
+    const typed = (content: string) =>
+      save(id, {
+        path: "README.md",
+        content,
+        base: head,
+        baseSha: file.sha,
+        previous: null,
+      });
+    const together = (content: string) =>
+      api()
+        .put(`/projects/${id}/repository/drafts/batch`)
+        .send({
+          branch: "main",
+          drafts: [{ path: "README.md", content, base: head, baseSha: file.sha, previous: null }],
+        });
+    for (const send of [typed, together]) {
+      for (let round = 0; round < 10; round++) {
+        const answers = await Promise.all([send("# Un\n"), send("# Deux\n")]);
+        expect(answers.map((answer) => answer.status).toSorted((a, b) => a - b)).toEqual([
+          200, 409,
+        ]);
+        await api()
+          .delete(`/projects/${id}/repository/drafts`)
+          .query({ branch: "main", path: "README.md" })
+          .expect(204);
+      }
+    }
+  });
+
   // Two people on one file (ADR 0034): a save over a draft saved since is merged, not refused.
   it("merges a text typed over a draft saved since, when the page says the text it typed over", async () => {
     const { id, head } = await started();
@@ -7484,6 +7537,79 @@ describe("the drafts of a project", () => {
       ]);
     });
 
+    it("commits a new version of an extension whole, never its lock file alone (#1711)", async () => {
+      const { id, head } = await started();
+      const locked = {
+        id: "alice/hello",
+        version: "1.0.0",
+        settings: {},
+        plan: "default",
+        apps: ["api"],
+        source: { repository: "alice/extensions", folder: "hello", commit: "c".repeat(40) },
+        files: ["src/hello.ts"],
+        tables: [],
+        env: [],
+        routes: [],
+        providers: [],
+        nodes: [],
+        overrides: {},
+      };
+      const lock = "neithly-studio.extensions.json";
+      const code = "packages/alice--hello/src/hello.ts";
+      const own = "packages/alice--hello/data/menu.json";
+      for (const [path, content] of [
+        [lock, JSON.stringify({ version: 1, extensions: { "alice--hello": locked } })],
+        [code, "export default 1;\n"],
+        [own, "{}\n"],
+      ] as const) {
+        await save(id, { path, content, base: head, baseSha: null }).expect(200);
+      }
+      const commit = (paths: string[]) =>
+        api()
+          .post(`/projects/${id}/repository/commits`)
+          .send({ branch: "main", message: "feat: add hello", paths });
+
+      const { body } = await commit([lock]).expect(400);
+      expect(body).toMatchObject({
+        message: `An extension change is committed whole: also take ${code}`,
+      });
+      // The declaration it kept and the runtime of the extensions go with it too.
+      const kept = "packages/db/src/kept/alice--hello/users.table.ts";
+      const sdk = "packages/extension-sdk/src/index.ts";
+      for (const path of [kept, sdk]) {
+        await save(id, { path, content: "export {};\n", base: head, baseSha: null }).expect(200);
+      }
+      const both = await commit([lock, code]).expect(400);
+      expect(both.body).toMatchObject({
+        message: `An extension change is committed whole: also take ${kept}, ${sdk}`,
+      });
+      await commit([lock, code, kept, sdk]).expect(201);
+    });
+
+    it("keeps a draft saved since a change meant to give it up", async () => {
+      const { id, head } = await started();
+      const draft = { path: "notes.md", content: "# Un\n", base: head, baseSha: null };
+      const first = await save(id, draft).expect(200);
+      await save(id, { ...draft, content: "# Deux\n" }).expect(200);
+
+      await expect(
+        app.get(DraftsService).saveMany(id, {
+          branch: "main",
+          drafts: [],
+          remove: [{ path: draft.path, previous: (first.body as { updatedAt: string }).updatedAt }],
+        }),
+      ).rejects.toMatchObject({ problem: "draft_changed" });
+      expect(await listed(id)).toEqual([["notes.md", "added"]]);
+    });
+
+    it("says why an extension cannot be worked out, not that the server failed", async () => {
+      const { id } = await started();
+      await api()
+        .post(`/projects/${id}/extensions/alice--hello/removal/preview`)
+        .send({ branch: "nope", deleteTables: false, withDependants: false })
+        .expect(404);
+    });
+
     it("saves a whole feature of more than three files at once", async () => {
       const { id, head } = await started();
       const many = Array.from({ length: 8 }, (_, at) => ({
@@ -7506,6 +7632,208 @@ describe("the drafts of a project", () => {
       // Deleting a file is not creating an element.
       await saveAll(id, [{ ...draft("a.ts"), content: null }]).expect(400);
       expect(await listed(id)).toEqual([]);
+    });
+  });
+
+  describe("a package change as drafts (ADR 0089)", () => {
+    const change = (id: string) =>
+      api()
+        .post(`/projects/${id}/packages`)
+        .send({ branch: "main", action: "add", name: "necord", target: "apps/bot" });
+    const listed = async (id: string) => {
+      const { body } = await api()
+        .get(`/projects/${id}/repository/drafts`)
+        .query({ branch: "main" })
+        .expect(200);
+      return body.drafts.map((draft: { path: string }) => draft.path);
+    };
+    const commit = (id: string, paths: string[]) =>
+      api().post(`/projects/${id}/repository/commits`).send({
+        branch: "main",
+        message: "chore: add necord to apps/bot",
+        paths,
+      });
+
+    beforeEach(() => {
+      executor.lockfileConsistent = true;
+      executor.verified.length = 0;
+      executor.relockedOver.length = 0;
+      executor.packageFiles = [
+        { path: "package.json", content: '{"dependencies":{"necord":"7.1.2"}}\n' },
+        { path: "pnpm-lock.yaml", content: "lockfileVersion: '9.0'\n" },
+      ];
+    });
+
+    it("writes the files as drafts and commits nothing", async () => {
+      const { id, head } = await started();
+
+      const { body } = await change(id).expect(200);
+
+      expect(body.installed).toBe(true);
+      expect(await listed(id)).toEqual(["package.json", "pnpm-lock.yaml"]);
+      expect(executor.workspaces.get(id)!.branches.get("main")).toBe(head);
+    });
+
+    it("gives all of them up when one is, the authorization of a script with them", async () => {
+      const { id } = await started();
+      await change(id).expect(200);
+
+      await api()
+        .delete(`/projects/${id}/repository/drafts`)
+        .query({ branch: "main", path: "pnpm-lock.yaml" })
+        .expect(204);
+
+      expect(await listed(id)).toEqual([]);
+    });
+
+    it("works the lockfile out again for the first change when the second is given up", async () => {
+      const { id } = await started();
+      await change(id).expect(200);
+      executor.packageFiles = [
+        { path: "apps/bot/package.json", content: '{"dependencies":{"gripe":"2.0.0"}}\n' },
+        { path: "pnpm-lock.yaml", content: "lockfileVersion: '9.0'\n# both\n" },
+      ];
+      await change(id).expect(200);
+      expect(await listed(id)).toEqual(["apps/bot/package.json", "package.json", "pnpm-lock.yaml"]);
+
+      await api()
+        .delete(`/projects/${id}/repository/drafts`)
+        .query({ branch: "main", path: "apps/bot/package.json" })
+        .expect(204);
+
+      // The first change stays, with a lockfile worked out over its manifest alone.
+      expect(executor.relockedOver).toMatchObject([{ paths: ["package.json"] }]);
+      expect(await listed(id)).toEqual(["package.json", "pnpm-lock.yaml"]);
+      const { body } = await api()
+        .get(`/projects/${id}/repository/drafts/file`)
+        .query({ branch: "main", path: "pnpm-lock.yaml" })
+        .expect(200);
+      expect(body.content).toContain("# relocked");
+    });
+
+    it("gives up the lockfile too when no manifest is left, with no work out", async () => {
+      const { id } = await started();
+      await change(id).expect(200);
+
+      await api()
+        .delete(`/projects/${id}/repository/drafts`)
+        .query({ branch: "main", path: "package.json" })
+        .expect(204);
+
+      expect(await listed(id)).toEqual([]);
+      expect(executor.relockedOver).toEqual([]);
+    });
+
+    it("refuses a commit by a developer that allows an install script, and lets an admin do it", async () => {
+      const { id, head } = await started();
+      const workspace = await read(id, "pnpm-workspace.yaml").catch(() => undefined);
+      const written = `${workspace?.content ?? "packages:\n  - apps/*\n"}\nallowBuilds: { evil: true } # allowed by hand\n`;
+      await save(id, {
+        path: "pnpm-workspace.yaml",
+        content: written,
+        base: head,
+        baseSha: workspace?.sha ?? null,
+      }).expect(200);
+      const send = () =>
+        api()
+          .post(`/projects/${id}/repository/commits`)
+          .send({
+            branch: "main",
+            message: "chore: allow a script",
+            paths: ["pnpm-workspace.yaml"],
+          });
+
+      const asDeveloper = vi
+        .spyOn(app.get(SessionReader), "read")
+        .mockResolvedValue({ ...TEST_ACCOUNT, role: "developer" });
+      const reaches = vi.spyOn(app.get(ProjectAccess), "reaches").mockResolvedValue(true);
+      const refused = await send().expect(403);
+      expect(refused.body.problem).toBe("admin_only");
+      expect(JSON.stringify(refused.body)).toContain("evil");
+      expect(executor.workspaces.get(id)!.branches.get("main")).toBe(head);
+      asDeveloper.mockRestore();
+      reaches.mockRestore();
+
+      await send().expect(201);
+    });
+
+    it.each([
+      ["a boolean of YAML 1.1", "allowBuilds:\n  evil: yes\n"],
+      ["a merge key", "allowBuilds:\n  base: &b { evil: true }\n  <<: *b\n"],
+      ["a file that is not YAML", "allowBuilds:\n\tevil: true\n"],
+    ])(
+      "refuses a developer's commit of pnpm-workspace.yaml in a form a reader may not see: %s",
+      async (_name, extra) => {
+        const { id, head } = await started();
+        const workspace = await read(id, "pnpm-workspace.yaml").catch(() => undefined);
+        await save(id, {
+          path: "pnpm-workspace.yaml",
+          content: `${workspace?.content ?? "packages:\n  - apps/*\n"}\n${extra}`,
+          base: head,
+          baseSha: workspace?.sha ?? null,
+        }).expect(200);
+        const asDeveloper = vi
+          .spyOn(app.get(SessionReader), "read")
+          .mockResolvedValue({ ...TEST_ACCOUNT, role: "developer" });
+        const reaches = vi.spyOn(app.get(ProjectAccess), "reaches").mockResolvedValue(true);
+        try {
+          const refused = await api()
+            .post(`/projects/${id}/repository/commits`)
+            .send({ branch: "main", message: "chore: settings", paths: ["pnpm-workspace.yaml"] })
+            .expect(403);
+          expect(refused.body.problem).toBe("admin_only");
+        } finally {
+          asDeveloper.mockRestore();
+          reaches.mockRestore();
+        }
+      },
+    );
+
+    it("refuses a commit that takes the manifest without its lockfile", async () => {
+      const { id } = await started();
+      await change(id).expect(200);
+
+      const { body } = await commit(id, ["package.json"]).expect(400);
+
+      expect(JSON.stringify(body)).toContain("pnpm-lock.yaml");
+      expect(await listed(id)).toEqual(["package.json", "pnpm-lock.yaml"]);
+    });
+
+    it("refuses a lockfile that does not hold what the manifests ask", async () => {
+      const { id, head } = await started();
+      await change(id).expect(200);
+      executor.lockfileConsistent = false;
+
+      await commit(id, ["package.json", "pnpm-lock.yaml"]).expect(400);
+
+      expect(executor.workspaces.get(id)!.branches.get("main")).toBe(head);
+    });
+
+    it("commits the three together, and writes no lockfile after it", async () => {
+      const { id } = await started();
+      await change(id).expect(200);
+      const before = executor.calls.length;
+      const asked = vi.spyOn(executor, "startLockfile");
+      onTestFinished(() => asked.mockRestore());
+
+      await commit(id, ["package.json", "pnpm-lock.yaml"]).expect(201);
+
+      expect(executor.verified).toMatchObject([{ branch: "main" }]);
+      expect(
+        executor.commits
+          .at(-1)
+          ?.changes.map((file) => file.path)
+          .toSorted(),
+      ).toEqual(["package.json", "pnpm-lock.yaml"]);
+      await vi.waitFor(() =>
+        expect(
+          executor.calls
+            .slice(before)
+            .map((call) => call.action)
+            .filter((action) => action.startsWith("start")),
+        ).toEqual(["startChecks"]),
+      );
+      expect(asked).not.toHaveBeenCalled();
     });
   });
 
@@ -7977,6 +8305,34 @@ describe("the drafts of a project", () => {
       const deleted = await remove(id, { path: SHIP, rewrites }).expect(404);
       expect(deleted.body).toMatchObject({ problem: "not_found" });
       expect(await listed(id)).toEqual([[SHIP, "deleted"]]);
+    });
+
+    it("changes nothing when a deletion is given up and the executor cannot read the files (#1761)", async () => {
+      const { id, head } = await withModule();
+      const module = await read(id, MODULE);
+      await remove(id, {
+        path: SHIP,
+        rewrites: [{ path: MODULE, content: texts.without, base: head, baseSha: module.sha }],
+      }).expect(200);
+      const discard = () =>
+        api().delete(`/projects/${id}/repository/drafts`).query({ branch: "main", path: SHIP });
+
+      const reading = vi
+        .spyOn(executor, "file")
+        .mockRejectedValue(
+          new ExecutorError(503, "executor_unavailable", "The executor does not answer"),
+        );
+      const refused = await discard().expect(503);
+      reading.mockRestore();
+      expect(refused.body).toMatchObject({ problem: "executor_unavailable" });
+      expect(await listed(id)).toEqual([
+        [SHIP, "deleted"],
+        [MODULE, "modified"],
+      ]);
+
+      // Given up once it answers: the module lists the file again.
+      await discard().expect(204);
+      expect(await listed(id)).toEqual([]);
     });
 
     it("brings back the controller a deletion emptied when the file is kept (G1)", async () => {
@@ -11902,7 +12258,10 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       .post(`/projects/${id}/branch-merges?${pair}`)
       .send({ expected: { source: head(id, "dev"), target: head(id, "main") } })
       .expect(200);
-    expect(merged.body).toEqual({ commit: head(id, "dev"), method: "fast_forward" });
+    expect(merged.body).toEqual({
+      commit: head(id, "dev"),
+      method: "fast_forward",
+    });
     expect(head(id, "main")).toBe(head(id, "dev"));
   });
 
@@ -12231,6 +12590,86 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     executor.devUnavailable = true;
     expect((await check().expect(503)).body.problem).toBe("dev_unavailable");
     answered(await merge(id, "dev", "main"), 200);
+  });
+
+  // ADR 0091: two branches right each alone, whose lock files git puts together without a conflict.
+  it("says before a merge what the extensions of both branches contradict once put together", async () => {
+    const id = await project();
+    const entry = (name: string, extra: object = {}) => ({
+      id: `neithly-com/${name}`,
+      version: "1.0.0",
+      settings: {},
+      plan: "",
+      apps: ["api"],
+      source: { repository: `neithly-com/${name}`, folder: "", commit: "abc" },
+      files: [],
+      tables: [],
+      env: [],
+      routes: [],
+      providers: [],
+      nodes: [],
+      overrides: {},
+      ...extra,
+    });
+    const lock = (...entries: ReturnType<typeof entry>[]) =>
+      `${JSON.stringify(
+        {
+          version: 3,
+          extensions: Object.fromEntries(entries.map((e) => [e.id.replace("/", "--"), e])),
+        },
+        null,
+        2,
+      )}\n`;
+    const LOCK = "neithly-studio.extensions.json";
+    const auth = entry("basic-auth", { provides: ["auth.user@1"] });
+    const filler = (n: number) => entry(`filler-${n}`);
+    const needy = entry("permissions", { requires: [{ capability: "auth.user@1" }] });
+    // The base: Basic Auth and fillers that keep the two changes apart; main then adds what needs it,
+    // dev removes what gives it.
+    await change(id, "main", { [LOCK]: lock(auth, filler(1), filler(2), filler(3)) }, "feat: auth");
+    answered(await merge(id, "main", "dev"), 200);
+    await change(
+      id,
+      "main",
+      { [LOCK]: lock(auth, filler(1), filler(2), filler(3), needy) },
+      "feat: permissions",
+    );
+    await change(id, "dev", { [LOCK]: lock(filler(1), filler(2), filler(3)) }, "chore: drop auth");
+    const check = () =>
+      api().get(`/projects/${id}/branch-merges/extension-check?${pair("dev", "main")}`);
+
+    // The fake executor does not merge two changed texts as git does: it answers what git would.
+    const together = vi
+      .spyOn(executor, "mergeTexts")
+      .mockResolvedValue({ content: lock(filler(1), filler(2), filler(3), needy), conflicts: 0 });
+    const { body } = await check().expect(200);
+    expect(together).toHaveBeenCalledWith(id, {
+      ours: lock(auth, filler(1), filler(2), filler(3), needy),
+      ancestor: lock(auth, filler(1), filler(2), filler(3)),
+      theirs: lock(filler(1), filler(2), filler(3)),
+    });
+    expect(body.conflict).toBe(false);
+    // What the dialog may offer: Basic Auth, removed on dev, is what Permissions lacks.
+    expect(body.fixes).toEqual([
+      {
+        broken: { key: "neithly-com--permissions", name: "neithly-com/permissions" },
+        lacks: "auth.user@1",
+        keep: {
+          id: "neithly-com/basic-auth",
+          slug: "basic-auth",
+          name: "neithly-com/basic-auth",
+          apps: ["api"],
+        },
+      },
+    ]);
+    expect(body.problems.join()).toMatch(
+      /needs auth.user@1, which no extension of the project gives/,
+    );
+    // A lock that cannot be read is said as a problem, not a failure.
+    together.mockResolvedValue({ content: "{ not json", conflicts: 0 });
+    const broken = await check().expect(200);
+    expect(broken.body.problems.join()).toMatch(/cannot be read/);
+    together.mockRestore();
   });
 
   describe("settling the conflicts of a merge (K27)", () => {

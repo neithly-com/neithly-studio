@@ -4,27 +4,43 @@ import { join, relative, resolve } from "node:path";
 
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { extensionCalls, readFile as readElements, withTypedNodeCalls } from "@repo/element-index";
+import { PERMISSIONS_FILE, ROLES_FILE } from "@repo/extensions/adopt-roles";
 import {
+  type InstallInput,
   type InstallResult,
+  importsPackage,
   type LockedExtension,
+  keptPath,
   LOCK_FILES,
   lockSource,
-  planInstall,
+  planInstallSet,
   planOverrides,
-  planRemove,
+  planRemoveSet,
   pluggedHooks,
   readLock,
   SDK_FOLDER,
 } from "@repo/extensions/apply";
-import type { Extension } from "@repo/extensions/extension";
+import {
+  type Candidate,
+  type Catalog,
+  dependantsOf,
+  keyOfId,
+  removalSet,
+  type Resolution,
+  resolveInstall,
+} from "@repo/extensions/dependencies";
+import { type Extension, extensionSchema } from "@repo/extensions/extension";
+import { messageText, saidOf } from "@repo/extensions/messages";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
+import { closedRows } from "@repo/extensions/removal-list";
 import {
   ExtensionStore,
   type InstalledExtension,
   readExtensionFile,
   readPlan,
 } from "@repo/extensions/store";
+import { compareVersions, parseVersion } from "@repo/extensions/versions";
 import type {
   AddExtension,
   ExtensionPreview,
@@ -34,24 +50,40 @@ import type {
   SetRouteOverrides,
 } from "@repo/schemas";
 
+import { type ApiEnv, ENV } from "#src/env";
 import { GitHub } from "#src/extensions/github";
+import { type Listed, MarketplaceService } from "#src/extensions/marketplace.service";
 import { sdkFiles } from "#src/extensions/sdk-files";
 import { ApplicationsService } from "#src/projects/applications.service";
-import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
-import { PLATFORM_AUTHOR, RepositoryService } from "#src/projects/repository/repository.service";
+import { DraftsService } from "#src/projects/branches/drafts.service";
+import type { ReadShown } from "#src/projects/branches/shown-files";
+import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-client";
+import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
 
 /** Why a module cannot be added: the API says it as `problem`, with the list of reasons. */
 export class ExtensionNotAdded extends ConflictException {
   constructor(message: string, problems: string[]) {
-    super({ statusCode: 409, problem: "extension_not_added", message, problems });
+    super({
+      statusCode: 409,
+      problem: "extension_not_added",
+      message,
+      problems,
+      said: saidOf([message, ...problems]),
+    });
   }
 }
 
 /** Why a module cannot be removed: the API says it as `problem`, with the list of reasons. */
 export class ExtensionNotRemoved extends ConflictException {
   constructor(message: string, problems: string[]) {
-    super({ statusCode: 409, problem: "extension_not_removed", message, problems });
+    super({
+      statusCode: 409,
+      problem: "extension_not_removed",
+      message,
+      problems,
+      said: saidOf([message, ...problems]),
+    });
   }
 }
 
@@ -62,16 +94,13 @@ export class RoutesNotChanged extends ConflictException {
   }
 }
 
-const isMissing = (error: unknown) =>
-  error instanceof ExecutorError && error.problem === "not_found";
-
-/** The name of the branch a module is added on: free in the repository. */
-const BRANCH_PREFIX = "ext/";
+/** A branch as the editor showed it at one moment. */
+type Shown = { head: string; read: ReadShown };
 
 /**
  * The modules of the projects (ADR 0051): what adding one to applications writes, shown first,
- * then committed on a branch of its own that the person merges from the editor. The tool never
- * runs the code of the extension: it applies its plan.
+ * then written as drafts of the branch the developer indicates (ADR 0091): the tool commits
+ * nothing. It never runs the code of the extension: it applies its plan.
  */
 @Injectable()
 export class ProjectExtensionsService {
@@ -81,6 +110,9 @@ export class ProjectExtensionsService {
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
     @Inject(GitHub) private readonly github: GitHub,
+    @Inject(DraftsService) private readonly drafts: DraftsService,
+    @Inject(MarketplaceService) private readonly marketplace: MarketplaceService,
+    @Inject(ENV) private readonly env: Pick<ApiEnv, "TOOL_VERSION">,
   ) {}
 
   /** The files of versions installed before, by commit: an archive is read once. */
@@ -101,6 +133,9 @@ export class ProjectExtensionsService {
         routes: locked.routes.map(({ method, path }) => ({ method, path })),
         providers: locked.providers.map(({ kind, name }) => ({ kind, name })),
         overrides: locked.overrides,
+        reason: locked.reason ?? "chosen",
+        provides: [...((locked.provides as readonly string[] | undefined) ?? [])],
+        requires: (locked.requires ?? []).map((each) => ({ ...each })),
       })),
     };
   }
@@ -115,13 +150,72 @@ export class ProjectExtensionsService {
     return found;
   }
 
+  /** The folders of the applications each module is added to, on the branches given. */
+  async appsOfModules(projectId: string, branches: readonly string[]) {
+    const found = new Map<string, Set<string>>();
+    for (const branch of branches) {
+      const { extensions } = await this.lockOf(projectId, branch);
+      for (const [key, { apps }] of Object.entries(extensions)) {
+        found.set(key, new Set([...(found.get(key) ?? []), ...apps]));
+      }
+    }
+    return found;
+  }
+
   /** What adding the module of `slug` would write, and why it could not. */
   async preview(projectId: string, slug: string, body: AddExtension): Promise<ExtensionPreview> {
-    const { result, settings, key, plan, previous, conflicts } = await this.work(
-      projectId,
-      slug,
-      body,
-    );
+    const work = await this.work(projectId, slug, body);
+    const { resolution, installed, key, settings, plan, result, previous, conflicts } = work;
+    const set = this.setOf(resolution, work.pending);
+    const shared = {
+      set,
+      choices: resolution.choices.map((choice) => ({
+        capability: choice.capability,
+        options: choice.options.map((option) => ({
+          ...option,
+          name: this.nameOf(keyOfId(option.id)),
+        })),
+      })),
+      satisfied: resolution.satisfied.map(({ capability, by, version }) => ({
+        capability,
+        by,
+        version,
+      })),
+      declaredConflicts: resolution.conflicts,
+      adaptations: resolution.adaptations.map((each) => ({ ...each, range: each.range ?? null })),
+    };
+    if (!result) {
+      // The person has to choose, or something stands in the way, or a release has to be imported:
+      // no file is known yet.
+      const warnings = [
+        ...resolution.warnings,
+        ...(work.pending.length > 0
+          ? [
+              `${work.pending.map((step) => step.id).join(", ")} must be imported first: its files are shown once it is`,
+            ]
+          : []),
+      ];
+      return {
+        plan: key,
+        settings,
+        installed: previous?.version ?? null,
+        conflicts: [],
+        files: [],
+        tables: [],
+        renamable: [],
+        routes: plan.operations.flatMap((each) =>
+          each.op === "route" ? [{ method: each.method, path: each.path }] : [],
+        ),
+        env: [],
+        providers: [],
+        hooks: [],
+        dependencies: [],
+        ...shared,
+        problems: resolution.problems,
+        said: saidOf([...resolution.problems, ...warnings]),
+        warnings,
+      };
+    }
     const before = new Set(
       result.changes.filter((change) => change.content !== null).map((change) => change.path),
     );
@@ -151,7 +245,7 @@ export class ProjectExtensionsService {
       providers: plan.operations.flatMap((each) =>
         each.op === "provider" ? [{ kind: each.kind, name: each.name }] : [],
       ),
-      hooks: pluggedHooks(result.lock, slug).map(({ at, before, after }) => ({
+      hooks: pluggedHooks(result.lock, installed.extension.key).map(({ at, before, after }) => ({
         at,
         before: before.map((key) => this.nameOf(key)),
         after: after.map((key) => this.nameOf(key)),
@@ -159,8 +253,10 @@ export class ProjectExtensionsService {
       dependencies: plan.operations.flatMap((each) =>
         each.op === "dependency" ? Object.keys(each.catalog) : [],
       ),
+      ...shared,
       problems: result.problems,
-      warnings: result.warnings,
+      warnings: [...resolution.warnings, ...result.warnings],
+      said: saidOf([...result.problems, ...resolution.warnings, ...result.warnings]),
     };
   }
 
@@ -169,11 +265,55 @@ export class ProjectExtensionsService {
     return this.store.find(key)?.extension.name ?? key;
   }
 
-  /** Adds the module of `slug` on a new branch from `body.branch`, to merge from the editor. */
+  /** The steps of a resolution as the console shows them. */
+  private setOf(
+    resolution: Resolution,
+    pending: readonly PendingImport[],
+  ): ExtensionPreview["set"] {
+    return resolution.steps.map((step) => ({
+      id: step.id,
+      key: step.key,
+      name: step.extension?.name ?? this.nameOf(step.key),
+      version: step.version,
+      action: step.action,
+      reason: step.reason,
+      requiredBy: step.requiredBy,
+      follows: step.follows,
+      verified: step.verified,
+      importFrom: pending.find((each) => each.key === step.key)?.from ?? null,
+    }));
+  }
+
+  /**
+   * Adds the module of `slug`, and what it needs, as drafts of `body.branch` (ADR 0091): one plan,
+   * all or none. The tool commits nothing: the developer reads the changes and commits them.
+   */
   async add(projectId: string, slug: string, body: AddExtension) {
-    const { result, installed, previous } = await this.work(projectId, slug, body);
-    if (result.problems.length > 0) {
-      throw new ExtensionNotAdded(`${installed.extension.name} cannot be added`, result.problems);
+    const work = await this.work(projectId, slug, body);
+    const { result, installed, resolution } = work;
+    if (resolution.choices.length > 0) {
+      throw new ExtensionNotAdded(
+        `${installed.extension.name} needs a choice`,
+        resolution.choices.map((choice) => `Choose what gives ${choice.capability}`),
+      );
+    }
+    if (resolution.problems.length > 0) {
+      throw new ExtensionNotAdded(
+        `${installed.extension.name} cannot be added`,
+        resolution.problems,
+      );
+    }
+    if (work.pending.length > 0) {
+      throw new ExtensionNotAdded(
+        `${installed.extension.name} needs extensions the instance does not have yet`,
+        work.pending.map((step) => `Import ${step.id} ${step.version} first`),
+      );
+    }
+    if (!result || result.problems.length > 0) {
+      throw new ExtensionNotAdded(
+        `${installed.extension.name} cannot be added`,
+        result?.problems ?? [],
+      );
     }
     if (result.changes.length === 0) {
       throw new ExtensionNotAdded(
@@ -181,19 +321,48 @@ export class ProjectExtensionsService {
         ["The branch has this version with these settings already"],
       );
     }
-    const name = await this.freeBranch(projectId, `${BRANCH_PREFIX}${slug}`);
-    const created = await this.repositories.createBranch(projectId, { name, from: body.branch });
-    const committed = await this.repositories.commit(projectId, {
-      branch: created.name,
-      parent: created.head,
-      message:
-        previous === undefined
-          ? `feat: add the extension ${installed.extension.id} ${installed.extension.version}`
-          : `feat: update the extension ${installed.extension.id} to ${installed.extension.version}`,
-      author: PLATFORM_AUTHOR,
-      changes: result.changes,
-    });
-    return { branch: committed.branch, commit: committed.commit };
+    const files = await this.toDrafts(projectId, body.branch, work.read!, result.changes);
+    return {
+      branch: body.branch,
+      files,
+      extensions: resolution.steps.filter((step) => step.action !== "keep").map((step) => step.key),
+    };
+  }
+
+  /**
+   * Writes changes as the drafts of a branch, all or none. `read` is the branch as the changes were
+   * worked out from, never a later one: a draft saved since refuses them all (#1709). A file only a
+   * draft has is given up when the change deletes it.
+   */
+  private async toDrafts(
+    projectId: string,
+    branch: string,
+    { head, read }: Shown,
+    formatted: { path: string; content: string | null }[],
+  ) {
+    const drafts: {
+      path: string;
+      content: string | null;
+      base: string;
+      baseSha: string | null;
+      previous?: string | null;
+    }[] = [];
+    const givenUp: { path: string; previous: string | null }[] = [];
+    for (const change of formatted) {
+      const now = await read(change.path);
+      if (change.content === null) {
+        if (now === undefined) continue;
+        if (now.baseSha === null) givenUp.push({ path: change.path, previous: now.previous });
+        else drafts.push({ ...now, path: change.path, content: null });
+      } else if (now === undefined) {
+        drafts.push({ path: change.path, content: change.content, base: head, baseSha: null });
+      } else if (now.content !== change.content) {
+        drafts.push({ ...now, path: change.path, content: change.content });
+      }
+    }
+    if (drafts.length === 0 && givenUp.length === 0) return [];
+    await this.drafts.saveMany(projectId, { branch, drafts, remove: givenUp });
+    return [...drafts, ...givenUp].map((draft) => draft.path).toSorted();
   }
 
   /** What removing the module of `slug` from a branch would write. */
@@ -202,13 +371,17 @@ export class ProjectExtensionsService {
     slug: string,
     body: RemoveProjectExtension,
   ): Promise<ExtensionRemoval> {
-    const result = await this.removal(projectId, slug, body);
+    const { result, removes, lock } = await this.removal(projectId, slug, body);
+    const neededBy = dependantsOf(lock, slug).map((key) => ({ key, name: this.nameOf(key) }));
     const existing = await this.existingOf(
       projectId,
       body.branch,
       result.changes.filter((change) => change.content !== null).map((change) => change.path),
     );
+    const warnings = [...result.warnings, ...(await this.callsLeft(projectId, body.branch, slug))];
     return {
+      neededBy,
+      removes,
       files: result.changes.map((change) => ({
         path: change.path,
         change:
@@ -216,11 +389,21 @@ export class ProjectExtensionsService {
       })),
       tables: result.tables,
       problems: result.problems,
-      warnings: [...result.warnings, ...(await this.callsLeft(projectId, body.branch, slug))],
+      warnings,
+      said: saidOf([...result.problems, ...warnings]),
+      notices: await Promise.all(
+        removes.flatMap((key) => {
+          const removal = lock.extensions[key]?.removal;
+          return removal ? [this.notice(projectId, body.branch, key, removal)] : [];
+        }),
+      ),
     };
   }
 
-  /** Removes the module of `slug` on a new branch from `body.branch`, to merge from the editor. */
+  /**
+   * Removes the module of `slug` as drafts of `body.branch`, with the extensions that need it when
+   * `withDependants` says so, those that need others first: the tool commits nothing.
+   */
   async remove(projectId: string, slug: string, body: RemoveProjectExtension) {
     // Its rows go with the next migration: the name typed again says it was meant.
     if (body.deleteTables && body.confirm !== slug) {
@@ -228,30 +411,28 @@ export class ProjectExtensionsService {
         `confirm is not ${slug}`,
       ]);
     }
-    const result = await this.removal(projectId, slug, body);
+    const { result, removes, shown } = await this.removal(projectId, slug, body);
     if (result.problems.length > 0) {
       throw new ExtensionNotRemoved(`${slug} cannot be removed`, result.problems);
     }
-    const name = await this.freeBranch(projectId, `${BRANCH_PREFIX}${slug}-removal`);
-    const created = await this.repositories.createBranch(projectId, { name, from: body.branch });
-    const committed = await this.repositories.commit(projectId, {
-      branch: created.name,
-      parent: created.head,
-      message: body.deleteTables
-        ? `feat: remove the extension ${slug} and its tables`
-        : `feat: remove the extension ${slug}, keeping its tables`,
-      author: PLATFORM_AUTHOR,
-      changes: await this.formatted(projectId, body.branch, result.changes),
-    });
-    return { branch: committed.branch, commit: committed.commit };
+    const changes = await this.changed(
+      projectId,
+      body.branch,
+      result.changes,
+      async (path) => (await shown.read(path))?.content,
+    );
+    const files = await this.toDrafts(projectId, body.branch, shown, changes);
+    return { branch: body.branch, files, extensions: removes };
   }
 
   /**
-   * Changes the path, access or rate limit of routes of a module on a branch of its own: the lock
+   * Changes the path, access or rate limit of routes of a module, as drafts of the branch: the lock
    * file and the lists of its apps, never its files.
    */
   async setOverrides(projectId: string, slug: string, body: SetRouteOverrides) {
-    const project = await this.projectFiles(projectId, body.branch, slug, []);
+    const shown = await this.drafts.shown(projectId, body.branch);
+    const reader = async (path: string) => (await shown.read(path))?.content;
+    const project = await this.projectFiles(projectId, body.branch, [slug], [], reader);
     const result = planOverrides({
       slug,
       overrides: body.overrides,
@@ -261,16 +442,9 @@ export class ProjectExtensionsService {
     if (result.problems.length > 0) {
       throw new RoutesNotChanged(`The routes of ${slug} cannot change so`, result.problems);
     }
-    const name = await this.freeBranch(projectId, `${BRANCH_PREFIX}${slug}-routes`);
-    const created = await this.repositories.createBranch(projectId, { name, from: body.branch });
-    const committed = await this.repositories.commit(projectId, {
-      branch: created.name,
-      parent: created.head,
-      message: `feat: change the routes of the extension ${slug}`,
-      author: PLATFORM_AUTHOR,
-      changes: await this.formatted(projectId, body.branch, result.changes),
-    });
-    return { branch: committed.branch, commit: committed.commit };
+    const changes = await this.changed(projectId, body.branch, result.changes, reader);
+    const files = await this.toDrafts(projectId, body.branch, shown, changes);
+    return { branch: body.branch, files, extensions: [slug] };
   }
 
   /**
@@ -325,14 +499,82 @@ export class ProjectExtensionsService {
       : left;
   }
 
+  /**
+   * Whether the code of an application imports a package its extensions brought (#1562): one that
+   * does stays in its `package.json`. A search cut short, or that fails, says yes for all: a
+   * package is never taken out on a guess.
+   */
+  private async importedPackages(
+    projectId: string,
+    branch: string,
+    removes: readonly string[],
+    project: ReadonlyMap<string, string>,
+  ) {
+    const names = new Set<string>();
+    for (const slug of removes) {
+      const text = project.get(`packages/${slug}/package.json`);
+      if (text === undefined) continue;
+      try {
+        const { dependencies = {} } = JSON.parse(text) as { dependencies?: Record<string, string> };
+        for (const name of Object.keys(dependencies)) {
+          if (!name.startsWith("@repo/")) names.add(name);
+        }
+      } catch {
+        // A manifest that does not read brought nothing that can be told.
+      }
+    }
+    const found = new Map<string, { path: string; text: string }[]>();
+    let sure = true;
+    await Promise.all(
+      [...names].map(async (name) => {
+        try {
+          const search = await this.executor.search(projectId, {
+            branch,
+            query: name,
+            caseSensitive: true,
+            wholeWord: false,
+            regex: false,
+            drafts: [],
+          });
+          if (search.timedOut || search.truncated) sure = false;
+          found.set(
+            name,
+            search.files.flatMap((file) =>
+              file.lines.map((line) => ({ path: file.path, text: line.text })),
+            ),
+          );
+        } catch {
+          sure = false;
+        }
+      }),
+    );
+    return (app: string, name: string) =>
+      !sure ||
+      (found.get(name) ?? []).some(
+        (hit) => hit.path.startsWith(`apps/${app}/`) && importsPackage(hit.text, name),
+      );
+  }
+
   private async removal(projectId: string, slug: string, body: RemoveProjectExtension) {
-    const project = await this.projectFiles(projectId, body.branch, slug, []);
-    return planRemove({
-      slug,
-      deleteTables: body.deleteTables,
-      projectFile: (path) => project.get(path),
-      sdkFiles: sdkFiles(),
-    });
+    const shown = await this.drafts.shown(projectId, body.branch);
+    const reader = async (path: string) => (await shown.read(path))?.content;
+    // As the drafts have it: a module added and not committed yet counts.
+    const lock = await this.lockOf(projectId, body.branch, reader);
+    const removes =
+      body.withDependants && slug in lock.extensions ? removalSet(lock, slug) : [slug];
+    const project = await this.projectFiles(projectId, body.branch, removes, [], reader);
+    const imported = await this.importedPackages(projectId, body.branch, removes, project);
+    // The tables of the others that go with it are kept unless the person asked for them all.
+    const result = planRemoveSet(
+      removes.map((each) => ({
+        slug: each,
+        deleteTables: body.deleteTables && each === slug,
+        projectFile: (path: string) => project.get(path),
+        sdkFiles: sdkFiles(),
+        imported,
+      })),
+    );
+    return { result, removes, shown, lock };
   }
 
   /**
@@ -362,15 +604,11 @@ export class ProjectExtensionsService {
     );
   }
 
-  /** `name`, or the first of `name-2`, `name-3`… that the repository does not have. */
-  private async freeBranch(projectId: string, name: string) {
-    const { branches } = await this.executor.describeWorkspace(projectId);
-    const taken = new Set(branches.map((branch) => branch.name));
-    let free = name;
-    for (let next = 2; taken.has(free); next++) free = `${name}-${next}`;
-    return free;
-  }
-
+  /**
+   * What adding `slug` comes to: the extensions it brings (ADR 0091), the plan of each, and what
+   * writing them all would change. `result` is absent while the person has to choose, something
+   * stands in the way, or an extension has to be imported before its files can be read.
+   */
   private async work(projectId: string, slug: string, body: AddExtension) {
     const installed = this.store.find(slug);
     if (!installed)
@@ -378,51 +616,93 @@ export class ProjectExtensionsService {
     const { extension } = installed;
     const settings = planSettingsOf(extension, body.settings);
     const key = planKey(settings);
-    const raw = readPlan(installed, key);
-    if (raw === undefined) {
-      throw new ExtensionNotAdded(`${extension.name} has no plan for ${key}`, [
-        `plans/${key}.json is not in the extension`,
-      ]);
-    }
-    const read = planSchema.safeParse(raw);
-    if (!read.success) {
-      throw new ExtensionNotAdded(`The plan ${key} of ${extension.name} is not valid`, [
-        read.error.message,
-      ]);
-    }
-    const plan = read.data;
-    // What the plan does is what the manifest announced: the person read the permissions (E7).
-    const planProblems = [
-      ...problemsOfPlan(plan, extension.slug),
-      ...permissionProblems(plan, extension, `plans/${key}.json`),
-    ];
-    if (planProblems.length > 0) {
-      throw new ExtensionNotAdded(
-        `The plan ${key} of ${extension.name} is not valid`,
-        planProblems,
-      );
-    }
+    const plan = this.planOf(installed, settings);
+    const shown = await this.drafts.shown(projectId, body.branch);
+    const reader = async (path: string) => (await shown.read(path))?.content;
+    const lock = await this.lockOf(projectId, body.branch, reader);
     const apps = await this.appsOf(projectId, body.apps);
-    const project = await this.projectFiles(
-      projectId,
-      body.branch,
-      slug,
-      apps.map((app) => app.folder),
-    );
-    const previous = readLock(lockSource((path) => project.get(path))).extensions[slug];
-    const base = previous ? await this.baseOf(installed, previous) : undefined;
-    const result: InstallResult = planInstall({
-      extension,
-      plan,
-      settings,
+    const { catalog, sources } = await this.catalog();
+    const resolution = resolveInstall({
+      root: extension,
+      lock,
+      catalog,
+      toolVersion: this.env.TOOL_VERSION,
       apps,
-      source: sourceOf(installed),
-      extensionFile: (path) => readExtensionFile(installed, path),
-      projectFile: (path) => project.get(path),
-      sdkFiles: sdkFiles(),
-      baseFile: base && ((path) => base(path)),
-      renames: body.tables,
+      ...(body.use ? { use: body.use } : {}),
+      ...(body.allowDeclared ? { allowDeclared: true } : {}),
     });
+    const previous = lock.extensions[slug];
+    const none = {
+      resolution,
+      settings,
+      key,
+      plan,
+      installed,
+      previous,
+      conflicts: [] as string[],
+    };
+
+    // The versions of the set that the instance does not hold: imported first, from the registry.
+    const pending: PendingImport[] = [];
+    const inputs: { step: (typeof resolution.steps)[number]; stored: InstalledExtension }[] = [];
+    for (const step of resolution.steps) {
+      if (!step.extension) continue;
+      const stored = this.store.find(step.key);
+      if (stored && stored.extension.version === step.version) inputs.push({ step, stored });
+      else
+        pending.push({
+          key: step.key,
+          id: step.id,
+          version: step.version,
+          from: sources.get(step.key)?.(step.version) ?? null,
+        });
+    }
+    if (resolution.problems.length > 0 || resolution.choices.length > 0 || pending.length > 0) {
+      return { ...none, pending, result: undefined, read: undefined };
+    }
+
+    const slugs = inputs.map(({ step }) => step.key);
+    const project = await this.projectFiles(projectId, body.branch, slugs, body.apps, reader);
+    const installs: InstallInput[] = [];
+    // The versions installed that could not be read: what the person changed cannot be told apart.
+    const unread: string[] = [];
+    for (const { step, stored } of inputs) {
+      const here = step.key === slug;
+      const own = planSettingsOf(
+        stored.extension,
+        here ? body.settings : (lock.extensions[step.key]?.settings ?? {}),
+      );
+      const stepPlan = here ? plan : this.planOf(stored, own);
+      const before = lock.extensions[step.key];
+      const base = before ? await this.baseOf(stored, before) : undefined;
+      if (before && !base) unread.push(`${stored.extension.name} ${before.version}`);
+      installs.push({
+        extension: stored.extension,
+        plan: stepPlan,
+        settings: own,
+        apps,
+        source: sourceOf(stored),
+        extensionFile: (path) => readExtensionFile(stored, path),
+        projectFile: (path) => project.get(path),
+        sdkFiles: sdkFiles(),
+        ...(base ? { baseFile: (path: string) => base(path) } : {}),
+        ...(here ? { renames: body.tables } : {}),
+        reason: step.reason,
+      });
+    }
+    const result: InstallResult = planInstallSet(installs, {
+      allowDeclared: body.allowDeclared === true,
+    });
+    if (unread.length > 0) {
+      result.problems.push(
+        ...unread.map(
+          (each) =>
+            `GitHub did not give ${each}, the version installed: without it your changes would be replaced. Try again.`,
+        ),
+      );
+      // They announce the replacement this refusal prevents.
+      result.warnings = [];
+    }
     // Both the person and the new version changed these: merged as git does, in conflict markers
     // where they touch the same lines, to solve in the editor before the branch is merged.
     const conflicts: string[] = [];
@@ -433,16 +713,131 @@ export class ProjectExtensionsService {
       if (change) change.content = merged.content;
     }
     if (result.problems.length === 0) {
-      result.changes.push(
-        ...(await this.typedCalls(projectId, body.branch, slug, result, project)),
-      );
+      for (const each of slugs) {
+        result.changes.push(
+          ...(await this.typedCalls(projectId, body.branch, each, result, project, reader)),
+        );
+      }
     }
     if (result.problems.length === 0) {
-      // What the install writes that the branch has already: listed as a change and committed as
-      // an empty commit otherwise (E4).
-      result.changes = await this.changed(projectId, body.branch, result.changes);
+      // What the install writes that the branch has already: listed as a change and written as an
+      // empty change otherwise (E4).
+      result.changes = await this.changed(projectId, body.branch, result.changes, reader);
     }
-    return { result, settings, key, plan, installed, previous, conflicts };
+    return { ...none, conflicts, pending, result, read: shown };
+  }
+
+  /** The plan of an extension for its settings, read and checked: what it does is what it announced. */
+  private planOf(installed: InstalledExtension, settings: Record<string, boolean | string>) {
+    const { extension } = installed;
+    const key = planKey(settings);
+    const raw = readPlan(installed, key);
+    if (raw === undefined) {
+      throw new ExtensionNotAdded(messageText({ code: "brokenPlan", extension: extension.name }), [
+        `plans/${key}.json is not in the extension`,
+      ]);
+    }
+    const read = planSchema.safeParse(raw);
+    if (!read.success) {
+      throw new ExtensionNotAdded(messageText({ code: "brokenPlan", extension: extension.name }), [
+        `plans/${key}.json: ${read.error.message}`,
+      ]);
+    }
+    // What the plan does is what the manifest announced: the person read the permissions (E7).
+    const planProblems = [
+      ...problemsOfPlan(read.data, extension.slug).map(
+        (problem) => `plans/${key}.json: ${problem}`,
+      ),
+      ...permissionProblems(read.data, extension, `plans/${key}.json`),
+    ];
+    if (planProblems.length > 0) {
+      throw new ExtensionNotAdded(
+        messageText({ code: "brokenPlan", extension: extension.name }),
+        planProblems,
+      );
+    }
+    return read.data;
+  }
+
+  /**
+   * What the calculation of an install knows of the extensions (ADR 0091): those of the instance,
+   * each in the version it holds, and the releases the registry lists, with the relations it copies
+   * from their manifests. A release only the registry lists carries what the registry says, and is
+   * imported before it is written. `sources` tells where to import one from, by key and version.
+   */
+  private async catalog(): Promise<{
+    catalog: Catalog;
+    sources: Map<string, (version: string) => PendingImport["from"]>;
+  }> {
+    const listed = await this.marketplace.entries();
+    const byId = new Map<string, Candidate[]>();
+    const sources = new Map<string, (version: string) => PendingImport["from"]>();
+    const verifiedIds = new Set<string>();
+    for (const entry of listed) {
+      if (entry.badges.some((badge) => badge === "official" || badge === "verified")) {
+        verifiedIds.add(entry.id);
+      }
+      sources.set(entry.key, (version) => importOf(entry, version));
+    }
+    const add = (candidate: Candidate) => {
+      const list = byId.get(candidate.extension.id) ?? [];
+      list.push(candidate);
+      byId.set(candidate.extension.id, list);
+    };
+    for (const stored of this.store.read().extensions) {
+      if (stored.extension.kind !== "module") continue;
+      add({
+        extension: stored.extension,
+        verified: verifiedIds.has(stored.extension.id),
+        revoked: false,
+      });
+    }
+    for (const entry of listed) {
+      for (const version of entry.versions) {
+        // The instance's own copy of a version has its whole manifest: it is the one used.
+        if (byId.get(entry.id)?.some((each) => each.extension.version === version.version))
+          continue;
+        const read = extensionSchema.safeParse({
+          manifest: 2,
+          kind: entry.kind,
+          id: entry.id,
+          name: entry.name,
+          version: version.version,
+          ...(version.targets.length > 0 ? { targets: version.targets } : {}),
+          engines: version.engines,
+          ...(version.provides ? { provides: version.provides } : {}),
+          ...(version.requires ? { requires: version.requires } : {}),
+          ...(version.conflicts ? { conflicts: version.conflicts } : {}),
+          ...(version.integrates ? { integrates: version.integrates } : {}),
+        });
+        // A version the tool cannot read is not offered: it would break the calculation.
+        if (!read.success || read.data.kind !== "module") continue;
+        add({
+          extension: read.data,
+          verified: version.verified || verifiedIds.has(entry.id),
+          revoked: version.revoked,
+        });
+      }
+    }
+    const newestFirst = (a: Candidate, b: Candidate) => {
+      const left = parseVersion(a.extension.version);
+      const right = parseVersion(b.extension.version);
+      return left && right ? compareVersions(right, left) : 0;
+    };
+    for (const list of byId.values()) list.sort(newestFirst);
+    const catalog: Catalog = {
+      versionsOf: (id) => byId.get(id) ?? [],
+      providersOf: (capability) =>
+        [...byId.entries()]
+          .filter(([, list]) =>
+            list.some((each) =>
+              ((each.extension.provides ?? []) as readonly string[]).includes(capability),
+            ),
+          )
+          .map(([id]) => id),
+      isVerified: (id) => verifiedIds.has(id),
+    };
+    return { catalog, sources };
   }
 
   /** The changes that make a difference to `branch`: the content as the editor formats it. */
@@ -450,11 +845,10 @@ export class ProjectExtensionsService {
     projectId: string,
     branch: string,
     changes: { path: string; content: string | null }[],
+    reader: (path: string) => Promise<string | undefined>,
   ) {
     const formatted = await this.formatted(projectId, branch, changes);
-    const current = await Promise.all(
-      formatted.map((change) => this.read(projectId, branch, change.path)),
-    );
+    const current = await Promise.all(formatted.map((change) => reader(change.path)));
     return formatted.filter((change, index) => (change.content ?? undefined) !== current[index]);
   }
 
@@ -469,6 +863,7 @@ export class ProjectExtensionsService {
     slug: string,
     { changes, lock, warnings }: InstallResult,
     project: ReadonlyMap<string, string>,
+    reader: (path: string) => Promise<string | undefined>,
   ) {
     const apps = lock.extensions[slug]?.apps ?? [];
     const nodes = Object.entries(lock.extensions)
@@ -500,11 +895,7 @@ export class ProjectExtensionsService {
       [...apps.map((app) => `apps/${app}/src/extensions.ts`), ...nodes, ...callers].map(
         async (path) => ({
           path,
-          text:
-            written.get(path) ??
-            project.get(path) ??
-            (await this.read(projectId, branch, path)) ??
-            "",
+          text: written.get(path) ?? project.get(path) ?? (await reader(path)) ?? "",
         }),
       ),
     );
@@ -573,20 +964,44 @@ export class ProjectExtensionsService {
     });
   }
 
-  /** The files of the project the install reads, those absent left out. */
-  private async projectFiles(projectId: string, branch: string, slug: string, apps: string[]) {
-    const lock = await this.lockOf(projectId, branch);
-    const folders = new Set([...apps, ...(lock.extensions[slug]?.apps ?? [])]);
+  /**
+   * The files of the project the install of `slugs` reads, those absent left out: as the editor
+   * shows them (the drafts over the head) when a reader is given, else as the branch has them.
+   */
+  private async projectFiles(
+    projectId: string,
+    branch: string,
+    slugs: readonly string[],
+    apps: readonly string[],
+    reader?: (path: string) => Promise<string | undefined>,
+  ) {
+    const lock = await this.lockOf(projectId, branch, reader);
+    const folders = new Set([
+      ...apps,
+      ...slugs.flatMap((slug) => lock.extensions[slug]?.apps ?? []),
+    ]);
     const paths = [
       ...LOCK_FILES,
       "pnpm-workspace.yaml",
       "packages/db/src/schema.ts",
       "packages/db/src/extensions.ts",
       "packages/db/package.json",
-      `packages/${slug}/package.json`,
-      `packages/${slug}/tsconfig.json`,
+      // What the calculation reads beside the extension: the roles the project had before
+      // Permissions, and the rules Scope marks.
+      ROLES_FILE,
+      PERMISSIONS_FILE,
+      // Those of the others too: a package one of them needs stays in the application.
+      ...Object.keys(lock.extensions).map((slug) => `packages/${slug}/package.json`),
+      ...slugs.flatMap((slug) => [
+        `packages/${slug}/package.json`,
+        `packages/${slug}/tsconfig.json`,
+        ...(lock.extensions[slug]?.files ?? []).map((file) => `packages/${slug}/${file}`),
+      ]),
+      // The declarations of the tables a removal kept: added again, they give their names back.
+      ...slugs.flatMap((slug) =>
+        (lock.kept?.[slug]?.tables ?? []).map((table) => keptPath(slug, table.file)),
+      ),
       ...sdkFiles().map((file) => `${SDK_FOLDER}/${file.path}`),
-      ...(lock.extensions[slug]?.files ?? []).map((file) => `packages/${slug}/${file}`),
       ...[...folders].flatMap((folder) =>
         [
           "package.json",
@@ -597,10 +1012,11 @@ export class ProjectExtensionsService {
         ].map((file) => `apps/${folder}/${file}`),
       ),
     ];
+    const read = reader ?? ((path: string) => this.read(projectId, branch, path));
     const files = new Map<string, string>();
     await Promise.all(
-      paths.map(async (path) => {
-        const content = await this.read(projectId, branch, path);
+      [...new Set(paths)].map(async (path) => {
+        const content = await read(path);
         if (content !== undefined) files.set(path, content);
       }),
     );
@@ -613,23 +1029,60 @@ export class ProjectExtensionsService {
     return new Set(files.filter((file) => file.sha !== null).map((file) => file.path));
   }
 
-  private async lockOf(projectId: string, branch: string) {
+  /** What an extension says of its removal, with the table it reads from its own document. */
+  private async notice(
+    projectId: string,
+    branch: string,
+    key: string,
+    removal: NonNullable<LockedExtension["removal"]>,
+  ) {
+    const { list, ...said } = removal;
+    const source =
+      list === undefined
+        ? undefined
+        : await this.read(projectId, branch, `packages/${key}/data/${list.document}`);
+    return {
+      key,
+      name: this.nameOf(key),
+      ...said,
+      ...(list !== undefined && source !== undefined
+        ? {
+            list: {
+              columns: list.columns.map((column) => column.title),
+              rows: closedRows(list, source),
+            },
+          }
+        : {}),
+    };
+  }
+
+  private async lockOf(
+    projectId: string,
+    branch: string,
+    reader: (path: string) => Promise<string | undefined> = (path) =>
+      this.read(projectId, branch, path),
+  ) {
     const files = new Map<string, string | undefined>();
     for (const path of LOCK_FILES.slice(0, 2)) {
-      files.set(path, await this.read(projectId, branch, path));
+      files.set(path, await reader(path));
       if (files.get(path) !== undefined) break;
     }
     return readLock(lockSource((path) => files.get(path)));
   }
 
   private async read(projectId: string, branch: string, path: string) {
-    try {
-      return (await this.executor.file(projectId, branch, path)).content ?? undefined;
-    } catch (error) {
-      if (isMissing(error)) return undefined;
-      throw error;
-    }
+    const file = await this.executor.file(projectId, branch, path).catch(ifMissing);
+    return file?.content ?? undefined;
   }
+}
+
+/** What a setting that picks a plan takes when nothing is given. */
+export function planDefaultOf(
+  setting: Extract<NonNullable<Extension["settings"]>[string], { type: "boolean" | "choice" }>,
+) {
+  return setting.type === "boolean"
+    ? (setting.default ?? false)
+    : (setting.default ?? setting.options[0]!);
 }
 
 /** The values of the settings that pick a plan: those given, else their defaults. */
@@ -638,16 +1091,30 @@ export function planSettingsOf(extension: Extension, given: Record<string, boole
   for (const [name, setting] of Object.entries(extension.settings ?? {})) {
     if (setting.type === "boolean") {
       const value = given[name];
-      settings[name] = typeof value === "boolean" ? value : (setting.default ?? false);
+      settings[name] = typeof value === "boolean" ? value : planDefaultOf(setting);
     } else if (setting.type === "choice") {
       const value = given[name];
       settings[name] =
         typeof value === "string" && setting.options.includes(value)
           ? value
-          : (setting.default ?? setting.options[0]!);
+          : planDefaultOf(setting);
     }
   }
   return settings;
+}
+
+/** A version the instance does not hold yet, and where to import it from. */
+type PendingImport = {
+  key: string;
+  id: string;
+  version: string;
+  from: { repository: string; folder: string; ref: string } | null;
+};
+
+/** Where a version listed by the registry is imported from: its repository, folder and tag. */
+function importOf(entry: Listed, version: string) {
+  const found = entry.versions.find((each) => each.version === version);
+  return found ? { repository: entry.repository, folder: entry.path, ref: found.tag } : null;
 }
 
 const sourceOf = (installed: InstalledExtension) => ({

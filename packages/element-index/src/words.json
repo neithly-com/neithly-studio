@@ -302,6 +302,7 @@
     "workflowInCode": "This Launch gives its workflow in code: change it in the Code view."
   },
   "database": {
+    "inRoute": "Not possible in a route yet: what a write gives back is written in the code.",
     "notTable": "“{{name}}” is not the name of a table.",
     "deleteNeedsCondition": "A deletion starts with a condition on a column of its table.",
     "notColumn": "“{{name}}” is not the name of a column.",
@@ -321,6 +322,7 @@
     "tableOf": "A table is that of a database step.",
     "tableLacks": "The table {{table}} does not have the column {{column}}: first remove it from the step.",
     "gone": "This step is no longer a database operation: its code has changed since.",
+    "returns": "This step gives its rows with a return that holds the query: change that in the Code view.",
     "operator": "{{operator}} is not a comparison of the editor.",
     "emptyNoValue": "“Is empty” and “is not empty” take no value.",
     "conditionValue": "The condition on {{column}} needs its value.",
@@ -547,7 +549,7 @@
       "insert": "Two requests to {{name}} at the same time can both succeed, and each add a row to {{table}}. Make {{column}} unique in the table, so that the database refuses the second."
     },
     "columnGone": "The column {{column}} of {{table}} no longer exists, and version {{version}} of {{name}} still uses it: its unfinished runs would fail at that step. Put the column back, or retire version {{version}} once no run uses it.",
-    "breaking": "Breaking change without a new version: {{reasons}} since commit {{commit}}, where version {{kept}} started. The runs started before would no longer find their steps: keep the old code in {{file}} and move to version {{version}}.",
+    "breaking": "{{name}} can no longer resume its runs under way: {{reasons}} since commit {{commit}}, where version {{kept}} started. Create version {{version}}: the old code stays in {{file}} for them.",
     "loop": {
       "always": "This condition is always true: this loop never ends.",
       "alwaysCut": "This condition is always true: this loop never ends. The run would be cut at 10,000 steps.",
@@ -654,5 +656,39 @@
     "item": "{{name}} from its {{key}}",
     "event": "{{name}} from its events",
     "route": "the route {{name}}"
+  },
+  "permissions": {
+    "invalidFile": "data/permissions.json cannot be read, and the application refuses to start with it: {{reason}}",
+    "unknownRole": "The route {{route}} asks for the role {{role}}, which data/permissions.json does not have: nobody passes it.",
+    "defaultRole": "The route {{route}} asks for the role {{role}}, which is the default role: every person with no role now has it, so the route opens to them.",
+    "codeRoleMissing": "The role {{role}} of packages/db/src/roles.ts is not in data/permissions.json: its people get the default role, which opens nothing.",
+    "scopeUnmarked": "Scope is installed but data/permissions.json does not say \"scoped\": true, so its removal would open the rows it limits. Add the mark.",
+    "scopeGone": "data/permissions.json says \"scoped\": true and Scope is not installed: every right is closed. Install Scope again, or take the mark off to accept it.",
+    "unknownRuleRole": "data/permissions.json has rules for {{role}} on {{table}}, which is no role of the file: they grant nothing, remove them."
+  },
+  "controller": {
+    "gone": "This route is no longer in the controller: it has changed since.",
+    "noController": "This file has no controller to add a route to.",
+    "docInCode": "The documentation of this route holds more than a summary and a description: change it in the Code view.",
+    "bodyNotEmpty": "This route already does something: change what it answers in the Code view.",
+    "notIdentifier": "{{name}} is not a name of the code.",
+    "taken": "The controller already has the route {{route}}.",
+    "badPath": "A path is made of letters, digits, dashes, slashes and :parameters.",
+    "noDb": "This controller already has a constructor whose parameters the editor does not read: add the database there in the Code view.",
+    "noWorkflows": "This controller does not hold the workflows: add them in the Code view.",
+    "needs": "This route needs {{what}} for that block: add it in the Code view.",
+    "blockGone": "This block is no longer in the route, or it is inside another one: change it in the Code view.",
+    "blockKept": "The rest of the route reads {{name}}: change this block in the Code view.",
+    "badStatus": "The status of an answer is a number from 200 to 299.",
+    "methodIs": "A route that does “{{does}}” answers to {{method}}.",
+    "noColumns": "Say the columns of the table, to know which are secret and which is its key: a route on a table does not guess them.",
+    "noFields": "This table has no column a request may write (its key and its secret columns are never written).",
+    "publicSecret": "This table holds secret columns: a public route on it is refused. Its secret columns are never read nor written by the route either way.",
+    "noReadable": "Every column of this table is secret: a route has nothing to give back.",
+    "noColumn": "The table has no column named {{name}}.",
+    "notMethod": "{{name}} is not an HTTP method the call of a route can use (GET, POST, PUT, PATCH, DELETE, HEAD).",
+    "secretUsed": "A route never reads nor writes a secret column: the table of this block holds one.",
+    "orderSecret": "The column {{name}} is secret: a list is not put in its order.",
+    "tableNeedsDoes": "Give a table only with what the route does with it, or with all five routes."
   }
 }

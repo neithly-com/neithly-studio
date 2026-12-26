@@ -142,6 +142,75 @@ describe("the marketplace", () => {
     expect(old!.offered).toBe("1.1.0");
   });
 
+  it("says nothing of maintenance when the registry does not, and only hints at its signs", async () => {
+    const { get } = registry();
+    const [item] = (await marketplace(get).list()).extensions;
+    expect(item!.maintenance).toBeNull();
+    expect(item!.replacement).toBeNull();
+    expect(item!.signals).toEqual({ lastRelease: null, stale: false, incompatible: false });
+  });
+
+  it("gives who declared an extension unmaintained, and the replacement the registry lists", async () => {
+    const { get, state } = registry();
+    const old = {
+      ...basicAuth,
+      id: "acme/simple-login",
+      key: "acme--simple-login",
+      name: "Simple Login",
+      maintenance: {
+        status: "unmaintained",
+        message: "Use Basic Auth.",
+        replacedBy: "neithly-com/basic-auth",
+        by: "registry",
+      },
+      signals: { lastRelease: "2025-01-01T00:00:00Z", stale: true },
+    };
+    const lost = {
+      ...old,
+      id: "acme/lost",
+      key: "acme--lost",
+      maintenance: { status: "unmaintained", replacedBy: "acme/nowhere", by: "author" },
+    };
+    state.index = { index: 1, extensions: [basicAuth, old, lost] };
+    const [, login, gone] = (await marketplace(get).list()).extensions;
+    expect(login!.maintenance).toEqual(old.maintenance);
+    expect(login!.replacement).toEqual({
+      id: "neithly-com/basic-auth",
+      key: "neithly-com--basic-auth",
+      name: "Basic Auth",
+    });
+    expect(login!.signals.stale).toBe(true);
+    // A replacement nobody lists is not made up.
+    expect(gone!.replacement).toBeNull();
+  });
+
+  it("says a tool no version of which it accepts, apart from any declaration", async () => {
+    const { get, state } = registry();
+    state.index = {
+      index: 1,
+      extensions: [
+        {
+          ...basicAuth,
+          versions: [version("1.2.0", { engines: { "neithly-studio": ">=2027.01.01" } })],
+        },
+      ],
+    };
+    const [item] = (await marketplace(get, store(), "2026.12.20").list()).extensions;
+    expect(item!.signals.incompatible).toBe(true);
+    expect(item!.maintenance).toBeNull();
+  });
+
+  it("does not call incompatible a listing whose versions are all revoked", async () => {
+    const { get, state } = registry();
+    state.index = {
+      index: 1,
+      extensions: [{ ...basicAuth, versions: [version("1.2.0", { revoked: true })] }],
+    };
+    const [item] = (await marketplace(get).list()).extensions;
+    expect(item!.offered).toBeNull();
+    expect(item!.signals.incompatible).toBe(false);
+  });
+
   it("says the version installed from the folder it lists, not from another", async () => {
     const { get } = registry();
     const here = store({

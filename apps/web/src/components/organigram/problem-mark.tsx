@@ -69,7 +69,7 @@ export function ProblemMark({ node, className }: { node: OutlineNode; className?
         <span
           role="img"
           aria-label={t("problem.warning", { text })}
-          className={cn("inline-flex size-4 flex-none text-amber-500", className)}
+          className={cn("inline-flex size-4 flex-none text-status-waiting", className)}
         >
           <TriangleAlert aria-hidden className="size-full" />
         </span>
@@ -85,7 +85,7 @@ export function ProblemMark({ node, className }: { node: OutlineNode; className?
         aria-label={t(`problem.${worst.severity}`, { text: saidText(worst) })}
         className={cn(
           "inline-flex size-4 flex-none",
-          worst.severity === "error" ? "text-destructive" : "text-amber-500",
+          worst.severity === "error" ? "text-destructive" : "text-status-waiting",
           className,
         )}
       >

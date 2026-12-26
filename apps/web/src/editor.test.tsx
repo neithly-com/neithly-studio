@@ -1,7 +1,7 @@
 import "./styles.css";
 import { readFile } from "@repo/element-index";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page as browser, userEvent } from "vitest/browser";
 
 import { getListDraftsQueryKey } from "#src/api/generated/api";
@@ -703,6 +703,54 @@ describe("the editor of a project", () => {
     await expect.element(screen.getByText(/clinicDay\(\)/).last()).toBeVisible();
     const list = await openProblems(screen);
     await expect.element(list.getByText(/dans run|à chaque reprise/).first()).toBeVisible();
+  });
+
+  it("keeps the tools of the files in a row under the tabs, and the elements for the files alone (24 Dec)", async () => {
+    resetDrafts();
+    onTestFinished(resetDrafts);
+    const screen = await renderApp(editor);
+    const tabs = screen.getByRole("tablist", { name: "Volets de l'explorateur" });
+    const collapse = screen.getByRole("button", { name: "Tout replier" });
+    await expect.element(collapse).toBeVisible();
+    const block = () => document.querySelector("nav[aria-label=Explorateur] details");
+    expect(block()?.textContent).toContain("Éléments");
+    // Under the tabs, never beside them: three words and three buttons did not fit in 224 px.
+    expect(collapse.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      tabs.element().getBoundingClientRect().bottom,
+    );
+    // The three tabs are all in view, none cut or scrolled.
+    const list = tabs.element();
+    expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+
+    await screen.getByRole("tab", { name: "Rechercher" }).click();
+    await expect
+      .element(screen.getByRole("button", { name: "Tout replier" }))
+      .not.toBeInTheDocument();
+    expect(block()).toBeNull();
+  });
+
+  it("reads the manifests and the lockfile of the project only once the Packages side is open (24 Dec)", async () => {
+    resetDrafts();
+    onTestFinished(resetDrafts);
+    const read: string[] = [];
+    worker.use(
+      http.get("*/projects/:projectId/repository/file", ({ request }) => {
+        read.push(new URL(request.url).searchParams.get("path") ?? "");
+        // Nothing answered here: the handler of the page goes on.
+        return undefined;
+      }),
+    );
+    const screen = await renderApp(editor);
+    await expect.element(screen.getByRole("button", { name: "Tout replier" })).toBeVisible();
+    // The editor open reads no manifest and no lockfile: only the files it shows. The reads of a
+    // page start as it renders: they are given the time to show, as they did before.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(read).not.toContain("pnpm-lock.yaml");
+    expect(read).not.toContain("package.json");
+
+    await screen.getByRole("tab", { name: "Paquets" }).click();
+    await vi.waitFor(() => expect(read).toContain("pnpm-lock.yaml"));
+    expect(read).toContain("package.json");
   });
 
   it("sizes the height of the list of elements by its top edge, and keeps it (#495)", async () => {
@@ -2058,6 +2106,35 @@ describe("the drafts of the editor", () => {
       .toBeVisible();
     await bar.getByRole("button", { name: "Ouvrir dans l'éditeur" }).click();
     await expect.element(dialog).not.toBeInTheDocument();
+  });
+
+  // The window grew and shrank with the file shown (24 Dec): it keeps one height, and the list and
+  // the difference scroll in it.
+  it("keeps the height of Changements whichever file is shown", async () => {
+    resetDrafts();
+    serverDrafts.set("a-short.ts", { kind: "added", content: "export const a = 1;\n" });
+    serverDrafts.set("b-long.ts", {
+      kind: "added",
+      content: Array.from({ length: 120 }, (_, line) => `export const b${line} = ${line};`).join(
+        "\n",
+      ),
+    });
+    const screen = await renderApp(editor);
+    await screen.getByRole("button", { name: "Changements · 2" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
+    const bar = dialog.getByRole("region", { name: "Différences" });
+    await expect.element(bar.getByText("1 sur 2")).toBeVisible();
+    await expect.poll(() => dialog.element().textContent).toContain("export const a = 1;");
+    const height = () => dialog.element().getBoundingClientRect().height;
+    const short = height();
+    await bar.getByRole("button", { name: "Changement suivant" }).click();
+    await expect.element(bar.getByText("2 sur 2")).toBeVisible();
+    await expect.poll(() => dialog.element().textContent).toContain("export const b119 = 119;");
+    expect(height()).toBe(short);
+    await bar.getByRole("button", { name: "Changement précédent" }).click();
+    await expect.element(bar.getByText("1 sur 2")).toBeVisible();
+    await expect.poll(() => dialog.element().textContent).toContain("export const a = 1;");
+    expect(height()).toBe(short);
   });
 
   // Three new tables, one left out: the checks and the migration of the commit failed, and nothing

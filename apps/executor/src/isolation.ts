@@ -1,10 +1,10 @@
-import { lstat, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
+import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import { type Account, CommandError, type CommandOptions, type CommandResult } from "#src/command";
 import { killOrphansOf, killProcessesOf } from "#src/dev/dev-process";
 import { PROJECT_ID } from "#src/names";
-import { repositoryDir } from "#src/repository-home";
+import { entryAt, repositoryDir } from "#src/repository-home";
 
 type Run = (bin: string, args: string[], options: CommandOptions) => Promise<CommandResult>;
 
@@ -18,15 +18,6 @@ async function ownerOf(path: string) {
   try {
     const { uid, gid } = await stat(path);
     return { uid, gid };
-  } catch {
-    return undefined;
-  }
-}
-
-/** What is at a path, a link itself and not what it leads to; undefined when nothing is. */
-async function entryAt(path: string) {
-  try {
-    return await lstat(path);
   } catch {
     return undefined;
   }
@@ -254,6 +245,26 @@ export class Isolation {
     const options = { cwd: "/", timeoutMs: 120_000 };
     await this.run("chown", ["-R", `${account.uid}:${account.gid}`, home], options);
     await this.run("chmod", ["-R", "u+rwX,g+rX,g-w,o-rwx", home], options);
+  }
+
+  /**
+   * Makes folders the account's, readable and traversable by everyone and writable by it alone:
+   * the folders themselves, not what is in them (a store the projects read is not made over again
+   * at each use). Nothing without an account.
+   */
+  async claim(paths: string[], account: Account) {
+    if (!account) return;
+    const options = { cwd: "/", timeoutMs: 30_000 };
+    await this.run("chown", [`${account.uid}:${account.gid}`, ...paths], options);
+    await this.run("chmod", ["755", ...paths], options);
+  }
+
+  /**
+   * Runs a command as an account (the executor's own user without one), in a folder. For what a
+   * project's code could have put a link on the way to: its user may write only what is its own.
+   */
+  async command(bin: string, args: string[], cwd: string, account: Account) {
+    return this.run(bin, args, { cwd, timeoutMs: 5 * 60_000, ...(account ? { account } : {}) });
   }
 
   /** Makes a repository its git user's: the project's user, its group, reads it and no more. */

@@ -6,6 +6,7 @@
   "fromTheToolOnly": "Appelable depuis l'outil seulement",
   "revision": "API d'administration v1, révision {{revision}}",
   "documentation": "Documentation",
+  "swagger": "Swagger",
   "newTab": "(nouvel onglet)",
   "notDeployedIn": "{{name}} n'est pas déployée dans {{environment}}.",
   "checking": "Vérification de l'application…",

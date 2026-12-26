@@ -1,0 +1,128 @@
+{
+  "nav": "Extensions",
+  "providedBy": "From {{extension}}",
+  "loading": "Opening the screen…",
+  "loadFailed": "The screens of the extensions could not be read.",
+  "notFound": "This screen does not exist on branch {{branch}}. The extension may have been removed or its changes discarded.",
+  "hidden": {
+    "title": "Not shown",
+    "unknown": "{{extension}} is not an official extension, or its version is not in the registry.",
+    "revoked": "{{extension}} was withdrawn from the official extensions.",
+    "modified": "The screens of {{extension}} no longer match the official version {{version}}: someone changed them. Screens that are not official are not shown on this instance.",
+    "extra_file": "{{extension}} holds a screen file that the official version does not have, so its screens are hidden.",
+    "no_registry": "This instance has no registry of official extensions, so no screen of an extension is shown.",
+    "heading": "{{extension}}: screens changed in this project",
+    "headingNotShown": "{{extension}}: screens not shown",
+    "badge": "not official",
+    "restore": "Restore the official version",
+    "restoreFailed": "The official version could not be restored: the tool holds no signed copy of it.",
+    "restored": "The official files are in the changes of {{branch}}. Their screens show again once the changes are read.",
+    "entry": "{{extension}} (not shown)"
+  },
+  "problem": "{{file}} is not a valid screen: {{message}}",
+  "stale": "The list of official extensions is out of date and could not be rechecked.",
+  "field": {
+    "saveFailed": "The change could not be saved.",
+    "loadFailed": "This value could not be read.",
+    "notOffered": "no longer offered",
+    "notSet": "nothing chosen"
+  },
+  "list": {
+    "remove": "Remove"
+  },
+  "table": {
+    "notShared": "The columns come from {{extension}}, which is not installed or does not share them.",
+    "search": "Search the rows"
+  },
+  "tree": {
+    "people_one": "{{count}} person on Dev",
+    "people_other": "{{count}} people on Dev",
+    "menu": "Menu of {{name}}",
+    "rename": "Rename",
+    "placeUnder": "Place under…",
+    "topLevel": "Top level",
+    "remove": "Remove",
+    "views": "Views",
+    "viewTree": "Tree",
+    "viewList": "List"
+  },
+  "dialog": {
+    "close": "Close"
+  },
+  "simulate": {
+    "role": "Role",
+    "profiles": "Profiles",
+    "person": "Person (optional)",
+    "run": "Run the simulation",
+    "failed": "The simulation could not be run: Dev must be deployed with the extension installed.",
+    "rules": "Counted on the rows of Dev, with the rules that run on Dev.",
+    "drafts_one": "{{count}} file of this extension changed in the branch is not deployed yet and is not counted.",
+    "drafts_other": "{{count}} files of this extension changed in the branch are not deployed yet and are not counted.",
+    "tooLong": "Dev took too long to count: nothing is shown. Try a role with fewer rows, or again later.",
+    "table": "Table",
+    "dependsOnPerson": "Depends on the person",
+    "rowTooLong": "Too long to count",
+    "actions": {
+      "read": "Read",
+      "create": "Create",
+      "update": "Update",
+      "delete": "Delete"
+    },
+    "answers": {
+      "yes": "{{action}}: yes",
+      "no": "{{action}}: no",
+      "depends": "{{action}}: depends on the person"
+    },
+    "who": "Who?",
+    "devData": "Data of Dev, read only.",
+    "readOnly": "Nothing is written and no route or workflow is run.",
+    "empty": "Choose a role and run the simulation: the counts come from the data of Dev.",
+    "visibleOfTotal": "{{visible}} of {{total}}",
+    "verdict": {
+      "yes": "yes",
+      "no": "no",
+      "depends": "depends"
+    },
+    "cost": {
+      "title": "Cost",
+      "used": "index ✓ {{ms}} ms",
+      "none": "no index ⚠ {{ms}} ms",
+      "unknown": "{{ms}} ms",
+      "note": "Cost: whether an index serves the filtered query, and how long the count took. ⚠ means the scope asks for an index that is missing."
+    },
+    "from": {
+      "line": "{{action}}: {{source}}",
+      "title": "Comes from",
+      "role": "Role",
+      "refused": "The role turns down: {{actions}}"
+    },
+    "pickPerson": "Choose a person above: the role and profiles are theirs.",
+    "reading": "Reading the role and profiles of the person…",
+    "readFailed": "The role and profiles of this person could not be read.",
+    "noRole": "This person has no role.",
+    "ofPerson": "The role and profiles are those of the person chosen above."
+  },
+  "picker": {
+    "placeholder": "Choose…",
+    "failed": "The list could not be read."
+  },
+  "scenarios": {
+    "title": "Scenarios",
+    "none": "No scenario yet. Run the simulation, then save its answers for a table here.",
+    "add": "Add",
+    "name": "Name",
+    "table": "Table",
+    "replay": "Replay",
+    "personGone": "This person no longer exists: the answers may differ for that reason.",
+    "person": "person {{id}}",
+    "mismatch": "{{action}} on {{table}}: expected “{{expected}}”, got “{{got}}”",
+    "error": "This scenario could not be run on Dev.",
+    "saveFailed": "The scenarios could not be saved.",
+    "state": {
+      "unknown": "Not replayed yet",
+      "pass": "Same answers",
+      "fail": "Different answers",
+      "error": "Could not be run"
+    }
+  }
+}

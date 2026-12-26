@@ -9,6 +9,7 @@ import {
   addProjectExtension,
   previewProjectExtension,
   useGetRepository,
+  useListMarketplace,
   useListProjectExtensions,
 } from "#src/api/generated/api";
 import type {
@@ -19,9 +20,18 @@ import type {
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
 import { BranchSelect } from "#src/components/branch-select";
+import { DependencySet } from "#src/components/extensions/dependency-set";
+import { isUnmaintained, listingOf } from "#src/components/extensions/listing";
+import { MaintenanceNotice } from "#src/components/extensions/maintenance";
 import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
 import { RouteOverridesForm } from "#src/components/extensions/route-overrides-form";
-import { errorMessage } from "#src/components/form";
+import {
+  BrokenExtension,
+  isBrokenExtension,
+  useServerMessages,
+} from "#src/components/extensions/server-messages";
+import { FormError } from "#src/components/form";
+import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
@@ -34,7 +44,7 @@ import { Switch } from "#src/components/ui/switch";
 import { textLink } from "#src/components/ui/text-link";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { startBranchOf } from "#src/lib/editor/editor-branch";
-import { projectEditorLink } from "#src/lib/links";
+import { extensionLink, projectEditorLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
 type Settings = Record<string, boolean | string>;
@@ -80,6 +90,7 @@ export function AddModuleDialog({
   const { t } = useTranslation(["extensions", "common"]);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<AddedExtension & { done: "add" | "remove" | "routes" }>();
+  const { refusal } = useServerMessages();
   const [failure, setFailure] = useState<string>();
   /** Removing it or changing its routes, on the branch where it is; the form to add it otherwise. */
   const [pane, setPane] = useState<Pane>();
@@ -157,7 +168,8 @@ export function AddModuleDialog({
                 done: "add",
               });
             } catch (error) {
-              setFailure(t("add.failed", { reason: errorMessage(error as Error) }));
+              const reason = refusal(error, extension.name) ?? repositoryRefusal(error as Error);
+              setFailure(t("add.failed", { reason }));
             } finally {
               setBusy(false);
             }
@@ -178,6 +190,8 @@ type FormProps = {
     apps: string[];
     settings: Settings;
     tables?: Renames;
+    use?: Record<string, string>;
+    allowDeclared?: boolean;
   }) => Promise<void>;
   /** Asks to remove it, or to change its routes, on the branch where it is. */
   onPane: (pane: Pane) => void;
@@ -196,6 +210,13 @@ function AddForm(props: FormProps) {
   const id = useId();
   const read = useApplicationsRead(props.project.id);
   const repository = useGetRepository(props.project.id);
+  // Said not maintained: the notice comes first, above the branch (the way to its replacement is by the buttons).
+  const marketplace = useListMarketplace({ query: { retry: false } });
+  const said = listingOf(props.extension, marketplace.data)?.item;
+  const notice =
+    said !== undefined && isUnmaintained(said) ? (
+      <MaintenanceNotice item={said} project={props.project.slug} action={false} />
+    ) : null;
   const workspace = repository.data?.workspace ?? null;
   const [chosen, setChosen] = useState<string>();
   const names = workspace?.branches.map((known) => known.name) ?? [];
@@ -239,6 +260,7 @@ function AddForm(props: FormProps) {
   if (there.data === undefined && !there.isError) {
     return (
       <>
+        {notice}
         {field}
         <p className="text-sm text-muted-foreground">{t("add.reading")}</p>
       </>
@@ -248,6 +270,7 @@ function AddForm(props: FormProps) {
   const installed = there.data?.extensions.find((each) => each.slug === props.extension.id);
   return (
     <>
+      {notice}
       {field}
       <Choices
         // What is installed, and so the starting choices, are those of the branch.
@@ -301,9 +324,21 @@ function Choices({
   const [apps, setApps] = useState<string[]>(initialApps);
   const [settings, setSettings] = useState<Settings>(initialSettings);
   const [renames, setRenames] = useState<Renames>({});
+  // What the person gave to a capability that needs a choice, and an incompatibility passed (ADR 0091).
+  const [use, setUse] = useState<Record<string, string>>({});
+  const [allowDeclared, setAllowDeclared] = useState(false);
+  // An update the person gives up when it drags others along (mockup 5): nothing is written.
+  const [stay, setStay] = useState(false);
   // Only a first add takes names: an update keeps the ones the project's files have.
   const tables = installed === undefined && Object.keys(renames).length > 0 ? renames : undefined;
-  const asked = { branch, apps, settings, ...(tables === undefined ? {} : { tables }) };
+  const asked = {
+    branch,
+    apps,
+    settings,
+    ...(tables === undefined ? {} : { tables }),
+    ...(Object.keys(use).length > 0 ? { use } : {}),
+    ...(allowDeclared ? { allowDeclared } : {}),
+  };
   // A key typed does not ask the server at once: the preview follows what is typed, a moment later.
   const body = useDeferredValue(asked);
   const preview = useQuery({
@@ -316,10 +351,24 @@ function Choices({
     placeholderData: keepPreviousData,
   });
   const french = i18n.language.startsWith("fr");
+  // Said not maintained: the notice and the way to its replacement come first; adding stays possible.
+  const marketplace = useListMarketplace({ query: { retry: false } });
+  const said = listingOf(extension, marketplace.data)?.item;
+  const unmaintained = isUnmaintained(said);
+  const replacement = said?.replacement ?? null;
 
   const kinds = read.kinds;
   const shown = preview.data;
-  const ready = shown !== undefined && shown.problems.length === 0 && !preview.isFetching;
+  const ready =
+    // With no application, the preview shown is that of the last one picked.
+    apps.length > 0 &&
+    shown !== undefined &&
+    shown.problems.length === 0 &&
+    shown.choices.length === 0 &&
+    // Staying on the version only matters while there is something to drag along to stay from.
+    !(stay && shown.set.some((step) => step.follows.length > 0)) &&
+    shown.set.every((step) => step.importFrom === null) &&
+    !preview.isFetching;
 
   return (
     <form
@@ -402,35 +451,46 @@ function Choices({
           </Group>
         )}
 
-        <Group title={t("add.preview")}>
-          {apps.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("add.pickApps")}</p>
-          ) : shown === undefined ? (
-            <p
-              className="text-sm text-muted-foreground"
-              role={preview.isError ? "alert" : undefined}
-            >
-              {preview.isError
-                ? t("add.previewFailed", { reason: errorMessage(preview.error as Error) })
-                : t("add.previewing")}
-            </p>
-          ) : (
-            <Preview
-              preview={shown}
-              branch={branch}
-              version={extension.version}
-              renames={installed === undefined ? renames : undefined}
-              onRename={setRenames}
-            />
-          )}
-        </Group>
+        {/* The field of the applications asks for one itself while none is picked. */}
+        {apps.length > 0 && (
+          <Group title={t("add.preview")}>
+            {preview.isError && isBrokenExtension(preview.error) ? (
+              <BrokenExtension error={preview.error} />
+            ) : shown === undefined ? (
+              <p
+                className="text-sm text-muted-foreground"
+                role={preview.isError ? "alert" : undefined}
+              >
+                {preview.isError
+                  ? t("add.previewFailed", { reason: repositoryRefusal(preview.error as Error) })
+                  : t("add.previewing")}
+              </p>
+            ) : (
+              <>
+                <DependencySet
+                  preview={shown}
+                  use={use}
+                  onUse={setUse}
+                  allowDeclared={allowDeclared}
+                  onAllowDeclared={setAllowDeclared}
+                  stay={stay}
+                  onStay={setStay}
+                />
+                <Preview
+                  extensionName={extension.name}
+                  preview={shown}
+                  branch={branch}
+                  version={extension.version}
+                  renames={installed === undefined ? renames : undefined}
+                  onRename={setRenames}
+                />
+              </>
+            )}
+          </Group>
+        )}
       </div>
 
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {installed && (
           <div className="mr-auto flex items-center gap-1">
@@ -456,8 +516,36 @@ function Choices({
         <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
           {t("common:actions.cancel")}
         </Dialog.Close>
-        <Button type="submit" disabled={!ready || busy}>
-          {busy ? t("add.adding") : shown?.installed ? t("add.confirmUpdate") : t("add.confirm")}
+        {unmaintained && replacement !== null && (
+          <Button
+            render={
+              <Link
+                {...extensionLink(replacement.key, {
+                  project: project.slug,
+                  view: "discover",
+                })}
+              />
+            }
+          >
+            {t("maintenance.see", { name: replacement.name })}
+          </Button>
+        )}
+        <Button
+          type="submit"
+          variant={unmaintained && replacement !== null ? "outline" : "default"}
+          disabled={!ready || busy}
+        >
+          {busy
+            ? t("add.adding")
+            : shown !== undefined && shown.set.filter((step) => step.action !== "keep").length > 1
+              ? t(shown.installed ? "add.confirmUpdateMany" : "add.confirmMany", {
+                  count: shown.set.filter((step) => step.action !== "keep").length,
+                })
+              : shown?.installed
+                ? t("add.confirmUpdate")
+                : unmaintained
+                  ? t("maintenance.addAnyway")
+                  : t("add.confirm")}
         </Button>
       </div>
     </form>
@@ -466,12 +554,14 @@ function Choices({
 
 /** What the plan would write: its problems first, which stop it, then its warnings and its parts. */
 function Preview({
+  extensionName,
   preview,
   branch,
   version,
   renames,
   onRename,
 }: {
+  extensionName: string;
   preview: ExtensionPreview;
   branch: string;
   version: string;
@@ -480,6 +570,7 @@ function Preview({
   onRename: (renames: Renames) => void;
 }) {
   const { t } = useTranslation("extensions");
+  const { say } = useServerMessages();
   // A plan with problems lists no table, but the names stay on the screen to be corrected: the
   // last list the plan gave is kept, with the problems below it.
   const [known, setKnown] = useState(preview.renamable);
@@ -493,7 +584,7 @@ function Preview({
         )}
         <ul role="alert" className="flex flex-col gap-1 text-destructive">
           {preview.problems.map((problem) => (
-            <li key={problem}>{problem}</li>
+            <li key={problem}>{say(preview.said, problem, extensionName)}</li>
           ))}
         </ul>
       </div>
@@ -562,7 +653,7 @@ function Preview({
       {preview.warnings.length > 0 && (
         <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
           {preview.warnings.map((warning) => (
-            <li key={warning}>{warning}</li>
+            <li key={warning}>{say(preview.said, warning, extensionName)}</li>
           ))}
         </ul>
       )}

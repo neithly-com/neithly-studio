@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Matched } from "#src/components/ui/completion";
 import { type FieldVariant, Input } from "#src/components/ui/input";
 import { menuItem, SURFACE } from "#src/components/ui/menu";
+import { fold } from "#src/lib/fold";
 import { cn } from "#src/lib/utils";
 
 /** What a list with a search offers: a value, said by its label, with what helps to choose it. */
@@ -25,9 +26,6 @@ export interface ComboboxOption {
 
 const labelOf = (option: ComboboxOption) => option.label ?? option.value;
 
-/** Lower case, without accents, as the other bars of the console compare their words. */
-const folded = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
 /**
  * A choice in a list that grows with the project (events, tables, workflows, branches…): the
  * field is a search bar. Opened, it lists every choice; typing keeps those that hold the words,
@@ -41,10 +39,12 @@ export function Combobox({
   options,
   value,
   onValueChange,
+  onSearch,
   placeholder,
   searchLabel,
   variant = "default",
   mono = false,
+  compact = false,
   disabled,
   readOnly,
   required,
@@ -57,6 +57,11 @@ export function Combobox({
   options: readonly ComboboxOption[];
   value: string;
   onValueChange: (value: string) => void;
+  /**
+   * Told what is typed (the empty text when the search ends), by a list that is not whole: the
+   * rows of a table are asked again with it, as well as kept here by their label.
+   */
+  onSearch?: (query: string) => void;
   /** Shown while the field has no choice. */
   placeholder?: string;
   /** Said by a screen reader when the field has no label of its own. */
@@ -64,6 +69,8 @@ export function Combobox({
   variant?: FieldVariant;
   /** The values are names of the code: written in the font of code. */
   mono?: boolean;
+  /** Set in a line of text: 24 px with a mouse, 44 px under a finger (as `Select`). */
+  compact?: boolean;
   disabled?: boolean;
   readOnly?: boolean;
   required?: boolean;
@@ -85,9 +92,9 @@ export function Combobox({
   const query = typed?.trim() ?? "";
   const shown = useMemo(() => {
     if (query === "") return options;
-    const words = folded(query);
+    const words = fold(query);
     return options.filter((option) =>
-      folded([labelOf(option), option.value, option.description ?? ""].join(" ")).includes(words),
+      fold([labelOf(option), option.value, option.description ?? ""].join(" ")).includes(words),
     );
   }, [options, query]);
   const groups = useMemo(() => {
@@ -114,10 +121,16 @@ export function Combobox({
       isItemEqualToValue={(a, b) => a.value === b.value}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) setTyped(undefined);
+        if (!next) {
+          setTyped(undefined);
+          onSearch?.("");
+        }
       }}
       onInputValueChange={(next, details) => {
-        if (details.reason === "input-change") setTyped(next);
+        if (details.reason === "input-change") {
+          setTyped(next);
+          onSearch?.(next);
+        }
       }}
       onValueChange={(next) => {
         setTyped(undefined);
@@ -147,6 +160,8 @@ export function Combobox({
             "truncate pr-8",
             variant === "inline" && "pr-6",
             mono && "font-mono",
+            compact &&
+              "h-6 rounded-md pr-6 pl-2 text-xs md:text-xs pointer-coarse:h-11 pointer-coarse:text-base",
             className,
           )}
         />
@@ -154,7 +169,7 @@ export function Combobox({
           aria-hidden
           className={cn(
             "pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground",
-            variant === "inline" && "right-1.5 size-3.5",
+            (variant === "inline" || compact) && "right-1.5 size-3.5",
           )}
         />
       </span>

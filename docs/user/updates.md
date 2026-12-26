@@ -60,7 +60,7 @@ them (`docker rm -f neithly-studio`, then the same `docker run` as at the start,
 An update stops the tool for a few minutes:
 
 1. The updater fetches the image and stops the tool.
-2. It copies the whole volume, compressed, to the `backups` folder.
+2. It copies the volume, compressed, to the `backups` folder. The packages of the projects (their `node_modules` and package stores) are left out: they are installed again from the lockfiles when a project is opened.
 3. It makes the container again from the same settings (a Compose container stays one).
 4. It waits until the tool is healthy, then two more minutes to see that it stays so.
 

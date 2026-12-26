@@ -794,6 +794,12 @@ export class ProjectsController {
   @ApiQuery({ name: "sort", required: false, schema: { type: "string" } })
   @ApiQuery({ name: "order", required: false, schema: { type: "string", enum: ["asc", "desc"] } })
   @ApiQuery({
+    name: "columns",
+    required: false,
+    description: "The only columns to give, by name and comma (at most ten): `id,name`",
+    schema: { type: "string" },
+  })
+  @ApiQuery({
     name: "filter",
     required: false,
     description: 'The filters, all kept, in JSON: [{"column":"status","op":"eq","value":"paid"}]',
@@ -815,21 +821,33 @@ export class ProjectsController {
           ? await this.privateColumns(target, params.table)
           : []),
       ]);
-      // A sort or a filter on a column says what it holds, row after row.
-      if ([query.sort, ...filteredColumns(query.filter)].some((name) => name && hidden.has(name))) {
+      // A sort or a filter on a column says what it holds, row after row; a column asked for by
+      // name is refused the same way rather than left out, so that a label is never silently empty.
+      const wanted = query.columns?.split(",");
+      if (
+        [query.sort, ...filteredColumns(query.filter), ...(wanted ?? [])].some(
+          (name) => name && hidden.has(name),
+        )
+      ) {
         throw refuse.forbidden(
           "private_column",
           "This column is not given: it is private or secret",
         );
       }
+      // `columns` is asked of the tool only: the application is not given it.
+      const forTheApp = { ...query, columns: undefined };
       const page = await this.admin.get(target, `tables/${params.table}/rows`, adminRowsSchema, {
-        query: asQuery(query),
+        query: asQuery(forTheApp),
         on404: "resource",
         on400: "relay",
       });
-      if (hidden.size === 0) return page;
+      if (hidden.size === 0 && wanted === undefined) return page;
       const shown = page.rows.map((row) =>
-        Object.fromEntries(Object.entries(row).filter(([name]) => !hidden.has(name))),
+        Object.fromEntries(
+          Object.entries(row).filter(
+            ([name]) => !hidden.has(name) && (wanted === undefined || wanted.includes(name)),
+          ),
+        ),
       );
       return { ...page, rows: shown };
     });

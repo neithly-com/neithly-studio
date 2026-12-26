@@ -29,8 +29,9 @@ import {
 } from "vitest";
 import { z } from "zod";
 
-import { defineHook, defineNode, defineProvider, defineRoute } from "./index";
+import { defineCheck, defineHook, defineNode, defineProvider, defineRoute } from "./index";
 import {
+  EXTENSION_SERVICES,
   EXTENSION_USERS,
   ExtensionsModule,
   type InstalledExtension,
@@ -356,6 +357,251 @@ describe("the routes of an extension in a NestJS app", () => {
 
     expect(await as("ada:admin")).toEqual({ id: "ada", roles: ["seller"] });
     expect(await as("bob:admin")).toBeNull();
+  });
+
+  it("lends the services of the app to a Nest module of an extension, read when it needs them", async () => {
+    const lent = (await app([demo()])).get<Record<string, unknown>>(EXTENSION_SERVICES);
+    expect(lent.store).toEqual({ name: "the store" });
+    expect("store" in lent).toBe(true);
+    expect(Object.keys(lent)).toEqual(["store"]);
+  });
+
+  it("lets an extension lend services under its key, readable only by those that declare it", async () => {
+    const lends = defineProvider({
+      kind: "service",
+      name: "profiles",
+      build: (context) => ({ seen: context.services.store }),
+    });
+    const reads: unknown[] = [];
+    const reader = defineProvider({
+      kind: "roles",
+      name: "reader",
+      roleOf: (_user, context) => {
+        reads.push(context.use("lender"), context.use("other"));
+        return null;
+      },
+    });
+    const extensions = [
+      { ...demo(), slug: "lender", providers: [lends] },
+      { ...demo(), slug: "reader", uses: ["lender"], providers: [reader] },
+    ];
+    const nest = await app(extensions);
+    await nest.get<{ roleOf: (id: string) => Promise<unknown> }>(EXTENSION_USERS).roleOf("ada");
+    // `lender` is read; `other` is not installed: undefined.
+    expect(reads).toEqual([{ seen: { name: "the store" } }, undefined]);
+  });
+
+  it("gives no role, not the column of the app, when a roles provider answers nothing", async () => {
+    const lame = defineProvider({
+      kind: "roles",
+      name: "lame",
+      roleOf: () => undefined as unknown as null,
+    });
+    const nest = await app([{ ...demo(), slug: "lame", providers: [lame] }]);
+    const users = nest.get<{ roleOf: (id: string) => Promise<unknown> }>(EXTENSION_USERS);
+    expect(await users.roleOf("ada")).toBeNull();
+    // With no roles provider at all, the application keeps its own column.
+    const bare = await app([demo()]);
+    expect(
+      await bare.get<{ roleOf: (id: string) => Promise<unknown> }>(EXTENSION_USERS).roleOf("ada"),
+    ).toBeUndefined();
+  });
+
+  it("tells every extension that a person was made, and fails once if any could not clear", async () => {
+    const seen: string[] = [];
+    const hook = (name: string, fails = false) =>
+      defineHook({
+        at: "api.person-created@1",
+        run: (person, context) => {
+          seen.push(`${name}:${person.id}:${person.provider}`);
+          void context;
+          if (fails) throw new Error("down");
+        },
+      });
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const nest = await app([
+      { ...demo(), slug: "a", hooks: [hook("a")] },
+      { ...demo(), slug: "b", hooks: [hook("b", true)] },
+      { ...demo(), slug: "c", hooks: [hook("c")] },
+    ]);
+    const users = nest.get<{
+      personCreated: (person: {
+        id: string;
+        provider: string;
+        name: string | null;
+      }) => Promise<void>;
+    }>(EXTENSION_USERS);
+    await expect(users.personCreated({ id: "ada", provider: "basic", name: null })).rejects.toThrow(
+      /What b kept for the person could not be cleared/,
+    );
+    // The one after the failure still ran: a failure never leaves another extension's rows behind.
+    expect(seen).toEqual(["a:ada:basic", "b:ada:basic", "c:ada:basic"]);
+    errors.mockRestore();
+  });
+
+  it("asks the hook of an extension for a simulation, and names only those that have one", async () => {
+    const hook = defineHook({
+      at: "api.simulation@1",
+      run: (input) => ({
+        seen: `${input.role}:${input.profiles.join(",")}:${input.person ?? "-"}`,
+      }),
+    });
+    const nest = await app([
+      { ...demo(), slug: "a", hooks: [hook] },
+      { ...demo(), slug: "b" },
+    ]);
+    const users = nest.get<{
+      simulators: () => string[];
+      simulate: (slug: string, input: unknown) => Promise<unknown>;
+    }>(EXTENSION_USERS);
+    expect(users.simulators()).toEqual(["a"]);
+    const signal = new AbortController().signal;
+    expect(await users.simulate("a", { role: "r_user", profiles: ["p1", "p2"], signal })).toEqual({
+      seen: "r_user:p1,p2:-",
+    });
+    // An extension with no such hook is a mistake, not "nothing to simulate".
+    await expect(users.simulate("b", { role: "r_user", profiles: [], signal })).rejects.toThrow(
+      /b has no hook at api.simulation@1/,
+    );
+  });
+
+  it("does not start when a service that another extension declares failed to build", async () => {
+    const broken = defineProvider({
+      kind: "service",
+      name: "scope",
+      build: () => {
+        throw new Error("no");
+      },
+    });
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => quiet.mockRestore());
+    const reader = { ...demo(), slug: "reader", uses: ["broken"] };
+    await expect(app([{ ...demo(), slug: "broken", providers: [broken] }, reader])).rejects.toThrow(
+      /does not start.*broken/,
+    );
+    // A broken service that nobody declares does not stop the others: it is only logged.
+    await expect(app([{ ...demo(), slug: "broken", providers: [broken] }])).resolves.toBeDefined();
+    expect(quiet).toHaveBeenCalledWith(
+      expect.stringContaining("service of broken could not be built"),
+    );
+  });
+
+  it("refuses to use an extension when the list of the installed ones is missing", async () => {
+    const { contextOf } = await import("./runtime");
+    const context = contextOf({ ...demo(), slug: "reader", uses: ["lender"] }, {});
+    expect(() => context.use("lender")).toThrow(/list of the extensions installed is missing/);
+  });
+
+  it("refuses to read an extension that is installed but not declared, never reads it as absent", async () => {
+    const reads: string[] = [];
+    const reader = defineProvider({
+      kind: "roles",
+      name: "reader",
+      roleOf: (_user, context) => {
+        reads.push(String(context.use("absent")));
+        try {
+          context.use("silent");
+        } catch (error) {
+          reads.push((error as Error).message);
+        }
+        return null;
+      },
+    });
+    const nest = await app([
+      { ...demo(), slug: "silent" },
+      { ...demo(), slug: "reader", providers: [reader] },
+    ]);
+    await nest.get<{ roleOf: (id: string) => Promise<unknown> }>(EXTENSION_USERS).roleOf("ada");
+    // Not installed: undefined. Installed and not declared: a refusal, so a right that the
+    // extension narrows (a scope) cannot read as "no scope" and open every row.
+    expect(reads).toEqual([
+      "undefined",
+      "reader reads silent, which it does not declare in requires or integrates",
+    ]);
+  });
+
+  it("gives a node the person of the workflow that calls it, and none outside one", async () => {
+    const { AsyncLocalStorage } = await import("node:async_hooks");
+    const seen: unknown[] = [];
+    const watcher = defineProvider({
+      kind: "roles",
+      name: "watcher",
+      roleOf: (_user, context) => {
+        seen.push(context.caller);
+        return null;
+      },
+    });
+    const nest = await app([demo({ providers: [tokens, watcher] })]);
+    const users = nest.get<{ roleOf: (id: string) => Promise<unknown> }>(EXTENSION_USERS);
+    const key = Symbol.for("nocode.workflow-caller");
+    const storage = new AsyncLocalStorage<{ id: string; role: string | null }>();
+    (globalThis as Record<symbol, unknown>)[key] = storage;
+    onTestFinished(() => {
+      delete (globalThis as Record<symbol, unknown>)[key];
+    });
+    await storage.run({ id: "ada", role: "Manager" }, () => users.roleOf("x"));
+    await users.roleOf("x");
+    expect(seen).toEqual([{ id: "ada", role: "Manager" }, undefined]);
+  });
+
+  it("gives the role by its id with the bypass, and undefined when no provider says", async () => {
+    type Ref = {
+      roleRefOf: (userId: string) => Promise<{ id: string; bypass: boolean } | null | undefined>;
+    };
+    const roles = defineProvider({
+      kind: "roles",
+      name: "core",
+      roleOf: () => "Admin",
+      roleRefOf: () => ({ id: "r_admin", bypass: true }),
+    });
+    const given = (await app([demo({ providers: [tokens, roles] })])).get<Ref>(EXTENSION_USERS);
+    expect(await given.roleRefOf("ada")).toEqual({ id: "r_admin", bypass: true });
+    const bare = (await app([demo()])).get<Ref>(EXTENSION_USERS);
+    expect(await bare.roleRefOf("ada")).toBeUndefined();
+  });
+
+  it("asks the roles provider which role a person has, and says none is installed when none is (ADR 0092)", async () => {
+    type Roles = { roleOf: (userId: string) => Promise<string | null | undefined> };
+    const roles = defineProvider({
+      kind: "roles",
+      name: "core",
+      roleOf: (userId) => (userId === "ada" ? "Manager" : null),
+    });
+    const given = (await app([demo({ providers: [tokens, roles] })])).get<Roles>(EXTENSION_USERS);
+    expect(await given.roleOf("ada")).toBe("Manager");
+    // A person it does not know has no role: null, not "no provider".
+    expect(await given.roleOf("bob")).toBeNull();
+
+    const bare = (await app([demo()])).get<Roles>(EXTENSION_USERS);
+    expect(await bare.roleOf("ada")).toBeUndefined();
+  });
+
+  it("gives a role through the roles provider, and says none handled it when none is installed", async () => {
+    type Gives = { setRoleOf: (userId: string, role: string | null) => Promise<boolean> };
+    const written: unknown[] = [];
+    const roles = defineProvider({
+      kind: "roles",
+      name: "core",
+      roleOf: () => null,
+      setRole: (userId, role) => {
+        if (role === "Nope") throw new Error("No role Nope");
+        written.push([userId, role]);
+      },
+    });
+    const given = (await app([demo({ providers: [tokens, roles] })])).get<Gives>(EXTENSION_USERS);
+    expect(await given.setRoleOf("ada", "Manager")).toBe(true);
+    expect(written).toEqual([["ada", "Manager"]]);
+    await expect(given.setRoleOf("ada", "Nope")).rejects.toThrow("No role Nope");
+
+    const bare = (await app([demo()])).get<Gives>(EXTENSION_USERS);
+    expect(await bare.setRoleOf("ada", "Manager")).toBe(false);
+
+    // A roles provider with no way to give one: refused, never "done" with the column nobody reads.
+    const readOnly = defineProvider({ kind: "roles", name: "ro", roleOf: () => null });
+    const stuck = (await app([demo({ providers: [tokens, readOnly] })])).get<Gives>(
+      EXTENSION_USERS,
+    );
+    await expect(stuck.setRoleOf("ada", "Manager")).rejects.toThrow(/cannot be given from here/);
   });
 });
 
@@ -708,5 +954,23 @@ describe("the hooks at api.request@1 (ADR 0076)", () => {
       "The hook api.request@1 of one failed",
     );
     await request(server).get("/orders").expect(200, "own");
+  });
+});
+
+describe("a check of an extension (ADR 0092)", () => {
+  it("is given back as a check, and reads the project it is given", async () => {
+    const check = defineCheck({
+      name: "rules",
+      run: async (project) => {
+        const text = await project.read("data/rules.json");
+        return text === undefined ? [{ file: "data/rules.json", message: "There is no file" }] : [];
+      },
+    });
+    expect(check.kind).toBe("check");
+    const none = { read: async () => undefined, list: async () => [] };
+    expect(await check.run(none)).toEqual([
+      { file: "data/rules.json", message: "There is no file" },
+    ]);
+    expect(await check.run({ ...none, read: async () => "{}" })).toEqual([]);
   });
 });

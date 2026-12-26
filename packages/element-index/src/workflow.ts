@@ -477,6 +477,11 @@ class OutlineReader {
     private readonly source: Source,
     private readonly klass: ClassInfo,
     private readonly imports: Record<string, string>,
+    /**
+     * A query written in the method itself is a block of its own, as in a route of a controller:
+     * there is no step to hold it. Left off in a workflow, whose queries are steps.
+     */
+    private readonly inline = false,
   ) {}
 
   block(node: SyntaxNode | null | undefined, place: Place): OutlineNode[] {
@@ -486,8 +491,14 @@ class OutlineReader {
 
   private statements(statements: SyntaxNode[], place: Place): OutlineNode[] {
     const outline: OutlineNode[] = [];
-    for (const statement of statements) {
-      for (const item of this.statement(statement, place)) {
+    for (let index = 0; index < statements.length; index += 1) {
+      const statement = statements[index] as SyntaxNode;
+      // The check of a query after it (`if (!row) throw …`) is part of its block, as for a step.
+      this.following = statements[index + 1];
+      this.guarded = false;
+      const shown = this.statement(statement, place);
+      if (this.guarded) index += 1;
+      for (const item of shown) {
         const last = outline.at(-1);
         if (item.kind === "code" && last?.kind === "code") {
           outline[outline.length - 1] = { kind: "code", at: this.span(last.at, item.at) };
@@ -499,12 +510,77 @@ class OutlineReader {
     return outline;
   }
 
+  /** The statement after the one read, and whether the query read took it as its check. */
+  private following: SyntaxNode | undefined;
+  private guarded = false;
+
   private span(first: Location, last: Location): Location {
     return { from: first.from, to: last.to, line: first.line, endLine: last.endLine };
   }
 
+  /** A query of the subset written in the method, as the step that reads or writes its table. */
+  private inlineQuery(node: SyntaxNode, place: Place): OutlineNode[] | undefined {
+    const query = dbQueryOf(node, this.following, this.source, this.klass, this.imports, true);
+    if (!query) return undefined;
+    this.guarded = query.guard !== undefined;
+    const database = dbOperationOf(query, this.source, this.imports);
+    const table = database.tableName ?? database.table.local.replace(/Table$/, "");
+    return [
+      {
+        ...this.keyed(
+          place,
+          query.binding?.name ?? table,
+          this.source.at(query.guard ?? node, node),
+        ),
+        kind: "step",
+        does: "code",
+        database,
+        undo: [],
+      },
+    ];
+  }
+
+  /**
+   * `await this.workflows.run(Name, input)` in a route of a controller, the call the generator
+   * writes: a run of that workflow, started by the route. With its `return`, the answer follows.
+   */
+  private inlineLaunch(node: SyntaxNode): OutlineNode[] | undefined {
+    if (node.name !== "ExpressionStatement" && node.name !== "ReturnStatement") return undefined;
+    const call = findAll(node, (each) => {
+      if (each.name !== "CallExpression") return false;
+      const path = pathOf(calleeOf(each), this.source);
+      return path?.length === 3 && path[0] === "this" && path[2] === "run";
+    })[0];
+    const [named, input] = call ? argumentsOf(call) : [];
+    if (!call || named?.name !== "VariableName") return undefined;
+    const at = this.source.at(call);
+    const launch: OutlineNode = {
+      kind: "launch",
+      at,
+      workflow: this.source.of(named),
+      ...(input ? { payload: fieldsOrCode(input, this.source) } : {}),
+    };
+    if (node.name !== "ReturnStatement") return [launch];
+    const given = returnedValue(node);
+    // `return await this.workflows.run(…)`: the run's result is the answer, the block says it all.
+    const answer = given ? awaited(given) : undefined;
+    if (answer?.from === call.from && answer.to === call.to) return [launch];
+    return [
+      launch,
+      {
+        kind: "return",
+        at: this.source.at(node),
+        value: given ? this.source.of(given) : "",
+      },
+    ];
+  }
+
   private statement(node: SyntaxNode, place: Place): OutlineNode[] {
     const at = this.source.at(node);
+    if (this.inline) {
+      const shown = this.inlineQuery(node, place) ?? this.inlineLaunch(node);
+      if (shown) return shown;
+    }
     switch (node.name) {
       // A condition or a loop with nothing but code in it is code: it says nothing to the tool.
       case "IfStatement":
@@ -781,6 +857,7 @@ class OutlineReader {
         this.source,
         this.klass,
         this.imports,
+        true,
       );
       const action = query ? undefined : (this.guard(statement) ?? this.action(statement));
       if (!query && !action) {
@@ -1151,11 +1228,13 @@ export function outlineOf(
   source: Source,
   klass: ClassInfo = NO_CLASS,
   imports: Record<string, string> = {},
+  /** Queries written in the method are blocks of their own: the method of a controller's route. */
+  inline = false,
 ) {
   // Its parameters say nothing to the reader: `run(input)`, or `run(_ctx, input)` in defineWorkflow.
   const body = method.getChild("Block");
   if (!body) return [];
-  const outline = new OutlineReader(source, klass, imports).block(body, rootPlace());
+  const outline = new OutlineReader(source, klass, imports, inline).block(body, rootPlace());
   markMissingRows(outline, source.of(body));
   return outline;
 }

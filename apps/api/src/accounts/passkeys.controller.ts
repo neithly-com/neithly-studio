@@ -22,7 +22,6 @@ import {
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 import {
-  type Account,
   accountSchema,
   passkeyOptionsSchema,
   passkeyParams,
@@ -35,14 +34,14 @@ import type { z } from "zod";
 
 import { PasskeysService } from "#src/accounts/passkeys.service";
 import { agentOf, sessionCookie } from "#src/accounts/session-cookie";
-import { ForReaders, NoKeys, Open, type SignedInRequest } from "#src/accounts/signed-in.guard";
+import {
+  ForReaders,
+  NoKeys,
+  Open,
+  type SignedInRequest,
+  signedInAccount,
+} from "#src/accounts/signed-in.guard";
 import { refuse } from "#src/refusals";
-
-/** The account the guard signed the request in with: before the first account, none. */
-function accountOf(request: SignedInRequest): Account {
-  if (!request.account) throw refuse.unauthorized("sign_in_first", "Sign in first");
-  return request.account;
-}
 
 /**
  * The passkeys (ADR 0039). Signing in with one is open, as one comes here to sign in; making,
@@ -81,7 +80,7 @@ export class PasskeysController {
   @SerializeOptions({ schema: passkeysSchema })
   @ApiOkResponse({ standardSchema: passkeysSchema.meta({ id: "Passkeys" }) })
   async listPasskeys(@Req() request: SignedInRequest) {
-    return { passkeys: await this.passkeys.list(accountOf(request)) };
+    return { passkeys: await this.passkeys.list(signedInAccount(request)) };
   }
 
   @Post("account/passkeys/options")
@@ -91,7 +90,7 @@ export class PasskeysController {
   @SerializeOptions({ schema: passkeyOptionsSchema })
   @ApiOkResponse({ standardSchema: passkeyOptionsSchema })
   async startPasskey(@Req() request: SignedInRequest) {
-    return this.passkeys.registrationOptions(accountOf(request), request);
+    return this.passkeys.registrationOptions(signedInAccount(request), request);
   }
 
   @Post("account/passkeys")
@@ -104,7 +103,7 @@ export class PasskeysController {
     @Body({ schema: registerPasskeySchema }) body: z.output<typeof registerPasskeySchema>,
     @Req() request: SignedInRequest,
   ) {
-    return this.passkeys.register(accountOf(request), request, body);
+    return this.passkeys.register(signedInAccount(request), request, body);
   }
 
   @Delete("account/passkeys/:passkeyId")
@@ -117,7 +116,7 @@ export class PasskeysController {
     @Param({ schema: passkeyParams }) { passkeyId }: z.output<typeof passkeyParams>,
     @Req() request: SignedInRequest,
   ) {
-    if (!(await this.passkeys.remove(accountOf(request), passkeyId, agentOf(request)))) {
+    if (!(await this.passkeys.remove(signedInAccount(request), passkeyId, agentOf(request)))) {
       throw refuse.notFound("no_such_passkey", "No such passkey");
     }
   }

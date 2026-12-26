@@ -163,18 +163,22 @@ function writeImport(writer: Writer, declaration: SyntaxNode, specifiers: { text
  * element of the project, from another path to it). An inline `type name` is made a value; a
  * name imported as a type only, from elsewhere, or declared here is refused.
  */
-function importsAlready(writer: Writer, name: string, module: string) {
+function importsAlready(writer: Writer, wanted: string, module: string) {
   const { source } = writer;
+  // `type Db`: a name only read as a type, which `isolatedModules` wants imported as one when a
+  // decorated signature names it. However the file imports it already, it has it.
+  const typeOnly = /^type\s+/.test(wanted);
+  const name = wanted.replace(/^type\s+/, "");
   for (const declaration of source.top.getChildren("ImportDeclaration")) {
     const local = importedBy(declaration).find((node) => source.of(node) === name);
     if (!local) continue;
-    if (declaration.getChild("type")) refuse(say("file.importsType", { name }));
+    if (declaration.getChild("type") && !typeOnly) refuse(say("file.importsType", { name }));
     const from = moduleOf(writer, declaration) ?? "";
     if (from !== module && !(fromProject(from) && fromProject(module))) {
       refuse(say("file.importsName", { name }));
     }
     const type = inlineType(local);
-    if (type) writer.change(type.from, type.nextSibling?.from ?? type.to, "");
+    if (type && !typeOnly) writer.change(type.from, type.nextSibling?.from ?? type.to, "");
     return true;
   }
   if (declaredNames(writer).has(name)) {
@@ -196,6 +200,42 @@ export function ensureImport(writer: Writer, name: string, module: string) {
     return;
   }
   addImportLine(writer, [name], module);
+}
+
+/**
+ * {@link ensureImport} for several names of one module, written in one change: two changes to
+ * the braces of one import would overlap.
+ */
+export function ensureImports(writer: Writer, names: readonly string[], module: string) {
+  const first = writer.changes.length;
+  const missing = names.filter((name) => !importsAlready(writer, name, module));
+  if (missing.length === 0) return;
+  const existing = writer.source.top
+    .getChildren("ImportDeclaration")
+    .find(
+      (declaration) =>
+        moduleOf(writer, declaration) === module && specifiersOf(writer, declaration) !== undefined,
+    );
+  if (!existing) return addImportLine(writer, missing, module);
+  const group = existing.getChild("ImportGroup");
+  // A name made a value (`type Db` → `Db`) in the braces about to be written again: the rewrite
+  // says it, since two changes of the same braces would overlap.
+  const unmarked = writer.changes.splice(first).filter((change) => {
+    const inside = group && change.from >= group.from && change.to <= group.to;
+    if (!inside) writer.changes.push(change);
+    return inside;
+  });
+  let specifiers: { text: string; from?: number }[] = (bracedNames(writer, existing) ?? []).map(
+    (specifier) =>
+      unmarked.some(
+        (change) =>
+          change.from >= specifier.from && change.from < specifier.from + specifier.text.length,
+      )
+        ? { text: specifier.text.replace(/^type\s+/, "") }
+        : { text: specifier.text },
+  );
+  for (const name of missing) specifiers = withName(specifiers, name);
+  writeImport(writer, existing, specifiers);
 }
 
 /**

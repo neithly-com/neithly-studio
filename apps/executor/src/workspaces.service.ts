@@ -5,6 +5,7 @@ import {
   access,
   chmod,
   mkdir,
+  lstat,
   mkdtemp,
   readdir,
   readFile as readText,
@@ -14,7 +15,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, isAbsolute, join, resolve } from "node:path";
+import { basename, delimiter, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
@@ -40,13 +41,15 @@ import {
   OLD_LOCK_FILE,
   readLock,
 } from "@repo/extensions/apply";
+import { withoutDecisions } from "@repo/schemas/builds";
 
-import { baseEnv, CommandError, runCommand } from "#src/command";
+import { type Account, baseEnv, CommandError, runCommand } from "#src/command";
 import { type AppRun, runOf, spawnOf } from "#src/dev/app-run";
 import { DevBackends, DevUnavailable } from "#src/dev/dev-backends";
 import { DEV_MEMORY, DevProcess, killProcessesIn } from "#src/dev/dev-process";
 import { allocatePorts, appId, type DevConfig, devPassword, DevStore } from "#src/dev/dev-store";
 import { type AppEnv, ENV } from "#src/env";
+import { runExtensionChecks } from "#src/extension-checks";
 import { Isolation, isolationEnabled, projectUser } from "#src/isolation";
 import {
   holdDeploy,
@@ -81,6 +84,21 @@ import { type MigrationCheck, replayMigrations } from "#src/migrations/migration
 import { type Blocker, type Trial, tryMigrations } from "#src/migrations/migration-trial";
 import { engineDrops, migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
 import { branchName, InvalidRequest, projectId as validProjectId, PROJECT_ID } from "#src/names";
+import {
+  blockedPackages,
+  decidedPackages,
+  lockedPackages,
+  type PackagesChange,
+  type PackagesInput,
+  packagePaths,
+  packagesChange,
+  pnpmArguments,
+  scriptDecisions,
+  staleDecisions,
+  manifestOf,
+} from "#src/packages/package-changes";
+import { Registry } from "#src/packages/registry";
+import { linksOnly, SharedStore } from "#src/packages/shared-store";
 import {
   changedPaths,
   Conflict,
@@ -401,8 +419,11 @@ function failureOutput(error: unknown) {
     const separator = written === "" || written.endsWith("\n") ? "" : "\n";
     return `${written}${separator}Stopped: ${error.message}`;
   }
-  return error instanceof Error ? error.message : String(error);
+  return messageOf(error);
 }
+
+/** What an error says, for a log or an answer. */
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
  * The workspaces of the projects: a folder each, with a bare git repository. What moves the
@@ -412,6 +433,8 @@ function failureOutput(error: unknown) {
 @Injectable()
 export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   private readonly root: string;
+  /** The one copy of the packages the projects link from; undefined when each keeps its own. */
+  private readonly sharedStore: SharedStore | undefined;
   private readonly locks = new Locks();
   private readonly indexes = new Map<string, Promise<ReturnType<typeof summaryOf>>>();
   /** The replays of migrations, by project and heads, the oldest first (K29). */
@@ -443,6 +466,21 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   constructor(@Inject(ENV) private readonly env: AppEnv) {
     this.root = resolve(env.WORKSPACES_DIR);
     this.isolation = new Isolation(isolationEnabled(env.ISOLATE), runCommand);
+    if (
+      env.SHARED_PACKAGES === "on" ||
+      (env.SHARED_PACKAGES === "auto" && this.isolation.enabled)
+    ) {
+      const dir = join(this.root, ".shared-store");
+      this.sharedStore = new SharedStore(dir, env.NPM_REGISTRY, {
+        account: () => this.isolation.account("shared-store", dir),
+        pnpm: (cwd, account, home, args, signal) =>
+          this.runPnpm(home, account, cwd, args, {}, undefined, signal),
+        command: (bin, args, cwd, account) => this.isolation.command(bin, args, cwd, account),
+        claim: (paths, account) => this.isolation.claim(paths, account),
+        own: (path, account) => this.isolation.own(path, account),
+        remove: (paths, cwd, account) => this.isolation.remove(paths, cwd, account),
+      });
+    }
     this.devStore = new DevStore(this.root);
     this.devBackends = new DevBackends(env.DEV_DATABASE_URL, env.DEV_VALKEY_URL);
     this.toolchains = new Toolchains(resolve(env.TOOLCHAINS_DIR));
@@ -509,6 +547,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     }
     // The users of the projects live in the container: a new one makes them again first.
     await this.isolation.restore(this.root, (message) => this.logger.warn(message));
+    await this.sharedStore
+      ?.restore()
+      .catch((error: Error) =>
+        this.logger.warn(`The user of the shared packages cannot be made: ${error.message}`),
+      );
     // Dev runs again as it was, from what its last deploy built: in the background, but in the
     // work of each project from now on, before any request can queue a job there.
     for (const projectId of await this.devStore.projectsUnwritten()) {
@@ -527,8 +570,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       this.sweepInactive().catch((error: Error) =>
         this.logger.warn(`The inactive branches were not swept: ${error.message}`),
       );
-    void sweep();
-    this.sweeper = setInterval(() => void sweep(), 24 * 60 * 60_000);
+    const clean = () =>
+      this.cleanSharedStore().catch((error: Error) =>
+        this.logger.warn(`The shared packages were not cleaned: ${error.message}`),
+      );
+    const sweepAndClean = () => sweep().then(clean);
+    void sweepAndClean();
+    this.sweeper = setInterval(() => void sweepAndClean(), 24 * 60 * 60_000);
     this.sweeper.unref();
   }
 
@@ -586,6 +634,51 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     return { removed };
   }
 
+  /**
+   * Removes from the shared store the packages no project holds any more, after the branches
+   * nobody uses are swept (their node_modules were what kept them). A day of grace keeps what a
+   * fill made and no project linked yet.
+   */
+  async cleanSharedStore() {
+    const store = this.sharedStore;
+    if (!store) return;
+    const homes: string[] = [];
+    // A root that cannot be read stops the cleaning: no home read is not "no project".
+    for (const entry of await readdir(this.root)) {
+      try {
+        homes.push(this.home(entry));
+      } catch {
+        // Not a project folder (the store, the Dev folders): nothing to read.
+      }
+    }
+    const done = await store.clean(homes, 24 * 60 * 60_000);
+    await this.dropOwnStores(homes);
+    if (done?.skipped) this.logger.warn(`The shared packages were not cleaned: ${done.skipped}`);
+    if (done && done.packages > 0) {
+      this.logger.log(`${done.packages} packages of the shared store removed, ${done.kept} kept`);
+    }
+  }
+
+  /**
+   * Removes the own store (`.pnpm-store`) of the projects that have installed through the shared
+   * one: a cache of what the shared store holds, kept by the node_modules made before it (hard
+   * links). It goes under the project's lock, where no install of the project runs, and only when
+   * its view exists. Its branches still on the old node_modules keep working; a later install
+   * without the shared store would fetch again.
+   */
+  private async dropOwnStores(homes: string[]) {
+    for (const home of homes) {
+      const id = basename(home);
+      if (!(await stat(join(home, ".store-view")).catch(() => undefined))) continue;
+      if (!(await stat(join(home, ".pnpm-store")).catch(() => undefined))) continue;
+      await this.locks.run(`${id}#work`, () =>
+        this.removeInProject(id, [join(home, ".pnpm-store")]).catch((error: Error) =>
+          this.logger.warn(`The own store of ${id} was not removed: ${error.message}`),
+        ),
+      );
+    }
+  }
+
   /** Removes from the store of a project the packages no folder of it holds any more. */
   private async pruneStore(projectId: string) {
     const home = this.home(projectId);
@@ -598,9 +691,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       ]);
       if (exitCode !== 0) this.logger.warn(`The store of ${projectId} was not pruned: ${output}`);
     } catch (error) {
-      this.logger.warn(
-        `The store of ${projectId} was not pruned: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      this.logger.warn(`The store of ${projectId} was not pruned: ${messageOf(error)}`);
     }
   }
 
@@ -860,7 +951,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         checkout: () => this.checkout(projectId, job, work, drafts?.changes),
         install: (live) =>
           this.install(projectId, work, live, resolves ? ["--no-frozen-lockfile"] : []),
-        checks: (live) => this.check(projectId, work, live),
+        checks: (live) => this.check(projectId, work, live, job),
       }),
     );
     return job;
@@ -872,7 +963,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    * project with no `format:check` script (one written by hand) has no format check: it is the
    * CI of the project that tells, so the tool never asks more than that CI does.
    */
-  private async check(projectId: string, work: string, live: Live) {
+  private async check(projectId: string, work: string, live: Live, job?: Job) {
     const format = await this.hasScript(work, "format:check");
     const formatted = format ? await this.pnpm(projectId, work, ["format:check"], {}, live) : null;
     const checked = await this.pnpm(
@@ -882,12 +973,25 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       {},
       live,
     );
-    if (!formatted) return checked;
-    // The format's exit code wins when both fail: the first thing the CI of the project says.
-    return {
-      exitCode: formatted.exitCode !== 0 ? formatted.exitCode : checked.exitCode,
-      output: tail(`${formatted.output}\n${checked.output}`),
+    // The checks the extensions bring run last, in a process of their own as the account of the
+    // project: a problem of theirs fails the job as one of the project's own would (ADR 0092).
+    const home = this.home(projectId);
+    const brought = await runExtensionChecks(work, {
+      account: await this.isolation.account(projectId, home),
+      signal: this.abortSignal(projectId),
+      env: { HOME: home, CI: "true", ...(await this.toolEnv(work, live)) },
+    });
+    if (job && brought.problems.length > 0) job.problems = brought.problems;
+    const lines = brought.problems.map(
+      (problem) => `${problem.file}${problem.path ? ` (${problem.path})` : ""}: ${problem.message}`,
+    );
+    const extra = lines.length > 0 ? `\n${lines.join("\n")}${brought.truncated ? "\n…" : ""}` : "";
+    const ended = {
+      exitCode: formatted && formatted.exitCode !== 0 ? formatted.exitCode : checked.exitCode,
+      output: tail(`${formatted ? `${formatted.output}\n` : ""}${checked.output}${extra}`),
     };
+    // The format's exit code wins when both fail: the first thing the CI of the project says.
+    return ended.exitCode === 0 && lines.length > 0 ? { ...ended, exitCode: 1 } : ended;
   }
 
   /** Whether the root `package.json` of a folder has this script. */
@@ -956,7 +1060,9 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     void this.locks.run(`${projectId}#work`, () =>
       this.runJob(projectId, job, {
         checkout: () => this.checkout(projectId, job, work),
-        install: (live) => this.install(projectId, work, live),
+        // For the editor's TypeScript: no script of a package runs (an install script of a package
+        // an admin allowed is for the project's own checks and Dev, which need it).
+        install: (live) => this.install(projectId, work, live, ["--ignore-scripts"]),
       }),
     );
     return job;
@@ -1090,7 +1196,9 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    * `pnpm install` in a folder, with the project's own store. Under CI, as here, it refuses a
    * lockfile that does not have what the manifests ask.
    */
-  private install(projectId: string, folder: string, live?: Live, options: string[] = []) {
+  private async install(projectId: string, folder: string, live?: Live, options: string[] = []) {
+    const shared = await this.installShared(projectId, folder, live, options);
+    if (shared) return shared;
     return this.pnpm(
       projectId,
       folder,
@@ -1098,6 +1206,43 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       {},
       live,
     );
+  }
+
+  /**
+   * The install of a folder that links its packages from the store shared by the projects
+   * (ADR 0095): the tool fills the store from the lockfile, the project's user links from a view
+   * of it. undefined when it cannot, for whatever reason: the project's own store then installs,
+   * as it always did, and says what is wrong if something is.
+   */
+  private async installShared(
+    projectId: string,
+    folder: string,
+    live: Live | undefined,
+    options: string[],
+  ) {
+    const store = this.sharedStore;
+    if (!store || !linksOnly(options)) return undefined;
+    try {
+      const signal = this.abortSignal(projectId);
+      const home = this.home(projectId);
+      const account = await this.isolation.account(projectId, home);
+      return await store.installing(async () => {
+        if (!(await store.fill(folder, { account }, signal))) return undefined;
+        const view = await store.view(home, account);
+        const linked = await this.pnpm(
+          projectId,
+          folder,
+          ["install", ...options, ...SharedStore.linkOptions(view)],
+          {},
+          live,
+        );
+        if (linked.exitCode !== 0) return undefined;
+        return linked;
+      });
+    } catch (error) {
+      this.logger.warn(`The shared packages were not used for ${projectId}: ${messageOf(error)}`);
+      return undefined;
+    }
   }
 
   /**
@@ -1113,9 +1258,29 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   ) {
     const home = this.home(projectId);
     const account = await this.isolation.account(projectId, home);
+    return this.runPnpm(home, account, work, args, extra, live, this.abortSignal(projectId));
+  }
+
+  /** pnpm in a folder, as an account, with a home of its own and the tools of the folder. */
+  private async runPnpm(
+    home: string,
+    account: Account,
+    work: string,
+    args: string[],
+    extra: Record<string, string> = {},
+    live?: Live,
+    signal?: AbortSignal,
+  ) {
     const linux = process.platform === "linux";
     const pnpm = pnpmCommand(this.env.PNPM);
     const tools = await this.toolEnv(work, live);
+    // A project installed through the shared store has links to its view, which a reinstall made
+    // before a script (pnpm's `verifyDepsBeforeRun`) would replace by its own copy of every
+    // package, fetched again into a store that nothing cleans. The tool installs on its own.
+    const viewed = await stat(join(home, ".store-view")).then(
+      () => true,
+      () => false,
+    );
     const { stdout, stderr, exitCode } = await runCommand(
       linux ? "nice" : pnpm.bin,
       linux ? ["-n", "10", pnpm.bin, ...pnpm.args, ...args] : [...pnpm.args, ...args],
@@ -1125,13 +1290,14 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         account,
         maxOutput: 64 * 1024 * 1024,
         accept: () => true,
-        signal: this.abortSignal(projectId),
+        ...(signal ? { signal } : {}),
         ...(live ? { onOutput: live } : {}),
         env: {
           HOME: home,
           CI: "true",
           TURBO_TELEMETRY_DISABLED: "1",
           NODE_OPTIONS: "--max-old-space-size=2048",
+          ...(viewed ? { pnpm_config_verify_deps_before_run: "false" } : {}),
           ...tools,
           ...extra,
         },
@@ -1161,7 +1327,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       this.runJob(projectId, job, {
         checkout: () => this.checkout(projectId, job, work),
         lock: (live) =>
-          this.install(projectId, work, live, ["--lockfile-only", "--no-frozen-lockfile"]),
+          this.install(projectId, work, live, [
+            "--lockfile-only",
+            "--no-frozen-lockfile",
+            "--ignore-scripts",
+          ]),
         commit: () =>
           this.commitWritten(projectId, job, work, input, {
             folder: LOCKFILE,
@@ -1172,6 +1342,287 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       }),
     );
     return job;
+  }
+
+  /**
+   * Works out a package change over the drafts of a branch (ADR 0089) and writes nothing to it:
+   * the manifest, the lockfile and the decision on each install script, as the texts a commit
+   * would hold. The person commits them when they choose, as any draft. pnpm resolves and runs no
+   * script. The packages are then installed, scripts left out, in the folder of the drafts, which
+   * the editor's TypeScript reads while the change is not committed.
+   */
+  async previewPackages(projectId: string, input: PackagesInput & { drafts: Change[] }) {
+    const branch = branchName(input.branch);
+    const change = packagesChange(input);
+    changedPaths(input.drafts);
+    await this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      await repository.requireHead(branch);
+    });
+    const job = newJob(branch);
+    const work = this.draftsFolder(projectId, branch);
+    return this.locks.run(`${projectId}#work`, async () => {
+      await this.checkout(projectId, job, work, input.drafts.length > 0 ? input.drafts : undefined);
+      await this.useServerRegistry(work);
+      const paths = packagePaths(change);
+      const home = this.home(projectId);
+      const account = await this.isolation.account(projectId, home);
+      await this.isolation.readable(work, home, account);
+      const before = await this.readTexts(work, paths);
+      // pnpm succeeds on a filter that matches nothing: the answer would say it was done.
+      if (change.target !== "." && !before.has(manifestOf(change))) {
+        throw new InvalidRequest(`${change.target} has no ${manifestOf(change).split("/").at(-1)}`);
+      }
+      const live: Live = () => {};
+      const done = await this.changePackages(projectId, work, change, live);
+      if (done.exitCode !== 0) throw new InvalidRequest(done.output);
+      await this.isolation.readable(work, home, account);
+      const after = await this.readTexts(work, paths);
+      const files = paths.flatMap((path) => {
+        const text = after.get(path);
+        return text !== undefined && text !== before.get(path) ? [{ path, content: text }] : [];
+      });
+      // For the autocomplete of what is not committed: failing here leaves the drafts good, only
+      // the editor lacks the package until its commit.
+      const installed = await this.install(projectId, work, live, [
+        "--frozen-lockfile",
+        "--ignore-scripts",
+        "--ignore-pnpmfile",
+        "--registry",
+        this.env.NPM_REGISTRY,
+      ]);
+      return {
+        files,
+        installed: installed.exitCode === 0,
+        output:
+          installed.exitCode === 0 ? done.output : tail(`${done.output}\n${installed.output}`),
+      };
+    });
+  }
+
+  /**
+   * Whether the lockfile among the drafts is the one their manifests ask (`pnpm install
+   * --frozen-lockfile --lockfile-only` refuses it otherwise): a commit with a lockfile that lags
+   * would leave the branch refusing every install.
+   */
+  async verifyPackages(projectId: string, input: { branch: string; drafts: Change[] }) {
+    const branch = branchName(input.branch);
+    changedPaths(input.drafts);
+    await this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      await repository.requireHead(branch);
+    });
+    const job = newJob(branch);
+    const work = this.draftsFolder(projectId, branch);
+    return this.locks.run(`${projectId}#work`, async () => {
+      await this.checkout(projectId, job, work, input.drafts.length > 0 ? input.drafts : undefined);
+      await this.useServerRegistry(work);
+      const checked = await this.install(projectId, work, undefined, [
+        "--frozen-lockfile",
+        "--lockfile-only",
+        "--ignore-scripts",
+        "--ignore-pnpmfile",
+        "--registry",
+        this.env.NPM_REGISTRY,
+      ]);
+      return {
+        consistent: checked.exitCode === 0,
+        output: checked.exitCode === 0 ? "" : checked.output,
+      };
+    });
+  }
+
+  /**
+   * The registry of a package change is the server's, whatever the branch says: its `.npmrc` (a
+   * registry for a scope, a token) is replaced, in this folder of drafts only, by the one line. A
+   * developer then chooses neither where the tool makes its requests nor what it sends there. A
+   * package of a registry of its own is added by hand, and its lockfile checked at the commit.
+   */
+  private async useServerRegistry(work: string) {
+    const path = join(work, ".npmrc");
+    // Kept: the settings that shape the resolution (node-linker, hoisting), so the lockfile is the
+    // one the project's own install makes. Dropped: whatever names another registry, a proxy, a
+    // certificate or a credential.
+    let kept = "";
+    try {
+      const info = await lstat(path);
+      if (info.isFile()) kept = await readText(path, "utf8");
+    } catch {
+      // No .npmrc.
+    }
+    const lines = kept
+      .split(/\r?\n/)
+      .filter(
+        (line) =>
+          line.trim() &&
+          !/registry|^\s*\/\/|auth|proxy|^\s*(ca|cafile|cert|key|certfile|keyfile|strict-ssl|noproxy)\b|^\s*[#;]/i.test(
+            line,
+          ),
+      );
+    // The branch may hold .npmrc as a link: remove it, so the write never follows it out of the folder.
+    await rm(path, { force: true });
+    await writeFile(path, `${[...lines, `registry=${this.env.NPM_REGISTRY}`].join("\n")}\n`, {
+      encoding: "utf8",
+      flag: "wx",
+    });
+  }
+
+  private async readTexts(work: string, paths: string[]) {
+    const found = new Map<string, string>();
+    for (const path of paths) {
+      try {
+        found.set(path, await readText(join(work, path), "utf8"));
+      } catch {
+        // Not there: a project that keeps its lockfile out of git, or has no workspace file.
+      }
+    }
+    return found;
+  }
+
+  private async changePackages(
+    projectId: string,
+    work: string,
+    change: PackagesChange,
+    live: Live,
+  ) {
+    const registry = this.env.NPM_REGISTRY;
+    const changed = await this.pnpm(projectId, work, pnpmArguments(change, registry), {}, live);
+    if (changed.exitCode !== 0) return changed;
+    if (change.action === "remove") {
+      await this.dropStaleDecisions(projectId, work);
+      return changed;
+    }
+    const home = this.home(projectId);
+    const account = await this.isolation.account(projectId, home);
+    await this.isolation.readable(work, home, account);
+    const [lockfile, workspace] = await Promise.all([
+      readText(join(work, LOCKFILE), "utf8").catch(() => null),
+      readText(join(work, "pnpm-workspace.yaml"), "utf8").catch(() => ""),
+    ]);
+    // A project that keeps its lockfile out of git has none to read: what pnpm said is the answer.
+    if (lockfile === null) {
+      return { exitCode: 1, output: tail(`${changed.output}\nNo ${LOCKFILE} was written`) };
+    }
+    const decided = await this.decideScripts(
+      projectId,
+      work,
+      lockfile,
+      workspace,
+      change.allowScripts,
+      live,
+    );
+    if (decided === undefined) return changed;
+    return { exitCode: decided.exitCode, output: tail(`${changed.output}\n${decided.output}`) };
+  }
+
+  /**
+   * Takes out of `pnpm-workspace.yaml` the decisions on packages the lockfile no longer holds,
+   * after a removal: the file names only what the project installs. Left as it is when it is not
+   * a plain file or not YAML that can be read, and when the lockfile is out of git.
+   */
+  private async dropStaleDecisions(projectId: string, work: string) {
+    const path = join(work, "pnpm-workspace.yaml");
+    try {
+      if (!(await lstat(path)).isFile()) return;
+      const [lockfile, workspace] = await Promise.all([
+        readText(join(work, LOCKFILE), "utf8"),
+        readText(path, "utf8"),
+      ]);
+      const next = withoutDecisions(workspace, staleDecisions(workspace, lockfile));
+      if (next === undefined) return;
+      await writeFile(path, next, "utf8");
+      const home = this.home(projectId);
+      await this.isolation.readable(work, home, await this.isolation.account(projectId, home));
+    } catch {
+      // No workspace file or no lockfile: nothing to tidy, and the removal itself worked.
+    }
+  }
+
+  /**
+   * Blocks the install scripts of the lockfile that no decision covers, and allows the ones an admin
+   * names. Nothing to decide gives nothing back.
+   */
+  private async decideScripts(
+    projectId: string,
+    work: string,
+    lockfile: string,
+    workspace: string,
+    allowed: string[],
+    live: Live,
+  ) {
+    const scripted = await new Registry(this.env.NPM_REGISTRY).withInstallScripts(
+      lockedPackages(lockfile),
+    );
+    const decisions = scriptDecisions(
+      scripted,
+      decidedPackages(workspace),
+      allowed,
+      blockedPackages(workspace),
+    );
+    if (decisions.length === 0) return undefined;
+    // pnpm writes the `permissions` block itself, as the project's user.
+    return this.pnpm(projectId, work, ["approve-builds", ...decisions], {}, live);
+  }
+
+  /**
+   * Works the lockfile and the script decisions out again over the drafts that are left, when a
+   * package change is given up while another is pending (ADR 0089): the lockfile of the first
+   * change is not the one of both. Writes nothing to the branch, as `previewPackages`.
+   */
+  async relockPackages(projectId: string, input: { branch: string; drafts: Change[] }) {
+    const branch = branchName(input.branch);
+    changedPaths(input.drafts);
+    await this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      await repository.requireHead(branch);
+    });
+    const job = newJob(branch);
+    const work = this.draftsFolder(projectId, branch);
+    return this.locks.run(`${projectId}#work`, async () => {
+      await this.checkout(projectId, job, work, input.drafts.length > 0 ? input.drafts : undefined);
+      await this.useServerRegistry(work);
+      const paths = [LOCKFILE, "pnpm-workspace.yaml"];
+      const home = this.home(projectId);
+      const account = await this.isolation.account(projectId, home);
+      await this.isolation.readable(work, home, account);
+      const before = await this.readTexts(work, paths);
+      const live: Live = () => {};
+      const locked = await this.pnpm(
+        projectId,
+        work,
+        [
+          "install",
+          "--lockfile-only",
+          "--ignore-scripts",
+          "--ignore-pnpmfile",
+          "--registry",
+          this.env.NPM_REGISTRY,
+        ],
+        {},
+        live,
+      );
+      if (locked.exitCode !== 0) throw new InvalidRequest(locked.output);
+      await this.isolation.readable(work, home, account);
+      const lockfile = (await this.readTexts(work, [LOCKFILE])).get(LOCKFILE);
+      if (lockfile === undefined) throw new InvalidRequest(`No ${LOCKFILE} was written`);
+      const workspace = before.get("pnpm-workspace.yaml") ?? "";
+      const decided = await this.decideScripts(projectId, work, lockfile, workspace, [], live);
+      if (decided !== undefined && decided.exitCode !== 0) throw new InvalidRequest(decided.output);
+      await this.isolation.readable(work, home, account);
+      const after = await this.readTexts(work, paths);
+      const files = paths.flatMap((path) => {
+        const text = after.get(path);
+        return text !== undefined && text !== before.get(path) ? [{ path, content: text }] : [];
+      });
+      const installed = await this.install(projectId, work, live, [
+        "--frozen-lockfile",
+        "--ignore-scripts",
+        "--ignore-pnpmfile",
+        "--registry",
+        this.env.NPM_REGISTRY,
+      ]);
+      return { files, installed: installed.exitCode === 0 };
+    });
   }
 
   /**
@@ -1632,7 +2083,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     work: string,
     input: LockfileInput,
     written: {
-      folder: string;
+      folder: string | string[];
       /** The most files it commits. */
       files: number;
       /** What the step says when there is nothing to commit, and when `folder` has no file. */
@@ -1736,6 +2187,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     app?: string,
     tool: "typescript" | "lint" = "typescript",
     install?: "auto" | "retry",
+    /**
+     * Reads the folder of the drafts, where a package added and not committed is installed
+     * (ADR 0089), in place of the folder of the branch; the branch's when it is not there.
+     */
+    drafts = false,
   ) {
     let id: string;
     let name: string;
@@ -1753,7 +2209,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     } catch {
       throw new LanguageServerRefusal(CLOSE.notFound, "no_workspace");
     }
-    const folder = this.workFolder(id, name);
+    const installedDrafts =
+      drafts &&
+      (await stat(join(this.draftsFolder(id, name), "node_modules")).then(
+        () => true,
+        () => false,
+      ));
+    const folder = installedDrafts ? this.draftsFolder(id, name) : this.workFolder(id, name);
     let command: ServerCommand;
     try {
       command =
@@ -1783,6 +2245,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       install !== undefined &&
       tool === "typescript" &&
       app === undefined &&
+      !installedDrafts &&
       (await this.dependenciesOutdated(id, name))
     ) {
       throw await this.installForEditor(id, name, install === "retry");
@@ -1828,7 +2291,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       if (error instanceof LanguageServerRefusal) throw error;
       // The console only gets « failed »: the cause is said here, or nobody can find it.
       this.logger.error(
-        `The language server of ${id} (${name}) did not start: ${error instanceof Error ? error.message : String(error)}`,
+        `The language server of ${id} (${name}) did not start: ${messageOf(error)}`,
       );
       throw new LanguageServerRefusal(CLOSE.failed, "failed");
     }
@@ -2535,6 +2998,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         // console, and its test mode is open, as in development, though it runs built.
         ADMIN_DATA_WRITES: "on",
         ADMIN_TEST_MODE: "on",
+        // The simulation of an extension counts rows by its own rules: Dev only, read only.
+        ADMIN_SIMULATION: "on",
         // The commit it runs, that its admin API says (ADR 0022).
         ...(config.commit === null ? {} : { APP_COMMIT: config.commit }),
         NODE_OPTIONS: "--max-old-space-size=512 --enable-source-maps",
@@ -2820,7 +3285,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       })
       .catch((error: unknown) =>
         this.logger.warn(
-          `The folders of ${branch} of ${projectId} were not removed: ${error instanceof Error ? error.message : String(error)}`,
+          `The folders of ${branch} of ${projectId} were not removed: ${messageOf(error)}`,
         ),
       );
   }
