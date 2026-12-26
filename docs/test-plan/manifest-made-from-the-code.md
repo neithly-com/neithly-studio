@@ -13,7 +13,7 @@
 
 | Cond. | Expected                                                                                                                 | Status                                                                          |
 | ----- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| N     | The settings and the nodes are shown in the language of the console, from `locales/`.                                    | covered: `extensions/manifest.test.ts`, `element-index/extension-texts.test.ts` |
+| N     | The settings, the nodes and the events are shown in the language of the console, from `locales/`.                        | covered: `extensions/manifest.test.ts`, `element-index/extension-texts.test.ts` |
 | N     | A text with no translation is shown in English, else as written; who reads the language of the author reads their words. | covered: `words/translate.test.ts`                                              |
 | I     | A translation of a text that nothing says any more is refused by `check`.                                                | covered: `extensions/manifest.test.ts`                                          |
 | I     | A file of translations that cannot be read leaves the texts as written.                                                  | covered: `element-index/extension-texts.test.ts`                                |

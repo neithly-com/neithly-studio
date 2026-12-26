@@ -38,6 +38,8 @@ export interface BuildDefinition {
   targets?: readonly string[];
   settings?: Record<string, SettingDefinition>;
   include?: Record<string, Condition>;
+  engines?: Record<string, unknown>;
+  permissions?: Record<string, unknown>;
   exclude?: readonly string[];
 }
 

@@ -28,6 +28,17 @@ describe("the texts of the nodes of an extension", () => {
     });
   });
 
+  it("are those of its events too", () => {
+    const paid = {
+      path: `${at}/src/paid.event.ts`,
+      text: `import { event } from "@repo/extension-sdk";
+export default event("Paid", { id: z.string() });
+`,
+    };
+    const { elements } = indexProject([paid, file("locales/fr.json", { Paid: "Payé" })]);
+    expect(elements).toMatchObject([{ kind: "event", label: { en: "Paid", fr: "Payé" } }]);
+  });
+
   it("stay as written for who reads the language of the author", () => {
     const files = [
       node(`"Hacher"`),

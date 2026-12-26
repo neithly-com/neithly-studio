@@ -62,6 +62,17 @@ describe("the manifest made from the code of a module", () => {
     expect(extensionSchema.safeParse(manifest).success).toBe(true);
   });
 
+  it("names the events it sends, and asks for the first tool that knows them", () => {
+    const paid = `import { event } from "@neithly-com/sdk/node";
+export default event("Paid", { id: z.string() });
+`;
+    const manifest = made(undefined, {}, { ...files, "src/paid.event.ts": paid });
+    expect(manifest).toMatchObject({
+      permissions: { events: ["paid"] },
+      engines: { "neithly-studio": ">=2026.12.27" },
+    });
+  });
+
   it("keeps what only the manifest says, and drops what the code no longer does", () => {
     const manifest = made({
       homepage: "https://example.com",

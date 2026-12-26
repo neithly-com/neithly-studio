@@ -3,6 +3,7 @@ import { translate } from "@repo/words";
 import { type BuildDefinition, type BuiltPlan, manifestSettings } from "./build";
 import { engineVersion, slugOf, toolEngine } from "./extension";
 import { hookPoint } from "./index";
+import { announcedBy } from "./permissions";
 import { readLocales, readScreens } from "./screens";
 import { isShortTable, isShortWriting, SHORT_WRITING_SINCE } from "./short-writing";
 
@@ -20,7 +21,7 @@ const NOT_SAID = new Set(["kind", "include", "exclude", "settings", "engines", "
 /** The columns of a table written as `passwordHash: secret(…)`, by their key in the code. */
 function secretsOf(text: string) {
   const code = text.replaceAll(/\/\/.*|\/\*[^]*?\*\//g, "");
-  return [...code.matchAll(/\b(\w+)\s*:\s*secret\s*\(/g)].map((found) => found[1]!);
+  return [...code.matchAll(/\b(\w+)\s*:\s*secret\s*\(/g)].map((found) => found[1] ?? "");
 }
 
 /** The secret columns of the tables of a module, by file, as `secretColumns` of a manifest. */
@@ -31,9 +32,9 @@ export function secretColumnsIn(files: Readonly<Record<string, string>>, plans: 
     ),
   );
   return Object.fromEntries(
-    [...tables]
-      .filter((file) => isShortTable(files[file]!))
-      .map((file) => [file, secretsOf(files[file]!)] as const)
+    Object.entries(files)
+      .filter(([file, text]) => tables.has(file) && isShortTable(text))
+      .map(([file, text]) => [file, secretsOf(text)] as const)
       .filter(([, columns]) => columns.length > 0),
   );
 }
@@ -45,13 +46,13 @@ function permissionsIn(files: Readonly<Record<string, string>>, plans: BuiltPlan
     routes: new Set<string>(),
     env: new Set<string>(),
     hooks: new Set<string>(),
+    events: new Set<string>(),
+    workflows: new Set<string>(),
     screens: new Set(readScreens({ ...files }).screens.map((screen) => screen.at)),
   };
   for (const operation of plans.flatMap(({ plan }) => plan.operations)) {
-    if (operation.op === "table") lists.tables.add(operation.name);
-    if (operation.op === "route") lists.routes.add(`${operation.method} ${operation.path}`);
-    if (operation.op === "env") lists.env.add(operation.name);
-    if (operation.op === "hook") lists.hooks.add(operation.at);
+    const { list, name } = announcedBy(operation);
+    if (list !== undefined) lists[list].add(name);
   }
   return Object.fromEntries(Object.entries(lists).map(([list, names]) => [list, [...names]]));
 }
@@ -61,12 +62,10 @@ function toolNeeded(files: Readonly<Record<string, string>>, plans: BuiltPlan[])
   const short = Object.entries(files).some(
     ([path, text]) => path.endsWith(".ts") && isShortWriting(text),
   );
-  const hooks = plans.flatMap(({ plan }) =>
-    plan.operations.flatMap((each) =>
-      each.op === "hook" ? [hookPoint(each.at)?.since ?? ""] : [],
-    ),
+  const points = plans.flatMap(({ plan }) =>
+    plan.operations.map((each) => hookPoint(announcedBy(each).point ?? "")?.since ?? ""),
   );
-  return [short ? SHORT_WRITING_SINCE : "", ...hooks].toSorted().at(-1) || undefined;
+  return [short ? SHORT_WRITING_SINCE : "", ...points].toSorted().at(-1) || undefined;
 }
 
 /** The settings of a module as its manifest has them, their labels in each language of the console. */
@@ -91,10 +90,13 @@ const filled = (value: Json) =>
     ),
   );
 
+const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null;
+const objectIn = (value: unknown): Json => (isObject(value) ? value : {});
+
 /** The names found, in the order the manifest had them if they are the same ones: no needless diff. */
-function inOrder(found: string[], written: unknown) {
+function inOrder(found: string[], written: unknown): unknown {
   if (!Array.isArray(written) || written.length !== found.length) return found;
-  return found.every((name) => written.includes(name)) ? (written as string[]) : found;
+  return found.every((name) => written.includes(name)) ? written : found;
 }
 
 /** What `extension.ts` says of the presentation of a module: each wins over `extension.json`. */
@@ -107,12 +109,11 @@ export function manifestOf(
   plans: BuiltPlan[],
   written: Json = {},
 ): Json {
-  const said = definition as BuildDefinition & { engines?: Json; permissions?: Json };
-  const engines = { ...(written.engines as Json | undefined), ...said.engines };
+  const engines = { ...objectIn(written.engines), ...definition.engines };
   const asked = toolEngine(engines);
   const needed = toolNeeded(files, plans);
   const secrets = secretColumnsIn(files, plans);
-  const announced = (written.permissions ?? {}) as Json;
+  const announced = objectIn(written.permissions);
   const permissions = Object.entries(permissionsIn(files, plans)).map(
     ([list, names]) => [list, inOrder(names, announced[list])] as const,
   );
@@ -124,11 +125,11 @@ export function manifestOf(
     ...written,
     ...saidBy(definition),
     settings: settingsIn(definition, files, written.settings),
-    secretColumns: { ...(written.secretColumns as Json | undefined), ...secrets },
+    secretColumns: { ...objectIn(written.secretColumns), ...secrets },
     // `network` is the only one the code does not say: its author writes it.
     permissions: filled({
       ...announced,
-      ...said.permissions,
+      ...definition.permissions,
       ...Object.fromEntries(permissions),
     }),
     docs: written.docs ?? (files["README.md"] === undefined ? undefined : { readme: "README.md" }),

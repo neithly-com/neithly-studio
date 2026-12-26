@@ -21,7 +21,7 @@ variable. An author who forgot one was refused at the import, and a secret colum
   `locales/<language>.json` only translates them, by the text itself. A text falls back to English,
   then to the words of the author, who reads their own words in their own language. `check` refuses a
   translation that nothing says any more. The keys of a screen stay as they are.
-- The settings are translated by `build`, into the manifest. The nodes are translated when the tool
+- The settings are translated by `build`, into the manifest. The nodes and the events are translated when the tool
   reads the project: `locales/` is copied there, and the `package.json` it writes for the extension
   says the language when it is not English.
 - The file stays in the repository of the author: the registry and the tool read it, and neither
