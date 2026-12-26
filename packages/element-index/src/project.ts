@@ -170,25 +170,32 @@ function blockProblems(workflow: IndexedWorkflow, elements: readonly IndexedElem
  * follow (a method that calls another, a class it does not read) says nothing.
  */
 function serviceProblems(read: readonly IndexedFile[]): Problem[] {
+  return read.flatMap((file) => serviceProblemsOf(file, read));
+}
+
+/**
+ * The warnings for the calls one controller makes, among the files `services` read. The console
+ * asks it for the file it shows with the services as the drafts have them: the index of the branch
+ * does not know a service that is only a draft, and says nothing until it is committed.
+ */
+export function serviceProblemsOf(file: IndexedFile, services: readonly IndexedFile[]): Problem[] {
   const http = new Map(
-    read.flatMap((file) => file.httpMethods ?? []).map((each) => [each.place, each.methods]),
+    services.flatMap((each) => each.httpMethods ?? []).map((each) => [each.place, each.methods]),
   );
-  return read.flatMap((file) =>
-    (file.serviceCalls ?? []).flatMap((call): Problem[] =>
-      http.get(placeOf(file.path, call.reference))?.includes(call.method)
-        ? [
-            {
-              severity: "warning",
-              code: "http-in-transaction",
-              ...said("problem.httpInBlock", {
-                step: `${call.step}: ${call.reference.local}.${call.method}`,
-              }),
-              path: file.path,
-              at: call.at,
-            },
-          ]
-        : [],
-    ),
+  return (file.serviceCalls ?? []).flatMap((call): Problem[] =>
+    http.get(placeOf(file.path, call.reference))?.includes(call.method)
+      ? [
+          {
+            severity: "warning",
+            code: "http-in-transaction",
+            ...said("problem.httpInBlock", {
+              step: `${call.step}: ${call.reference.local}.${call.method}`,
+            }),
+            path: file.path,
+            at: call.at,
+          },
+        ]
+      : [],
   );
 }
 
