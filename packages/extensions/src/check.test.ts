@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { type BuildDefinition, buildPlans } from "./build";
-import { checkExtension, pngSize } from "./check";
+import { checkExtension, compareReleases, pngSize } from "./check";
 
 const definition: BuildDefinition = {
   id: "alice/hello",
@@ -237,5 +237,59 @@ describe("what extension.json and the plans must say as extension.ts does", () =
     expect(checkExtension({ manifest, definition, files, images })).toContain(
       "plans/default.json is not a plan extension.ts builds any more: run neithly-studio extension build",
     );
+  });
+});
+
+describe("a new release against the last one published", () => {
+  const event = (fields: string) => ({
+    "src/paid.event.ts": `export default event("Paid", { ${fields} });`,
+  });
+  const workflow = (...steps: string[]) => ({
+    "src/thank.workflow.ts": `export default workflow("Thank", { on: paid }, async ({ step }) => { ${steps
+      .map((step) => `await step(${step}, () => 1);`)
+      .join(" ")} });`,
+  });
+
+  it("refuses an event that changes, and lets it gain an optional field", () => {
+    const before = event("orderId: z.string()");
+    expect(compareReleases(before, event("orderId: z.number()")).problems).toEqual([
+      expect.stringMatching(/^src\/paid\.event\.ts: it changes orderId since the last release/),
+    ]);
+    const more = event("orderId: z.string(), note: z.string().optional()");
+    expect(compareReleases(before, more)).toEqual({ problems: [], notices: [] });
+    expect(compareReleases(before, {})).toEqual({ problems: [], notices: [] });
+  });
+
+  it("gives the key to keep when another step came in the place of one", () => {
+    const { problems, notices } = compareReleases(
+      workflow(`"Count"`, `"Send"`, `"End"`),
+      workflow(`"Count"`, `"Email it"`, `"End"`),
+    );
+    expect(problems).toEqual([]);
+    expect(notices).toEqual([
+      `src/thank.workflow.ts: the step send is now email-it. If only its text changed, keep its key: step("Email it", …, { key: "send" })`,
+    ]);
+  });
+
+  it("says nothing of a step that kept its key, was added or was removed", () => {
+    const before = workflow(`"Send"`, `"End"`);
+    const renamed = {
+      "src/thank.workflow.ts": before["src/thank.workflow.ts"].replace(
+        `"Send", () => 1`,
+        `"Email it", () => 1, { key: "send" }`,
+      ),
+    };
+    for (const after of [renamed, workflow(`"New"`, `"Send"`, `"End"`), workflow(`"End"`)]) {
+      expect(compareReleases(before, after).notices).toEqual([]);
+    }
+  });
+
+  it("says a workflow whose file is gone starts anew under another name", () => {
+    const { "src/thank.workflow.ts": text } = workflow(`"Send"`);
+    const { notices } = compareReleases(
+      { "src/thank.workflow.ts": text },
+      { "src/say-thanks.workflow.ts": text },
+    );
+    expect(notices).toEqual([expect.stringMatching(/^src\/thank\.workflow\.ts: it is gone/)]);
   });
 });

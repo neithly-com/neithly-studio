@@ -9,7 +9,12 @@ import { readCode } from "#src/code";
 import { CONFIG_FILE, ConfigError, keyOf, keyVariable, readConfig } from "#src/config";
 import { runDev, spawnCommand } from "#src/dev";
 import { devAssets } from "#src/dev-assets";
-import { buildExtension, checkExtensionFolder, ExtensionError } from "#src/extension";
+import {
+  buildExtension,
+  checkExtensionFolder,
+  compareWithRelease,
+  ExtensionError,
+} from "#src/extension";
 import { initExtension, isModel, MODELS } from "#src/init";
 import { assetsFromFolder, embeddedAssets, startPreview } from "#src/preview";
 import { report, reportProject } from "#src/report";
@@ -36,7 +41,7 @@ or the command was misused.
 
        neithly-studio extension init <folder> --id <owner/name> [--model screens|nodes|sign-in]
        neithly-studio extension build [<folder>]
-       neithly-studio extension check [<folder>]
+       neithly-studio extension check [<folder>] [--since <tag>]
        neithly-studio extension preview [<folder>]
        neithly-studio extension dev [<folder>] [--with <folder>]... [--set <name>=<value>]... [--port <port>]
 
@@ -44,7 +49,9 @@ For the author of an extension (ADR 0051). init starts a module in an empty fold
 a model: a screen (screens, the default), nodes of the editor (nodes) or a sign-in. build writes
 plans/<settings>.json of a module from its extension.ts and the suffixes of its files. check reads
 the extension without building a project: its manifest, its description, icon, README and license,
-its plans against those build writes, its permissions against what its plans do.
+its plans against those build writes, its permissions against what its plans do. With --since, the
+tag or the commit of the last release, it also says what the new one changes of its events and of the
+steps of its workflows; a line that starts with ! is a warning, and does not fail.
 dev makes a test project in <folder>/.neithly-studio (an API, with pnpm), installs the extension in it as the
 tool does and installs it again at each save, with the server of the project running. The extensions it
 requires are installed too, from the folders beside it or --with. --set chooses the setting a plan is
@@ -80,6 +87,7 @@ export async function run(
         set: { type: "string", multiple: true },
         port: { type: "string" },
         model: { type: "string" },
+        since: { type: "string" },
         root: { type: "string" },
         json: { type: "boolean" },
         help: { type: "boolean", short: "h" },
@@ -181,24 +189,35 @@ async function runExtension(
     with: withFolders = [],
     set = [],
     port = "3000",
+    since,
   }: {
     id?: string | undefined;
     model?: string | undefined;
     with?: string[] | undefined;
     set?: string[] | undefined;
     port?: string | undefined;
+    since?: string | undefined;
   },
   io: Io,
   env: Readonly<Record<string, string | undefined>>,
 ) {
   const [command, folder = process.cwd(), ...more] = args;
-  if (more.length > 0 || !["init", "build", "check", "preview", "dev"].includes(command ?? "")) {
+  if (
+    more.length > 0 ||
+    !["init", "build", "check", "preview", "dev"].includes(command ?? "") ||
+    (since !== undefined && command !== "check")
+  ) {
     io.err(USAGE);
     return 2;
   }
   try {
     if (command === "check") {
-      const problems = await checkExtensionFolder(folder);
+      const release =
+        since === undefined
+          ? { problems: [], notices: [] }
+          : await compareWithRelease(folder, since);
+      const problems = [...(await checkExtensionFolder(folder)), ...release.problems];
+      io.out(release.notices.map((notice) => `! ${notice}\n`).join(""));
       if (problems.length === 0) {
         io.out("The extension passes the first level of the check.\n");
         return 0;

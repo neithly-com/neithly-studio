@@ -1,11 +1,13 @@
+import { execFile } from "node:child_process";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
 import { join, relative, sep } from "node:path";
+import { promisify } from "node:util";
 import { runInNewContext } from "node:vm";
 
 import * as sdk from "@repo/extension-sdk";
 import { type BuildDefinition, buildPlans, manifestSettings } from "@repo/extensions/build";
-import { checkExtension, type ImageInfo, readImage } from "@repo/extensions/check";
+import { checkExtension, compareReleases, type ImageInfo, readImage } from "@repo/extensions/check";
 
 /**
  * `neithly-studio extension build | check` (ADR 0051): what an author of an extension runs in its
@@ -155,6 +157,39 @@ async function syncSettings(
   else manifest.settings = settings;
   await writeFile(join(folder, "extension.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   return true;
+}
+
+const git = async (folder: string, args: readonly string[]) =>
+  (await promisify(execFile)("git", ["-C", folder, ...args], { maxBuffer: 64 * 1024 * 1024 }))
+    .stdout;
+
+/** The events and the workflows of an extension as the commit or the tag `since` has them. */
+async function releaseOf(folder: string, since: string) {
+  try {
+    // Resolved first: what follows is given a commit, never an option of git.
+    const commit = (
+      await git(folder, ["rev-parse", "--verify", "--end-of-options", `${since}^{commit}`])
+    ).trim();
+    const listed = await git(folder, ["ls-tree", "-r", "-z", "--name-only", commit, "--", "."]);
+    const paths = listed.split("\0").filter((path) => /\.(?:event|workflow)\.ts$/.test(path));
+    return Object.fromEntries(
+      await Promise.all(
+        paths.map(async (path) => [path, await git(folder, ["show", `${commit}:./${path}`])]),
+      ),
+    ) as Record<string, string>;
+  } catch (error) {
+    const said = (error as { stderr?: string }).stderr?.trim() || (error as Error).message;
+    throw new ExtensionError(`${since} cannot be read in the git repository of ${folder}: ${said}`);
+  }
+}
+
+/**
+ * What the extension changes of its last release, the commit or the tag `since`, that the projects
+ * which have it would feel (ADR 0097).
+ */
+export async function compareWithRelease(folder: string, since: string) {
+  const { files } = await readExtension(folder);
+  return compareReleases(await releaseOf(folder, since), files);
 }
 
 /** The first level of the check: the problems, none when it passes. */
