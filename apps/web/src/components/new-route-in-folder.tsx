@@ -53,7 +53,7 @@ const nameOfController = (typed: string) => typed.trim().replace(/(\.controller)
  * lists the folder, as a new workflow finds its own; the route is written in the one chosen, as a
  * draft, as the editor writes it in a controller that is open.
  */
-export function NewRouteInFolderDialog({
+function RouteInFolder({
   project,
   branch,
   folder,
@@ -344,7 +344,6 @@ export function NewRouteInFolderDialog({
           }}
           onCreated={onCreated}
           route={{
-            prefix: making ? prefix : undefined,
             lead: (
               <>
                 <RouteKinds workflow onChange={(workflow) => !workflow && backToRoute(false)} />
@@ -358,7 +357,7 @@ export function NewRouteInFolderDialog({
             controller: (moduleFile) => {
               if (making) {
                 return (
-                  controllerPlaceOf(controllerFolder, nameOfController(newName)) ?? {
+                  controllerPlaceOf(controllerFolder, nameOfController(newName), prefix) ?? {
                     refused: t("flows.new.controllerNameMissing"),
                   }
                 );
@@ -376,4 +375,18 @@ export function NewRouteInFolderDialog({
       )}
     </>
   );
+}
+
+/**
+ * « Nouvelle route » from a folder. What was typed or chosen is forgotten each time the window
+ * closes: the body is made again at the next opening.
+ */
+export function NewRouteInFolderDialog(props: Parameters<typeof RouteInFolder>[0]) {
+  const [session, setSession] = useState(0);
+  const [wasOpen, setWasOpen] = useState(props.open);
+  if (wasOpen !== props.open) {
+    setWasOpen(props.open);
+    if (!props.open) setSession((count) => count + 1);
+  }
+  return <RouteInFolder key={session} {...props} />;
 }

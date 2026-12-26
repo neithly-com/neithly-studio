@@ -112,8 +112,6 @@ export function NewWorkflowDialog({
   route?: {
     lead: ReactNode;
     controller: (module: { path: string; text: string }) => ReturnType<typeof controllerOf>;
-    /** The path every route of a controller made here starts with. */
-    prefix?: string;
   };
 }) {
   const { t } = useTranslation(["creating", "common"]);
@@ -379,18 +377,6 @@ export function NewWorkflowDialog({
       if ("refused" in created) {
         setFailure(created.refused);
         return;
-      }
-      // A controller made here is written without a prefix: the one asked is put in its decorator.
-      const prefix = route?.prefix?.trim().replaceAll(/^\/+|\/+$/g, "");
-      if (prefix && place) {
-        created.files = created.files.map((made) =>
-          made.added && made.path === place.path
-            ? {
-                ...made,
-                text: made.text.replace("@Controller()", `@Controller(${JSON.stringify(prefix)})`),
-              }
-            : made,
-        );
       }
       const made = await missingRoles({ projectId, branch }, forUser ? roles : []);
       if ("failure" in made) {

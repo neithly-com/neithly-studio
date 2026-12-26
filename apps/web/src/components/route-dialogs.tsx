@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { Consequence } from "#src/components/confirmation";
 import { ChoiceChips } from "#src/components/database/choice-chips";
-import { saveCreation } from "#src/components/new-element";
+import { saveCreation, useServesKey } from "#src/components/new-element";
 import {
   ACCESS_AND_ROLES,
   addSignedInUsers,
@@ -179,7 +179,7 @@ export function NewRouteDialog({
   const [linked, setLinked] = useState("");
   const [linkMethod, setLinkMethod] = useState<(typeof METHODS)[number]>("POST");
   const [linkPath, setLinkPath] = useState("");
-  const [linkStatus, setLinkStatus] = useState(200);
+  const [linkStatus, setLinkStatus] = useState<number>();
   const [linkAccess, setLinkAccess] = useState<"public" | "key">("key");
   const [linkSummary, setLinkSummary] = useState("");
   const workflowId = useId();
@@ -202,6 +202,14 @@ export function NewRouteDialog({
   const [roles, setRoles] = useState<string[]>([]);
   const queryClient = useQueryClient();
   const offered = useRouteAccesses({
+    projectId: users?.project.id ?? "",
+    branch: users?.branch ?? "",
+    folder: users?.folder ?? "",
+    enabled: open && users !== undefined,
+  });
+  // A project made before `ForKey` has no key to guard with: its routes are open, so the access
+  // of a linked workflow is not offered there rather than promising a key that is not checked.
+  const servesKey = useServesKey({
     projectId: users?.project.id ?? "",
     branch: users?.branch ?? "",
     folder: users?.folder ?? "",
@@ -234,8 +242,10 @@ export function NewRouteDialog({
       path: linked,
       method: linkMethod,
       route: linkPath.trim().replace(/^\//, ""),
-      ...(linkStatus === (linkMethod === "POST" ? 201 : 200) ? {} : { status: linkStatus }),
-      access: linkAccess,
+      ...(linkStatus === undefined || linkStatus === (linkMethod === "POST" ? 201 : 200)
+        ? {}
+        : { status: linkStatus }),
+      access: servesKey ? linkAccess : "public",
       ...(linkSummary.trim() === "" ? {} : { summary: linkSummary }),
     });
     setPreparing(false);
@@ -313,6 +323,7 @@ export function NewRouteDialog({
         {withWorkflow && onLinkWorkflow ? (
           <LinkFields
             workflows={workflows ?? []}
+            keyed={servesKey}
             onNewWorkflow={onNewWorkflowHere ?? onNewWorkflow}
             close={onNewWorkflowHere ? () => undefined : () => onOpenChange(false)}
             ids={{
@@ -713,6 +724,7 @@ export function WorkflowChoice({
  */
 function LinkFields({
   workflows,
+  keyed,
   onNewWorkflow,
   close,
   ids,
@@ -720,6 +732,8 @@ function LinkFields({
   onChange,
 }: {
   workflows: readonly IndexedWorkflow[];
+  /** Whether the project checks a key: otherwise the access is not offered. */
+  keyed: boolean;
   onNewWorkflow: (() => void) | undefined;
   close: () => void;
   ids: {
@@ -734,7 +748,7 @@ function LinkFields({
     workflow: string;
     method: (typeof METHODS)[number];
     path: string;
-    status: number;
+    status: number | undefined;
     access: "public" | "key";
     summary: string;
   };
@@ -836,7 +850,7 @@ function LinkFields({
           <FieldLabel htmlFor={ids.status}>{t("flows.new.answer")}</FieldLabel>
           <Select
             id={ids.status}
-            value={value.status}
+            value={value.status ?? (value.method === "POST" ? 201 : 200)}
             onChange={(event) => onChange.status(Number(event.target.value))}
           >
             <option value={200}>{t("flows.new.status.200")}</option>
@@ -855,17 +869,19 @@ function LinkFields({
             onChange={(event) => onChange.summary(event.target.value)}
           />
         </Field>
-        <Field>
-          <FieldLabel htmlFor={ids.access}>{t("flows.new.access")}</FieldLabel>
-          <Select
-            id={ids.access}
-            value={value.access}
-            onChange={(event) => onChange.access(event.target.value as "public" | "key")}
-          >
-            <option value="public">{t("flows.new.accesses.public")}</option>
-            <option value="key">{t("flows.new.accesses.key")}</option>
-          </Select>
-        </Field>
+        {keyed && (
+          <Field>
+            <FieldLabel htmlFor={ids.access}>{t("flows.new.access")}</FieldLabel>
+            <Select
+              id={ids.access}
+              value={value.access}
+              onChange={(event) => onChange.access(event.target.value as "public" | "key")}
+            >
+              <option value="public">{t("flows.new.accesses.public")}</option>
+              <option value="key">{t("flows.new.accesses.key")}</option>
+            </Select>
+          </Field>
+        )}
       </div>
     </>
   );

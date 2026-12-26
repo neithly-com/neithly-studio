@@ -104,6 +104,8 @@ export interface ControllerPlace {
   className: string;
   /** Whether the module lists it already; otherwise it is created and listed. */
   listed: boolean;
+  /** For one to create: the path its routes start with, `refunds` (none when it has none). */
+  prefix?: string;
 }
 
 /** As the engine wants a slug: `notify-carrier`. */
@@ -302,13 +304,19 @@ export function controllersOf(module: {
  * `apps/api/src/orders` gives `refunds.controller.ts` and `RefundsController`. Nothing when the
  * name holds no letter.
  */
-export function controllerPlaceOf(folder: string, name: string): ControllerPlace | undefined {
+export function controllerPlaceOf(
+  folder: string,
+  name: string,
+  prefix = "",
+): ControllerPlace | undefined {
   const slug = slugOf(name);
   if (slug === "") return undefined;
+  const path = prefix.trim().replaceAll(/^\/+|\/+$/g, "");
   return {
     path: `${folder}/${slug}.controller.ts`,
     className: `${pascal(slug)}Controller`,
     listed: false,
+    ...(path === "" ? {} : { prefix: path }),
   };
 }
 
@@ -400,7 +408,7 @@ function controllerSource(
     place.path,
     [
       ...(tag === undefined ? [] : [`@ApiTags(${quoted(tag)})`]),
-      "@Controller()",
+      `@Controller(${place.prefix === undefined ? "" : quoted(place.prefix)})`,
       `export class ${place.className} {`,
       "  constructor(@Inject(Workflows) private readonly workflows: Workflows) {}",
       "}",

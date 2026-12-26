@@ -746,6 +746,22 @@ import { OrdersController } from "#src/orders/orders.controller";
     ]);
   });
 
+  it("writes the prefix of a controller made with a new workflow", () => {
+    const place = controllerPlaceOf("apps/api/src/orders", "Refunds", "/refunds/")!;
+    expect(place.prefix).toBe("refunds");
+    const made = createWorkflow(
+      notify(POST),
+      { path: ORDERS, text: ordersModule },
+      {
+        ...place,
+        text: undefined,
+      },
+    );
+    if ("refused" in made) throw new Error(made.refused);
+    const written = made.files.find((file) => file.path === place.path)!;
+    expect(written.text).toContain('@Controller("refunds")');
+  });
+
   it("makes a new controller, listed in its module, that a route can then be added to", () => {
     const folder = "apps/api/src/orders";
     expect(controllerPlaceOf(folder, "Remboursements")).toEqual({

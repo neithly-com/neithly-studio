@@ -1696,6 +1696,39 @@ export class RefundsController {
       .toHaveValue("Nouveau contrôleur…");
   });
 
+  it("forgets what was typed once the window is closed", async () => {
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
+    const field = dialog.getByRole("combobox", { name: "Contrôleur" });
+    await expect.element(field, SOON).toHaveValue("orders.controller.ts · apps/api/src/orders");
+    await field.click();
+    await screen.getByRole("option", { name: "Nouveau contrôleur…" }).click();
+    await dialog.getByLabelText("Nom du fichier").fill("refunds");
+    await dialog.getByRole("button", { name: "Annuler" }).click();
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
+    await expect
+      .element(
+        screen
+          .getByRole("dialog", { name: "Nouvelle route" })
+          .getByRole("combobox", { name: "Contrôleur" }),
+        SOON,
+      )
+      .toHaveValue("orders.controller.ts · apps/api/src/orders");
+  });
+
+  it("offers no access for a linked workflow where the project has no key to check", async () => {
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
+    await dialog.getByRole("button", { name: /Route avec workflow/ }).click();
+    await expect.element(dialog.getByLabelText("Chemin")).toBeVisible();
+    await expect.element(dialog.getByLabelText("Accès")).not.toBeInTheDocument();
+  });
+
   it("links a workflow that exists, in the same window, and keeps its other route", async () => {
     const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
     await screen.getByRole("button", { name: "Créer un élément" }).click();
