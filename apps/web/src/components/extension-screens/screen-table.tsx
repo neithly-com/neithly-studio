@@ -455,7 +455,9 @@ export function TableView({ component, where }: { component: TableComponent; whe
                                 <span className="block font-medium">
                                   {row.title} · {column.title}
                                 </span>
-                                {detail.length > 0 ? detail.join(" · ") : said}
+                                <span className="block">
+                                  {detail.length > 0 ? detail.join(" · ") : said}
+                                </span>
                               </span>
                             }
                           >
