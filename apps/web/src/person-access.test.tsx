@@ -227,4 +227,68 @@ describe("the access of a person where the rows are read only", () => {
       .element(screen.getByRole("button", { name: "Modifier l'accès" }))
       .not.toBeInTheDocument();
   });
+
+  describe("in a table of the project, which holds the people (revision 30)", () => {
+    const clients = {
+      name: "clients",
+      columns: [
+        column("id", "integer", { primaryKey: true }),
+        column("prenom", "text"),
+        column("nom", "text"),
+        // Its own word for something else: not the role the tool writes.
+        column("role", "text", { values: ["acheteur", "vendeur"] }),
+        column("bloque", "boolean"),
+      ],
+      primaryKey: ["id"],
+      foreignKeys: [],
+      people: { id: "id", displayName: ["prenom", "nom"], blocked: ["bloque"] },
+    };
+    let row = { id: 7, prenom: "Léa", nom: "Morel", role: "acheteur", bloque: false };
+    const open = async (table: object) => {
+      row = { ...row, bloque: false };
+      worker.use(
+        ofRevision(30),
+        getReadEnvironmentTablesMockHandler({ ...tables, tables: [table as typeof clients] }),
+        getListEnvironmentRowsMockHandler(() => ({ rows: [row], total: 1 })),
+        getChangePersonAccessMockHandler(async ({ request }) => {
+          const change = await request.json();
+          sent.push(change);
+          row = { ...row, bloque: change.blocked === true };
+          return { id: change.id, role: null, blocked: row.bloque };
+        }),
+      );
+      await browser.viewport(1280, 800);
+      const screen = await renderApp(
+        "/projects/boutique/environments/production/database?table=clients",
+      );
+      await screen.getByRole("button", { name: "Ouvrir la ligne 7" }).click();
+      await expect.element(screen.getByRole("group", { name: "Vue de la ligne" })).toBeVisible();
+      return screen;
+    };
+
+    it("blocks a person by their name and the column of the project, with no role to give", async () => {
+      const screen = await open(clients);
+      await screen.getByRole("button", { name: "Modifier l'accès" }).click();
+      const dialog = screen.getByRole("dialog");
+      await expect.element(dialog.getByText("Léa Morel")).toBeVisible();
+      await expect
+        .element(dialog.getByRole("button", { name: "acheteur" }))
+        .not.toBeInTheDocument();
+      await dialog.getByRole("switch", { name: "Bloquer cette personne" }).click();
+      await dialog.getByRole("textbox").fill("Production");
+      await dialog.getByRole("button", { name: "Enregistrer" }).click();
+
+      await expect.element(dialog).not.toBeInTheDocument();
+      expect(sent).toEqual([{ id: "7", blocked: true }]);
+      await screen.getByRole("button", { name: "Modifier l'accès" }).click();
+      await expect.element(screen.getByRole("dialog").getByRole("switch")).toBeChecked();
+    });
+
+    it("offers nothing where no column says who is blocked", async () => {
+      const screen = await open({ ...clients, people: { ...clients.people, blocked: [] } });
+      await expect
+        .element(screen.getByRole("button", { name: "Modifier l'accès" }))
+        .not.toBeInTheDocument();
+    });
+  });
 });

@@ -116,6 +116,7 @@ export const people = users.with({
 - The person who adds the extension says which table holds the people, and which column answers each request. A missing column or table can be created then.
 - A new column is always optional in the database: the table may have rows. A value can therefore be `null`.
 - `people.find(db, { email })`, `people.list(db, { where, limit })` and `people.update(db, id, values)` read and write with your names. `people.has("blocked")` says whether an optional column was matched.
+- `blocked` has a meaning: the project refuses whoever it is true of, on its routes and on those of the extensions. Your sign-in gives the `id` of a row of that table; an id with no row is refused with a 401.
 - `people.link()` is the column of a table of yours that points at a person: its rows go with the person.
 - `tableType("Groups", { unique: true, columns: { … } })`, alone in `groups.type.ts`, brings a type of your own. `unique: false` lets several tables have it.
 - The answers are in `packages/db/src/table-types.ts` of the project. Removing the extension takes them out and leaves the columns.

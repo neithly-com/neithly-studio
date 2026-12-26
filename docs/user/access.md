@@ -38,6 +38,8 @@ A route that asks for a signed-in user has an **As** field: choose someone who a
 
 ## Give a role, or block someone
 
+When an extension works on [a table of your project](reference/extensions.md#tables-of-the-project), such as your customers, the people are the rows of that table: a person with no row is refused, **Change access** blocks through the column you matched, and roles come from the extension Permissions. The rest of this section is for `auth_users`.
+
 A person has a row in `auth_users` from their first call. Open it in the [Database](runs.md#the-database) page of the environment:
 
 - in Local and Dev, change the row;

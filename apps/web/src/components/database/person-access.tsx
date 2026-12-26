@@ -19,16 +19,19 @@ import { Input } from "#src/components/ui/input";
 import { Switch } from "#src/components/ui/switch";
 import { statusOf } from "#src/lib/api-error";
 import { writeFailure } from "#src/lib/data/data-writes";
+import { peopleColumns, personSaid, TOOL_PEOPLE_TABLE } from "#src/lib/data/people-table";
 import type { EnvironmentPlace } from "#src/lib/links";
 
-/** The table of the people who sign in to the applications of a project (ADR 0069). */
-const PEOPLE_TABLE = "auth_users";
 /** The first revision whose admin API changes the access of a person by a route of its own. */
 const PEOPLE_REVISION = 26;
 
-/** Whether the access of the people of `table` is changed by that route in this environment. */
+/**
+ * Whether the access of the people of `table` is changed by that route in this environment. A table
+ * of the project has no role the tool writes: with no column that blocks, there is nothing to change.
+ */
 export const holdsPeople = (table: AdminTablesTablesItem, revision: number) =>
-  table.name === PEOPLE_TABLE && revision >= PEOPLE_REVISION;
+  revision >= PEOPLE_REVISION &&
+  (table.name === TOOL_PEOPLE_TABLE || (peopleColumns(table)?.blocked ?? []).length > 0);
 
 /** What the dialog changes of a person. */
 interface Access {
@@ -36,9 +39,9 @@ interface Access {
   blocked: boolean;
 }
 
-const accessOf = (row: AdminRowsRowsItem): Access => ({
-  role: typeof row.role === "string" ? row.role : null,
-  blocked: row.blocked === true,
+const accessOf = (table: AdminTablesTablesItem, row: AdminRowsRowsItem): Access => ({
+  role: table.name === TOOL_PEOPLE_TABLE && typeof row.role === "string" ? row.role : null,
+  blocked: (peopleColumns(table)?.blocked ?? []).some((name) => row[name] === true),
 });
 
 /**
@@ -92,7 +95,7 @@ function AccessDialog({
 }) {
   const { t } = useTranslation(["database", "common"]);
   const id = useId();
-  const now = accessOf(row);
+  const now = accessOf(table, row);
   const [next, setNext] = useState(now);
   const [typed, setTyped] = useState("");
   const [failure, setFailure] = useState<string>();
@@ -107,7 +110,10 @@ function AccessDialog({
     }
   }
   const change = useChangePersonAccess();
-  const roles = table.columns.find((column) => column.name === "role")?.values ?? [];
+  const own = table.name !== TOOL_PEOPLE_TABLE;
+  const people = peopleColumns(table);
+  // A column `role` of the project says what it wants: the roles of its people are elsewhere.
+  const roles = own ? [] : (table.columns.find((column) => column.name === "role")?.values ?? []);
   const roleSaid = (role: string | null) => role ?? t("access.none");
   const changes = {
     ...(next.role !== now.role && { role: next.role }),
@@ -126,10 +132,11 @@ function AccessDialog({
       const { role, blocked } = await change.mutateAsync({
         projectId: ids.projectId,
         environmentId: ids.environmentId,
-        data: { id: String(row.id), ...changes },
+        data: { id: String(row[people?.id ?? "id"]), ...changes },
       });
       onOpenChange(false);
-      onChanged({ ...row, role, blocked });
+      const written = Object.fromEntries((people?.blocked ?? []).map((name) => [name, blocked]));
+      onChanged({ ...row, ...written, ...(!own && { role }) });
     } catch (error) {
       // Refused by the tool, to someone who is no longer an admin.
       setFailure(
@@ -157,7 +164,7 @@ function AccessDialog({
       >
         <ConfirmHeading
           title={t("access.title", { environment })}
-          target={typeof row.name === "string" && row.name !== "" ? row.name : String(row.id)}
+          target={people ? personSaid(people, row) : String(row.id)}
           risk="warning"
         />
         {roles.length > 0 && (

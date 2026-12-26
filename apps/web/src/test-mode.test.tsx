@@ -822,6 +822,48 @@ describe("the test mode of the editor", () => {
       await expect.element(as).toHaveValue("github:2");
     });
 
+    it("is chosen in the table of the project that holds the people, by their name", async () => {
+      localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
+      signedIn(() => new HttpResponse(null, { status: 500 }));
+      let query = "";
+      const column = (name: string, type: string) => ({
+        name,
+        type,
+        notNull: true,
+        hasDefault: false,
+        primaryKey: name === "id",
+      });
+      worker.use(
+        http.get(`${ADMIN}/tables`, () =>
+          HttpResponse.json({
+            writes: true,
+            tables: [
+              {
+                name: "clients",
+                columns: [column("id", "integer"), column("prenom", "text"), column("nom", "text")],
+                primaryKey: ["id"],
+                foreignKeys: [],
+                people: { id: "id", displayName: ["prenom", "nom"], blocked: [] },
+              },
+            ],
+          }),
+        ),
+        http.get(`${ADMIN}/tables/clients/rows`, ({ request }) => {
+          query = new URL(request.url).search;
+          return HttpResponse.json({ rows: [{ id: 7, prenom: "Léa", nom: "Morel" }], total: 1 });
+        }),
+      );
+      const screen = await renderApp(page);
+      await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
+      await pick(screen.getByLabelText("En tant que"), /Léa Morel/);
+      // It has no `created_at`: Postgres would refuse to sort by it.
+      expect(query).toContain("sort=id");
+      await screen.getByRole("button", { name: "Envoyer la requête" }).click();
+      await expect
+        .poll(() => asked.findLast((call) => call.path === "request")?.body)
+        .toEqual({ method: "POST", path: "/orders", as: "7" });
+    });
+
     it("says when the people could not be read, and still sends the request", async () => {
       localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
       signedIn(() => new HttpResponse(null, { status: 500 }));
