@@ -46,10 +46,7 @@ Pour en ajouter un à un outil lancé avec `docker run` :
 ```bash
 docker network create neithly-studio-net
 docker network connect neithly-studio-net neithly-studio
-docker run -d --name neithly-studio-updater --restart unless-stopped --log-driver local --network neithly-studio-net \
-  -v /var/run/docker.sock:/var/run/docker.sock -v /srv/neithly-studio-backups:/backups \
-  -e UPDATER_SECRET=<un secret de 16 caractères ou plus> \
-  --entrypoint node ghcr.io/neithly-com/neithly-studio:latest /app/updater/src/main.ts
+docker run -d --name neithly-studio-updater --restart unless-stopped --log-driver local --network neithly-studio-net -v /var/run/docker.sock:/var/run/docker.sock -v /srv/neithly-studio-backups:/backups -e UPDATER_SECRET=<un secret de 16 caractères ou plus> --entrypoint node ghcr.io/neithly-com/neithly-studio:latest /app/updater/src/main.ts
 ```
 
 Donnez ensuite à l'outil le même secret et l'adresse de l'updater, et refaites son conteneur avec eux
@@ -84,11 +81,7 @@ qui a été fait depuis la copie est perdu. Gardez d'abord une copie des donnée
 
 ```bash
 docker stop neithly-studio
-docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debian:trixie-slim \
-  sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar.gz > /dev/null \
-    && find /data -mindepth 1 -delete \
-    && tar xpf /backups/2026-12-23T04-10-00Z.tar.gz --numeric-owner --strip-components=1 -C /data' \
-  && docker start neithly-studio
+docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debian:trixie-slim sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar.gz > /dev/null && find /data -mindepth 1 -delete && tar xpf /backups/2026-12-23T04-10-00Z.tar.gz --numeric-owner --strip-components=1 -C /data' && docker start neithly-studio
 ```
 
 Mettez le nom de votre copie, aux deux endroits. Elle est listée avant que rien ne soit effacé, ce qui arrête la plupart des copies abîmées. Si la deuxième commande échoue, l'outil reste arrêté : ne
@@ -119,8 +112,7 @@ L'ancien volume reste tel quel, pour revenir en arrière :
 ```bash
 docker stop nocode
 docker volume create neithly-studio-data
-docker run --rm --entrypoint sh -v nocode-data:/from:ro -v neithly-studio-data:/to \
-  ghcr.io/neithly-com/neithly-studio:latest -c "cp -a /from/. /to/"
+docker run --rm --entrypoint sh -v nocode-data:/from:ro -v neithly-studio-data:/to ghcr.io/neithly-com/neithly-studio:latest -c "cp -a /from/. /to/"
 docker rm nocode
 ```
 
@@ -135,10 +127,7 @@ précédente. Rendez leurs noms, la version précédente
 démarrée :
 
 ```bash
-docker exec -u postgres nocode psql -d postgres -v ON_ERROR_STOP=1 \
-  -c 'DROP DATABASE nocode' -c 'ALTER DATABASE neithly_studio RENAME TO nocode' \
-  -c 'REVOKE CONNECT ON DATABASE postgres FROM nocode_executor' -c 'DROP ROLE nocode_executor' \
-  -c 'ALTER ROLE neithly_studio_executor RENAME TO nocode_executor'
+docker exec -u postgres nocode psql -d postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE nocode' -c 'ALTER DATABASE neithly_studio RENAME TO nocode' -c 'REVOKE CONNECT ON DATABASE postgres FROM nocode_executor' -c 'DROP ROLE nocode_executor' -c 'ALTER ROLE neithly_studio_executor RENAME TO nocode_executor'
 docker restart nocode
 ```
 
@@ -160,18 +149,14 @@ projet sans remote), les certificats et les secrets. Outil arrêté, et sans ce 
 
 ```bash
 docker stop neithly-studio
-docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim \
-  tar czf /backup/neithly-studio-data.tar.gz \
-  --exclude='./workspaces/*/work' --exclude='./workspaces/*/.pnpm-store' \
-  --exclude='./workspaces/*/.cache' --exclude='./workspaces/*/.local' -C /data .
+docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim tar czf /backup/neithly-studio-data.tar.gz --exclude='./workspaces/*/work' --exclude='./workspaces/*/.pnpm-store' --exclude='./workspaces/*/.cache' --exclude='./workspaces/*/.local' -C /data .
 docker start neithly-studio
 ```
 
 Pour la restaurer, sur un volume vide, outil arrêté :
 
 ```bash
-docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim \
-  tar xzpf /backup/neithly-studio-data.tar.gz --numeric-owner -C /data
+docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim tar xzpf /backup/neithly-studio-data.tar.gz --numeric-owner -C /data
 ```
 
 La sauvegarde contient vos secrets : gardez-la là où vous garderiez des mots de passe. Si vous ne
