@@ -17,9 +17,11 @@ import {
   unprefixed,
 } from "../hook/run-hooks";
 import { lendToNodes } from "../node/run-node";
+import { inOwnTable } from "../provider/people";
+import { people } from "../provider/project-people";
 import { roleOf, roleRefOf, setRoleOf } from "../provider/roles";
 import { lentServices, servicesMissing } from "../provider/services";
-import { checked, type PersonCheck, signedInOf } from "../provider/sign-in";
+import { checked, type PersonCheck, type SignedIn, signedInOf } from "../provider/sign-in";
 import type { RouteResult } from "../route/define-route";
 import { errorBody } from "../route/error";
 import { openApiPathsOf } from "../route/openapi";
@@ -161,7 +163,7 @@ export class ExtensionRoutes implements OnModuleInit {
               services,
               this.limiter,
               process.env,
-              this.check,
+              this.personCheck(),
             ),
           );
           this.reply(response, result);
@@ -250,14 +252,74 @@ export class ExtensionRoutes implements OnModuleInit {
    * none when the app refuses that person, as on the routes of the extensions.
    */
   async userOf(request: IncomingMessage) {
-    const signedIn = await this.signedInOf(request);
-    const person = signedIn && (await checked(signedIn, this.check));
+    const signedIn = await this.recognised(request);
+    const person = signedIn && (await checked(signedIn, this.personCheck()));
     return person && "user" in person ? person.user : null;
   }
 
-  /** Who the extensions recognise, and which one did, before the app is asked (`checkPeople`). */
-  signedInOf(request: IncomingMessage) {
+  /** Who the extensions recognise, and which one did, before anyone is asked whether to let them in. */
+  recognised(request: IncomingMessage) {
     return signedInOf(rawOf(request as Request), this.extensions, this.services());
+  }
+
+  /**
+   * The same, no one when the table of type Users refuses them: a guard made before the types asks
+   * for this, and would let them in.
+   */
+  async signedInOf(request: IncomingMessage) {
+    const signedIn = await this.recognised(request);
+    const known = this.people();
+    return signedIn && known && (await this.refusedBy(known, signedIn)) ? null : signedIn;
+  }
+
+  /**
+   * The people of the table of type Users, for the guard of the app: none when no table has the type.
+   * `own` tells a table of the project from `auth_users`, where a caller has a row at their first call.
+   */
+  people() {
+    const table = people?.table();
+    if (!people || !table) return undefined;
+    const known = people;
+    const db = () => this.services().db;
+    return {
+      table,
+      own: inOwnTable(known),
+      isAskedBy: (extension: string) => known.isAskedBy(extension),
+      find: (id: string) => known.find(db(), id),
+      block: (id: string, blocked: boolean) => known.block(db(), id, blocked),
+    };
+  }
+
+  /**
+   * What a route that asks for a user checks of them: the table of type Users first, then what the app
+   * asks. An app with no guard for its users, or one made before the types, lets no one in that the
+   * table refuses.
+   */
+  private personCheck(): PersonCheck | undefined {
+    const known = this.people();
+    if (!known) return this.check;
+    return async (signedIn) => {
+      const refused = await this.refusedBy(known, signedIn);
+      if (refused) return { refused };
+      if (this.check) return this.check(signedIn);
+      return { role: (await this.roleOf(signedIn.user.id)) ?? null };
+    };
+  }
+
+  private async refusedBy(
+    known: NonNullable<ReturnType<ExtensionRoutes["people"]>>,
+    { user, extension }: SignedIn,
+  ) {
+    // The id 5 of an extension that keeps its own accounts is not the row 5 of the project.
+    if (known.own && !known.isAskedBy(extension)) {
+      return { status: 401, message: "This account comes from another sign-in method" } as const;
+    }
+    const person = await known.find(user.id);
+    if (person?.blocked) return { status: 403, message: "This account is blocked" } as const;
+    if (!person && known.own) {
+      return { status: 401, message: "This account no longer exists" } as const;
+    }
+    return undefined;
   }
 
   /** The role a roles provider gives a person, or undefined when none is installed (ADR 0092). */
