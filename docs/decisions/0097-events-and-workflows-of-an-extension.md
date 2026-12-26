@@ -2,8 +2,8 @@
 
 Date: 26 December 2026. Status: accepted, not built (#1856, feature #1849).
 
-The owner approved the writing on the author's side. They have been shown the diagram below and have
-not approved it yet: no code is written before they do. This record lifts the refusal of the
+The owner approved the writing on the author's side on 25 December 2026, and the diagram below on
+26 December 2026. This record lifts the refusal of the
 `workflow` operation in ADR 0076, plans `workflow.events@1`, which that record left for later, and
 completes ADR 0022 (versions of a workflow) and ADR 0096 (short writing of extensions).
 
@@ -241,7 +241,7 @@ Each is a pull request, once #1851 and #1852 are in `dev`:
 
 ## Decision diagram
 
-Shown to the owner on 26 December 2026, not approved yet. No code before it is.
+Approved by the owner on 26 December 2026.
 
 ```mermaid
 flowchart TB
