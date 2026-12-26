@@ -16,6 +16,9 @@ variable. An author who forgot one was refused at the import, and a secret colum
   of the tool.
 - **What only the manifest says stays**: its relations, its homepage, the hosts it calls. A manifest
   written by hand is still read, and the extensions already published pass `check` unchanged.
+- **A secret column is never lost.** Those marked `secret(…)` are added to those the manifest names,
+  and one leaves only when its table no longer has it: a column hidden for nothing costs less than a
+  secret shown. An author who stops marking a column takes it out of `extension.json` by hand.
 - **`check` names what differs**, and what to run. It compares only what the code says.
 - **The texts are in the code, in the language of the author** (`language`, English when not said).
   `locales/<language>.json` only translates them, by the text itself. A text falls back to English,

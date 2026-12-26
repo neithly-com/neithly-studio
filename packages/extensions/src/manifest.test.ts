@@ -89,6 +89,38 @@ export default event("Paid", { id: z.string() });
     });
   });
 
+  const secretsOf = (columns: string, written?: Record<string, unknown>) =>
+    made(
+      written,
+      {},
+      {
+        ...files,
+        "src/orders.table.ts": `import { secret, table } from "@neithly-com/sdk/table";
+export const orders = table("orders", {
+${columns}
+});
+`,
+      },
+    ).secretColumns;
+
+  it("finds a secret column after a string that looks like a comment", () => {
+    const all = { "src/orders.table.ts": ["accessCode"] };
+    const secret = "accessCode: secret(text()),";
+    expect(secretsOf(`  kind: text().default("image/*"),\n  ${secret}\n  /** Its sum. */`)).toEqual(
+      all,
+    );
+    expect(secretsOf(`  link: text().default("https://a.b"), ${secret}`)).toEqual(all);
+    expect(secretsOf(`  /* old: secret(text()), */ "accessCode": secret(text()),`)).toEqual(all);
+  });
+
+  it("keeps a secret column its author named, as long as the table has it", () => {
+    const file = "src/orders.table.ts";
+    const written = { secretColumns: { [file]: ["phone", "gone"], "src/gone.table.ts": ["a"] } };
+    expect(secretsOf(`  phone: text(),\n  accessCode: secret(text()),`, written)).toEqual({
+      [file]: ["phone", "accessCode"],
+    });
+  });
+
   it("raises an engine too old for the code", () => {
     const manifest = made({ engines: { "neithly-studio": ">=2026.01.01" } });
     expect(manifest.engines).toMatchObject({ "neithly-studio": ">=2026.12.26" });
@@ -131,6 +163,16 @@ describe("the texts written in the code", () => {
     expect(labelsOf(labelled("fr"), { "locales/en.json": `{ "Fort": "Loud" }` })).toEqual({
       en: "Loud",
       fr: "Fort",
+    });
+  });
+
+  it("are translated however long the text of the code is", () => {
+    const long = "Long text. ".repeat(30);
+    const over = { settings: { loud: { type: "boolean", label: { en: long, fr: long } } } };
+    const fr = "Texte long. ".repeat(30);
+    expect(labelsOf(over, { "locales/fr.json": JSON.stringify({ [long]: fr }) })).toEqual({
+      en: long,
+      fr,
     });
   });
 

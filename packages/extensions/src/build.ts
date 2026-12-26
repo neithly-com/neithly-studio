@@ -1,5 +1,6 @@
 import { matchesGlob } from "node:path";
 
+import { CODE_TOKENS, isComment } from "./code-text";
 import { eventFileProblem, eventLabel } from "./event-files";
 import { slugOf } from "./extension";
 import {
@@ -139,14 +140,12 @@ function given(text: string, key: string) {
  * values hold (`run: () => ({ body: { order: "last" } })`), nor its comments.
  */
 function ownKeys(text: string, call: string) {
-  const tokens =
-    /\/\/.*|\/\*[^]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|[^]/g;
   let depth = 0;
   let own = "";
-  for (const [token] of text.slice(Math.max(0, text.indexOf(call))).matchAll(tokens)) {
+  for (const [token] of text.slice(Math.max(0, text.indexOf(call))).matchAll(CODE_TOKENS)) {
     if (/^[)\]}]$/.test(token)) depth -= 1;
     // Inside the parenthesis of the call, then the brace of its object.
-    if (depth === 2 && !/^\/[/*]/.test(token)) own += token;
+    if (depth === 2 && !isComment(token)) own += token;
     if (/^[([{]$/.test(token)) depth += 1;
     // Its object ends: what follows, the handler of a short function, says nothing of it.
     if (depth <= 1 && own !== "") break;

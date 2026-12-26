@@ -1,6 +1,7 @@
 import { translate } from "@repo/words";
 
 import { type BuildDefinition, type BuiltPlan, manifestSettings } from "./build";
+import { withoutComments } from "./code-text";
 import { engineVersion, slugOf, toolEngine } from "./extension";
 import { hookPoint } from "./index";
 import { announcedBy } from "./permissions";
@@ -20,8 +21,8 @@ const NOT_SAID = new Set(["kind", "include", "exclude", "settings", "engines", "
 
 /** The columns of a table written as `passwordHash: secret(…)`, by their key in the code. */
 function secretsOf(text: string) {
-  const code = text.replaceAll(/\/\/.*|\/\*[^]*?\*\//g, "");
-  return [...code.matchAll(/\b(\w+)\s*:\s*secret\s*\(/g)].map((found) => found[1] ?? "");
+  const columns = withoutComments(text).matchAll(/\b(\w+)["']?\s*:\s*secret\s*\(/g);
+  return [...columns].map((found) => found[1] ?? "");
 }
 
 /** The secret columns of the tables of a module, by file, as `secretColumns` of a manifest. */
@@ -99,6 +100,27 @@ function inOrder(found: string[], written: unknown): unknown {
   return found.every((name) => written.includes(name)) ? written : found;
 }
 
+/**
+ * The secret columns of the code, with those the manifest names and the code still has: an author
+ * may have written one by hand, and a column too many is hidden where one too few is shown.
+ */
+function allSecrets(
+  found: Record<string, string[]>,
+  written: Json,
+  files: Readonly<Record<string, string>>,
+) {
+  const kept = Object.entries(written).flatMap(([file, columns]) => {
+    const text = files[file];
+    if (text === undefined || !Array.isArray(columns)) return [];
+    const keys = new Set(
+      [...withoutComments(text).matchAll(/\b(\w+)["']?\s*:/g)].map((key) => key[1]),
+    );
+    const own = columns.filter((column) => keys.has(column));
+    return [[file, [...new Set([...own, ...(found[file] ?? [])])]] as const];
+  });
+  return filled({ ...found, ...Object.fromEntries(kept) });
+}
+
 /** What `extension.ts` says of the presentation of a module: each wins over `extension.json`. */
 export const saidBy = (definition: BuildDefinition): Json =>
   filled(Object.fromEntries(Object.entries(definition).filter(([field]) => !NOT_SAID.has(field))));
@@ -112,7 +134,6 @@ export function manifestOf(
   const engines = { ...objectIn(written.engines), ...definition.engines };
   const asked = toolEngine(engines);
   const needed = toolNeeded(files, plans);
-  const secrets = secretColumnsIn(files, plans);
   const announced = objectIn(written.permissions);
   const permissions = Object.entries(permissionsIn(files, plans)).map(
     ([list, names]) => [list, inOrder(names, announced[list])] as const,
@@ -125,7 +146,11 @@ export function manifestOf(
     ...written,
     ...saidBy(definition),
     settings: settingsIn(definition, files, written.settings),
-    secretColumns: { ...objectIn(written.secretColumns), ...secrets },
+    secretColumns: allSecrets(
+      secretColumnsIn(files, plans),
+      objectIn(written.secretColumns),
+      files,
+    ),
     // `network` is the only one the code does not say: its author writes it.
     permissions: filled({
       ...announced,
