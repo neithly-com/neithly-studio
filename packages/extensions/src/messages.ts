@@ -71,6 +71,10 @@ const TEMPLATES = {
     "{{name}} {{version}} no longer sends the event {{event}}, still used in {{files}}: it stays declared, and starts nothing any more",
   eventMaybeKept:
     "{{name}} {{version}} no longer sends the event {{event}}, which the project may still use: it stays declared, and starts nothing any more",
+  workflowKept:
+    "{{name}} {{version}} changes the workflow {{workflow}}: its runs under way end with the code they started with, kept in the project",
+  workflowDropped:
+    "{{name}} {{version}} no longer has the workflow {{workflow}}: its runs under way end with the code kept in the project, and nothing starts it any more",
   noModuleImports:
     "{{path}} has no @Module({ imports: [...] }): add ExtensionsModule.forRoot(EXTENSIONS) to it by hand",
   tableNotThere: "{{path}} is not there: the table {{table}} cannot be kept",

@@ -97,8 +97,9 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
       const constant = eventConstant(slug, file);
       const key = `${slug}.${eventName(file)}`;
       imports.push(`import ${name} from "${moduleOf(slug, file)}";`);
-      // One a release dropped is no longer sent: only the workflows still on it need it declared.
-      if (!file.startsWith(KEPT_IN_PACKAGE)) {
+      // One a release dropped is no longer sent, but by the code kept for the runs under way: the
+      // workflows of the project still on it need it declared only.
+      if (!file.startsWith(KEPT_IN_PACKAGE) || (locked.keptWorkflows ?? []).length > 0) {
         events.push(`${JSON.stringify(eventName(file))}: ${name}`);
       }
       constants.push(
@@ -112,7 +113,16 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
       imports.push(`import ${name} from "${moduleOf(slug, file)}";`);
       return `${JSON.stringify(workflowName(file))}: ${name}`;
     });
-    runs ||= workflows.length > 0;
+    const versions = (locked.workflows ?? []).flatMap(({ file, version }) =>
+      version === undefined ? [] : [`${JSON.stringify(workflowName(file))}: ${version}`],
+    );
+    const kept = (locked.keptWorkflows ?? []).map(({ name, version, file }) => {
+      const imported = local();
+      imports.push(`import ${imported} from "${moduleOf(slug, file)}";`);
+      return `{ name: ${JSON.stringify(name)}, version: ${version}, workflow: ${imported} }`;
+    });
+    const hasWorkflows = workflows.length + kept.length > 0;
+    runs ||= hasWorkflows;
     if (functions.length > 0) {
       calls.push(
         "",
@@ -138,9 +148,13 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
         ...(declared.length > 0
           ? [`    modules: [eventsModule([${declared.join(", ")}], ENGINE_PARTS)],`]
           : []),
-        ...(workflows.length > 0
+        ...(hasWorkflows
           ? [
-              `    workflows: (own) => workflowsModule(own, { ${workflows.join(", ")} }, WORKFLOW_PARTS),`,
+              `    workflows: (own) => workflowsModule(own, { ${workflows.join(", ")} }, WORKFLOW_PARTS${
+                versions.length + kept.length > 0
+                  ? `, { versions: { ${versions.join(", ")} }, kept: [${kept.join(", ")}] }`
+                  : ""
+              }),`,
             ]
           : []),
         `    overrides: ${JSON.stringify(locked.overrides)},`,
@@ -222,7 +236,9 @@ export const nestjsSocket: Socket = (lock, folder, read) => {
   const here = Object.values(lock.extensions).filter((locked) => locked.apps.includes(folder));
   const calls = here.some((locked) => (locked.calls ?? []).length > 0);
   const needs = here.find((locked) =>
-    [locked.events, locked.workflows, locked.calls].some((list) => (list ?? []).length > 0),
+    [locked.events, locked.workflows, locked.keptWorkflows, locked.calls].some(
+      (list) => (list ?? []).length > 0,
+    ),
   );
   // The engine of the project is its own copy of `packages/workflow`: a call needs `callWorkflow`,
   // which a project generated before it lacks, though it has `forFeature`.

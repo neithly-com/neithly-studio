@@ -541,6 +541,8 @@
     "eventContent": "{{name}} {{version}} change le contenu de l'événement {{event}}. Un workflow en cours peut encore le lire comme avant : cette version ne peut pas remplacer celle du projet.",
     "eventKept": "{{name}} {{version}} n'envoie plus l'événement {{event}}, encore utilisé dans {{files}}. Il reste déclaré, mais ne démarre plus rien.",
     "eventMaybeKept": "{{name}} {{version}} n'envoie plus l'événement {{event}}, que le projet utilise peut-être encore. Il reste déclaré, mais ne démarre plus rien.",
+    "workflowKept": "{{name}} {{version}} change le workflow « {{workflow}} ». Ses runs en cours finissent avec le code de leur départ, que le projet garde.",
+    "workflowDropped": "{{name}} {{version}} n'a plus le workflow « {{workflow}} ». Le projet garde son code pour les runs en cours, et plus rien ne le démarre.",
     "stillUses": "{{path}} utilise encore l'événement {{event}} : il échouera sans l'extension.",
     "callsCut": "Des appels peuvent manquer à cette liste : la recherche dans le projet a été interrompue.",
     "spellingDropped": "Le projet écrit le même rôle de deux façons : « {{kept}} » est gardée, « {{dropped}} » ne l'est pas. Les personnes qui ont « {{dropped}} » n'auront aucun rôle.",

@@ -140,6 +140,8 @@ describe("messages the console says in its own words (#1730)", () => {
       files: "apps/api/src/a.ts, apps/api/src/b.ts",
     },
     { code: "eventMaybeKept", name: "Basic Auth", version: "1.2.0", event: "payment-received" },
+    { code: "workflowKept", name: "Stripe", version: "1.2.0", workflow: "Thank the customer" },
+    { code: "workflowDropped", name: "Stripe", version: "1.2.0", workflow: "Thank the customer" },
     { code: "callsCut" },
   ])("reads back what it writes: $code", (message) => {
     expect(readMessage(messageText(message))).toEqual(message);

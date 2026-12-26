@@ -12,6 +12,7 @@ import { dependantsOf, lockProblems } from "./dependencies";
 import { brokenEvent, eventFileProblem, eventName, KEPT_IN_PACKAGE } from "./event-files";
 import type { Extension } from "./extension";
 import { hookNeeds, missingHookPoints } from "./hook-points";
+import { lastNumbers, planRuns } from "./keep-runs";
 import {
   BASE_ADDRESS,
   type Lock,
@@ -144,6 +145,11 @@ export type InstallInput = {
   tableInProject?: (name: string) => string | undefined;
   /** What the extensions written with this one ask for, by key: they change version together. */
   together?: ReadonlyMap<string, Record<string, string>>;
+  /**
+   * What the merges of an earlier calculation of this install gave, by path in the project: whether a
+   * run goes on with the new code is told of what is written, not of the release alone (ADR 0097).
+   */
+  mergedFile?: (path: string) => string | undefined;
 };
 
 /** A file both the person and the new version changed: merged as git does by the caller. */
@@ -656,7 +662,7 @@ export function planInstall(input: InstallInput): InstallResult {
           ),
         );
       }
-      changes.set(target, theirs);
+      changes.set(target, input.mergedFile?.(target) ?? theirs);
     }
   }
   // Scope narrows the rights of Permissions: the rules file says so, so that its removal closes them.
@@ -674,6 +680,30 @@ export function planInstall(input: InstallInput): InstallResult {
       );
     } else changes.set(PERMISSIONS_FILE, marked);
   }
+  // The runs under way go on with the new code, or the old one is kept for them.
+  const copied = new Set(files);
+  const runs = planRuns({
+    previous,
+    workflows: lockedWorkflows(plan),
+    gone: lock.workflowVersions?.[slug],
+    before: (path) => input.projectFile(`${folder}/${path}`),
+    after: (path) => (copied.has(path) ? changes.get(`${folder}/${path}`) : undefined),
+  });
+  for (const { label, dropped } of runs.said) {
+    warnings.push(
+      messageText({
+        code: dropped ? "workflowDropped" : "workflowKept",
+        name: extension.name,
+        version: extension.version,
+        workflow: label,
+      }),
+    );
+  }
+  setGone(lock, slug, runs.gone);
+  const usedByRuns = new Set(
+    [...runs.shared].filter((path) => path.endsWith(".event.ts")).map(eventName),
+  );
+
   // An event the new version no longer has: declared as long as the code of the project names it, or
   // its triggers would name nothing, and the runs it started could not read their input again.
   const events = plan.operations.flatMap((each) =>
@@ -684,22 +714,37 @@ export function planInstall(input: InstallInput): InstallResult {
   for (const [name, { file, label, text }] of eventsBefore) {
     if (sent.has(name) || text === undefined) continue;
     const users = input.eventUsers?.(eventConstant(slug, file));
-    if (users?.length === 0) continue;
+    if (users?.length === 0 && !usedByRuns.has(name)) continue;
     const said = { name: extension.name, version: extension.version, event: name };
     const keptFile = `${KEPT_IN_PACKAGE}${name}.event.ts`;
     if (file !== keptFile) {
       changes.set(`${folder}/${keptFile}`, text);
       movedToKept.add(file);
-      warnings.push(
-        messageText(
-          users === undefined
-            ? { code: "eventMaybeKept", ...said }
-            : { code: "eventKept", ...said, files: users.join(", ") },
-        ),
-      );
+      // Kept for the runs alone, it goes with their code: what is said of the workflow says it.
+      if (users?.length !== 0) {
+        warnings.push(
+          messageText(
+            users === undefined
+              ? { code: "eventMaybeKept", ...said }
+              : { code: "eventKept", ...said, files: users.join(", ") },
+          ),
+        );
+      }
     }
     files.push(keptFile);
     events.push({ file: keptFile, label });
+  }
+  // The kept code imports the tables and the events of today, wherever this version put them.
+  const nameIn = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+  const shared = [...copied, ...events.map(({ file }) => file)].filter((path) =>
+    /\.(?:table|event)\.ts$/.test(path),
+  );
+  const keptFiles = runs.files((path) =>
+    shared.includes(path) ? path : (shared.find((each) => nameIn(each) === nameIn(path)) ?? path),
+  );
+  for (const [path, text] of Object.entries(keptFiles)) {
+    changes.set(`${folder}/${path}`, text);
+    files.push(path);
   }
   for (const stale of previous?.files ?? []) {
     if (files.includes(stale)) continue;
@@ -858,7 +903,6 @@ export function planInstall(input: InstallInput): InstallResult {
   const routes = plan.operations.flatMap((each) =>
     each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
   );
-  const workflows = lockedWorkflows(plan);
   const reason = input.reason ?? previous?.reason ?? "chosen";
   lock.extensions[slug] = {
     ...(reason === "dependency" ? { reason } : {}),
@@ -895,7 +939,8 @@ export function planInstall(input: InstallInput): InstallResult {
     ),
     ...lockedParts(plan),
     ...(events.length > 0 ? { events } : {}),
-    ...(workflows.length > 0 ? { workflows } : {}),
+    ...(runs.workflows.length > 0 ? { workflows: runs.workflows } : {}),
+    ...(runs.kept.length > 0 ? { keptWorkflows: runs.kept } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
     ...baseOf(input.baseAddress ?? previous?.baseAddress, problems),
   };
@@ -944,6 +989,14 @@ function changedElsewhere(
       }),
     ];
   });
+}
+
+/** The last numbers of the workflows of `slug` the project no longer has, in place of those said before. */
+function setGone(lock: Lock, slug: string, gone: Record<string, number>) {
+  const { [slug]: _, ...others } = lock.workflowVersions ?? {};
+  const next = Object.keys(gone).length > 0 ? { ...others, [slug]: gone } : others;
+  if (Object.keys(next).length > 0) lock.workflowVersions = next;
+  else delete lock.workflowVersions;
 }
 
 /** The hook points an update plugs the extension into, or no longer, one line each. */
@@ -1142,6 +1195,8 @@ export function planRemove({
 
   // What links the project to it.
   delete lock.extensions[slug];
+  // Added again, its workflows go on from their last number: the engine starts no lower one.
+  setGone(lock, slug, lastNumbers(locked, lock.workflowVersions?.[slug]));
   const dependency = `@repo/${slug}`;
   for (const app of locked.apps) {
     const manifestPath = `apps/${app}/package.json`;

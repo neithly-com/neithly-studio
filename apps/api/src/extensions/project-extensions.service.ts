@@ -965,9 +965,27 @@ export class ProjectExtensionsService {
     const usedInProject = await this.packagesInUse(projectId, body.branch, lock, asked);
     const tableInProject = await this.projectTables(projectId, body.branch, lock, installs, reader);
     for (const install of installs) Object.assign(install, { usedInProject, tableInProject });
-    const result: InstallResult = planInstallSet(installs, {
-      allowDeclared: body.allowDeclared === true,
-    });
+    const planned = (merged?: ReadonlyMap<string, string>) =>
+      planInstallSet(
+        merged
+          ? installs.map((each) => ({ ...each, mergedFile: (path: string) => merged.get(path) }))
+          : installs,
+        { allowDeclared: body.allowDeclared === true },
+      );
+    let result: InstallResult = planned();
+    // Both the person and the new version changed these: merged as git does, in conflict markers
+    // where they touch the same lines, to solve in the editor before the branch is merged.
+    const conflicts: string[] = [];
+    if (result.merges.length > 0) {
+      const texts = new Map<string, string>();
+      for (const merge of result.merges) {
+        const merged = await this.executor.mergeTexts(projectId, merge);
+        if (merged.conflicts > 0) conflicts.push(merge.path);
+        texts.set(merge.path, merged.content);
+      }
+      // Again with them: whether the runs under way go on is told of what is written (ADR 0097).
+      result = planned(texts);
+    }
     if (unread.length > 0) {
       result.problems.push(
         ...unread.map(
@@ -977,15 +995,6 @@ export class ProjectExtensionsService {
       );
       // They announce the replacement this refusal prevents.
       result.warnings = [];
-    }
-    // Both the person and the new version changed these: merged as git does, in conflict markers
-    // where they touch the same lines, to solve in the editor before the branch is merged.
-    const conflicts: string[] = [];
-    for (const merge of result.merges) {
-      const merged = await this.executor.mergeTexts(projectId, merge);
-      if (merged.conflicts > 0) conflicts.push(merge.path);
-      const change = result.changes.find((each) => each.path === merge.path);
-      if (change) change.content = merged.content;
     }
     if (result.problems.length === 0) {
       for (const each of slugs) {

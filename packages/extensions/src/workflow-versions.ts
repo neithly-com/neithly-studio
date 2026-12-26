@@ -127,6 +127,33 @@ export function sameRun(file: string, before: ReadFile, after: ReadFile, now = f
 /** Where the code of a version of a workflow is kept in the package: `kept/thank-customer.v1`. */
 export const keptFolder = (name: string, version: number) => `kept/${name}.v${version}`;
 
+/** The tables and the events of the package that `text`, at `path`, imports. */
+export const sharedBy = (path: string, text: string, read: ReadFile) =>
+  [...text.matchAll(IMPORTED)].flatMap(([, , , from]) => {
+    const target = resolved(path, from!, read);
+    return target !== undefined && SHARED.test(target) ? [target] : [];
+  });
+
+/**
+ * `text`, the code of `path` written at `place`: the tables and the events it imports are found
+ * where `placeOf` says each is now.
+ */
+export function withShared(
+  text: string,
+  path: string,
+  place: string,
+  read: ReadFile,
+  placeOf: (path: string) => string,
+) {
+  return text.replace(IMPORTED, (whole, before: string, quote: string, from: string) => {
+    const target = resolved(path, from, read);
+    if (target === undefined || !SHARED.test(target)) return whole;
+    const to = posix.relative(posix.dirname(place), placeOf(target));
+    const written = from.endsWith(".ts") ? to : to.replace(/\.ts$/, "");
+    return `${before}${quote}${written.startsWith(".") ? written : `./${written}`}${quote}`;
+  });
+}
+
 /**
  * The files to write to keep the code `file` runs with in `folder`, by their path in the package: at
  * the same places under it, so that they find each other. Their tables and their events stay
@@ -141,17 +168,7 @@ export function keptCode(
   return Object.fromEntries(
     filesOfWorkflow(file, read).map((path) => {
       const place = `${folder}/${path}`;
-      const text = (read(path) ?? "").replace(
-        IMPORTED,
-        (whole, before: string, quote: string, from: string) => {
-          const target = resolved(path, from, read);
-          if (target === undefined || !SHARED.test(target)) return whole;
-          const to = posix.relative(posix.dirname(place), placeOf(target));
-          const written = from.endsWith(".ts") ? to : to.replace(/\.ts$/, "");
-          return `${before}${quote}${written.startsWith(".") ? written : `./${written}`}${quote}`;
-        },
-      );
-      return [place, text];
+      return [place, withShared(read(path) ?? "", path, place, read, placeOf)];
     }),
   );
 }

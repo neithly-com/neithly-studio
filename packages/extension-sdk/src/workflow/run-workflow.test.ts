@@ -97,6 +97,41 @@ describe("what the engine is told of a workflow", () => {
   });
 });
 
+describe("the versions of a workflow", () => {
+  const thank = workflow("Thank the customer", { on: paid }, () => 2);
+  const former = workflow("Thank the customer", { on: paid }, () => 1);
+
+  it("gives the engine the number the tool set, and the former code beside it", async () => {
+    const { parts, declared } = engine();
+    const { providers } = workflowsModule(EXTENSION, { thank }, parts, {
+      versions: { thank: 2 },
+      kept: [{ name: "thank", version: 1, workflow: former }],
+    });
+    const started = { type: "event", event: "acme--stripe.payment-received" };
+    expect(declared).toMatchObject([
+      { slug: "acme--stripe--thank", version: 2, trigger: started },
+      { slug: "acme--stripe--thank", version: 1, trigger: started },
+    ]);
+    const [Now, Before] = providers as Type<{ run(input: unknown): Promise<unknown> }>[];
+    expect([await new Now!().run({}), await new Before!().run({})]).toEqual([2, 1]);
+  });
+
+  it("starts nothing of one the extension no longer has, whose runs still read their event", () => {
+    const { parts, declared } = engine();
+    const kept = [{ name: "thank", version: 3, workflow: former }];
+    workflowsModule(EXTENSION, {}, parts, { versions: {}, kept });
+    expect(declared).toEqual([
+      expect.objectContaining({ version: 3, trigger: { type: "cron" }, input: paid.schema }),
+    ]);
+  });
+
+  it("is the first when the tool says none", () => {
+    const { parts, declared } = engine();
+    workflowsModule(EXTENSION, { thank }, parts);
+    expect(declared).toMatchObject([{ version: 1 }]);
+  });
+});
+
 describe("what the code of a workflow is given", () => {
   it("runs its steps under the key of their name, or the one written beside it", async () => {
     const { journal, run } = engine();
