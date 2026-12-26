@@ -1,5 +1,6 @@
 import { matchesGlob } from "node:path";
 
+import { eventFileProblem, eventLabel } from "./event-files";
 import { slugOf } from "./extension";
 import {
   HOOK_POINT,
@@ -11,6 +12,7 @@ import {
   planKey,
 } from "./plan";
 import { providerName, withTablePrefix } from "./short-writing";
+import { nameProblems } from "./table-names";
 
 /**
  * What `neithly-studio extension build` makes of the sources of a module (ADR 0051): a plan per combination
@@ -55,6 +57,13 @@ const NOT_COPIED = [
   "*.md",
   "package.json",
   "tsconfig.json",
+  "vite.config.ts",
+  "vitest.config.ts",
+  // What the install of its author's packages leaves beside them.
+  "package-lock.json",
+  "npm-shrinkwrap.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
   // The types of its author's editor: several extensions compile together in a project, and each
   // would say its own settings (ADR 0096).
   "neithly.d.ts",
@@ -199,7 +208,7 @@ function shortHook(text: string) {
 }
 
 /** The names the SDK has: a project holds its own copy, which an install links by itself. */
-const SDK_PACKAGES = new Set(["@neithly-com/sdk", "@neithly/sdk", "@repo/extension-sdk"]);
+const SDK_PACKAGES = new Set(["@neithly-com/sdk", "@repo/extension-sdk"]);
 
 /**
  * The npm packages the code of an extension needs in a project: the `dependencies` of its author's
@@ -262,6 +271,9 @@ export function buildPlans(
         ([pattern, condition]) => !matchesGlob(path, pattern) || condition({ settings, target }),
       ),
     );
+    problems.push(
+      ...nameProblems(Object.fromEntries(copied.map((path) => [path, files[path]!])), slug),
+    );
     const of = (suffix: string) => copied.filter((path) => path.endsWith(suffix));
     const operations: PlanOperation[] = [{ op: "files", paths: copied }];
     if (Object.keys(catalog).length > 0) operations.push({ op: "dependency", catalog });
@@ -305,6 +317,14 @@ export function buildPlans(
       } else {
         operations.push({ op: "route", method: method as "GET", path, file });
       }
+    }
+    for (const file of of(".event.ts")) {
+      const label = eventLabel(files[file]!);
+      const problem = eventFileProblem(file, files[file]!);
+      if (label === undefined || label === "") {
+        problems.push(`${file}: no export default event("…", …), its text written as a string`);
+      } else operations.push({ op: "event", file, label });
+      if (problem !== undefined) problems.push(problem);
     }
     for (const file of of(".check.ts")) operations.push({ op: "check", file });
     for (const file of of(".hook.ts")) {

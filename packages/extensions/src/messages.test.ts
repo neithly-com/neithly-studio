@@ -60,6 +60,7 @@ describe("messages the console says in its own words (#1730)", () => {
     },
     { code: "noManifest", folder: "web" },
     { code: "tableTaken", table: "posts_items", other: "Some other" },
+    { code: "tableInProject", table: "posts_items", path: "packages/db/src/tables/x.table.ts" },
     { code: "tableTwice", table: "posts_items" },
     { code: "notRenamable", table: "posts_items" },
     { code: "badTableName", table: "posts_items", name: "Basic Auth" },
@@ -120,6 +121,24 @@ describe("messages the console says in its own words (#1730)", () => {
     { code: "typedCallsCut" },
     { code: "stepStillCalls", path: "apps/api/src/a.ts", step: "load", call: "Some call" },
     { code: "stillCalls", path: "apps/api/src/a.ts", call: "Some call" },
+    { code: "stillUses", path: "apps/api/src/a.ts", event: "payment-received" },
+    { code: "noEngine", folder: "web", id: "acme/stripe" },
+    {
+      code: "eventField",
+      name: "Basic Auth",
+      version: "1.2.0",
+      field: "amount",
+      event: "payment-received",
+    },
+    { code: "eventContent", name: "Basic Auth", version: "1.2.0", event: "payment-received" },
+    {
+      code: "eventKept",
+      name: "Basic Auth",
+      version: "1.2.0",
+      event: "payment-received",
+      files: "apps/api/src/a.ts, apps/api/src/b.ts",
+    },
+    { code: "eventMaybeKept", name: "Basic Auth", version: "1.2.0", event: "payment-received" },
     { code: "callsCut" },
   ])("reads back what it writes: $code", (message) => {
     expect(readMessage(messageText(message))).toEqual(message);
