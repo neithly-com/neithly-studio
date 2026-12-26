@@ -1,9 +1,11 @@
 import { randomBytes } from "node:crypto";
 
+import { Logger } from "@nestjs/common";
 import { Redis } from "ioredis";
 import pg from "pg";
 
 import { testingRules, valkeyRules } from "#src/dev/valkey-rules";
+import { logged } from "#src/failures";
 
 export { valkeyRules };
 
@@ -40,6 +42,7 @@ const SCRATCH_AGE_MS = 3_600_000;
  * The role of a project reaches its own database only, and makes no role nor database.
  */
 export class DevBackends {
+  private readonly logger = new Logger(DevBackends.name);
   private readonly database: URL | undefined;
   private readonly valkey: URL | undefined;
 
@@ -159,7 +162,9 @@ export class DevBackends {
     for (const { name } of rows) {
       const made = SCRATCH.exec(name)?.[1];
       if (made !== undefined && Number.parseInt(made, 16) < Date.now() - SCRATCH_AGE_MS) {
-        await this.dropDatabase(client, name).catch(() => {});
+        await this.dropDatabase(client, name).catch(
+          logged(this.logger, `The old scratch database ${name} was not dropped`),
+        );
       }
     }
   }
@@ -182,9 +187,10 @@ export class DevBackends {
       throw new DevUnavailable("The Postgres of Dev made no temporary database", { cause: error });
     }
     const drop = () =>
-      this.sql((client) => this.dropDatabase(client, name)).catch(() => {
+      this.sql((client) => this.dropDatabase(client, name)).catch(
         // Left there: the next work removes it once it is old.
-      });
+        logged(this.logger, `The scratch database ${name} was not dropped`),
+      );
     const limit = setTimeout(() => void drop(), limitMs);
     try {
       const client = new pg.Client({
@@ -223,8 +229,10 @@ export class DevBackends {
       await this.sql(async (client) => {
         await this.dropDatabase(client, name);
         await client.query(`DROP ROLE IF EXISTS ${client.escapeIdentifier(reader)}`);
-      }).catch(() => {});
-      await this.redis((client) => this.removeUser(client, name)).catch(() => {});
+      }).catch(logged(this.logger, `The scratch database ${name} was not dropped`));
+      await this.redis((client) => this.removeUser(client, name)).catch(
+        logged(this.logger, `The scratch Valkey user ${name} was not removed`),
+      );
     };
     try {
       try {

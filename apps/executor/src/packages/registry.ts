@@ -1,3 +1,6 @@
+import { Logger } from "@nestjs/common";
+
+import { messageOf } from "#src/failures";
 import { InvalidRequest } from "#src/names";
 import { packageName, packageVersion } from "#src/packages/package-rules";
 import { licenseOf, type Packument, urlOf, type Version } from "#src/packages/packument";
@@ -89,6 +92,7 @@ export class RegistryUnavailable extends Error {}
 const INSTALL_SCRIPTS = ["preinstall", "install", "postinstall"] as const;
 
 export class Registry {
+  private readonly logger = new Logger(Registry.name);
   /** The address of the registry, with no slash at its end. */
   private readonly base: string;
 
@@ -247,7 +251,9 @@ export class Registry {
             "application/vnd.npm.install-v1+json",
           )) as { versions?: Record<string, { hasInstallScript?: unknown }> };
           if (document.versions?.[entry.version]?.hasInstallScript === true) found.push(entry.name);
-        } catch {
+        } catch (error) {
+          // Taken as one that has scripts: a package that cannot be checked is not let through.
+          this.logger.warn(`The scripts of ${entry.name} are not read: ${messageOf(error)}`);
           found.push(entry.name);
         }
       }
@@ -290,7 +296,8 @@ export class Registry {
           },
         ];
       });
-    } catch {
+    } catch (error) {
+      this.logger.warn(`The advisories are not read: ${messageOf(error)}`);
       return null;
     }
   }

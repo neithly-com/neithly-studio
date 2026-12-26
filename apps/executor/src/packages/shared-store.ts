@@ -2,9 +2,11 @@ import { randomBytes } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { Logger } from "@nestjs/common";
 import { isMap, isScalar, parseDocument } from "yaml";
 
 import type { Account } from "#src/command";
+import { logged, messageOf } from "#src/failures";
 import { collect, type Collected } from "#src/packages/store-collector";
 import { COPY_SCRIPT } from "#src/packages/store-copy-script";
 
@@ -122,6 +124,7 @@ export function sanitizedWorkspace(text: string): string | undefined {
 }
 
 export class SharedStore {
+  private readonly logger = new Logger(SharedStore.name);
   constructor(
     /** The folder of the store: its packages, its index and its scratch folders. */
     readonly dir: string,
@@ -263,7 +266,8 @@ export class SharedStore {
           work,
           project.account,
         );
-      } catch {
+      } catch (error) {
+        this.logger.warn(`The project could not be copied into the store: ${messageOf(error)}`);
         return false;
       }
       await this.host.own(scratch, account);
@@ -302,9 +306,15 @@ export class SharedStore {
       );
       return true;
     } finally {
-      await this.host.remove([scratch, clean], this.dir, account).catch(() => undefined);
-      await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
-      await rm(clean, { recursive: true, force: true }).catch(() => undefined);
+      await this.host
+        .remove([scratch, clean], this.dir, account)
+        .catch(logged(this.logger, "The scratch folders of the store were not removed"));
+      await rm(scratch, { recursive: true, force: true }).catch(
+        logged(this.logger, `${scratch} was not removed`),
+      );
+      await rm(clean, { recursive: true, force: true }).catch(
+        logged(this.logger, `${clean} was not removed`),
+      );
     }
   }
 
