@@ -21,10 +21,7 @@ const repository: Repository = {
   workspace: {
     defaultBranch: "main",
     branches: [
-      {
-        name: "feature/notify",
-        head: "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
-      },
+      { name: "feature/notify", head: "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432" },
       { name: "main", head: HEAD },
     ],
   },
@@ -183,9 +180,7 @@ const draftHandlers = [
     ) {
       if (mergeStaleSaves && body.ancestor !== undefined) {
         mergedOver.push(body.ancestor);
-        const merged = {
-          content: mergeOnSave(there.content ?? "", body.content ?? ""),
-        };
+        const merged = { content: mergeOnSave(there.content ?? "", body.content ?? "") };
         saves.push(body);
         serverDrafts.set(body.path, merged);
         return HttpResponse.json(draftBody(body.path, merged));
@@ -231,11 +226,7 @@ const draftHandlers = [
   http.post("*/projects/:projectId/repository/commits", async ({ request }) => {
     if (commitAnswer.status !== 201) {
       return HttpResponse.json(
-        {
-          statusCode: commitAnswer.status,
-          problem: commitAnswer.problem,
-          message: "Refused",
-        },
+        { statusCode: commitAnswer.status, problem: commitAnswer.problem, message: "Refused" },
         { status: commitAnswer.status },
       );
     }
@@ -243,13 +234,7 @@ const draftHandlers = [
     commits.push(body);
     for (const path of body.paths) serverDrafts.delete(path);
     return HttpResponse.json(
-      {
-        branch: "main",
-        commit: "b".repeat(40),
-        parent: HEAD,
-        pushed: true,
-        committed: body.paths,
-      },
+      { branch: "main", commit: "b".repeat(40), parent: HEAD, pushed: true, committed: body.paths },
       { status: 201 },
     );
   }),
@@ -272,11 +257,7 @@ const worker = mockApi(
     asked.push(`${url.searchParams.get("branch")}:${path}`);
     const entries = trees[path];
     return entries
-      ? HttpResponse.json({
-          branch: url.searchParams.get("branch"),
-          path,
-          entries,
-        })
+      ? HttpResponse.json({ branch: url.searchParams.get("branch"), path, entries })
       : HttpResponse.json(
           { statusCode: 404, problem: "not_found", message: "No folder" },
           { status: 404 },
@@ -292,12 +273,7 @@ const worker = mockApi(
       commit: HEAD,
     };
     if (/\.(png|zip)$/.test(path)) {
-      return HttpResponse.json({
-        ...base,
-        size: 2048,
-        encoding: "binary",
-        content: null,
-      });
+      return HttpResponse.json({ ...base, size: 2048, encoding: "binary", content: null });
     }
     if (path === "huge.json") {
       return HttpResponse.json(
@@ -311,12 +287,7 @@ const worker = mockApi(
           { statusCode: 404, problem: "not_found", message: "No file" },
           { status: 404 },
         )
-      : HttpResponse.json({
-          ...base,
-          size: content.length,
-          encoding: "utf-8",
-          content,
-        });
+      : HttpResponse.json({ ...base, size: content.length, encoding: "utf-8", content });
   }),
 );
 
@@ -346,9 +317,7 @@ describe("the editor of a project", () => {
   it("opens a file from the tree, reading each folder as it opens", async () => {
     asked.length = 0;
     const screen = await renderApp(editor);
-    const tree = screen.getByRole("tree", {
-      name: "Fichiers de la branche main",
-    });
+    const tree = screen.getByRole("tree", { name: "Fichiers de la branche main" });
     await expect.element(tree.getByRole("treeitem", { name: "package.json" })).toBeVisible();
     // `apps` is open from the start (lot 6 of the big test), read with the root.
     await expect.element(tree.getByRole("treeitem", { name: "api" })).toBeVisible();
@@ -449,11 +418,7 @@ describe("the editor of a project", () => {
       }),
       http.get("*/projects/:projectId/repository/tree", ({ request }) => {
         const path = new URL(request.url).searchParams.get("path") ?? "";
-        return HttpResponse.json({
-          branch: "main",
-          path,
-          entries: tree[path] ?? [],
-        });
+        return HttpResponse.json({ branch: "main", path, entries: tree[path] ?? [] });
       }),
     );
     const screen = await renderApp(editor);
@@ -550,11 +515,7 @@ describe("the editor of a project", () => {
     worker.use(
       http.get("*/projects/:projectId/repository/tree", ({ request }) => {
         const path = new URL(request.url).searchParams.get("path") ?? "";
-        return HttpResponse.json({
-          branch: "main",
-          path,
-          entries: long[path] ?? [],
-        });
+        return HttpResponse.json({ branch: "main", path, entries: long[path] ?? [] });
       }),
     );
     const screen = await renderApp(`${editor}?path=apps/api/app.module.ts`);
@@ -621,11 +582,7 @@ describe("the editor of a project", () => {
     worker.use(
       http.get("*/projects/:projectId/repository/tree", ({ request }) => {
         const path = new URL(request.url).searchParams.get("path") ?? "";
-        return HttpResponse.json({
-          branch: "main",
-          path,
-          entries: tree[path] ?? [],
-        });
+        return HttpResponse.json({ branch: "main", path, entries: tree[path] ?? [] });
       }),
       http.get("*/projects/:projectId/repository/file", ({ request }) =>
         HttpResponse.json({
@@ -699,20 +656,10 @@ describe("the editor of a project", () => {
     worker.use(
       http.get("*/projects/:projectId/repository/tree", ({ request }) => {
         const path = new URL(request.url).searchParams.get("path") ?? "";
-        return HttpResponse.json({
-          branch: "main",
-          path,
-          entries: tree[path] ?? [],
-        });
+        return HttpResponse.json({ branch: "main", path, entries: tree[path] ?? [] });
       }),
       http.get("*/projects/:projectId/repository/index", () =>
-        HttpResponse.json({
-          branch: "main",
-          head: HEAD,
-          truncated: false,
-          problems: [],
-          elements,
-        }),
+        HttpResponse.json({ branch: "main", head: HEAD, truncated: false, problems: [], elements }),
       ),
     );
     const screen = await renderApp(editor);
@@ -762,9 +709,7 @@ describe("the editor of a project", () => {
     resetDrafts();
     onTestFinished(resetDrafts);
     const screen = await renderApp(editor);
-    const tabs = screen.getByRole("tablist", {
-      name: "Volets de l'explorateur",
-    });
+    const tabs = screen.getByRole("tablist", { name: "Volets de l'explorateur" });
     const collapse = screen.getByRole("button", { name: "Tout replier" });
     await expect.element(collapse).toBeVisible();
     const block = () => document.querySelector("nav[aria-label=Explorateur] details");
@@ -822,21 +767,13 @@ describe("the editor of a project", () => {
         return HttpResponse.json({ branch: "main", path, entries: [] });
       }),
       http.get("*/projects/:projectId/repository/index", () =>
-        HttpResponse.json({
-          branch: "main",
-          head: HEAD,
-          truncated: false,
-          problems: [],
-          elements,
-        }),
+        HttpResponse.json({ branch: "main", head: HEAD, truncated: false, problems: [], elements }),
       ),
     );
     const screen = await renderApp(editor);
     const list = screen.getByRole("region", { name: "Workflows" });
     await expect.element(list.getByRole("button", { name: "ship" })).toBeVisible();
-    const edge = screen.getByRole("separator", {
-      name: "Hauteur de la liste des éléments",
-    });
+    const edge = screen.getByRole("separator", { name: "Hauteur de la liste des éléments" });
     const before = Number(edge.element().getAttribute("aria-valuenow"));
 
     edge.element().focus();
@@ -869,9 +806,7 @@ describe("the editor of a project", () => {
     document.body.dispatchEvent(
       new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }),
     );
-    const palette = screen.getByRole("dialog", {
-      name: "Palette de commandes",
-    });
+    const palette = screen.getByRole("dialog", { name: "Palette de commandes" });
     await palette.getByRole("combobox").fill("ship");
 
     const option = palette.getByText("ship-order", { exact: true });
@@ -900,18 +835,14 @@ describe("the editor of a project", () => {
     document.body.dispatchEvent(
       new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }),
     );
-    const palette = screen.getByRole("dialog", {
-      name: "Palette de commandes",
-    });
+    const palette = screen.getByRole("dialog", { name: "Palette de commandes" });
     // Nothing typed: no file, thousands of them would bury the pages.
     await expect.element(palette.getByText("Aller à", { exact: true })).toBeVisible();
     expect(palette.getByText("Fichiers", { exact: true }).elements()).toEqual([]);
 
     await palette.getByRole("combobox").fill("app.mod");
 
-    const option = palette.getByText("apps/api/src/app.module.ts", {
-      exact: true,
-    });
+    const option = palette.getByText("apps/api/src/app.module.ts", { exact: true });
     await expect.element(option).toBeVisible();
     await expect.element(palette.getByText("Fichier", { exact: true })).toBeVisible();
     expect(palette.getByText("docs/notes.md").elements()).toEqual([]);
@@ -977,9 +908,7 @@ describe("the editor of a project", () => {
       worker.use(
         http.get("*/projects/:projectId/repository/raw", ({ request }) => {
           raws.push(new URL(request.url).search);
-          return new HttpResponse(png, {
-            headers: { "Content-Type": "image/png" },
-          });
+          return new HttpResponse(png, { headers: { "Content-Type": "image/png" } });
         }),
       );
     }
@@ -1123,11 +1052,7 @@ describe("the editor of a project", () => {
       resetDrafts();
       await serveRaw();
       const mine = await base64Of(await pngFile(5, 4));
-      serverDrafts.set("logo.png", {
-        content: mine,
-        encoding: "base64",
-        stale: true,
-      });
+      serverDrafts.set("logo.png", { content: mine, encoding: "base64", stale: true });
       const screen = await renderApp(`${editor}?path=logo.png`);
       const told = screen.getByText("La branche a changé cette image depuis votre brouillon.");
       await expect.element(told).toBeVisible();
@@ -1139,11 +1064,7 @@ describe("the editor of a project", () => {
         .element(screen.getByText("Remplacée dans un brouillon : le prochain commit l'enregistre."))
         .toBeVisible();
 
-      serverDrafts.set("logo.png", {
-        content: mine,
-        encoding: "base64",
-        stale: true,
-      });
+      serverDrafts.set("logo.png", { content: mine, encoding: "base64", stale: true });
       const again = await renderApp(`${editor}?path=logo.png`);
       await again.getByRole("button", { name: "Prendre celle de la branche" }).click();
       await expect.poll(() => discards).toEqual(["logo.png"]);
@@ -1201,15 +1122,9 @@ describe("the editor of a project", () => {
     await screen.getByRole("option", { name: "feature/notify" }).click();
 
     await expect
-      .element(
-        screen.getByRole("tree", {
-          name: "Fichiers de la branche feature/notify",
-        }),
-      )
+      .element(screen.getByRole("tree", { name: "Fichiers de la branche feature/notify" }))
       .toBeVisible();
-    expect(screen.router.state.location.search).toEqual({
-      branch: "feature/notify",
-    });
+    expect(screen.router.state.location.search).toEqual({ branch: "feature/notify" });
     await expect.poll(() => asked).toContain("feature/notify:");
   });
 
@@ -1224,12 +1139,7 @@ describe("the editor of a project", () => {
   it("sends a project without a repository to its settings", async () => {
     worker.use(
       http.get("*/projects/:projectId/repository", () =>
-        HttpResponse.json({
-          createdAt: null,
-          remote: null,
-          fetchedAt: null,
-          workspace: null,
-        }),
+        HttpResponse.json({ createdAt: null, remote: null, fetchedAt: null, workspace: null }),
       ),
     );
     const screen = await renderApp(editor);
@@ -1273,9 +1183,7 @@ describe("the width of the explorer", () => {
     await expect.element(explorer).toBeVisible();
     const width = () => explorer.element().getBoundingClientRect().width;
     const own = width();
-    const edge = screen.getByRole("separator", {
-      name: "Largeur de l'explorateur",
-    });
+    const edge = screen.getByRole("separator", { name: "Largeur de l'explorateur" });
     await expect
       .element(edge)
       .toHaveAttribute(
@@ -1294,14 +1202,9 @@ describe("the width of the explorer", () => {
 
     // Dragged with the pointer, to the right: as wide as the pointer went.
     const point = (type: string, clientX: number) =>
-      edge.element().dispatchEvent(
-        new PointerEvent(type, {
-          bubbles: true,
-          button: 0,
-          pointerId: 1,
-          clientX,
-        }),
-      );
+      edge
+        .element()
+        .dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX }));
     const x = edge.element().getBoundingClientRect().x;
     point("pointerdown", x);
     point("pointermove", x + 100);
@@ -1311,9 +1214,7 @@ describe("the width of the explorer", () => {
 
     // As a reload reads it.
     const again = await renderApp(editor, { keepPreferences: true });
-    const explorerAgain = again.getByRole("navigation", {
-      name: "Explorateur",
-    });
+    const explorerAgain = again.getByRole("navigation", { name: "Explorateur" });
     await expect.element(explorerAgain).toBeVisible();
     expect(Math.round(explorerAgain.element().getBoundingClientRect().width)).toBe(324);
     // A double click gives it its own width back.
@@ -1381,10 +1282,7 @@ describe("the drafts of the editor", () => {
 
     // Another tab saves the draft: the next text typed here is refused, and nothing is lost.
     const theirs = `${MODULE}// ailleurs\n`;
-    serverDrafts.set(path, {
-      content: theirs,
-      updatedAt: "2026-11-15T10:05:00.000Z",
-    });
+    serverDrafts.set(path, { content: theirs, updatedAt: "2026-11-15T10:05:00.000Z" });
     await userEvent.keyboard(" encore");
     const told = screen.getByText(
       /^Brouillon non enregistré : ce fichier a été enregistré ailleurs/,
@@ -1395,9 +1293,7 @@ describe("the drafts of the editor", () => {
 
     // « Garder mon texte » says what theirs loses, and writes over it once that is asked again.
     await screen.getByRole("button", { name: "Garder mon texte…" }).click();
-    const asked = screen.getByRole("alertdialog", {
-      name: "Remplacer l'autre brouillon ?",
-    });
+    const asked = screen.getByRole("alertdialog", { name: "Remplacer l'autre brouillon ?" });
     await expect
       .element(asked.getByRole("list", { name: "Lignes de l'autre brouillon" }))
       .toMatchTextContent(/\+ \/\/ ailleurs/);
@@ -1408,10 +1304,7 @@ describe("the drafts of the editor", () => {
     await expect.element(told).not.toBeInTheDocument();
 
     // Saved elsewhere again, said as the list tells it, before anything is typed here.
-    serverDrafts.set(path, {
-      content: theirs,
-      updatedAt: "2026-11-15T10:10:00.000Z",
-    });
+    serverDrafts.set(path, { content: theirs, updatedAt: "2026-11-15T10:10:00.000Z" });
     await screen.queryClient.invalidateQueries({
       queryKey: getListDraftsQueryKey(project.id, { branch: "main" }),
     });
@@ -1430,9 +1323,7 @@ describe("the drafts of the editor", () => {
     document.querySelector<HTMLElement>(".cm-content")!.focus();
     await userEvent.keyboard("{Control>}{End}{/Control}// repris");
     await expect.poll(() => serverDrafts.get(path)?.content).toContain("// repris");
-    expect(saves.at(-1)).toMatchObject({
-      previous: "2026-11-15T10:10:00.000Z",
-    });
+    expect(saves.at(-1)).toMatchObject({ previous: "2026-11-15T10:10:00.000Z" });
   });
 
   it("merges a save over a draft saved elsewhere since, and shows the merged text (ADR 0034)", async () => {
@@ -1451,10 +1342,7 @@ describe("the drafts of the editor", () => {
 
     // Another person saves the draft; the next text typed here is merged with it, not refused.
     const theirs = `${MODULE}// ailleurs\n`;
-    serverDrafts.set(path, {
-      content: theirs,
-      updatedAt: "2026-11-15T10:05:00.000Z",
-    });
+    serverDrafts.set(path, { content: theirs, updatedAt: "2026-11-15T10:05:00.000Z" });
     await userEvent.keyboard(" encore");
     await expect
       .element(screen.getByText(/^Enregistré, fusionné avec ce qu'une autre personne/))
@@ -1484,10 +1372,7 @@ describe("the drafts of the editor", () => {
     await userEvent.keyboard("{Control>}{End}{/Control}// ici");
     await expect.element(screen.getByText("Brouillon enregistré")).toBeVisible();
 
-    serverDrafts.set(path, {
-      content: theirs,
-      updatedAt: "2026-11-15T10:05:00.000Z",
-    });
+    serverDrafts.set(path, { content: theirs, updatedAt: "2026-11-15T10:05:00.000Z" });
     await screen.queryClient.invalidateQueries({
       queryKey: getListDraftsQueryKey(project.id, { branch: "main" }),
     });
@@ -1522,11 +1407,7 @@ describe("the drafts of the editor", () => {
       .toBeVisible();
     await screen.getByRole("button", { name: "Garder mon texte…" }).click();
     await expect
-      .element(
-        screen.getByRole("alertdialog", {
-          name: "Remplacer le brouillon de Camille ?",
-        }),
-      )
+      .element(screen.getByRole("alertdialog", { name: "Remplacer le brouillon de Camille ?" }))
       .toBeVisible();
   });
 
@@ -1576,9 +1457,7 @@ describe("the drafts of the editor", () => {
       queryKey: getListDraftsQueryKey(project.id, { branch: "main" }),
     });
     await screen.getByRole("button", { name: "Garder mon texte…" }).click();
-    const asked = screen.getByRole("alertdialog", {
-      name: "Remplacer l'autre brouillon ?",
-    });
+    const asked = screen.getByRole("alertdialog", { name: "Remplacer l'autre brouillon ?" });
     await expect.element(asked.getByRole("alert")).toMatchTextContent(/n'a pas pu être lu/);
     await expect
       .element(asked.getByRole("button", { name: "Remplacer ce brouillon" }))
@@ -1615,11 +1494,7 @@ describe("the drafts of the editor", () => {
     await screen.unmount();
 
     // This tab's own save, read again after a reload: nothing to say.
-    serverDrafts.set(path, {
-      content: `${MODULE}// mien\n`,
-      updatedAt: lately,
-      savedBy: TAB_ID,
-    });
+    serverDrafts.set(path, { content: `${MODULE}// mien\n`, updatedAt: lately, savedBy: TAB_ID });
     const mine = await renderApp(`${editor}?path=${path}`);
     await expect.poll(editorText).toContain("// mien");
     await expect.element(mine.getByText(editing)).not.toBeInTheDocument();
@@ -1681,9 +1556,7 @@ describe("the drafts of the editor", () => {
   it("keeps the caret on its line when a text set from outside changes another one", async () => {
     resetDrafts();
     const path = "apps/api/app.module.ts";
-    serverDrafts.set(path, {
-      content: MODULE.replace("@nestjs/common", "@nestjs/core"),
-    });
+    serverDrafts.set(path, { content: MODULE.replace("@nestjs/common", "@nestjs/core") });
     const screen = await renderApp(`${editor}?path=${path}`);
     await expect.poll(editorText).toContain("@nestjs/core");
     document.querySelector<HTMLElement>(".cm-content")!.focus();
@@ -1751,13 +1624,7 @@ describe("the drafts of the editor", () => {
           };
           serverDrafts.delete(path);
           return HttpResponse.json(
-            {
-              branch: "main",
-              commit: read.commit,
-              parent: HEAD,
-              pushed: true,
-              committed: [path],
-            },
+            { branch: "main", commit: read.commit, parent: HEAD, pushed: true, committed: [path] },
             { status: 201 },
           );
         }),
@@ -1772,9 +1639,7 @@ describe("the drafts of the editor", () => {
         await expect.poll(() => discards).toEqual([path]);
       } else {
         await screen.getByRole("button", { name: "Changements · 1" }).click();
-        const dialog = screen.getByRole("dialog", {
-          name: "Changements sur main",
-        });
+        const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
         await dialog.getByRole("textbox", { name: "Ce que vous avez changé" }).fill("chore: essai");
         await dialog.getByRole("button", { name: "Valider 1 fichier" }).click();
         await expect.element(dialog).not.toBeInTheDocument();
@@ -1794,10 +1659,7 @@ describe("the drafts of the editor", () => {
       document.querySelector<HTMLElement>(".cm-content")!.focus();
       await userEvent.keyboard("z");
       await expect.poll(() => saves.length, { message: way }).toBeGreaterThan(before);
-      expect(saves.at(-1), way).toMatchObject({
-        base: "f".repeat(40),
-        baseSha: "e".repeat(40),
-      });
+      expect(saves.at(-1), way).toMatchObject({ base: "f".repeat(40), baseSha: "e".repeat(40) });
       expect((saves.at(-1) as { content: string }).content, way).toContain("// collègue");
       await screen.unmount();
     }
@@ -1859,11 +1721,7 @@ describe("the drafts of the editor", () => {
       http.put("*/projects/:projectId/repository/drafts", () =>
         down-- > 0
           ? HttpResponse.json(
-              {
-                statusCode: 503,
-                problem: "executor_unavailable",
-                message: "Down",
-              },
+              { statusCode: 503, problem: "executor_unavailable", message: "Down" },
               { status: 503 },
             )
           : undefined,
@@ -1920,11 +1778,7 @@ describe("the drafts of the editor", () => {
       http.put("*/projects/:projectId/repository/drafts", () =>
         down
           ? HttpResponse.json(
-              {
-                statusCode: 503,
-                problem: "executor_unavailable",
-                message: "Down",
-              },
+              { statusCode: 503, problem: "executor_unavailable", message: "Down" },
               { status: 503 },
             )
           : undefined,
@@ -1969,11 +1823,7 @@ describe("the drafts of the editor", () => {
         tries += 1;
         return down-- > 0
           ? HttpResponse.json(
-              {
-                statusCode: 503,
-                problem: "executor_unavailable",
-                message: "Down",
-              },
+              { statusCode: 503, problem: "executor_unavailable", message: "Down" },
               { status: 503 },
             )
           : undefined;
@@ -2044,11 +1894,7 @@ describe("the drafts of the editor", () => {
     const watch = new MutationObserver(() => {
       if (document.body.textContent?.includes("Lecture du fichier…")) reread = true;
     });
-    watch.observe(document.body, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
     onTestFinished(() => watch.disconnect());
     await userEvent.keyboard("{Control>}z{/Control}");
     await expect.poll(editorText).not.toContain("// essai");
@@ -2066,11 +1912,7 @@ describe("the drafts of the editor", () => {
     worker.use(
       http.get("*/projects/:projectId/repository/drafts", () =>
         HttpResponse.json(
-          {
-            statusCode: 503,
-            problem: "executor_unavailable",
-            message: "Unavailable",
-          },
+          { statusCode: 503, problem: "executor_unavailable", message: "Unavailable" },
           { status: 503 },
         ),
       ),
@@ -2089,11 +1931,7 @@ describe("the drafts of the editor", () => {
     worker.use(
       http.get("*/projects/:projectId/repository/drafts", () =>
         HttpResponse.json(
-          {
-            statusCode: 503,
-            problem: "executor_unavailable",
-            message: "Unavailable",
-          },
+          { statusCode: 503, problem: "executor_unavailable", message: "Unavailable" },
           { status: 503 },
         ),
       ),
@@ -2107,9 +1945,7 @@ describe("the drafts of the editor", () => {
 
   it("opens a file once its drafts are read, not over a draft it does not know yet", async () => {
     resetDrafts();
-    serverDrafts.set("package.json", {
-      content: '{\n  "name": "brouillon"\n}\n',
-    });
+    serverDrafts.set("package.json", { content: '{\n  "name": "brouillon"\n}\n' });
     let release = () => {};
     const listed = new Promise<void>((resolve) => {
       release = resolve;
@@ -2133,15 +1969,8 @@ describe("the drafts of the editor", () => {
 
   it("opens the draft of a file the branch deleted, to merge it", async () => {
     resetDrafts();
-    serverDrafts.set("apps/api/missing.ts", {
-      content: "export const kept = 1;\n",
-      stale: true,
-    });
-    mergeAnswer = {
-      conflicts: 0,
-      deleted: true,
-      content: "export const kept = 1;\n",
-    };
+    serverDrafts.set("apps/api/missing.ts", { content: "export const kept = 1;\n", stale: true });
+    mergeAnswer = { conflicts: 0, deleted: true, content: "export const kept = 1;\n" };
     const screen = await renderApp(`${editor}?path=apps/api/missing.ts`);
     await expect.poll(editorText).toContain("export const kept = 1;");
     await screen.getByRole("button", { name: "Fusionner" }).click();
@@ -2158,17 +1987,11 @@ describe("the drafts of the editor", () => {
 
   it("says the draft could not be read rather than open the file over it", async () => {
     resetDrafts();
-    serverDrafts.set("package.json", {
-      content: '{\n  "name": "brouillon"\n}\n',
-    });
+    serverDrafts.set("package.json", { content: '{\n  "name": "brouillon"\n}\n' });
     worker.use(
       http.get("*/projects/:projectId/repository/drafts/file", () =>
         HttpResponse.json(
-          {
-            statusCode: 503,
-            problem: "executor_unavailable",
-            message: "Unavailable",
-          },
+          { statusCode: 503, problem: "executor_unavailable", message: "Unavailable" },
           { status: 503 },
         ),
       ),
@@ -2182,9 +2005,7 @@ describe("the drafts of the editor", () => {
 
   it("shows the file as read once its draft is given up in Changements", async () => {
     resetDrafts();
-    serverDrafts.set("package.json", {
-      content: '{\n  "name": "brouillon"\n}\n',
-    });
+    serverDrafts.set("package.json", { content: '{\n  "name": "brouillon"\n}\n' });
     const screen = await renderApp(`${editor}?path=package.json`);
     await expect.poll(editorText).toContain('"name": "brouillon"');
     document.querySelector<HTMLElement>(".cm-content")!.focus();
@@ -2201,9 +2022,7 @@ describe("the drafts of the editor", () => {
     // Asked once, as beside the tabs: nothing brings the change back.
     expect(discards).toEqual([]);
     await screen
-      .getByRole("alertdialog", {
-        name: "Abandonner le brouillon de package.json ?",
-      })
+      .getByRole("alertdialog", { name: "Abandonner le brouillon de package.json ?" })
       .getByRole("button", { name: "Abandonner le brouillon" })
       .click();
     await expect.poll(() => discards).toEqual(["package.json"]);
@@ -2219,20 +2038,13 @@ describe("the drafts of the editor", () => {
 
   it("says nothing more of a merge that failed once its draft is given up in Changements", async () => {
     resetDrafts();
-    serverDrafts.set("package.json", {
-      content: '{\n  "name": "brouillon"\n}\n',
-      stale: true,
-    });
+    serverDrafts.set("package.json", { content: '{\n  "name": "brouillon"\n}\n', stale: true });
     worker.use(
       http.post(
         "*/projects/:projectId/repository/drafts/merge",
         () =>
           HttpResponse.json(
-            {
-              statusCode: 503,
-              problem: "executor_unavailable",
-              message: "Down",
-            },
+            { statusCode: 503, problem: "executor_unavailable", message: "Down" },
             { status: 503 },
           ),
         { once: true },
@@ -2247,9 +2059,7 @@ describe("the drafts of the editor", () => {
     const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
     await dialog.getByRole("button", { name: "Abandonner ce changement" }).click();
     await screen
-      .getByRole("alertdialog", {
-        name: "Abandonner le brouillon de package.json ?",
-      })
+      .getByRole("alertdialog", { name: "Abandonner le brouillon de package.json ?" })
       .getByRole("button", { name: "Abandonner le brouillon" })
       .click();
     await expect.poll(() => discards).toEqual(["package.json"]);
@@ -2261,10 +2071,7 @@ describe("the drafts of the editor", () => {
 
   it("says in Changements a file the branch deleted, and a binary file", async () => {
     resetDrafts();
-    serverDrafts.set("apps/api/missing.ts", {
-      content: "export const kept = 1;\n",
-      stale: true,
-    });
+    serverDrafts.set("apps/api/missing.ts", { content: "export const kept = 1;\n", stale: true });
     serverDrafts.set("logo.png", { content: null });
     const screen = await renderApp(editor);
     await screen.getByRole("button", { name: "Changements · 2" }).click();
@@ -2323,10 +2130,7 @@ describe("the drafts of the editor", () => {
   // the difference scroll in it.
   it("keeps the height of Changements whichever file is shown", async () => {
     resetDrafts();
-    serverDrafts.set("a-short.ts", {
-      kind: "added",
-      content: "export const a = 1;\n",
-    });
+    serverDrafts.set("a-short.ts", { kind: "added", content: "export const a = 1;\n" });
     serverDrafts.set("b-long.ts", {
       kind: "added",
       content: Array.from({ length: 120 }, (_, line) => `export const b${line} = ${line};`).join(
@@ -2368,9 +2172,7 @@ describe("the drafts of the editor", () => {
       kind: "added",
       content: 'export * from "./tables/chantiers.table";\nexport * from "./tables/other.table";\n',
     });
-    serverDrafts.set("package.json", {
-      content: '{\n  "name": "brouillon"\n}\n',
-    });
+    serverDrafts.set("package.json", { content: '{\n  "name": "brouillon"\n}\n' });
     const screen = await renderApp(editor);
     await screen.getByRole("button", { name: "Changements · 4" }).click();
     const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
@@ -2388,9 +2190,7 @@ describe("the drafts of the editor", () => {
     const missing = dialog.getByRole("list", { name: "Fichiers qui manquent" });
     expect(missing.query()).toBeNull();
 
-    const left = dialog.getByRole("checkbox", {
-      name: `Valider ${tables}/chantiers.table.ts`,
-    });
+    const left = dialog.getByRole("checkbox", { name: `Valider ${tables}/chantiers.table.ts` });
     await left.click();
     await expect
       .element(
@@ -2410,9 +2210,7 @@ describe("the drafts of the editor", () => {
 
   it("says in Changements a file left out that still imports one deleted, and forgets the choice once committed (K8)", async () => {
     resetDrafts();
-    serverDrafts.set("apps/api/app.module.ts", {
-      content: "export class AppModule {}\n",
-    });
+    serverDrafts.set("apps/api/app.module.ts", { content: "export class AppModule {}\n" });
     serverDrafts.set("apps/api/clock.ts", { content: null });
     worker.use(
       http.get("*/projects/:projectId/repository/file", ({ request }) => {
@@ -2433,9 +2231,7 @@ describe("the drafts of the editor", () => {
     const screen = await renderApp(editor);
     await screen.getByRole("button", { name: "Changements · 2" }).click();
     const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
-    const left = dialog.getByRole("checkbox", {
-      name: "Valider apps/api/app.module.ts",
-    });
+    const left = dialog.getByRole("checkbox", { name: "Valider apps/api/app.module.ts" });
     await left.click();
     await expect
       .element(
@@ -2560,13 +2356,7 @@ describe("the drafts of the editor", () => {
               ...project,
               environments: project.environments.map((environment, index) =>
                 index === 0
-                  ? {
-                      ...environment,
-                      name: "Dev",
-                      slug: "dev",
-                      branch,
-                      deployedByTool: true,
-                    }
+                  ? { ...environment, name: "Dev", slug: "dev", branch, deployedByTool: true }
                   : environment,
               ),
             },
@@ -2596,9 +2386,7 @@ describe("the drafts of the editor", () => {
       );
       const screen = await renderApp(editor);
       await screen.getByRole("button", { name: "Changements · 1" }).click();
-      const dialog = screen.getByRole("dialog", {
-        name: "Changements sur main",
-      });
+      const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
       await dialog.getByRole("textbox", { name: "Ce que vous avez changé" }).fill("feat: tables");
       return dialog;
     }
@@ -2620,9 +2408,7 @@ describe("the drafts of the editor", () => {
         )
         .toBeVisible();
 
-      const submit = dialog.getByRole("button", {
-        name: "Valider 1 fichier quand même",
-      });
+      const submit = dialog.getByRole("button", { name: "Valider 1 fichier quand même" });
       await submit.click();
       await expect
         .element(
@@ -2669,9 +2455,7 @@ describe("the drafts of the editor", () => {
       // No row of Dev has a value there.
       expect(said.getByText("fournisseurs.vide", { exact: false }).query()).toBeNull();
 
-      const submit = dialog.getByRole("button", {
-        name: "Valider 1 fichier quand même",
-      });
+      const submit = dialog.getByRole("button", { name: "Valider 1 fichier quand même" });
       await submit.click();
       await expect.element(dialog.getByText("Cochez cette case", { exact: false })).toBeVisible();
       expect(commits).toEqual([]);
@@ -2721,12 +2505,7 @@ describe("the drafts of the editor", () => {
         .toBeVisible();
       await expect.element(dialog.getByRole("checkbox", { name: agree })).not.toBeInTheDocument();
       await expect
-        .element(
-          dialog.getByRole("button", {
-            name: "Valider 1 fichier",
-            exact: true,
-          }),
-        )
+        .element(dialog.getByRole("button", { name: "Valider 1 fichier", exact: true }))
         .toBeEnabled();
     });
 
@@ -2736,11 +2515,7 @@ describe("the drafts of the editor", () => {
         after: null,
         tables: () =>
           HttpResponse.json(
-            {
-              statusCode: 424,
-              problem: "environment_unreachable",
-              message: "Down",
-            },
+            { statusCode: 424, problem: "environment_unreachable", message: "Down" },
             { status: 424 },
           ),
       });
@@ -2848,19 +2623,13 @@ describe("the drafts of the editor", () => {
 
   it("says in Changements a draft that could not be read, and reads it again", async () => {
     resetDrafts();
-    serverDrafts.set("package.json", {
-      content: '{\n  "name": "brouillon"\n}\n',
-    });
+    serverDrafts.set("package.json", { content: '{\n  "name": "brouillon"\n}\n' });
     let failing = true;
     worker.use(
       http.get("*/projects/:projectId/repository/drafts/file", () =>
         failing
           ? HttpResponse.json(
-              {
-                statusCode: 503,
-                problem: "executor_unavailable",
-                message: "Unavailable",
-              },
+              { statusCode: 503, problem: "executor_unavailable", message: "Unavailable" },
               { status: 503 },
             )
           : undefined,
@@ -2884,14 +2653,10 @@ describe("the drafts of the editor", () => {
 
   it("colours the code of a diff in Changements as the editor does", async () => {
     resetDrafts();
-    serverDrafts.set("package.json", {
-      content: '{\n  "name": "brouillon"\n}\n',
-    });
+    serverDrafts.set("package.json", { content: '{\n  "name": "brouillon"\n}\n' });
     const screen = await renderApp(editor);
     await screen.getByRole("button", { name: "Changements · 1" }).click();
-    const table = screen.getByRole("table", {
-      name: "Différences de package.json",
-    });
+    const table = screen.getByRole("table", { name: "Différences de package.json" });
     await expect.element(table).toBeVisible();
 
     /** The piece of the diff with this text, once coloured. */
@@ -2920,9 +2685,7 @@ describe("the drafts of the editor", () => {
 
   it("opens a file with its draft", async () => {
     resetDrafts();
-    serverDrafts.set("package.json", {
-      content: '{\n  "name": "brouillon"\n}\n',
-    });
+    serverDrafts.set("package.json", { content: '{\n  "name": "brouillon"\n}\n' });
     const screen = await renderApp(`${editor}?path=package.json`);
     await expect.poll(editorText).toContain('"name": "brouillon"');
     await expect
@@ -2932,10 +2695,7 @@ describe("the drafts of the editor", () => {
 
   it("merges a draft the branch went past, and says the conflicts it leaves", async () => {
     resetDrafts();
-    serverDrafts.set("package.json", {
-      content: '{\n  "name": "mine"\n}\n',
-      stale: true,
-    });
+    serverDrafts.set("package.json", { content: '{\n  "name": "mine"\n}\n', stale: true });
     mergeAnswer = {
       conflicts: 1,
       deleted: false,
@@ -2943,11 +2703,7 @@ describe("the drafts of the editor", () => {
     };
     const screen = await renderApp(`${editor}?path=package.json`);
     await expect
-      .element(
-        screen.getByRole("treeitem", {
-          name: "package.json, modifié, à fusionner",
-        }),
-      )
+      .element(screen.getByRole("treeitem", { name: "package.json, modifié, à fusionner" }))
       .toBeVisible();
     await screen.getByRole("button", { name: "Fusionner" }).click();
 
@@ -3001,24 +2757,15 @@ describe("the drafts of the editor", () => {
 
   it("commits the drafts checked, with a message, and never asks who signs", async () => {
     resetDrafts();
-    serverDrafts.set("package.json", {
-      content: '{\n  "name": "commité"\n}\n',
-    });
-    serverDrafts.set("apps/api/app.module.ts", {
-      content: "behind\n",
-      stale: true,
-    });
+    serverDrafts.set("package.json", { content: '{\n  "name": "commité"\n}\n' });
+    serverDrafts.set("apps/api/app.module.ts", { content: "behind\n", stale: true });
     const screen = await renderApp(editor);
     await screen.getByRole("button", { name: "Changements · 2" }).click();
     const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
     await expect.element(dialog).toBeVisible();
 
     await expect
-      .element(
-        dialog.getByRole("checkbox", {
-          name: "Valider apps/api/app.module.ts",
-        }),
-      )
+      .element(dialog.getByRole("checkbox", { name: "Valider apps/api/app.module.ts" }))
       .toBeDisabled();
     await expect.element(dialog.getByText("À fusionner dans l'éditeur")).toBeVisible();
     await dialog.getByRole("button", { name: "racine du dépôt, 1 fichier" }).click();
@@ -3108,14 +2855,10 @@ export class OrdersModule {}
         }),
       ),
       http.post("*/projects/:projectId/repository/format", async ({ request }) =>
-        HttpResponse.json({
-          content: ((await request.json()) as { content: string }).content,
-        }),
+        HttpResponse.json({ content: ((await request.json()) as { content: string }).content }),
       ),
       http.put("*/projects/:projectId/repository/drafts/batch", async ({ request }) => {
-        const body = (await request.json()) as {
-          drafts: { path: string; content: string }[];
-        };
+        const body = (await request.json()) as { drafts: { path: string; content: string }[] };
         batches.push(body.drafts);
         for (const draft of body.drafts) serverDrafts.set(draft.path, { content: draft.content });
         return HttpResponse.json({
@@ -3166,18 +2909,13 @@ export class OrdersModule {}
     serverDrafts.set("package.json", { content: "x\n" });
     worker.use(
       http.get("*/projects/:projectId/repository", () =>
-        HttpResponse.json({
-          ...repository,
-          commitConvention: { kind: "conventional" },
-        }),
+        HttpResponse.json({ ...repository, commitConvention: { kind: "conventional" } }),
       ),
     );
     const screen = await renderApp(editor);
     await screen.getByRole("button", { name: "Changements · 1" }).click();
     const dialog = screen.getByRole("dialog");
-    const message = dialog.getByRole("textbox", {
-      name: "Ce que vous avez changé",
-    });
+    const message = dialog.getByRole("textbox", { name: "Ce que vous avez changé" });
     await expect
       .element(message)
       .toHaveAccessibleDescription(
@@ -3215,9 +2953,7 @@ export class OrdersModule {}
     await expect.element(dialog.getByRole("button", { name: "Valider 2 fichiers" })).toBeDisabled();
 
     await dialog
-      .getByRole("checkbox", {
-        name: "Valider quand même : ce ne sont pas des secrets",
-      })
+      .getByRole("checkbox", { name: "Valider quand même : ce ne sont pas des secrets" })
       .click();
     await dialog.getByRole("button", { name: "Valider 2 fichiers" }).click();
     await expect.element(dialog).not.toBeInTheDocument();
@@ -3360,15 +3096,11 @@ describe("the activity of the branch", () => {
     resetDrafts();
     serve({ checks: "running", lockfile: "running" });
     const screen = await renderApp(editor);
-    const badge = branchState(screen).getByRole("button", {
-      name: "Activité · 2",
-    });
+    const badge = branchState(screen).getByRole("button", { name: "Activité · 2" });
     await expect.element(badge, SOON).toBeVisible();
     expect(branchState(screen).getByRole("button").all()).toHaveLength(1);
     await badge.click();
-    const menu = screen.getByRole("dialog", {
-      name: "Ce que fait l'outil sur cette branche",
-    });
+    const menu = screen.getByRole("dialog", { name: "Ce que fait l'outil sur cette branche" });
     await expect.element(menu.getByRole("group", { name: CHECKS })).toBeVisible();
     await expect
       .element(menu.getByRole("group", { name: "Tests de la branche main" }))
@@ -3384,9 +3116,7 @@ describe("the activity of the branch", () => {
     worker.use(
       http.get("*/projects/:projectId/repository/jobs", ({ request }) => {
         const kind = new URL(request.url).searchParams.get("kind") ?? "checks";
-        return HttpResponse.json({
-          jobs: kind === "checks" ? [ended(kind, status)] : [],
-        });
+        return HttpResponse.json({ jobs: kind === "checks" ? [ended(kind, status)] : [] });
       }),
       http.post("*/projects/:projectId/repository/checks", () => {
         status = "running";
@@ -3409,12 +3139,8 @@ describe("the activity of the branch", () => {
     resetDrafts();
     serve({ checks: "failed", tests: "failed" });
     const screen = await renderApp(editor);
-    const checks = branchState(screen).getByRole("button", {
-      name: /^Vérifications en échec/,
-    });
-    const tests = branchState(screen).getByRole("button", {
-      name: /^Tests en échec/,
-    });
+    const checks = branchState(screen).getByRole("button", { name: /^Vérifications en échec/ });
+    const tests = branchState(screen).getByRole("button", { name: /^Tests en échec/ });
     await expect.element(checks, SOON).toBeVisible();
     await expect.element(tests, SOON).toBeVisible();
     await expect.poll(() => checks.element().getBoundingClientRect().width).toBeLessThan(40);
@@ -3474,12 +3200,7 @@ describe("the tests of the branch", () => {
     await expect.poll(() => started).toEqual([{ branch: "main" }]);
     // Failed, it leaves the menu for a badge of its own.
     await expect
-      .element(
-        branchState(screen).getByRole("button", {
-          name: "Tests en échec : tests",
-        }),
-        SOON,
-      )
+      .element(branchState(screen).getByRole("button", { name: "Tests en échec : tests" }), SOON)
       .toBeVisible();
     await expect.element(popup).not.toBeInTheDocument();
     expect(queries).toContain("tests");
@@ -3659,9 +3380,7 @@ describe("the checks of the branch", () => {
     expect(started).toEqual([{ branch: "main", drafts: true }]);
     expect(popup.getByText(/« Relancer » prend/).query()).toBeNull();
     await popup.getByRole("button", { name: "Voir le détail" }).click();
-    const dialog = screen.getByRole("dialog", {
-      name: "Vérifications de main",
-    });
+    const dialog = screen.getByRole("dialog", { name: "Vérifications de main" });
     await expect
       .element(dialog.getByText(new RegExp(`^Commit ${HEAD.slice(0, 7)} avec 2 brouillons, lancé`)))
       .toBeVisible();
@@ -3773,9 +3492,7 @@ describe("the checks of the branch", () => {
       .element(popup.getByText("Vérifications en échec : installation (pnpm install)"))
       .toBeVisible();
     await popup.getByRole("button", { name: "Voir le détail" }).click();
-    const dialog = screen.getByRole("dialog", {
-      name: "Vérifications de main",
-    });
+    const dialog = screen.getByRole("dialog", { name: "Vérifications de main" });
     await expect.element(dialog.getByText("ERR_PNPM_FETCH_404 nope@1.0.0")).toBeVisible();
     await expect.element(dialog.getByText("sautée")).toBeVisible();
     // Closed, the focus goes back to the badge: the popover that opened it is gone.
@@ -3793,11 +3510,7 @@ describe("the checks of the branch", () => {
       http.get("*/projects/:projectId/repository/jobs", async () => {
         await answered;
         return HttpResponse.json(
-          {
-            statusCode: 503,
-            problem: "executor_unavailable",
-            message: "Unavailable",
-          },
+          { statusCode: 503, problem: "executor_unavailable", message: "Unavailable" },
           { status: 503 },
         );
       }),
@@ -3843,13 +3556,7 @@ describe("the checks of the branch", () => {
     const screen = await renderApp(editor);
     // All is well: nothing but the badge of the menu, which counts nothing.
     await expect
-      .element(
-        branchState(screen).getByRole("button", {
-          name: "Activité",
-          exact: true,
-        }),
-        SOON,
-      )
+      .element(branchState(screen).getByRole("button", { name: "Activité", exact: true }), SOON)
       .toBeVisible();
     const popup = await openRow(screen, /^Vérifications réussies/, CHECKS);
     await expect.element(popup.getByText(/^Vérifications réussies/)).toBeVisible();
@@ -3997,9 +3704,7 @@ describe("the migration of the tables", () => {
         "drizzle-kit ne peut pas savoir si ces changements sont des renommages ou des ajouts : la colonne shipments.shipper. Écrivez cette migration sur votre poste (pnpm --filter @repo/db db:generate), puis commitez-la.",
       );
     await popup.getByRole("button", { name: "Voir le détail de la migration" }).click();
-    const dialog = screen.getByRole("dialog", {
-      name: "Migration de la base sur main",
-    });
+    const dialog = screen.getByRole("dialog", { name: "Migration de la base sur main" });
     await expect.element(dialog.getByText(/Rename or create/)).toBeVisible();
   });
 
@@ -4022,11 +3727,7 @@ describe("the migration of the tables", () => {
     // Answered before: drizzle-kit asked again, of what the renamed table holds.
     hints: [{ type: "create", kind: "table", entity: ["public", "archive"] }],
     questions: [
-      {
-        kind: "table",
-        entity: ["public", "packages"],
-        from: [["public", "parcels"]],
-      },
+      { kind: "table", entity: ["public", "packages"], from: [["public", "parcels"]] },
       {
         kind: "column",
         entity: ["public", "shipments", "carrier"],
@@ -4087,9 +3788,7 @@ describe("the migration of the tables", () => {
       MIGRATION,
     );
     await expect.element(popup.getByText("Migration refusée")).toBeVisible();
-    const form = popup.getByRole("form", {
-      name: "Renommages de la migration",
-    });
+    const form = popup.getByRole("form", { name: "Renommages de la migration" });
     await expect
       .element(form.getByText(/^drizzle-kit ne peut pas savoir/))
       .toHaveTextContent(
@@ -4100,12 +3799,8 @@ describe("the migration of the tables", () => {
     expect(screen.getByRole("button", { name: "Relancer la migration" }).query()).toBeNull();
 
     const table = form.getByRole("combobox", { name: "la table packages" });
-    const carrier = form.getByRole("combobox", {
-      name: "la colonne shipments.carrier",
-    });
-    const memo = form.getByRole("combobox", {
-      name: "la colonne shipments.memo",
-    });
+    const carrier = form.getByRole("combobox", { name: "la colonne shipments.carrier" });
+    const memo = form.getByRole("combobox", { name: "la colonne shipments.memo" });
     await expect.element(carrier).toHaveValue("");
     await table.selectOptions("Renommage de parcels");
     await carrier.selectOptions("Renommage de shipper");
@@ -4138,11 +3833,7 @@ describe("the migration of the tables", () => {
             from: ["public", "shipments", "shipper"],
             to: ["public", "shipments", "carrier"],
           },
-          {
-            type: "create",
-            kind: "column",
-            entity: ["public", "shipments", "memo"],
-          },
+          { type: "create", kind: "column", entity: ["public", "shipments", "memo"] },
         ],
       },
     ]);
@@ -4157,10 +3848,7 @@ describe("the migration of the tables", () => {
       http.post("*/projects/:projectId/repository/migrations", () => {
         posts += 1;
         return HttpResponse.json(
-          {
-            problem: "branch_protected",
-            message: "The branch main is protected",
-          },
+          { problem: "branch_protected", message: "The branch main is protected" },
           { status: 409 },
         );
       }),
@@ -4171,9 +3859,7 @@ describe("the migration of the tables", () => {
       "Migration refusée : renommages ou ajouts à préciser",
       MIGRATION,
     );
-    const form = popup.getByRole("form", {
-      name: "Renommages de la migration",
-    });
+    const form = popup.getByRole("form", { name: "Renommages de la migration" });
     await form
       .getByRole("combobox", { name: "la colonne shipments.carrier" })
       .selectOptions("Ajout");
@@ -4221,10 +3907,7 @@ describe("the migration of the tables", () => {
         sent.push(await request.json());
         if (sent.length === 1) {
           return HttpResponse.json(
-            {
-              problem: "migrations_unreadable",
-              message: "The history cannot be read",
-            },
+            { problem: "migrations_unreadable", message: "The history cannot be read" },
             { status: 409 },
           );
         }
@@ -4243,9 +3926,7 @@ describe("the migration of the tables", () => {
       .toBeVisible();
     expect(screen.getByRole("button", { name: "Relancer la migration" }).query()).toBeNull();
 
-    const repair = popup.getByRole("button", {
-      name: "Réparer les migrations",
-    });
+    const repair = popup.getByRole("button", { name: "Réparer les migrations" });
     await repair.click();
     await expect
       .element(popup.getByText(/^L'outil ne sait pas lire l'historique des migrations/))
@@ -4351,24 +4032,9 @@ describe("the migration of the tables", () => {
             step("commit", "passed", `${path}\nCommit 4f5e6d7c8b9a0f1e2d3c4b5a6f7e8d9c0b1a2f3e\n`),
           ]),
           warnings: [
-            {
-              kind: "not_null_without_default",
-              path,
-              table: "chantiers",
-              column: "reference",
-            },
-            {
-              kind: "set_not_null",
-              path,
-              table: "chantiers",
-              column: "client",
-            },
-            {
-              kind: "type_change",
-              path,
-              table: "chantiers",
-              column: "surface",
-            },
+            { kind: "not_null_without_default", path, table: "chantiers", column: "reference" },
+            { kind: "set_not_null", path, table: "chantiers", column: "client" },
+            { kind: "type_change", path, table: "chantiers", column: "surface" },
             { kind: "drop_column", path, table: "taches", column: "ancienne" },
             { kind: "drop_table", path, table: "brouillons" },
           ],
@@ -4424,13 +4090,7 @@ describe("the migration of the tables", () => {
             ...project,
             environments: project.environments.map((environment, index) =>
               index === 0
-                ? {
-                    ...environment,
-                    name: "Dev",
-                    slug: "dev",
-                    branch: "main",
-                    deployedByTool: true,
-                  }
+                ? { ...environment, name: "Dev", slug: "dev", branch: "main", deployedByTool: true }
                 : environment,
             ),
           },
@@ -4477,13 +4137,7 @@ describe("the migration of the tables", () => {
             ...project,
             environments: project.environments.map((environment, index) =>
               index === 0
-                ? {
-                    ...environment,
-                    name: "Dev",
-                    slug: "dev",
-                    branch: "main",
-                    deployedByTool: true,
-                  }
+                ? { ...environment, name: "Dev", slug: "dev", branch: "main", deployedByTool: true }
                 : environment,
             ),
           },
@@ -4539,12 +4193,7 @@ describe("the migration of the tables", () => {
             step("commit", "passed", `${path}\nCommit 4f5e6d7c8b9a0f1e2d3c4b5a6f7e8d9c0b1a2f3e\n`),
           ]),
           warnings: [
-            {
-              kind: "add_check",
-              path,
-              table: "heures",
-              constraint: "heures_min",
-            },
+            { kind: "add_check", path, table: "heures", constraint: "heures_min" },
             {
               kind: "add_unique",
               path,
@@ -4593,12 +4242,7 @@ describe("the migration of the tables", () => {
           step("commit", "passed", `${path}\nCommit 4f5e6d7c8b9a0f1e2d3c4b5a6f7e8d9c0b1a2f3e\n`),
         ]),
         warnings: [
-          {
-            kind: "not_null_without_default",
-            path,
-            table: "chantiers",
-            column: "reference",
-          },
+          { kind: "not_null_without_default", path, table: "chantiers", column: "reference" },
           { kind: "drop_table", path, table: "brouillons" },
         ],
       },
