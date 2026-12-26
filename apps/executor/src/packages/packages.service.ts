@@ -1,5 +1,4 @@
-import { Logger } from "@nestjs/common";
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 
 import { type AppEnv, ENV } from "#src/env";
 import { messageOf } from "#src/failures";

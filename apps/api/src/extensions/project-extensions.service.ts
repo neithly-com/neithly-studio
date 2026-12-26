@@ -79,6 +79,7 @@ import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-cli
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
 
+import { globalPrefixOf } from "./global-prefix";
 import { type ProjectRoute, takenByProject } from "./taken-routes";
 
 export { planDefaultOf, planSettingsOf };
@@ -133,17 +134,16 @@ type Shown = { head: string; read: ReadShown };
 @Injectable()
 export class ProjectExtensionsService {
   private readonly logger = new Logger(ProjectExtensionsService.name);
+
   constructor(
     @Inject(ExtensionStore) private readonly store: ExtensionStore,
-    @Inject(ApplicationsService)
-    private readonly applications: ApplicationsService,
+    @Inject(ApplicationsService) private readonly applications: ApplicationsService,
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
     @Inject(GitHub) private readonly github: GitHub,
     @Inject(DraftsService) private readonly drafts: DraftsService,
     @Inject(BranchCommits) private readonly branchCommits: BranchCommits,
-    @Inject(MarketplaceService)
-    private readonly marketplace: MarketplaceService,
+    @Inject(MarketplaceService) private readonly marketplace: MarketplaceService,
     @Inject(ENV) private readonly env: Pick<ApiEnv, "TOOL_VERSION">,
   ) {}
 
@@ -215,10 +215,7 @@ export class ProjectExtensionsService {
         version,
       })),
       declaredConflicts: resolution.conflicts,
-      adaptations: resolution.adaptations.map((each) => ({
-        ...each,
-        range: each.range ?? null,
-      })),
+      adaptations: resolution.adaptations.map((each) => ({ ...each, range: each.range ?? null })),
     };
     if (!result) {
       // The person has to choose, or something stands in the way, or a release has to be imported:
@@ -237,6 +234,7 @@ export class ProjectExtensionsService {
         installed: previous?.version ?? null,
         baseAddress: (body.baseAddress ?? previous?.baseAddress) || null,
         takenRoutes: [],
+        globalPrefix: null,
         conflicts: [],
         files: [],
         tables: [],
@@ -258,21 +256,32 @@ export class ProjectExtensionsService {
       result.changes.filter((change) => change.content !== null).map((change) => change.path),
     );
     const existing = await this.existingOf(projectId, body.branch, [...before]);
-    const locked = result.lock.extensions[key];
+    const locked = result.lock.extensions[slug];
     const takenRoutes = locked
       ? takenByProject(
           locked,
+          // A warning, not a refusal: an executor that cannot search leaves the preview without it.
           await this.projectRoutes(projectId, body.branch, locked.apps, (path) =>
             this.read(projectId, body.branch, path),
-          ),
+          ).catch((error: unknown) => {
+            this.logger.warn(
+              `The routes of ${projectId} not read: ${error instanceof Error ? error.message : String(error)}`,
+            );
+            return [];
+          }),
         )
       : [];
     return {
       plan: key,
       settings,
       installed: previous?.version ?? null,
-      baseAddress: result.lock.extensions[key]?.baseAddress ?? null,
+      baseAddress: result.lock.extensions[slug]?.baseAddress ?? null,
       takenRoutes,
+      globalPrefix: locked
+        ? await this.globalPrefix(projectId, body.branch, locked.apps, (path) =>
+            this.read(projectId, body.branch, path),
+          )
+        : null,
       conflicts,
       files: result.changes.map((change) => ({
         path: change.path,
@@ -307,6 +316,39 @@ export class ProjectExtensionsService {
       warnings: [...resolution.warnings, ...result.warnings],
       said: saidOf([...result.problems, ...resolution.warnings, ...result.warnings]),
     };
+  }
+
+  /**
+   * The prefix the first application that sets one gives to its routes, from a search of the branch.
+   * Said in the field of the base address; a search that fails leaves it out, nothing depends on it.
+   */
+  private async globalPrefix(
+    projectId: string,
+    branch: string,
+    apps: readonly string[],
+    reader: (path: string) => Promise<string | undefined>,
+  ): Promise<string | null> {
+    try {
+      const { files } = await this.executor.search(projectId, {
+        branch,
+        query: "setGlobalPrefix(",
+        caseSensitive: true,
+        wholeWord: false,
+        regex: false,
+        drafts: [],
+      });
+      for (const app of apps) {
+        for (const { path } of files.filter((file) => file.path.startsWith(`apps/${app}/`))) {
+          const prefix = globalPrefixOf((await reader(path)) ?? "");
+          if (prefix !== undefined) return prefix;
+        }
+      }
+    } catch (error) {
+      this.logger.warn(
+        `The prefix of ${projectId} not read: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    return null;
   }
 
   /**
@@ -442,12 +484,7 @@ export class ProjectExtensionsService {
         if (now.baseSha === null) givenUp.push({ path: change.path, previous: now.previous });
         else drafts.push({ ...now, path: change.path, content: null });
       } else if (now === undefined) {
-        drafts.push({
-          path: change.path,
-          content: change.content,
-          base: head,
-          baseSha: null,
-        });
+        drafts.push({ path: change.path, content: change.content, base: head, baseSha: null });
       } else if (now.content !== change.content) {
         drafts.push({ ...now, path: change.path, content: change.content });
       }
@@ -465,10 +502,7 @@ export class ProjectExtensionsService {
   ): Promise<ExtensionRemoval> {
     await this.branchCommits.refuseProtected(projectId, body.branch);
     const { result, removes, lock } = await this.removal(projectId, slug, body);
-    const neededBy = dependantsOf(lock, slug).map((key) => ({
-      key,
-      name: this.nameOf(key),
-    }));
+    const neededBy = dependantsOf(lock, slug).map((key) => ({ key, name: this.nameOf(key) }));
     const existing = await this.existingOf(
       projectId,
       body.branch,
@@ -632,9 +666,7 @@ export class ProjectExtensionsService {
       const text = project.get(`packages/${slug}/package.json`);
       if (text === undefined) continue;
       try {
-        const { dependencies = {} } = JSON.parse(text) as {
-          dependencies?: Record<string, string>;
-        };
+        const { dependencies = {} } = JSON.parse(text) as { dependencies?: Record<string, string> };
         for (const name of Object.keys(dependencies)) {
           if (!name.startsWith("@repo/")) names.add(name);
         }
@@ -880,10 +912,7 @@ export class ProjectExtensionsService {
 
     // The versions of the set that the instance does not hold: imported first, from the registry.
     const pending: PendingImport[] = [];
-    const inputs: {
-      step: (typeof resolution.steps)[number];
-      stored: InstalledExtension;
-    }[] = [];
+    const inputs: { step: (typeof resolution.steps)[number]; stored: InstalledExtension }[] = [];
     for (const step of resolution.steps) {
       if (!step.extension) continue;
       const stored = this.store.find(step.key);
@@ -1153,10 +1182,7 @@ export class ProjectExtensionsService {
         }),
       ),
     );
-    return withTypedNodeCalls(files).map(({ path, text }) => ({
-      path,
-      content: text,
-    }));
+    return withTypedNodeCalls(files).map(({ path, text }) => ({ path, content: text }));
   }
 
   /**
@@ -1223,10 +1249,7 @@ export class ProjectExtensionsService {
     const read = await this.applications.read(projectId);
     return folders.map((folder) => {
       const application = read.applications.find((each) => each.slug === folder);
-      return {
-        folder,
-        kind: (application && read.kinds[application.id]) ?? "unknown",
-      };
+      return { folder, kind: (application && read.kinds[application.id]) ?? "unknown" };
     });
   }
 

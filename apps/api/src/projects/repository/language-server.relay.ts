@@ -2,11 +2,12 @@ import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 
 import {
+  HttpException,
   Inject,
   Injectable,
+  Logger,
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
-  Logger,
 } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
 import { type RawData, WebSocket, WebSocketServer } from "ws";
@@ -16,6 +17,7 @@ import { SessionReader } from "#src/accounts/signed-in.guard";
 import { type ApiEnv, ENV } from "#src/env";
 import { isAllowedHost } from "#src/host-check";
 import { messageOf } from "#src/projects/background";
+import { ExecutorError } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
 /**
@@ -171,7 +173,14 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
       try {
         await this.repositories.existing(projectId);
       } catch (error) {
-        this.logger.warn(`The repository of ${projectId} is not read: ${messageOf(error)}`);
+        // A project that does not exist, or has no repository yet, is a client's ask, not a failure:
+        // a caller can make it at will, so only the rest is logged.
+        const missing =
+          (error instanceof HttpException && error.getStatus() === 404) ||
+          (error instanceof ExecutorError && error.statusCode === 404);
+        if (!missing) {
+          this.logger.warn(`The repository of ${projectId} is not read: ${messageOf(error)}`);
+        }
         close(RELAY_CLOSE.noRepository, "no_repository");
         return;
       }
