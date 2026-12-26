@@ -2365,7 +2365,6 @@ export class Repository {
     return { total, items };
   }
 
-  /** The files `to` changed from `from`, renames found: the first `limit`, and how many. */
   /**
    * The files the source changed or added that still hold the marks git puts where two changes
    * touch the same lines (an update of an extension that met a hand edit): both ends of a mark must
@@ -2401,6 +2400,7 @@ export class Repository {
       .sort();
   }
 
+  /** The files `to` changed from `from`, renames found: the first `limit`, and how many. */
   private async filesBetween(from: string, to: string, limit: number) {
     const { stdout } = await this.git([
       "diff-tree",
