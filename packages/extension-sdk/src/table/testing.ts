@@ -22,14 +22,15 @@ export type TestTable = {
  */
 export function testTables(tables: Readonly<Record<string, TestTable | readonly TestTable[]>>) {
   const given: TableTypes = types;
-  for (const type of Object.keys(given)) delete given[type as "users"];
+  for (const type of Object.keys(given)) Reflect.deleteProperty(given, type);
   // Outside of a project the tool wrote no key: what is asked goes by the empty one.
   const link = ({ table, columns = {}, ...by }: TestTable) =>
     linked(table, { ...by, columns: { "": columns } });
   for (const [label, each] of Object.entries(tables)) {
     const all = [each].flat();
+    const [first, ...others] = all;
     if (label !== "users") given[`:${label}`] = all.map(link);
-    else if (all.length === 1) given.users = link(all[0]!);
+    else if (first && others.length === 0) given.users = link(first);
     else throw new Error("One table of a project holds its people");
   }
 }
