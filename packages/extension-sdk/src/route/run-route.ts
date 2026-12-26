@@ -11,6 +11,7 @@ import type {
   RouteInput,
   RouteResult,
 } from "./define-route";
+import { RouteError } from "./error";
 import type { RateLimiter } from "./rate-limit";
 
 /**
@@ -134,5 +135,10 @@ export async function runRoute(
     const middleware = chain.shift();
     return middleware ? middleware(context, next) : route.handle(context);
   };
-  return next();
+  try {
+    return await next();
+  } catch (error) {
+    if (error instanceof RouteError) return error.result;
+    throw error;
+  }
 }

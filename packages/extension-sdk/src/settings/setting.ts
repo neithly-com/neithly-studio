@@ -4,12 +4,13 @@ import type { Label } from "../extension/label";
 export type SettingValue = boolean | string | number;
 export type Settings = Record<string, SettingValue>;
 
+/** `env` is left out by the functions of `./settings`: `defineExtension` names the variable. */
 export type SettingDefinition =
   | { type: "boolean"; default?: boolean; label?: Label }
   | { type: "choice"; options: readonly string[]; default?: string; label?: Label }
-  | { type: "string"; env: string; default?: string; label?: Label }
-  | { type: "number"; env: string; default?: number; label?: Label }
-  | { type: "secret"; env: string; generate?: number; label?: Label };
+  | { type: "string"; env?: string; default?: string; label?: Label }
+  | { type: "number"; env?: string; default?: number; label?: Label }
+  | { type: "secret"; env?: string; generate?: number; label?: Label };
 
 /** The settings asked at install, by kind. */
 export const setting = {

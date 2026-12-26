@@ -16,7 +16,8 @@ export type NodeDefinition<I extends z.ZodType, O extends z.ZodType> = {
 };
 
 /** A node as the application lists it, whatever its input and output: its schema checks the input. */
-export type ExtensionNode = Omit<NodeDefinition<z.ZodType, z.ZodType>, "run"> & {
+export type ExtensionNode = Omit<NodeDefinition<z.ZodType, z.ZodType>, "run" | "category"> & {
+  category?: string;
   kind: "node";
   run: (input: never, context: ExtensionContext) => unknown;
 };

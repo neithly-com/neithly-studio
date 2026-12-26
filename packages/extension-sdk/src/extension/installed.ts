@@ -2,6 +2,7 @@ import type { ExtensionHook } from "../hook/define-hook";
 import type { ExtensionNode } from "../node/define-node";
 import type { ExtensionProvider } from "../provider/define-provider";
 import type { Access, ExtensionRoute, RateLimit } from "../route/define-route";
+import { readSettings, type SettingVariable } from "../settings/read-settings";
 import type { Settings } from "../settings/setting";
 import type { ExtensionContext } from "./context";
 
@@ -9,6 +10,8 @@ import type { ExtensionContext } from "./context";
 export type InstalledExtension = {
   slug: string;
   settings: Settings;
+  /** Its settings kept in a variable, by name: read beside `settings`. */
+  variables?: Readonly<Record<string, SettingVariable>>;
   /** The variables it declares, read from the environment of the process. */
   env?: readonly string[];
   routes?: readonly ExtensionRoute[];
@@ -61,7 +64,7 @@ export function contextOf(
   };
   return {
     env,
-    settings: extension.settings,
+    settings: readSettings(extension.settings, extension.variables, environment),
     services,
     use,
     caller: callerOfRun(),

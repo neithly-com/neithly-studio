@@ -27,6 +27,34 @@ export type ExtensionDefinition<D extends Record<string, SettingDefinition>> = {
 
 export function defineExtension<const D extends Record<string, SettingDefinition> = {}>(
   definition: ExtensionDefinition<D>,
+): ExtensionDefinition<D> & { kind: "extension" };
+export function defineExtension(
+  definition: ExtensionDefinition<Record<string, SettingDefinition>>,
 ) {
-  return { kind: "extension" as const, ...definition };
+  const { settings } = definition;
+  if (settings === undefined) return { kind: "extension" as const, ...definition };
+  const named = Object.fromEntries(
+    Object.entries(settings).map(([name, setting]) => [
+      name,
+      withVariable(definition.id, name, setting),
+    ]),
+  );
+  return { kind: "extension" as const, ...definition, settings: named };
+}
+
+const upperSnake = (text: string) =>
+  text
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .replace(/[^A-Za-z0-9]+/g, "_")
+    .toUpperCase();
+
+/** A setting kept in a variable, with the name of that variable: `BASIC_AUTH_TOKEN_TTL`. */
+function withVariable(id: string, name: string, setting: SettingDefinition): SettingDefinition {
+  if (setting.type === "boolean" || setting.type === "choice" || setting.env !== undefined) {
+    return setting;
+  }
+  return {
+    ...setting,
+    env: `${upperSnake(id.slice(id.lastIndexOf("/") + 1))}_${upperSnake(name)}`,
+  };
 }
