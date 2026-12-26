@@ -503,6 +503,30 @@ describe("the settings of an extension in a project", () => {
     );
     const screen = await open();
     await expect.element(screen.getByText("Les services n'ont pas pu être lus.")).toBeVisible();
-    await expect.element(screen.getByRole("switch", { name: "Mode test" })).toBeEnabled();
+    const test = screen.getByRole("switch", { name: "Mode test" });
+    await test.click();
+    // Read again, the services that fail once more leave what was changed.
+    await screen.getByRole("button", { name: "Réessayer" }).click();
+    await expect.element(test).not.toBeChecked();
+    withServices();
+    await screen.getByRole("button", { name: "Réessayer" }).click();
+    await expect.element(screen.getByRole("switch", { name: "Stripe : Fichiers" })).toBeEnabled();
+    await expect.element(test).not.toBeChecked();
+  });
+
+  it("show the services of a protected branch, and change none", async () => {
+    withServices();
+    worker.use(
+      getGetRepositoryMockHandler({
+        ...repository,
+        workspace: {
+          defaultBranch: "main",
+          branches: [{ name: "main", head: "1".repeat(40) }],
+        },
+      }),
+    );
+    const screen = await open();
+    await expect.element(screen.getByText(/main est protégée/)).toBeVisible();
+    await expect.element(screen.getByRole("switch", { name: "Stripe : Fichiers" })).toBeDisabled();
   });
 });
