@@ -56,7 +56,7 @@ pnpm neithly-studio extension build <folder>
 pnpm neithly-studio extension check <folder>
 ```
 
-`check` says what is missing before you publish. Then push it to a public GitHub repository and import it in the tool.
+`check` says what is missing before you publish. For a new version, add `--since <tag>` with the tag of the last one: it then refuses an event whose content changed, which would break the projects that use it. Then push it to a public GitHub repository and import it in the tool.
 
 ## Next
 

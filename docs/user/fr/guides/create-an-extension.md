@@ -56,7 +56,7 @@ pnpm neithly-studio extension build <folder>
 pnpm neithly-studio extension check <folder>
 ```
 
-`check` dit ce qui manque avant de publier. Poussez-la ensuite sur un dépôt GitHub public et importez-la dans l'outil.
+`check` dit ce qui manque avant de publier. Pour une nouvelle version, ajoutez `--since <tag>` avec le tag de la précédente : il refuse alors un événement dont le contenu a changé, ce qui casserait les projets qui l'utilisent. Poussez-la ensuite sur un dépôt GitHub public et importez-la dans l'outil.
 
 ## Ensuite
 
