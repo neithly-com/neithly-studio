@@ -135,7 +135,8 @@ extension uses only its own events in this version. Those of another extension c
   such as Stripe calls again. It is not in one transaction with what the route wrote before, so an
   author sends the event last. **Each emission gives a run**: a call that Stripe sends again because
   the answer was late gives a second one. The guide shows how a first step records the id of the call in a
-  table of the extension, and stops when it is there already. A key on `emit`, which would
+  table of the extension, with its own `idempotencyKey`, and stops when the id is there under
+  another key. Under the same key, it is the step itself, started again after a cut: it goes on. A key on `emit`, which would
   cover the workflows of the project too, is #1883.
 - **`step`** gives its function `idempotencyKey` and `attempt`, to pass to the service called.
 - **`db`** in a workflow works inside a step only. Outside, it throws: that code runs again at each
@@ -156,12 +157,13 @@ right place to decide: it may skip versions of the extension, and may have edite
 2. A compatible change, a displayed text included, keeps the version: the runs under way go on.
 3. Otherwise the version goes up by one, and the old code stays in
    `packages/<key>/kept/thank-customer.v1/`: the workflow and the files of the package it
-   imports. The number is in the lock, not in the code, so `keepVersion` gets a second form for it.
+   imports, but its tables and events, which it goes on importing from the package. The number is in the lock, not in the code, so `keepVersion` gets a second form for it.
 4. **In doubt, it is breaking**: when the tool cannot follow the code (`step` handed to another function), or
    when a file changed that the workflow uses outside of a step, since that code runs again at each resume.
 5. A workflow that the new release no longer has, or whose file was renamed, is kept at its last version with
    nothing to start it: its runs end, and no new one is created.
-6. The same comparison is made at the commit of a file edited by hand in the project, and by the checks of
+6. The same comparison is made at the commit of a file edited by hand in the project, the resolution of a
+   conflict left by the merge included: the version is decided on what is committed. So do the checks of
    the project for a commit made outside of the tool.
 
 The element index reads no node, event nor workflow in `kept/`: they are not offered twice.
@@ -178,8 +180,9 @@ gives them to the engine.
 schema, each time a run it started resumes, in the workflows of the project too. So an optional field may be added,
 and nothing else: a field removed, renamed, of another type or newly required is a new event, in a
 new file. `check` refuses such a release against the last one published, and the tool refuses to install
-it over the version of the project. An event the new release no longer has stays declared while kept code
-uses it, and the preview names the workflows of the project that start on it.
+it over the version of the project. An event the new release no longer has stays declared, its
+file moved to `kept/`, as long as kept code or the code of the project names it, old versions of its
+workflows included. The preview names the workflows of the project that start on it or wait for it.
 
 ### Removing
 
@@ -188,7 +191,7 @@ uses it, and the preview names the workflows of the project that start on it.
 - Its runs that are not over become "blocked: version missing", as for any code that goes (ADR 0022).
   Nothing is deleted.
 - **The lock keeps the last number of each workflow**, in a list of its own (`workflowVersions`), by the key of the
-  extension, whether tables are kept or not. The engine only ever raises the current version in the
+  extension, whether tables are kept or not, and when an update drops the workflow and its kept code is removed. The engine only ever raises the current version in the
   database: an extension added again at version 1 would have its new runs created at version 2, with no
   code to run them. Added again, it takes the next number. The blocked runs do not go on with it: they are
   cancelled, or go on if the commit of the removal is reverted, which brings back the code and its number.
@@ -231,7 +234,8 @@ the same in both. A test will hold it.
 
 Each is a pull request, once #1851 and #1852 are in `dev`:
 
-1. **Events**: the point, `emit` in routes and nodes, the constants, the triggers of the editor.
+1. **Events**: the point, `emit` in routes and nodes, the constants, the triggers of the editor, and at an update the
+   refusal of a breaking shape and the events kept.
 2. **Reading and running workflows**: `on` and `every`, the keys of the steps, the preview (mockup first for its new
    lines). Tested in a generated project whose process is killed during a step and during a sleep. The tool does
    not declare `workflow.definitions@1` yet, so every install of one is still refused, a plan written by hand
