@@ -23,12 +23,14 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import type { Documents } from "@repo/definition";
-import { type Change, planInstall, planRemove } from "@repo/extensions/apply";
+import { planInstall, planRemove } from "@repo/extensions/apply";
 import { buildPlans } from "@repo/extensions/build";
 import { extensionSchema } from "@repo/extensions/extension";
 import { runtimeFiles } from "@repo/extensions/runtime-files";
 
 import { blockDocument, type BlockDocument, blockFilesOf, importBlock } from "./blocks";
+import { fileOf, install, runIn, write } from "./check-files";
+import { checkSharing } from "./check-sharing";
 import { projectName } from "./monorepo";
 import { ALL_PIECES, type Piece } from "./pieces";
 import { generateInto } from "./project";
@@ -73,10 +75,7 @@ const PORTS: [number, number][] = [
   [6379, 56379],
 ];
 
-function run(command: string, cwd = PROJECT) {
-  console.log(`\n$ ${command}`);
-  execSync(command, { cwd, stdio: "inherit" });
-}
+const run = (command: string, cwd = PROJECT) => runIn(cwd, command);
 
 /**
  * The check stops before it touches anything: what it would use is another check's, or Docker
@@ -408,7 +407,10 @@ async function checkSmall(pieces: Piece[], api = false, table = true) {
   }
   run("pnpm format:check", SMALL);
   run("pnpm turbo run lint typecheck test build", SMALL);
-  if (api && pieces.length === 0) checkExtension();
+  if (api && pieces.length === 0) {
+    checkExtension();
+    checkSharing(SMALL);
+  }
   removeProject(SMALL);
 }
 
@@ -428,23 +430,6 @@ const TICKETS = {
 /** The files of a witness extension, by their path in it. */
 const witnessFile = (folder: string) => (path: string) =>
   readFileSync(join(FIXTURES, folder, path.replace(/^src\//, "")), "utf8");
-
-const fileOf = (project: string) => (path: string) => {
-  const file = join(project, path);
-  return existsSync(file) ? readFileSync(file, "utf8") : undefined;
-};
-
-/** Writes the changes of an extension in `project`, and gives the files it wrote. */
-function write(project: string, { changes, problems }: { changes: Change[]; problems: string[] }) {
-  if (problems.length > 0) throw new Error(`The witness extension: ${problems.join(", ")}`);
-  for (const { path, content } of changes) {
-    const file = join(project, path);
-    mkdirSync(dirname(file), { recursive: true });
-    if (content === null) rmSync(file, { force: true });
-    else writeFileSync(file, content);
-  }
-  return changes.filter((change) => change.content !== null).map((change) => change.path);
-}
 
 /** Adds a witness extension to the application `api` of `project`, by what the tool uses for it. */
 function addExtension(project: string, { folder, id, paths }: typeof WITNESS) {
@@ -482,13 +467,8 @@ function addExtension(project: string, { folder, id, paths }: typeof WITNESS) {
  */
 function checkExtension() {
   console.log("\nThe same API, with an extension that hooks into it.");
-  const install = () => {
-    run("pnpm install --no-frozen-lockfile", SMALL);
-    // As the tool does before it commits them.
-    run("pnpm format", SMALL);
-  };
   const { slug, sdkFiles } = addExtension(SMALL, WITNESS);
-  install();
+  install(SMALL);
   const test = join(SMALL, "apps/api/src/witness.test.ts");
   writeFileSync(test, witnessFile(WITNESS.folder)("witness.test.ts"));
   run("pnpm format:check", SMALL);
@@ -496,7 +476,7 @@ function checkExtension() {
 
   rmSync(test);
   write(SMALL, planRemove({ slug, deleteTables: false, projectFile: fileOf(SMALL), sdkFiles }));
-  install();
+  install(SMALL);
   run("pnpm turbo run typecheck", SMALL);
 }
 
