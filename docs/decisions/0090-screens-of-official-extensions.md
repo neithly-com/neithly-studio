@@ -170,7 +170,7 @@ registration repository, about hourly, kept on disk and checked on each read. Va
 renewed by the owner with the same command (a reminder a month before the end). A registry past its
 date or that never came only hides the screens: the tool works without them. A revocation is known
 at the next read, so the validity weighs only on an installation that can never reach the site.
-Rejected: a setting to make by hand on each installation (nobody would), and the registry only in the
+Left for later: the copy of the registry in the image (#1896); the reminder before the end is an Action of the registration repository (neithly-studio-registry#7). Rejected: a setting to make by hand on each installation (nobody would), and the registry only in the
 image (a revocation would wait for a release).
 
 ```mermaid
