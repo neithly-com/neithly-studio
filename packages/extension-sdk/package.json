@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./nestjs": "./src/nestjs.ts",
+    "./nestjs": "./src/nestjs/index.ts",
     "./testing": "./src/testing.ts"
   },
   "scripts": {
