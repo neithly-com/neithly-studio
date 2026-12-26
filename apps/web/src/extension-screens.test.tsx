@@ -1220,7 +1220,8 @@ describe("the screens of extensions", () => {
     expect(screen.getByRole("table").element().style.minWidth).toBe("19rem");
     // The detail of a cell is its tooltip: the rights it holds, one per line.
     await screen.getByRole("img", { name: "orders, Manager: Some" }).hover();
-    await expect.element(screen.getByText("Read: Allowed")).toBeVisible();
+    // A tooltip shows after a moment: wait for it as the other tests of tooltips do.
+    await expect.element(screen.getByText("Read: Allowed"), { timeout: 3000 }).toBeVisible();
     await page.screenshot({ path: "./.shots/extension-heat.png" });
     await screen.getByRole("searchbox").fill("ord");
     expect(screen.getByRole("img", { name: /clients/ }).elements()).toHaveLength(0);
