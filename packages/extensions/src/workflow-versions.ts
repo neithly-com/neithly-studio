@@ -1,0 +1,157 @@
+import { posix } from "node:path";
+
+import { eventName } from "./event-files";
+import { importsOf, partsIn, tokensOf } from "./source-tokens";
+import { readWorkflow, stepCalls } from "./workflow-files";
+
+/**
+ * Whether the runs under way of a workflow of an extension can go on with another code of it, and
+ * the old code to keep for them when they cannot (ADR 0097). A run does again, from the top, all that
+ * is around its steps: this compares that, and in doubt says it changed. A run kept on its old
+ * code for nothing costs a few files; one put on another code may send a mail or a payment twice.
+ */
+
+/** A file of the package, by its path there. */
+export type ReadFile = (path: string) => string | undefined;
+
+/** Never kept twice: the runs read the tables of today, and an event only gains optional fields. */
+const SHARED = /\.(?:table|event)\.ts$/;
+
+const IMPORTED = /(\b(?:from|import)\s*\(?\s*)(["'])(\.{1,2}\/[^"']+)\2/g;
+
+/** The file that `from` names in `file`, among those `read` knows. */
+function resolved(file: string, from: string, read: ReadFile) {
+  const path = posix.join(posix.dirname(file), from);
+  return [path, `${path}.ts`, `${path}/index.ts`].find((each) => read(each) !== undefined);
+}
+
+/** The files of the package that `file` runs with, itself included, but its tables and its events. */
+export function filesOfWorkflow(file: string, read: ReadFile): string[] {
+  const seen = new Set<string>();
+  const visit = (path: string) => {
+    if (seen.has(path) || SHARED.test(path)) return;
+    seen.add(path);
+    for (const [, , , from] of (read(path) ?? "").matchAll(IMPORTED)) {
+      const next = resolved(path, from!, read);
+      if (next !== undefined) visit(next);
+    }
+  };
+  visit(file);
+  return [...seen].sort();
+}
+
+/** The names a code uses, not those of the fields it reads: `a.b` uses `a`. */
+const namesIn = (tokens: readonly string[]) =>
+  new Set(tokens.filter((token, index) => /^[A-Za-z_$]/.test(token) && tokens[index - 1] !== "."));
+
+/** The code of a handler with each of its steps reduced to its key, whatever it does and is called. */
+function aroundSteps(handler: readonly string[]) {
+  const out: string[] = [];
+  let done = 0;
+  for (const { at, end, key } of stepCalls(handler)) {
+    // A step in the work of another is part of that work.
+    if (at < done || key === undefined) continue;
+    out.push(...handler.slice(done, at), `step ${key}`);
+    done = end + 1;
+  }
+  out.push(...handler.slice(done));
+  // What it is given, `({ input, step })`: asking for one more thing changes nothing by itself.
+  const open = out.indexOf("(");
+  const given = open < 0 || open > 1 ? undefined : partsIn(out, open);
+  const plain =
+    given?.parts.length === 1 && given.parts[0]!.every((token) => /^[\w${},]+$/.test(token)); //
+  return plain ? [...out.slice(0, open), ...out.slice(given.end + 1)] : out;
+}
+
+/** What a run does again of the workflow in `file`: none when it cannot be told. */
+function replayed(file: string, read: ReadFile): string | undefined {
+  const text = read(file);
+  const said = text === undefined ? undefined : readWorkflow(file, text);
+  if (text === undefined || !said?.start || said.problems.length > 0) return undefined;
+  const { names, rest } = importsOf(tokensOf(text));
+  // `import "./file"` and `import(…)` name nothing: what uses them is not followed.
+  if (rest.includes("import")) return undefined;
+  const at = rest.findIndex((token, index) => token === "workflow" && rest[index + 1] === "(");
+  const call = partsIn(rest, at + 1)!;
+  const code = aroundSteps(call.parts[2]!);
+  const used = namesIn(code);
+
+  // The rest of its file, when the code around the steps uses something it declares.
+  const outside = [...rest.slice(0, at), ...rest.slice(call.end + 1)];
+  const declares = outside.some(
+    (token, index) =>
+      /^(?:const|let|var|function|class|enum)$/.test(outside[index - 1] ?? "") && used.has(token),
+  );
+  // Declared by a pattern, `const { a } = b`: not followed.
+  const patterns = outside.some(
+    (token, index) => /^(?:const|let|var)$/.test(token) && /^[[{]$/.test(outside[index + 1] ?? ""),
+  );
+  const kept = declares || patterns ? outside : [];
+  for (const name of namesIn(kept)) used.add(name);
+
+  const from: string[] = [];
+  for (const [name, source] of [...names].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    if (!used.has(name)) continue;
+    const [quoted = "", what = ""] = source.split("#");
+    const path = JSON.parse(quoted) as string;
+    const target = path.startsWith(".") ? resolved(file, path, read) : undefined;
+    if (target === undefined) from.push(`${name} ${source}`);
+    else if (SHARED.test(target)) from.push(`${name} ${what} ${target.split("/").at(-1)}`);
+    else {
+      const files = filesOfWorkflow(target, read);
+      from.push(`${name} ${what}`, ...files.map((each) => tokensOf(read(each) ?? "").join(" ")));
+    }
+  }
+  const { start } = said;
+  // The time of a schedule starts new runs: those under way do not know it.
+  const on = "on" in start ? eventName(start.on) : "a time";
+  return JSON.stringify([on, code, kept, from]);
+}
+
+/** Whether the runs under way of a workflow go on with its new code. */
+export function sameRun(file: string, before: ReadFile, after: ReadFile, now = file): boolean {
+  const was = replayed(file, before);
+  const is = replayed(now, after);
+  if (was !== undefined && is !== undefined) return was === is;
+  // What cannot be read is the same when nothing of it changed.
+  const files = filesOfWorkflow(file, before);
+  return (
+    file === now &&
+    files.join() === filesOfWorkflow(now, after).join() &&
+    files.every(
+      (path) => tokensOf(before(path) ?? "").join(" ") === tokensOf(after(path) ?? "").join(" "),
+    )
+  );
+}
+
+/** Where the code of a version of a workflow is kept in the package: `kept/thank-customer.v1`. */
+export const keptFolder = (name: string, version: number) => `kept/${name}.v${version}`;
+
+/**
+ * The files to write to keep the code `file` runs with in `folder`, by their path in the package: at
+ * the same places under it, so that they find each other. Their tables and their events stay
+ * those of the package, at `placeOf`, which says where an event the release dropped went.
+ */
+export function keptCode(
+  file: string,
+  folder: string,
+  read: ReadFile,
+  placeOf: (path: string) => string = (path) => path,
+): Record<string, string> {
+  return Object.fromEntries(
+    filesOfWorkflow(file, read).map((path) => {
+      const place = `${folder}/${path}`;
+      const text = (read(path) ?? "").replace(
+        IMPORTED,
+        (whole, before: string, quote: string, from: string) => {
+          const target = resolved(path, from, read);
+          if (target === undefined || !SHARED.test(target)) return whole;
+          const to = posix.relative(posix.dirname(place), placeOf(target));
+          const written = from.endsWith(".ts") ? to : to.replace(/\.ts$/, "");
+          return `${before}${quote}${written.startsWith(".") ? written : `./${written}`}${quote}`;
+        },
+      );
+      return [place, text];
+    }),
+  );
+}
