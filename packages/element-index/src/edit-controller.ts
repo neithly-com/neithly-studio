@@ -365,7 +365,7 @@ function writeSet(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-s
     const callee = call.firstChild!;
     if (verbName !== undefined) {
       // The new verb is a name to import; the old one stays imported, as other routes may use it.
-      ensureImport(writer, verbName, COMMON);
+      needImport(writer, verbName, COMMON);
       writer.change(callee.from, callee.to, verbName);
     }
     if (edit.path !== undefined) {
@@ -381,9 +381,9 @@ function writeSet(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-s
 
   if (lead !== "") writer.change(verb.from, verb.from, lead);
   for (const name of names) {
-    if (name === "ForKey") ensureImport(writer, name, "#src/apps/api-key.guard");
-    else if (name === "ForUser") ensureImport(writer, name, "#src/apps/user.guard");
-    else ensureImport(writer, name, COMMON);
+    if (name === "ForKey") needImport(writer, name, "#src/apps/api-key.guard");
+    else if (name === "ForUser") needImport(writer, name, "#src/apps/user.guard");
+    else needImport(writer, name, COMMON);
   }
 }
 
