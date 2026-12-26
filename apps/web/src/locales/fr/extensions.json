@@ -270,7 +270,20 @@
       "note": "Déjà servie par {{file}}"
     },
     "baseHintPrefix": "Toutes les routes de l'extension répondent sous cette adresse, après le préfixe {{prefix}} du projet. L'adresse d'une seule route reste modifiable ensuite.",
-    "baseKept": "Conservée depuis l'ajout : une mise à jour ne la change pas. L'adresse d'une seule route reste modifiable."
+    "baseKept": "Conservée depuis l'ajout : une mise à jour ne la change pas. L'adresse d'une seule route reste modifiable.",
+    "addressChanges": {
+      "title_one": "L'adresse des routes de {{count}} extension change",
+      "title_many": "L'adresse des routes de {{count}} extensions change",
+      "title_other": "L'adresse des routes de {{count}} extensions change",
+      "why": "Ce projet a le préfixe {{prefix}} : en mettant à jour, les routes de toutes ses extensions répondent sous ce préfixe. Les applications qui les appellent doivent changer d'adresse.",
+      "extension": "Extension",
+      "before": "Avant",
+      "after": "Après",
+      "routes_one": "{{count}} route",
+      "routes_many": "{{count}} routes",
+      "routes_other": "{{count}} routes",
+      "stay": "Vous pouvez rester sur la version actuelle : rien n'est écrit."
+    }
   },
   "remove": {
     "open": "Retirer de {{project}}",

@@ -34,6 +34,7 @@ import type {
 import { BranchSelect } from "#src/components/branch-select";
 import { TYPE_NAMES } from "#src/components/column-type";
 import { Consequence } from "#src/components/confirmation";
+import { AddressChanges } from "#src/components/extensions/address-changes";
 import { CommunityNotice } from "#src/components/extensions/community-notice";
 import { DependencySet } from "#src/components/extensions/dependency-set";
 import {
@@ -911,6 +912,7 @@ function Preview({
           </ul>
         </div>
       )}
+      <AddressChanges changes={preview.addressChanges} prefix={preview.globalPrefix} />
       <BringsList kinds={bringsOf(preview, t)} />
       {preview.warnings.length > 0 && (
         <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
