@@ -7,7 +7,7 @@ import type { Command } from "#src/dev-process";
 import { checkExtensionFolder } from "#src/extension";
 
 /**
- * `neithly-studio extension check` in three levels (ADR 0106), each said by its name: the files read
+ * `neithly-studio extension check` in three levels (ADR 0107), each said by its name: the files read
  * as they are, then the extension built in a witness project (the starter of the tool, where it is
  * installed as the tool installs it, then linted, type-checked and built), then its own tests.
  */
@@ -28,8 +28,14 @@ export interface CheckInput extends Omit<DevInput, "port"> {
   level?: Level | undefined;
 }
 
-/** The file and the line of an error of a tool, as the extension names them: `src/a.ts:12`. */
-const LOCATION = /(?:^|[\s"'])(?:\.\/)?(?:[\w./-]*?)packages\/[^/\s]+\/([^\s(:]+\.\w+)[(:](\d+)/;
+/**
+ * The file and the line of an error of a tool, as the extension names them: `src/a.ts:12`. Two
+ * shapes: a path from the project (`packages/<name>/src/a.ts(12,5)`), and what turbo prints with
+ * `--output-logs=errors-only`, `<package>:<task>: src/a.ts(12,5)`, a path from the package. The
+ * application of the witness project is left out: its files are not the extension's.
+ */
+const LOCATION =
+  /(?:packages\/[^/\s]+\/|^(?!(?:@repo\/)?api:)[^\s:]+:[\w:-]+:\s+(?:\.\/)?)([^\s(:]+\.\w+)[(:](\d+)/;
 
 /**
  * What a failed command said, as lines that name a file of the extension and what to do: each

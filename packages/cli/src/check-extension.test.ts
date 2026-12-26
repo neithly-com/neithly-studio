@@ -153,6 +153,18 @@ describe("what a failed command says", () => {
     ]);
   });
 
+  it("reads what turbo prints: the package and the task before a path of the package", () => {
+    const output = [
+      "@repo/ada--x:typecheck: src/a.ts(3,1): error TS1: bad",
+      "ada--x:lint: src/b.ts:9:2: error lint: unused",
+      "@repo/api:typecheck: src/app.ts(1,1): error TS2: not ours",
+    ].join("\n");
+    expect(problemsOf(output, "The build")).toEqual([
+      "src/a.ts:3 error TS1: bad. Fix that line, then check again.",
+      "src/b.ts:9 error lint: unused. Fix that line, then check again.",
+    ]);
+  });
+
   it("gives the end of the output when no file is named", () => {
     expect(problemsOf("one\n\ntwo\n", "The tests")).toEqual([
       "The tests failed and names no file of the extension: one | two",
