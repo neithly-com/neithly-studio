@@ -363,7 +363,11 @@ function writeSet(writer: Writer, edit: Extract<ControllerEdit, { kind: "route-s
     );
     if (clash) refuse(say("controller.taken", { route: `${next} ${full}` }));
     const callee = call.firstChild!;
-    if (verbName !== undefined) writer.change(callee.from, callee.to, verbName);
+    if (verbName !== undefined) {
+      // The new verb is a name to import; the old one stays imported, as other routes may use it.
+      ensureImport(writer, verbName, COMMON);
+      writer.change(callee.from, callee.to, verbName);
+    }
     if (edit.path !== undefined) {
       const [given] = argumentsOf(call);
       if (!given) {

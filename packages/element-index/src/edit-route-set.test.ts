@@ -89,6 +89,7 @@ describe("the method and the path", () => {
   it("changes the method, and the natural status follows it", () => {
     const written = made({ route: "POST /clients", method: "PUT" }) as string;
     expect(written).toContain("@Put()");
+    expect(written).toMatch(/import \{[^}]*\bPut\b[^}]*\} from "@nestjs\/common"/);
     expect(flow(written, "PUT /clients")).toMatchObject({ status: 200 });
   });
 
