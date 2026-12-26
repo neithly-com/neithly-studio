@@ -135,15 +135,13 @@ export class ProjectExtensionsService {
   private readonly logger = new Logger(ProjectExtensionsService.name);
   constructor(
     @Inject(ExtensionStore) private readonly store: ExtensionStore,
-    @Inject(ApplicationsService)
-    private readonly applications: ApplicationsService,
+    @Inject(ApplicationsService) private readonly applications: ApplicationsService,
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
     @Inject(GitHub) private readonly github: GitHub,
     @Inject(DraftsService) private readonly drafts: DraftsService,
     @Inject(BranchCommits) private readonly branchCommits: BranchCommits,
-    @Inject(MarketplaceService)
-    private readonly marketplace: MarketplaceService,
+    @Inject(MarketplaceService) private readonly marketplace: MarketplaceService,
     @Inject(ENV) private readonly env: Pick<ApiEnv, "TOOL_VERSION">,
   ) {}
 
@@ -215,10 +213,7 @@ export class ProjectExtensionsService {
         version,
       })),
       declaredConflicts: resolution.conflicts,
-      adaptations: resolution.adaptations.map((each) => ({
-        ...each,
-        range: each.range ?? null,
-      })),
+      adaptations: resolution.adaptations.map((each) => ({ ...each, range: each.range ?? null })),
     };
     if (!result) {
       // The person has to choose, or something stands in the way, or a release has to be imported:
@@ -442,12 +437,7 @@ export class ProjectExtensionsService {
         if (now.baseSha === null) givenUp.push({ path: change.path, previous: now.previous });
         else drafts.push({ ...now, path: change.path, content: null });
       } else if (now === undefined) {
-        drafts.push({
-          path: change.path,
-          content: change.content,
-          base: head,
-          baseSha: null,
-        });
+        drafts.push({ path: change.path, content: change.content, base: head, baseSha: null });
       } else if (now.content !== change.content) {
         drafts.push({ ...now, path: change.path, content: change.content });
       }
@@ -465,10 +455,7 @@ export class ProjectExtensionsService {
   ): Promise<ExtensionRemoval> {
     await this.branchCommits.refuseProtected(projectId, body.branch);
     const { result, removes, lock } = await this.removal(projectId, slug, body);
-    const neededBy = dependantsOf(lock, slug).map((key) => ({
-      key,
-      name: this.nameOf(key),
-    }));
+    const neededBy = dependantsOf(lock, slug).map((key) => ({ key, name: this.nameOf(key) }));
     const existing = await this.existingOf(
       projectId,
       body.branch,
@@ -632,9 +619,7 @@ export class ProjectExtensionsService {
       const text = project.get(`packages/${slug}/package.json`);
       if (text === undefined) continue;
       try {
-        const { dependencies = {} } = JSON.parse(text) as {
-          dependencies?: Record<string, string>;
-        };
+        const { dependencies = {} } = JSON.parse(text) as { dependencies?: Record<string, string> };
         for (const name of Object.keys(dependencies)) {
           if (!name.startsWith("@repo/")) names.add(name);
         }
@@ -880,10 +865,7 @@ export class ProjectExtensionsService {
 
     // The versions of the set that the instance does not hold: imported first, from the registry.
     const pending: PendingImport[] = [];
-    const inputs: {
-      step: (typeof resolution.steps)[number];
-      stored: InstalledExtension;
-    }[] = [];
+    const inputs: { step: (typeof resolution.steps)[number]; stored: InstalledExtension }[] = [];
     for (const step of resolution.steps) {
       if (!step.extension) continue;
       const stored = this.store.find(step.key);
@@ -1153,10 +1135,7 @@ export class ProjectExtensionsService {
         }),
       ),
     );
-    return withTypedNodeCalls(files).map(({ path, text }) => ({
-      path,
-      content: text,
-    }));
+    return withTypedNodeCalls(files).map(({ path, text }) => ({ path, content: text }));
   }
 
   /**
@@ -1223,10 +1202,7 @@ export class ProjectExtensionsService {
     const read = await this.applications.read(projectId);
     return folders.map((folder) => {
       const application = read.applications.find((each) => each.slug === folder);
-      return {
-        folder,
-        kind: (application && read.kinds[application.id]) ?? "unknown",
-      };
+      return { folder, kind: (application && read.kinds[application.id]) ?? "unknown" };
     });
   }
 
