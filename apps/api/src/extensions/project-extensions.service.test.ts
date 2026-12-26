@@ -91,7 +91,21 @@ function instance() {
   hookModule(join(dir, "guard"), "guard", "Guard");
   bellModule(join(dir, "bell"));
   relatedModule(join(dir, "needy"), "needy", { requires: [{ extension: "alice/hello" }] });
-  relatedModule(join(dir, "pay"), "pay", {}, "2.0.0", { stripe: "^17.0.0" });
+  relatedModule(join(dir, "pay"), "pay", {}, {}, "2.0.0", { stripe: "^17.0.0" });
+  relatedModule(
+    join(dir, "sharer"),
+    "sharer",
+    {},
+    { "public.ts": "export const greet = (name: string) => name;\n" },
+  );
+  relatedModule(
+    join(dir, "greeter"),
+    "greeter",
+    { integrates: [{ extension: "alice/sharer" }] },
+    {
+      "src/greeter.ts": `import { optional } from "@neithly-com/sdk";\nconst sharer = optional("#extensions/alice/sharer");\nexport const hello = () => sharer?.greet("a");\n`,
+    },
+  );
   tableModule(join(dir, "shelf"));
   officialModule(join(dir, "scope"), "scope");
   officialModule(join(dir, "permissions"), "permissions", ["data/permissions.json"]);
@@ -207,17 +221,18 @@ function bellModule(folder: string) {
   );
 }
 
-/** A module with one file, and the relations given (ADR 0091). */
+/** A module with the relations given (ADR 0091), and one file when none is given. */
 function relatedModule(
   folder: string,
   id: string,
   relations: Record<string, unknown>,
+  files: Record<string, string> = {},
   version = "1.0.0",
   catalog?: Record<string, string>,
 ) {
   mkdirSync(join(folder, "plans"), { recursive: true });
   mkdirSync(join(folder, "src"));
-  const file = `src/${id}.ts`;
+  const code = Object.keys(files).length > 0 ? files : { [`src/${id}.ts`]: "export default 1;\n" };
   const json = {
     "extension.json": {
       manifest: 2,
@@ -239,7 +254,7 @@ function relatedModule(
       plan: 1,
       settings: {},
       operations: [
-        { op: "files", paths: [file] },
+        { op: "files", paths: Object.keys(code) },
         ...(catalog ? [{ op: "dependency", catalog }] : []),
       ],
     },
@@ -247,7 +262,7 @@ function relatedModule(
   for (const [path, content] of Object.entries(json)) {
     writeFileSync(join(folder, path), JSON.stringify(content));
   }
-  writeFileSync(join(folder, file), "export default 1;\n");
+  for (const [path, content] of Object.entries(code)) writeFileSync(join(folder, path), content);
 }
 
 /** A module with a table, `shelf_books`. */
@@ -319,7 +334,7 @@ function github(downloads: string[] = [], down = false) {
       mkdirSync(join(root, "bell/src"), { recursive: true });
       writeFileSync(join(root, "bell/src/rung.event.ts"), eventFile("Rung"));
       writeFileSync(join(root, "bell/src/muted.event.ts"), eventFile("Muted"));
-      relatedModule(join(root, "pay"), "pay", {}, "1.0.0", { stripe: "^14.0.0" });
+      relatedModule(join(root, "pay"), "pay", {}, {}, "1.0.0", { stripe: "^14.0.0" });
       writeFileSync(join(into, "secret.txt"), "not for the project\n");
       return root;
     },
@@ -1330,6 +1345,36 @@ describe("extensions that need or exclude each other (ADR 0091)", () => {
       response: { problem: "extension_not_added" },
     });
     expect(commits).toEqual([]);
+  });
+
+  it("links a module to one it does without, as that one comes and goes (ADR 0107)", async () => {
+    const links = "packages/alice--greeter/extension-links.ts";
+    const project: Record<string, string> = { ...PROJECT };
+    const apply = async (act: (extensions: ProjectExtensionsService) => Promise<unknown>) => {
+      const { extensions, commits } = service({ ...project });
+      await act(extensions);
+      for (const { path, content } of commits[0]!.changes) {
+        if (content === null) delete project[path];
+        else project[path] = content!;
+      }
+      return commits[0]!.changes.map(({ path }) => path);
+    };
+    await apply((extensions) => extensions.add("p", "alice--greeter", body));
+    expect(project[links]).toContain("undefined as");
+
+    // The files of the module that is there already are read to link it.
+    expect(await apply((extensions) => extensions.add("p", "alice--sharer", body))).toContain(
+      links,
+    );
+    expect(project[links]).toContain("@repo/alice--sharer/public");
+    await apply((extensions) =>
+      extensions.remove("p", "alice--sharer", {
+        branch: "main",
+        deleteTables: false,
+        withDependants: false,
+      }),
+    );
+    expect(project[links]).toContain("undefined as");
   });
 
   it("refuses to remove a module another needs, and removes both when asked", async () => {

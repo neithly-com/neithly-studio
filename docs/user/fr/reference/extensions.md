@@ -171,6 +171,34 @@ export default signIn("Email and password", async ({ request, settings, db }) =>
 - `context.use` ne rend `undefined` que pour une extension qui n'est pas installée. Pour une extension installée mais non déclarée, ou dont le service a échoué, il lève une erreur, et l'application ne démarre pas tant qu'un service déclaré ne peut pas être construit : un droit ne s'ouvre jamais par une panne.
 - `context.caller` est la personne qui a appelé la route qui a lancé l'exécution (`id` et `role`), en lecture seule. Il est vide pour un événement, une planification ou une exécution reprise.
 
+## Fonctions d'une autre extension
+
+Partagez les fonctions de votre extension dans un seul fichier à sa racine, `public.ts` ; le reste n'est pas accessible :
+
+```ts
+export { sendMail } from "./src/send";
+```
+
+Importez ce qu'une autre partage par son propriétaire et son nom, jamais comme le paquet `@owner/name` :
+
+```ts
+import { sendMail } from "#extensions/neithly-com/mail";
+```
+
+`build` écrit dans `extension.json` que vous en avez besoin : ajouter votre extension ajoute l'autre. Une extension dont vous pouvez vous passer se lit avec `optional`, qui rend `undefined` là où elle n'est pas installée :
+
+```ts
+import { optional } from "@neithly-com/sdk";
+
+const mail = optional("#extensions/neithly-com/mail");
+await mail?.sendMail({ to, subject, text });
+```
+
+- L'outil refuse de mettre à jour une extension vers une version sans une fonction qu'une autre utilise.
+- Deux extensions ne peuvent pas s'importer l'une l'autre, même avec `optional` : mettez ce qu'elles partagent dans une troisième.
+- Une fonction partagée ne reçoit ni les réglages ni la base de son extension : celui qui l'appelle les lui passe. Si elle a besoin de ses propres réglages, prêtez plutôt un service.
+- `extension.json` garde les relations que vous écrivez à la main ; un import ajoute seulement la sienne. Retirez la ligne d'une extension que vous n'importez plus.
+
 ## Contrôles d'une extension
 
 Un fichier `*.check.ts` exporte `defineCheck({ name, run })`. `run` reçoit le projet, qu'il peut seulement lire (`read(path)` et `list(prefix)` depuis la racine), et rend les problèmes qu'il trouve : `{ file, path?, message }`. L'outil ne l'exécute jamais. Les contrôles d'une branche le font, avec le code du projet et un temps limité, et les problèmes apparaissent dans la liste des problèmes du projet avec les autres.

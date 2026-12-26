@@ -1,3 +1,5 @@
+import { withSharedImports } from "./sharing/links";
+
 /**
  * An extension written in short functions (ADR 0096), as the tool reads its text: what tells it
  * from the older writing, and what changes in its files as they enter a project.
@@ -5,6 +7,9 @@
 
 /** The first version of the tool that installs the short writing. */
 export const SHORT_WRITING_SINCE = "2026.12.26";
+
+/** The first version of the tool that links an extension to another it imports (ADR 0107). */
+export const SHARING_SINCE = "2026.12.27";
 
 const FROM_SDK = String.raw`from\s*["'](?:@neithly-com/sdk|@repo/extension-sdk)`;
 const PUBLIC_NAME = /from\s*["']@neithly-com\/sdk["'/]/;
@@ -91,7 +96,8 @@ const PUBLIC_IMPORT = /(\bfrom\s*|\bimport\s*(?:\(\s*)?)(["'])@neithly-com\/sdk(
 /**
  * A file of the extension `slug` as a project holds it: its tables under their whole name, and the
  * SDK imported from the copy of the project, which its applications bundle, rather than under the
- * name an author installs it by. The same for the version before, so that a merge compares alike.
+ * name an author installs it by, and the other extensions from their packages. The same for the
+ * version before, so that a merge compares alike.
  * `kept`: the enums and indexes the database of the project has under the name the author wrote,
  * put there by a tool that did not add to them; another name would have the migration make them again.
  */
@@ -102,7 +108,7 @@ export function asInstalled(
   kept: ReadonlySet<string> = new Set(),
 ) {
   if (!/\.tsx?$/.test(path)) return text;
-  const imported = text.replace(PUBLIC_IMPORT, "$1$2@repo/extension-sdk");
+  const imported = withSharedImports(path, text.replace(PUBLIC_IMPORT, "$1$2@repo/extension-sdk"));
   if (!path.endsWith(".table.ts") || !namesPrefixed(text)) return imported;
   return withNamesPrefix(withTablePrefix(imported, slug), slug, kept);
 }

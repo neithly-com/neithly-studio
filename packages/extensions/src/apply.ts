@@ -37,6 +37,8 @@ import {
 } from "./project-changes";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { readLocales, sayIn, type Words } from "./screens";
+import { linkExtensions } from "./sharing/link-extensions";
+import { LINKS_FILE } from "./sharing/links";
 import { asInstalled, databaseNames, isShortWriting } from "./short-writing";
 import { LOCKED_KIND, SOCKETS } from "./sockets";
 import {
@@ -860,7 +862,10 @@ export function planInstall(input: InstallInput): InstallResult {
   if (previous) warnings.push(...changedElsewhere(previous, settings, apps));
   if (previous) warnings.push(...changedPoints(previous, lock.extensions[slug]));
   problems.push(...sameNames(lock, appFolders), ...takenRoutes(lock, slug));
-  if (input.checkRelations !== false) problems.push(...lockProblems(lock));
+  const unlinked = linkExtensions(changes, lock);
+  if (input.checkRelations !== false) {
+    problems.push(...new Set([...lockProblems(lock), ...unlinked]));
+  }
   saveLock(changes, input.projectFile, lock);
   writeRegistries(changes, lock, appFolders, input.sdkFiles, problems, merges);
 
@@ -1061,6 +1066,9 @@ export function planRemove({
 
   // Its package.
   for (const file of [...locked.files, "package.json"]) changes.set(`${folder}/${file}`, null);
+  if (projectFile(`${folder}/${LINKS_FILE}`) !== undefined) {
+    changes.set(`${folder}/${LINKS_FILE}`, null);
+  }
   if (projectFile(`${folder}/tsconfig.json`) !== undefined) {
     changes.set(`${folder}/tsconfig.json`, null);
   }
@@ -1090,6 +1098,13 @@ export function planRemove({
 
   // What links the project to it.
   delete lock.extensions[slug];
+  // One whose code imports it, though its lock does not say so (a file changed by hand).
+  const missing = new Set(
+    Object.values(lock.extensions).map((each) =>
+      messageText({ code: "missingExtension", name: each.id, needed: locked.id }),
+    ),
+  );
+  problems.push(...linkExtensions(changes, lock).filter((problem) => missing.has(problem)));
   const dependency = `@repo/${slug}`;
   for (const app of locked.apps) {
     const manifestPath = `apps/${app}/package.json`;
@@ -1196,7 +1211,13 @@ export function planInstallSet(
     lock = result.lock;
   }
   if (problems.length === 0) {
-    problems.push(...lockProblems(lock, { conflicts: options.allowDeclared !== true }));
+    const project = inputs[0]?.projectFile ?? (() => undefined);
+    problems.push(
+      ...new Set([
+        ...lockProblems(lock, { conflicts: options.allowDeclared !== true }),
+        ...linkExtensions(new Changes(overlay(project, done)), lock),
+      ]),
+    );
   }
   // The tables stay: a name that is taken is changed there.
   if (problems.length > 0) return { changes: [], lock, problems, warnings, merges: [], tables };

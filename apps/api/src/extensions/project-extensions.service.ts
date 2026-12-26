@@ -48,6 +48,7 @@ import { permissionProblems } from "@repo/extensions/permissions";
 import { type Plan, planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
 import { FORMER_RUNTIME_FILES } from "@repo/extensions/project-runtime";
 import { closedRows } from "@repo/extensions/removal-list";
+import { sharingFiles } from "@repo/extensions/sharing";
 import {
   ExtensionStore,
   type InstalledExtension,
@@ -1279,8 +1280,7 @@ export class ProjectExtensionsService {
       // Permissions, and the rules Scope marks.
       ROLES_FILE,
       PERMISSIONS_FILE,
-      // Those of the others too: a package one of them needs stays in the application.
-      ...Object.keys(lock.extensions).map((slug) => `packages/${slug}/package.json`),
+      ...sharingFiles(lock),
       ...slugs.flatMap((slug) => [
         `packages/${slug}/package.json`,
         `packages/${slug}/tsconfig.json`,

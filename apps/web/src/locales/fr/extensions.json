@@ -527,6 +527,8 @@
     "exclusive": "{{names}} fournissent {{capability}} : une seule extension peut le faire.",
     "missingExtension": "{{name}} a besoin de {{needed}}, qui n'est pas dans le projet. Ajoutez-la d'abord.",
     "wrongRange": "{{name}} a besoin de {{needed}} {{range}}, mais le projet a la version {{version}}.",
+    "notShared": "{{name}} utilise {{function}} de {{needed}}, que la version {{version}} ne partage pas. Choisissez des versions des deux qui vont ensemble.",
+    "sharesNothing": "{{name}} utilise des fonctions de {{needed}}, qui n'en partage aucune.",
     "noGiver": "{{name}} a besoin de {{capability}}, qu'aucune extension du projet ne fournit.",
     "chooseGiver": "Choisissez l'extension qui fournit {{capability}}.",
     "importFirst": "Importez d'abord {{id}} {{version}}.",
