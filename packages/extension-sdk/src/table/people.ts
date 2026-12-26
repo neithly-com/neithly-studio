@@ -45,11 +45,11 @@ export const people: ProjectPeople = {
   async find(db, id) {
     const { users } = types;
     if (!users || !identifierKind(users.id).accepts(id)) return undefined;
-    const [person] = await (db as Db)
+    const [person]: KnownPerson[] = await (db as Db)
       .select(selected(users))
       .from(users.table)
       .where(sql`${users.id} = ${id}`);
-    return person as KnownPerson | undefined;
+    return person;
   },
   async block(db, id, blocked) {
     const { users } = types;
@@ -58,13 +58,13 @@ export const people: ProjectPeople = {
     if (!identifierKind(users.id).accepts(id)) return undefined;
     // Drizzle writes a column by its name in the code of the table, not in the database.
     const written = Object.entries(users.table)
-      .filter(([, column]) => columns.includes(column as AnyPgColumn))
+      .filter(([, column]) => columns.some((each) => each === column))
       .map(([name]) => [name, blocked]);
-    const [person] = await (db as Db)
+    const [person]: KnownPerson[] = await (db as Db)
       .update(users.table)
       .set(Object.fromEntries(written))
       .where(sql`${users.id} = ${id}`)
       .returning(selected(users));
-    return person as KnownPerson | undefined;
+    return person;
   },
 };

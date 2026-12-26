@@ -58,6 +58,7 @@ const PATHS: readonly [path: string, owners: readonly (Piece | `!${Piece}`)[]][]
   ["apps/api/src/admin/process/lean-admin.ts", ["!engine"]],
   ["apps/api/src/admin/process/lean-admin.test.ts", ["!engine"]],
   ["apps/api/src/telemetry.test.ts", ["engine"]],
+  ["apps/api/src/apps/extension-users.ts", ["users"]],
   ["apps/api/src/apps/user.guard.ts", ["users"]],
   ["apps/api/src/apps/user.guard.test.ts", ["users"]],
   ["apps/api/src/valkey.ts", ["engine"]],
