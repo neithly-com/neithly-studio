@@ -24,7 +24,7 @@ docker rm -f "$tool"
 
 | Comment vous le lancez     | Remplacez les deux dernières lignes par                  |
 | -------------------------- | -------------------------------------------------------- |
-| Compose                    | `docker compose pull && docker compose up -d`            |
+| Compose                    | `docker compose pull`, puis `docker compose up -d`       |
 | `docker run`               | Gardez-les, puis lancez le même `docker run` qu'au début |
 | Image construite vous-même | `git pull`, puis `docker build -t neithly-studio .`      |
 
@@ -70,7 +70,7 @@ Une mise à jour arrête l'outil quelques minutes :
 
 > **La base n'est pas restaurée toute seule** : la nouvelle version a pu la modifier, et la sauvegarde est à vous de l'utiliser.
 
-Une version qui range les dépôts des projets à part de leurs dossiers les déplace à son premier démarrage : une version précédente remise par-dessus ne les trouve pas tant que la sauvegarde n'est pas restaurée. Le bouton ne met pas à jour l'updater : lancez `docker compose pull updater && docker compose up -d updater` de temps en temps.
+Une version qui range les dépôts des projets à part de leurs dossiers les déplace à son premier démarrage : une version précédente remise par-dessus ne les trouve pas tant que la sauvegarde n'est pas restaurée. Le bouton ne met pas à jour l'updater : lancez `docker compose pull updater`, puis `docker compose up -d updater`, de temps en temps.
 
 ### Restaurer une sauvegarde du bouton
 
@@ -81,7 +81,8 @@ qui a été fait depuis la copie est perdu. Gardez d'abord une copie des donnée
 
 ```bash
 docker stop neithly-studio
-docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debian:trixie-slim sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar.gz > /dev/null && find /data -mindepth 1 -delete && tar xpf /backups/2026-12-23T04-10-00Z.tar.gz --numeric-owner --strip-components=1 -C /data' && docker start neithly-studio
+docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debian:trixie-slim sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar.gz > /dev/null && find /data -mindepth 1 -delete && tar xpf /backups/2026-12-23T04-10-00Z.tar.gz --numeric-owner --strip-components=1 -C /data'
+docker start neithly-studio
 ```
 
 Mettez le nom de votre copie, aux deux endroits. Elle est listée avant que rien ne soit effacé, ce qui arrête la plupart des copies abîmées. Si la deuxième commande échoue, l'outil reste arrêté : ne

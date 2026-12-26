@@ -24,7 +24,7 @@ docker rm -f "$tool"
 
 | How you run it  | Replace the last two lines by                             |
 | --------------- | --------------------------------------------------------- |
-| Compose         | `docker compose pull && docker compose up -d`             |
+| Compose         | `docker compose pull`, then `docker compose up -d`        |
 | `docker run`    | Keep them, then run the same `docker run` as at the start |
 | Image you built | `git pull`, then `docker build -t neithly-studio .`       |
 
@@ -70,7 +70,7 @@ An update stops the tool for a few minutes:
 
 > **The database is not restored by itself**: the new version may have changed it, and the backup is yours to use.
 
-A version that moves the repositories of the projects apart from their folders does it at its first start: a previous version put back over it does not find them until the backup is restored. The button does not update the updater: run `docker compose pull updater && docker compose up -d updater` from time to time.
+A version that moves the repositories of the projects apart from their folders does it at its first start: a previous version put back over it does not find them until the backup is restored. The button does not update the updater: run `docker compose pull updater`, then `docker compose up -d updater`, from time to time.
 
 ### Restore a backup of the button
 
@@ -81,7 +81,8 @@ folder that holds `backups`:
 
 ```bash
 docker stop neithly-studio
-docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debian:trixie-slim sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar.gz > /dev/null && find /data -mindepth 1 -delete && tar xpf /backups/2026-12-23T04-10-00Z.tar.gz --numeric-owner --strip-components=1 -C /data' && docker start neithly-studio
+docker run --rm -v neithly-studio-data:/data -v "$PWD/backups":/backups:ro debian:trixie-slim sh -c 'tar tf /backups/2026-12-23T04-10-00Z.tar.gz > /dev/null && find /data -mindepth 1 -delete && tar xpf /backups/2026-12-23T04-10-00Z.tar.gz --numeric-owner --strip-components=1 -C /data'
+docker start neithly-studio
 ```
 
 Put the name of your copy, twice. It is listed before anything is removed, which stops most damaged copies. If the second command fails, the tool stays stopped: do not start it on a volume half
