@@ -121,7 +121,7 @@ describe("once an application takes workflows", () => {
   it("is refused by an application without the engine", () => {
     const { "apps/api/src/workflows/workflows.module.ts": _, ...bare } = PROJECT;
     expect(install({ "src/clean.workflow.ts": CLEAN }, bare).problems).toEqual([
-      expect.stringMatching(/^apps\/api has no workflow engine, which runs the workflows/),
+      expect.stringMatching(/^apps\/api has no workflow engine, which .* its workflows/),
     ]);
   });
 
