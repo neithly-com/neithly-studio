@@ -1,4 +1,4 @@
-import { EVENTS_POINT, eventName } from "./event-files";
+import { CALL_POINT, EVENTS_POINT, eventName } from "./event-files";
 import { engineVersion, type Extension, toolEngine } from "./extension";
 import { hookPoint } from "./index";
 import type { Plan } from "./plan";
@@ -20,6 +20,7 @@ export function permissionProblems(plan: Plan, extension: Extension, path: strin
       events?: string[];
       asks?: string[];
       answers?: string[];
+      workflows?: string[];
     };
     engines?: Parameters<typeof toolEngine>[0];
   };
@@ -38,7 +39,9 @@ export function permissionProblems(plan: Plan, extension: Extension, path: strin
                 ? (["events", eventName(operation.file)] as const)
                 : operation.op === "ask" || operation.op === "answer"
                   ? ([`${operation.op}s`, operation.service] as const)
-                  : [undefined, undefined];
+                  : operation.op === "call"
+                    ? (["workflows", operation.workflow] as const)
+                    : [undefined, undefined];
     if (list && !(permissions[list] ?? []).includes(name)) {
       problems.push(`extension.json: permissions.${list} does not name ${name}, which ${path} has`);
     }
@@ -50,7 +53,9 @@ export function permissionProblems(plan: Plan, extension: Extension, path: strin
           ? EVENTS_POINT
           : operation.op === "ask" || operation.op === "answer"
             ? ANSWERS_POINT
-            : undefined;
+            : operation.op === "call"
+              ? CALL_POINT
+              : undefined;
     const since = point === undefined ? undefined : hookPoint(point)?.since;
     const engine = toolEngine(engines);
     if (since !== undefined && (engine === undefined || engineVersion(engine) < since)) {
