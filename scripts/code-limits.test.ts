@@ -55,26 +55,38 @@ describe("the lines of a file", () => {
 
 describe("the ceilings", () => {
   it("accept a file at the ceiling and refuse one above it that the baseline does not know", () => {
-    expect(findProblems(files({ "a.ts": { lines: MAX_LINES } }), none)).toEqual([]);
-    expect(findProblems(files({ "a.ts": { lines: MAX_LINES + 1 } }), none)).toHaveLength(1);
+    expect(findProblems(files({ "a.ts": { lines: MAX_LINES } }), none).problems).toEqual([]);
+    expect(findProblems(files({ "a.ts": { lines: MAX_LINES + 1 } }), none).problems).toHaveLength(
+      1,
+    );
   });
 
   it("let a file over the ceiling stay where it is, and refuse it growing", () => {
     const baseline: Baseline = { lines: { "a.ts": 500 }, forced: { "a.ts": 2 } };
-    expect(findProblems(files({ "a.ts": { lines: 500, forced: 2 } }), baseline)).toEqual([]);
-    expect(findProblems(files({ "a.ts": { lines: 501, forced: 2 } }), baseline)).toHaveLength(1);
-    expect(findProblems(files({ "a.ts": { lines: 500, forced: 3 } }), baseline)).toHaveLength(1);
+    expect(findProblems(files({ "a.ts": { lines: 500, forced: 2 } }), baseline).problems).toEqual(
+      [],
+    );
+    expect(
+      findProblems(files({ "a.ts": { lines: 501, forced: 2 } }), baseline).problems,
+    ).toHaveLength(1);
+    expect(
+      findProblems(files({ "a.ts": { lines: 500, forced: 3 } }), baseline).problems,
+    ).toHaveLength(1);
   });
 
   it("refuse a forced type in a file that had none", () => {
-    expect(findProblems(files({ "a.ts": { forced: 1 } }), none)).toHaveLength(1);
+    expect(findProblems(files({ "a.ts": { forced: 1 } }), none).problems).toHaveLength(1);
   });
 
-  it("ask for the baseline to follow a file that went down, or disappeared", () => {
+  it("only notice a file that went down or disappeared, and fail nothing", () => {
     const baseline: Baseline = { lines: { "a.ts": 500, "b.ts": 400 }, forced: { "a.ts": 2 } };
-    const problems = findProblems(files({ "a.ts": { lines: 450, forced: 1 } }), baseline);
-    expect(problems).toHaveLength(3);
-    expect(problems.join("\n")).toContain("b.ts: 0 lines");
+    const { problems, notices } = findProblems(
+      files({ "a.ts": { lines: 450, forced: 1 } }),
+      baseline,
+    );
+    expect(problems).toEqual([]);
+    expect(notices).toHaveLength(3);
+    expect(notices.join("\n")).toContain("b.ts: 0 lines");
   });
 
   it("lower the baseline and drop what is under the ceiling, never adding or raising", () => {
