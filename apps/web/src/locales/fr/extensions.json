@@ -149,6 +149,7 @@
     "open": "Ajouter aux applications de {{project}}",
     "openProject": "Ouvrez un projet pour ajouter ce module à ses applications.",
     "title": "Ajouter {{name}} à {{project}}",
+    "titleUpdate": "Mettre à jour {{name}} dans {{project}}",
     "reading": "Lecture des applications du projet…",
     "unread": "Les applications du projet n'ont pas pu être lues. Réessayez dans un instant.",
     "apps": "Applications ({{targets}})",
