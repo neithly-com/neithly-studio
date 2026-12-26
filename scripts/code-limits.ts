@@ -117,7 +117,7 @@ export function lowered(measures: Map<string, Measure>, baseline: Baseline): Bas
   const lower = (before: Baseline["lines"], now: Baseline["lines"]) =>
     Object.fromEntries(
       Object.entries(before).flatMap(([file, limit]) =>
-        file in now ? [[file, Math.min(limit, now[file]!)]] : [],
+        file in now ? [[file, Math.min(limit, now[file] ?? limit)]] : [],
       ),
     );
   return {
@@ -136,7 +136,7 @@ function readFiles() {
   );
 }
 
-const readBaseline = () => JSON.parse(readFileSync(baselineFile, "utf8")) as Baseline;
+const readBaseline = (): Baseline => JSON.parse(readFileSync(baselineFile, "utf8"));
 
 if (process.argv[1] === import.meta.filename) {
   const measures = readFiles();
