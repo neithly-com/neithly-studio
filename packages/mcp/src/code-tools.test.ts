@@ -623,6 +623,26 @@ ${extra}});
     });
   });
 
+  it("refuses to merge a branch that still holds conflict marks, naming the files, and calls nothing more", async () => {
+    const { client, seen } = await connect({
+      [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
+      [`GET /projects/${P}/branch-merges/comparison`]: () =>
+        json({
+          source: { head: HEAD },
+          target: { head: SHA },
+          files: { total: 0, items: [] },
+          marked: ["packages/basic-auth/src/login.ts"],
+        }),
+    });
+    const result = await client.callTool({
+      name: "merge_branches",
+      arguments: { projectId: P, source: "ext/x", target: "dev" },
+    });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain("packages/basic-auth/src/login.ts");
+    expect(seen.some((call) => call.method === "POST")).toBe(false);
+  });
+
   it("refuses to merge an error of the editor in a file the branch brings, not in the others", async () => {
     const { client, seen } = await connect({
       [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),

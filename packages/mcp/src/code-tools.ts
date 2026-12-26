@@ -459,7 +459,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
   );
   write(
     "merge_branches",
-    'Merges `source` into `target` through git. Refused when the two conflict (see compare_branches) or when `target` is the branch of a protected environment. Refused too when the migrations it brings may fail on rows already there (a required column with no default added to a table that has rows, a column dropped, a type changed, a unique constraint added): the answer lists them as the console does, and the merge goes through only if the call is made again with `acceptMigrationWarnings: true`, after the table has been given a default or the data checked. Before it merges, the checks of `source` as committed run, up to 40 s: if they fail, nothing is merged and their errors come back; `skipChecks: true` merges anyway. Checks that do not end in time do not stop it. The errors of the editor in the files it brings (as write_file lists them, e.g. an effect outside a step) stop it too; warnings come back in `problems`. Example: {projectId, source: "mcp/orders", target: "main"}.',
+    'Merges `source` into `target` through git. Refused when the two conflict (see compare_branches) or when `target` is the branch of a protected environment. Refused too when a file `source` changed still holds conflict marks (an extension update that met a change): the answer lists the files, settle them first. Refused too when the migrations it brings may fail on rows already there (a required column with no default added to a table that has rows, a column dropped, a type changed, a unique constraint added): the answer lists them as the console does, and the merge goes through only if the call is made again with `acceptMigrationWarnings: true`, after the table has been given a default or the data checked. Before it merges, the checks of `source` as committed run, up to 40 s: if they fail, nothing is merged and their errors come back; `skipChecks: true` merges anyway. Checks that do not end in time do not stop it. The errors of the editor in the files it brings (as write_file lists them, e.g. an effect outside a step) stop it too; warnings come back in `problems`. Example: {projectId, source: "mcp/orders", target: "main"}.',
     {
       projectId,
       source: branch,
@@ -491,7 +491,14 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
         target: { head: string | null };
         migrations?: { path: string; warnings: unknown[] }[];
         files: { items: { path: string; status: string }[] };
+        marked?: string[];
       };
+      // The server refuses it too, for every way to merge; said here with the files, before the checks.
+      if (comparison.marked !== undefined && comparison.marked.length > 0) {
+        throw new ApiError(
+          `Not merged: ${source} still holds conflict marks (<<<<<<< … >>>>>>>) in ${comparison.marked.join(", ")}, as an extension update leaves them where it met a change. Settle them with write_file, commit, then merge again.`,
+        );
+      }
       // The console asks before it merges such a migration; here the call says it again. A
       // deploy of the target fails on them otherwise, and it keeps the version before.
       const warned = (comparison.migrations ?? []).filter((one) => one.warnings.length > 0);
