@@ -8,6 +8,7 @@ import { ExtensionStore } from "@repo/extensions/store";
 import type { TableMatch } from "@repo/schemas";
 import { describe, expect, it, onTestFinished } from "vitest";
 
+import { BranchChanges } from "#src/extensions/branch-changes";
 import type { GitHub } from "#src/extensions/github";
 import type { MarketplaceService } from "#src/extensions/marketplace.service";
 import { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
@@ -541,7 +542,6 @@ function service(
       instance(),
       applications as unknown as ApplicationsService,
       executor as unknown as ExecutorClient,
-      repositories as unknown as RepositoryService,
       github(downloads, down) as unknown as GitHub,
       drafts as unknown as DraftsService,
       {
@@ -552,6 +552,10 @@ function service(
         },
       } as unknown as BranchCommits,
       marketplace as unknown as MarketplaceService,
+      new BranchChanges(
+        repositories as unknown as RepositoryService,
+        drafts as unknown as DraftsService,
+      ),
       { TOOL_VERSION: "2026.12.27" },
     ),
   };

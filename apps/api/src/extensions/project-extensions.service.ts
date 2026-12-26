@@ -71,11 +71,10 @@ import { sdkFiles } from "#src/extensions/sdk-files";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
-import type { ReadShown } from "#src/projects/branches/shown-files";
 import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-client";
-import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
 
+import { BranchChanges } from "./branch-changes";
 import { globalPrefixOf } from "./global-prefix";
 import {
   asksOfProject,
@@ -125,9 +124,6 @@ export class RoutesNotChanged extends ConflictException {
   }
 }
 
-/** A branch as the editor showed it at one moment. */
-type Shown = { head: string; read: ReadShown };
-
 /**
  * The modules of the projects (ADR 0051): what adding one to applications writes, shown first,
  * then written as drafts of the branch the developer indicates (ADR 0091): the tool commits
@@ -141,11 +137,11 @@ export class ProjectExtensionsService {
     @Inject(ExtensionStore) private readonly store: ExtensionStore,
     @Inject(ApplicationsService) private readonly applications: ApplicationsService,
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
-    @Inject(RepositoryService) private readonly repositories: RepositoryService,
     @Inject(GitHub) private readonly github: GitHub,
     @Inject(DraftsService) private readonly drafts: DraftsService,
     @Inject(BranchCommits) private readonly branchCommits: BranchCommits,
     @Inject(MarketplaceService) private readonly marketplace: MarketplaceService,
+    @Inject(BranchChanges) private readonly changes: BranchChanges,
     @Inject(ENV) private readonly env: Pick<ApiEnv, "TOOL_VERSION">,
   ) {}
 
@@ -454,48 +450,12 @@ export class ProjectExtensionsService {
         ["The branch has this version with these settings already"],
       );
     }
-    const files = await this.toDrafts(projectId, body.branch, work.read!, result.changes);
+    const files = await this.changes.toDrafts(projectId, body.branch, work.read!, result.changes);
     return {
       branch: body.branch,
       files,
       extensions: resolution.steps.filter((step) => step.action !== "keep").map((step) => step.key),
     };
-  }
-
-  /**
-   * Writes changes as the drafts of a branch, all or none. `read` is the branch as the changes were
-   * worked out from, never a later one: a draft saved since refuses them all (#1709). A file only a
-   * draft has is given up when the change deletes it.
-   */
-  private async toDrafts(
-    projectId: string,
-    branch: string,
-    { head, read }: Shown,
-    formatted: { path: string; content: string | null }[],
-  ) {
-    const drafts: {
-      path: string;
-      content: string | null;
-      base: string;
-      baseSha: string | null;
-      previous?: string | null;
-    }[] = [];
-    const givenUp: { path: string; previous: string | null }[] = [];
-    for (const change of formatted) {
-      const now = await read(change.path);
-      if (change.content === null) {
-        if (now === undefined) continue;
-        if (now.baseSha === null) givenUp.push({ path: change.path, previous: now.previous });
-        else drafts.push({ ...now, path: change.path, content: null });
-      } else if (now === undefined) {
-        drafts.push({ path: change.path, content: change.content, base: head, baseSha: null });
-      } else if (now.content !== change.content) {
-        drafts.push({ ...now, path: change.path, content: change.content });
-      }
-    }
-    if (drafts.length === 0 && givenUp.length === 0) return [];
-    await this.drafts.saveMany(projectId, { branch, drafts, remove: givenUp });
-    return [...drafts, ...givenUp].map((draft) => draft.path).toSorted();
   }
 
   /** What removing the module of `slug` from a branch would write. */
@@ -553,13 +513,13 @@ export class ProjectExtensionsService {
     if (result.problems.length > 0) {
       throw new ExtensionNotRemoved(`${slug} cannot be removed`, result.problems);
     }
-    const changes = await this.changed(
+    const changes = await this.changes.changed(
       projectId,
       body.branch,
       result.changes,
       async (path) => (await shown.read(path))?.content,
     );
-    const files = await this.toDrafts(projectId, body.branch, shown, changes);
+    const files = await this.changes.toDrafts(projectId, body.branch, shown, changes);
     return { branch: body.branch, files, extensions: removes };
   }
 
@@ -581,8 +541,8 @@ export class ProjectExtensionsService {
     if (result.problems.length > 0) {
       throw new RoutesNotChanged(`The routes of ${slug} cannot change so`, result.problems);
     }
-    const changes = await this.changed(projectId, body.branch, result.changes, reader);
-    const files = await this.toDrafts(projectId, body.branch, shown, changes);
+    const changes = await this.changes.changed(projectId, body.branch, result.changes, reader);
+    const files = await this.changes.toDrafts(projectId, body.branch, shown, changes);
     return { branch: body.branch, files, extensions: [slug] };
   }
 
@@ -864,33 +824,6 @@ export class ProjectExtensionsService {
   }
 
   /**
-   * The changes as the project's formatter leaves them: the tool writes its files in one line where
-   * it can, and the project's `format:check` must pass on the branch as it is merged. A file oxfmt
-   * refuses is written as it is.
-   */
-  private async formatted(
-    projectId: string,
-    branch: string,
-    changes: { path: string; content: string | null }[],
-  ) {
-    return Promise.all(
-      changes.map(async (change) => {
-        if (change.content === null || !/\.(ts|json)$/.test(change.path)) return change;
-        try {
-          const { content } = await this.repositories.format(projectId, {
-            branch,
-            path: change.path,
-            content: change.content,
-          });
-          return { ...change, content };
-        } catch {
-          return change;
-        }
-      }),
-    );
-  }
-
-  /**
    * What adding `slug` comes to: the extensions it brings (ADR 0091), the plan of each, and what
    * writing them all would change. `result` is absent while the person has to choose, something
    * stands in the way, or an extension has to be imported before its files can be read.
@@ -1030,7 +963,7 @@ export class ProjectExtensionsService {
     if (result.problems.length === 0) {
       // What the install writes that the branch has already: listed as a change and written as an
       // empty change otherwise (E4).
-      result.changes = await this.changed(projectId, body.branch, result.changes, reader);
+      result.changes = await this.changes.changed(projectId, body.branch, result.changes, reader);
     }
     return { ...none, conflicts, tableTypes, pending, result, read: shown };
   }
@@ -1146,18 +1079,6 @@ export class ProjectExtensionsService {
       isVerified: (id) => verifiedIds.has(id),
     };
     return { catalog, sources };
-  }
-
-  /** The changes that make a difference to `branch`: the content as the editor formats it. */
-  private async changed(
-    projectId: string,
-    branch: string,
-    changes: { path: string; content: string | null }[],
-    reader: (path: string) => Promise<string | undefined>,
-  ) {
-    const formatted = await this.formatted(projectId, branch, changes);
-    const current = await Promise.all(formatted.map((change) => reader(change.path)));
-    return formatted.filter((change, index) => (change.content ?? undefined) !== current[index]);
   }
 
   /**

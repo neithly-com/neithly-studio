@@ -7,12 +7,13 @@ import {
   typedTablesIn,
   USERS_TYPE,
   withoutExtension,
+  withoutTypedTable,
   withRealLinks,
 } from "@repo/element-index";
 import { asksTables, type InstallResult, type Lock } from "@repo/extensions/apply";
 import { type Message, messageText } from "@repo/extensions/messages";
 import { type TableNeed, typeKey, typeName } from "@repo/extensions/table-needs";
-import type { ExtensionPreview, TableMatch } from "@repo/schemas";
+import type { ExtensionPreview, SetTableType, TableMatch } from "@repo/schemas";
 
 const SCHEMA_PATH = "packages/db/src/schema.ts";
 const TABLE_FILE = /^packages\/db\/src\/.+\.table\.ts$/;
@@ -29,6 +30,9 @@ interface AskedType {
   asked: { extension: string; columns: readonly TableNeed[] }[];
 }
 
+/** The type of the tool, before anything is asked of it. */
+const PEOPLE: AskedType = { type: USERS_TYPE, label: "Users", from: null, unique: true, asked: [] };
+
 /** What the extensions `keys` ask of the tables of the project, as the lock has it. */
 function askedTypes(lock: Lock, keys: readonly string[]): AskedType[] {
   const locked = keys.flatMap((key) => {
@@ -39,9 +43,7 @@ function askedTypes(lock: Lock, keys: readonly string[]): AskedType[] {
     extension.people ? [{ extension: key, columns: extension.people }] : [],
   );
   return [
-    ...(people.length > 0
-      ? [{ type: USERS_TYPE, label: "Users", from: null, unique: true, asked: people }]
-      : []),
+    ...(people.length > 0 ? [{ ...PEOPLE, asked: people }] : []),
     ...locked.flatMap(({ key, extension }) =>
       (extension.types ?? []).map(({ file, label, unique, columns }) => ({
         type: typeKey(key, typeName(file)),
@@ -78,6 +80,12 @@ export async function tableFiles(
   const paths = new Set([...committed.filter((path) => TABLE_FILE.test(path)), ...exported]);
   await Promise.all([...paths].map(add));
   return files;
+}
+
+/** Every type a table of the project may have: that of the people, whoever asks for it, comes first. */
+function allTypes(lock: Lock): AskedType[] {
+  const asked = askedTypes(lock, Object.keys(lock.extensions));
+  return asked.some(({ type }) => type === USERS_TYPE) ? asked : [PEOPLE, ...asked];
 }
 
 /** The tables to match: those the person chose, and those that have a type asked for already. */
@@ -216,3 +224,45 @@ export function withoutMatches(branch: Files, keys: readonly string[]) {
 export const realLinksIn =
   (branch: Files) => (path: string, text: string, types: Readonly<Record<string, string>>) =>
     withRealLinks(path, text, types, branch);
+
+/** The types of a project, and the tables that have each. */
+export const typesOf = (lock: Lock, branch: Files, nameOf: (key: string) => string) =>
+  shownTypes(allTypes(lock), branch, nameOf);
+
+/** What changing the type of a table, or its columns, writes in the branch, and why it could not. */
+export function retyped(
+  lock: Lock,
+  branch: Files,
+  { leaves, match }: Pick<SetTableType, "leaves" | "match">,
+  nameOf: (key: string) => string,
+): { problems: Message[]; changes: { path: string; content: string }[] } {
+  const files = new Map(branch);
+  const unread = {
+    problems: [{ code: "typesUnread", path: TABLE_TYPES_PATH } as const],
+    changes: [],
+  };
+  const typed = typedTablesIn(files);
+  if (!typed) return unread;
+  const left = typed.find((each) => each.type === leaves?.type && each.tableName === leaves.table);
+  if (left) {
+    const text = files.get(TABLE_TYPES_PATH) ?? "";
+    files.set(TABLE_TYPES_PATH, withoutTypedTable(text, left.type, left.table));
+  }
+  if (match) {
+    const asked = allTypes(lock).filter(({ type }) => type === match.type);
+    if (asked.length === 0) {
+      const name = nameOf(match.type.split(":")[0] ?? "");
+      return { problems: [{ code: "typeUnknown", type: match.type, name }], changes: [] };
+    }
+    // The other tables of a type made for several stay as they are.
+    const { matches, problems } = matchesOf(asked, [match], [], nameOf);
+    const written = matchTables(files, matches);
+    const all = [...problems, ...written.problems.map(asMessage)];
+    if (all.length > 0) return { problems: all, changes: [] };
+    for (const { path, text } of written.files) files.set(path, text);
+  }
+  const changes = [...files].flatMap(([path, content]) =>
+    content === branch.get(path) ? [] : [{ path, content }],
+  );
+  return { problems: [], changes };
+}
