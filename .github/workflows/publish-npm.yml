@@ -1,0 +1,74 @@
+name: Publish on npm
+
+# What an author of an extension installs, `@neithly-com/sdk` and `neithly-studio` (ADR 0098): each is
+# published from `main` when its version is new. npm knows this file as the one publisher of both
+# ("trusted publisher"), by its name: there is no token to keep, and renaming it stops the publication.
+on:
+  push:
+    branches: [main]
+    # The version of each is there, and nothing is published without a new one.
+    paths:
+      - packages/extension-sdk/package.json
+      - packages/cli/package.json
+      - .github/workflows/publish-npm.yml
+  # Again, by hand, after a failure: what is published already is left alone.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-npm
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    if: github.repository == 'neithly-com/neithly-studio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: Build
+        run: pnpm turbo run build --filter=@repo/cli --filter=@repo/extension-sdk
+
+      - name: Pack, and try as an author does
+        run: node scripts/npm-packages.ts "$RUNNER_TEMP/npm-packages"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/npm-packages
+          if-no-files-found: error
+
+  # Apart from the build: the one job that may publish installs and runs no dependency.
+  publish:
+    needs: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # What npm recognises this workflow by.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/publish-npm.ts
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+          # Nothing another run left behind comes near a publication.
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm-packages
+          path: npm-packages
+
+      - name: Publish each new version
+        run: node scripts/publish-npm.ts npm-packages
