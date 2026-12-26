@@ -48,6 +48,15 @@ export const packagePopularHitSchema = packageHitSchema.extend({
 
 export const packagePopularSchema = z.object({ hits: z.array(packagePopularHitSchema) });
 
+export const packageLogoQuerySchema = z.object({ name: z.string().min(1).max(214) });
+
+/**
+ * The logo of a package: a small `data:` image URL, or null (no repository on GitHub, or GitHub
+ * did not answer: the console keeps its box). It comes from the server so that the browser calls no
+ * third-party site.
+ */
+export const packageLogoSchema = z.object({ logo: z.string().max(100_000).nullable() });
+
 export const packageDetailsQuerySchema = z.object({
   name: z.string().min(1).max(214),
   version: z.string().max(64).optional(),

@@ -109,9 +109,11 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   extension (its folder) is installed. A value already saved that is no longer offered is still
   shown on its cell, with "no longer offered".
 - `search: true` on a table adds a search over the titles of its rows. `heat: { "scale": [{ "max",
-  "tone", "label" }] }` draws each cell as one tinted block instead of its fields: the strongest
+  "tone", "label",
+  "icon"? }] }` draws each cell as one tinted block instead of its fields: the strongest
   `weight` (0 to 100, on the options of its fields) picks the first step whose `max` is not below it,
-  and the scale is the legend.
+  and the scale is the legend. Give each step an `icon` (`eye`, `plus`, `pencil`, `trash`, `check`,
+  `circle`, `minus`), drawn in its cells and its legend, so that the tint is not the only sign.
 - `each.extension` or `rows.extension` reads, read only, a document of another extension, and only
   one that declares `"shared": true` in its `*.document.json`; otherwise the grid says so and shows
   no columns. Every extension writes only in its own `data/`.
@@ -284,3 +286,32 @@ transaction only, because Postgres reads a small table whole even where an index
 that does not call it leaves `cost` out, and the console draws no "Cost" column. The field is optional:
 an app of revision 28 without it still answers, and a tool older than this field refuses an app that
 sends it (the result schema is closed).
+
+## Signing the registry
+
+Only the owner signs, on their own machine, with a private key that never leaves it: not in the
+repository, not in a chat, not in an environment variable. `node scripts/registry.ts` (Node only, any
+system) makes the key and signs; it reads the key from a file, never from an argument.
+
+```powershell
+# Once. Makes the key pair: the private key goes to a new file (never over one), the public key is printed.
+node scripts/registry.ts key --out D:\keys\neithly-registry.key
+
+# At each release of an extension that has screens, from a clean copy of the repository
+# (`git config core.autocrlf false`: the files must be signed as they are committed, with LF).
+node scripts/registry.ts sign --key D:\keys\neithly-registry.key --out registry.json `
+  --previous registry.json --add neithly-com--permissions@1.0.0=packages\neithly-com--permissions --days 90
+```
+
+`--add <key>@<version>=<folder>` signs the screen, document and language files of the package folder
+(`packages/<key>`, the folder an installed extension has in a project) and replaces that version;
+`--previous` keeps the extensions and revocations of the last registry and raises its sequence by one;
+`--revoke <key|key@version>` stops one being official. The output is the file the tool reads,
+`{ payload, signature }`, and the command prints the public key that verifies it. A file with Windows
+line ends is refused: the tool hashes the text as the project holds it, and every screen would be hidden.
+`archive` is asked by the format but the tool decides by the screen hashes alone and does not check it
+yet: the script writes the hash of the signed list.
+
+The tool reads `EXTENSION_REGISTRY_FILE` (the signed file) and `EXTENSION_REGISTRY_KEY` (the public key,
+base64); with neither, no extension is official. The key is a pair made once: a lost private key means
+a new pair, a new public key in the tool and a new release.

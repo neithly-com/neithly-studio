@@ -25,6 +25,8 @@ import {
   packageChangedSchema,
   packageDetailsQuerySchema,
   packageDetailsSchema,
+  packageLogoQuerySchema,
+  packageLogoSchema,
   packageSearchQuerySchema,
   packagePopularQuerySchema,
   packagePopularSchema,
@@ -78,6 +80,21 @@ export class PackagesController {
     @Query({ schema: packagePopularQuerySchema }) query: z.output<typeof packagePopularQuerySchema>,
   ) {
     return this.packages.popular(query.frameworks);
+  }
+
+  /** The logo of a package, as a small `data:` URL or null: never an error (see the schema). */
+  @Get("logo")
+  @ForReaders()
+  @SerializeOptions({ schema: packageLogoSchema })
+  @ApiOkResponse({ standardSchema: packageLogoSchema })
+  @ApiBadRequestResponse({
+    description: "Not the name of a package of the registry",
+    standardSchema: error,
+  })
+  readPackageLogo(
+    @Query({ schema: packageLogoQuerySchema }) query: z.output<typeof packageLogoQuerySchema>,
+  ) {
+    return this.packages.logo(query.name);
   }
 
   /** The page of a package: manifest, readme, install scripts, flags. */
