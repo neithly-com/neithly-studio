@@ -163,10 +163,11 @@ right place to decide: it may skip versions of the extension, and may have edite
 5. A workflow that the new release no longer has, or whose file was renamed, is kept at its last version with
    nothing to start it: its runs end, and no new one is created.
 6. The same comparison is made at the commit of a file edited by hand in the project, the resolution of a
-   conflict left by the merge included: the version is decided on what is committed. So do the checks of
-   the project for a commit made outside of the tool.
+   conflict left by the merge included: the version is decided on what is committed. The checks of the
+   project make it too, for a commit made outside of the tool.
 
-The element index reads no node, event nor workflow in `kept/`: they are not offered twice.
+The element index reads no node nor workflow in `kept/`, so that they are not offered twice. It reads the events a
+release dropped (below), to name the triggers that still use one, and the editor does not offer them.
 
 **Tables are not kept twice.** Old code reads the current tables of the extension. When a release removes a
 column that kept code reads, the type check of the branch fails before the merge, and the preview has
@@ -195,8 +196,8 @@ workflows included. The preview names the workflows of the project that start on
   database: an extension added again at version 1 would have its new runs created at version 2, with no
   code to run them. Added again, it takes the next number. The blocked runs do not go on with it: they are
   cancelled, or go on if the commit of the removal is reverted, which brings back the code and its number.
-- The lock is `version: 5` as long as it has an event, a workflow or such a number, so that an older tool
-  refuses it rather than dropping them.
+- The lock takes a version of its own as long as it has an event, a workflow or such a number, so that an older tool
+  refuses it rather than dropping them: `version: 6`, since #1852 takes 5 for the new writing.
 
 ### Several applications
 
