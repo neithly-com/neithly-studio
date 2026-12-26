@@ -153,7 +153,8 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
       );
     }
   }
-  // An element it calls optional, in no plan, is a typo: nothing could ever be turned off by it.
+  // An element it calls optional, in no plan, is a typo: nothing could ever be turned off by it. An
+  // event is accepted but stays locked until `emit` of one that is off does nothing (ADR 0097).
   const known = new Set(built.plans.flatMap(({ plan }) => planElements(plan).map(({ id }) => id)));
   for (const id of extension.optional ?? []) {
     if (!known.has(id)) problems.push(`extension.json: optional names ${id}, which no plan has`);

@@ -101,9 +101,24 @@ export function lockOf(
 /** The plan without the elements turned off: their operations, and their files nobody else names. */
 export function withoutElements(plan: Plan, off: ReadonlySet<string>): Plan {
   if (off.size === 0) return plan;
-  const gone = planElements(plan).filter((element) => off.has(element.id));
-  const goneFiles = new Set(gone.flatMap((element) => (element.file ? [element.file] : [])));
-  const goneIds = new Set(gone.map((element) => element.id));
+  const goneIds = new Set(
+    planElements(plan)
+      .filter((element) => off.has(element.id))
+      .map(({ id }) => id),
+  );
+  // A file leaves with its elements only when all of them go: another element that stays, a hook, a
+  // node, a provider or a check may name the same file, and the plan must still copy it.
+  const stays = new Set<string>();
+  const leaves = new Set<string>();
+  for (const operation of plan.operations) {
+    if (operation.op === "files" || !("file" in operation)) continue;
+    const element = elementOf(operation);
+    (element !== undefined && goneIds.has(element.id) ? leaves : stays).add(operation.file);
+  }
+  for (const element of planElements(plan)) {
+    if (element.kind === "file" && goneIds.has(element.id)) leaves.add(element.file!);
+  }
+  const goneFiles = new Set([...leaves].filter((file) => !stays.has(file)));
   return {
     ...plan,
     operations: plan.operations.flatMap((operation): PlanOperation[] => {

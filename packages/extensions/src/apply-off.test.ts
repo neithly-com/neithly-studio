@@ -146,6 +146,31 @@ describe("the elements of a plan", () => {
   });
 });
 
+describe("a file several elements name", () => {
+  const shared = planSchema.parse({
+    plan: 1,
+    settings: {},
+    operations: [
+      { op: "files", paths: ["src/two.table.ts", "src/hook.ts"] },
+      { op: "table", name: "acme_a", file: "src/two.table.ts" },
+      { op: "table", name: "acme_b", file: "src/two.table.ts" },
+      { op: "check", file: "src/hook.ts" },
+      { op: "route", method: "GET", path: "/x", file: "src/hook.ts" },
+    ],
+  });
+
+  it("keeps it while one of them stays, and drops it with the last", () => {
+    const paths = (off: string[]) =>
+      withoutElements(shared, new Set(off)).operations.flatMap((each) =>
+        each.op === "files" ? each.paths : [],
+      );
+    expect(paths(["table:acme_a"])).toEqual(["src/two.table.ts", "src/hook.ts"]);
+    expect(paths(["table:acme_a", "table:acme_b"])).toEqual(["src/hook.ts"]);
+    // A check names the file of a route: it is copied even when the route is off.
+    expect(paths(["route:GET /x"])).toEqual(["src/two.table.ts", "src/hook.ts"]);
+  });
+});
+
 describe("turning elements off at the install", () => {
   it("writes neither the files nor the variables of what is off, and the lock says so", () => {
     const result = install(PROJECT, {
