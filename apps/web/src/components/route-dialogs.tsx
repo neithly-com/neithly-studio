@@ -76,11 +76,6 @@ const METHOD_OF: Record<string, (typeof METHODS)[number]> = {
   delete: "DELETE",
 };
 
-/**
- * « Nouvelle route »: a simple route, whose own code answers, or the way to a route with a workflow.
- * A simple route does one thing to a table (read rows, one row, add, change, delete: each is the
- * code a developer writes), all five of them, or is empty.
- */
 /** Where the controller is: what a route that asks for a signed-in user needs saved first. */
 export type RouteUsers = {
   project: { id: string; slug: string };
@@ -119,6 +114,11 @@ export async function prepareSignedInUsers(
   return undefined;
 }
 
+/**
+ * « Nouvelle route »: a simple route, whose own code answers, or the way to a route with a workflow.
+ * A simple route does one thing to a table (read rows, one row, add, change, delete: each is the
+ * code a developer writes), all five of them, or is empty.
+ */
 export function NewRouteDialog({
   open,
   onOpenChange,

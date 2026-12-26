@@ -184,6 +184,7 @@ export function RouteSettings({
                 ))}
               </Select>
             </Field>
+            <p className="text-xs text-muted-foreground">{t("flows.settings.answerRead")}</p>
             {said("status")}
           </div>
         </Panel>
