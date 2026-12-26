@@ -15,6 +15,8 @@ export type ExtensionDefinition<D extends Record<string, SettingDefinition>> = {
   id: string;
   name: string;
   version: string;
+  /** The language you write its texts in: `fr`. English when not said. */
+  language?: string;
   /** One sentence, shown on its card. */
   description?: string;
   /** An SPDX id: `MIT`. */

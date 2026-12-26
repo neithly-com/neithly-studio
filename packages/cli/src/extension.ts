@@ -3,6 +3,7 @@ import { stripTypeScriptTypes } from "node:module";
 import { join, relative, sep } from "node:path";
 import { runInNewContext } from "node:vm";
 
+import { readFile as readElements } from "@repo/element-index";
 import * as sdk from "@repo/extension-sdk";
 import { type BuildDefinition, type BuiltPlan, buildPlans } from "@repo/extensions/build";
 import { checkExtension, type ImageInfo, readImage } from "@repo/extensions/check";
@@ -158,6 +159,18 @@ async function syncManifest(
   return files["extension.json"] === undefined || sameSettings ? "whole" : "settings";
 }
 
+/** What the nodes of an extension show in the editor, as its code writes it. */
+const textsOfNodes = (files: Record<string, string>) =>
+  Object.entries(files)
+    .filter(([path]) => path.endsWith(".node.ts"))
+    .flatMap(([path, text]) => readElements(path, text).elements)
+    .flatMap((element) =>
+      element.kind === "node"
+        ? [element.label, element.description, ...Object.values(element.fieldLabels ?? {})]
+        : [],
+    )
+    .flatMap((texts) => texts?.en ?? []);
+
 /** The first level of the check: the problems, none when it passes. */
 export async function checkExtensionFolder(folder: string) {
   const { files, images } = await readExtension(folder);
@@ -168,5 +181,11 @@ export async function checkExtensionFolder(folder: string) {
   } catch {
     manifest = undefined;
   }
-  return checkExtension({ manifest, definition: definitionIn(files), files, images });
+  return checkExtension({
+    manifest,
+    definition: definitionIn(files),
+    files,
+    images,
+    texts: textsOfNodes(files),
+  });
 }

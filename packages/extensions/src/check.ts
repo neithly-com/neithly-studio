@@ -1,12 +1,13 @@
-import { type BuildDefinition, buildPlans, manifestSettings } from "./build";
+import { type BuildDefinition, buildPlans } from "./build";
 import { engineVersion, type Extension, extensionSchema, slugOf, toolEngine } from "./extension";
 import { missingHookPoints } from "./hook-points";
 import { type ImageInfo, imageProblems, readImage } from "./images";
-import { saidBy, secretColumnsIn } from "./manifest";
+import { saidBy, secretColumnsIn, settingsIn } from "./manifest";
 import { permissionProblems } from "./permissions";
 import { planSchema, problemsOfPlan } from "./plan";
 import { screenProblems } from "./screens";
 import { isShortWriting, SHORT_WRITING_SINCE } from "./short-writing";
+import { unusedTexts } from "./unused-texts";
 
 /**
  * The first level of `neithly-studio extension check` (ADR 0051): what can be told of an extension from its
@@ -23,6 +24,8 @@ export interface CheckInput {
   files: Readonly<Record<string, string>>;
   /** Its images, by their path: what its icon and its banner name. */
   images: Readonly<Record<string, ImageInfo>>;
+  /** The texts its nodes show, read from their code: what its `locales/` may translate. */
+  texts?: readonly string[];
 }
 
 export { type ImageInfo, readImage };
@@ -102,7 +105,13 @@ function notWritten(
   return problems.map((problem) => `${problem}: run neithly-studio extension build`);
 }
 
-export function checkExtension({ manifest, definition, files, images }: CheckInput): string[] {
+export function checkExtension({
+  manifest,
+  definition,
+  files,
+  images,
+  texts = [],
+}: CheckInput): string[] {
   if (manifest === undefined) return ["extension.json is missing, or is not JSON"];
   const parsed = extensionSchema.safeParse(manifest);
   if (!parsed.success) {
@@ -156,6 +165,13 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
     );
   }
 
+  // Only of the short writing: its texts are in the code, where a word that changes leaves its
+  // translations behind. The keys of an older extension are its own.
+  if (short) {
+    const labels = Object.values(definition.settings ?? {}).flatMap((each) => each.label?.en ?? []);
+    problems.push(...unusedTexts(files, extension.removal, [...labels, ...texts]));
+  }
+
   const built = buildPlans(definition, files);
   problems.push(...built.problems);
   const said = { ...saidBy(definition), secretColumns: secretColumnsIn(files, built.plans) };
@@ -164,7 +180,7 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
   const written = (manifest as { settings?: unknown }).settings;
   if (
     JSON.stringify(canonical(written ?? {})) !==
-    JSON.stringify(canonical(manifestSettings(definition.settings, written)))
+    JSON.stringify(canonical(settingsIn(definition, files, written)))
   ) {
     problems.push(
       "extension.json: settings are not what extension.ts says: run neithly-studio extension build",

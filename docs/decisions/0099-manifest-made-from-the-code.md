@@ -1,4 +1,4 @@
-# 0099. The manifest of an extension is made from its code
+# 0099. The manifest and the texts of an extension come from its code
 
 Date: 26 December 2026. Status: accepted (one source approved on 25 December 2026). Completes 0051
 and 0096.
@@ -17,6 +17,13 @@ variable. An author who forgot one was refused at the import, and a secret colum
 - **What only the manifest says stays**: its relations, its homepage, the hosts it calls. A manifest
   written by hand is still read, and the extensions already published pass `check` unchanged.
 - **`check` names what differs**, and what to run. It compares only what the code says.
+- **The texts are in the code, in the language of the author** (`language`, English when not said).
+  `locales/<language>.json` only translates them, by the text itself. A text falls back to English,
+  then to the words of the author, who reads their own words in their own language. `check` refuses a
+  translation that nothing says any more. The keys of a screen stay as they are.
+- The settings are translated by `build`, into the manifest. The nodes are translated when the tool
+  reads the project: `locales/` is copied there, and the `package.json` it writes for the extension
+  says the language when it is not English.
 - The file stays in the repository of the author: the registry and the tool read it, and neither
   runs the code of an extension to know what it does.
 
@@ -35,6 +42,9 @@ flowchart LR
 
 ## Rejected
 
+- A name for each text (`settings.registration`): one more thing to invent, and to look up when reading
+  the code. The price is that rewording a text asks for its translation again.
+- The language in the lock: its version would change for all extensions, for the sake of a few.
 - No `extension.json` at all: the tool would run the code of an extension to show its card.
 - Hosts read from the calls of the code: an address made at run time would be missed, and the person
   would read a list that looks whole.

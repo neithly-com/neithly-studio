@@ -74,7 +74,7 @@ export type Words = string | { key: string } | Record<string, string>;
 /** The texts of an extension by language, then by key: its `locales/<language>.json` files. */
 export type Messages = Record<string, Record<string, string>>;
 
-function keyOf(said: Words): string | undefined {
+export function keyOf(said: Words): string | undefined {
   if (typeof said === "string") return undefined;
   const key = (said as { key?: unknown }).key;
   return typeof key === "string" ? key : undefined;
@@ -198,7 +198,7 @@ function flatten(
 
 type ChoicesSource = z.output<typeof choicesSource>;
 
-function keysOf(components: readonly Component[], title: Words, found = new Set<string>()) {
+export function keysOf(components: readonly Component[], title: Words, found = new Set<string>()) {
   const take = (said: Words | undefined) => {
     if (said === undefined) return;
     const key = keyOf(said);

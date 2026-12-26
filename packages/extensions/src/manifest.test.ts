@@ -18,14 +18,14 @@ const definition = {
 
 const files: Record<string, string> = {
   "README.md": "# Orders\n",
-  "src/orders.table.ts": `import { secret, table } from "@neithly/sdk/table";
+  "src/orders.table.ts": `import { secret, table } from "@neithly-com/sdk/table";
 export const orders = table("orders", {
   id: uuid().primaryKey(),
   // was: oldCode: secret(text()),
   accessCode: secret(text().notNull()),
 });
 `,
-  "src/list.route.ts": `import { route } from "@neithly/sdk";
+  "src/list.route.ts": `import { route } from "@neithly-com/sdk";
 export default route.get("/orders", { access: "user" }, () => []);
 `,
   "src/start.hook.ts": `export default defineHook({ at: "nestjs.imports@1", run: () => [] });\n`,
@@ -100,6 +100,55 @@ describe("the manifest made from the code of a module", () => {
 
   it("gives the same manifest when made twice", () => {
     expect(JSON.stringify(made(made()))).toBe(JSON.stringify(made()));
+  });
+});
+
+describe("the texts written in the code", () => {
+  const labelled = (language?: string) => ({
+    ...definition,
+    ...(language ? { language } : {}),
+    settings: { loud: { type: "boolean", label: { en: "Fort", fr: "Fort" } } },
+  });
+  const labelsOf = (over: object, locales: Record<string, string>) => {
+    const { settings } = made(undefined, over, { ...files, ...locales });
+    return (settings as { loud: { label: unknown } }).loud.label;
+  };
+
+  it("are translated by locales/, in the settings asked at install", () => {
+    const locales = { "locales/fr.json": `{ "Fort": "Bruyant" }` };
+    expect(labelsOf(labelled(), locales)).toEqual({ en: "Fort", fr: "Bruyant" });
+    expect(labelsOf(labelled("fr"), { "locales/en.json": `{ "Fort": "Loud" }` })).toEqual({
+      en: "Loud",
+      fr: "Fort",
+    });
+  });
+
+  it("leave alone a label that says both languages itself", () => {
+    const settings = { loud: { type: "boolean", label: { en: "Loud", fr: "Fort" } } };
+    expect(labelsOf({ settings }, { "locales/fr.json": `{ "Loud": "Bruyant" }` })).toEqual({
+      en: "Loud",
+      fr: "Fort",
+    });
+  });
+
+  it("refuse a translation of what nothing says any more", () => {
+    const said = { ...labelled(), language: "en" } as BuildDefinition;
+    const sources = {
+      ...files,
+      "src/hash.node.ts": `import { node } from "@neithly-com/sdk";\n`,
+      "locales/fr.json": `{ "Fort": "Bruyant", "Hash": "Hacher", "Gone": "Parti" }`,
+    };
+    const manifest = manifestOf(said, sources, buildPlans(said, sources).plans);
+    const problems = checkExtension({
+      manifest,
+      definition: said,
+      files: sources,
+      images: {},
+      texts: ["Hash"],
+    });
+    expect(problems.filter((each) => each.startsWith("locales/"))).toEqual([
+      `locales/fr.json: nothing says "Gone" any more: remove it`,
+    ]);
   });
 });
 

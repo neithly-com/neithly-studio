@@ -282,11 +282,14 @@ function packageManifest(
   slug: string,
   dependencies: Record<string, string>,
   tsconfig: string | undefined,
+  language: string | undefined,
 ) {
   return json({
     name: `@repo/${slug}`,
     private: true,
     type: "module",
+    // What the editor translates its nodes from: `extension.ts` does not enter the project.
+    ...(language === undefined || language === "en" ? {} : { "neithly-studio": { language } }),
     exports: { "./*": "./*.ts" },
     dependencies: Object.fromEntries(
       Object.entries(dependencies).sort(([a], [b]) => (a < b ? -1 : 1)),
@@ -747,7 +750,10 @@ export function planInstall(input: InstallInput): InstallResult {
     ...(tables.length > 0 ? { "drizzle-orm": "catalog:" } : {}),
     ...Object.fromEntries([...framework, ...Object.keys(wanted)].map((name) => [name, "catalog:"])),
   };
-  changes.set(`${folder}/package.json`, packageManifest(slug, packageDependencies, tsconfig));
+  changes.set(
+    `${folder}/package.json`,
+    packageManifest(slug, packageDependencies, tsconfig, extension.language),
+  );
   const configPath = `${folder}/tsconfig.json`;
   if (tsconfig !== undefined) {
     changes.set(configPath, json({ extends: tsconfig, include: ["src"] }));

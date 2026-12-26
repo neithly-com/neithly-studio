@@ -33,6 +33,8 @@ type Condition = (context: { settings: Record<string, unknown>; target: string }
 /** What `defineExtension` gives, as far as the plans need it. */
 export interface BuildDefinition {
   id: string;
+  /** The language of its texts: English when not said. */
+  language?: string;
   targets?: readonly string[];
   settings?: Record<string, SettingDefinition>;
   include?: Record<string, Condition>;
@@ -111,11 +113,12 @@ function settingsFor(
 export function manifestSettings(
   settings: BuildDefinition["settings"] = {},
   written: unknown = {},
+  translated: (label: Label) => Label = (label) => label,
 ): Record<string, unknown> {
   const labels = (written ?? {}) as Record<string, { label?: unknown } | undefined>;
   return Object.fromEntries(
     Object.entries(settings).map(([name, definition]) => {
-      const label = definition.label ?? labels[name]?.label;
+      const label = definition.label ? translated(definition.label) : labels[name]?.label;
       return [
         name,
         { ...definition, ...(label === undefined ? {} : { label }) } as Record<string, unknown>,

@@ -96,6 +96,7 @@ export default route.get(
 - Les enums, les index et les `unique` nommés d'un fichier de table prennent le même préfixe : `pgEnum("status", …)` s'appelle `basic_auth_status`. Avec `defineTable`, écrivez-le vous-même : `check` le demande.
 - Le projet exporte chaque table sous un nom à elle, `export default` compris : `users` de Basic Auth est `basicAuthUsers` dans `@repo/db`. Votre code continue d'importer `users` depuis son fichier. Écrivez un `pgEnum` dans un fichier `*.table.ts` et exportez-le, sinon la migration ne le crée pas.
 - Quand le projet a déjà une table de ce nom, la fenêtre le dit avant d'écrire quoi que ce soit : donnez-y un autre nom à la table de l'extension.
+- Les textes s'écrivent dans le code, en anglais, ou dans la langue que donne `language: "fr"` dans `extension.ts`. `locales/<langue>.json` les traduit, d'après le texte lui-même : `{ "Hash a password": "Hacher un mot de passe" }`. Un texte sans traduction s'affiche en anglais, sinon tel que vous l'avez écrit. `extension check` nomme une traduction que plus rien ne dit.
 - Un nœud sans `category` est rangé sous le nom de l'extension.
 - `settings` tient ses types de `neithly.d.ts`, un fichier à côté de `extension.ts` qui reste chez l'auteur : il n'est pas copié dans les projets.
 - Une route écrite pour `user` demande toujours un utilisateur : ouverte à une clé à l'installation, elle répond 401.

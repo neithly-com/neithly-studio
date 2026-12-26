@@ -1,7 +1,9 @@
+import { translate } from "@repo/words";
+
 import { type BuildDefinition, type BuiltPlan, manifestSettings } from "./build";
 import { engineVersion, slugOf, toolEngine } from "./extension";
 import { hookPoint } from "./index";
-import { readScreens } from "./screens";
+import { readLocales, readScreens } from "./screens";
 import { isShortTable, isShortWriting, SHORT_WRITING_SINCE } from "./short-writing";
 
 /**
@@ -67,6 +69,19 @@ function toolNeeded(files: Readonly<Record<string, string>>, plans: BuiltPlan[])
   return [short ? SHORT_WRITING_SINCE : "", ...hooks].toSorted().at(-1) || undefined;
 }
 
+/** The settings of a module as its manifest has them, their labels in each language of the console. */
+export function settingsIn(
+  { language, settings }: BuildDefinition,
+  files: Readonly<Record<string, string>>,
+  written: unknown,
+) {
+  const { messages } = readLocales({ ...files });
+  // A label that says each language itself (`{ en, fr }`) is not a text to translate.
+  return manifestSettings(settings, written, (label) =>
+    label.en === label.fr ? translate(label.en, messages, language) : label,
+  );
+}
+
 /** Without the lists and objects that hold nothing: a manifest leaves them out. */
 const filled = (value: Json) =>
   Object.fromEntries(
@@ -108,7 +123,7 @@ export function manifestOf(
     name: slugOf(definition.id),
     ...written,
     ...saidBy(definition),
-    settings: manifestSettings(definition.settings, written.settings),
+    settings: settingsIn(definition, files, written.settings),
     secretColumns: { ...(written.secretColumns as Json | undefined), ...secrets },
     // `network` is the only one the code does not say: its author writes it.
     permissions: filled({
