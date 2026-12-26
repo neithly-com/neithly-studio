@@ -8,7 +8,7 @@
     "apps/api/src/extensions/extensions.service.ts": 677,
     "apps/api/src/extensions/marketplace.service.test.ts": 372,
     "apps/api/src/extensions/project-extensions.service.test.ts": 1410,
-    "apps/api/src/extensions/project-extensions.service.ts": 1383,
+    "apps/api/src/extensions/project-extensions.service.ts": 1392,
     "apps/api/src/projects/applications.service.ts": 453,
     "apps/api/src/projects/branches/branch-merges.service.ts": 327,
     "apps/api/src/projects/branches/drafts.controller.ts": 438,
@@ -937,6 +937,8 @@
     "scripts/test-linux.ts": 3,
     "scripts/turbo-cache.ts": 4,
     "scripts/workflow-permissions.ts": 7,
-    "tooling/rspack-config/src/index.ts": 5
+    "tooling/rspack-config/src/index.ts": 5,
+    "apps/api/src/extensions/plan-settings.ts": 1,
+    "apps/api/src/projects/repository/repository-row.ts": 2
   }
 }
