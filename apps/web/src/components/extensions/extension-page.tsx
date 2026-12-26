@@ -36,6 +36,7 @@ import {
 import { AddModuleDialog } from "#src/components/extensions/add-module-dialog";
 import { DependenciesTab } from "#src/components/extensions/dependency-set";
 import { ExtensionMark, TierBadge, UnlistedTag } from "#src/components/extensions/extension-look";
+import { targetsText } from "#src/components/extensions/extension-names";
 import {
   Part,
   Row,
@@ -45,6 +46,7 @@ import {
   useExtensionsChanged,
 } from "#src/components/extensions/extension-parts";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
+import { ExtensionSettingsTab } from "#src/components/extensions/extension-settings-tab";
 import { Install, InstallingTag } from "#src/components/extensions/listed-install";
 import {
   listingOf,
@@ -57,7 +59,6 @@ import {
   NeededByNote,
 } from "#src/components/extensions/maintenance";
 import { ListedBadges, ListedMark } from "#src/components/extensions/marketplace";
-import { ExtensionSettings } from "#src/components/extensions/settings/extension-settings";
 import { FormError } from "#src/components/form";
 import { LoadError } from "#src/components/load-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
@@ -204,12 +205,13 @@ function Loaded({
       label: t("page.tabs.brings"),
       content: <Brings extension={extension} listed={listed} />,
     },
+    // What the extension has on a branch of the project: its applications, settings and services.
     ...(extension?.type === "module" && project !== undefined
       ? [
           {
             value: "settings" as const,
             label: t("page.tabs.settings"),
-            content: <ExtensionSettings extension={extension} project={project} />,
+            content: <ExtensionSettingsTab extension={extension} project={project} />,
           },
         ]
       : []),
@@ -553,7 +555,7 @@ function Brings({
                     language: extension.language,
                     family: t(`family.${extension.family}`),
                   })
-                : t("panel.module", { targets: extension.targets.join(", ") })}
+                : t("panel.module", { targets: targetsText(extension.targets) })}
           </li>
           {extension !== undefined && (
             <li className="flex items-center gap-2 text-muted-foreground">

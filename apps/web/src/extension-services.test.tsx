@@ -432,7 +432,7 @@ describe("the settings of an extension in a project", () => {
     await expect.element(screen.getByText("Par le code du projet")).toBeVisible();
     await screen.getByRole("switch", { name: "Stripe : Fichiers" }).click();
     await apply.click();
-    await expect.element(screen.getByText(/C'est écrit en brouillons sur dev/)).toBeVisible();
+    await expect.element(screen.getByText(/^Appliqué en brouillons sur dev/)).toBeVisible();
     expect(sent.choices).toEqual([{ branch: "dev", allow: { [STRIPE]: ["email"] } }]);
     expect(sent.adds).toEqual([]);
     // It starts again from what the branch says now.
@@ -492,5 +492,15 @@ describe("the settings of an extension in a project", () => {
     await expect.element(screen.getByText(/Cette branche a la version 1.1.0/)).toBeVisible();
     await expect.element(screen.getByRole("switch", { name: "Mode test" })).toBeDisabled();
     await expect.element(screen.getByRole("switch", { name: "Stripe : E-mails" })).toBeEnabled();
+  });
+
+  it("say when the services could not be read, and stay open for the rest", async () => {
+    withServices();
+    worker.use(
+      http.get("*/projects/:projectId/services", () => new HttpResponse(null, { status: 500 })),
+    );
+    const screen = await open();
+    await expect.element(screen.getByText("Les services n'ont pas pu être lus.")).toBeVisible();
+    await expect.element(screen.getByRole("switch", { name: "Mode test" })).toBeEnabled();
   });
 });

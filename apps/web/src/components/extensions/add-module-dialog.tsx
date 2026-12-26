@@ -37,6 +37,11 @@ import {
   BringsList,
   type BringsKind,
 } from "#src/components/extensions/extension-brings";
+import {
+  defaultSettings,
+  type Settings,
+  SettingsFields,
+} from "#src/components/extensions/extension-settings";
 import { isUnmaintained, listingOf } from "#src/components/extensions/listing";
 import { MaintenanceNotice } from "#src/components/extensions/maintenance";
 import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
@@ -62,10 +67,7 @@ import {
 import {
   type Applications,
   ApplicationsField,
-  defaultsOf,
   Group,
-  type Settings,
-  SettingsFields,
 } from "#src/components/extensions/settings/plan-fields";
 import {
   canWritePlan,
@@ -326,7 +328,7 @@ function AddForm(props: FormProps) {
         read={read.data}
         installed={installed}
         initialApps={installed?.apps ?? onlyFitting(read.data, extension)}
-        initialSettings={{ ...defaultsOf(extension), ...installed?.settings }}
+        initialSettings={{ ...defaultSettings(extension), ...installed?.settings }}
       />
     </>
   );
@@ -533,9 +535,9 @@ function Choices({
         {here === "settings" && (
           <SettingsFields
             extension={extension}
-            value={settings}
-            onChange={setSettings}
+            settings={settings}
             disabled={busy}
+            onChange={(name, next) => setSettings((now) => ({ ...now, [name]: next }))}
           />
         )}
 
