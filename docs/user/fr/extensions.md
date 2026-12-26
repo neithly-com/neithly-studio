@@ -21,6 +21,8 @@ La page met ce qu'elle dit à gauche et, à droite, ce que l'outil sait : versio
 
 L'onglet **Versions** liste chaque version d'une extension du catalogue, groupée par version majeure, avec une recherche et une case pour voir les préversions. Chaque ligne dit sa date, si c'est la version installée ou la dernière, si elle porte une faille connue, et l'ampleur du saut (majeure, mineure ou correctif). Appuyez sur une ligne pour lire ses notes de version, ce qu'elle demande aux autres extensions et à l'outil. La dernière version a un bouton principal ; une plus ancienne propose **Revenir à** elle, après une question, car revenir en arrière peut retirer ce qu'une version plus récente a ajouté. Une version révoquée par le registre ne propose aucun bouton.
 
+L'onglet **Réglages** d'un module qui en a montre ce qu'il a sur une branche du projet, lu depuis cette branche : les applications et chaque réglage. Changez-en un, et l'onglet dit combien de fichiers seraient réécrits ; **Appliquer en brouillons** les écrit en brouillons de la branche, sans rien commiter. Une branche protégée se lit ici et ne se modifie jamais : ses réglages se modifient sur une autre branche.
+
 L'onglet **Dépendances** dit ce que l'extension donne, puis ce qu'elle demande sous forme de tableau : le nom (appuyez dessus pour ouvrir cette extension), la plage demandée, la version que le projet a et un état (présente ou manque) quand un projet est ouvert, puis ce avec quoi elle ne va pas et ce à quoi elle s'adapte.
 
 Une version révoquée par le registre est marquée sur sa carte, et sa page demande de la mettre à jour.
@@ -126,6 +128,8 @@ pnpm neithly-studio extension check <folder>
 ```
 
 Pour voir les écrans de ton extension pendant que tu les écris, lance `pnpm neithly-studio extension preview <dossier>` et ouvre l'adresse affichée (sur ta machine seulement). La page se redessine quand tu enregistres un fichier, liste les textes manquants de chaque langue, et n'écrit rien dans ton dossier. Les comptes et les simulations viennent de données inventées ; l'écran d'une extension tierce n'est jamais montré dans l'outil lui-même.
+
+Pour essayer ton extension là où elle vit vraiment, lance `pnpm neithly-studio extension dev <dossier>`. La commande fait un projet de test dans `<dossier>/.neithly-studio` (caché, et hors de git), y installe ton extension comme le fait l'outil, et lance son API ; à chaque fichier enregistré, l'extension est installée de nouveau et l'API redémarre. Les extensions que la tienne requiert sont installées aussi, depuis les dossiers voisins ou donnés avec `--with <dossier>` (à répéter pour plusieurs). `--set nom=valeur` choisit le réglage d'un plan, et `--port` le port de l'API (3000). Elle demande `pnpm` et le réseau, et refuse pour l'instant une extension qui a des tables. Une erreur dans `extension.ts` est dite avec sa ligne.
 
 Un fichier `LICENSE` à la racine de ton module est copié dans chaque projet qui l'ajoute, pour que sa
 mention suive ton code.
