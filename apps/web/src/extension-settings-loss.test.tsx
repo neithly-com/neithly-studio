@@ -65,6 +65,7 @@ const planOf = (reset: boolean): ExtensionPreview => ({
   globalPrefix: null,
   baseAddress: null,
   addressChanges: [],
+  tableTypes: [],
   takenRoutes: [],
   plan: `reset=${reset}`,
   settings: { reset },

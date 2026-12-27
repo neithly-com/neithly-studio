@@ -1,4 +1,5 @@
-import type { AnyPgColumn, AnyPgTable } from "drizzle-orm/pg-core";
+import { is } from "drizzle-orm";
+import { type AnyPgColumn, type AnyPgTable, PgColumn } from "drizzle-orm/pg-core";
 
 // What a project writes in `packages/db/src/table-types.ts` (ADR 0100): which of its tables has a
 // type, and which of its columns answers each need. Apart from what extensions import, which reads
@@ -36,8 +37,8 @@ export function linked<T extends AnyPgTable>(
 ): LinkedTable {
   const column = (name: string) => {
     const found = Object.entries(table).find(([key]) => key === name)?.[1];
-    if (found === undefined) throw new Error(`The table has no column ${name}`);
-    return found as AnyPgColumn;
+    if (!is(found, PgColumn)) throw new Error(`The table has no column ${name}`);
+    return found;
   };
   return {
     table,

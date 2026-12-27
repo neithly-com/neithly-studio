@@ -1,8 +1,8 @@
 import { posix } from "node:path";
 
 import { eventName } from "./event-files";
-import { importsOf, partsIn, tokensOf } from "./source-tokens";
-import { readWorkflow, stepCalls, textOf } from "./workflow-files";
+import { importsOf, partsIn, stringOf, tokensOf } from "./source-tokens";
+import { readWorkflow, stepCalls } from "./workflow-files";
 
 /**
  * Whether the runs under way of a workflow of an extension can go on with another code of it, and
@@ -157,7 +157,7 @@ function replayed(file: string, read: ReadFile): string | undefined {
   for (const [name, source] of [...names].sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (!used.has(name)) continue;
     const [quoted = "", what = ""] = source.split("#");
-    const path = textOf([quoted]);
+    const path = stringOf([quoted]);
     const target = path?.startsWith(".") ? resolved(file, path, read) : undefined;
     // A file of the package that is not found: what it says is not known.
     if (target === undefined && path?.startsWith(".")) return undefined;

@@ -36,6 +36,13 @@ export const LETTERS = {
   paths: ["src/send-letter.route.ts", "src/kept.answer.ts"],
 };
 
+/** It works on tables of the project, matched as the tool writes it (ADR 0100). */
+export const TEAMS = {
+  folder: "witness-tables",
+  id: "nocode/teams",
+  paths: ["src/people.ts", "src/groups.type.ts", "src/members.table.ts"],
+};
+
 /** The files of a witness extension, by their path in it. */
 export const witnessFile = (folder: string) => (path: string) =>
   readFileSync(join(FIXTURES, folder, path.replace(/^src\//, "")), "utf8");

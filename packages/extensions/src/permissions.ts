@@ -3,6 +3,7 @@ import { engineVersion, type Extension, toolEngine } from "./extension";
 import { hookPoint } from "./index";
 import type { Plan, PlanOperation } from "./plan";
 import { ANSWERS_POINT } from "./services";
+import { TABLE_TYPES_SINCE } from "./table-needs";
 import { workflowName, WORKFLOWS_POINT } from "./workflow-files";
 
 type Announced = {
@@ -11,6 +12,8 @@ type Announced = {
   name: string;
   /** The point of the project it plugs into, which an older tool may not have. */
   point?: string;
+  /** The first version of the tool that knows it, for what plugs into no point. */
+  since?: string;
 };
 
 /** How a manifest announces an operation of a plan: what `build` writes and `check` asks for. */
@@ -34,6 +37,9 @@ export function announcedBy(operation: PlanOperation): Announced {
       return { list: "asks", name: operation.service, point: ANSWERS_POINT };
     case "answer":
       return { list: "answers", name: operation.service, point: ANSWERS_POINT };
+    case "type":
+    case "people":
+      return { name: "", since: TABLE_TYPES_SINCE };
     default:
       return { name: "" };
   }
@@ -61,16 +67,18 @@ export function permissionProblems(plan: Plan, extension: Extension, path: strin
   };
   const problems: string[] = [];
   for (const operation of plan.operations) {
-    const { list, name, point } = announcedBy(operation);
+    const said = announcedBy(operation);
+    const { list, name } = said;
     if (list !== undefined && !(permissions[list] ?? []).includes(name)) {
       problems.push(`extension.json: permissions.${list} does not name ${name}, which ${path} has`);
     }
     // An older tool has no such point: it must not offer the extension.
-    const since = point === undefined ? undefined : hookPoint(point)?.since;
+    const since =
+      said.since ?? (said.point === undefined ? undefined : hookPoint(said.point)?.since);
     const engine = toolEngine(engines);
     if (since !== undefined && (engine === undefined || engineVersion(engine) < since)) {
       problems.push(
-        `extension.json: engines["neithly-studio"] has to be >=${since} or later, the first version with ${point}`,
+        `extension.json: engines["neithly-studio"] has to be >=${since} or later, the first version with ${said.point ?? "the types of tables"}`,
       );
     }
   }
