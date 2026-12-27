@@ -3,7 +3,7 @@
 // sideways, the page is never widened, the titles stay in view only in a big table, and a long name
 // wraps while a long value is cut with its whole text in its title.
 import "./styles.css";
-import { afterEach, describe, expect, it, onTestFinished } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { page as browser, userEvent } from "vitest/browser";
 
 import {
@@ -64,7 +64,12 @@ const sizes: Record<string, [number, number]> = {
   edge399: [133, 3],
   edge400: [100, 4],
 };
-const all = Object.entries(sizes).map(([name, [, count]]) => wide(name, count));
+// One word of 120 characters, with nothing to break after: it must still stop at three lines.
+const LONG_NAME = "a".repeat(120);
+const all = [
+  ...Object.entries(sizes).map(([name, [, count]]) => wide(name, count)),
+  { ...wide("named", 3), columns: [column("id", "text", true), column(LONG_NAME), column("b")] },
+];
 const asked: Record<string, string>[] = [];
 
 mockApi(
@@ -74,7 +79,7 @@ mockApi(
   getListEnvironmentRowsMockHandler(({ request, params }) => {
     const query = Object.fromEntries(new URL(request.url).searchParams);
     asked.push(query);
-    const [total] = sizes[params.table as string] ?? [0];
+    const [total] = sizes[params.table as string] ?? [12];
     const table = all.find((item) => item.name === params.table)!;
     return rowsOf(table, total ?? 0, Number(query.offset ?? 0));
   }),
@@ -252,4 +257,17 @@ describe("what the table already did", () => {
   });
 });
 
-void onTestFinished;
+describe("a very long name of a column", () => {
+  it("is cut at three lines, whole in its title, its sort button still reachable", async () => {
+    const screen = await open("named");
+    const sort = screen.getByRole("button", { name: `Trier par ${LONG_NAME}` });
+    await expect.element(sort).toBeVisible();
+    const text = sort.element().querySelector("[title]");
+    expect(text?.getAttribute("title")).toBe(LONG_NAME);
+    const lineHeight = Number.parseFloat(getComputedStyle(text!).lineHeight);
+    expect(text!.getBoundingClientRect().height).toBeLessThanOrEqual(lineHeight * 3 + 1);
+    // The button still works.
+    await sort.click();
+    await expect.poll(() => asked.at(-1)?.sort).toBe(LONG_NAME);
+  });
+});

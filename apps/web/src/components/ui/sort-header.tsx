@@ -1,6 +1,8 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { ClampedTitle } from "#src/components/ui/cut-text";
+
 export type SortDirection = "ascending" | "descending";
 
 /** What `aria-sort` says of a header: its direction when the list is sorted by it, else nothing. */
@@ -18,12 +20,18 @@ export function SortButton({
   direction,
   onClick,
   children = label,
+  clampTitle,
 }: {
   label: string;
   direction: SortDirection | undefined;
   onClick: () => void;
   /** What it shows, its label by default: a name with its places to break, say. */
   children?: React.ReactNode;
+  /**
+   * The whole text, when the label is cut at three lines. Only the text is clamped, never the
+   * button: its target (`hit-area`) lives outside its box and a clamp around it would clip it.
+   */
+  clampTitle?: string;
 }) {
   const { t } = useTranslation(["shell", "common"]);
   return (
@@ -33,7 +41,11 @@ export function SortButton({
       aria-label={t("common:sortBy", { label })}
       className="hit-area inline-flex min-h-[24px] items-center gap-1 rounded-sm transition-colors duration-fast ease-move outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span>{children}</span>
+      {clampTitle === undefined ? (
+        <span>{children}</span>
+      ) : (
+        <ClampedTitle title={clampTitle}>{children}</ClampedTitle>
+      )}
       {direction === "descending" && <ArrowDown aria-hidden className="size-3" />}
       {direction === "ascending" && <ArrowUp aria-hidden className="size-3" />}
     </button>
