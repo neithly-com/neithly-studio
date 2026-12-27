@@ -1,6 +1,6 @@
 import "./styles.css";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
@@ -201,6 +201,8 @@ describe("what an assistant asks of the person of its key", () => {
     const held = new Promise<void>((resolve) => {
       answer = resolve;
     });
+    // MSW stops only once every request it holds is answered.
+    onTestFinished(() => answer());
     worker.use(
       http.get(`*/repository/jobs/${JOB}`, async () => {
         await held;
