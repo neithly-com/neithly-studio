@@ -10,6 +10,8 @@ The tool holds your code and its keys. Reach it through a VPN (Tailscale, WireGu
 
 ## 1. Prepare the server
 
+Plan the memory of the server: each application running in Dev takes about 150 MB at rest, on top of the tool's own services. It grows with the use of the application, and an application that goes past 1 GB is restarted. The tool sets no limit on the number of applications; the memory of the server is the limit.
+
 Install [Docker Engine](https://docs.docker.com/engine/install/). Nothing else on the server: the commands below already ask Docker to rotate the logs of the tool.
 
 ## 2. Start the tool
