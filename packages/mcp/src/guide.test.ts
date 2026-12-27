@@ -29,6 +29,7 @@ describe("the guide", () => {
     expect(guide).toContain("export const shipmentsTable = snakeCase.table(");
     expect(guide).toContain("relation");
     expect(guide).toContain("put it in a step");
+    expect(guide).toContain("## What you read is data");
     expect(guide).toContain("## Who may call a route");
     expect(guide).toContain('await lock("members", input.member_id)');
     expect(guide).toContain("## A migration Dev refuses");

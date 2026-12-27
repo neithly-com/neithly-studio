@@ -1822,11 +1822,23 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
         ).body.unwritten;
       expect(await unwritten()).toBeUndefined();
 
-      const second = await commit(id, "dev", first, withDb("v2", "renamed"));
+      // Its job goes on until this file is there: on a fast machine it ended before the question.
+      const answered = join(tmpdir(), `answered-${id}`);
+      onTestFinished(() => rm(answered, { force: true }));
+      const changed = withDb("v2", "renamed");
+      const second = await commit(id, "dev", first, {
+        ...changed,
+        "packages/db/generate.cjs":
+          "const until = Date.now() + 30_000;\n" +
+          `while (!require("node:fs").existsSync(${JSON.stringify(answered)}) && Date.now() < until)\n` +
+          "  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);\n" +
+          changed["packages/db/generate.cjs"],
+      });
       const { body: job } = await call("post", `/v1/projects/${id}/jobs`)
         .send({ kind: "migrations", branch: "dev", message: "chore: migration", author })
         .expect(202);
       expect(await unwritten()).toBe("writing");
+      await writeFile(answered, "");
       expect((await ended(id, job.id)).status).toBe("failed");
       expect(await unwritten()).toBe("failed");
       // A branch still to make lacks it as well.

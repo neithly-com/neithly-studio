@@ -13,7 +13,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Environment, Project } from "#src/api/generated/api.schemas";
 import { OutageIcon, useDeploying } from "#src/components/environment-outage";
-import { type EnvironmentSummary, summaryOf } from "#src/components/environment-state";
+import { type EnvironmentSummary, isUnasked, summaryOf } from "#src/components/environment-state";
 import { LastOpened } from "#src/components/last-opened";
 import { ProjectMark } from "#src/components/place-mark";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
@@ -32,6 +32,7 @@ import {
 } from "#src/lib/links";
 import { projectImageUrl } from "#src/lib/project-images";
 import { accentOf, PLACE_COLOR } from "#src/lib/ui/appearance";
+import { useInView } from "#src/lib/ui/in-view";
 import { cn } from "#src/lib/utils";
 
 /**
@@ -235,20 +236,28 @@ function EnvironmentPills({ project }: { project: Project }) {
 function EnvironmentPill({ project, environment }: { project: Project; environment: Environment }) {
   const { t } = useTranslation(["projects", "common"]);
   const ids = placeOf(project, environment);
-  const health = useEnvironmentHealth(ids);
+  // Only a pill on screen reads its state: a home page of 200 projects made 800 reads at its opening.
+  const [watch, inView] = useInView<HTMLAnchorElement>();
+  const health = useEnvironmentHealth(ids, inView);
   const deploying = useDeploying(
     project.id,
     environment,
     !health.isError && outageOf(health.data, false) !== undefined,
+    inView,
   );
   const summary = summaryOf(health.data, health.isError, deploying);
-  const label = t("common:labelled", { label: environment.name, text: summary.text });
+  // Not asked yet (off screen): the name alone, with the room of its mark, and nothing said of a check.
+  const unasked = isUnasked(health);
+  const label = unasked
+    ? environment.name
+    : t("common:labelled", { label: environment.name, text: summary.text });
   return (
     // Grown from nothing, each to its own width at most: the room is shared out evenly, so a long
     // name gives way before a short one, and never past its dot and its mark.
     <li className="max-w-fit min-w-16 grow basis-0">
       <Link
         {...overviewLink(ids)}
+        ref={watch}
         title={label}
         className="inline-flex min-h-[max(1.5rem,24px)] max-w-full items-center gap-1.5 rounded-full border px-2 text-xs font-medium transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 active:transition-none pointer-coarse:min-h-11"
       >
@@ -260,8 +269,14 @@ function EnvironmentPill({ project, environment }: { project: Project; environme
           )}
         />
         <span className="truncate">{environment.name}</span>
-        <SummaryMark summary={summary} />
-        <span className="sr-only">{t("common:afterLabel", { text: summary.text })}</span>
+        {unasked ? (
+          <span aria-hidden className="size-3.5 shrink-0" />
+        ) : (
+          <SummaryMark summary={summary} />
+        )}
+        {!unasked && (
+          <span className="sr-only">{t("common:afterLabel", { text: summary.text })}</span>
+        )}
       </Link>
     </li>
   );

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { applicationTypeSchema } from "./projects";
 import { branchNameSchema } from "./repository";
 import { say } from "./say";
+import { askedTypesSchema, tableMatchSchema } from "./table-types";
 
 // The extensions of an instance (ADR 0036), as the API and the console share them: each imported
 // from a folder of a public GitHub repository. The tool ships none.
@@ -337,6 +338,8 @@ export const projectServicesSchema = z.object({
       service: serviceNameSchema,
       who: answererSchema.nullable(),
       options: z.array(answererSchema),
+      /** The variables who answers reads, when it is an extension: an environment may lack one. */
+      variables: z.array(z.string()),
       askedBy: z.array(
         z.object({
           key: z.string(),
@@ -385,6 +388,17 @@ export const addExtensionSchema = z.object({
       }),
     )
     .optional(),
+  /**
+   * The elements of the extension turned off, by id (ADR 0097): `route:POST /auth/forgot`. Left out,
+   * an update keeps those the project has; an empty list turns them all on. One that is locked or
+   * unknown is refused, with the reason.
+   */
+  off: z.array(z.string().max(300)).max(500).optional(),
+  /**
+   * The tables of the project the extensions work on (ADR 0100): the preview says which are asked for
+   * (`tableTypes`).
+   */
+  tableTypes: z.array(tableMatchSchema).max(20).optional(),
   /**
    * The extension chosen for each capability it asks for, by capability (ADR 0091): `auth.user@1`
    * to `neithly-com/basic-auth`. The tool never chooses between several.
@@ -477,9 +491,49 @@ export const extensionPreviewSchema = z.object({
       ),
     }),
   ),
+  /**
+   * The elements of the extension asked for that the developer may turn off one by one (ADR 0097),
+   * with why one cannot be and whether it is off: by their choice, or because the elements it
+   * served are (`followedBy`).
+   */
+  elements: z.array(
+    z.object({
+      id: z.string(),
+      kind: z.enum(["workflow", "event", "table", "route", "env", "file"]),
+      name: z.string(),
+      lock: z.enum(["required", "called", "event"]).nullable(),
+      off: z.boolean(),
+      followedBy: z.array(z.string()),
+    }),
+  ),
+  /** What the extensions ask of the tables of the project, and what answers it so far (ADR 0100). */
+  tableTypes: askedTypesSchema,
   routes: z.array(z.object({ method: z.string(), path: z.string() })),
   /** The blocks it adds to the editor, by the name of their file and their category: no code is read. */
   blocks: z.array(z.object({ name: z.string(), category: z.string() })),
+  /** The events it sends, by the text of each and the file that says it (ADR 0097). */
+  events: z.array(
+    z.object({
+      file: z.string(),
+      label: z.string(),
+      /** The name of the extension written along with it that has this one; null for its own. */
+      extension: z.string().nullable(),
+    }),
+  ),
+  /** The workflows of all that is written, with what starts each: none starts by itself unsaid. */
+  workflows: z.array(
+    z.object({
+      file: z.string(),
+      label: z.string(),
+      extension: z.string().nullable(),
+      /** The text of the event of the extension that starts it. */
+      event: z.string().nullable(),
+      /** Or the time it starts at: a cron expression of five fields, read in the time zone. */
+      schedule: z.object({ cron: z.string(), timezone: z.string() }).nullable(),
+      /** The project does not have it yet. */
+      added: z.boolean(),
+    }),
+  ),
   env: z.array(z.object({ name: z.string(), secret: z.boolean() })),
   providers: z.array(z.object({ kind: z.string(), name: z.string() })),
   /** The hook points it plugs into (ADR 0076), by their name: the console says what each is. */
@@ -506,7 +560,10 @@ export const extensionPreviewSchema = z.object({
       unanswered: z.array(z.string()),
     }),
   ),
-  /** The updates among them that lose a name the project has (#1970): rows, values or choices with it. */
+  /**
+   * Those that lose a name the project has (#1970): rows, values or choices with it. `from` is `to`
+   * when other settings of the same version take it out (#2021).
+   */
   updates: z.array(
     z.object({
       key: z.string(),
@@ -517,7 +574,7 @@ export const extensionPreviewSchema = z.object({
       repository: z.string(),
       gone: z.array(
         z.object({
-          kind: z.enum(["table", "column", "variable", "setting"]),
+          kind: z.enum(["table", "column", "variable", "setting", "route"]),
           /** The table of a column. */
           table: z.string().nullable(),
           name: z.string(),

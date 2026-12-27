@@ -187,3 +187,53 @@ describe("the event of an extension", () => {
     });
   });
 });
+
+it("says nothing wrong of the workflows of an extension, nor of those kept for their runs", () => {
+  const text = `import { workflow } from "@repo/extension-sdk";
+import paid from "./payment-received.event";
+
+export default workflow("Thank", { on: paid }, async ({ step }) => {
+  await step("Send", () => 1);
+});
+`;
+  for (const place of ["src", "kept/thank.v1/src"]) {
+    const { problems } = readFile(`packages/acme--stripe/${place}/thank.workflow.ts`, text);
+    expect(problems).toEqual([]);
+  }
+});
+
+describe("the workflows of an extension", () => {
+  const thank = (path: string, name = `{ en: "Thank", fr: "Remercier" }`) => ({
+    path: `packages/acme--stripe/${path}`,
+    text: `import { workflow } from "@repo/extension-sdk";
+import paid from "./payment-received.event";
+
+export default workflow(${name}, { on: paid }, async () => undefined);
+`,
+  });
+
+  it("are read by the name the engine gives them, those kept for their runs left out", () => {
+    const { elements, problems } = indexProject([
+      thank("src/thank-customer.workflow.ts"),
+      thank("kept/thank-customer.v1/src/thank-customer.workflow.ts", '"Thank"'),
+    ]);
+    expect(elements).toMatchObject([
+      {
+        kind: "extension-workflow",
+        slug: "acme--stripe--thank-customer",
+        extension: "acme--stripe",
+        label: { en: "Thank", fr: "Remercier" },
+      },
+    ]);
+    // Neither a missing module nor a missing version is said of them.
+    expect(problems).toEqual([]);
+  });
+
+  it("are none in a file that calls something else", () => {
+    const other = {
+      path: "packages/acme--stripe/src/odd.workflow.ts",
+      text: `import { workflow } from "./own";\nexport default workflow("Odd", {}, () => 1);\n`,
+    };
+    expect(indexProject([other]).elements).toEqual([]);
+  });
+});

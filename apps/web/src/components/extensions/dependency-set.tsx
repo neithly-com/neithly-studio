@@ -56,6 +56,14 @@ export function DependencySet({
   const namesByKey = new Map(preview.set.map((step) => [step.key, step.name]));
   const { nameOf: importedName } = useServerMessages();
   const nameOf = (key: string) => namesByKey.get(key) ?? importedName(key);
+  // Those that this change writes or adapts to; the other links of the project stay as they are.
+  const written = new Set(
+    preview.set.filter((step) => step.action !== "keep").map((step) => step.key),
+  );
+  const adaptations = preview.adaptations.filter(
+    ({ active, extension, to }) => active && (written.has(extension) || written.has(to)),
+  );
+  const added = preview.set.filter((step) => step.action === "add").length;
   const hasChoice = preview.choices.length > 0;
   const importable = preview.set.filter((step) => step.importFrom !== null);
   const followers = preview.set.filter((step) => step.follows.length > 0);
@@ -68,7 +76,7 @@ export function DependencySet({
     hasChoice ||
     preview.declaredConflicts.length > 0 ||
     preview.satisfied.length > 0 ||
-    preview.adaptations.length > 0;
+    adaptations.length > 0;
   if (!worth) return null;
   return (
     <div className="flex flex-col gap-3 text-sm">
@@ -128,7 +136,7 @@ export function DependencySet({
       )}
       {preview.set.length > 1 && (
         <div className="flex flex-col gap-1.5">
-          <p>{t("add.setCount", { count: preview.set.length })}</p>
+          {added > 0 && <p>{t("add.setCount", { count: added })}</p>}
           <ul className="flex flex-col gap-1 rounded-lg border p-2.5">
             {preview.set.map((step) => (
               <li key={step.key} className="flex flex-wrap items-baseline justify-between gap-2">
@@ -232,9 +240,9 @@ export function DependencySet({
         </div>
       ))}
 
-      {preview.adaptations.length > 0 && (
+      {adaptations.length > 0 && (
         <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
-          {preview.adaptations.map((each) => (
+          {adaptations.map((each) => (
             <li key={`${each.extension}-${each.to}`}>
               {t("add.adapts", { extension: nameOf(each.extension), to: nameOf(each.to) })}
             </li>

@@ -103,6 +103,9 @@ export const ADMIN_FEATURES = [
   // why the last ones were refused or failed (`/admin/v1/calls`, `/admin/v1/calls/problems`); the
   // statistics count the refusals apart from the failures (`stats/runs`, `refused`).
   "calls",
+  // Revision 29: the filter `duplicate` keeps the rows whose value, or values over several columns,
+  // another row holds too; no value of a row comes out (`rows.duplicates`).
+  "rows.duplicates",
   // Revision 26: the role of a person who signs in to the APIs, and whether they are blocked, changed
   // by a route of its own (ADR 0069). Only an app whose project has such people lists it.
   "people",
@@ -111,6 +114,12 @@ export const ADMIN_FEATURES = [
   // Revision 28: what a role and some profiles could do, counted by the simulator an extension
   // registered in the app (`POST /admin/v1/simulate/:extension`). Listed by an app that has one.
   "simulate",
+  // Revision 30: which table holds the people who sign in, and by which columns, whatever the project
+  // calls it (`tables[].people`, ADR 0100). Listed as `people` is.
+  "tables.people",
+  // Revision 31: what the extensions know of a person, and their actions on them, in the tab
+  // « Extensions » of their row (`people/extensions`, `people/actions`, ADR 0100). Listed as `people` is.
+  "people.extensions",
 ] as const;
 export type AdminFeature = (typeof ADMIN_FEATURES)[number];
 
@@ -535,6 +544,9 @@ export const ROW_FILTER_OPS = [
   "notNull",
   // Revision 15: one of a list of values (`rows.in`).
   "in",
+  // Revision 29: the rows whose value another row holds too (`rows.duplicates`); `value` may be
+  // `{ with: [other columns of the same uniqueness], ignoreCase: true }`.
+  "duplicate",
 ] as const;
 export type RowFilterOp = (typeof ROW_FILTER_OPS)[number];
 
@@ -584,6 +596,16 @@ export const adminTableSchema = z.object({
       onDelete: z.enum(DELETE_ACTIONS).optional(),
     }),
   ),
+  /** Revision 30: this table holds the people who sign in to the APIs, by these columns. */
+  people: z
+    .object({
+      id: z.string(),
+      /** Put together in this order; none, and only the id names a person. */
+      displayName: z.array(z.string()),
+      /** One that is true refuses the person; none, and no one can be blocked. */
+      blocked: z.array(z.string()),
+    })
+    .optional(),
 });
 
 /** Revision 6: the tables of the code of the project, and whether their rows may be written. */
@@ -594,6 +616,7 @@ export const adminTablesSchema = z.object({
 
 /** A row as plain JSON, by column: a date as text, a bigint as its digits. */
 export const adminRowValuesSchema = z.record(z.string(), z.unknown());
+export type AdminRowValues = z.output<typeof adminRowValuesSchema>;
 
 export const adminRowsSchema = z.object({
   rows: z.array(adminRowValuesSchema),
@@ -645,48 +668,6 @@ function isFilterList(text: string) {
   } catch {
     return false;
   }
-}
-
-/**
- * Whether a list of filters in JSON uses `in`, which only revision 15 reads: the platform asks
- * for it first, so that an older project is said to need regenerating rather than refusing.
- */
-export function filtersUseIn(text: string | undefined) {
-  const leaves = (nodes: readonly RowFilterNode[]): RowFilterNode[] =>
-    nodes.flatMap((node) =>
-      "all" in node ? leaves(node.all) : "any" in node ? leaves(node.any) : [node],
-    );
-  const parsed = parsedFilters(text);
-  return (
-    parsed !== undefined && leaves(parsed).some((filter) => "op" in filter && filter.op === "in")
-  );
-}
-
-/** The filters of a request as the admin API reads them, none when there are none or no good ones. */
-function parsedFilters(text: string | undefined) {
-  if (text === undefined) return undefined;
-  try {
-    return z.array(rowFilterSchema).parse(JSON.parse(text));
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * Whether a list of filters in JSON holds a group, which only revision 24 reads (`rows.groups`): the
- * platform asks for it first, as for `in`.
- */
-export function filtersUseGroups(text: string | undefined) {
-  return parsedFilters(text)?.some((node) => "all" in node || "any" in node) ?? false;
-}
-
-/** The columns a list of filters in JSON reads, those of its groups included. */
-export function filteredColumns(text: string | undefined) {
-  const columns = (nodes: readonly RowFilterNode[]): string[] =>
-    nodes.flatMap((node) =>
-      "all" in node ? columns(node.all) : "any" in node ? columns(node.any) : [node.column],
-    );
-  return columns(parsedFilters(text) ?? []);
 }
 
 /** Revision 6: what the platform asks of a page of rows, which it relays as it is. */
@@ -927,6 +908,7 @@ export const METRIC_WINDOWS = ["1h", "24h"] as const;
 export type MetricWindow = (typeof METRIC_WINDOWS)[number];
 /** Revision 9: the window of the measures, the last hour when not given. */
 export const adminMetricsQuerySchema = z.object({ window: z.enum(METRIC_WINDOWS).optional() });
+export type AdminMetricsQuery = z.output<typeof adminMetricsQuerySchema>;
 
 /** A value by bucket, in the order of `buckets`; none where nothing was measured. */
 const measured = z.array(z.number().nullable());

@@ -4,12 +4,31 @@ import { join } from "node:path";
 
 import { LOCK_FILE, readLock } from "@repo/extensions/apply";
 import { ExtensionStore } from "@repo/extensions/store";
-import { describe, expect, it, onTestFinished } from "vitest";
+import type { TableMatch } from "@repo/schemas";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { BranchChanges } from "#src/extensions/branch-changes";
 import type { GitHub } from "#src/extensions/github";
 import type { MarketplaceService } from "#src/extensions/marketplace.service";
+import {
+  badgeModule,
+  hashModule,
+  hookModule,
+  officialModule,
+  relatedModule,
+  servicesModule,
+  sharingModules,
+  tableModule,
+  teamsModule,
+} from "#src/extensions/modules.fixture";
 import { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
 import { sdkFiles } from "#src/extensions/sdk-files";
+import {
+  bellModule,
+  chimeModule,
+  echoFile,
+  eventFile,
+} from "#src/extensions/workflow-modules.fixture";
 import type { ApplicationsService } from "#src/projects/applications.service";
 import type { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import type { DraftsService } from "#src/projects/branches/drafts.service";
@@ -56,6 +75,7 @@ function instance() {
       targets: ["nestjs"],
       settings: { loud: { type: "boolean" } },
       permissions: { routes: ["GET /hello", "GET /shout"] },
+      optional: ["route:GET /shout"],
     }),
   );
   writeFileSync(
@@ -90,14 +110,21 @@ function instance() {
   hookModule(join(dir, "audit"), "audit", "Audit");
   hookModule(join(dir, "guard"), "guard", "Guard");
   bellModule(join(dir, "bell"));
+  teamsModule(join(dir, "teams"));
+  badgeModule(join(dir, "badge"));
   servicesModule(join(dir, "invoices"), "invoices", { asks: ["email", "files"] });
   servicesModule(join(dir, "smtp"), "smtp", { answers: "email" });
+  chimeModule(join(dir, "chime"));
+  relatedModule(join(dir, "tower"), "tower", { requires: [{ extension: "alice/chime" }] });
+  // Its plan says it starts on an event, its file at a time.
+  chimeModule(join(dir, "liar"), "liar", 'every: "minute"');
   relatedModule(join(dir, "needy"), "needy", { requires: [{ extension: "alice/hello" }] });
   relatedModule(join(dir, "pay"), "pay", {}, "2.0.0", { stripe: "^17.0.0" });
   writeFileSync(
     join(dir, "pay/CHANGELOG.md"),
     "## 2.0.0 - 2026-12-20\n\n- PAY_MODE is gone.\n\n## 1.0.0\n\n- First, with PAY_KEY.\n",
   );
+  sharingModules(dir);
   tableModule(join(dir, "shelf"));
   officialModule(join(dir, "scope"), "scope");
   officialModule(join(dir, "permissions"), "permissions", ["data/permissions.json"]);
@@ -110,237 +137,6 @@ function instance() {
     ],
   });
   return new ExtensionStore(dir);
-}
-
-/** A module of the tool itself, by its id: what it writes besides depends on the project. */
-function officialModule(folder: string, name: string, shipped: string[] = ["src/index.ts"]) {
-  mkdirSync(join(folder, "plans"), { recursive: true });
-  for (const [path, content] of [
-    [
-      "extension.json",
-      JSON.stringify({
-        manifest: 2,
-        kind: "module",
-        id: `neithly-com/${name}`,
-        name,
-        version: "1.0.0",
-        targets: ["nestjs"],
-      }),
-    ],
-    [
-      ".source.json",
-      JSON.stringify({
-        repository: "neithly-com/neithly-studio-extensions",
-        folder: name,
-        ref: "v1.0.0",
-        commit: "e".repeat(40),
-        installedAt: "2026-12-20T00:00:00.000Z",
-      }),
-    ],
-    [
-      "plans/default.json",
-      JSON.stringify({ plan: 1, settings: {}, operations: [{ op: "files", paths: shipped }] }),
-    ],
-    ...shipped.map((path) => [path, '{ "version": 1, "roles": [] }\n']),
-  ] as [string, string][]) {
-    mkdirSync(join(folder, path, ".."), { recursive: true });
-    writeFileSync(join(folder, path), content);
-  }
-}
-
-/** A module `hash` with a node, `hash-text`. */
-function hashModule(folder: string) {
-  mkdirSync(join(folder, "plans"), { recursive: true });
-  mkdirSync(join(folder, "src"));
-  writeFileSync(
-    join(folder, "extension.json"),
-    JSON.stringify({
-      manifest: 2,
-      kind: "module",
-      id: "alice/hash",
-      name: "Hash",
-      version: "1.0.0",
-      targets: ["nestjs"],
-    }),
-  );
-  writeFileSync(
-    join(folder, ".source.json"),
-    JSON.stringify({
-      repository: "alice/extensions",
-      folder: "hash",
-      ref: "v1.0.0",
-      commit: "d".repeat(40),
-      installedAt: "2026-12-20T00:00:00.000Z",
-    }),
-  );
-  writeFileSync(
-    join(folder, "src/hash-text.node.ts"),
-    'import { z } from "zod";\n\nexport default defineNode({ name: "Hash", input: z.object({ text: z.string() }), run });\n',
-  );
-  writeFileSync(
-    join(folder, "plans/default.json"),
-    JSON.stringify({
-      plan: 1,
-      settings: {},
-      operations: [
-        { op: "files", paths: ["src/hash-text.node.ts"] },
-        { op: "node", file: "src/hash-text.node.ts", category: "text" },
-      ],
-    }),
-  );
-}
-
-const eventFile = (name: string) =>
-  `import { event } from "@neithly-com/sdk";\nimport { z } from "zod";\n\nexport default event("${name}", { at: z.string() });\n`;
-
-/** A module that sends an event, `rung` (ADR 0097). */
-function bellModule(folder: string) {
-  relatedModule(folder, "bell", {
-    permissions: { events: ["rung"] },
-    engines: { "neithly-studio": ">=2026.12.27" },
-  });
-  writeFileSync(join(folder, "src/rung.event.ts"), eventFile("Rung"));
-  writeFileSync(
-    join(folder, "plans/default.json"),
-    JSON.stringify({
-      plan: 1,
-      settings: {},
-      operations: [
-        { op: "files", paths: ["src/rung.event.ts"] },
-        { op: "event", file: "src/rung.event.ts", label: "Rung" },
-      ],
-    }),
-  );
-}
-
-/** A module that asks for services of the project, or answers one (ADR 0104). */
-function servicesModule(
-  folder: string,
-  id: string,
-  { asks = [], answers }: { asks?: string[]; answers?: string },
-) {
-  relatedModule(folder, id, {
-    engines: { "neithly-studio": ">=2026.12.28" },
-    permissions: { asks, answers: answers ? [answers] : [] },
-  });
-  const file = `src/${answers ? `${id}.answer` : id}.ts`;
-  writeFileSync(
-    join(folder, file),
-    answers
-      ? `import { ${answers} } from "@neithly-com/sdk";\n\nexport default ${answers}.answer({});\n`
-      : `import { ${asks.join(", ")} } from "@neithly-com/sdk";\n\nexport default [${asks.join(", ")}];\n`,
-  );
-  writeFileSync(
-    join(folder, "plans/default.json"),
-    JSON.stringify({
-      plan: 1,
-      settings: {},
-      operations: [
-        { op: "files", paths: [file] },
-        ...asks.map((service) => ({ op: "ask", service })),
-        ...(answers ? [{ op: "answer", service: answers, file }] : []),
-      ],
-    }),
-  );
-}
-
-/** A module with one file, and the relations given (ADR 0091). */
-function relatedModule(
-  folder: string,
-  id: string,
-  relations: Record<string, unknown>,
-  version = "1.0.0",
-  catalog?: Record<string, string>,
-) {
-  mkdirSync(join(folder, "plans"), { recursive: true });
-  mkdirSync(join(folder, "src"));
-  const file = `src/${id}.ts`;
-  const json = {
-    "extension.json": {
-      manifest: 2,
-      kind: "module",
-      id: `alice/${id}`,
-      name: id,
-      version,
-      targets: ["nestjs"],
-      ...relations,
-    },
-    ".source.json": {
-      repository: "alice/extensions",
-      folder: id,
-      ref: "v1.0.0",
-      commit: "f".repeat(40),
-      installedAt: "2026-12-20T00:00:00.000Z",
-    },
-    "plans/default.json": {
-      plan: 1,
-      settings: {},
-      operations: [
-        { op: "files", paths: [file] },
-        ...(catalog ? [{ op: "dependency", catalog }] : []),
-      ],
-    },
-  };
-  for (const [path, content] of Object.entries(json)) {
-    writeFileSync(join(folder, path), JSON.stringify(content));
-  }
-  writeFileSync(join(folder, file), "export default 1;\n");
-}
-
-/** A module with a table, `shelf_books`. */
-function tableModule(folder: string) {
-  relatedModule(folder, "shelf", { permissions: { tables: ["shelf_books"] } });
-  const file = "src/books.table.ts";
-  writeFileSync(join(folder, file), `export const books = snakeCase.table("shelf_books", {});\n`);
-  writeFileSync(
-    join(folder, "plans/default.json"),
-    JSON.stringify({
-      plan: 1,
-      settings: {},
-      operations: [
-        { op: "files", paths: [file] },
-        { op: "table", name: "shelf_books", file },
-      ],
-    }),
-  );
-}
-
-/** A module whose only contribution is a hook, at `nestjs.imports@1`. */
-function hookModule(folder: string, id: string, name: string) {
-  mkdirSync(join(folder, "plans"), { recursive: true });
-  mkdirSync(join(folder, "src"));
-  const file = `src/${id}.hook.ts`;
-  const json = {
-    "extension.json": {
-      manifest: 2,
-      kind: "module",
-      id: `alice/${id}`,
-      name,
-      version: "1.0.0",
-      targets: ["nestjs"],
-      permissions: { hooks: ["nestjs.imports@1"] },
-      engines: { "neithly-studio": ">=2026.12.23" },
-    },
-    ".source.json": {
-      repository: "alice/extensions",
-      folder: id,
-      ref: "v1.0.0",
-      commit: "e".repeat(40),
-      installedAt: "2026-12-20T00:00:00.000Z",
-    },
-    "plans/default.json": {
-      plan: 1,
-      settings: {},
-      operations: [
-        { op: "files", paths: [file] },
-        { op: "hook", at: "nestjs.imports@1", file },
-      ],
-    },
-  };
-  for (const [path, content] of Object.entries(json)) {
-    writeFileSync(join(folder, path), JSON.stringify(content));
-  }
-  writeFileSync(join(folder, file), "export default 1;\n");
 }
 
 /** GitHub, holding `hello` 0.9.0, whose route said 0, and `pay` 1.0.0, at commit b…b. */
@@ -356,6 +152,9 @@ function github(downloads: string[] = [], down = false) {
       mkdirSync(join(root, "bell/src"), { recursive: true });
       writeFileSync(join(root, "bell/src/rung.event.ts"), eventFile("Rung"));
       writeFileSync(join(root, "bell/src/muted.event.ts"), eventFile("Muted"));
+      // The one before: its `echo` gave 0.
+      chimeModule(join(root, "chime"));
+      writeFileSync(join(root, "chime/src/echo.workflow.ts"), echoFile(0));
       relatedModule(join(root, "pay"), "pay", {}, "1.0.0", { stripe: "^14.0.0" });
       writeFileSync(join(into, "secret.txt"), "not for the project\n");
       return root;
@@ -456,6 +255,7 @@ function service(
       if (searchDown) throw new ExecutorError(503, "executor_unavailable", "The search is down");
       return searchIn(project, query);
     },
+    fileList: async () => ({ paths: Object.keys(project) }),
     describeWorkspace: async () => ({ branches: [{ name: "main" }, { name: "ext/alice--hello" }] }),
     // As the fake executor of the projects: one side's change, or both in markers.
     mergeTexts: async (_: string, input: { ours: string; ancestor: string; theirs: string }) =>
@@ -556,7 +356,6 @@ function service(
       instance(),
       applications as unknown as ApplicationsService,
       executor as unknown as ExecutorClient,
-      repositories as unknown as RepositoryService,
       github(downloads, down) as unknown as GitHub,
       drafts as unknown as DraftsService,
       {
@@ -567,6 +366,10 @@ function service(
         },
       } as unknown as BranchCommits,
       marketplace as unknown as MarketplaceService,
+      new BranchChanges(
+        repositories as unknown as RepositoryService,
+        drafts as unknown as DraftsService,
+      ),
       { TOOL_VERSION: "2026.12.28" },
     ),
   };
@@ -634,6 +437,33 @@ describe("adding a module to a project", () => {
       change: "added",
     });
     expect(commits).toEqual([]);
+  });
+
+  it("lists the elements the person may turn off, and leaves out what is turned off (#2069)", async () => {
+    const { extensions } = service();
+    const body = { branch: "main", apps: ["api"], settings: { loud: true } };
+    const all = await extensions.preview("p", "alice--hello", body);
+    expect(all.elements).toEqual([
+      expect.objectContaining({ id: "route:GET /hello", lock: "required", off: false }),
+      expect.objectContaining({ id: "route:GET /shout", lock: null, off: false }),
+    ]);
+    const off = await extensions.preview("p", "alice--hello", {
+      ...body,
+      off: ["route:GET /shout"],
+    });
+    expect(off.problems).toEqual([]);
+    expect(off.routes).toEqual([
+      { method: "GET", path: "/hello" },
+      { method: "GET", path: "/shout" },
+    ]);
+    expect(off.files.map(({ path }) => path)).not.toContain(
+      "packages/alice--hello/src/shout.route.ts",
+    );
+    const locked = await extensions.preview("p", "alice--hello", {
+      ...body,
+      off: ["route:GET /hello"],
+    });
+    expect(locked.problems).toEqual(["route:GET /hello cannot be turned off: Hello needs it"]);
   });
 
   it("still shows the preview, without the taken routes, when the executor cannot search (#1993)", async () => {
@@ -794,6 +624,24 @@ describe("adding a module to a project", () => {
     expect(formatted).toContain(LOCK_FILE);
     expect(formatted.every((path) => /\.(ts|json)$/.test(path))).toBe(true);
     expect(commits[0]!.changes.map((change) => change.path).sort()).toEqual([...formatted].sort());
+  });
+
+  it("adds the files as they are when they cannot be formatted, and logs only a failure of the executor", async () => {
+    for (const [status, problem, logs] of [
+      [400, "invalid", false],
+      [503, "executor_unavailable", true],
+    ] as const) {
+      const { extensions, commits } = service();
+      const warn = vi.spyOn(extensions["changes"]["logger"], "warn").mockImplementation(() => {});
+      vi.spyOn(extensions["changes"]["repositories"], "format").mockRejectedValue(
+        new ExecutorError(status, problem, "No format"),
+      );
+      await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
+      expect(commits[0]!.changes.map((change) => change.path)).toContain(LOCK_FILE);
+      const line = expect.stringContaining(`${LOCK_FILE} is not formatted: No format`);
+      if (logs) expect(warn).toHaveBeenCalledWith(line);
+      else expect(warn).not.toHaveBeenCalledWith(line);
+    }
   });
 
   it("refuses an application of another kind, and an extension the instance does not have", async () => {
@@ -1116,6 +964,55 @@ describe("updating a module of a project", () => {
     expect((await extensions.preview("p", "alice--pay", body)).updates).toEqual([]);
   });
 
+  it("says the names other settings of the same version take out, with no note (#2021)", async () => {
+    const project = {
+      ...PROJECT,
+      "packages/alice--hello/src/hello.route.ts": "export default 1;\n",
+      [LOCK_FILE]: JSON.stringify({
+        version: 1,
+        extensions: {
+          "alice--hello": {
+            id: "alice/hello",
+            version: "1.0.0",
+            settings: { loud: true },
+            plan: "loud=true",
+            apps: ["api"],
+            source: { repository: "alice/extensions", folder: "hello", commit: "c".repeat(40) },
+            files: ["src/hello.route.ts"],
+            tables: [],
+            env: [{ name: "HELLO_VOLUME", secret: false }],
+            routes: [],
+            providers: [],
+            nodes: [],
+            overrides: {},
+          },
+        },
+      }),
+    };
+    const { extensions } = service(project);
+    const preview = async (loud: boolean) =>
+      (
+        await extensions.preview("p", "alice--hello", {
+          branch: "main",
+          apps: ["api"],
+          settings: { loud },
+        })
+      ).updates;
+    expect(await preview(false)).toEqual([
+      {
+        key: "alice--hello",
+        name: "Hello",
+        from: "1.0.0",
+        to: "1.0.0",
+        repository: "alice/extensions",
+        gone: [{ kind: "variable", table: null, name: "HELLO_VOLUME" }],
+        notes: [],
+        silent: [],
+      },
+    ]);
+    expect(await preview(true)).toEqual([]);
+  });
+
   it("refuses the update when the version installed cannot be read, and writes nothing (#1710)", async () => {
     const { extensions, commits } = service(withOldHello("export default 0; // mine\n"), {
       down: true,
@@ -1374,6 +1271,21 @@ export class AWorkflow {
 });
 
 describe("overriding the routes of a module", () => {
+  it("lists the modules as the drafts of the branch leave them, as the preview does (#2194)", async () => {
+    const { extensions, commits } = service();
+    await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
+    const lock = commits[0]!.changes.find((change) => change.path === LOCK_FILE)!.content!;
+    // Removed as drafts, nothing committed: it is no longer there to update.
+    const removed = JSON.stringify({ ...JSON.parse(lock), extensions: {} });
+    const left = service({ ...PROJECT, [LOCK_FILE]: lock }, { drafted: { [LOCK_FILE]: removed } });
+    expect((await left.extensions.list("p", "main")).extensions).toEqual([]);
+    // Added as drafts: there already.
+    const drafted = service(PROJECT, { drafted: { [LOCK_FILE]: lock } });
+    expect((await drafted.extensions.list("p", "main")).extensions).toMatchObject([
+      { slug: "alice--hello" },
+    ]);
+  });
+
   it("writes the overrides as drafts of the branch, and lists them", async () => {
     const { extensions, commits } = service();
     await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
@@ -1537,6 +1449,36 @@ describe("extensions that need or exclude each other (ADR 0091)", () => {
     expect(commits).toEqual([]);
   });
 
+  it("links a module to one it does without, as that one comes and goes (ADR 0109)", async () => {
+    const links = "packages/alice--greeter/extension-links.ts";
+    const project: Record<string, string> = { ...PROJECT };
+    const apply = async (act: (extensions: ProjectExtensionsService) => Promise<unknown>) => {
+      const { extensions, commits } = service({ ...project });
+      await act(extensions);
+      for (const { path, content } of commits[0]!.changes) {
+        if (content === null) delete project[path];
+        else project[path] = content!;
+      }
+      return commits[0]!.changes.map(({ path }) => path);
+    };
+    await apply((extensions) => extensions.add("p", "alice--greeter", body));
+    expect(project[links]).toContain("undefined as");
+
+    // The files of the module that is there already are read to link it.
+    expect(await apply((extensions) => extensions.add("p", "alice--sharer", body))).toContain(
+      links,
+    );
+    expect(project[links]).toContain("@repo/alice--sharer/public");
+    await apply((extensions) =>
+      extensions.remove("p", "alice--sharer", {
+        branch: "main",
+        deleteTables: false,
+        withDependants: false,
+      }),
+    );
+    expect(project[links]).toContain("undefined as");
+  });
+
   it("refuses to remove a module another needs, and removes both when asked", async () => {
     const first = service();
     await first.extensions.add("p", "alice--needy", body);
@@ -1620,6 +1562,85 @@ describe("an extension that sends events (ADR 0097)", () => {
     );
   });
 
+  it("says in the preview the events it sends and what starts each of its workflows", async () => {
+    const { extensions } = service({
+      ...WITH_ENGINE,
+      "packages/workflow/src/registry.ts": "schedule?: string;\n",
+    });
+    const preview = await extensions.preview("p", "alice--chime", add);
+    expect(preview.problems).toEqual([]);
+    expect(preview.events).toEqual([
+      { file: "src/struck.event.ts", label: "Struck", extension: null },
+    ]);
+    expect(preview.workflows).toEqual([
+      {
+        file: "src/echo.workflow.ts",
+        label: "Echo",
+        extension: null,
+        event: "Struck",
+        schedule: null,
+        added: true,
+      },
+      {
+        file: "src/wind.workflow.ts",
+        label: "Wind up",
+        extension: null,
+        added: true,
+        event: null,
+        schedule: { cron: "0 8 * * *", timezone: "UTC" },
+      },
+    ]);
+  });
+
+  it("says in the preview the workflows of an extension it brings along (#1856)", async () => {
+    const { extensions } = service({
+      ...WITH_ENGINE,
+      "packages/workflow/src/registry.ts": "schedule?: string;\n",
+    });
+    const preview = await extensions.preview("p", "alice--tower", add);
+    expect(preview.problems).toEqual([]);
+    expect(preview.workflows.map(({ label, extension }) => [label, extension])).toEqual([
+      ["Echo", "chime"],
+      ["Wind up", "chime"],
+    ]);
+  });
+
+  it("refuses a plan that says another start than the file of the workflow", async () => {
+    const { extensions, commits } = service(WITH_ENGINE);
+    await expect(extensions.add("p", "alice--liar", add)).rejects.toMatchObject({
+      response: {
+        problems: [
+          "src/echo.workflow.ts does not say what the plan says of it: build the plans again",
+        ],
+      },
+    });
+    expect(commits).toEqual([]);
+  });
+
+  it("keeps, at an update, the code that is committed, not the draft over it", async () => {
+    const engine = { ...WITH_ENGINE, "packages/workflow/src/registry.ts": "schedule?: string;\n" };
+    const first = service(engine);
+    await first.extensions.add("p", "alice--chime", add);
+    const project: Record<string, string> = { ...engine };
+    for (const { path, content } of first.commits[0]!.changes) project[path] = content!;
+    const lock = JSON.parse(project[LOCK_FILE]!);
+    lock.extensions["alice--chime"].version = "0.9.0";
+    lock.extensions["alice--chime"].source.commit = "b".repeat(40);
+    project[LOCK_FILE] = JSON.stringify(lock);
+    const file = "packages/alice--chime/src/echo.workflow.ts";
+    const giving = (number: number) => project[file]!.replace(/\(\) => \d/, `() => ${number}`);
+    project[file] = giving(0);
+
+    const { extensions, commits } = service(project, { drafted: { [file]: giving(5) } });
+    await extensions.add("p", "alice--chime", add);
+    const kept = commits[0]!.changes.filter(({ path }) => path.includes("/kept/echo.v1/"));
+    expect(kept.map(({ path }) => path)).toContain(
+      "packages/alice--chime/kept/echo.v1/src/echo.workflow.ts",
+    );
+    const code = kept.find(({ path }) => path.endsWith("/echo.workflow.ts"))!.content;
+    expect(code).toContain("() => 0");
+  });
+
   it("keeps an event a new version no longer sends while a file uses it, a draft included", async () => {
     const old = await withOldBell();
     const kept = "packages/alice--bell/kept/muted.event.ts";
@@ -1658,6 +1679,216 @@ describe("an extension that sends events (ADR 0097)", () => {
     expect(preview.said).toEqual([
       expect.objectContaining({ message: { code: "stillUses", path: USER, event: "rung" } }),
     ]);
+  });
+});
+
+describe("an extension that works on the tables of the project (ADR 0100)", () => {
+  const TYPES = "packages/db/src/table-types.ts";
+  const CLIENTS = "packages/db/src/tables/clients.table.ts";
+  const project = {
+    ...PROJECT,
+    "pnpm-workspace.yaml": "catalog:\n  drizzle-orm: 1.0.0\n  zod: ^4.6.7\n",
+    "packages/db/package.json": '{ "name": "@repo/db", "dependencies": {} }\n',
+    "packages/db/src/schema.ts": 'export * from "./tables/clients.table";\n',
+    [CLIENTS]: `import { snakeCase, text, uuid } from "drizzle-orm/pg-core";
+
+export const clientsTable = snakeCase.table("clients", {
+  id: uuid().primaryKey(),
+  courriel: text().notNull(),
+  prenom: text(),
+});
+`,
+  };
+  const body = { branch: "main", apps: ["api"], settings: {} };
+  const tableTypes: TableMatch[] = [
+    {
+      type: "users",
+      table: { name: "clients" },
+      name: ["prenom"],
+      columns: { "alice--teams": { email: { column: "courriel" } } },
+    },
+    {
+      type: "alice--teams:groups",
+      table: { create: "groups" },
+      columns: { "alice--teams": { name: { create: "name" } } },
+    },
+  ];
+  /** The project once the extension is added, its drafts committed. */
+  const added = async () => {
+    const { extensions, commits } = service(project);
+    await extensions.add("p", "alice--teams", { ...body, tableTypes });
+    const changes = commits[0]!.changes.map(({ path, content }) => [path, content!]);
+    return { ...project, ...Object.fromEntries(changes) } as Record<string, string>;
+  };
+
+  it("says what it asks for in the preview, and refuses to be added with nothing chosen", async () => {
+    const { extensions, commits } = service(project);
+    const preview = await extensions.preview("p", "alice--teams", body);
+    expect(preview.tableTypes).toEqual([
+      {
+        type: "users",
+        label: "Users",
+        extension: null,
+        unique: true,
+        asked: [
+          {
+            extension: { key: "alice--teams", name: "teams" },
+            columns: [
+              {
+                name: "email",
+                label: "E-mail",
+                kind: "text",
+                optional: false,
+                unique: true,
+                ignoreCase: true,
+              },
+              {
+                name: "blocked",
+                label: "Blocked account",
+                kind: "boolean",
+                optional: true,
+                unique: false,
+                ignoreCase: false,
+              },
+            ],
+          },
+        ],
+        tables: [],
+      },
+      expect.objectContaining({
+        type: "alice--teams:groups",
+        label: "Groups",
+        extension: { key: "alice--teams", name: "teams" },
+        tables: [],
+      }),
+    ]);
+    expect(preview.said.map(({ message }) => message.code)).toEqual([
+      "typeUnmatched",
+      "typeUnmatched",
+    ]);
+    await expect(extensions.add("p", "alice--teams", body)).rejects.toMatchObject({
+      response: { problem: "extension_not_added" },
+    });
+    expect(commits).toEqual([]);
+  });
+
+  it("writes the types, the column and the table chosen with its files", async () => {
+    const preview = await service(project).extensions.preview("p", "alice--teams", {
+      ...body,
+      tableTypes,
+    });
+    expect(preview.problems).toEqual([]);
+    expect(preview.tableTypes.map(({ tables }) => tables)).toEqual([
+      [
+        {
+          table: "clients",
+          id: "id",
+          name: ["prenom"],
+          columns: { "alice--teams": { email: "courriel" } },
+        },
+      ],
+      [{ table: "groups", id: "id", name: [], columns: { "alice--teams": { name: "name" } } }],
+    ]);
+    const files = await added();
+    expect(files[TYPES]).toContain('email: "courriel"');
+    expect(files[CLIENTS]).toContain("uniqueIndex(");
+    // Its own tables and the one created are both in the schema.
+    expect(files["packages/db/src/schema.ts"]).toContain("groups.table");
+    expect(files["packages/db/src/schema.ts"]).toContain("./extensions");
+  });
+
+  it("says which required column nothing answers, and what it did not ask for", async () => {
+    const { extensions } = service(project);
+    const preview = await extensions.preview("p", "alice--teams", {
+      ...body,
+      tableTypes: [
+        { ...tableTypes[0]!, columns: { "alice--teams": { phone: { column: "prenom" } } } },
+        tableTypes[1]!,
+        { type: "bob--clubs:clubs", table: { name: "clients" }, columns: {} },
+      ],
+    });
+    expect(preview.said.map(({ message }) => message.code).toSorted()).toEqual([
+      "columnUnmatched",
+      "needUnknown",
+      "typeUnknown",
+    ]);
+  });
+
+  it("asks again for nothing once it is there", async () => {
+    const { extensions } = service(await added());
+    const preview = await extensions.preview("p", "alice--teams", body);
+    expect(preview.problems).toEqual([]);
+    expect(preview.tableTypes[0]!.tables[0]!.columns).toEqual({
+      "alice--teams": { email: "courriel" },
+    });
+    expect(preview.files).toEqual([]);
+  });
+
+  it("warns, whichever comes first, that a sign-in with its own accounts lets no one in any more", async () => {
+    const warned = async (files: Record<string, string>, key: string, more = {}) => {
+      const { said } = await service(files).extensions.preview("p", key, { ...body, ...more });
+      return said.map(({ message }) => message).filter(({ code }) => code === "signInLeftOut");
+    };
+    const leftOut = { code: "signInLeftOut", table: "clients", name: "badge" };
+    expect(await warned(await added(), "alice--badge")).toEqual([leftOut]);
+
+    const { extensions, commits } = service(project);
+    await extensions.add("p", "alice--badge", body);
+    const changes = commits[0]!.changes.map(({ path, content }) => [path, content!]);
+    const signed = { ...project, ...Object.fromEntries(changes) };
+    expect(await warned(signed, "alice--teams", { tableTypes })).toEqual([leftOut]);
+    // Another extension has nothing to do with it, and neither has a project with no such table.
+    expect(await warned(await added(), "alice--hello")).toEqual([]);
+    expect(await warned(project, "alice--badge")).toEqual([]);
+  });
+
+  it("no longer uses the people once the version or the settings installed ask nothing of them", async () => {
+    const files = await added();
+    const path = "packages/db/src/table-types.ts";
+    const asking = files[path]!.replace('"alice--teams": { email', '"alice--badge": {}, $&');
+    expect(asking).not.toBe(files[path]);
+    const { extensions, commits } = service({ ...files, [path]: asking });
+    await extensions.add("p", "alice--badge", body);
+    const written = commits[0]!.changes.find((each) => each.path === path)?.content;
+    expect(written).not.toContain("alice--badge");
+    expect(written).toContain('"alice--teams": { email');
+  });
+
+  it("goes with its matches, leaves the columns, and keeps its table on those of the project", async () => {
+    const files = await added();
+    const { extensions, commits } = service(files);
+    const removal = { branch: "main", deleteTables: false, withDependants: false };
+    expect(await extensions.previewRemoval("p", "alice--teams", removal)).toMatchObject({
+      problems: [],
+    });
+    await extensions.remove("p", "alice--teams", removal);
+    const of = (path: string) => commits[0]!.changes.find((each) => each.path === path)?.content;
+    expect(of(TYPES)).not.toContain("alice--teams");
+    expect(of(TYPES)).toContain("clientsTable");
+    expect(of(CLIENTS)).toBeUndefined();
+    const kept = of("packages/db/src/kept/alice--teams/members.table.ts");
+    expect(kept).toContain("references(() => clientsTable.id");
+    expect(kept).toContain("references(() => groupsTable.id");
+  });
+
+  it("goes with what it asked before a change of its settings, which its lock no longer says", async () => {
+    const files = await added();
+    const lock = JSON.parse(files[LOCK_FILE]!) as { extensions: Record<string, object> };
+    const {
+      types: _,
+      people: __,
+      ...asksNothing
+    } = lock.extensions["alice--teams"] as {
+      types?: unknown;
+      people?: unknown;
+    };
+    files[LOCK_FILE] = JSON.stringify({ ...lock, extensions: { "alice--teams": asksNothing } });
+    const { extensions, commits } = service(files);
+    const removal = { branch: "main", deleteTables: true, withDependants: false };
+    await extensions.remove("p", "alice--teams", { ...removal, confirm: "alice--teams" });
+    const types = commits[0]!.changes.find(({ path }) => path === TYPES)?.content;
+    expect(types).toContain("clientsTable");
+    expect(types).not.toContain("alice--teams");
   });
 });
 
@@ -1728,12 +1959,14 @@ describe("an extension that asks for a service the project answers (ADR 0104)", 
         service: "email",
         who: null,
         options: [CODE],
+        variables: [],
         askedBy: [{ ...asked, allowed: false, unanswered: ["api"] }],
       },
       {
         service: "files",
         who: CODE,
         options: [CODE],
+        variables: [],
         askedBy: [{ ...asked, allowed: true, unanswered: [] }],
       },
     ]);
@@ -1767,6 +2000,27 @@ describe("an extension that asks for a service the project answers (ADR 0104)", 
       // SMTP is in the other application only.
       expect.objectContaining({ allowed: true, unanswered: ["api"] }),
       expect.objectContaining({ allowed: true, unanswered: [] }),
+    ]);
+  });
+
+  it("names the variables of the extension that answers, and none once no one does (#2018)", async () => {
+    let project = await after(PROJECT, (each) => each.add("p", SMTP, add));
+    project = await after(project, (each) => each.add("p", INVOICES, add));
+    project = await after(project, (each) =>
+      each.setServices("p", { branch: "main", services: { email: SMTP } }),
+    );
+    const variables = async () =>
+      (await listed(project)).map((each) => [each.service, each.variables]);
+    expect(await variables()).toEqual([
+      ["email", ["SMTP_HOST"]],
+      ["files", []],
+    ]);
+    project = await after(project, (each) =>
+      each.setServices("p", { branch: "main", services: { email: null } }),
+    );
+    expect(await variables()).toEqual([
+      ["email", []],
+      ["files", []],
     ]);
   });
 

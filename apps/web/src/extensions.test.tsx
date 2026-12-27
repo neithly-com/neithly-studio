@@ -26,6 +26,7 @@ import {
   project,
   signedIn,
 } from "#src/test-fixtures";
+import { emptyPreview } from "#src/test-preview";
 import { mockApi, renderApp } from "#src/testing";
 
 const fastapi: ExtensionItem = {
@@ -1012,33 +1013,17 @@ describe("adding a module to a project", () => {
     unrecognised: [],
   };
   const preview = {
+    ...emptyPreview,
     plan: "registration=false,session=token",
     settings: { registration: false, session: "token" },
-    installed: null,
-    conflicts: [],
     files: [
       { path: "packages/basic-auth/src/users.table.ts", change: "added" },
       { path: "apps/api/src/app.module.ts", change: "changed" },
     ],
     tables: ["basic_auth_users"],
-    baseAddress: null,
-    takenRoutes: [],
-    addressChanges: [],
-    globalPrefix: null,
-    renamable: [],
     routes: [{ method: "POST", path: "/auth/login" }],
     env: [{ name: "BASIC_AUTH_SECRET", secret: true }],
     providers: [{ kind: "auth", name: "basic" }],
-    blocks: [],
-    hooks: [],
-    dependencies: [],
-    set: [],
-    choices: [],
-    satisfied: [],
-    declaredConflicts: [],
-    adaptations: [],
-    problems: [],
-    warnings: [],
   };
 
   it("says, on the page of an unmaintained extension, which extension of the project needs it", async () => {
@@ -1695,6 +1680,36 @@ describe("adding a module to a project", () => {
       await expect.element(screen.getByText(/Appliqué en brouillons sur/)).not.toBeInTheDocument();
     });
 
+    it("says, before a setting is applied, the workflows it adds and what starts them", async () => {
+      const starting = (label: string, added: boolean) => ({
+        file: `src/${label}.workflow.ts`,
+        label,
+        extension: null,
+        event: null,
+        schedule: { cron: "0 8 * * *", timezone: "UTC" },
+        added,
+      });
+      worker.use(
+        http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+        http.get("*/projects/:projectId/extensions", () => HttpResponse.json(here("main"))),
+        http.post("*/projects/:projectId/extensions/:id/preview", () =>
+          HttpResponse.json({
+            ...preview,
+            workflows: [starting("Sweep", true), starting("Remind", false)],
+          }),
+        ),
+        getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+      );
+      const screen = await renderApp("/extensions/basic-auth?project=boutique&tab=settings");
+      await expect.element(screen.getByText("Démarre tout seul")).not.toBeInTheDocument();
+      await screen.getByRole("switch", { name: "Inscription" }).click();
+      const row = screen.getByRole("listitem").filter({ hasText: "Sweep" }).last();
+      await expect.element(row.getByText("Chaque jour à 08:00, heure UTC.")).toBeVisible();
+      await expect.element(row.getByText("Démarre tout seul")).toBeVisible();
+      // The branch has this one already.
+      await expect.element(screen.getByText("Remind")).not.toBeInTheDocument();
+    });
+
     it("reads the settings of a protected branch and never changes them there", async () => {
       worker.use(
         getListProjectsMockHandler({
@@ -2091,7 +2106,7 @@ describe("adding a module to a project", () => {
       ),
     );
     await dialog.getByRole("button", { name: "Mettre à jour en brouillons" }).click();
-    await expect.element(dialog.getByText(/est ajouté en brouillons sur main/)).toBeVisible();
+    await expect.element(dialog.getByText(/est mis à jour en brouillons sur main/)).toBeVisible();
     await dialog.getByRole("button", { name: "Fermer" }).last().click();
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     await goOn(dialog);

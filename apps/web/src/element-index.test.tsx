@@ -52,6 +52,7 @@ let index: ElementIndex | "failed" = {
   branch: "main",
   head: HEAD,
   oldVersionColumns: [],
+  permissionUses: [],
   truncated: false,
   elements: [
     {
@@ -258,34 +259,46 @@ describe("the element index", () => {
 
 describe("the problems of the file shown", () => {
   // The home of the editor alone said them, with no file open (test of 2026-12-15, K21).
-  it("says above a file what only its project knows, as long as no draft may have mended it (K21)", async () => {
+  const WAIT = { timeout: 9000 };
+  const oneDraft = http.get("*/projects/:projectId/repository/drafts", () =>
+    HttpResponse.json({
+      branch: "main",
+      head: HEAD,
+      drafts: [
+        {
+          path: "apps/api/src/orders/orders.module.ts",
+          kind: "added",
+          encoding: "utf-8",
+          base: HEAD,
+          baseSha: null,
+          updatedAt: "2026-12-14T10:00:00.000Z",
+          savedBy: null,
+          stale: false,
+          conflicted: false,
+        },
+      ],
+    }),
+  );
+  /** The index of the branch, and what the server makes of it over its drafts (#2093). */
+  const answering = (drafted: (() => Response) | (() => Promise<Response>)) =>
+    http.get("*/projects/:projectId/repository/index", ({ request }) =>
+      new URL(request.url).searchParams.get("drafts") === "true"
+        ? drafted()
+        : HttpResponse.json(indexed),
+    );
+  const said = /^ShipOrderWorkflow n'est dans les providers d'aucun module/;
+
+  it("says above a file what only its project knows, until the drafts say it is mended (K21)", async () => {
     index = indexed;
-    const said = /^ShipOrderWorkflow n'est dans les providers d'aucun module/;
     const screen = await renderApp(`${editor}?path=${SHIP_ORDER}`);
     const list = await openProblems(screen);
     await expect.element(list.getByText(said), SOON).toBeVisible();
     await screen.unmount();
 
+    // The server read the project over the draft: the module now lists it.
     worker.use(
-      http.get("*/projects/:projectId/repository/drafts", () =>
-        HttpResponse.json({
-          branch: "main",
-          head: HEAD,
-          drafts: [
-            {
-              path: "apps/api/src/orders/orders.module.ts",
-              kind: "added",
-              encoding: "utf-8",
-              base: HEAD,
-              baseSha: null,
-              updatedAt: "2026-12-14T10:00:00.000Z",
-              savedBy: null,
-              stale: false,
-              conflicted: false,
-            },
-          ],
-        }),
-      ),
+      oneDraft,
+      answering(() => HttpResponse.json({ ...indexed, problems: [], tookMs: 12 })),
     );
     const again = await renderApp(`${editor}?path=${SHIP_ORDER}`);
     await expect
@@ -294,11 +307,48 @@ describe("the problems of the file shown", () => {
     await expect
       .element(again.getByRole("heading", { name: "ship-order.workflow.ts", level: 1 }))
       .toBeVisible();
-    // Nothing left to count: the top bar says none.
     await expect
-      .poll(() => again.getByRole("button", { name: /^Alertes et erreurs : / }).query())
+      .poll(() => again.getByRole("button", { name: /^Alertes et erreurs : / }).query(), WAIT)
       .toBeNull();
     expect(again.getByText(said).query()).toBeNull();
+  });
+
+  it("keeps what the project says while a draft is there and has not mended it (#2093)", async () => {
+    index = indexed;
+    worker.use(
+      oneDraft,
+      answering(() => HttpResponse.json({ ...indexed, tookMs: 12 })),
+    );
+    const screen = await renderApp(`${editor}?path=${SHIP_ORDER}`);
+    await expect
+      .element(screen.getByRole("button", { name: "Changements · 1" }), SOON)
+      .toBeVisible();
+    // Waits for the answer over the drafts, then still says it.
+    await new Promise((resolve) => setTimeout(resolve, 3500));
+    const list = await openProblems(screen);
+    await expect.element(list.getByText(said), WAIT).toBeVisible();
+  });
+
+  it("says the warnings are the last commit's when they cannot be made over the drafts (#2093)", async () => {
+    index = indexed;
+    worker.use(
+      oneDraft,
+      answering(() => HttpResponse.json({ ...indexed, atCommit: true, tookMs: 10_000 })),
+    );
+    const screen = await renderApp(editor);
+    await expect
+      .element(screen.getByRole("button", { name: "Changements · 1" }), SOON)
+      .toBeVisible();
+    await new Promise((resolve) => setTimeout(resolve, 3500));
+    const list = await openProblems(screen);
+    await expect
+      .element(
+        list.getByText(
+          "Les avertissements du projet n'ont pas pu être calculés avec vos brouillons : ce sont ceux du dernier commit.",
+        ),
+        WAIT,
+      )
+      .toBeVisible();
   });
 
   it("says that a version kept beside its workflow is an older one (K25)", async () => {
@@ -610,6 +660,7 @@ describe("a version kept beside its workflow", () => {
         files: [],
         total: 0,
         oldVersionColumns: [],
+        permissionUses: [],
         truncated: false,
         partial: false,
         timedOut: false,

@@ -7,6 +7,8 @@
  */
 import { CALL_POINT, EVENTS_POINT } from "./event-files";
 import { ANSWERS_POINT } from "./services";
+import { TABLE_POINTS } from "./table-needs";
+import { WORKFLOWS_POINT } from "./workflow-files";
 
 /**
  * What an application is to the console: an API or a web app. It is what the platform keeps of an
@@ -91,8 +93,10 @@ export type HookPoint = {
     | "event"
     | "workflow"
     | "call"
-    | "answer"
     | "table"
+    | "type"
+    | "people"
+    | "answer"
     | "hook";
   /** For the operation `provider`, the kind of provider it takes. */
   provider?: string;
@@ -130,6 +134,9 @@ export type Tool = {
 /** A `.tar.gz` checked by its SHA-256, and the folder of its programs, inside it once unpacked. */
 export type ToolDownload = { url: string; sha256: string; bin: string };
 
+/** The first version whose console has the tab « Extensions » on the row of a person (ADR 0100). */
+const PERSON_POINTS_SINCE = "2026.12.28";
+
 /** An API of the tool: NestJS, and the engine whose admin API it serves. */
 const nestjs: AppKind = {
   id: "nestjs",
@@ -159,6 +166,7 @@ const nestjs: AppKind = {
     { id: EVENTS_POINT, operation: "event", since: "2026.12.27" },
     { id: ANSWERS_POINT, operation: "answer", since: "2026.12.28" },
     { id: CALL_POINT, operation: "call", since: "2026.12.27" },
+    { id: WORKFLOWS_POINT, operation: "workflow", since: "2026.12.27" },
     {
       id: "nestjs.imports@1",
       operation: "hook",
@@ -181,6 +189,8 @@ const nestjs: AppKind = {
       operation: "hook",
       since: "2026.12.25",
     },
+    { id: "api.person-status@1", operation: "hook", since: PERSON_POINTS_SINCE },
+    { id: "api.person-action@1", operation: "hook", since: PERSON_POINTS_SINCE },
   ],
 };
 
@@ -200,6 +210,7 @@ export const APP_KINDS: readonly AppKind[] = [nestjs, vite];
 /** The hook points of a project whatever its applications: those of the base of the generator. */
 export const PROJECT_HOOK_POINTS: readonly HookPoint[] = [
   { id: "db.tables@1", operation: "table" },
+  ...TABLE_POINTS,
 ];
 
 /** The hook point of this name, whatever declares it. */

@@ -9,7 +9,11 @@ import { BranchMergesController } from "#src/projects/branches/branch-merges.con
 import { BranchMergesService } from "#src/projects/branches/branch-merges.service";
 import { BranchProtectionService } from "#src/projects/branches/branch-protection.service";
 import { BranchesService } from "#src/projects/branches/branches.service";
+import { DraftCommitChecks } from "#src/projects/branches/draft-commit-checks.service";
+import { DraftMigrationsController } from "#src/projects/branches/draft-migrations.controller";
 import { DraftMigrationsService } from "#src/projects/branches/draft-migrations.service";
+import { DraftMovesController } from "#src/projects/branches/draft-moves.controller";
+import { DraftMovesService } from "#src/projects/branches/draft-moves.service";
 import { DraftsController } from "#src/projects/branches/drafts.controller";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { ExtensionDocumentsService } from "#src/projects/branches/extension-documents.service";
@@ -29,9 +33,14 @@ import { DevService } from "#src/projects/dev/dev.service";
 import { LOOKUP } from "#src/projects/environments/addresses";
 import { AdminClient } from "#src/projects/environments/admin-client";
 import { ConnectionTestsController } from "#src/projects/environments/connection-tests.controller";
+import { EnvironmentApplicationsController } from "#src/projects/environments/environment-applications.controller";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
+import { EnvironmentRowsController } from "#src/projects/environments/environment-rows.controller";
 import { EnvironmentRunsController } from "#src/projects/environments/environment-runs.controller";
+import { EnvironmentSettingsController } from "#src/projects/environments/environment-settings.controller";
+import { EnvironmentStateController } from "#src/projects/environments/environment-state.controller";
 import { EnvironmentStatsController } from "#src/projects/environments/environment-stats.controller";
+import { EnvironmentTablesController } from "#src/projects/environments/environment-tables.controller";
 import { EnvironmentVariablesService } from "#src/projects/environments/environment-variables.service";
 import { HiddenStatsService } from "#src/projects/environments/hidden-stats.service";
 import { PeopleAccessController } from "#src/projects/environments/people-access.controller";
@@ -42,15 +51,20 @@ import { TestModeController } from "#src/projects/environments/test-mode.control
 import { JobsController } from "#src/projects/jobs.controller";
 import { PackagesController } from "#src/projects/packages/packages.controller";
 import { PackagesService } from "#src/projects/packages/packages.service";
+import { ProjectImagesController } from "#src/projects/project-images.controller";
 import { ProjectsController } from "#src/projects/projects.controller";
 import { ProjectsService } from "#src/projects/projects.service";
 import { ExecutorClient } from "#src/projects/repository/executor-client";
 import { Formatter } from "#src/projects/repository/formatter";
 import { KeyVault } from "#src/projects/repository/key-vault";
 import { LanguageServerRelay } from "#src/projects/repository/language-server.relay";
+import { RemoteAddresses } from "#src/projects/repository/remote-addresses";
+import { RepositoryBranchesController } from "#src/projects/repository/repository-branches.controller";
+import { RepositoryFilesController } from "#src/projects/repository/repository-files.controller";
 import { HostClient } from "#src/projects/repository/repository-hosts";
 import { RepositoryController } from "#src/projects/repository/repository.controller";
 import { RepositoryService } from "#src/projects/repository/repository.service";
+import { ToolCodeController } from "#src/projects/repository/tool-code.controller";
 import { ToolCodeService } from "#src/projects/repository/tool-code.service";
 import { ViewsController } from "#src/projects/views.controller";
 
@@ -62,14 +76,25 @@ import { ViewsController } from "#src/projects/views.controller";
 @Module({
   controllers: [
     ProjectsController,
+    ProjectImagesController,
+    EnvironmentSettingsController,
     ConnectionTestsController,
     RepositoryController,
+    RepositoryBranchesController,
+    RepositoryFilesController,
+    ToolCodeController,
     ExtensionScreensController,
     DraftsController,
+    DraftMovesController,
+    DraftMigrationsController,
     JobsController,
     ViewsController,
     EnvironmentRunsController,
     EnvironmentStatsController,
+    EnvironmentTablesController,
+    EnvironmentRowsController,
+    EnvironmentApplicationsController,
+    EnvironmentStateController,
     ApplicationsController,
     DevController,
     TestModeController,
@@ -96,11 +121,14 @@ import { ViewsController } from "#src/projects/views.controller";
     Formatter,
     RepositoryService,
     HostClient,
+    RemoteAddresses,
     BranchProtectionService,
     BranchCommits,
     BranchesService,
     BranchMergesService,
     ToolCodeService,
+    DraftCommitChecks,
+    DraftMovesService,
     DraftMigrationsService,
     DraftsService,
     ExtensionScreensService,

@@ -764,6 +764,7 @@
       "table": "table",
       "function": "function",
       "workflow": "workflow",
+      "extension-workflow": "workflow",
       "node": "node"
     },
     "wrapStep": "Put the step in a Transaction",
@@ -993,6 +994,7 @@
       "controllerPrefix": "Path prefix",
       "controllerFolder": "Folder",
       "controllerNameMissing": "Name the controller.",
+      "controllerUnlisted": "not in the module yet",
       "controllerExists": "{{path}} already exists.",
       "workflowChoice": "Workflow",
       "workflowExisting": "Existing workflow",
@@ -1036,6 +1038,7 @@
   },
   "problems": {
     "all": "All · {{count, number}}",
+    "atCommit": "The warnings of the project could not be made with your drafts: these are those of the last commit.",
     "close": "Close",
     "errors_one": "{{count, number}} error",
     "errors_other": "{{count, number}} errors",

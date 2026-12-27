@@ -3,7 +3,7 @@
 import "./styles.css";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import type { Project, Repository } from "#src/api/generated/api.schemas";
 import { signedIn } from "#src/test-fixtures";
@@ -127,6 +127,38 @@ const screens = {
               },
               group: {
                 when: { extension: "hello-teams" },
+                label: { en: "Group", fr: "Groupe" },
+                rows: { table: "app_teams", label: "name", value: "id" },
+              },
+            },
+          },
+        ],
+      },
+    },
+    {
+      // The same switch, where the role and the profiles of a user are their own, read on Dev.
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "choose-own",
+        width: "wide",
+        title: { en: "Counting for one", fr: "Compter pour un seul" },
+        at: "ui.project-page@1",
+        rank: 76,
+        body: [
+          {
+            type: "simulate",
+            title: { en: "Simulate", fr: "Simuler" },
+            roles: { document: "settings.json", path: "roles", key: "id", title: "name" },
+            profiles: { document: "settings.json", path: "profiles", key: "id", title: "name" },
+            roleFrom: { table: "app_user_roles", user: "user_id", value: "role_id" },
+            profilesFrom: { table: "app_user_profiles", user: "user_id", value: "profile_id" },
+            choose: {
+              person: {
+                label: { en: "User", fr: "Utilisateur" },
+                rows: { table: "app_people", label: "name", value: "id" },
+              },
+              group: {
                 label: { en: "Group", fr: "Groupe" },
                 rows: { table: "app_teams", label: "name", value: "id" },
               },
@@ -383,6 +415,28 @@ const screens = {
                   },
                 ],
               },
+              {
+                // A role that goes beyond every rule is drawn as the strongest step.
+                type: "column",
+                each: {
+                  document: "rights.json",
+                  path: "roles",
+                  key: "id",
+                  title: "name",
+                  bypass: { when: "system", text: "Goes beyond every rule" },
+                },
+                cells: [
+                  {
+                    type: "field",
+                    document: "rights.json",
+                    path: "rules.{row}.{column}.{field}",
+                    key: "read",
+                    label: "Read",
+                    control: "choice",
+                    options: [{ value: "none", label: "No rule", weight: 0 }],
+                  },
+                ],
+              },
             ],
           },
         ],
@@ -536,6 +590,40 @@ const screens = {
       },
     },
     {
+      // A big grid draws the rows and columns in view only (#2073).
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "many",
+        title: "Many",
+        at: "ui.project-page@1",
+        rank: 81,
+        body: [
+          {
+            type: "table",
+            rows: { document: "rights.json", path: "many", key: "id", title: "id" },
+            columns: [
+              {
+                type: "column",
+                each: { document: "rights.json", path: "roles", key: "id", title: "name" },
+                cells: [
+                  {
+                    type: "field",
+                    document: "rights.json",
+                    path: "rules.{row}.{column}.{field}",
+                    key: "read",
+                    label: "Read",
+                    control: "choice",
+                    options: [{ value: "none", label: "No rule", state: "none" }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       // Rows read from a document, each with a muted line under its name (#1908).
       extension: "hello",
       screen: {
@@ -597,6 +685,7 @@ const screens = {
             options: [
               { value: "all", label: "Everyone", mark: "dot" },
               { value: "group", label: "Their group", mark: "triangle" },
+              { value: "group+1", label: "Their group and 1 level below", mark: "triangle" },
               { value: "own", label: "Their own rows", mark: "square" },
             ],
           },
@@ -990,6 +1079,16 @@ describe("the screens of extensions", () => {
       )
       .toBeVisible();
     await page.screenshot({ path: "./.shots/extension-table.png" });
+    // From the keyboard: the icon keeps its name and its focus when it becomes its menu (#2073).
+    const first = screen.getByRole("button", {
+      name: "clients, Manager, Read: Allowed, Their group",
+    });
+    first.element().focus();
+    await expect.element(first).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(screen.getByRole("menuitem", { name: "No rule" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(first).toHaveFocus();
     // Choosing "No rule" takes the action out of the list of that role, and only there.
     await screen
       .getByRole("button", { name: "clients, Manager, Read: Allowed, Their group" })
@@ -1087,6 +1186,23 @@ describe("the screens of extensions", () => {
     // The marks of the scope are explained under the table, once each, by the label of their option.
     await expect.element(matrix.getByText("Their group", { exact: true })).toBeVisible();
     await expect.element(matrix.getByText("Their own rows", { exact: true })).toBeVisible();
+    // A mark is said by its first option, the general one: not by a later refinement of the same shape.
+    expect(matrix.getByText("Their group and 1 level below").elements()).toHaveLength(0);
+  });
+
+  it("draws only the rows and columns in view of a big grid (#2073)", async () => {
+    document = JSON.stringify({
+      many: Array.from({ length: 60 }, (_, at) => ({ id: `table_${String(at).padStart(2, "0")}` })),
+      roles: Array.from({ length: 30 }, (_, at) => ({ id: `role_${at}`, name: `Role ${at}` })),
+      rules: {},
+    });
+    const screen = await renderApp("/projects/boutique/screens/hello/many?branch=main");
+    await expect.element(screen.getByRole("rowheader", { name: "table_00" })).toBeVisible();
+    // 60 rows of 30 columns: far from all of them are in the page, the first ones are.
+    const drawn = screen.getByRole("rowheader").elements().length;
+    expect(drawn).toBeGreaterThan(0);
+    expect(drawn).toBeLessThan(60);
+    expect(screen.getByRole("columnheader", { name: "Role 29" }).elements()).toHaveLength(0);
   });
 
   it("says, under the name of a row, what it allows (#1908)", async () => {
@@ -1158,6 +1274,7 @@ describe("the screens of extensions", () => {
 
   it("draws a heat map by the strongest weight, and searches the rows", async () => {
     document = JSON.stringify({
+      roles: [{ id: "admin", name: "Admin", system: true }],
       rules: { clients: { manager: { read: "all" } }, orders: { manager: { read: "allow" } } },
     });
     worker.use(
@@ -1182,11 +1299,24 @@ describe("the screens of extensions", () => {
     const screen = await renderApp("/projects/boutique/screens/hello/heat?branch=main");
     await expect.element(screen.getByRole("img", { name: "clients, Manager: All" })).toBeVisible();
     await expect.element(screen.getByRole("img", { name: "orders, Manager: Some" })).toBeVisible();
-    // A step with an icon says itself without its colour (#1724).
+    // A cell of the grid is a plain block of colour, never an icon (the owner asked for a map, not
+    // a table of badges); its name says the step, and its legend does too.
     const some = screen.getByRole("img", { name: "orders, Manager: Some" }).element();
-    expect(some.querySelector("svg.lucide-eye")).not.toBeNull();
+    expect(some.querySelector("svg")).toBeNull();
     const all = screen.getByRole("img", { name: "clients, Manager: All" }).element();
     expect(all.querySelector("svg")).toBeNull();
+    // The level is read without the colour: as many small dots as the step is above the first (#1724).
+    const dots = (block: Element) => block.querySelectorAll("[data-level] > span").length;
+    expect([dots(some), dots(all)]).toEqual([1, 2]);
+    expect(some.querySelector("[data-level]")?.getAttribute("aria-hidden")).toBe("true");
+    // A role that goes beyond every rule is the strongest step, like the others.
+    await expect.element(screen.getByRole("img", { name: "clients, Admin: All" })).toBeVisible();
+    // Two columns: the grid keeps a minimum width of 5 rem for each, and scrolls inside its frame.
+    expect(screen.getByRole("table").element().style.minWidth).toBe("19rem");
+    // The detail of a cell is its tooltip: the rights it holds, one per line.
+    await screen.getByRole("img", { name: "orders, Manager: Some" }).hover();
+    // A tooltip shows after a moment: wait for it as the other tests of tooltips do.
+    await expect.element(screen.getByText("Read: Allowed"), { timeout: 3000 }).toBeVisible();
     await page.screenshot({ path: "./.shots/extension-heat.png" });
     await screen.getByRole("searchbox").fill("ord");
     expect(screen.getByRole("img", { name: /clients/ }).elements()).toHaveLength(0);
@@ -1473,6 +1603,41 @@ describe("the screens of extensions", () => {
     expect(simulated[0]).not.toHaveProperty("person");
     // The rows of the group are the most their own rows could be.
     await expect.element(screen.getByText("au plus 25 sur 340")).toBeVisible();
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+
+  it("takes the role and the profiles of a chosen user, and lets them be picked for a group (#2210)", async () => {
+    document = JSON.stringify({
+      roles: [{ id: "manager", name: "Manager" }],
+      profiles: [
+        { id: "seller", name: "Seller" },
+        { id: "accountant", name: "Accountant" },
+      ],
+    });
+    window.history.replaceState(
+      null,
+      "",
+      "/projects/boutique/screens/hello/choose-own?branch=main",
+    );
+    const screen = await renderApp("/projects/boutique/screens/hello/choose-own?branch=main");
+    await screen.getByRole("combobox", { name: "Utilisateur" }).click();
+    await screen.getByRole("option", { name: "Alex Martin" }).click();
+    // Their own: nothing to pick for the role, it is read on Dev.
+    await expect
+      .element(screen.getByRole("button", { name: "Lancer la simulation" }))
+      .toBeEnabled();
+    expect(screen.getByRole("combobox", { name: "Rôle" }).elements()).toHaveLength(0);
+    await screen.getByRole("button", { name: "Lancer la simulation" }).click();
+    await expect.poll(() => simulated.length).toBe(1);
+    expect(simulated[0]).toMatchObject({
+      role: "manager",
+      profiles: ["seller", "accountant"],
+      person: "u2",
+    });
+    // A group has no role of its own: it is picked, as is the choice of profiles.
+    await screen.getByRole("button", { name: "Groupe" }).click();
+    await expect.element(screen.getByRole("combobox", { name: "Rôle" })).toBeVisible();
+    await expect.element(screen.getByText("Seller")).toBeVisible();
     window.history.replaceState(null, "", window.location.pathname);
   });
 

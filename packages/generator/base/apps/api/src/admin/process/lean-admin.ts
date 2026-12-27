@@ -5,7 +5,7 @@ import { INSTANCE } from "#src/instance";
  * tool, ADMIN_FEATURES). It lists the features it serves, `explicit` among them (ADR 0032), so the
  * console shows nothing of the runs and the workflows an API with no engine has not.
  */
-const REVISION = 28;
+const REVISION = 31;
 
 /** What an API with no workflow engine serves of its admin API. */
 const FEATURES = [
@@ -22,10 +22,19 @@ const FEATURES = [
 ] as const;
 
 /** `tables`, `tables.values` and `tables.private` come with the database. */
-const TABLE_FEATURES = ["tables", "tables.values", "tables.private", "rows.groups"] as const;
+const TABLE_FEATURES = [
+  "tables",
+  "tables.values",
+  "tables.private",
+  "rows.groups",
+  "rows.duplicates",
+] as const;
 
-/** Revision 26: the route that changes the access of a person, with the people who sign in. */
-const PEOPLE_FEATURES = ["people"] as const;
+/**
+ * Revisions 26, 30 and 31: the route that changes the access of a person, which table holds them, and
+ * what the extensions know of one.
+ */
+const PEOPLE_FEATURES = ["people", "tables.people", "people.extensions"] as const;
 
 /** What `GET /admin/v1/meta` answers, as the engine's admin API shapes it. */
 export interface LeanAdmin {

@@ -71,12 +71,13 @@ The console edits this file, as drafts. A column that does not exist does not co
 project and at start. The package of the extension SDK in the project re-exports it through
 one generated line, by a relative path: `@repo/db` already depends on the packages of the extensions,
 and Turborepo refuses a cycle between declared dependencies. The file is therefore an input of the
-tasks of that package in `turbo.json`.
+tasks of that package, by a `turbo.json` the tool writes in it while an extension needs it. That package
+has the root of the project as its `rootDir`: TypeScript refuses a relative import out of it.
 
 ### An extension asks for columns, under its own name
 
-- A request has a key, a kind of data, whether it is required, and optionally a meaning the tool knows
-  (`blocked`, `email`). It is recorded under the key of the extension.
+- A request has a key, a kind of data, whether it is required, and sometimes a meaning the tool knows, by its key
+  (`blocked`). It is recorded under the key of the extension.
 - Two extensions may be matched to the same column when the kind of data is the same. When it
   differs, the tool says so before adding and offers another column or a new one.
 - An extension can neither make a column of the type itself required nor remove one.
@@ -119,6 +120,12 @@ export const groups = tableType("Groups", {
   adding the extension does not look for them; `find` throws rather than pick one of two rows.
 - Every function takes the database it is given: a transaction is passed along like any `db`.
 - The key of the extension is written by the tool as it installs, like the prefix of its tables.
+- The tool reads what is asked from the code without running it, and `extension build` puts it in the plan
+  (operations `type` and `people`): a type is known by its file, `groups.type.ts`. What it cannot read
+  is refused by `extension check`. The points `db.types@1` and `db.people@1` take them.
+- Adding the extension is refused while a type for one table has none, or a required column is matched to
+  nothing. A type for several tables may have none.
+- An author tests with `testTables`, which gives tables the types as a project does.
 
 ### The type of another extension
 
@@ -167,7 +174,15 @@ create the row first.
 - **The row is never written after its creation**, but for `blocked`.
 - **A sign-in of the project's own** is one function that returns the identifier of the caller. It
   counts as a provider of `auth.user@1`, so Permissions works with it.
-- **Blocked**: a caller is refused when any column matched with the meaning `blocked` is true. The
+- **Who may enter is what the table says**, whoever asks: the runtime of the extensions checks the row before
+  their routes and before the guard of the project, so one whose row is refused
+  does not enter a project whose guard is older than the types either.
+  Only the extensions that ask for the type sign people in there: the id 5 of one that keeps its own accounts
+  is not the row 5 of the project. The version 1 of the sign-in extensions therefore needs `auth_users`:
+  the preview warns that such an extension lets no one in beside a table of the project. Once no extension asks for the type, the table
+  only says what it is for, and the people are those of `auth_users` again.
+- **Blocked**: a caller is refused when any column matched with the meaning `blocked` is true. A request has
+  that meaning by its key, `blocked`, on a boolean column: nothing more for an author to write. The
   action of Production that blocks a person writes all of them. With none matched, that action is
   not shown.
 - **The identifier of a token** is text. It is checked against the kind of the column before the
@@ -202,12 +217,41 @@ export default action(
   the extension is, and cut again on screen), and set apart from the sentences of the tool.
 - The server checks who may do it and writes the activity, before the code of the extension runs.
 
-The exact names (`action`, `on`, `allows`, `keeps`) are settled when it is built (#1956).
+How it is built (#1956), revision 31 of the admin API:
+
+```mermaid
+sequenceDiagram
+  actor A as Admin of the tool
+  participant T as Neithly Studio
+  participant P as API of the project
+  participant E as Extension
+  A->>T: Opens the row of a person, tab « Extensions »
+  T->>P: GET people/extensions
+  P->>E: What do you know of them?
+  E-->>P: « No password », and its actions
+  P-->>T: One line per extension
+  A->>T: « Create an access link », types « Production »
+  T->>T: Checks the role, writes the activity
+  T->>P: POST people/actions
+  P->>E: Runs the action on the row
+  E-->>A: The link, shown once and kept nowhere
+```
+
+- **Two hook points, not a new kind of operation**: `api.person-status@1` (`hook.personStatus`, in a `*.hook.ts`)
+  and `api.person-action@1` (`action`, in a `*.action.ts`). The permissions, the add window and the lock treat them as
+  any hook, so the format of the lock does not change.
+- **The names stay** `action`, `on`, `allows`, `keeps`. An action gives back `status`, `detail` and `copy`, the value to
+  copy. `throw error(…)` refuses with a sentence for the person who asked.
+- **The texts come from the application that runs**, not from the branch: what is shown is what the code deployed there
+  does. They are written as a string or `{ en, fr }`; `locales/` does not translate them.
+- The name in English makes the address of an action, so two actions of an extension have two names: `build` says it.
+- A status that fails or takes more than 3 seconds says so on its own line, and hides no other.
 
 ### Existing projects
 
-Nothing moves. `auth_users` receives the type Users when the code of the tool is updated in the
-project. Versions 1 of the sign-in extensions keep working. Version 2 fills its link to the person
+Nothing moves. While no table has the type, `auth_users` holds the people, as if it had it; it is written in
+`table-types.ts` when an extension that asks for the type is added and the developer chooses that table. With it, a caller is
+still copied there at their first call, and its `role` still read. Versions 1 of the sign-in extensions keep working. Version 2 fills its link to the person
 once per environment, at start, in a transaction that leaves a mark in the database, as Permissions did for the
 old roles.
 
@@ -250,8 +294,11 @@ The format carries the types of extensions from the start, so adding Groups late
   PostgreSQL refuses when the identifiers do not match; no row is lost. The tool warns first.
 - With a table other than `auth_users`, roles need the Permissions extension: there is no `role`
   column to fall back on.
-- `auth_users` is named in the console (people, test mode), the element index, the guard and the
-  admin API of generated projects, and the Permissions extension. All of them read the type instead.
+- `auth_users` is named in the console (people, test mode), the guard and the
+  admin API of generated projects, and the Permissions extension. All of them read the type instead. The element index still
+  warns of code that writes `auth_users` alone: the rows of a table of the project are for its own code to write. The admin
+  API says which table holds the people and by which columns (revision 30, `tables[].people`): the console asks
+  it rather than know a name. `auth_users` is assumed for a project of an older revision only.
 
 ## What was checked
 
@@ -264,4 +311,6 @@ twice at once, roles, groups, a type for several tables, a column asked by a sec
 workflow that fails and leaves no row. An insert that names a person of an uncommitted transaction from
 another connection is refused, hence the lent transaction.
 
-Not checked yet: a whole generated project, and the cache of Turborepo with the relative import.
+A whole generated project, with an extension added then removed: its checks pass, the tables point at
+those of the project, a change of a table runs the checks of the extensions again, and the removal leaves
+no migration to make. `check-project` runs it on PostgreSQL, but for the removal.

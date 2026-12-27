@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { extensionWorkflowFields, textsSchema } from "./element-index-extensions";
 import { branchNameSchema } from "./repository";
 
 // The element index of a branch, as the API gives it: what @repo/element-index reads in the code,
@@ -119,9 +120,6 @@ const common = {
   declaredAs: z.string().optional(),
 };
 
-/** A text of an extension in the languages of the console. */
-const textsSchema = z.object({ en: z.string(), fr: z.string() });
-
 /** The modules whose providers list a class, by the path of their file: what it can inject. */
 const modulesSchema = z.array(z.string()).optional();
 
@@ -179,6 +177,7 @@ export const indexedElementSchema = z.discriminatedUnion("kind", [
     /** Its extension no longer sends it: declared for the code that still names it. */
     kept: z.literal(true).optional(),
   }),
+  z.object({ ...common, ...extensionWorkflowFields }),
   z.object({
     ...common,
     kind: z.literal("table"),
@@ -241,6 +240,14 @@ export const indexProblemSchema = saidSchema.extend({
 
 export const elementIndexQuerySchema = z.object({ branch: branchNameSchema });
 
+/**
+ * The index of a branch: with `drafts` ("true"), the drafts of the branch are over its head, as the
+ * branch will be once committed (#2093). Without them, the commit's index, as before.
+ */
+export const elementIndexReadQuerySchema = elementIndexQuerySchema.extend({
+  drafts: z.enum(["true", "false"]).default("false"),
+});
+
 /** The workflow whose versions are read in the history of a branch. */
 export const versionHistoryQuerySchema = elementIndexQuerySchema.extend({
   slug: z.string().min(1).max(200),
@@ -301,6 +308,14 @@ export const oldVersionColumnSchema = z.object({
   column: z.string(),
 });
 
+/** One place of the code that asks for a named permission (Named permissions, `@Requires("orders.cancel")`). */
+export const permissionUseSchema = z.object({
+  name: z.string(),
+  kind: z.enum(["route", "workflow", "event", "schedule", "code"]),
+  path: z.string(),
+  line: z.number().int(),
+});
+
 export const elementIndexSchema = z.object({
   branch: z.string(),
   /** The commit it was read at. */
@@ -309,10 +324,20 @@ export const elementIndexSchema = z.object({
   problems: z.array(indexProblemSchema),
   /** The columns the old versions of the workflows use, read where the outlines are. */
   oldVersionColumns: z.array(oldVersionColumnSchema).default([]),
+  /** Where the code asks for a named permission, by its name: the "Used by" of the permissions screen. */
+  permissionUses: z.array(permissionUseSchema).default([]),
   /** Some element files were left out: too many, or too large. */
   truncated: z.boolean(),
+  /**
+   * With drafts asked: the index could not be made with them (it took too long, or failed), and is
+   * the commit's. The problems then are those of the last commit.
+   */
+  atCommit: z.boolean().optional(),
+  /** With drafts asked: how long the index took to make, in milliseconds. */
+  tookMs: z.number().optional(),
 });
 
 export type ElementIndex = z.output<typeof elementIndexSchema>;
+export type PermissionUseSummary = z.output<typeof permissionUseSchema>;
 export type OldVersionColumn = z.output<typeof oldVersionColumnSchema>;
 export type IndexedElementSummary = z.output<typeof indexedElementSchema>;

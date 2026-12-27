@@ -397,7 +397,37 @@ describe("installing a module", () => {
       ]);
     });
 
-    it("are none when nothing goes, on a first install, or in the same version", () => {
+    it("are those other settings take out in the same version, the rows with them (#2021)", () => {
+      const project = installed();
+      const closed = { ...plan(false) };
+      closed.operations = closed.operations.filter(
+        (each) =>
+          each.op !== "table" && (each.op !== "env" || each.name !== "BASIC_AUTH_TOKEN_TTL"),
+      );
+      expect(
+        update(project, given, {
+          version: "1.0.0",
+          plan: closed,
+          settings: { registration: false },
+        }),
+      ).toEqual([
+        {
+          key,
+          names: [
+            { kind: "table", name: "basic_auth_users", original: "basic_auth_users" },
+            {
+              kind: "variable",
+              name: "BASIC_AUTH_TOKEN_TTL",
+              original: "BASIC_AUTH_TOKEN_TTL",
+            },
+            // Who calls it gets a 404 (#2193).
+            { kind: "route", name: "POST /auth/register", original: "POST /auth/register" },
+          ],
+        },
+      ]);
+    });
+
+    it("are none when nothing goes, on a first install, or in the same version with the same settings", () => {
       const project = installed();
       expect(
         update(project, table("basic_auth_users", ["id", "email", "expires", "more"])),
@@ -730,7 +760,6 @@ describe("the hook points of an application (ADR 0076)", () => {
       settings: { registration: true },
       operations: [
         ...operations,
-        { op: "workflow", file, label: "Greet", every: "hour" },
         { op: "hook", at: "api.imports@1", file },
         { op: "hook", at: "api.routes@1", file },
         { op: "provider", kind: "mail", name: "smtp", file },
@@ -738,7 +767,6 @@ describe("the hook points of an application (ADR 0076)", () => {
     });
     const result = install(PROJECT, { plan: more });
     expect(result.problems).toEqual([
-      "apps/api has no hook point for the workflow src/password.ts",
       "apps/api has no hook point for the hook api.imports@1",
       "api.routes@1 takes a route, not a hook",
       "apps/api has no hook point for a provider of the kind mail",

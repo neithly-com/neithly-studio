@@ -8,6 +8,7 @@ import { useProjectOf } from "#src/components/environment-state";
 import { HiddenExtension } from "#src/components/extension-screens/hidden-extension";
 import { ScreenBody } from "#src/components/extension-screens/screen-view";
 import { useProjectScreens } from "#src/components/extension-screens/use-screens";
+import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { Loading, Missing, MissingProject, PageLoadError } from "#src/components/load-state";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader, projectCrumb } from "#src/components/page-header";
@@ -28,6 +29,11 @@ function ExtensionScreenPage() {
   const search = Route.useSearch();
   const { projects, project, missing } = useProjectOf(params.project);
   const { branch, read, screens } = useProjectScreens(project, search.branch);
+  // The tables of the project are what most screens list: asked now, with the screens, not once
+  // they are here (the three answers took turns, a second and more on a big project, #2073).
+  useIndexWithDrafts(project?.id ?? "", branch ?? "", {
+    enabled: project !== undefined && branch !== undefined,
+  });
   const found = screens.find(
     (each) => each.extension === params.extension && each.screen.id === params.screen,
   );

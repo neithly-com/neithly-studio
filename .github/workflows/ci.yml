@@ -161,11 +161,11 @@ jobs:
       # cached answer would let a file grow (scripts/code-limits.ts).
       # Report only, for now: about twenty pull requests grow the listed files at once and dev
       # moves faster than the merge queue, so a blocking ceiling keeps failing on drift that no
-      # pull request caused. The step still shows red in the log. Make it blocking again (remove
-      # `continue-on-error`) once that stack has gone through; the ratchet itself is unchanged.
-      - name: Limits on file size and forced types
+      # pull request caused. Make it blocking again (remove `continue-on-error` and `--report`) once
+      # that stack has gone through (#2100); the ratchet itself is unchanged.
+      - name: Limits on file size and forced types (information only, never fails the job)
         continue-on-error: true
-        run: pnpm code-limits
+        run: pnpm code-limits --report
 
       - name: Full check (lint, typecheck, test and build)
         run: |
@@ -235,8 +235,14 @@ jobs:
   # runners for this. A red `ci` skips these parts, and `gate` still fails on `ci` itself.
   e2e:
     needs: [changes, ci]
-    # Not on dev: what reaches dev passed it in its pull request.
-    if: needs.changes.outputs.e2e == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
+    # !cancelled(): `ci` runs after `queue-tested`, which a pull request skips, and a skipped job
+    # up the chain would skip this one (the e2e, bootstrap and images did not run on any pull
+    # request from 26 Dec 17:27 UTC to 27 Dec). The results are asked for, since !cancelled() alone
+    # would run it after a failed `ci`.
+    if: >-
+      ${{ !cancelled() && needs.changes.result == 'success' && needs.ci.result == 'success'
+      && needs.changes.outputs.e2e == 'true' && github.ref != 'refs/heads/dev'
+      && github.event_name != 'merge_group' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -281,7 +287,14 @@ jobs:
   # secrets of its own, starts the infrastructure and migrates. Nothing comes from the job.
   bootstrap:
     needs: [changes, ci]
-    if: needs.changes.outputs.bootstrap == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
+    # !cancelled(): `ci` runs after `queue-tested`, which a pull request skips, and a skipped job
+    # up the chain would skip this one (the e2e, bootstrap and images did not run on any pull
+    # request from 26 Dec 17:27 UTC to 27 Dec). The results are asked for, since !cancelled() alone
+    # would run it after a failed `ci`.
+    if: >-
+      ${{ !cancelled() && needs.changes.result == 'success' && needs.ci.result == 'success'
+      && needs.changes.outputs.bootstrap == 'true' && github.ref != 'refs/heads/dev'
+      && github.event_name != 'merge_group' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -313,7 +326,14 @@ jobs:
   # serves the app through Caddy.
   images:
     needs: [changes, ci]
-    if: needs.changes.outputs.image == 'true' && github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
+    # !cancelled(): `ci` runs after `queue-tested`, which a pull request skips, and a skipped job
+    # up the chain would skip this one (the e2e, bootstrap and images did not run on any pull
+    # request from 26 Dec 17:27 UTC to 27 Dec). The results are asked for, since !cancelled() alone
+    # would run it after a failed `ci`.
+    if: >-
+      ${{ !cancelled() && needs.changes.result == 'success' && needs.ci.result == 'success'
+      && needs.changes.outputs.image == 'true' && github.ref != 'refs/heads/dev'
+      && github.event_name != 'merge_group' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -459,10 +479,21 @@ jobs:
       - name: Every job passed or was skipped
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
+          # What `changes` asked for and the job did not do: skipped when it was asked, which
+          # a skip passed down from another job looks like, is a failure.
+          ASKED: >-
+            ${{ github.ref != 'refs/heads/dev' && github.event_name != 'merge_group'
+            && format('e2e={0}:{1} bootstrap={2}:{3} images={4}:{5}',
+            needs.changes.outputs.e2e, needs.e2e.result, needs.changes.outputs.bootstrap,
+            needs.bootstrap.result, needs.changes.outputs.image, needs.images.result) || '' }}
         run: |
           echo "$RESULTS"
+          echo "$ASKED"
           case " $RESULTS " in
             *" failure "* | *" cancelled "*) exit 1 ;;
+          esac
+          case "$ASKED" in
+            *"=true:skipped"*) echo "A job that was asked for was skipped"; exit 1 ;;
           esac
 
   # The status `dev-ci`, which the rules of staging require of a commit (ADR 0064). `gate` cannot

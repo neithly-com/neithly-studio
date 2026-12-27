@@ -3,7 +3,6 @@ import { Popover } from "@base-ui/react/popover";
 import { Link, type LinkProps, useLocation, useMatch, useParams } from "@tanstack/react-router";
 import {
   Activity,
-  AppWindow,
   Check,
   ChevronsUpDown,
   CodeXml,
@@ -14,7 +13,6 @@ import {
   LayoutDashboard,
   List,
   Plus,
-  Server,
   Settings2,
   SlidersHorizontal,
   Waypoints,
@@ -36,6 +34,7 @@ import { MenuPopup, MenuRoot, menuItem, PopoverPopup, PopoverRoot } from "#src/c
 import { Separator } from "#src/components/ui/separator";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
+import { FAMILY_ICONS, FAMILY_LABELS } from "#src/lib/application-family";
 import { byGroup, filedBy } from "#src/lib/application-groups";
 import { useApplicationsRead, useFrameworkOf } from "#src/lib/applications-read";
 import { defaultEnvironmentOf, outageKindOf, outageOf, outageWord } from "#src/lib/environment";
@@ -78,10 +77,17 @@ export const ROW =
 /** An item of the folded sidebar, an icon alone: a 44 px target on a touch screen. */
 export const RAIL_ITEM = "size-8 justify-center pointer-coarse:size-11";
 
-/** How each application of an environment is doing, read every 10 s once its place is known. */
-export function useEnvironmentHealth(place: EnvironmentPlace | undefined) {
+/**
+ * How each application of an environment is doing, read every 10 s once its place is known. A
+ * caller that is off screen passes `wanted` false: nothing is read, and what was read stays.
+ */
+export function useEnvironmentHealth(place: EnvironmentPlace | undefined, wanted = true) {
   return useReadEnvironmentHealth(place?.projectId ?? "", place?.environmentId ?? "", {
-    query: { enabled: place !== undefined, retry: false, refetchInterval: POLL_MS.environment },
+    query: {
+      enabled: place !== undefined && wanted,
+      retry: false,
+      refetchInterval: POLL_MS.environment,
+    },
   });
 }
 
@@ -734,7 +740,7 @@ function ApplicationRow({
   const last = mine?.figures?.lastFailedAt;
   // An incident is under way for an hour after the last failure: then its badge is filled.
   const lately = last !== null && last !== undefined && now - Date.parse(last) < 60 * 60 * 1000;
-  const Icon = application.type === "web" ? AppWindow : Server;
+  const Icon = FAMILY_ICONS[application.type];
   // Made in the settings, its folder not yet on a branch read.
   const said = application.upcoming
     ? t("application.upcomingHint")
@@ -825,12 +831,12 @@ function NotConnectedRow({
 }) {
   const { t } = useTranslation(["shell", "common"]);
   const frameworkOf = useFrameworkOf(projectId);
-  const Icon = application.type === "web" ? AppWindow : Server;
+  const Icon = FAMILY_ICONS[application.type];
   const said = t("application.notConnectedIn", { environment: environment.name });
   const facts = [
     {
       term: t("application.facts.kind"),
-      value: frameworkOf(application.id) ?? (application.type === "web" ? "Web" : "API"),
+      value: frameworkOf(application.id) ?? FAMILY_LABELS[application.type],
     },
     { term: t("application.facts.address"), value: url, mono: true },
     {

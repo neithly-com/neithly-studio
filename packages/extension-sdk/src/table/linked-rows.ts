@@ -88,7 +88,7 @@ export type Source = {
 };
 
 /** The columns of a display name, put together: those that are empty leave no space. */
-const nameOf = ({ name }: LinkedTable) =>
+export const displayNameOf = ({ name }: LinkedTable) =>
   name.length === 0
     ? sql<string | null>`null::text`
     : sql<string | null>`nullif(concat_ws(' ', ${sql.join(
@@ -119,7 +119,7 @@ export function rowsOf({ label, find, needs, keyOf, named }: Source): Rows<Needs
 
   const selected = () => {
     const fields: Record<string, AnyPgColumn | SQL> = { id: sql`${linked().id}::text` };
-    if (named) fields.name = nameOf(linked());
+    if (named) fields.name = displayNameOf(linked());
     for (const [need, { builder }] of Object.entries(needs)) {
       const found = readColumn(need);
       if (found) fields[need] = isPointer(builder) ? sql`${found}::text` : found;
@@ -188,7 +188,9 @@ export function rowsOf({ label, find, needs, keyOf, named }: Source): Rows<Needs
           throw new RangeError(`${need} is not an identifier`);
         }
         // Drizzle writes a column by its name in the code of the table, not in the database.
-        return [Object.entries(table).find(([, each]) => each === column)![0], value] as const;
+        const name = Object.entries(table).find(([, each]) => each === column)?.[0];
+        if (name === undefined) throw new Error(`${need} is not a column of the table`);
+        return [name, value] as const;
       });
       if (written.length === 0) throw new TypeError("An update needs a value to write");
       if (!identifierKind(key).accepts(id)) return undefined;
@@ -202,7 +204,11 @@ export function rowsOf({ label, find, needs, keyOf, named }: Source): Rows<Needs
     has: (need) => columnOf(String(need)) !== undefined,
     get columns() {
       const found = Object.fromEntries(Object.keys(needs).map((need) => [need, readColumn(need)]));
-      return { ...found, id: linked().id, ...(named ? { name: nameOf(linked()) } : {}) } as never;
+      return {
+        ...found,
+        id: linked().id,
+        ...(named ? { name: displayNameOf(linked()) } : {}),
+      } as never;
     },
     get table() {
       return linked().table;

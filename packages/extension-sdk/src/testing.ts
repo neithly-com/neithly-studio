@@ -10,6 +10,7 @@ import type {
   RouteResult,
   Settings,
 } from "./index";
+import { actOn } from "./person/run-person";
 import { userOf } from "./provider/sign-in";
 import { RateLimiter } from "./route/rate-limit";
 import { routesToMount, runRoute } from "./route/run-route";
@@ -153,6 +154,24 @@ export function callHook(
       servicesOf(context),
       env,
     ),
+  );
+}
+
+/**
+ * What an action gives for the person `id`, its texts in each language: `{ refused }` when it throws
+ * `error(…)`, nothing when nobody has that id. The table of the people is the one `testTables` gives.
+ */
+export function callAction(
+  action: ExtensionHook,
+  id: string,
+  context: Pick<TestContext, Lent> = {},
+): ReturnType<typeof actOn> {
+  if (action.at !== "api.person-action@1") throw new TypeError("This hook is not an action");
+  const env = context.env ?? {};
+  const settings = context.settings ?? {};
+  const extension = { slug: "test", settings, env: Object.keys(env), hooks: [action] };
+  return answered(context, () =>
+    actOn(id, { extension: "test", action: action.key }, [extension], servicesOf(context), env),
   );
 }
 

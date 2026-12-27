@@ -52,6 +52,25 @@ export {
   TABLES_FOLDER,
   tableVariableOf,
 } from "./create-elements";
+export { type AskedColumn, holds } from "./match-columns";
+export type { MatchProblem } from "./matched-project";
+export { withRealLinks } from "./real-links";
+export {
+  type ColumnAnswer,
+  matchTables,
+  type TypedTableIn,
+  typedTablesIn,
+  type TypeMatch,
+} from "./match-tables";
+export {
+  readTableTypes,
+  TABLE_TYPES_PATH,
+  type TypedTable,
+  USERS_TYPE,
+  withoutExtension,
+  withoutPeople,
+  withoutTypedTable,
+} from "./table-types";
 export { hiddenEffects } from "./helper-effects";
 export { controllerFilesOf, reregisterMovedFile } from "./move-registrations";
 export { checkNewModule, createModule, moduleClassOf, modulePathOf } from "./create-module";
@@ -74,8 +93,10 @@ export {
   type ControllerPlace,
   controllerOf,
   controllerPlaceOf,
+  controllerPlaceIn,
   controllersOf,
   createController,
+  listController,
   type Creation,
   createWorkflow,
   routeToWorkflow,
@@ -171,6 +192,7 @@ export {
 } from "./keep-version";
 export {
   CONTROLLER_FILE,
+  SERVICE_FILE,
   captures,
   capturedRoutes,
   type IndexedRoute,
@@ -194,6 +216,7 @@ export {
   type TableChangeKind,
   type TypeLoss,
 } from "./table-changes";
+export { type DraftSource, MAX_DRAFT_BYTES, overlayDrafts } from "./overlay-drafts";
 export { placeOf } from "./places";
 export {
   combine,
@@ -202,8 +225,10 @@ export {
   indexProject,
   resolveImport,
   serviceProblemsOf,
+  usesWithDrafts,
   withDrafts,
 } from "./project";
+export type { PermissionUse, PermissionUseKind } from "./permission-uses";
 export {
   type FileMove,
   importPattern,

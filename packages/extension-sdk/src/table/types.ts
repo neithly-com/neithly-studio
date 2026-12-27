@@ -21,13 +21,17 @@ export type Person<N extends Needs> = Row<N, { name: string | null }>;
  */
 export const users = {
   with: <const N extends Needs>(needs: Free<N, "id" | "name">, key = "") =>
-    rowsOf<N, { name: string | null }>({
-      label: "Users",
-      find: () => types.users,
-      needs,
-      keyOf: () => key,
-      named: true,
-    }),
+    // Marked, for what takes the people alone: another type may well have a column `name`.
+    Object.assign(
+      rowsOf<N, { name: string | null }>({
+        label: "Users",
+        find: () => types.users,
+        needs,
+        keyOf: () => key,
+        named: true,
+      }),
+      { ofPeople: true as const },
+    ),
 };
 
 export type OneTable<N extends Needs> = Rows<N> & {
@@ -42,7 +46,8 @@ export type ManyTables<N extends Needs> = {
 /**
  * A type an extension brings, in a file `*.type.ts`: for one table of the project (`unique: true`,
  * its groups) or for as many as it wants (`unique: false`, all that belongs to a person). `key` is
- * written by the tool as it installs: `<extension>:<type>`.
+ * written by the tool as it installs: `<extension>:<type>`. Without it, in the tests of an author, the
+ * type goes by its label (`testTables`).
  */
 export function tableType<const N extends Needs>(
   label: string,
@@ -57,7 +62,7 @@ export function tableType<const N extends Needs>(
 export function tableType(
   label: string,
   { unique, columns }: { unique: boolean; columns: Needs },
-  key: `${string}:${string}` = ":",
+  key: `${string}:${string}` = `:${label}`,
 ): object {
   const [owner = ""] = key.split(":");
   const found = () => types[key] ?? [];

@@ -125,6 +125,7 @@ export function NewWorkflowDialog({
     method: useId(),
     path: useId(),
     status: useId(),
+    summary: useId(),
     access: useId(),
     event: useId(),
     apiName: useId(),
@@ -152,6 +153,8 @@ export function NewWorkflowDialog({
   // The key of the API unless another is chosen (ADR 0041): a route made in the editor is protected.
   const [access, setAccess] = useState<NewRouteAccess>("key");
   const [roles, setRoles] = useState<string[]>([]);
+  // What the route is for, in a line: asked from « Nouvelle route » only, and optional.
+  const [summary, setSummary] = useState("");
   const [typedPath, setTypedPath] = useState<string>();
   const [eventName, setEventName] = useState<string>();
   const [schedule, setSchedule] = useState(defaultSchedule);
@@ -208,7 +211,15 @@ export function NewWorkflowDialog({
     name,
     trigger:
       trigger === "http"
-        ? { type: "http", method, path: routePath, status, access, roles }
+        ? {
+            type: "http",
+            method,
+            path: routePath,
+            status,
+            access,
+            roles,
+            ...(route && summary.trim() !== "" ? { summary: summary.trim() } : {}),
+          }
         : trigger === "cron"
           ? { type: "cron", schedule: cronOf(schedule), timezone: schedule.timezone }
           : { type: "event", event: event ?? { name: "", variable: "", path: "" } },
@@ -275,6 +286,7 @@ export function NewWorkflowDialog({
     setChosenStatus(undefined);
     setAccess("key");
     setRoles([]);
+    setSummary("");
     setTypedPath(undefined);
     setEventName(undefined);
     setSchedule(defaultSchedule());
@@ -571,35 +583,55 @@ export function NewWorkflowDialog({
               ))}
             </Select>
           </Field>
-          {keyed && (
-            <div className={cn("col-span-full", access === "user" && ACCESS_AND_ROLES)}>
-              <Field>
-                <div className="flex items-center gap-1">
-                  <FieldLabel htmlFor={ids.access}>{t("workflow.access")}</FieldLabel>
-                  {access === "key" && <RouteKeyHelp />}
-                </div>
-                <Select
-                  id={ids.access}
-                  value={access}
-                  onChange={(changed) => setAccess(changed.target.value as NewRouteAccess)}
-                >
-                  {accesses.map((one) => (
-                    <option key={one} value={one}>
-                      {t(`workflow.accesses.${one}`)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              {access === "user" && (
-                <RolesField
-                  projectId={projectId}
-                  branch={branch}
-                  value={roles}
-                  onChange={setRoles}
+          {/* Summary and Access on a row of their own, half each (mockup 8): in the grid above, the
+              first one would take the narrow column of the method. */}
+          <div className="col-span-full grid grid-cols-2 gap-x-3 gap-y-4">
+            {route && (
+              <Field className={keyed && access !== "user" ? undefined : "col-span-full"}>
+                <FieldLabel htmlFor={ids.summary}>{tEditor("flows.new.summary")}</FieldLabel>
+                <Input
+                  id={ids.summary}
+                  value={summary}
+                  autoComplete="off"
+                  onChange={(changed) => setSummary(changed.target.value)}
                 />
-              )}
-            </div>
-          )}
+              </Field>
+            )}
+            {keyed && (
+              <div
+                className={cn(
+                  route && access !== "user" ? undefined : "col-span-full",
+                  access === "user" && ACCESS_AND_ROLES,
+                )}
+              >
+                <Field>
+                  <div className="flex items-center gap-1">
+                    <FieldLabel htmlFor={ids.access}>{t("workflow.access")}</FieldLabel>
+                    {access === "key" && <RouteKeyHelp />}
+                  </div>
+                  <Select
+                    id={ids.access}
+                    value={access}
+                    onChange={(changed) => setAccess(changed.target.value as NewRouteAccess)}
+                  >
+                    {accesses.map((one) => (
+                      <option key={one} value={one}>
+                        {t(`workflow.accesses.${one}`)}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                {access === "user" && (
+                  <RolesField
+                    projectId={projectId}
+                    branch={branch}
+                    value={roles}
+                    onChange={setRoles}
+                  />
+                )}
+              </div>
+            )}
+          </div>
         </div>
       ) : trigger === "cron" ? (
         <ScheduleFields value={schedule} onChange={setSchedule} refused={tried} />

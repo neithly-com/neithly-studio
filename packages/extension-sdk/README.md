@@ -22,7 +22,7 @@ What an extension is written with (ADR 0051), and what runs it once installed in
 `extension`), with the function an author calls beside what runs it, and `nestjs` for what mounts it all.
 
 The short functions (ADR 0096) make the same objects as `define…()`: `route.post(…)`, `node(…)`,
-`table(…)`, `toggle(…)`, `signIn(…)`, `roles(…)`, `hook.beforeRequest(…)`, `check(…)`. `fixtures/author` is an extension written with them: `typecheck` checks its
+`table(…)`, `toggle(…)`, `signIn(…)`, `roles(…)`, `hook.beforeRequest(…)`, `action(…)`, `check(…)`. `fixtures/author` is an extension written with them: `typecheck` checks its
 types, and `src/editor.test.ts` what the editor offers in it. `settings` is typed there by
 `neithly.d.ts`, which an author writes once.
 
@@ -94,18 +94,32 @@ export const passwords = table("passwords", { person: people.link().primaryKey()
   some with nothing in a new column. `name` may be several columns: it is only read.
 - `link()` makes a column that points at the row, and goes with it. With `{ onDelete: "set null" }` the row
   of your table stays and points at nothing. Nothing else: an extension never stops the project from
-  deleting a row of its own.
+  deleting a row of its own. A column emptied that way must stay optional: `extension check` refuses it with
+  `notNull()` or in a primary key, where PostgreSQL would refuse to delete the person.
 - Give the transaction in place of `db`, and all of it is in the transaction.
 
 An extension brings a type of its own with `tableType("Groups", { unique: true, columns: { … } })`, for one
 table of the project, or with `unique: false` for as many as it wants (`.tables()`). Two extensions may each
-bring a type of the same name: they are two types, told apart by the extension.
+bring a type of the same name: they are two types, told apart by the extension. Each is alone in a file that
+names it, `src/groups.type.ts`.
+
+The tool reads what is asked without running it, so it is written there in full: a label as a string, a
+column of Drizzle with nothing after it (`text()`, not `text().notNull()`), options that are `true`. It writes
+the key of the extension after them as it installs.
 
 Ask for a type before you make a table of your own. What the project may already hold, or wants to show
 and edit (people, groups, products), is a type: the project keeps its table, or lets the tool create one.
 Make a table with `table()` for what only your extension knows, such as a password or the state of a sync.
 
-What installs it does not ask for these columns yet (#1951): nothing is linked outside of the tests.
+A test gives tables that stand for those of a project, by the names the extension asks with:
+
+```ts
+import { testTables } from "@neithly-com/sdk/table/testing";
+
+testTables({ users: { table: clients, id: "id", columns: { email: "courriel" } } });
+```
+
+Who adds the extension chooses the table of each type and the column that answers each request, or has the tool make them. The answers are in `packages/db/src/table-types.ts` of the project. Removing the extension takes them out and leaves the columns; a table of yours that is kept gets a plain foreign key in place of `people.link()`.
 
 ## What an extension asks of the project
 
@@ -187,8 +201,8 @@ export default route.post("/webhook", { access: "public", body }, async ({ body,
 
 `workflow(name, { on }, handler)` in a `*.workflow.ts` file is a workflow of the extension, which the engine of
 the application runs (ADR 0097): `run-workflow.ts` makes it a class with the `@Workflow` of the application, known as
-`acme--stripe--thank-customer`. The tool refuses to install one yet: an update has to keep the code
-of the runs under way first (#1940).
+`acme--stripe--thank-customer`. The preview of the tool says what starts it, and that one
+of a time starts by itself.
 
 ```ts
 import paymentReceived from "./payment-received.event";
@@ -210,6 +224,10 @@ export default workflow(
 - A step is known by a key made from its name. To change that name later, keep the former key beside it:
   `{ key: "send-the-receipt" }`. Two names that make one key are refused.
 - The work of a step is given `idempotencyKey`, the same at each attempt, to pass to the service it calls.
+
+The author writes no version. The tool sets it at an update, and hands `workflowsModule` the former code
+beside the new: a run ends with the code it started with. `extension check` says which steps changed
+key since the version before in git, and gives the `key` to keep.
 
 ## Hooking into the application
 

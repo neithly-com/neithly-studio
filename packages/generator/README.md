@@ -295,7 +295,8 @@ adds what users write by hand: the block `fixtures/send-invoice.ts` in `packages
 must find with its module and describe as the definition does, and the tests. The tool then adds an extension
 that sends an event (`fixtures/witness-events`, ADR 0097), and a workflow of the project starts on it. The
 extension has workflows of its own, in both applications: once built, `src/check-restarts.ts` kills them
-during a step, then during a sleep, and the run has to go on where it was; a time has to start one run, not two.
+during a step, then during a sleep, and the run has to go on where it was; a time has to start one run, not two. It then
+updates the extension while a run waits, and removes it and adds it again.
 
 Before that, it checks the small projects in `../neithly-studio-check-small`: the core alone, then the core with the
 database and one table, then an API alone. To this one it adds an extension that hooks into it

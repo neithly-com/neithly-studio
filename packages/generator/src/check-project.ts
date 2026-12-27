@@ -6,6 +6,7 @@
 // an API alone, to which it adds an extension, then removes it (ADR 0076). The boutique gets an
 // extension that sends an event, a workflow that event starts, and workflows of the extension itself,
 // whose applications are then killed and started again (ADR 0097).
+// The API with a database gets one that works on tables of the project, whose people sign in, on PostgreSQL (ADR 0100).
 // Two APIs: the boutique, and shipping, which serves orders/shipping and shares with it events
 // and a block through packages.
 // Nothing of it touches the platform: the project has its own containers, on ports of its own.
@@ -25,20 +26,21 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import type { Documents } from "@repo/definition";
 import { planServices } from "@repo/extensions/apply";
-import { withWorkflowsPoint } from "@repo/extensions/fixtures";
 import { runtimeFiles } from "@repo/extensions/runtime-files";
 
 import { blockDocument, type BlockDocument, blockFilesOf, importBlock } from "./blocks";
-import { checkRestarts } from "./check-restarts";
+import { fileOf, install, runIn, write } from "./check-files";
+import { checkRestarts, checkUpdate } from "./check-restarts";
+import { checkSharing } from "./check-sharing";
 import {
   addExtension,
-  fileOf,
+  changesOf,
   LETTERS,
   removeExtension,
+  TEAMS,
   TICKETS,
   WITNESS,
   witnessFile,
-  write,
 } from "./check-witness";
 import { projectName } from "./monorepo";
 import { ALL_PIECES, type Piece } from "./pieces";
@@ -84,10 +86,7 @@ const PORTS: [number, number][] = [
   [6379, 56379],
 ];
 
-function run(command: string, cwd = PROJECT) {
-  console.log(`\n$ ${command}`);
-  execSync(command, { cwd, stdio: "inherit" });
-}
+const run = (command: string, cwd = PROJECT) => runIn(cwd, command);
 
 /**
  * The check stops before it touches anything: what it would use is another check's, or Docker
@@ -419,7 +418,11 @@ async function checkSmall(pieces: Piece[], api = false, table = true) {
   }
   run("pnpm format:check", SMALL);
   run("pnpm turbo run lint typecheck test build", SMALL);
-  if (api && pieces.length === 0) checkExtension();
+  if (api && pieces.length === 0) {
+    checkExtension();
+    checkSharing(SMALL);
+  }
+  if (api && pieces.includes("database")) await checkTables();
   removeProject(SMALL);
 }
 
@@ -429,13 +432,8 @@ async function checkSmall(pieces: Piece[], api = false, table = true) {
  */
 function checkExtension() {
   console.log("\nThe same API, with an extension that hooks into it.");
-  const install = () => {
-    run("pnpm install --no-frozen-lockfile", SMALL);
-    // As the tool does before it commits them.
-    run("pnpm format", SMALL);
-  };
   const { slug, sdkFiles } = addExtension(SMALL, WITNESS);
-  install();
+  install(SMALL);
   const test = join(SMALL, "apps/api/src/witness.test.ts");
   writeFileSync(test, witnessFile(WITNESS.folder)("witness.test.ts"));
   run("pnpm format:check", SMALL);
@@ -443,8 +441,45 @@ function checkExtension() {
 
   rmSync(test);
   removeExtension(SMALL, { slug, sdkFiles });
-  install();
+  install(SMALL);
   run("pnpm turbo run typecheck", SMALL);
+}
+
+/**
+ * An extension that works on two tables of the project: what it declares passes the check of the
+ * project, its tables point at those of the project, and it reads and writes them on PostgreSQL. The
+ * matches are written as the tool does, which a test of `@repo/element-index` holds to.
+ */
+async function checkTables() {
+  console.log("\nThe same project, with an extension that works on its tables.");
+  // Its people sign in from now on: what that adds, over a project already on its own ports.
+  const apps = [{ id: "api", port: 3000 }];
+  const now = await projectFiles(SMALL_TITLE, { pieces: ["database"], apps });
+  const had = new Map(now.map(({ path, content }) => [path, content]));
+  const next = await projectFiles(SMALL_TITLE, { pieces: ["database", "users"], apps });
+  for (const { path, content } of next.filter((file) => had.get(file.path) !== file.content)) {
+    mkdirSync(dirname(join(SMALL, path)), { recursive: true });
+    writeFileSync(join(SMALL, path), content);
+  }
+  const fixtures = join(FIXTURES, TEAMS.folder);
+  mkdirSync(join(SMALL, "packages/db/src/tables"), { recursive: true });
+  for (const [from, to] of [
+    ["project/clients.table.ts", "packages/db/src/tables/clients.table.ts"],
+    ["project/teams.table.ts", "packages/db/src/tables/teams.table.ts"],
+    ["project/table-types.ts", "packages/db/src/table-types.ts"],
+    ["witness-tables.test.ts", "apps/api/src/witness-tables.test.ts"],
+    ["witness-people.test.ts", "apps/api/src/witness-people.test.ts"],
+  ] as const) {
+    cpSync(join(fixtures, from), join(SMALL, to));
+  }
+  const schema = join(SMALL, "packages/db/src/schema.ts");
+  const exports = ["clients", "teams"].map((name) => `export * from "./tables/${name}.table";\n`);
+  writeFileSync(schema, `${readFileSync(schema, "utf8")}${exports.join("")}`);
+  addExtension(SMALL, TEAMS);
+  run("pnpm install --no-frozen-lockfile", SMALL);
+  run("pnpm format", SMALL);
+  run("pnpm --filter @repo/db db:generate", SMALL);
+  run("pnpm turbo run lint typecheck test build", SMALL);
 }
 
 async function check(keep: boolean) {
@@ -493,9 +528,7 @@ async function check(keep: boolean) {
   }
   // An extension that sends an event to the engine of the boutique, and a workflow it starts; its own
   // workflows, in both applications.
-  const takeBack = withWorkflowsPoint();
   const { written } = addExtension(PROJECT, TICKETS, ["api", "shipping"]);
-  takeBack();
   cpSync(
     join(FIXTURES, TICKETS.folder, "witness-events.test.ts"),
     join(PROJECT, "apps/api/src/witness-events.test.ts"),
@@ -528,6 +561,15 @@ async function check(keep: boolean) {
   run("pnpm turbo run lint typecheck test build");
   console.log("\nIts applications, killed while the workflows of the extension run.");
   await checkRestarts(PROJECT, ["api", "shipping"]);
+  console.log("\nThe extension updated while one of its workflows waits, then added again.");
+  await checkUpdate(
+    PROJECT,
+    "api",
+    changesOf(PROJECT, ["api", "shipping"], () => {
+      run("pnpm install --no-frozen-lockfile");
+      run("pnpm turbo run lint typecheck build");
+    }),
+  );
 
   console.log("\nThe generated project passes its full check.");
   if (keep) {

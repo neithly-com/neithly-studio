@@ -8,8 +8,10 @@ import { type RegistryVerdict, own, verifyRegistry } from "@repo/extensions/sign
 import type { ExtensionScreens } from "@repo/schemas";
 
 import { ENV, type ApiEnv } from "#src/env";
+import { messageOf } from "#src/projects/background";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { registryFile } from "#src/projects/branches/extension-registry.feed";
+import { ifUnreadable } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
 /**
@@ -120,12 +122,57 @@ export class ExtensionScreensService {
     return listed ? own(listed.versions, version)?.screens : undefined;
   }
 
+  /**
+   * What `of` found, by the state it read: the project and branch, the head, the drafts (with when
+   * each was saved) and the registry that vouched for it. A commit or a draft changes the key, so
+   * nothing stale is ever served; the rights of the caller are checked by the route before it asks.
+   * A sequence of the registry names one signed payload, so it is enough to tell registries apart.
+   * The few entries kept are the screens of the branches being worked on (#2073: reading every
+   * file of every extension took about a second each time a page opened).
+   */
+  private readonly found = new Map<string, Promise<ExtensionScreens>>();
+  private static readonly KEPT = 32;
+
   async of(projectId: string, branch: string): Promise<ExtensionScreens> {
-    const [files, changes, verdict] = await Promise.all([
-      this.repositories.fileList(projectId, branch),
+    const [changes, verdict] = await Promise.all([
       this.drafts.list(projectId, branch),
       this.registry(),
     ]);
+    const key = JSON.stringify([
+      projectId,
+      branch,
+      changes.head,
+      changes.drafts.map((draft) => [draft.path, draft.kind, draft.updatedAt, draft.baseSha]),
+      verdict ? [verdict.registry.sequence, verdict.stale] : null,
+      this.env.EXTENSION_SCREENS,
+    ]);
+    const held = this.found.get(key);
+    if (held) return held;
+    const degraded = { value: false };
+    const reading = this.read(projectId, branch, changes, verdict, degraded);
+    this.found.set(key, reading);
+    // A failure is not kept, nor a read that left a file out (an unreadable file would stay
+    // missing until the next commit, which may never come on a quiet branch); the oldest entry
+    // goes when there are too many.
+    reading.then(
+      () => degraded.value && this.found.get(key) === reading && this.found.delete(key),
+      () => this.found.get(key) === reading && this.found.delete(key),
+    );
+    for (const oldest of this.found.keys()) {
+      if (this.found.size <= ExtensionScreensService.KEPT) break;
+      this.found.delete(oldest);
+    }
+    return reading;
+  }
+
+  private async read(
+    projectId: string,
+    branch: string,
+    changes: Awaited<ReturnType<DraftsService["list"]>>,
+    verdict: Extract<RegistryVerdict, { ok: true }> | null,
+    degraded: { value: boolean },
+  ): Promise<ExtensionScreens> {
+    const files = await this.repositories.fileList(projectId, branch);
     const changed = new Map(changes.drafts.map((draft) => [draft.path, draft.kind]));
     const paths = [
       ...files.paths.filter((path) => changed.get(path) !== "deleted"),
@@ -138,7 +185,14 @@ export class ExtensionScreensService {
         const draft = await this.drafts.get(projectId, branch, path);
         return draft.encoding === "utf-8" ? (draft.content ?? undefined) : undefined;
       }
-      const file = await this.repositories.file(projectId, branch, path).catch(() => undefined);
+      const file = await this.repositories
+        .file(projectId, branch, path)
+        .catch(ifUnreadable)
+        .catch((error: unknown) => {
+          // The other screens are still shown, but this answer is not kept.
+          degraded.value = true;
+          this.logger.warn(`${path} of ${projectId} is not read: ${messageOf(error)}`);
+        });
       return file?.content ?? undefined;
     };
     const found = await screensOfBranch({

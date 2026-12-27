@@ -106,8 +106,10 @@
       "gte": "is greater than or equal to",
       "contains": "contains",
       "null": "is empty",
-      "notNull": "is not empty"
+      "notNull": "is not empty",
+      "duplicate": "is shared with another row"
     },
+    "duplicateScope": "Compared together with the other columns of the uniqueness, as its index compares them.",
     "zone": "In the time zone {{zone}}",
     "title": "Filters of {{name}}",
     "filter": "Filter {{number}}"
@@ -299,5 +301,9 @@
     "blocked": "Access blocked",
     "unblocked": "Access restored",
     "typeName": "To confirm, type the name of the environment: <strong>{{name}}</strong>"
+  },
+  "noTableState": {
+    "heading": "No table in {{name}}",
+    "open": "Open the editor"
   }
 }

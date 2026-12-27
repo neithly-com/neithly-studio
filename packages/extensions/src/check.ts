@@ -1,5 +1,7 @@
 import { type BuildDefinition, buildPlans } from "./build";
 import { CHANGELOG, mentions, readChangelog } from "./changelog";
+import { compareVersions } from "./compare-versions";
+import { planElements } from "./elements";
 import { engineVersion, type Extension, extensionSchema, slugOf, toolEngine } from "./extension";
 import { columnNames, goneLabel, goneNames, type VersionNames } from "./gone-names";
 import { missingHookPoints } from "./hook-points";
@@ -7,8 +9,10 @@ import { type ImageInfo, imageProblems, readImage } from "./images";
 import { saidBy, secretColumnsIn, settingsIn } from "./manifest";
 import { permissionProblems } from "./permissions";
 import { planSchema, problemsOfPlan } from "./plan";
+import { routesOf } from "./route-address";
 import { screenProblems } from "./screens";
-import { isShortWriting, SHORT_WRITING_SINCE } from "./short-writing";
+import { importedBy, relationsIn } from "./sharing/relations";
+import { isShortWriting, SHARING_SINCE, SHORT_WRITING_SINCE } from "./short-writing";
 import { unusedTexts } from "./unused-texts";
 
 /**
@@ -32,7 +36,7 @@ export interface CheckInput {
   texts?: readonly string[];
 }
 
-export { type ImageInfo, readImage };
+export { compareVersions, type ImageInfo, readImage };
 
 /** The width and height of a PNG, from its first bytes; none for another file. */
 export function pngSize(bytes: Uint8Array): ImageInfo {
@@ -86,10 +90,11 @@ function relationProblems(extension: Extension): string[] {
 }
 
 /** The names of a version that hold something of the person, whatever the settings: of all its plans. */
-function versionNames(files: Readonly<Record<string, string>>): VersionNames {
+function versionNames(files: Readonly<Record<string, string>>) {
   const tables = new Map<string, VersionNames["tables"][number]>();
   const env = new Set<string>();
   const settings = new Set<string>();
+  const routes = new Set<string>();
   for (const [path, text] of Object.entries(files)) {
     if (!/^plans\/[^/]+\.json$/.test(path)) continue;
     let plan;
@@ -100,6 +105,7 @@ function versionNames(files: Readonly<Record<string, string>>): VersionNames {
       continue;
     }
     for (const name of Object.keys(plan.settings)) settings.add(name);
+    for (const route of routesOf(plan.operations)) routes.add(route);
     for (const each of plan.operations) {
       if (each.op === "env") env.add(each.name);
       if (each.op !== "table") continue;
@@ -107,7 +113,12 @@ function versionNames(files: Readonly<Record<string, string>>): VersionNames {
       tables.set(each.name, { name: each.name, original: each.name, columns });
     }
   }
-  return { tables: [...tables.values()], env: [...env], settings: [...settings] };
+  return {
+    tables: [...tables.values()],
+    env: [...env],
+    settings: [...settings],
+    routes: [...routes],
+  };
 }
 
 /**
@@ -121,7 +132,9 @@ function unexplainedNames(
   previous: NonNullable<CheckInput["previous"]>,
 ) {
   const note = readChangelog(files[changelog] ?? "").find((each) => each.version === version);
-  return goneNames(versionNames(previous.files), versionNames(files))
+  const before = versionNames(previous.files);
+  const routes = before.routes.map((route) => ({ name: route, original: route }));
+  return goneNames({ ...before, routes }, versionNames(files))
     .filter((gone) => !mentions(note?.text ?? "", gone, slug))
     .map(({ kind, table, name }) => {
       const what = `${kind} ${goneLabel({ table, name })}`;
@@ -141,7 +154,9 @@ function notWritten(
   const differs = (left: unknown, right: unknown) =>
     JSON.stringify(canonical(left)) !== JSON.stringify(canonical(right));
   const problems = Object.entries(presented)
-    .filter(([field, value]) => differs(value, manifest[field]))
+    .filter(([field, value]) =>
+      differs(value, manifest[field] ?? (Array.isArray(value) ? [] : undefined)),
+    )
     .map(([field]) => `extension.json: ${field} is not what extension.ts says`);
   const declared = (manifest.secretColumns ?? {}) as Record<string, string[] | undefined>;
   for (const [file, columns] of Object.entries(secretColumns)) {
@@ -223,8 +238,19 @@ export function checkExtension({
 
   const built = buildPlans(definition, files);
   problems.push(...built.problems);
-  const said = { ...saidBy(definition), secretColumns: secretColumnsIn(files, built.plans) };
-  problems.push(...notWritten(said, manifest as Record<string, unknown>));
+  const manifestFields = manifest as Record<string, unknown>;
+  const imported = importedBy(files, built.plans);
+  const said = {
+    ...saidBy(definition),
+    ...relationsIn(imported, { ...manifestFields, ...definition }),
+    secretColumns: secretColumnsIn(files, built.plans),
+  };
+  if (imported.size > 0 && (engine === undefined || engineVersion(engine) < SHARING_SINCE)) {
+    problems.push(
+      `extension.json: engines["neithly-studio"] has to be >=${SHARING_SINCE} or later, the first version that links ${[...imported.keys()].join(", ")} to its imports: run neithly-studio extension build`,
+    );
+  }
+  problems.push(...notWritten(said, manifestFields));
   // The settings are written twice, in `extension.ts` and in `extension.json`: they must agree.
   const written = (manifest as { settings?: unknown }).settings;
   if (
@@ -243,6 +269,12 @@ export function checkExtension({
         `${path} is not a plan extension.ts builds any more: run neithly-studio extension build`,
       );
     }
+  }
+  // An element it calls optional, in no plan, is a typo: nothing could ever be turned off by it. An
+  // event is accepted but stays locked until `emit` of one that is off does nothing (ADR 0097).
+  const known = new Set(built.plans.flatMap(({ plan }) => planElements(plan).map(({ id }) => id)));
+  for (const id of extension.optional ?? []) {
+    if (!known.has(id)) problems.push(`extension.json: optional names ${id}, which no plan has`);
   }
   for (const { key, plan } of built.plans) {
     const path = `plans/${key}.json`;
@@ -274,6 +306,7 @@ export function checkExtension({
   }
   if (previous !== undefined) {
     problems.push(
+      ...compareVersions(previous.files, files).problems,
       ...unexplainedNames(extension, present.docs?.changelog ?? CHANGELOG, files, previous),
     );
   }

@@ -341,6 +341,12 @@ describe("what the engine cannot see, and the reader says", () => {
     ]);
     expect(at("effect-outside-step")).toEqual(["Date.now()", "this.db"]);
     expect(at("step-not-awaited")).toEqual(["this.charge(1)", "this.charge(2)", "this.charge(3)"]);
+    // The message says what to write instead (#2162), not only what the engine does.
+    expect(
+      problems
+        .filter((problem) => problem.code === "step-not-awaited")
+        .every((problem) => /Write `await |each with await/.test(problem.message)),
+    ).toBe(true);
     expect(at("rollback-outside-catch")).toEqual(["rollback()"]);
     expect(problems.find((problem) => problem.code === "service-outside-step")?.severity).toBe(
       "warning",

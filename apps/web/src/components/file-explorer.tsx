@@ -2,7 +2,6 @@ import { ContextMenu } from "@base-ui/react/context-menu";
 import { repositoryPathSchema } from "@repo/schemas";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import {
-  AppWindow,
   Blocks,
   BookOpen,
   Boxes,
@@ -39,7 +38,6 @@ import {
   PencilLine,
   Route,
   Scale,
-  Server,
   SquareFunction,
   SquareTerminal,
   Table,
@@ -61,7 +59,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { getReadRepositoryTreeQueryOptions } from "#src/api/generated/api";
-import type { Project, RepositoryTree } from "#src/api/generated/api.schemas";
+import type { ApplicationType, Project, RepositoryTree } from "#src/api/generated/api.schemas";
 import { DeleteFileDialog } from "#src/components/delete-file-dialog";
 import type { DeletionPlan } from "#src/components/deletion-plan";
 import { MoveFileDialog } from "#src/components/move-file-dialog";
@@ -75,6 +73,7 @@ import type { CodeTarget } from "#src/components/use-code-commands";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { statusOf } from "#src/lib/api-error";
+import { FAMILY_ICONS } from "#src/lib/application-family";
 import { fileName, folderOf, isSecondary, readOnlyReason } from "#src/lib/editor/files";
 import { usePreference } from "#src/lib/preferences";
 import { useCanWrite } from "#src/lib/rights";
@@ -175,7 +174,7 @@ const FOLDERS_AT_ROOT = new Map<string, LucideIcon>([
 export interface ExplorerApplication {
   slug: string;
   name: string;
-  type: string;
+  type: ApplicationType;
 }
 
 /**
@@ -190,7 +189,7 @@ function folderIconOf(
   const parts = path.split("/");
   if (parts.length === 2 && parts[0] === "apps") {
     const application = applications.find((candidate) => candidate.slug === parts[1]);
-    if (application) return application.type === "web" ? AppWindow : Server;
+    if (application) return FAMILY_ICONS[application.type];
   }
   const known = parts.length === 1 ? FOLDERS_AT_ROOT.get(path) : undefined;
   if (known) return known;

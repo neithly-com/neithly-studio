@@ -59,11 +59,14 @@ La même extension, avec des fonctions qui disent d'abord leur nom et donnent le
 | `signIn(nom, handler)`                            | `@neithly-com/sdk`       | `defineProvider({ kind: "auth" })` : qui appelle, ou `null`                             |
 | `hook.beforeRequest`, `.personCreated`            | `@neithly-com/sdk`       | `defineHook` sur `api.request@1`, `api.person-created@1`                                |
 | `hook.nestModule(module)`                         | `@neithly-com/sdk`       | `defineHook` sur `nestjs.imports@1`                                                     |
+| `hook.personStatus(handler)`                      | `@neithly-com/sdk`       | `defineHook` sur `api.person-status@1`                                                  |
+| `action(nom, { on }, handler)`                    | `@neithly-com/sdk`       | Une action sur une personne, dans un fichier `*.action.ts` : voir plus bas              |
 | `check(nom, handler)`                             | `@neithly-com/sdk`       | `defineCheck` : le handler dit chaque défaut avec `problem(fichier, message, chemin?)`  |
 | `field(nom, schéma)`                              | `@neithly-com/sdk`       | Un champ d'un nœud, et son nom                                                          |
 | `table(nom, colonnes)`                            | `@neithly-com/sdk/table` | `defineTable`                                                                           |
 | `secret(colonne)`                                 | `@neithly-com/sdk/table` | `privateColumn`                                                                         |
 | `event(nom, contenu)`                             | `@neithly-com/sdk`       | Un événement, dans un fichier `*.event.ts` : voir plus bas                              |
+| `workflow(nom, { on }, handler)`                  | `@neithly-com/sdk`       | Un workflow, dans un fichier `*.workflow.ts` : voir plus bas                            |
 | `toggle(nom)`, `choice(nom, [...])`               | `@neithly-com/sdk`       | `setting.boolean`, `setting.choice`                                                     |
 | `text(nom)`, `number(nom)`, `generated(nom)`      | `@neithly-com/sdk`       | `setting.string`, `setting.number`, `setting.secret` ; la variable est nommée pour vous |
 
@@ -102,6 +105,124 @@ export default route.get(
 - Une route écrite pour `user` demande toujours un utilisateur : ouverte à une clé à l'installation, elle répond 401.
 - `settings` contient aussi ce qui est gardé dans une variable. Une variable absente, ou un secret plus court que demandé, fait échouer l'appel qui la lit.
 - `access` vaut `public`, `key` ou `user`, jamais un rôle : vous ne pouvez pas connaître les rôles d'un projet. La personne qui installe l'extension peut en exiger un, route par route.
+
+## Tables du projet
+
+Une extension peut travailler sur des tables que le projet a déjà, comme ses clients, plutôt que sur une table à elle. Elle demande des colonnes sous ses propres noms :
+
+```ts
+// people.ts
+import { column, users } from "@neithly-com/sdk/table";
+import { boolean, text } from "drizzle-orm/pg-core";
+
+export const people = users.with({
+  email: column("E-mail", text(), { unique: true, ignoreCase: true }),
+  blocked: column("Blocked account", boolean(), { optional: true }),
+});
+```
+
+- La personne qui ajoute l'extension dit quelle table contient les utilisateurs, et quelle colonne répond à chaque demande. Une colonne ou une table qui manque peut être créée à ce moment-là.
+- Une nouvelle colonne est toujours facultative dans la base : la table peut avoir des lignes. Une valeur peut donc être `null`.
+- `people.find(db, { email })`, `people.list(db, { where, limit })` et `people.update(db, id, values)` lisent et écrivent avec vos noms. `people.has("blocked")` dit si une colonne facultative a été associée.
+- `blocked` a un sens : le projet refuse toute personne pour qui elle est vraie, sur ses routes et sur celles des extensions. Votre connexion donne l'`id` d'une ligne de cette table ; un identifiant sans ligne est refusé avec un 401.
+- `people.link()` est la colonne d'une table à vous qui désigne une personne : ses lignes partent avec la personne.
+- `tableType("Groups", { unique: true, columns: { … } })`, seul dans `groups.type.ts`, apporte un type à vous. `unique: false` permet à plusieurs tables de l'avoir.
+- Les réponses sont dans `packages/db/src/table-types.ts` du projet. Retirer l'extension les enlève et laisse les colonnes.
+
+### Sur la ligne d'une personne
+
+Votre extension peut dire ce qu'elle sait d'une personne, et donner des actions sur elle. L'API d'administration du projet sert les deux, pour la ligne de cette personne dans la console :
+
+```ts
+// access-link.action.ts
+import { action, error } from "@neithly-com/sdk";
+
+import { people } from "./people";
+
+export default action(
+  { en: "Create an access link", fr: "Créer un lien d'accès" },
+  {
+    on: people,
+    allows: ["Whoever opens it enters the account and chooses a new password."],
+    keeps: ["The current password, until the link is used."],
+  },
+  async ({ row, db }) => {
+    if (row.blocked) throw error(409, "This account is blocked");
+    return { status: "Link created, valid for 24 hours", copy: await createLink(db, row.id) };
+  },
+);
+```
+
+```ts
+// password.hook.ts
+import { hook } from "@neithly-com/sdk";
+
+export default hook.personStatus(async ({ person, db }) => {
+  const has = await hasPassword(db, person.id);
+  return has
+    ? { status: "Password set" }
+    : { status: "No password", detail: "They cannot sign in yet." };
+});
+```
+
+- `row` est la personne sous les noms de vos colonnes. Rien ne s'exécute quand sa ligne n'existe plus.
+- `status` tient en quelques mots, `detail` est une phrase dessous. `copy` est une valeur à copier, comme un lien : elle est donnée une fois et gardée nulle part.
+- `allows` et `keeps` disent ce que l'action ouvre et ce qui reste, une phrase chacun : elles vont dans l'avertissement montré avant de l'exécuter.
+- `throw error(409, "…")` refuse, et votre phrase est montrée. Toute autre erreur n'est que dans le journal de l'application.
+- Un texte est une chaîne, ou `{ en, fr }` : ceux-ci viennent de l'application, pas de `locales/`. Un nom a 60 caractères au plus, une phrase 200, et `allows` et `keeps` 5 phrases chacun.
+- Deux actions d'une extension ont deux noms : le nom en anglais est l'adresse de l'action.
+
+### Supprimer les fichiers d'une personne supprimée
+
+Un fichier que votre extension a enregistré pour une personne reste quand la personne est supprimée. Gardez une ligne par fichier, et supprimez les fichiers dont la ligne a perdu sa personne :
+
+```ts
+// receipts.table.ts
+import { table } from "@neithly-com/sdk/table";
+import { text } from "drizzle-orm/pg-core";
+
+import { people } from "./people";
+
+export const receipts = table("receipts", {
+  path: text().primaryKey(),
+  person: people.link({ onDelete: "set null" }),
+});
+```
+
+```ts
+// remove-left.workflow.ts
+import { files, workflow } from "@neithly-com/sdk";
+import { eq, isNull } from "drizzle-orm";
+
+import { receipts } from "./receipts.table";
+
+export default workflow(
+  "Remove the files of deleted people",
+  { every: "hour" },
+  async ({ db, step }) => {
+    await step("Remove the files left behind", async () => {
+      const left = await db.select().from(receipts).where(isNull(receipts.person));
+      let failure: unknown;
+      for (const { path } of left) {
+        try {
+          await files.remove(path);
+          await db.delete(receipts).where(eq(receipts.path, path));
+        } catch (error) {
+          failure = error;
+        }
+      }
+      if (failure) throw failure;
+    });
+  },
+);
+```
+
+- Avec `onDelete: "set null"`, supprimer la personne, de quelque façon que ce soit, garde la ligne avec `person` vide. Sans cela, la ligne partirait avec la personne, et plus rien ne dirait quel fichier supprimer.
+- Écrivez la ligne avant `files.save`, pour qu'aucun fichier n'existe sans ligne.
+- Donnez à chaque fichier son propre chemin, jamais réutilisé, avec par exemple un identifiant aléatoire : `path` est la clé de la ligne, et `files.save` remplace un fichier du même nom.
+- Le fichier ne part pas tout de suite : le workflow le supprime à son passage suivant, ici dans l'heure.
+- Quand la suppression échoue, la ligne reste et un passage suivant réessaie. Les autres fichiers sont quand même supprimés, et l'exécution échoue, pour que la panne se voie.
+- L'extension demande le service `files` et apporte un workflow : voir [Services du projet](extensions.md#services-du-projet) et [Workflows](extensions.md#workflows).
 
 ## Événements
 
@@ -148,6 +269,39 @@ Le code du projet l'importe depuis la liste de ses extensions :
 ```ts
 import { stripePaymentReceivedEvent } from "#src/extensions";
 ```
+
+## Workflows
+
+Une extension apporte des workflows, que le moteur de l'application lance. Un workflow démarre sur un événement de l'extension, ou à une heure.
+
+```ts
+// src/thank-customer.workflow.ts
+import { workflow } from "@neithly-com/sdk";
+
+import paymentReceived from "./payment-received.event";
+import { sendReceipt } from "./receipts";
+
+export default workflow(
+  "Thank the customer",
+  { on: paymentReceived },
+  async ({ input, step, sleep }) => {
+    await step("Send the receipt", () => sendReceipt(input.orderId), { attempts: 3 });
+    await sleep("7d");
+  },
+);
+```
+
+> Elle demande `"engines": { "neithly-studio": ">=2026.12.27" }`, et liste ses workflows dans `permissions.workflows` : `["thank-customer"]`.
+
+- À la place de `on`, `{ every: "day at 8:00", timezone: "Europe/Paris" }` le démarre à une heure, en UTC sans `timezone`. Aussi `"minute"`, `"15 minutes"` (un diviseur de 60), `"hour"`, `"monday at 8:00"` et `"month on 1 at 8:00"`.
+- Un workflow qui démarre à une heure démarre tout seul une fois l'application déployée : la fenêtre qui ajoute l'extension le dit.
+- Après un redémarrage, le code repart du début et passe les étapes déjà faites. Ce qui agit à l'extérieur va dans une `step`, les [services du projet](extensions.md#services-du-projet) compris, et `db` aussi, qui lève une erreur ailleurs.
+- Le travail d'une étape reçoit `idempotencyKey`, la même à chaque essai : donnez-la au service que vous appelez.
+- Une étape est connue par son nom. Pour changer ce nom dans une nouvelle version, gardez l'ancienne clé à côté : `{ key: "send-the-receipt" }`.
+- `extension check` compare avec la version d'avant, lue dans votre historique git : il dit quelles étapes ont changé de clé, et la `key` à garder.
+- Vous n'écrivez aucune version : un run finit avec le code avec lequel il a démarré, même si l'extension est mise à jour entre-temps.
+- Le fichier d'un workflow fait 100 Ko au plus.
+- L'application a besoin du moteur de workflows : l'installation le dit quand elle ne l'a pas.
 
 ## Services du projet
 
@@ -236,6 +390,39 @@ export default signIn("Email and password", async ({ request, settings, db }) =>
 - `context.use` ne rend `undefined` que pour une extension qui n'est pas installée. Pour une extension installée mais non déclarée, ou dont le service a échoué, il lève une erreur, et l'application ne démarre pas tant qu'un service déclaré ne peut pas être construit : un droit ne s'ouvre jamais par une panne.
 - `context.caller` est la personne qui a appelé la route qui a lancé l'exécution (`id` et `role`), en lecture seule. Il est vide pour un événement, une planification ou une exécution reprise.
 
+## Fonctions d'une autre extension
+
+Partagez les fonctions de votre extension dans un seul fichier à sa racine, `public.ts` ; le reste n'est pas accessible :
+
+```ts
+export { sendMail } from "./src/send";
+```
+
+Importez ce qu'une autre partage par son propriétaire et son nom, jamais comme le paquet `@owner/name` :
+
+```ts
+import { sendMail } from "#extensions/neithly-com/mail";
+```
+
+`npx neithly-studio extension add neithly-com/mail` récupère ses types et ses commentaires : votre éditeur la complète. Ils restent hors de git : après un clone, `npx neithly-studio extension add` seul les ramène tous, dans les versions d'où part `extension.json`. Avec un nom, la commande récupère la dernière version qui n'est pas un aperçu, et dit laquelle elle remplace : `build` demande ensuite au moins cette version. `--from <folder>` en lit une que vous n'avez pas encore publiée.
+
+`build` écrit dans `extension.json` que vous en avez besoin, et à partir de quelle version : ajouter votre extension ajoute l'autre. Une extension dont vous pouvez vous passer se lit avec `optional`, qui rend `undefined` là où elle n'est pas installée :
+
+```ts
+import { optional } from "@neithly-com/sdk";
+
+const mail = optional("#extensions/neithly-com/mail");
+await mail?.sendMail({ to, subject, text });
+```
+
+- `check` nomme une extension absente du marketplace, et une fonction disparue ou changée dans la dernière version que la vôtre accepte. Sans réseau, il dit ce qu'il n'a pas comparé. `MARKETPLACE_URL` fait lire un autre index que celui du marketplace officiel.
+- L'outil refuse de mettre à jour une extension vers une version sans une fonction qu'une autre utilise.
+- Deux extensions ne peuvent pas s'importer l'une l'autre, même avec `optional` : mettez ce qu'elles partagent dans une troisième.
+- Une extension lue avec `optional` ne s'importe nulle part ailleurs, pas même avec `import type` : votre code ne compilerait plus sans elle.
+- Pour partager à nouveau ce qui vient d'une autre extension, nommez-le : `export { sendMail } from "#extensions/neithly-com/mail"`, jamais `export *`.
+- Une fonction partagée ne reçoit ni les réglages ni la base de son extension : celui qui l'appelle les lui passe. Si elle a besoin de ses propres réglages, prêtez plutôt un service.
+- `extension.json` garde les relations que vous écrivez à la main ; un import ajoute seulement la sienne. Retirez la ligne d'une extension que vous n'importez plus.
+
 ## Contrôles d'une extension
 
 Un fichier `*.check.ts` exporte `defineCheck({ name, run })`. `run` reçoit le projet, qu'il peut seulement lire (`read(path)` et `list(prefix)` depuis la racine), et rend les problèmes qu'il trouve : `{ file, path?, message }`. L'outil ne l'exécute jamais. Les contrôles d'une branche le font, avec le code du projet et un temps limité, et les problèmes apparaissent dans la liste des problèmes du projet avec les autres.
@@ -250,6 +437,8 @@ Un fichier `*.check.ts` exporte `defineCheck({ name, run })`. `run` reçoit le p
 | `api.services@1`       | Un service prêté aux autres extensions : le fournisseur `service`                                                                                                                                                                             |
 | `api.person-created@1` | Appelée quand l'application fait une personne, y compris après une suppression : effacer ce que l'extension gardait sous cet id, pour qu'une personne refaite ne reprenne rien. Si elle échoue, la personne n'est pas faite et l'appel échoue |
 | `api.simulation@1`     | Répond à la simulation de Dev : pour un rôle, des profils et éventuellement une personne, dit ce qu'ils pourraient faire, avec les règles de l'extension ; elle lit, n'écrit jamais                                                           |
+| `api.person-status@1`  | Ce que l'extension sait d'une personne, pour sa ligne dans la console ; elle lit, n'écrit jamais                                                                                                                                              |
+| `api.person-action@1`  | Une action sur une personne : `action(…)` la fait                                                                                                                                                                                             |
 
 ## Tester
 
@@ -258,6 +447,7 @@ Un fichier `*.check.ts` exporte `defineCheck({ name, run })`. `run` reçoit le p
 | `callRoute(route, request, context)`       | Une route, avec ses contrôles, sans serveur |
 | `authenticate(provider, headers, context)` | Un fournisseur : qui appelle                |
 | `callHook(hook, request, context)`         | Une prise sur `api.request@1`               |
+| `callAction(action, id, context)`          | Une action, sur la personne `id`            |
 | `testExtension(extension, options)`        | Les routes d'une extension entière          |
 
 `callRoute` et les autres prennent `answers` dans leur contexte, comme `[email.answer({ send })]` : sans lui, personne ne répond dans un test.

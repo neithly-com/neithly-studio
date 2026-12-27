@@ -1,9 +1,11 @@
 import { cronOfEvery } from "@repo/extension-sdk/reading";
 import { z } from "zod";
 
+import { PERSON_ACTION_POINT } from "./action-files";
 import { eventName, KEPT_IN_PACKAGE } from "./event-files";
 import { SERVICES } from "./services";
 import { tablePrefix } from "./short-writing";
+import { needSchema, typeFields, typeName } from "./table-needs";
 import { parseRange } from "./versions";
 import { isTimeZone, workflowName } from "./workflow-files";
 
@@ -13,6 +15,8 @@ import { isTimeZone, workflowName } from "./workflow-files";
  * undo; an unknown one is refused. The tool never runs the code of an extension to install it: it
  * reads this. Browser-safe, as the console shows a plan before it is applied.
  */
+
+export { planKey } from "./plan-key";
 
 /** The version of the plan format this tool reads. */
 export const PLAN_VERSION = 1;
@@ -68,6 +72,14 @@ const operationSchema = z.discriminatedUnion("op", [
     name: z.string().regex(/^[a-z][a-z0-9_]*$/),
     file: packagePath,
   }),
+  /** A type it brings for the tables of the project (ADR 0100): its file is what names it. */
+  z.object({
+    op: z.literal("type"),
+    file: packagePath,
+    ...typeFields,
+  }),
+  /** The columns it asks of the table of the people, whatever it is called there. */
+  z.object({ op: z.literal("people"), file: packagePath, columns: z.array(needSchema) }),
   z.object({
     op: z.literal("route"),
     method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
@@ -142,13 +154,16 @@ const planSettings = z.record(
 export const planSchema = z.object({
   plan: z.literal(PLAN_VERSION),
   settings: planSettings,
-  operations: z.array(operationSchema),
+  /** Its files are one: a thousand others is more than anyone reads before adding it. */
+  operations: z.array(operationSchema).max(1000),
 });
 export type Plan = z.infer<typeof planSchema>;
 
 /** The suffix each operation that names a file expects: how the SDK found it. */
 const SUFFIXES: Partial<Record<PlanOperation["op"], readonly string[]>> = {
   table: [".table.ts"],
+  type: [".type.ts"],
+  people: [".ts"],
   route: [".route.ts"],
   provider: [".provider.ts"],
   node: [".node.ts"],
@@ -185,7 +200,10 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
       if (!copied.has(operation.file)) {
         problems.push(`${at}.file: ${operation.file} is not among the files the plan copies`);
       }
-      const suffixes = SUFFIXES[operation.op] ?? [];
+      const suffixes =
+        operation.op === "hook" && operation.at === PERSON_ACTION_POINT
+          ? [".action.ts"]
+          : (SUFFIXES[operation.op] ?? []);
       if (!suffixes.some((suffix) => operation.file.endsWith(suffix))) {
         problems.push(
           `${at}.file: ${/^[aeiou]/.test(operation.op) ? "an" : "a"} ${operation.op} is in a file ending ${suffixes.join(" or ")}`,
@@ -198,6 +216,9 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
           problems.push(`${at}.name: a table of the extension starts with ${prefix}`);
         }
         once(`table ${operation.name}`, `The table ${operation.name}`);
+        break;
+      case "type":
+        once(`type ${typeName(operation.file)}`, `The type ${typeName(operation.file)}`);
         break;
       case "env":
         if (!operation.name.startsWith(envPrefix)) {
@@ -274,16 +295,4 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
     }
   }
   return problems;
-}
-
-/**
- * The name of the plan of `settings` among those of a version, `plans/<key>.json`: the settings
- * sorted by name, `name=value` joined by commas, `default` when there are none. Readable, stable,
- * and safe as a file name since names and options are plain words.
- */
-export function planKey(settings: Record<string, boolean | string>): string {
-  const entries = Object.entries(settings).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return entries.length === 0
-    ? "default"
-    : entries.map(([name, value]) => `${name}=${value}`).join(",");
 }

@@ -2,39 +2,38 @@ import {
   applyDecorators,
   Body,
   Controller,
-  Get,
-  HttpCode,
   Inject,
   Param,
-  Post,
   Query,
   Req,
-  SerializeOptions,
   UseFilters,
 } from "@nestjs/common";
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
-  ApiCreatedResponse,
   ApiFailedDependencyResponse,
   ApiNotFoundResponse,
-  ApiOkResponse,
   ApiParam,
   ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
 } from "@nestjs/swagger";
 import {
+  type BranchPair,
   branchComparisonSchema,
   branchMergeSchema,
   branchPairSchema,
   extensionCheckSchema,
   mergeConflictSchema,
   mergeConflictsSchema,
+  type MergeRequestBody,
   mergeMergeRequestSchema,
   migrationCheckSchema,
+  type ProjectParams,
+  projectParamsSchema,
   repositoryErrorSchema,
   repositoryPathSchema,
+  type ResolveConflicts,
   resolveConflictsSchema,
   resolvedConflictsSchema,
 } from "@repo/schemas";
@@ -44,8 +43,8 @@ import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { BranchMergesService } from "#src/projects/branches/branch-merges.service";
 import { commitAuthorOf } from "#src/projects/repository/commit-author";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
+import { Route } from "#src/routes/route";
 
-const projectParams = z.object({ projectId: z.uuid() });
 const pathQuery = branchPairSchema.extend({ path: repositoryPathSchema });
 const error = repositoryErrorSchema.meta({ id: "RepositoryError" });
 
@@ -88,91 +87,85 @@ export class BranchMergesController {
   constructor(@Inject(BranchMergesService) private readonly merges: BranchMergesService) {}
 
   /** What merging `source` into `target` would do and bring now: commits, files and migrations. */
-  @Get("comparison")
+  @Route.get("comparison", {
+    returns: { schema: branchComparisonSchema, id: "BranchComparison" },
+  })
   @OnTheMerges()
-  @SerializeOptions({ schema: branchComparisonSchema })
-  @ApiOkResponse({ standardSchema: branchComparisonSchema.meta({ id: "BranchComparison" }) })
   compareBranches(
-    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
-    @Query({ schema: branchPairSchema }) { source, target }: z.output<typeof branchPairSchema>,
+    @Param({ schema: projectParamsSchema }) { projectId }: ProjectParams,
+    @Query({ schema: branchPairSchema }) { source, target }: BranchPair,
   ) {
     return this.merges.compare(projectId, source, target);
   }
 
   /** Whether the migrations apply once merged: a warning, which refuses no merge. */
-  @Get("migration-check")
+  @Route.get("migration-check", {
+    returns: { schema: migrationCheckSchema, id: "MigrationCheck" },
+  })
   @OnTheMerges()
-  @SerializeOptions({ schema: migrationCheckSchema })
-  @ApiOkResponse({ standardSchema: migrationCheckSchema.meta({ id: "MigrationCheck" }) })
   checkBranchMigrations(
-    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
-    @Query({ schema: branchPairSchema }) { source, target }: z.output<typeof branchPairSchema>,
+    @Param({ schema: projectParamsSchema }) { projectId }: ProjectParams,
+    @Query({ schema: branchPairSchema }) { source, target }: BranchPair,
   ) {
     return this.merges.checkMigrations(projectId, source, target);
   }
 
   /** Whether the extensions of both branches agree once merged: a warning, which refuses no merge. */
-  @Get("extension-check")
+  @Route.get("extension-check", {
+    returns: { schema: extensionCheckSchema, id: "ExtensionCheck" },
+  })
   @OnTheMerges()
-  @SerializeOptions({ schema: extensionCheckSchema })
-  @ApiOkResponse({ standardSchema: extensionCheckSchema.meta({ id: "ExtensionCheck" }) })
   checkBranchExtensions(
-    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
-    @Query({ schema: branchPairSchema }) { source, target }: z.output<typeof branchPairSchema>,
+    @Param({ schema: projectParamsSchema }) { projectId }: ProjectParams,
+    @Query({ schema: branchPairSchema }) { source, target }: BranchPair,
   ) {
     return this.merges.checkExtensions(projectId, source, target);
   }
 
   /** The files both branches changed, which git does not merge: none when they merge. */
-  @Get("conflicts")
+  @Route.get("conflicts", { returns: { schema: mergeConflictsSchema, id: "MergeConflicts" } })
   @OnTheMerges()
-  @SerializeOptions({ schema: mergeConflictsSchema })
-  @ApiOkResponse({ standardSchema: mergeConflictsSchema.meta({ id: "MergeConflicts" }) })
   listBranchConflicts(
-    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
-    @Query({ schema: branchPairSchema }) { source, target }: z.output<typeof branchPairSchema>,
+    @Param({ schema: projectParamsSchema }) { projectId }: ProjectParams,
+    @Query({ schema: branchPairSchema }) { source, target }: BranchPair,
   ) {
     return this.merges.conflicts(projectId, source, target);
   }
 
   /** One of them: its text in both branches, and the two put together with git's marks. */
-  @Get("conflicts/file")
+  @Route.get("conflicts/file", { returns: { schema: mergeConflictSchema, id: "MergeConflict" } })
   @OnTheMerges()
   @ApiQuery({ name: "path", required: true, schema: { type: "string" } })
-  @SerializeOptions({ schema: mergeConflictSchema })
-  @ApiOkResponse({ standardSchema: mergeConflictSchema.meta({ id: "MergeConflict" }) })
   getBranchConflict(
-    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+    @Param({ schema: projectParamsSchema }) { projectId }: ProjectParams,
     @Query({ schema: pathQuery }) { source, target, path }: z.output<typeof pathQuery>,
   ) {
     return this.merges.conflict(projectId, source, target, path);
   }
 
   /** Settles them all by a merge commit of `target` on `source`: the merge is then a fast-forward. */
-  @Post("conflicts")
-  @HttpCode(201)
+  @Route.post("conflicts", {
+    returns: { schema: resolvedConflictsSchema, id: "ResolvedConflicts" },
+  })
   @OnTheMerges()
-  @SerializeOptions({ schema: resolvedConflictsSchema })
-  @ApiCreatedResponse({ standardSchema: resolvedConflictsSchema.meta({ id: "ResolvedConflicts" }) })
   resolveBranchConflicts(
-    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
-    @Query({ schema: branchPairSchema }) { source, target }: z.output<typeof branchPairSchema>,
-    @Body({ schema: resolveConflictsSchema }) body: z.output<typeof resolveConflictsSchema>,
+    @Param({ schema: projectParamsSchema }) { projectId }: ProjectParams,
+    @Query({ schema: branchPairSchema }) { source, target }: BranchPair,
+    @Body({ schema: resolveConflictsSchema }) body: ResolveConflicts,
     @Req() request: SignedInRequest,
   ) {
     return this.merges.resolve(projectId, source, target, body, commitAuthorOf(request));
   }
 
   /** A fast-forward, else a merge commit; then the target pushed when there is a remote. */
-  @Post()
-  @HttpCode(200)
+  @Route.post(undefined, {
+    returns: { schema: branchMergeSchema, id: "BranchMerge", status: 200 },
+  })
   @OnTheMerges()
-  @SerializeOptions({ schema: branchMergeSchema })
-  @ApiOkResponse({ standardSchema: branchMergeSchema.meta({ id: "BranchMerge" }) })
   mergeBranches(
-    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
-    @Query({ schema: branchPairSchema }) { source, target }: z.output<typeof branchPairSchema>,
-    @Body({ schema: mergeMergeRequestSchema }) body: z.output<typeof mergeMergeRequestSchema>,
+    @Param({ schema: projectParamsSchema }) { projectId }: ProjectParams,
+    @Query({ schema: branchPairSchema }) { source, target }: BranchPair,
+    @Body({ schema: mergeMergeRequestSchema }) body: MergeRequestBody,
     @Req() request: SignedInRequest,
   ) {
     return this.merges.merge(

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { needSchema, typeFields } from "./table-needs";
+
 /**
  * `neithly-studio.extensions.json`, at the root of a project (ADR 0051): the extensions it has and what each
  * brought. Whatever links the project to them is written from it.
@@ -138,14 +140,39 @@ const lockedExtension = z.object({
         label: z.string(),
         /** It starts at a time: the engine of the project has to know schedules. */
         scheduled: z.literal(true).optional(),
+        /** Raised by the tool when the runs under way cannot go on with the new code; 1 when absent. */
+        version: z.int().min(2).optional(),
       }),
     )
     .optional(),
+  /**
+   * The code of its former versions, kept in `kept/` for the runs they started. One with no workflow
+   * of its name above is of a workflow a release dropped: its runs end, and nothing starts it.
+   */
+  keptWorkflows: z
+    .array(
+      z.object({
+        name: z.string(),
+        version: z.int().positive(),
+        file: z.string(),
+        label: z.string(),
+      }),
+    )
+    .optional(),
+  /** The types it brings for the tables of the project, by their file; absent when none (ADR 0100). */
+  types: z.array(z.object({ file: z.string(), ...typeFields })).optional(),
+  /** The columns it asks of the table of the people; absent when it does not use that table. */
+  people: z.array(needSchema).optional(),
   /**
    * The workflows of the project it runs in the request, by slug; absent when none (ADR 0097). An
    * application that has it needs the workflow engine.
    */
   calls: z.array(z.string()).optional(),
+  /**
+   * The elements the developer turned off (ADR 0097, `elements.ts`), by id; absent when none. The
+   * turned-off ones are kept, not the active: an element a later version adds is on.
+   */
+  off: z.array(z.string()).optional(),
   /** The services it asks of the project, by name (ADR 0104); absent when none. */
   asks: z.array(z.string()).optional(),
   /** Those of them the project agreed to: a call to any other fails. */
@@ -182,9 +209,10 @@ export type LockedExtension = z.infer<typeof lockedExtension>;
 export const lockSchema = z.object({
   /**
    * 2 as soon as an extension has a hook, 3 with relations, 4 with a check, 5 with variables, 6 with an
-   * event or a workflow (ADR 0097), 7 with a base address (ADR 0103), 8 with a workflow call (ADR 0097), 9 with a
-   * service (ADR 0104): a tool from before them refuses the file, where it would drop what it does
-   * not know as it writes it back.
+   * event or a workflow (ADR 0097), 7 with a base address (ADR 0103), 8 with a workflow call (ADR
+   * 0097), 9 with a service (ADR 0104), 10 with what it asks of the tables (ADR 0100), 11 with an element turned off
+   * (ADR 0097): a tool from
+   * before them refuses the file, where it would drop what it does not know as it writes it back.
    */
   version: z.union([
     z.literal(1),
@@ -196,6 +224,8 @@ export const lockSchema = z.object({
     z.literal(7),
     z.literal(8),
     z.literal(9),
+    z.literal(10),
+    z.literal(11),
   ]),
   extensions: z.record(z.string(), lockedExtension),
   /**
@@ -218,6 +248,11 @@ export const lockSchema = z.object({
       }),
     )
     .optional(),
+  /**
+   * The last number of each workflow the project no longer has, by extension then by name (ADR 0097):
+   * the engine only ever raises the version it starts, so one that comes back takes the next.
+   */
+  workflowVersions: z.record(z.string(), z.record(z.string(), z.int().positive())).optional(),
 });
 export type Lock = z.infer<typeof lockSchema>;
 
@@ -236,34 +271,35 @@ export const hasRelations = (locked: LockedExtension) =>
     (list) => (list ?? []).length > 0,
   );
 
-/**
- * The lock file as it is written, at the lowest version that says all it holds: a tool from before
- * a version refuses the file, where it would drop what it does not know as it writes it back.
- */
+/** The lock file as it is written, at the lowest version that says all it holds. */
 export function lockText(lock: Lock) {
   const extensions = Object.values(lock.extensions);
-  const hasServices =
-    Object.keys(lock.services ?? {}).length > 0 ||
-    extensions.some((locked) => (locked.asks ?? locked.answers ?? []).length > 0);
-  const version = hasServices
-    ? 9
-    : extensions.some((locked) => (locked.calls ?? []).length > 0)
-      ? 8
-      : extensions.some((locked) => locked.baseAddress !== undefined)
-        ? 7
-        : extensions.some((locked) =>
-              [locked.events, locked.workflows].some((list) => (list ?? []).length > 0),
-            )
-          ? 6
-          : extensions.some((locked) => locked.variables !== undefined)
-            ? 5
-            : extensions.some((locked) => (locked.checks ?? []).length > 0)
-              ? 4
-              : extensions.some(hasRelations)
-                ? 3
-                : extensions.some((locked) => (locked.hooks ?? []).length > 0)
-                  ? 2
-                  : 1;
+  const some = (holds: (locked: LockedExtension) => readonly unknown[] | undefined) =>
+    extensions.some((locked) => (holds(locked) ?? []).length > 0);
+  // The highest first: the first that is true is the version.
+  const versions: [Lock["version"], boolean][] = [
+    [11, some((locked) => locked.off)],
+    [10, extensions.some((locked) => (locked.types ?? locked.people) !== undefined)],
+    [
+      9,
+      Object.keys(lock.services ?? {}).length > 0 ||
+        some((locked) => locked.asks ?? locked.answers),
+    ],
+    [8, some((locked) => locked.calls)],
+    [7, extensions.some((locked) => locked.baseAddress !== undefined)],
+    [
+      6,
+      lock.workflowVersions !== undefined ||
+        some((locked) => locked.events) ||
+        some((locked) => locked.workflows) ||
+        some((locked) => locked.keptWorkflows),
+    ],
+    [5, extensions.some((locked) => locked.variables !== undefined)],
+    [4, some((locked) => locked.checks)],
+    [3, extensions.some(hasRelations)],
+    [2, some((locked) => locked.hooks)],
+  ];
+  const version = versions.find(([, needed]) => needed)?.[0] ?? 1;
   return `${JSON.stringify({ ...lock, version }, null, 2)}\n`;
 }
 

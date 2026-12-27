@@ -34,6 +34,15 @@ const withOperation = (operation: unknown) => ({
 });
 
 describe("the plan of an extension", () => {
+  it("holds a thousand operations at most", () => {
+    const of = (length: number) => ({
+      ...basicAuth,
+      operations: Array.from({ length }, () => basicAuth.operations[0]),
+    });
+    expect(planSchema.safeParse(of(1000)).success).toBe(true);
+    expect(planSchema.safeParse(of(1001)).success).toBe(false);
+  });
+
   it("is read when its shape is right, and has no problem", () => {
     const plan = planSchema.parse(basicAuth);
     expect(problemsOfPlan(plan, "basic-auth")).toEqual([]);
@@ -96,6 +105,28 @@ describe("the plan of an extension", () => {
     });
     expect(problemsOfPlan(other, "basic-auth")).toEqual([
       "operations.1.file: a check is in a file ending .check.ts",
+    ]);
+  });
+
+  it("takes an action on a person in a file of its own, and nothing else there", () => {
+    const plan = (at: string, file: string) =>
+      problemsOfPlan(
+        {
+          plan: 1,
+          settings: {},
+          operations: [
+            { op: "files", paths: [file] },
+            { op: "hook", at, file },
+          ],
+        },
+        "basic-auth",
+      );
+    expect(plan("api.person-action@1", "link.action.ts")).toEqual([]);
+    expect(plan("api.person-action@1", "link.hook.ts")).toEqual([
+      "operations.1.file: a hook is in a file ending .action.ts",
+    ]);
+    expect(plan("api.request@1", "link.action.ts")).toEqual([
+      "operations.1.file: a hook is in a file ending .hook.ts",
     ]);
   });
 

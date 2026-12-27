@@ -15,7 +15,14 @@ import type {
   ExtensionPreview,
   ProjectServices,
 } from "#src/api/generated/api.schemas";
-import { linkedRepository, MAIN_API, project as base, signedIn } from "#src/test-fixtures";
+import {
+  linkedRepository,
+  MAIN_API,
+  PRODUCTION,
+  project as base,
+  signedIn,
+} from "#src/test-fixtures";
+import { emptyPreview } from "#src/test-preview";
 import { mockApi, renderApp } from "#src/testing";
 
 const STRIPE = "acme--stripe";
@@ -128,33 +135,11 @@ beforeEach(async () => {
 
 /** A plan with nothing to say but what is `given`. */
 const planOf = (given: Partial<ExtensionPreview>): ExtensionPreview => ({
-  globalPrefix: null,
-  baseAddress: null,
-  addressChanges: [],
-  takenRoutes: [],
+  ...emptyPreview,
   plan: "test=true",
   settings: { test: true },
-  installed: null,
-  conflicts: [],
   files: [{ path: `packages/${STRIPE}/src/pay.ts`, change: "added" }],
   tables: ["stripe_payments"],
-  renamable: [],
-  routes: [],
-  env: [],
-  providers: [],
-  blocks: [],
-  hooks: [],
-  dependencies: [],
-  services: [],
-  updates: [],
-  set: [],
-  choices: [],
-  satisfied: [],
-  declaredConflicts: [],
-  adaptations: [],
-  problems: [],
-  warnings: [],
-  said: [],
   ...given,
 });
 
@@ -302,10 +287,23 @@ const services = (): Service[] => [
     service: "email",
     who: SMTP,
     options: [SMTP, CODE],
+    variables: ["SMTP_HOST", "SMTP_PASSWORD"],
     askedBy: [by("neithly-com/basic-auth", "Basic Auth", true), by("acme/stripe", "Stripe", true)],
   },
-  { service: "files", who: S3, options: [S3, CODE], askedBy: [by("acme/stripe", "Stripe", true)] },
-  { service: "ai", who: CODE, options: [CODE], askedBy: [by("acme/stripe", "Stripe", false)] },
+  {
+    service: "files",
+    who: S3,
+    options: [S3, CODE],
+    variables: ["S3_BUCKET"],
+    askedBy: [by("acme/stripe", "Stripe", true)],
+  },
+  {
+    service: "ai",
+    who: CODE,
+    options: [CODE],
+    variables: [],
+    askedBy: [by("acme/stripe", "Stripe", false)],
+  },
 ];
 
 /** The services of the branch, changed by what the API is sent as it changes them. */
@@ -383,6 +381,68 @@ describe("the services of a project", () => {
       { branch: "dev", services: { email: "project" } },
       { branch: "dev", services: { email: null } },
     ]);
+  });
+
+  it("say which variable of who answers an environment lacks, and where to give it", async () => {
+    withServices();
+    const [local, production] = project.environments;
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...project,
+            environments: [
+              { ...local!, slug: "dev", name: "Dev", deployedByTool: true },
+              production!,
+            ],
+          },
+        ],
+      }),
+      http.get("*/projects/:projectId/environments/:id/variables", ({ params }) => {
+        const application = { applicationId: MAIN_API, declared: 4 };
+        return HttpResponse.json({
+          branch: "dev",
+          applications:
+            params.id === local!.id
+              ? [{ ...application, state: "checked", missing: ["DATABASE_URL", "SMTP_HOST"] }]
+              : // It could not be told: nothing is said of it here.
+                [{ ...application, state: "unreachable", missing: ["SMTP_PASSWORD"] }],
+        });
+      }),
+    );
+    const screen = await open();
+    await expect.element(screen.getByText(/^SMTP_HOST sans valeur dans Dev\./)).toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: "Donner une valeur" }))
+      .toHaveAttribute("href", "/projects/boutique/environments/dev/settings");
+    // Neither a variable no service reads, nor what an environment could not tell.
+    expect(screen.getByText(/sans valeur dans/).elements()).toHaveLength(1);
+  });
+
+  it("send to the environment for a value the tool does not hold", async () => {
+    withServices();
+    worker.use(
+      http.get("*/projects/:projectId/environments/:id/variables", ({ params }) =>
+        HttpResponse.json({
+          branch: "main",
+          applications: [
+            {
+              applicationId: MAIN_API,
+              state: "checked",
+              declared: 4,
+              missing: params.id === PRODUCTION ? ["SMTP_HOST", "SMTP_PASSWORD"] : [],
+            },
+          ],
+        }),
+      ),
+    );
+    const screen = await open();
+    await expect
+      .element(screen.getByText(/^SMTP_HOST et SMTP_PASSWORD sans valeur dans Production\./))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: "Voir Production" }))
+      .toHaveAttribute("href", "/projects/boutique/environments/production");
   });
 
   it("says why a choice was not written, and keeps what the branch has", async () => {
@@ -500,15 +560,23 @@ describe("the settings of an extension in a project", () => {
 
   it("say when the services could not be read, and stay open for the rest", async () => {
     withServices();
+    let refused = 0;
     worker.use(
-      http.get("*/projects/:projectId/services", () => new HttpResponse(null, { status: 500 })),
+      http.get("*/projects/:projectId/services", () => {
+        refused += 1;
+        return new HttpResponse(null, { status: 500 });
+      }),
     );
     const screen = await open();
     await expect.element(screen.getByText("Les services n'ont pas pu être lus.")).toBeVisible();
+    const before = refused;
     const test = screen.getByRole("switch", { name: "Mode test" });
     await test.click();
     // Read again, the services that fail once more leave what was changed.
     await screen.getByRole("button", { name: "Réessayer" }).click();
+    // Refused with all its retries before the answer changes: else one of them gets the services, and
+    // no button is left.
+    await expect.poll(() => refused).toBe(before * 2);
     await expect.element(test).not.toBeChecked();
     withServices();
     await screen.getByRole("button", { name: "Réessayer" }).click();

@@ -816,6 +816,19 @@ describe("a simulation of one person", () => {
     expect(problems).toEqual([]);
   });
 
+  it("reads the role and the profiles of the user that `choose` picks, with no personFrom (#2210)", () => {
+    const choose = {
+      person: { label: "User", rows: { table: "app_people", label: "name", value: "id" } },
+    };
+    const { screens, problems } = readScreens({
+      "p.screen.json": JSON.stringify(
+        simulate({ choose, roleFrom: rows, profilesFrom: { ...rows, value: "profile_id" } }),
+      ),
+    });
+    expect(problems).toEqual([]);
+    expect(screens).toHaveLength(1);
+  });
+
   it("refuses roleFrom and profilesFrom with no picker to name the person", () => {
     for (const extra of [{ roleFrom: rows }, { profilesFrom: rows }]) {
       const { screens, problems } = readScreens({

@@ -1,7 +1,7 @@
 import type { EnvironmentProblem } from "@repo/schemas";
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AppWindow, ChevronRight, Layers, Lock, Server, Settings } from "lucide-react";
+import { ChevronRight, Layers, Lock, Settings } from "lucide-react";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -26,6 +26,7 @@ import { CutText } from "#src/components/ui/cut-text";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
+import { FAMILY_ICONS, FAMILY_LABELS } from "#src/lib/application-family";
 import { byGroup } from "#src/lib/application-groups";
 import { awaitsTheTool, useFrameworkOf } from "#src/lib/applications-read";
 import { commitLink } from "#src/lib/commit-link";
@@ -329,7 +330,7 @@ function ApplicationHead({
   home: EnvironmentPlace | undefined;
 }) {
   const { t } = useTranslation("projects");
-  const kind = application.type === "web" ? "Web" : "API";
+  const kind = FAMILY_LABELS[application.type];
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2">
@@ -458,7 +459,7 @@ function EnvironmentHead({
         </span>
         <Link
           {...overviewLink(place)}
-          className={cn("font-medium underline-offset-4 hover:underline", "hit-area")}
+          className="hit-area font-medium underline-offset-4 hover:underline"
         >
           {environment.name}
         </Link>
@@ -474,12 +475,14 @@ function EnvironmentHead({
         <Tooltip content={detail}>
           <span
             className={cn(
-              "inline-flex shrink-0 items-center gap-1 rounded-full border border-current/30 px-1.5 text-[0.7rem] leading-4 font-medium",
+              // Short of room, it gives way before the name and the gear.
+              "inline-flex min-w-0 items-center gap-1 rounded-full border border-current/30 px-1.5 text-[0.7rem] leading-4 font-medium",
               look.tone,
             )}
           >
-            {outage && <OutageIcon kind={outage.kind} className="size-3" />}
-            {look.short}
+            {outage && <OutageIcon kind={outage.kind} className="size-3 shrink-0" />}
+            {/* Not `truncate`: a text that cannot wrap would widen the column, and scroll the table. */}
+            <span className="line-clamp-1 break-all">{look.short}</span>
             {detail !== look.short && <span className="sr-only">{` : ${detail}`}</span>}
           </span>
         </Tooltip>
@@ -490,7 +493,7 @@ function EnvironmentHead({
           {...environmentSettingsLink(place)}
           aria-label={t("matrix.settingsOf", { name: environment.name })}
           title={t("matrix.settingsOf", { name: environment.name })}
-          className="hit-area ml-auto text-muted-foreground hover:text-foreground [&_svg]:size-3.5"
+          className="hit-area ml-auto shrink-0 text-muted-foreground hover:text-foreground [&_svg]:size-3.5"
         >
           <Settings aria-hidden />
         </Link>
@@ -579,7 +582,7 @@ function Cell({
   const base = lookOf(true, state, health.failed, deploying);
   const stale = failedDeploy?.runs != null && !deploying && isUp(base) ? failedDeploy : undefined;
   const look = stale ? deployFailedLook(base) : base;
-  const Icon = application.type === "web" ? AppWindow : Server;
+  const Icon = FAMILY_ICONS[application.type];
   const figures = state?.figures;
   return (
     <div className="flex flex-col gap-1">

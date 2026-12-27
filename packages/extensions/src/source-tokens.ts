@@ -9,7 +9,7 @@
  * rather than have each of its characters look for that end again.
  */
 const TOKEN =
-  /\s+|\/\/.*|\/\*(?:[^]*?\*\/|[^]*)|"(?:\\[^]|[^"\\\n])*"?|'(?:\\[^]|[^'\\\n])*'?|`(?:\\[^]|[^`\\])*`?|(?<=(?:[(,=>:[!&|?{};]|\breturn)\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]?|[^/\\\n[])+(?:\/[a-z]*)?|[\w$]+|=>|[^]/g;
+  /\s+|\/\/.*|\/\*(?:[^]*?\*\/|[^]*)|"(?:\\[^]|[^"\\\n])*"?|'(?:\\[^]|[^'\\\n])*'?|`(?:\\[^]|[^`\\])*`?|(?<=(?:[(,=>:[!&|?{};]|\breturn)\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]?|[^/\\\n[])+(?:\/[a-z]*)?|[\p{ID_Continue}$]+|=>|[^]/gu;
 
 /** What says nothing: spaces and comments. A comment left open hides the code after it: it stays. */
 const SILENT = /^(?:\s|\/\/|\/\*[^]*\*\/$)/;
@@ -20,20 +20,44 @@ function sameQuotes(token: string) {
   return JSON.stringify(token.slice(1, -1).replace(/\\'/g, "'"));
 }
 
-/** The tokens of a code as they are written, each with where it is; neither space nor comment. */
-export const placedTokens = (text: string) =>
-  [...text.matchAll(TOKEN)]
-    .filter(([token]) => !SILENT.test(token))
-    .map((found) => ({ token: sameQuotes(found[0]), at: found.index, length: found[0].length }));
+/** A token and where it is in the code. */
+export type PlacedToken = { token: string; from: number; to: number };
 
-/** The tokens of a code, the same whatever its formatter: no comment, no comma nor `;` at an end. */
-export function tokensOf(text: string) {
-  const tokens = placedTokens(text)
-    .map(({ token }) => token)
-    .filter((token) => token !== ";");
-  return tokens.filter(
-    (token, index) => token !== "," || !/^[)\]}]$/.test(tokens[index + 1] ?? ""),
-  );
+/** The tokens of a code and their places: no space, no comment, no comma nor `;` at an end. */
+export function placedTokens(text: string): PlacedToken[] {
+  // One pass, and nothing is made for a space: they are a good part of what is matched.
+  const tokens: PlacedToken[] = [];
+  for (const { 0: raw, index } of text.matchAll(TOKEN)) {
+    if (raw === ";" || SILENT.test(raw)) continue;
+    if (/^[)\]}]$/.test(raw) && tokens.at(-1)?.token === ",") tokens.pop();
+    tokens.push({ token: sameQuotes(raw), from: index, to: index + raw.length });
+  }
+  return tokens;
+}
+
+/** The same without their places: what two codes are compared by, whatever their formatter. */
+export const tokensOf = (text: string) => placedTokens(text).map(({ token }) => token);
+
+/** The value of a string written alone: none for a template with a value in it, or any other code. */
+export function stringOf(tokens: readonly string[] | undefined) {
+  const [token, ...more] = tokens ?? [];
+  if (token === undefined || more.length > 0 || !token.startsWith('"')) return undefined;
+  try {
+    const text: unknown = JSON.parse(token);
+    return typeof text === "string" ? text : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The file that `file` imports from `from`, by its path in the package: `./paid.event` is `src/paid.event.ts`. */
+export function importedFile(file: string, from: string) {
+  const path = file.split("/").slice(0, -1);
+  for (const part of from.split("/")) {
+    if (part === "..") path.pop();
+    else if (part !== ".") path.push(part);
+  }
+  return `${path.join("/").replace(/\.ts$/, "")}.ts`;
 }
 
 /** What is between the bracket at `open` and its own closing one, cut at its commas. */
@@ -111,6 +135,24 @@ export function importsOf(tokens: readonly string[]) {
   }
 }
 
+/**
+ * Whether a file takes the module `from` in a way that hides what it uses of it: whole
+ * (`import * as sdk`, `import("…")`, `require("…")`), or to hand one of `names` on to another file.
+ */
+export function takenOtherwise(tokens: readonly string[], from: RegExp, names: readonly string[]) {
+  return tokens.some((token, index) => {
+    if (!from.test(token)) return false;
+    const [two, one] = [tokens[index - 2], tokens[index - 1]];
+    if (one === "(") return two === "import" || two === "require";
+    if (one !== "from") return false;
+    // `* as sdk from`, `export * from`.
+    if (two === "*" || tokens[index - 4] === "*") return true;
+    const open = tokens.lastIndexOf("{", index);
+    const handed = tokens.slice(open, index);
+    return tokens[open - 1] === "export" && names.some((name) => handed.includes(name));
+  });
+}
+
 /** The fields of an object written as `{ orderId: z.string() }`; none when it is written otherwise. */
 export function fieldsOf(content: readonly string[]) {
   if (content[0] !== "{") return undefined;
@@ -119,7 +161,8 @@ export function fieldsOf(content: readonly string[]) {
   const fields = new Map<string, readonly string[]>();
   for (const part of object.parts) {
     const [key = "", colon, ...value] = part;
-    if (colon !== ":" || value.length === 0 || !/^["\w$]/.test(key)) return undefined;
+    // A name written with an escape is not the one it reads as.
+    if (colon !== ":" || value.length === 0 || !/^["\w$][^\\]*$/.test(key)) return undefined;
     fields.set(key.replace(/^"(.*)"$/, "$1"), value);
   }
   return fields;

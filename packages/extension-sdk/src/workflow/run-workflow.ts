@@ -6,6 +6,7 @@ import { contextOf, type InstalledExtension } from "../extension/installed";
 import { givenBy } from "../extension/register";
 import { lentServices } from "../node/run-node";
 import { cronOfEvery, stepKey } from "./reading";
+import { checkedBy, type StepCheck, stepCheck } from "./step-check";
 import type { ExtensionWorkflow, RunStep, SleepDuration, StepRun } from "./workflow";
 
 /** What the application gives of its engine to run a workflow, as its own workflows import it. */
@@ -14,9 +15,10 @@ export type WorkflowParts = {
   Workflow: (options: {
     slug: string;
     name: string;
+    version?: number;
     trigger:
       | { type: "event"; event: string }
-      | { type: "cron"; schedule: string; timezone?: string };
+      | { type: "cron"; schedule?: string; timezone?: string };
     input: z.ZodType;
   }) => ClassDecorator;
   step: <T>(
@@ -53,21 +55,12 @@ function stepsOf(parts: WorkflowParts): RunStep {
   };
 }
 
-/**
- * The database in a workflow, within a step only: the code around the steps runs again each time
- * the run goes on, and would write again.
- */
-function inSteps<Db>(db: Db, stepInfo: WorkflowParts["stepInfo"]): Db {
+/** The database in a workflow, within a step only. */
+function inSteps<Db>(db: Db, check: StepCheck): Db {
   if (typeof db !== "object" || db === null) return db;
   return new Proxy(db, {
     get(target, property) {
-      try {
-        stepInfo();
-      } catch {
-        throw new Error(
-          "db is used in a step of a workflow only: what is around the steps runs again each time the run goes on",
-        );
-      }
+      check("db");
       const value: unknown = Reflect.get(target, property);
       return typeof value === "function" ? value.bind(target) : value;
     },
@@ -105,29 +98,43 @@ function startOf(extension: InstalledExtension, name: string, { start }: Extensi
   };
 }
 
+/** The versions of the workflows the tool says, and the code of the former ones (ADR 0097). */
+export type WorkflowVersions = {
+  /** By the name of the workflow; 1 when left out. */
+  versions: Readonly<Record<string, number>>;
+  /** For the runs they started. A name the extension no longer has starts nothing any more. */
+  kept: readonly { name: string; version: number; workflow: ExtensionWorkflow }[];
+};
+
 /** A workflow as the engine of the application runs its own: a class with its `@Workflow`. */
 function classOf(
   extension: InstalledExtension,
-  name: string,
-  workflow: ExtensionWorkflow,
+  { name, version, workflow }: WorkflowVersions["kept"][number],
   parts: WorkflowParts,
+  dropped = false,
 ): Type {
   class ExtensionWorkflowRun {
     async run(input: unknown) {
       const given = givenBy(contextOf(extension, lentServices()));
-      return workflow.run({
-        ...given,
-        db: inSteps(given.db, parts.stepInfo),
-        input,
-        step: stepsOf(parts),
-        sleep: (duration) => parts.sleep(duration),
-      });
+      const check = checkedBy(parts.stepInfo);
+      return stepCheck.run(check, async () =>
+        workflow.run({
+          ...given,
+          db: inSteps(given.db, check),
+          input,
+          step: stepsOf(parts),
+          sleep: (duration) => parts.sleep(duration),
+        }),
+      );
     }
   }
   parts.Workflow({
     slug: workflowKey(extension.slug, name),
     name: workflow.name.en,
+    version,
     ...startOf(extension, name, workflow),
+    // The highest version of the engine gets the new runs: a time that never comes gives it none.
+    ...(dropped ? { trigger: { type: "cron" as const } } : {}),
   })(ExtensionWorkflowRun);
   return ExtensionWorkflowRun;
 }
@@ -140,13 +147,17 @@ export function workflowsModule(
   extension: InstalledExtension,
   workflows: Readonly<Record<string, ExtensionWorkflow>>,
   parts: WorkflowParts,
+  { versions, kept }: WorkflowVersions = { versions: {}, kept: [] },
 ): DynamicModule {
   const module = class {};
   Object.defineProperty(module, "name", { value: extension.slug });
   return {
     module,
-    providers: Object.entries(workflows).map(([name, each]) =>
-      classOf(extension, name, each, parts),
-    ),
+    providers: [
+      ...Object.entries(workflows).map(([name, workflow]) =>
+        classOf(extension, { name, version: versions[name] ?? 1, workflow }, parts),
+      ),
+      ...kept.map((each) => classOf(extension, each, parts, !(each.name in workflows))),
+    ],
   };
 }

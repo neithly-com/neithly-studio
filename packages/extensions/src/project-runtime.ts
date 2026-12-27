@@ -12,10 +12,45 @@ export type RuntimeFile = { path: string; content: string; needs?: "drizzle-orm"
  */
 export const FORMER_RUNTIME_FILES = ["src/nestjs.ts", "src/openapi.ts", "src/runtime.ts"] as const;
 
-/** The files to write in the runtime of a project, `null` for one to remove. */
+/**
+ * The files that give the runtime the types of the tables of the project, and its people (ADR 0100).
+ * The first by a path and not by `@repo/db`, which depends on the extensions, which depend on this
+ * package: Turborepo refuses the cycle.
+ */
+const TYPES_FILES = new Map([
+  [
+    "src/table/project.ts",
+    `// Written by the tool: what packages/db/src/table-types.ts says, for the extensions.
+export { types } from "../../../db/src/table-types";
+`,
+  ],
+  [
+    "src/provider/project-people.ts",
+    `// Written by the tool: the people of the table of type Users, for who may enter.
+export { people } from "../table/people";
+`,
+  ],
+]);
+
+/** Has the checks of the runtime, and of the extensions that use it, run again when a table changes. */
+export const RUNTIME_TURBO = "turbo.json";
+const INPUTS = ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/db/src/**"];
+const TURBO = {
+  extends: ["//"],
+  tasks: {
+    transit: { inputs: INPUTS },
+    lint: { inputs: [...INPUTS, "$TURBO_ROOT$/oxlint.config.ts"] },
+    typecheck: { inputs: INPUTS },
+  },
+};
+
+/**
+ * The files to write in the runtime of a project, `null` for one to remove. `types` says that an
+ * extension of the project works on its tables.
+ */
 export function projectRuntime(
   files: readonly RuntimeFile[],
-  { database }: { database: boolean },
+  { database, types }: { database: boolean; types: boolean },
 ): { path: string; content: string | null }[] {
   const shipped = new Set(files.map((file) => file.path));
   const drizzle = database && files.some((file) => file.needs === "drizzle-orm");
@@ -24,8 +59,11 @@ export function projectRuntime(
       .filter((file) => file.needs === undefined || database)
       .map(({ path, content }) => ({
         path,
-        content: path === "package.json" && drizzle ? withDrizzle(content) : content,
+        content:
+          (types ? TYPES_FILES.get(path) : undefined) ??
+          (path === "package.json" && drizzle ? withDrizzle(content) : content),
       })),
+    { path: RUNTIME_TURBO, content: types ? `${JSON.stringify(TURBO, null, 2)}\n` : null },
     ...FORMER_RUNTIME_FILES.filter((path) => !shipped.has(path)).map((path) => ({
       path,
       content: null,

@@ -258,6 +258,7 @@ export function keysOf(components: readonly Component[], title: Words, found = n
         for (const each of component.rows.subtitle ?? []) take(each.text);
       for (const step of component.heat?.scale ?? []) take(step.label);
       for (const each of component.legend ?? []) take(each.text);
+      take(component.usedBy?.title);
       keysOf(
         component.columns.filter((one): one is ColumnComponent => one.type === "column"),
         title,
@@ -570,6 +571,8 @@ const component: z.ZodType<Component> = z.lazy(() =>
         .array(z.object({ text, tone: tone().optional() }))
         .max(10)
         .optional(),
+      // A last column, « Used by »: where the code asks for what each row names (docs/dev/extension-screens.md).
+      usedBy: z.object({ title: text, tool: z.literal("permissions") }).optional(),
     }),
     z.object({ when, type: z.literal("badge"), text, tone: tone().default("neutral") }),
     z.object({ when, type: z.literal("callout"), text, tone: tone().default("info") }),
@@ -636,12 +639,14 @@ const component: z.ZodType<Component> = z.lazy(() =>
           .object({ document: z.string().min(1), path: z.string().min(1).max(200) })
           .optional(),
       })
-      // Without a picker to name the person, the screen would wait for one forever.
+      // Without a picker to name the person, the screen would wait for one forever: `personFrom`, or
+      // the user that `choose` picks.
       .refine(
         (one) =>
           (one.roleFrom === undefined && one.profilesFrom === undefined) ||
-          one.personFrom !== undefined,
-        { message: "roleFrom and profilesFrom need personFrom", path: ["personFrom"] },
+          one.personFrom !== undefined ||
+          one.choose !== undefined,
+        { message: "roleFrom and profilesFrom need personFrom or choose", path: ["personFrom"] },
       ),
     z.object({
       // A row of a table of the app, chosen with a search (ADR 0090): a person among its users, for
@@ -831,6 +836,7 @@ export type Component =
         | undefined;
       columns: (ColumnComponent | { type: "slot"; at: string; mode: "multiple" | "single" })[];
       legend?: { text: Words; tone?: Tone | undefined }[] | undefined;
+      usedBy?: { title: Words; tool: "permissions" } | undefined;
     }
   | { type: "badge"; text: Words; tone: Tone; when?: When }
   | { type: "callout"; text: Words; tone: Tone; when?: When }

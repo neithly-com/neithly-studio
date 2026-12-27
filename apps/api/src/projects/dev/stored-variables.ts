@@ -1,12 +1,10 @@
-import { type Db, environmentVariablesTable } from "@repo/db";
+import { type Db, type Tx, environmentVariablesTable } from "@repo/db";
 import { MAX_USER_VARIABLES, type saveEnvironmentSchema } from "@repo/schemas";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 
 import type { Binding, KeyVault } from "#src/projects/repository/key-vault";
 import { refuse } from "#src/refusals";
-
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 type Change = NonNullable<z.output<typeof saveEnvironmentSchema>["variables"]>;
 

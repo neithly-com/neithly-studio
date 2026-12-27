@@ -1,21 +1,17 @@
 import { matchesGlob } from "node:path";
 
-import { CODE_TOKENS, isComment } from "./code-text";
 import { eventFileProblem, eventLabel } from "./event-files";
 import { slugOf } from "./extension";
-import {
-  HOOK_POINT,
-  npmName,
-  npmRange,
-  type Plan,
-  PLAN_VERSION,
-  type PlanOperation,
-  planKey,
-} from "./plan";
+import { npmName, npmRange, type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
+import { plannedHooks } from "./planned-hooks";
 import { plannedWorkflows } from "./planned-workflows";
 import { sdkImportProblem, serviceAnswered, servicesAsked } from "./services";
+import { LINKS_FILE } from "./sharing/links";
+import { sharingProblems } from "./sharing/problems";
 import { providerName, withTablePrefix } from "./short-writing";
 import { nameProblems } from "./table-names";
+import { tableOperations } from "./table-operations";
+import { given, ownKeys } from "./written-keys";
 
 /**
  * What `neithly-studio extension build` makes of the sources of a module (ADR 0051): a plan per combination
@@ -74,6 +70,8 @@ const NOT_COPIED = [
   // The types of its author's editor: several extensions compile together in a project, and each
   // would say its own settings (ADR 0096).
   "neithly.d.ts",
+  // The tool writes its own in a project (ADR 0109).
+  LINKS_FILE,
 ];
 
 /** The values each plan setting takes: a boolean both, a choice each of its options. */
@@ -132,29 +130,6 @@ export function manifestSettings(
   );
 }
 
-/** The first string a key is given in the call of `define…` of a file: `method: "POST"`. */
-function given(text: string, key: string) {
-  return new RegExp(`\\b${key}\\s*:\\s*["'\`]([^"'\`]+)["'\`]`).exec(text)?.[1];
-}
-
-/**
- * What the object given to `call` says itself: neither what is written before it, nor what its
- * values hold (`run: () => ({ body: { order: "last" } })`), nor its comments.
- */
-function ownKeys(text: string, call: string) {
-  let depth = 0;
-  let own = "";
-  for (const [token] of text.slice(Math.max(0, text.indexOf(call))).matchAll(CODE_TOKENS)) {
-    if (/^[)\]}]$/.test(token)) depth -= 1;
-    // Inside the parenthesis of the call, then the brace of its object.
-    if (depth === 2 && !isComment(token)) own += token;
-    if (/^[([{]$/.test(token)) depth += 1;
-    // Its object ends: what follows, the handler of a short function, says nothing of it.
-    if (depth <= 1 && own !== "") break;
-  }
-  return own;
-}
-
 /** The name of the table a `*.table.ts` declares: `snakeCase.table("basic_auth_users", …)`. */
 const tableName = (text: string) =>
   /\b(?:pgTable|table)\s*\(\s*["'`]([^"'`]+)["'`]/.exec(text)?.[1];
@@ -191,26 +166,6 @@ function shortSignIn(text: string) {
         name: name[2] === undefined ? undefined : providerName(name[2]),
       }
     : undefined;
-}
-
-/** The hook point each function of `hook` is for. */
-const SHORT_HOOKS: Record<string, string> = {
-  beforeRequest: "api.request@1",
-  personCreated: "api.person-created@1",
-  nestModule: "nestjs.imports@1",
-};
-
-/**
- * What `export default hook.beforeRequest({ order: "first" }, …)` says: its point, and the object of
- * its own keys, the one the call is given (not what its handler holds).
- */
-function shortHook(text: string) {
-  const call = /\bexport\s+default\s+hook\s*\.\s*(\w+)\s*\(/.exec(text);
-  if (!call) return undefined;
-  // A handler as the only argument is no options object: its body would be read as one.
-  const rest = text.slice(call.index + call[0].length);
-  const options = call[1] === "nestModule" || /^\s*\{/.test(rest);
-  return { at: SHORT_HOOKS[call[1]!], own: options ? ownKeys(text, call[0]) : "" };
 }
 
 /** The names the SDK has: a project holds its own copy, which an install links by itself. */
@@ -269,6 +224,8 @@ export function buildPlans(
     }
   }
 
+  problems.push(...sharingProblems(definition.id, sources, files));
+
   const catalog = neededPackages(files["package.json"], problems);
   const plans = planCombinations(definition.settings).map((combination): BuiltPlan => {
     const settings = settingsFor(definition.settings, combination);
@@ -277,9 +234,8 @@ export function buildPlans(
         ([pattern, condition]) => !matchesGlob(path, pattern) || condition({ settings, target }),
       ),
     );
-    problems.push(
-      ...nameProblems(Object.fromEntries(copied.map((path) => [path, files[path]!])), slug),
-    );
+    const texts = Object.fromEntries(copied.map((path) => [path, files[path]!]));
+    problems.push(...nameProblems(texts, slug));
     const of = (suffix: string) => copied.filter((path) => path.endsWith(suffix));
     const operations: PlanOperation[] = [{ op: "files", paths: copied }];
     if (Object.keys(catalog).length > 0) operations.push({ op: "dependency", catalog });
@@ -288,6 +244,7 @@ export function buildPlans(
       if (name === undefined) problems.push(`${file}: no table name written as a string`);
       else operations.push({ op: "table", name, file });
     }
+    operations.push(...tableOperations(texts, problems));
     for (const definitionOf of Object.values(definition.settings ?? {})) {
       if (!("env" in definitionOf)) continue;
       if (definitionOf.type === "secret") {
@@ -346,22 +303,7 @@ export function buildPlans(
       } else operations.push({ op: "answer", service, file });
     }
     for (const file of of(".check.ts")) operations.push({ op: "check", file });
-    for (const file of of(".hook.ts")) {
-      const short = shortHook(files[file]!);
-      const text = short ? short.own : ownKeys(files[file]!, "defineHook(");
-      const at = short ? short.at : given(text, "at");
-      const order = given(text, "order");
-      if (at === undefined || !HOOK_POINT.test(at)) {
-        problems.push(`${file}: its hook point is not written as a string, as nestjs.imports@1`);
-      } else {
-        operations.push({
-          op: "hook",
-          at,
-          file,
-          ...(order === "first" || order === "last" ? { order } : {}),
-        });
-      }
-    }
+    operations.push(...plannedHooks(copied, texts, problems));
     return {
       key: planKey(combination),
       plan: { plan: PLAN_VERSION, settings: combination, operations },

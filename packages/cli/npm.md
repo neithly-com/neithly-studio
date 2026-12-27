@@ -15,7 +15,7 @@ npx neithly-studio extension init my-extension --id <owner>/my-extension --model
 | `sign-in` | Sign-in with an email and a password: a table, its routes, who is there |
 
 `neithly-studio --help` lists the other commands: `check`, for the code of a project, and
-`extension build`, `check` and `preview`.
+`extension build`, `check`, `add` (what another extension shares) and `preview`.
 
 License: that of Neithly Studio, in `LICENSE` and `LICENSING.md`. The SDK an extension is written with,
 `@neithly-com/sdk`, is under MIT.

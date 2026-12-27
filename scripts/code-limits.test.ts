@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  conclusion,
   countForcedTypes,
   findProblems,
   isCounted,
@@ -88,6 +89,13 @@ describe("the ceilings", () => {
     expect(problems).toEqual([]);
     expect(notices).toHaveLength(3);
     expect(notices.join("\n")).toContain("b.ts: 0 lines");
+  });
+
+  it("fail on a problem, or only warn that the cause of a red job is elsewhere", () => {
+    expect(conclusion(2, false).exitCode).toBe(1);
+    const reported = conclusion(2, true);
+    expect(reported.exitCode).toBe(0);
+    expect(reported.message).toMatch(/^::warning .*information.*fails nothing.*another step/);
   });
 
   it("lower the baseline and drop what is under the ceiling, never adding or raising", () => {
