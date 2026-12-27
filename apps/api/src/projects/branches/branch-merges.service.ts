@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { LOCK_FILE } from "@repo/extensions/apply";
 import { lockProblems } from "@repo/extensions/dependencies";
 import { readLock } from "@repo/extensions/lock";
+import { saidOf } from "@repo/extensions/messages";
 import {
   type BranchComparison,
   hasConflictMarks,
@@ -262,7 +263,7 @@ export class BranchMergesService {
       source: from,
       target: into,
     } = await this.executor.compare(projectId, source, target);
-    if (into.head === null) return { problems: [], conflict: false, fixes: [] };
+    if (into.head === null) return { problems: [], said: [], conflict: false, fixes: [] };
     const lockAt = async (branch: string, commit: string | null) => {
       if (commit === null) return "";
       try {
@@ -282,14 +283,16 @@ export class BranchMergesService {
     if (ours === ancestor) merged = theirs;
     else if (theirs !== ancestor && theirs !== ours) {
       const result = await this.executor.mergeTexts(projectId, { ours, ancestor, theirs });
-      if (result.conflicts > 0) return { problems: [], conflict: true, fixes: [] };
+      if (result.conflicts > 0) return { problems: [], said: [], conflict: true, fixes: [] };
       merged = result.content;
     }
-    if (merged === "") return { problems: [], conflict: false, fixes: [] };
+    if (merged === "") return { problems: [], said: [], conflict: false, fixes: [] };
     try {
       const lock = readLock(merged);
+      const problems = lockProblems(lock);
       return {
-        problems: lockProblems(lock),
+        problems,
+        said: saidOf(problems),
         conflict: false,
         fixes: lockFixes(lock, ancestor, theirs),
       };
@@ -298,6 +301,7 @@ export class BranchMergesService {
       this.logger.warn(`Extensions of ${projectId} not checked: ${String(error)}`);
       return {
         problems: [`${LOCK_FILE} cannot be read once both branches are merged`],
+        said: [],
         conflict: false,
         fixes: [],
       };

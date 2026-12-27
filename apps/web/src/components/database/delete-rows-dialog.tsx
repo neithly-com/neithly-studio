@@ -76,7 +76,7 @@ export function DeleteRowsDialog({
     key: `${item.table}:${item.columns.join(",")}`,
     name: item.table,
     code: true,
-    note: pointingSaid(item, count),
+    note: pointingSaid(item),
     alert: refuses(item),
     end:
       item.value === undefined

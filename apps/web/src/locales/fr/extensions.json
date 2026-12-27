@@ -472,6 +472,13 @@
       "registry": "Déclaré par le registre.",
       "registryOn": "Déclaré par le registre le {{date}}."
     },
+    "since": "Plus maintenue depuis le {{date}}",
+    "noLonger": "Plus maintenue",
+    "worksStill": "Elle fonctionne, sans futur correctif.",
+    "advice": {
+      "author": "Son auteur conseille {{name}}.",
+      "registry": "Le registre conseille {{name}}."
+    },
     "quote": "« {{message}} »",
     "stillWorks": "Elle continue de fonctionner, mais ne recevra plus de correctif.",
     "uses_one": "{{count}} application de ce projet l'utilise.",

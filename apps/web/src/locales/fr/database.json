@@ -237,40 +237,18 @@
     "decimal": "Un nombre : 25 ou 25,5."
   },
   "pointing": {
-    "one": {
-      "refused_one": "{{count, number}} ligne de {{table}} renvoie à celle-ci par {{columns}} : le projet refusera la suppression. Changez-la ou supprimez-la d'abord.",
-      "refused_many": "{{count, number}} lignes de {{table}} renvoient à celle-ci par {{columns}} : le projet refusera la suppression. Changez-les ou supprimez-les d'abord.",
-      "refused_other": "{{count, number}} lignes de {{table}} renvoient à celle-ci par {{columns}} : le projet refusera la suppression. Changez-les ou supprimez-les d'abord.",
-      "deleted_one": "{{count, number}} ligne de {{table}} renvoie à celle-ci par {{columns}} : elle sera supprimée avec elle.",
-      "deleted_many": "{{count, number}} lignes de {{table}} renvoient à celle-ci par {{columns}} : elles seront supprimées avec elle.",
-      "deleted_other": "{{count, number}} lignes de {{table}} renvoient à celle-ci par {{columns}} : elles seront supprimées avec elle.",
-      "emptied_one": "{{count, number}} ligne de {{table}} renvoie à celle-ci par {{columns}} : sa colonne {{columns}} sera vidée.",
-      "emptied_many": "{{count, number}} lignes de {{table}} renvoient à celle-ci par {{columns}} : leur colonne {{columns}} sera vidée.",
-      "emptied_other": "{{count, number}} lignes de {{table}} renvoient à celle-ci par {{columns}} : leur colonne {{columns}} sera vidée.",
-      "reset_one": "{{count, number}} ligne de {{table}} renvoie à celle-ci par {{columns}} : sa colonne {{columns}} reprendra sa valeur par défaut.",
-      "reset_many": "{{count, number}} lignes de {{table}} renvoient à celle-ci par {{columns}} : leur colonne {{columns}} reprendra sa valeur par défaut.",
-      "reset_other": "{{count, number}} lignes de {{table}} renvoient à celle-ci par {{columns}} : leur colonne {{columns}} reprendra sa valeur par défaut.",
-      "unknown_one": "{{count, number}} ligne de {{table}} renvoie à celle-ci par {{columns}}. Selon ce que le code déclare, le projet refusera la suppression, ou la supprimera ou la changera avec elle.",
-      "unknown_many": "{{count, number}} lignes de {{table}} renvoient à celle-ci par {{columns}}. Selon ce que le code déclare, le projet refusera la suppression, ou les supprimera ou les changera avec elle.",
-      "unknown_other": "{{count, number}} lignes de {{table}} renvoient à celle-ci par {{columns}}. Selon ce que le code déclare, le projet refusera la suppression, ou les supprimera ou les changera avec elle."
-    },
-    "several": {
-      "refused_one": "{{count, number}} ligne de {{table}} renvoie à celles-ci par {{columns}} : le projet refusera la suppression. Changez-la ou supprimez-la d'abord.",
-      "refused_many": "{{count, number}} lignes de {{table}} renvoient à celles-ci par {{columns}} : le projet refusera la suppression. Changez-les ou supprimez-les d'abord.",
-      "refused_other": "{{count, number}} lignes de {{table}} renvoient à celles-ci par {{columns}} : le projet refusera la suppression. Changez-les ou supprimez-les d'abord.",
-      "deleted_one": "{{count, number}} ligne de {{table}} renvoie à celles-ci par {{columns}} : elle sera supprimée avec elles.",
-      "deleted_many": "{{count, number}} lignes de {{table}} renvoient à celles-ci par {{columns}} : elles seront supprimées avec elles.",
-      "deleted_other": "{{count, number}} lignes de {{table}} renvoient à celles-ci par {{columns}} : elles seront supprimées avec elles.",
-      "emptied_one": "{{count, number}} ligne de {{table}} renvoie à celles-ci par {{columns}} : sa colonne {{columns}} sera vidée.",
-      "emptied_many": "{{count, number}} lignes de {{table}} renvoient à celles-ci par {{columns}} : leur colonne {{columns}} sera vidée.",
-      "emptied_other": "{{count, number}} lignes de {{table}} renvoient à celles-ci par {{columns}} : leur colonne {{columns}} sera vidée.",
-      "reset_one": "{{count, number}} ligne de {{table}} renvoie à celles-ci par {{columns}} : sa colonne {{columns}} reprendra sa valeur par défaut.",
-      "reset_many": "{{count, number}} lignes de {{table}} renvoient à celles-ci par {{columns}} : leur colonne {{columns}} reprendra sa valeur par défaut.",
-      "reset_other": "{{count, number}} lignes de {{table}} renvoient à celles-ci par {{columns}} : leur colonne {{columns}} reprendra sa valeur par défaut.",
-      "unknown_one": "{{count, number}} ligne de {{table}} renvoie à celles-ci par {{columns}}. Selon ce que le code déclare, le projet refusera la suppression, ou la supprimera ou la changera avec elles.",
-      "unknown_many": "{{count, number}} lignes de {{table}} renvoient à celles-ci par {{columns}}. Selon ce que le code déclare, le projet refusera la suppression, ou les supprimera ou les changera avec elles.",
-      "unknown_other": "{{count, number}} lignes de {{table}} renvoient à celles-ci par {{columns}}. Selon ce que le code déclare, le projet refusera la suppression, ou les supprimera ou les changera avec elles."
-    }
+    "here_one": "{{count, number}} ligne renvoie ici par {{columns}}",
+    "here_many": "{{count, number}} lignes renvoient ici par {{columns}}",
+    "here_other": "{{count, number}} lignes renvoient ici par {{columns}}",
+    "emptied_one": "{{count, number}} ligne renvoie ici par {{columns}} : elle sera vidée de cette colonne",
+    "emptied_many": "{{count, number}} lignes renvoient ici par {{columns}} : elles seront vidées de cette colonne",
+    "emptied_other": "{{count, number}} lignes renvoient ici par {{columns}} : elles seront vidées de cette colonne",
+    "reset_one": "{{count, number}} ligne renvoie ici par {{columns}} : elle reprendra la valeur par défaut",
+    "reset_many": "{{count, number}} lignes renvoient ici par {{columns}} : elles reprendront la valeur par défaut",
+    "reset_other": "{{count, number}} lignes renvoient ici par {{columns}} : elles reprendront la valeur par défaut",
+    "unknown_one": "{{count, number}} ligne renvoie ici par {{columns}} : refus, suppression ou changement, selon le code",
+    "unknown_many": "{{count, number}} lignes renvoient ici par {{columns}} : refus, suppression ou changement, selon le code",
+    "unknown_other": "{{count, number}} lignes renvoient ici par {{columns}} : refus, suppression ou changement, selon le code"
   },
   "order": {
     "time": {

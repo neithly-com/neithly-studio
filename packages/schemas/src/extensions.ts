@@ -3,6 +3,7 @@ import { z } from "zod";
 import { applicationTypeSchema } from "./projects";
 import { branchNameSchema } from "./repository";
 import { openRoutesSchema, routeOverrideSchema, routeSettingsSchema } from "./route-overrides";
+import { saidSchema } from "./said";
 import { say } from "./say";
 import { askedTypesSchema, tableMatchSchema } from "./table-types";
 
@@ -423,18 +424,6 @@ export const addExtensionSchema = z.object({
   services: serviceAnswersSchema.optional(),
 });
 export type AddExtension = z.infer<typeof addExtensionSchema>;
-
-/**
- * The code and values of the sentences of `problems` and `warnings` that the console says in its
- * own words (`@repo/extensions/messages`).
- */
-const saidSchema = z.array(
-  z.object({
-    text: z.string(),
-    /** The code, and the values of the sentence by name. */
-    message: z.object({ code: z.string() }).catchall(z.union([z.string(), z.array(z.string())])),
-  }),
-);
 
 /**
  * The extensions whose routes answer at another address once an operation rewrites the runtime of

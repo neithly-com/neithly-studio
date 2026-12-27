@@ -1114,11 +1114,12 @@ describe("adding a module to a project", () => {
       name: "Ajouter Basic Auth à Boutique",
     });
     await expect.element(dialog.getByText("À lire avant d'ajouter", { exact: true })).toBeVisible();
-    await expect.element(dialog.getByText("Cette extension n'est plus maintenue")).toBeVisible();
+    await expect.element(dialog.getByText("Plus maintenue", { exact: true })).toBeVisible();
+    await expect.element(dialog.getByText(/Le registre conseille FastAPI/)).toBeVisible();
     // Said to a screen reader too, the group being a fold.
     await expect.element(dialog.getByRole("alert")).toMatchTextContent(/Remplacée par FastAPI/);
     // Above the branch, as the mockup has it.
-    const notice = dialog.getByText("Cette extension n'est plus maintenue").element();
+    const notice = dialog.getByText("Plus maintenue", { exact: true }).element();
     const branch = dialog.getByText("Branche", { exact: true }).element();
     expect(notice.compareDocumentPosition(branch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect.element(dialog.getByRole("link", { name: "Voir FastAPI" })).toBeVisible();

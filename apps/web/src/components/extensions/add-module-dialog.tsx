@@ -82,7 +82,7 @@ import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Steps } from "#src/components/ui/steps";
 import { useApplicationsRead } from "#src/lib/applications-read";
-import { extensionLink, projectEditorLink } from "#src/lib/links";
+import { projectEditorLink } from "#src/lib/links";
 import { useOverflowing } from "#src/lib/use-overflowing";
 import { cn } from "#src/lib/utils";
 
@@ -251,7 +251,7 @@ function AddForm(
   const { t } = useTranslation(["extensions", "common"]);
   const read = useApplicationsRead(project.id);
   const { repository, names, branch, field } = useDraftBranch(project);
-  // Said not maintained: the notice comes first, above the branch (the way to its replacement is by the buttons).
+  // Said not maintained: the notice comes first, above the branch (the way to its replacement is on its line).
   const marketplace = useListMarketplace({ query: { retry: false } });
   const said = listingOf(extension, marketplace.data)?.item;
   const notice = (community: boolean) => (
@@ -259,6 +259,7 @@ function AddForm(
       extension={extension}
       unmaintained={said !== undefined && isUnmaintained(said) ? said : undefined}
       community={community}
+      project={project.slug}
     />
   );
   const there = useListProjectExtensions(
@@ -422,7 +423,7 @@ function Choices({
     // The names being typed stay on the screen while the preview follows them.
     placeholderData: keepPreviousData,
   });
-  // Said not maintained: the notice and the way to its replacement come first; adding stays possible.
+  // Said not maintained: the notice, with the way to its replacement on its line, comes first; adding stays possible.
   const marketplace = useListMarketplace({ query: { retry: false } });
   const said = listingOf(extension, marketplace.data)?.item;
   const unmaintained = isUnmaintained(said);
@@ -724,20 +725,6 @@ function Choices({
             onClick={() => setAt(steps[index - 1]!.id)}
           >
             {t("add.back")}
-          </Button>
-        )}
-        {unmaintained && replacement !== null && (
-          <Button
-            render={
-              <Link
-                {...extensionLink(replacement.key, {
-                  project: project.slug,
-                  view: "discover",
-                })}
-              />
-            }
-          >
-            {t("maintenance.see", { name: replacement.name })}
           </Button>
         )}
         {last ? (
