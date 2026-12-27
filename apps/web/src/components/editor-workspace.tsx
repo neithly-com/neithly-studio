@@ -1,6 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
 import { Tabs } from "@base-ui/react/tabs";
-import { servesAdmin } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ChevronsDownUp,
@@ -226,11 +225,6 @@ export function EditorWorkspace({
   // The folder of the row last gone to in the tree: where a new element goes, before that of
   // the file open.
   const [place, setPlace] = useState<string>();
-  // Opened with no file open and no folder chosen, the element goes in the code of the first API
-  // of the project, not at the root of the repository, which takes none.
-  const firstApi = project.applications.find(
-    (application) => servesAdmin(application) && application.missingSince === null,
-  );
   // Each draft of the open file given up in Changements: the pane shows the file as read again.
   const [discards, setDiscards] = useState(0);
   // The errors TypeScript found in each file opened, by branch and path: the explorer marks them
@@ -947,7 +941,7 @@ export function EditorWorkspace({
         <NewRouteInFolderDialog
           project={project}
           branch={branch}
-          folder={place ?? (path ? folderOf(path) : firstApi ? `apps/${firstApi.slug}/src` : "")}
+          folder={place ?? (path ? folderOf(path) : "")}
           openPath={path}
           drafts={drafts.data}
           open={creating === "route"}
@@ -972,7 +966,7 @@ export function EditorWorkspace({
             key={kind}
             projectId={project.id}
             branch={branch}
-            folder={place ?? (path ? folderOf(path) : firstApi ? `apps/${firstApi.slug}/src` : "")}
+            folder={place ?? (path ? folderOf(path) : "")}
             drafts={drafts.data}
             open={creating === kind}
             onOpenChange={(open) => setCreating(open ? kind : undefined)}

@@ -777,19 +777,19 @@ describe("the shell", () => {
   });
 
   it("lists, in a project, the pages of the environment it is in, and of that one only", async () => {
-    const screen = await renderApp("/projects/boutique/environments/staging");
+    const screen = await renderApp("/projects/boutique/environments/local");
     await expect.element(screen.getByRole("heading", { name: /Tableau de bord/ })).toBeVisible();
 
     ctrlK();
     await expect
-      .element(screen.getByRole("option", { name: /Boutique › Staging › Workflows/ }))
+      .element(screen.getByRole("option", { name: /Boutique › Local › Workflows/ }))
       .toBeInTheDocument();
     const said = screen
       .getByRole("option")
       .elements()
       .map((option) => option.firstElementChild?.textContent);
     expect(said.filter((label) => label?.startsWith("Boutique › ")).length).toBe(4);
-    expect(said.filter((label) => label?.startsWith("Boutique › Staging"))).toHaveLength(4);
+    expect(said.filter((label) => label?.startsWith("Boutique › Local"))).toHaveLength(4);
   });
 
   it("keeps People out of the palette for who is not an admin", async () => {

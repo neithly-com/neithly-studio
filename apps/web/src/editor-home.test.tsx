@@ -4,7 +4,6 @@
 import "./styles.css";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
-import { page } from "vitest/browser";
 
 import type { DevState, Job, Project, Repository } from "#src/api/generated/api.schemas";
 import { getPreferences, PREFERENCES_KEY } from "#src/lib/preferences";
@@ -276,20 +275,6 @@ describe("the home of the editor", () => {
         branch: "main",
         path: PRODUCTS,
       });
-  });
-
-  // « Nouveau workflow » opened at the root of the repository, which said before anything was
-  // typed to choose a folder of an application (first pass of the test of 2026-12-13).
-  it("creates in the code of the first API of the project, where no folder is chosen", async () => {
-    const screen = await renderApp(editor);
-    await screen.getByRole("button", { name: "Créer un élément" }).click();
-    await page.getByRole("menuitem", { name: "Nouveau workflow" }).click();
-    const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
-    await expect
-      .element(dialog.getByRole("combobox", { name: "Dossier" }))
-      .toHaveValue("apps/api/src/");
-    await expect.element(dialog.getByRole("textbox", { name: "Nom" })).toBeVisible();
-    await expect.element(dialog.getByRole("alert")).not.toBeInTheDocument();
   });
 
   it("creates nothing on a protected branch", async () => {
