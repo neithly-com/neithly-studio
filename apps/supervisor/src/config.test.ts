@@ -86,6 +86,13 @@ describe("Postgres", () => {
     expect(args).toContain("log_error_verbosity=terse");
     expect(args).toContain("log_min_error_statement=panic");
   });
+
+  // Every application of a Dev holds 2 to 16 connections: at the default of 100, 30 of them left
+  // the others, and the migrations, without a slot.
+  it("allows enough connections for thirty applications of Dev at their peak", () => {
+    const { args } = service("postgres");
+    expect(args).toContain("max_connections=400");
+  });
 });
 
 describe("Valkey", () => {

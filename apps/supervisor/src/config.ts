@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import { postgresSettings } from "#src/postgres-settings";
 import type { Secrets } from "#src/secrets";
 
 /** A system user of the image, as `/etc/passwd` names it. */
@@ -201,21 +202,7 @@ export function services({ secrets, env, users }: Context): Service[] {
     {
       name: "postgres",
       command: "postgres",
-      args: [
-        "-D",
-        PATHS.postgres,
-        "-c",
-        "listen_addresses=127.0.0.1",
-        "-c",
-        `port=${PORTS.postgres}`,
-        // The databases of the projects' Dev are here too: an error logs neither its statement
-        // nor its detail (« Failing row contains (…) »), which hold the data of their users. Its
-        // message stays, and the client that sent it has the rest.
-        "-c",
-        "log_error_verbosity=terse",
-        "-c",
-        "log_min_error_statement=panic",
-      ],
+      args: ["-D", PATHS.postgres, ...postgresSettings(PORTS.postgres)],
       cwd: PATHS.postgres,
       env: { PATH, HOME: users.postgres.home, ...optional(env, "LANG", "TZ") },
       user: users.postgres,
