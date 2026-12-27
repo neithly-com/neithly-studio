@@ -87,8 +87,6 @@ import { cn } from "#src/lib/utils";
 /** The rows of a page: as many as the admin API gives unasked. */
 export const PAGE_ROWS = 50;
 
-export { FILTER_OPS, type DataFilter, type FilterOp } from "#src/lib/data/filter-tree";
-
 /** What the address of the page keeps of the tab Données. */
 export interface DataSearch {
   table?: string | undefined;

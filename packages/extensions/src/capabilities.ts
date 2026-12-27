@@ -25,11 +25,6 @@ export type ExtensionCapability = keyof typeof EXTENSION_CAPABILITIES;
 export const isCapability = (name: string): name is ExtensionCapability =>
   Object.hasOwn(EXTENSION_CAPABILITIES, name);
 
-/** The name of a capability as the console says it, in `language`; its id when unknown. */
-export function capabilityLabel(name: string, language: "en" | "fr") {
-  return isCapability(name) ? EXTENSION_CAPABILITIES[name].label[language] : name;
-}
-
 /** One extension at most may give an exclusive capability to an application. */
 export const isExclusive = (name: string) =>
   isCapability(name) && EXTENSION_CAPABILITIES[name].exclusive;

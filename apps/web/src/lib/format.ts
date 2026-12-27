@@ -45,8 +45,6 @@ export function countOf(n: number, one: string, many = `${one}s`) {
   return `${formatCount(n)} ${plural(n, one, many)}`;
 }
 
-export { ofName } from "#src/i18n/formats";
-
 const lists = perLanguage((language) => new Intl.ListFormat(language));
 
 /** « a », « a et b », « a, b et c ». */

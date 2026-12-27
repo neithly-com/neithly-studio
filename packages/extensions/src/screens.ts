@@ -935,14 +935,6 @@ export type Component =
     }
   | { type: "slot"; at: string; mode: "multiple" | "single" };
 
-/** What a screen is plugged in: a page of the project, a tab of an element, a panel, a setting. */
-export const SCREEN_SLOTS = [
-  "ui.project-page@1",
-  "ui.element-tab@1",
-  "ui.block-panel@1",
-  "ui.settings@1",
-] as const;
-
 export const screen = z.object({
   /** Names the JSON Schema of the format, so that an editor completes and checks the file. */
   $schema: z.string().max(300).optional(),
@@ -1003,8 +995,6 @@ export const slotDeclaration = z.object({
   id: z.string().regex(SLOT),
   mode: z.enum(["multiple", "single"]).default("multiple"),
 });
-export type SlotDeclaration = z.infer<typeof slotDeclaration>;
-
 export type ScreenProblem = { file: string; message: string };
 
 /**
