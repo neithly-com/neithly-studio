@@ -47,7 +47,7 @@ const same = (a: RunQuery, b: RunQuery) => {
 function saveFailure(failed: unknown) {
   return statusOf(failed) === 409
     ? i18n.t("runs:views.nameTaken")
-    : i18n.t("runs:views.saveFailed", { why: errorMessage(failed as Error) });
+    : i18n.t("runs:views.saveFailed", { why: errorMessage(failed) });
 }
 
 /** Reads the views of the project again, once one changed. */
@@ -324,7 +324,7 @@ function ViewRow({ projectId, view }: { projectId: string; view: SavedView }) {
                 await deleteSavedView(projectId, view.id);
                 await refresh();
               } catch (failed) {
-                setFailure(t("views.deleteFailed", { why: errorMessage(failed as Error) }));
+                setFailure(t("views.deleteFailed", { why: errorMessage(failed) }));
                 setSending(false);
               }
             }}

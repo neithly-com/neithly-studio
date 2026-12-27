@@ -3,9 +3,10 @@ import type { DynamicModule, Type } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import type { InstalledExtension } from "../extension/installed";
-import { event, type ExtensionWorkflow, workflow } from "../index";
+import { contextOf, type InstalledExtension } from "../extension/installed";
+import { email, event, type ExtensionWorkflow, workflow } from "../index";
 import { lendToNodes } from "../node/run-node";
+import { testAnswers } from "../service/service";
 import { workflowsModule, type WorkflowParts } from "./run-workflow";
 
 const paid = event("Payment received", { orderId: z.string() });
@@ -97,6 +98,41 @@ describe("what the engine is told of a workflow", () => {
   });
 });
 
+describe("the versions of a workflow", () => {
+  const thank = workflow("Thank the customer", { on: paid }, () => 2);
+  const former = workflow("Thank the customer", { on: paid }, () => 1);
+
+  it("gives the engine the number the tool set, and the former code beside it", async () => {
+    const { parts, declared } = engine();
+    const { providers } = workflowsModule(EXTENSION, { thank }, parts, {
+      versions: { thank: 2 },
+      kept: [{ name: "thank", version: 1, workflow: former }],
+    });
+    const started = { type: "event", event: "acme--stripe.payment-received" };
+    expect(declared).toMatchObject([
+      { slug: "acme--stripe--thank", version: 2, trigger: started },
+      { slug: "acme--stripe--thank", version: 1, trigger: started },
+    ]);
+    const [Now, Before] = providers as Type<{ run(input: unknown): Promise<unknown> }>[];
+    expect([await new Now!().run({}), await new Before!().run({})]).toEqual([2, 1]);
+  });
+
+  it("starts nothing of one the extension no longer has, whose runs still read their event", () => {
+    const { parts, declared } = engine();
+    const kept = [{ name: "thank", version: 3, workflow: former }];
+    workflowsModule(EXTENSION, {}, parts, { versions: {}, kept });
+    expect(declared).toEqual([
+      expect.objectContaining({ version: 3, trigger: { type: "cron" }, input: paid.schema }),
+    ]);
+  });
+
+  it("is the first when the tool says none", () => {
+    const { parts, declared } = engine();
+    workflowsModule(EXTENSION, { thank }, parts);
+    expect(declared).toMatchObject([{ version: 1 }]);
+  });
+});
+
 describe("what the code of a workflow is given", () => {
   it("runs its steps under the key of their name, or the one written beside it", async () => {
     const { journal, run } = engine();
@@ -170,5 +206,27 @@ describe("what the code of a workflow is given", () => {
     expect(await run(within)).toEqual(["a"]);
     const around = workflow("Out", { every: "hour" }, ({ db }) => read(db));
     await expect(run(around)).rejects.toThrow("db is used in a step of a workflow only");
+  });
+
+  it("asks for a service in a step only, for the same reason", async () => {
+    const sent: string[] = [];
+    const answer = email.answer({ send: ({ to }) => void sent.push(to) });
+    const answers = new Map([
+      [answer.service, { answer, context: () => contextOf(EXTENSION, {}) }],
+    ]);
+    const { run } = engine();
+    const send = () => email.send({ to: "ada@example.com", subject: "Thanks", text: "Paid" });
+    const within = workflow("In", { every: "hour" }, ({ step }) => step("Send it", send));
+    await testAnswers.run(answers, () => run(within));
+    expect(sent).toEqual(["ada@example.com"]);
+
+    const around = workflow("Out", { every: "hour" }, async ({ step }) => {
+      await step("Prepare", () => 1);
+      await send();
+    });
+    await expect(testAnswers.run(answers, () => run(around))).rejects.toThrow(
+      "email.send is used in a step of a workflow only",
+    );
+    expect(sent).toHaveLength(1);
   });
 });

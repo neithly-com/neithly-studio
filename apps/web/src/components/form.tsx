@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { i18n } from "#src/i18n/i18n";
 import { SOURCE_WORDS } from "#src/i18n/source";
+import { answeredInfo, statusOf } from "#src/lib/api-error";
 import { cn } from "#src/lib/utils";
 // What the forms of the console say of a failure. TanStack Form is in app-form.tsx: a page that
 // imports only these does not load it.
@@ -39,15 +40,17 @@ function refusalWords(info: unknown) {
  * What to say of a failure: why the server refused (an error with a `status`, as the generated
  * client and `dataOf` throw), or that it could not be reached (a failed fetch, a bug).
  */
-export function errorMessage(error: Error & { status?: number; info?: unknown }) {
-  if (error.status === undefined) {
+export function errorMessage(error: unknown) {
+  const status = statusOf(error);
+  if (status === undefined) {
     return unreachable();
   }
+  const info = answeredInfo(error);
   return (
-    refusalWords(error.info) ||
-    error.message ||
-    apiMessage(error.info) ||
-    i18n.t("common:failed.status", { status: error.status })
+    refusalWords(info) ||
+    (error instanceof Error && error.message) ||
+    apiMessage(info) ||
+    i18n.t("common:failed.status", { status })
   );
 }
 

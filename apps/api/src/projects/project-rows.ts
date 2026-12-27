@@ -1,12 +1,10 @@
-import { applicationsTable, type Db, environmentsTable, projectsTable } from "@repo/db";
+import { applicationsTable, type Db, type Tx, environmentsTable, projectsTable } from "@repo/db";
 import { servesAdmin } from "@repo/schemas";
 import { and, asc, eq, isNull } from "drizzle-orm";
 
 import { found, missing } from "#src/refusals";
 
 // What several services read of a project: one query each, so that they cannot drift apart.
-
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /**
  * The project row, locked until the end of `tx`, so that writes that count its children wait:

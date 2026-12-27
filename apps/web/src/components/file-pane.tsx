@@ -25,6 +25,7 @@ import {
   type Problem,
   walkOutline,
 } from "@repo/element-index";
+import { servesAdmin } from "@repo/extensions";
 import { draftConflicts } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
@@ -86,6 +87,7 @@ import { KnownNodes, useNodesOf } from "#src/components/extension-nodes/known-no
 import type { Constrain } from "#src/components/field-constraints";
 import type { AddField, EditField } from "#src/components/field-table";
 import type { Cursor, FileEditorHandle } from "#src/components/file-editor";
+import { Notice, RetryCountdown } from "#src/components/file-notices";
 import { FileStatusBar, type LanguageServer } from "#src/components/file-status-bar";
 import { FlowCharts } from "#src/components/flow-charts";
 import { GiveUpDraftDialog } from "#src/components/give-up-draft-dialog";
@@ -119,9 +121,6 @@ import type {
   ValuesContext,
 } from "#src/components/organigram/part-values";
 import { partHolding, partName } from "#src/components/organigram/problem-mark";
-import { RouteAccess } from "#src/components/organigram/route-access";
-import { RouteField } from "#src/components/organigram/route-field";
-import { StartField } from "#src/components/organigram/start-field";
 import { StepDrawer } from "#src/components/organigram/step-drawer";
 import { useVisualEdits } from "#src/components/organigram/use-visual-edits";
 import { columnValueType, summable } from "#src/components/organigram/value-types";
@@ -129,10 +128,8 @@ import {
   showsSource,
   WorkflowDocumentation,
 } from "#src/components/organigram/workflow-documentation";
-import {
-  type MakeWorkflowEdit,
-  WorkflowSettings,
-} from "#src/components/organigram/workflow-settings";
+import { type MakeWorkflowEdit } from "#src/components/organigram/workflow-settings";
+import { WorkflowSettingsTab } from "#src/components/organigram/workflow-settings-tab";
 import { type CodeError, type OpenProblems, problemKey } from "#src/components/problems/listed";
 import { riskOf } from "#src/components/problems/runs-at-risk";
 import { ReferencesPanel } from "#src/components/references-panel";
@@ -190,44 +187,11 @@ const FileEditor = lazy(() => import("#src/components/file-editor"));
 /** How long typing pauses before the draft is saved. */
 const SAVE_DELAY_MS = 600;
 
-/** A notice above the tabs: one that warns, or one that informs. */
 /**
  * How long a draft another tab typed in reads as being edited there: past it, that tab is taken to
  * be done, or gone.
  */
 const EDITED_LATELY_MS = 5 * 60_000;
-
-function Notice({ info = false, children }: { info?: boolean; children: ReactNode }) {
-  return (
-    <div
-      className={cn(
-        "border-b px-4 py-1.5 text-sm",
-        info ? "bg-muted/50" : "border-status-waiting/40 bg-status-waiting/10",
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-/** Whole seconds until `at`, one at least: under a second left, it says 1 s until the try. */
-const secondsUntil = (at: number) => Math.max(1, Math.ceil((at - Date.now()) / 1000));
-
-/** The seconds before a save the tool did not answer is tried again, counted down. */
-function RetryCountdown({ at }: { at: number }) {
-  const { t } = useTranslation("editor");
-  // Keyed by `at` where it is drawn: a new try starts a countdown afresh.
-  const [seconds, setSeconds] = useState(() => secondsUntil(at));
-  useEffect(() => {
-    const timer = setInterval(() => setSeconds(secondsUntil(at)), 250);
-    return () => clearInterval(timer);
-  }, [at]);
-  return (
-    <span className="shrink-0 text-xs whitespace-nowrap text-status-waiting">
-      · {t("save.retryIn", { seconds })}
-    </span>
-  );
-}
 
 /** What a workflow shows: its steps, its settings or its documentation (V2-workflow-reglages). */
 type WorkflowTab = "steps" | "settings" | "documentation";
@@ -1270,7 +1234,7 @@ export function FilePane({
   // when what it says does.
   const otherApis = JSON.stringify(
     project.applications
-      .filter((one) => one.type === "api" && one.slug !== /^apps\/([^/]+)\//.exec(path)?.[1])
+      .filter((one) => servesAdmin(one) && one.slug !== /^apps\/([^/]+)\//.exec(path)?.[1])
       .map((one) => ({
         slug: one.slug,
         name: one.name,
@@ -2649,7 +2613,10 @@ export function FilePane({
               className="min-h-0 flex-1 overflow-auto outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
               data-scroll=""
             >
-              <WorkflowSettings
+              <WorkflowSettingsTab
+                project={project}
+                branch={branch}
+                drafts={index.drafts}
                 workflow={workflow}
                 started={started}
                 events={events}
@@ -2661,44 +2628,6 @@ export function FilePane({
                 onRule={canWrite ? onRule : undefined}
                 onAddRule={canWrite ? onAddRule : undefined}
                 onOpen={onOpen}
-                route={
-                  index.drafts &&
-                  workflow.trigger.type === "http" && (
-                    <RouteField
-                      projectId={project.id}
-                      branch={branch}
-                      drafts={index.drafts}
-                      workflow={workflow}
-                      trigger={workflow.trigger}
-                      locked={locked}
-                      onEdit={onWorkflowEdit}
-                    />
-                  )
-                }
-                start={
-                  index.drafts && (
-                    <StartField
-                      projectId={project.id}
-                      branch={branch}
-                      drafts={index.drafts}
-                      workflow={workflow}
-                      locked={locked}
-                      onEdit={onWorkflowEdit}
-                    />
-                  )
-                }
-                routeAccess={
-                  index.drafts && (
-                    <RouteAccess
-                      project={project}
-                      branch={branch}
-                      drafts={index.drafts}
-                      workflow={workflow}
-                      locked={locked}
-                      onEdit={onWorkflowEdit}
-                    />
-                  )
-                }
               />
             </Tabs.Panel>
             {/* Mounted behind the other tabs: what is typed, and waits to be written, stays. Not

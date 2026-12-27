@@ -43,7 +43,7 @@ export async function makeResetLink(
         kind: force ? "password_reset_forced" : "password_reset_made",
         actorId: by,
       },
-      tx as unknown as Db,
+      tx,
     );
   });
   return { token, expiresAt: expiresAt.toISOString() };

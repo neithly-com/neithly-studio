@@ -174,13 +174,11 @@ export async function checkExtensionFully(input: CheckInput): Promise<number> {
     if (input.level !== undefined && input.level !== level) continue;
     const skipped = failed;
     let problems: string[] | "none" = [];
+    // What a level could not look at: said, and no failure.
+    let notes: string[] = [];
     if (!skipped) {
-      problems =
-        level === "files"
-          ? await checkExtensionFolder(input.folder)
-          : level === "build"
-            ? await build(input)
-            : await tests(input);
+      if (level === "files") ({ problems, notes } = await checkExtensionFolder(input.folder));
+      else problems = level === "build" ? await build(input) : await tests(input);
     }
     if (skipped) input.out(`- ${TITLES[level]}: not run, fix the level before it first\n`);
     else if (problems === "none") {
@@ -192,6 +190,7 @@ export async function checkExtensionFully(input: CheckInput): Promise<number> {
         `✗ ${TITLES[level]}: fails\n${problems.map((problem) => `  ✗ ${problem}\n`).join("")}`,
       );
     }
+    for (const note of notes) input.out(`  ${note}\n`);
   }
   return failed ? 1 : 0;
 }

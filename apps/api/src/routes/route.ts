@@ -50,7 +50,7 @@ export type RouteReturns =
    * What another server answered, relayed as the client read it with this schema: written in the
    * OpenAPI document but not serialized again, so nothing the schema leaves out is dropped twice.
    */
-  | { relayed: z.ZodType; id: string };
+  | { relayed: z.ZodType; id: string; status?: 200 | 201 };
 
 export interface RouteOptions {
   access?: RouteAccess;
@@ -81,7 +81,11 @@ function answerOf(returns: RouteReturns, defaultStatus: 200 | 201) {
   if ("redirect" in returns) return [ApiResponse({ status: 302, description: returns.redirect })];
   if ("raw" in returns) return [ApiResponse({ status: 200, description: returns.raw })];
   if ("relayed" in returns) {
-    return [ApiResponse({ status: 200, standardSchema: returns.relayed.meta({ id: returns.id }) })];
+    const status = returns.status ?? defaultStatus;
+    return [
+      ...(status === defaultStatus ? [] : [HttpCode(status)]),
+      ApiResponse({ status, standardSchema: returns.relayed.meta({ id: returns.id }) }),
+    ];
   }
   if ("none" in returns) {
     return [HttpCode(204), ApiNoContentResponse({ description: returns.none })];
