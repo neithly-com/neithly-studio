@@ -29,14 +29,14 @@ import {
   type TestEmitEvent,
   type TestRequest,
   type TestResumeRun,
-  type TestRunParams,
+  type DeploymentRunParams,
   type TestStartRun,
   testBreakpointsSchema,
   testEmissionsQuerySchema,
   testEmitEventSchema,
   testRequestSchema,
   testResumeRunSchema,
-  testRunParamsSchema,
+  deploymentRunParamsSchema,
   testStartRunSchema,
 } from "@repo/schemas";
 
@@ -136,7 +136,7 @@ export class TestModeController {
   @Route.post("runs/:runId/resume", { returns: { none: "It goes on" } })
   @RelaysTheTestMode("runId")
   async resumeTestRun(
-    @Param({ schema: testRunParamsSchema }) params: TestRunParams,
+    @Param({ schema: deploymentRunParamsSchema }) params: DeploymentRunParams,
     @Body({ schema: testResumeRunSchema }) body: TestResumeRun,
   ) {
     await this.call(params, (target) =>
@@ -151,7 +151,7 @@ export class TestModeController {
   /** « Avancer le temps »: its sleep, its wait or its delay before a retry ends now. */
   @Route.post("runs/:runId/advance", { returns: { none: "Its time came" } })
   @RelaysTheTestMode("runId")
-  async advanceTestRun(@Param({ schema: testRunParamsSchema }) params: TestRunParams) {
+  async advanceTestRun(@Param({ schema: deploymentRunParamsSchema }) params: DeploymentRunParams) {
     await this.call(params, (target) =>
       this.admin.test(target, `runs/${params.runId}/advance`, {
         method: "POST",
