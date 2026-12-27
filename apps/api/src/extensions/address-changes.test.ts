@@ -26,7 +26,7 @@ describe("the addresses that change when the runtime is rewritten (#1977)", () =
 
   it("leaves out the extension this operation adds", () => {
     expect(
-      addressChanges(locked, { prefix: "/api", rewritten: true, added: "stripe", nameOf }).map(
+      addressChanges(locked, { prefix: "/api", rewritten: true, except: ["stripe"], nameOf }).map(
         (change) => change.extension,
       ),
     ).toEqual(["BASIC-AUTH", "PLAIN"]);
