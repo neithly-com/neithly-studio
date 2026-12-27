@@ -14,9 +14,10 @@ function job(name: string) {
 }
 
 /** The script of `gate`, run as the runner does, with the results of the jobs it needs. */
-function gate(results: string) {
+function gate(results: string, asked = "") {
   const script = job("gate").split("run: |\n")[1] ?? "";
-  return spawnSync("bash", ["-e", "-c", script], { env: { RESULTS: results } }).status;
+  return spawnSync("bash", ["-e", "-c", script], { env: { RESULTS: results, ASKED: asked } })
+    .status;
 }
 
 describe("the runs of dev and of staging", () => {
@@ -73,6 +74,20 @@ describe("gate", () => {
     expect(job("bootstrap")).toContain("needs: [changes, ci]");
   });
 
+  // The jobs of `changes` come after `ci`, which comes after the `queue-tested` a pull request
+  // skips: without the status function in their condition, GitHub skipped them all, and `gate`
+  // passed them as "not concerned" (the e2e did not run on a pull request for a day).
+  it("runs the e2e, bootstrap and images after a skipped queue-tested, only on a green ci", () => {
+    for (const name of ["e2e", "bootstrap", "images"]) {
+      const condition = /\n {4}if: (?:>-\n)?([^\n]*(?:\n {6}[^\n]*)*)/.exec(job(name))?.[1] ?? "";
+      expect(condition).toContain("!cancelled()");
+      expect(condition).toContain("needs.ci.result == 'success'");
+      expect(condition).toContain("needs.changes.result == 'success'");
+      expect(condition).toContain("github.ref != 'refs/heads/dev'");
+      expect(condition).toContain("github.event_name != 'merge_group'");
+    }
+  });
+
   // On Linux only: the script is that of the runner.
   it.runIf(process.platform === "linux")("fails when ci is red and the e2e are skipped", () => {
     expect(gate("success failure success skipped success success skipped skipped")).toBe(1);
@@ -81,5 +96,15 @@ describe("gate", () => {
 
   it.runIf(process.platform === "linux")("passes when a job is skipped as not concerned", () => {
     expect(gate("success success skipped skipped skipped skipped skipped skipped")).toBe(0);
+  });
+
+  it.runIf(process.platform === "linux")("fails when a job that was asked for is skipped", () => {
+    const results = "success success success skipped success success success success";
+    const asked = (e2e: string) => `e2e=${e2e} bootstrap=false:skipped images=false:skipped`;
+    expect(gate(results, asked("true:skipped"))).toBe(1);
+    expect(gate(results, asked("false:skipped"))).toBe(0);
+    expect(gate(results, asked("true:success"))).toBe(0);
+    // On dev and in the queue, nothing is asked for here.
+    expect(gate(results, "")).toBe(0);
   });
 });
