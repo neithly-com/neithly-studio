@@ -11,7 +11,8 @@ describe("the header of a workflow file", () => {
     const name = screen.getByRole("heading", { level: 1 });
     await expect.element(name).toBeVisible();
     // The chip comes with the index of the file, a moment after its name.
-    const chipOf = () => name.element().parentElement!.querySelector("[data-element] [title]");
+    const chipOf = () =>
+      name.element().parentElement!.querySelector("[data-element] span.inline-flex");
     await expect.poll(chipOf).not.toBeNull();
     const chip = chipOf()!;
     const middle = (element: Element) => {
