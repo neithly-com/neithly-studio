@@ -12,6 +12,24 @@ export interface Registry {
   login: string;
 }
 
+/**
+ * Whether something exists on GitHub: a "not found" says no, any other failure (the network, a
+ * refused token) stops the command, so that it is never read as "does not exist" and made again.
+ */
+export async function existsOn(
+  input: PublishInput,
+  program: string,
+  args: string[],
+  what: string,
+): Promise<boolean> {
+  const done = await input.command(program, args, input.folder, { quiet: true });
+  if (done.ok) return true;
+  if (/not found|\b404\b/i.test(done.output)) return false;
+  throw new Stop(
+    `${what} failed (${done.output.trim().split("\n").slice(-2).join(" | ")}). Publish again.`,
+  );
+}
+
 type Step = (what: string, program: string, args: string[]) => Promise<void>;
 
 /**
@@ -20,8 +38,7 @@ type Step = (what: string, program: string, args: string[]) => Promise<void>;
  */
 export async function registryStep(input: PublishInput, facts: Facts, step: Step) {
   const { repo, login } = facts.registry;
-  const probe = async (args: string[]) =>
-    (await input.command("gh", args, input.folder, { quiet: true })).ok;
+  const probe = (args: string[], what: string) => existsOn(input, "gh", args, what);
   const read = async (args: string[], problem: string) => {
     const done = await input.command("gh", args, input.folder, { quiet: true });
     if (!done.ok)
@@ -40,7 +57,7 @@ export async function registryStep(input: PublishInput, facts: Facts, step: Step
     ["api", `repos/${repo}`, "--jq", ".default_branch"],
     "Reading the registry failed",
   );
-  if (!(await probe(["api", `repos/${fork}/git/ref/heads/${branch}`]))) {
+  if (!(await probe(["api", `repos/${fork}/git/ref/heads/${branch}`], "Reading your fork"))) {
     const sha = await read(
       ["api", `repos/${repo}/git/ref/heads/${base}`, "--jq", ".object.sha"],
       "Reading the registry failed",
@@ -56,7 +73,9 @@ export async function registryStep(input: PublishInput, facts: Facts, step: Step
       `sha=${sha}`,
     ]);
   }
-  if (!(await probe(["api", `repos/${fork}/contents/${file}?ref=${branch}`]))) {
+  if (
+    !(await probe(["api", `repos/${fork}/contents/${file}?ref=${branch}`], "Reading your fork"))
+  ) {
     const id = await read(
       ["api", `repos/${facts.repository}`, "--jq", ".id"],
       "Reading your repository failed",

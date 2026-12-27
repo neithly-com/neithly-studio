@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import type { Command } from "#src/dev-process";
 import { messageOf } from "#src/dev-process";
-import { registryStep, type Registry, Stop } from "#src/publish-registry";
+import { existsOn, registryStep, type Registry, Stop } from "#src/publish-registry";
 
 /**
  * `neithly-studio extension publish` (ADR 0108): checks, tags, makes the release and opens the pull
@@ -37,6 +37,10 @@ export interface Facts {
   head: string;
   /** The tag is already on the remote, at this commit. */
   tagAt: string | undefined;
+  /** The tag exists in this clone, on the commit to publish. */
+  localTag: boolean;
+  /** The GitHub release of the tag is made. */
+  released: boolean;
   registry: Registry;
 }
 
@@ -107,14 +111,30 @@ export async function readFacts(input: PublishInput): Promise<Facts> {
       `The tag ${tag} is already on another commit: raise the version in extension.json`,
     );
   }
-  const released = await run("gh", ["release", "view", tag, "--repo", repository]);
-  if (released.ok) throw new Stop(`${id} ${version} is already published: raise the version`);
+  const released = await existsOn(
+    input,
+    "gh",
+    ["release", "view", tag, "--repo", repository],
+    "Reading the release",
+  );
   const login = await run("gh", ["api", "user", "--jq", ".login"]);
   if (!login.ok) throw new Stop("`gh` is not signed in: run `gh auth login`, then publish again");
-  const listedEntry = await run("gh", [
-    "api",
-    `repos/${REGISTRY}/contents/registry/${id.toLowerCase()}.json`,
-  ]);
+  const listedEntry = await existsOn(
+    input,
+    "gh",
+    ["api", `repos/${REGISTRY}/contents/registry/${id.toLowerCase()}.json`],
+    "Reading the registry",
+  );
+  // A release is the end of the first steps, not of the publication: the entry may still be missing.
+  if (released && listedEntry)
+    throw new Stop(`${id} ${version} is already published: raise the version`);
+  if (released && tagAt === undefined) {
+    throw new Stop(`The release ${tag} exists without its tag: remove it, then publish again`);
+  }
+  const local = await run("git", ["rev-parse", "-q", "--verify", `refs/tags/${tag}`]);
+  if (local.ok && local.output !== head) {
+    throw new Stop(`A local tag ${tag} is on another commit: delete it or raise the version`);
+  }
   return {
     id,
     version,
@@ -123,7 +143,9 @@ export async function readFacts(input: PublishInput): Promise<Facts> {
     path,
     head,
     tagAt,
-    registry: { repo: REGISTRY, listed: listedEntry.ok, login: login.output },
+    localTag: local.ok,
+    released,
+    registry: { repo: REGISTRY, listed: listedEntry, login: login.output },
   };
 }
 
@@ -133,7 +155,9 @@ export function planOf(facts: Facts): string[] {
     facts.tagAt
       ? `The tag ${facts.tag} is already pushed: kept.`
       : `Create and push the tag ${facts.tag}.`,
-    `Make the GitHub release ${facts.tag} of ${facts.repository}.`,
+    facts.released
+      ? `The GitHub release ${facts.tag} is already made: kept.`
+      : `Make the GitHub release ${facts.tag} of ${facts.repository}.`,
   ];
   lines.push(
     facts.registry.listed
@@ -186,20 +210,22 @@ async function act(input: PublishInput, facts: Facts): Promise<number> {
   };
   try {
     if (!facts.tagAt) {
-      await step(`Tag ${facts.tag}`, "git", ["tag", "-f", facts.tag, facts.head]);
+      if (!facts.localTag) await step(`Tag ${facts.tag}`, "git", ["tag", facts.tag, facts.head]);
       await step(`Push ${facts.tag}`, "git", ["push", "origin", facts.tag]);
     }
-    await step(`Release ${facts.tag}`, "gh", [
-      "release",
-      "create",
-      facts.tag,
-      "--repo",
-      facts.repository,
-      "--title",
-      facts.tag,
-      "--generate-notes",
-      "--verify-tag",
-    ]);
+    if (!facts.released) {
+      await step(`Release ${facts.tag}`, "gh", [
+        "release",
+        "create",
+        facts.tag,
+        "--repo",
+        facts.repository,
+        "--title",
+        facts.tag,
+        "--generate-notes",
+        "--verify-tag",
+      ]);
+    }
     if (!facts.registry.listed) await registryStep(input, facts, step);
   } catch (error) {
     if (error instanceof Stop) {

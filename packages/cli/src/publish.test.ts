@@ -27,6 +27,11 @@ interface World {
   listed?: boolean;
   signedIn?: boolean;
   failing?: string;
+  localTag?: string;
+  forkBranch?: boolean;
+  entryOnBranch?: boolean;
+  prOpen?: boolean;
+  networkDown?: boolean;
 }
 
 /** A fake git and gh: they answer from `world` and note every call. */
@@ -40,7 +45,10 @@ function fakes(world: World = {}) {
     if (world.failing && line.startsWith(world.failing)) return no("boom");
     if (line.startsWith("git remote")) return yes(world.remote ?? "git@github.com:ada/counter.git");
     if (line.startsWith("git status")) return yes(world.dirty ? " M src/a.ts" : "");
+    if (world.networkDown && line.startsWith("gh release view")) return no("connection refused");
     if (line.startsWith("git rev-parse HEAD")) return yes("abc123");
+    if (line.startsWith("git rev-parse -q --verify"))
+      return world.localTag ? yes(world.localTag) : no();
     if (line.startsWith("git branch")) return yes(world.pushed === false ? "" : "origin/main");
     if (line.startsWith("git rev-parse --show-prefix")) return yes("modules/counter/");
     if (line.startsWith("git ls-remote"))
@@ -48,16 +56,21 @@ function fakes(world: World = {}) {
     if (line.startsWith("gh release view")) return world.released ? yes() : no("not found");
     if (line === "gh api user --jq .login")
       return world.signedIn === false ? no("not logged in") : yes("ada");
-    if (line.includes("/contents/registry/ada/counter.json") && !line.includes("-X PUT")) {
+    if (
+      line.includes("/contents/registry/ada/counter.json") &&
+      !line.includes("-X PUT") &&
+      !line.includes("?ref=")
+    ) {
       return world.listed ? yes("{}") : no("404");
     }
     if (line.includes("/forks")) return yes("ada/neithly-studio-registry");
     if (line.endsWith("--jq .default_branch")) return yes("main");
     if (line.includes("git/ref/heads/main")) return yes("sha-main");
-    if (line.includes("git/ref/heads/list-")) return no("404");
-    if (line.includes("contents/registry/ada/counter.json?ref=")) return no("404");
+    if (line.includes("git/ref/heads/list-")) return world.forkBranch ? yes("{}") : no("HTTP 404");
+    if (line.includes("contents/registry/ada/counter.json?ref="))
+      return world.entryOnBranch ? yes("{}") : no("HTTP 404");
     if (line.endsWith("--jq .id")) return yes("42");
-    if (line.includes("pulls?state=open")) return yes("0");
+    if (line.includes("pulls?state=open")) return yes(world.prOpen ? "1" : "0");
     return yes();
   };
   return { calls, command };
@@ -98,7 +111,7 @@ describe("extension publish", () => {
     expect(run.out.join("")).toContain("Create and push the tag v1.2.0");
     expect(run.asked).toEqual(["Continue? [y/N] "]);
     const done = writes(run.calls);
-    expect(done[0]).toBe("git tag -f v1.2.0 abc123");
+    expect(done[0]).toBe("git tag v1.2.0 abc123");
     expect(done[1]).toBe("git push origin v1.2.0");
     expect(done[2]).toContain("gh release create v1.2.0 --repo ada/counter");
     expect(
@@ -137,7 +150,14 @@ describe("extension publish", () => {
   it.each([
     ["files not committed", { dirty: true }, "not committed"],
     ["a commit not pushed", { pushed: false }, "not pushed"],
-    ["a version already released", { released: true }, "already published"],
+    [
+      "a version already released and listed",
+      { released: true, tagAt: "abc123", listed: true },
+      "already published",
+    ],
+    ["a local tag on another commit", { localTag: "other" }, "local tag"],
+    ["a release without its tag", { released: true }, "without its tag"],
+    ["a network failure reading the release", { networkDown: true }, "Reading the release failed"],
     ["a tag on another commit", { tagAt: "other" }, "already on another commit"],
     ["gh not signed in", { signedIn: false }, "not signed in"],
     [
@@ -159,6 +179,33 @@ describe("extension publish", () => {
     const done = writes(run.calls);
     expect(done).toHaveLength(1);
     expect(done[0]).toContain("gh release create");
+  });
+
+  it("goes on to the registry when the release was made by an earlier run", async () => {
+    const run = input({ released: true, tagAt: "abc123" }, { yes: true });
+    expect(await run.run()).toBe(0);
+    expect(run.out.join("")).toContain("already made");
+    expect(run.calls.some((line) => line.startsWith("gh release create"))).toBe(false);
+    expect(
+      run.calls.some((line) => line.includes("repos/neithly-com/neithly-studio-registry/pulls ")),
+    ).toBe(true);
+  });
+
+  it.each([
+    ["the branch of the fork", { forkBranch: true }, "git/refs"],
+    ["the entry on the branch", { entryOnBranch: true }, "-X PUT"],
+    ["the pull request", { prOpen: true }, "neithly-studio-registry/pulls "],
+  ] as const)("does not make again %s", async (_name, world, call) => {
+    const run = input({ released: true, tagAt: "abc123", ...world }, { yes: true });
+    expect(await run.run()).toBe(0);
+    expect(run.calls.filter((line) => line.includes(call) && line.includes("-X"))).toEqual([]);
+  });
+
+  it("keeps a local tag already on the commit instead of making it again", async () => {
+    const run = input({ localTag: "abc123" }, { yes: true });
+    expect(await run.run()).toBe(0);
+    expect(run.calls.some((line) => line.startsWith("git tag"))).toBe(false);
+    expect(run.calls).toContain("git push origin v1.2.0");
   });
 
   it("says where to go on when a step fails", async () => {
