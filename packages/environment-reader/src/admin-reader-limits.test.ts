@@ -73,7 +73,9 @@ describe("what an environment may answer", () => {
 describe("what it keeps of an environment", () => {
   it("asks the meta once a minute, and again when asked for it fresh", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    onTestFinished(() => vi.useRealTimers());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     let asks = 0;
     const reader = new AdminReader({
       transport: async () => {
