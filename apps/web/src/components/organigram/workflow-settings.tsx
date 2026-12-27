@@ -16,6 +16,8 @@ import {
 } from "#src/components/organigram/part-settings";
 import { pageColumn } from "#src/components/page-frame";
 import { MethodPill } from "#src/components/routes";
+import { HeadCell, RowHead } from "#src/components/table/cells";
+import { TableFrame } from "#src/components/table/table-frame";
 import { Button } from "#src/components/ui/button";
 import { FieldError } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
@@ -472,24 +474,20 @@ function EventInput({ started }: { started: StartedBy | undefined }) {
         <FieldTable shape={started.schema} label={t("workflow.inputFields")} />
       ) : started.fields.length > 0 ? (
         // Names only: the index did not read its schema field by field.
-        <div className="overflow-hidden rounded-lg border">
-          <table aria-label={t("workflow.inputFields")} className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-3 py-1.5 font-medium">
-                  {t("workflow.field")}
-                </th>
+        <TableFrame label={t("workflow.inputFields")} room="content" firstWidth="11rem">
+          <thead>
+            <tr>
+              <HeadCell frozen>{t("workflow.field")}</HeadCell>
+            </tr>
+          </thead>
+          <tbody>
+            {started.fields.map((field) => (
+              <tr key={field}>
+                <RowHead className="font-mono text-xs">{field}</RowHead>
               </tr>
-            </thead>
-            <tbody>
-              {started.fields.map((field) => (
-                <tr key={field} className="border-t">
-                  <td className="px-3 py-1.5 font-mono text-xs">{field}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </TableFrame>
       ) : (
         <p className="text-xs text-muted-foreground">{t("workflow.noField")}</p>
       )}
