@@ -38,10 +38,11 @@ export function TableNames({
     />
   );
   // One table is its form; several are folded, the first open, so that a long list stays short.
+  const [only] = tables;
   return (
     <div className="flex flex-col gap-3">
-      {tables.length === 1 ? (
-        form(tables[0]!)
+      {only && tables.length === 1 ? (
+        form(only)
       ) : (
         <ul className="flex flex-col gap-2">
           {tables.map((table, index) => (

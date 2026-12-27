@@ -2256,6 +2256,8 @@ export function FilePane({
       )}
       {tableForm && (
         <TableForms
+          projectId={project.id}
+          branch={branch}
           path={path}
           text={elementFile?.text ?? ""}
           tables={tablesHere}
@@ -2270,6 +2272,12 @@ export function FilePane({
           commands={commands}
           typeScript={languageServer?.status === "ready"}
           locked={locked}
+          settle={async () => {
+            await visual.settled();
+            saveNow();
+            await queue.idle();
+          }}
+          onWritten={(files) => (files.includes(path) ? takeSaved() : refreshList())}
         />
       )}
       {csvTable && (

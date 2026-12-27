@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { IndexWithDrafts } from "#src/components/index-with-drafts";
 import type { useVisualEdits } from "#src/components/organigram/use-visual-edits";
 import { keyOffset, TableForm, type TableFormEdits } from "#src/components/table-form";
+import { useTableTyping } from "#src/components/table-types/use-table-typing";
 import type { useCodeCommands } from "#src/components/use-code-commands";
 import { WritersOnly } from "#src/components/writers-only";
 import { movedKey } from "#src/lib/key-places";
@@ -14,6 +15,8 @@ type Refused = Promise<string | undefined>;
 
 /** The tables of a file, each as a form, in the pane that shows the file. */
 export function TableForms({
+  projectId,
+  branch,
   path,
   text,
   tables,
@@ -23,7 +26,11 @@ export function TableForms({
   commands,
   typeScript,
   locked,
+  settle,
+  onWritten,
 }: {
+  projectId: string;
+  branch: string;
   path: string;
   /** The text the tables were read in. */
   text: string;
@@ -39,8 +46,13 @@ export function TableForms({
   /** Whether TypeScript answers: it renames the code that reads a column. */
   typeScript: boolean;
   locked: boolean;
+  /** Everything typed in the file is on the server. */
+  settle: () => Promise<void>;
+  /** The server wrote these files as drafts. */
+  onWritten: (files: readonly string[]) => void;
 }) {
   const { t } = useTranslation("editor");
+  const typing = useTableTyping({ projectId, branch, index, locked, settle, onWritten });
   // The tables a column added here can point at: those of the other files of the branch, its
   // drafts read; one of this file would point at itself, which Drizzle types only by hand.
   const relationTargets = useMemo(
@@ -94,7 +106,8 @@ export function TableForms({
             table={table}
             place={place}
             tables={relationTargets}
-            edits={edits}
+            type={typing.section(table)}
+            edits={typing.follow(table, edits)}
             locked={locked}
             oldVersionColumns={index?.oldVersionColumns}
           />

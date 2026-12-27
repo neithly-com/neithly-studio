@@ -14,6 +14,8 @@ import type { ElementIndex } from "#src/api/generated/api.schemas";
 import { BottomBlock } from "#src/components/bottom-block";
 import { ExtensionTag, extensionOfPath } from "#src/components/extensions/extension-tag";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
+import { type NamedType, useTypeOfTables } from "#src/components/table-types/table-types";
+import { TypeTag } from "#src/components/table-types/type-tag";
 import { CutText } from "#src/components/ui/cut-text";
 import { setElementsFolded, usePreference } from "#src/lib/preferences";
 import { cn } from "#src/lib/utils";
@@ -88,6 +90,7 @@ export function ElementsExplorer({
   const { t } = useTranslation(["editor", "common"]);
   const index = useIndexWithDrafts(projectId, branch);
   const elements = index.data?.elements;
+  const types = useTypeOfTables(projectId, branch);
   const foldedKinds = usePreference((preferences) => preferences.elementsFolded[projectId]) ?? NONE;
   // Opening a file opens its group, so the viewer sees where they are. Only then: pressing the
   // title of that group folds it, as any other (it did nothing while a file of it was open).
@@ -151,6 +154,9 @@ export function ElementsExplorer({
                     <ElementRow
                       key={`${row.element.path}:${row.element.at.from}`}
                       row={row}
+                      type={
+                        row.element.kind === "table" ? types.get(nameOf(row.element)) : undefined
+                      }
                       selected={selected}
                       onOpen={onOpen}
                     />
@@ -169,10 +175,13 @@ const VERSION_CHIP = "shrink-0 rounded-md border px-1.5 font-mono text-xs text-m
 
 function ElementRow({
   row,
+  type,
   selected,
   onOpen,
 }: {
   row: Row;
+  /** What a table is for, when it has a type. */
+  type: NamedType | undefined;
   selected: string | undefined;
   onOpen: (path: string) => void;
 }) {
@@ -211,6 +220,7 @@ function ElementRow({
             : t("elements.version", { version: item.version })}
         </span>
       )}
+      {type && <TypeTag type={type} />}
       {item === element && tag !== undefined && <ExtensionTag id={tag} />}
     </CutText>
   );

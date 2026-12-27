@@ -1025,6 +1025,7 @@ describe("adding a module to a project", () => {
     takenRoutes: [],
     globalPrefix: null,
     renamable: [],
+    tableTypes: [],
     routes: [{ method: "POST", path: "/auth/login" }],
     env: [{ name: "BASIC_AUTH_SECRET", secret: true }],
     providers: [{ kind: "auth", name: "basic" }],

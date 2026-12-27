@@ -26,6 +26,7 @@ import {
 } from "#src/api/generated/api";
 import type {
   AddedExtension,
+  AddProjectExtensionBodyTableTypesItem,
   ExtensionItem,
   ExtensionPreview,
   Project,
@@ -59,6 +60,8 @@ import {
 import { type Renames, TableNames } from "#src/components/extensions/table-names";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
+import { TypesStep, useStepLabel } from "#src/components/table-types/types-step";
+import { useAskedTypes } from "#src/components/table-types/use-asked-types";
 import { BusyBar, Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
@@ -216,6 +219,7 @@ type FormProps = {
     tables?: Renames;
     use?: Record<string, string>;
     allowDeclared?: boolean;
+    tableTypes?: AddProjectExtensionBodyTableTypesItem[];
   }) => Promise<void>;
   /** Asks to remove it, or to change its routes, on the branch where it is. */
   onPane: (pane: Pane) => void;
@@ -386,6 +390,15 @@ function Choices({
     !addExtensionSchema.shape.baseAddress.safeParse(typedBase).success;
   // Only a first add takes names: an update keeps the ones the project's files have.
   const tables = installed === undefined && Object.keys(renames).length > 0 ? renames : undefined;
+  // The tables of the project it works on: what the last preview said it asks (ADR 0100).
+  const [typesAsked, setTypesAsked] = useState<ExtensionPreview["tableTypes"]>([]);
+  const types = useAskedTypes({
+    projectId: project.id,
+    branch,
+    asked: typesAsked,
+    installed: installed !== undefined,
+  });
+  const typesLabel = useStepLabel(types.types.map(({ type }) => type));
   const asked = {
     branch,
     apps,
@@ -393,6 +406,7 @@ function Choices({
     ...(tables === undefined ? {} : { tables }),
     ...(Object.keys(use).length > 0 ? { use } : {}),
     ...(allowDeclared ? { allowDeclared } : {}),
+    ...(types.matches.length > 0 ? { tableTypes: types.matches } : {}),
     // A wrong one is not sent: the preview keeps the last it could read while it is corrected.
     ...(typedBase === undefined || baseWrong ? {} : { baseAddress: typedBase }),
   };
@@ -421,6 +435,7 @@ function Choices({
   if (shown !== undefined && shown.renamable.length > 0 && shown.renamable !== known) {
     setKnown(shown.renamable);
   }
+  if (shown !== undefined && shown.tableTypes !== typesAsked) setTypesAsked(shown.tableTypes);
   // A step is there only when it has something to ask: the settings, the tables, when the module has some to name
   // (a first add; an update keeps the names its files have).
   const steps = [
@@ -428,6 +443,7 @@ function Choices({
     ...(extension.planSettings.length > 0
       ? [{ id: "settings", label: t("add.steps.settings") }]
       : []),
+    ...(types.types.length > 0 ? [{ id: "types", label: typesLabel }] : []),
     ...(installed === undefined && known.length > 0
       ? [{ id: "tables", label: t("add.steps.tables") }]
       : []),
@@ -444,9 +460,13 @@ function Choices({
   const here = steps[index]!.id;
   const last = index === steps.length - 1;
   const baseAddress = typedBase ?? shown?.baseAddress ?? "";
-  const canContinue = here !== "where" || (apps.length > 0 && shown !== undefined && !baseWrong);
+  const canContinue =
+    here === "where"
+      ? apps.length > 0 && shown !== undefined && !baseWrong
+      : here !== "types" || types.complete;
   const ready =
     !baseWrong &&
+    types.complete &&
     // With no application, the preview shown is that of the last one picked.
     apps.length > 0 &&
     shown !== undefined &&
@@ -619,6 +639,16 @@ function Choices({
               disabled={busy}
               onChange={(name, next) => setSettings((now) => ({ ...now, [name]: next }))}
             />
+          </>
+        )}
+
+        {here === "types" && (
+          <>
+            <TypesStep asked={types} disabled={busy} />
+            {/* What is still to choose is seen in the fields: the server says the rest. */}
+            {types.complete && shown !== undefined && !preview.isFetching && (
+              <Problems preview={shown} extensionName={extension.name} />
+            )}
           </>
         )}
 

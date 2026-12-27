@@ -19,7 +19,7 @@ type Refusal = { info?: { problems?: string[]; said?: Said } };
  * One with no code is shown as the server wrote it.
  */
 export function useServerMessages() {
-  const { t, i18n } = useTranslation("extensions");
+  const { t, i18n } = useTranslation(["extensions", "tableTypes"]);
   const nameOf = useExtensionName();
   const list = (keys: string[]) =>
     new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(keys.map(nameOf));
@@ -37,6 +37,8 @@ export function useServerMessages() {
       else if (name === "names") values[name] = list(String(value).split(", ").map(named));
       else values[name] = KEYS.has(name) ? named(String(value)) : String(value);
     }
+    // The type of the tool is said by the console, as everywhere; those of extensions by their author.
+    if (values["type"] === "Users") values["type"] = t("tableTypes:users");
     // The server does not say which extension asks for the database: the dialog knows.
     if (message.code === "noDatabase") values["name"] = extension ?? "";
     if (message.code === "brokenPlan" || message.code === "missingPackage") {

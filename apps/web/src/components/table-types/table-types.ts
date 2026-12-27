@@ -1,0 +1,86 @@
+import type { TableColumn } from "@repo/element-index";
+import { USERS_TYPE } from "@repo/element-index";
+
+import { useReadTableTypes } from "#src/api/generated/api";
+import type { TableTypesTypesItem } from "#src/api/generated/api.schemas";
+import { TYPE_NAMES } from "#src/components/column-type";
+import type { IndexWithDrafts } from "#src/components/index-with-drafts";
+import { i18n } from "#src/i18n/i18n";
+import { useApplicationsRead } from "#src/lib/applications-read";
+import type { MatchedTable, TargetOf } from "#src/lib/data/table-matching";
+import { wordsOf } from "#src/lib/data/type-words";
+
+// What the tables of a project are for (ADR 0100), as every screen that shows it reads it.
+
+/** The id of an extension of its key: `acme--teams` is `acme/teams`. */
+export const extensionIdOf = (key: string) => key.replace("--", "/");
+
+/** What a type is called, and who brings it. */
+export type NamedType = Pick<TableTypesTypesItem, "type" | "label" | "extension">;
+
+/** What a type is called: that of the tool by the console, another as its author wrote it. */
+export const typeLabel = ({ type, label }: Pick<NamedType, "type" | "label">) =>
+  type === USERS_TYPE ? i18n.t("tableTypes:users") : label;
+
+/** The types of a branch, its drafts included. An environment with no branch reads the default one. */
+export function useTableTypes(
+  projectId: string,
+  branch: string | null | undefined,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
+  const fallback = useApplicationsRead(branch || !enabled ? undefined : projectId || undefined);
+  const named = branch ?? fallback.data?.branch ?? undefined;
+  return useReadTableTypes(
+    projectId,
+    { branch: named ?? "" },
+    { query: { enabled: enabled && named !== undefined, retry: false, staleTime: 10_000 } },
+  );
+}
+
+/** The type of each table that has one, by table name. Empty when unread: a tag is a decoration. */
+export function useTypeOfTables(projectId: string, branch: string | null | undefined) {
+  const read = useTableTypes(projectId, branch);
+  return new Map<string, NamedType>(
+    (read.data?.types ?? []).flatMap((type) =>
+      type.tables.map(({ table }) => [table, type] as const),
+    ),
+  );
+}
+
+/** The tables of the project's own, that a type can be given to: neither an extension's nor one it left. */
+export const ownTables = (elements: IndexWithDrafts["elements"] | undefined): MatchedTable[] =>
+  (elements ?? []).flatMap((element) =>
+    element.kind === "table" &&
+    element.name !== undefined &&
+    /^packages\/db\/src\/(?!kept\/)/.test(element.path)
+      ? [element]
+      : [],
+  );
+
+/** What a new table is recognised by: `createTable` gives it a uuid. */
+const NEW_ID: TableColumn = {
+  name: "id",
+  type: "uuid",
+  at: { from: 0, to: 0, line: 1, endLine: 1 },
+};
+
+/** The column that identifies the rows a link points at: of `self`, or of the table with a type. */
+export function targetsIn(
+  tables: readonly MatchedTable[],
+  types: readonly Pick<TableTypesTypesItem, "type" | "tables">[],
+  /** What is being chosen, which comes before what is written; `self` for the table itself. */
+  chosen: Readonly<Record<string, { table: string; created: boolean; id: string | undefined }>>,
+): TargetOf {
+  return (type) => {
+    const now = chosen[type];
+    if (now?.created) return NEW_ID;
+    const typed = types.find((each) => each.type === type)?.tables[0];
+    const at = now ?? typed;
+    return tables
+      .find(({ name }) => name === at?.table)
+      ?.columns.find(({ name }) => name === at?.id);
+  };
+}
+
+/** The kind of a column in the words of the console: « texte », not `varchar`. */
+export const kindWords = (type: string) => wordsOf(TYPE_NAMES[type] ?? type);

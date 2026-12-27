@@ -231,6 +231,8 @@ export function DataView({
       <TablesHome
         tables={tables}
         extensionTables={extensionTables}
+        projectId={ids.projectId}
+        branch={branch}
         onOpen={(name) => onSearch({ table: name })}
       />
     );
