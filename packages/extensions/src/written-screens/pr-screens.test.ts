@@ -1,19 +1,13 @@
 import { readFileSync } from "node:fs";
 
-import { screen as screenSchema } from "@repo/extensions/screens";
+import type { ScreenDefinition } from "@repo/extension-sdk/screens";
 import { describe, expect, it } from "vitest";
 
-import { data, declarationOf } from "./data";
+import { screen as screenSchema } from "../screens";
 import * as matrix from "./fixtures/ts/matrix";
 import * as named from "./fixtures/ts/named";
 import * as profiles from "./fixtures/ts/profiles";
 import * as scope from "./fixtures/ts/scope";
-import { boolean, integer, list, shape, string } from "./index";
-import { DOCUMENT } from "./refs";
-import type { ScreenDefinition } from "./screen";
-
-// Kept in the test file: the SDK is copied into generated projects without the tests, and they
-// have no `@repo/extensions`, so no other file of the package may import it.
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
@@ -118,33 +112,5 @@ describe("the screens of extensions PR 23 to 26, written in TypeScript", () => {
     // `simulate.choose` is in the format now (extensions PR 2050): nothing is lost.
     expect(both.dropped).toEqual([]);
     expect(JSON.stringify(matrix.page.screen)).toContain('"choose"');
-  });
-
-  it("the document of Permissions: its first content, its size limit and its sharing", () => {
-    const place = data(
-      "permissions",
-      {
-        version: integer(),
-        adminBypass: boolean(),
-        defaultRole: string(),
-        tables: list(string()),
-        roles: list(shape({ id: string(), name: string(), system: boolean() })),
-      },
-      {
-        shared: true,
-        maxBytes: 100000,
-        initial: {
-          version: 1,
-          adminBypass: true,
-          defaultRole: "r_user",
-          roles: [
-            { id: "r_admin", name: "Admin", system: true },
-            { id: "r_user", name: "User" },
-          ],
-        },
-      },
-    );
-    const document = place[DOCUMENT];
-    expect(declarationOf(document)).toEqual(read("permissions.document.json"));
   });
 });

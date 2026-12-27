@@ -1,4 +1,4 @@
-import type { Cell, Icon } from "../../fields";
+import type { Cell, Icon } from "@repo/extension-sdk/screens";
 import {
   boolean,
   byColumn,
@@ -23,7 +23,7 @@ import {
   tabs,
   text,
   tree,
-} from "../../index";
+} from "@repo/extension-sdk/screens";
 
 const permissions = data(
   "permissions",

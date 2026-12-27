@@ -11,8 +11,7 @@ import {
 } from "@repo/element-index";
 import { PERMISSIONS_FILE, ROLES_FILE } from "@repo/extensions/adopt-roles";
 import {
-  ENGINE_SOURCE,
-  engineFile,
+  engineFiles,
   eventConstant,
   eventName,
   type InstallInput,
@@ -29,10 +28,12 @@ import {
   planInstallSet,
   planOverrides,
   planRemoveSet,
+  planServices,
   pluggedHooks,
   readLock,
   SDK_FOLDER,
 } from "@repo/extensions/apply";
+import { CHANGELOG, mentions, notesBetween, silentVersions } from "@repo/extensions/changelog";
 import {
   type Candidate,
   type Catalog,
@@ -43,12 +44,21 @@ import {
   resolveInstall,
 } from "@repo/extensions/dependencies";
 import { extensionSchema } from "@repo/extensions/extension";
+import { goneLabel } from "@repo/extensions/gone-names";
 import { listedOf } from "@repo/extensions/listed";
 import { messageText, saidOf } from "@repo/extensions/messages";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { type Plan, planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
 import { FORMER_RUNTIME_FILES } from "@repo/extensions/project-runtime";
 import { closedRows } from "@repo/extensions/removal-list";
+import {
+  answerersOf,
+  answerFile,
+  PROJECT_ANSWERS,
+  SERVICES,
+  servicesAskedBy,
+  unansweredIn,
+} from "@repo/extensions/services";
 import {
   ExtensionStore,
   type InstalledExtension,
@@ -61,8 +71,12 @@ import type {
   AddExtension,
   ExtensionPreview,
   ExtensionRemoval,
+  MovedAddresses,
   ProjectExtensions,
+  ProjectServices,
   RemoveProjectExtension,
+  ServiceName,
+  SetProjectServices,
   SetRouteOverrides,
 } from "@repo/schemas";
 
@@ -80,10 +94,14 @@ import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-cli
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
 
+import { addressChanges, runtimeRewritten } from "./address-changes";
 import { globalPrefixOf } from "./global-prefix";
 import { type ProjectRoute, takenByProject } from "./taken-routes";
 
 export { planDefaultOf, planSettingsOf };
+
+/** A note past it is cut: a changelog is a few lines by version, and the preview is asked often. */
+const MAX_NOTE = 20_000;
 
 /** Why a module cannot be added: the API says it as `problem`, with the list of reasons. */
 export class ExtensionNotAdded extends ConflictException {
@@ -117,6 +135,19 @@ export class RoutesNotChanged extends ConflictException {
     super({
       statusCode: 409,
       problem: "routes_not_changed",
+      message,
+      problems,
+      said: saidOf(problems),
+    });
+  }
+}
+
+/** Why the services of a branch cannot be chosen so. */
+export class ServicesNotChanged extends ConflictException {
+  constructor(message: string, problems: string[]) {
+    super({
+      statusCode: 409,
+      problem: "services_not_changed",
       message,
       problems,
       said: saidOf(problems),
@@ -235,6 +266,7 @@ export class ProjectExtensionsService {
         installed: previous?.version ?? null,
         baseAddress: (body.baseAddress ?? previous?.baseAddress) || null,
         takenRoutes: [],
+        addressChanges: [],
         globalPrefix: null,
         conflicts: [],
         files: [],
@@ -246,6 +278,8 @@ export class ProjectExtensionsService {
         providers: [],
         hooks: [],
         dependencies: [],
+        services: [],
+        updates: [],
         ...shared,
         problems: resolution.problems,
         said: saidOf([...resolution.problems, ...warnings]),
@@ -257,6 +291,11 @@ export class ProjectExtensionsService {
     );
     const existing = await this.existingOf(projectId, body.branch, [...before]);
     const locked = result.lock.extensions[slug];
+    const globalPrefix = locked
+      ? await this.globalPrefix(projectId, body.branch, locked.apps, (path) =>
+          this.read(projectId, body.branch, path),
+        )
+      : null;
     const takenRoutes = locked
       ? takenByProject(
           locked,
@@ -277,11 +316,13 @@ export class ProjectExtensionsService {
       installed: previous?.version ?? null,
       baseAddress: result.lock.extensions[slug]?.baseAddress ?? null,
       takenRoutes,
-      globalPrefix: locked
-        ? await this.globalPrefix(projectId, body.branch, locked.apps, (path) =>
-            this.read(projectId, body.branch, path),
-          )
-        : null,
+      globalPrefix,
+      addressChanges: addressChanges(result.lock.extensions, {
+        prefix: globalPrefix,
+        rewritten: runtimeRewritten(result.changes, existing),
+        ...(previous === undefined ? { except: [slug] } : {}),
+        nameOf: (each) => this.nameOf(each),
+      }),
       conflicts,
       files: result.changes.map((change) => ({
         path: change.path,
@@ -300,11 +341,131 @@ export class ProjectExtensionsService {
         before: before.map((key) => this.nameOf(key)),
         after: after.map((key) => this.nameOf(key)),
       })),
+      services: this.servicesOf(slug, result.lock, work.lock, set),
+      updates: this.updatesOf(result, work.lock, work.versions),
       ...shared,
       problems: result.problems,
       warnings: [...resolution.warnings, ...result.warnings],
       said: saidOf([...result.problems, ...resolution.warnings, ...result.warnings]),
     };
+  }
+
+  /**
+   * The updates that lose a name (#1970): what is gone, beside what the author says of each version
+   * gone through. Whether a name was renamed is theirs to say: the tool only finds it missing.
+   */
+  private updatesOf(
+    { gone, lock }: InstallResult,
+    now: Lock,
+    versions: ReadonlyMap<string, readonly string[]>,
+  ): ExtensionPreview["updates"] {
+    return gone.map(({ key, names }) => {
+      const from = now.extensions[key]!.version;
+      const { version: to, source } = lock.extensions[key]!;
+      const stored = this.store.find(key)!;
+      const { slug, docs } = stored.extension;
+      const changelog = readExtensionFile(stored, docs?.changelog ?? CHANGELOG) ?? "";
+      const notes = notesBetween(changelog, from, to);
+      return {
+        key,
+        name: stored.extension.name,
+        from,
+        to,
+        repository: source.repository,
+        gone: names.map(({ kind, table, name }) => ({ kind, table: table ?? null, name })),
+        notes: notes.map(({ version, date, text }) => ({
+          version,
+          date,
+          text: text.length > MAX_NOTE ? `${text.slice(0, MAX_NOTE)}…` : text,
+          names: names.filter((each) => mentions(text, each, slug)).map(goneLabel),
+        })),
+        silent: silentVersions(versions.get(key) ?? [], notes, from, to),
+      };
+    });
+  }
+
+  /** The services the extensions of a set ask for, as `lock` would have them; `now` is the branch. */
+  private servicesOf(
+    slug: string,
+    lock: Lock,
+    now: Lock,
+    set: ExtensionPreview["set"],
+  ): ExtensionPreview["services"] {
+    // The one asked for first, then those it brings; not those it leaves as they are.
+    const written = set.filter(({ key, action }) => key === slug || action !== "keep");
+    return written.toReversed().flatMap(({ key, name }) =>
+      servicesAskedBy(lock, key).map((service) => ({
+        extension: key,
+        extensionName: name,
+        service,
+        allowed: now.extensions[key]?.asks?.includes(service)
+          ? (now.extensions[key].allows ?? []).includes(service)
+          : null,
+        ...this.answersOf(lock, service),
+        unanswered: unansweredIn(lock, key, service),
+      })),
+    );
+  }
+
+  /** Who answers a service, and who can. */
+  private answersOf(lock: Lock, service: ServiceName) {
+    const named = (key: string) => ({
+      key,
+      name: key === PROJECT_ANSWERS ? null : this.nameOf(key),
+    });
+    const who = lock.services?.[service];
+    return {
+      who: who === undefined ? null : named(who),
+      options: answerersOf(lock, service).map(named),
+    };
+  }
+
+  /** The services the extensions of a branch ask for, who answers and who may use them (ADR 0104). */
+  async services(projectId: string, branch: string): Promise<ProjectServices> {
+    const { read } = await this.drafts.shown(projectId, branch);
+    const lock = await this.lockOf(projectId, branch, async (path) => (await read(path))?.content);
+    const services = SERVICES.flatMap((service) => {
+      const askedBy = Object.entries(lock.extensions).flatMap(([key, locked]) =>
+        servicesAskedBy(lock, key).includes(service)
+          ? [
+              {
+                key,
+                id: locked.id,
+                name: this.nameOf(key),
+                allowed: (locked.allows ?? []).includes(service),
+                unanswered: unansweredIn(lock, key, service),
+              },
+            ]
+          : [],
+      );
+      return askedBy.length === 0 ? [] : [{ service, ...this.answersOf(lock, service), askedBy }];
+    });
+    return { branch, services };
+  }
+
+  /**
+   * Chooses who answers the services of a branch and who may use them, as its drafts: the lock file,
+   * the lists of its applications, and the file to fill in where the code of the project answers.
+   */
+  async setServices(projectId: string, { branch, services, allow }: SetProjectServices) {
+    await this.branchCommits.refuseProtected(projectId, branch);
+    const shown = await this.drafts.shown(projectId, branch);
+    const reader = async (path: string) => (await shown.read(path))?.content;
+    const lock = await this.lockOf(projectId, branch, reader);
+    const apps = [...new Set(Object.values(lock.extensions).flatMap((locked) => locked.apps))];
+    const project = await this.projectFiles(projectId, branch, [], apps, reader);
+    const result = planServices({
+      ...(services ? { services } : {}),
+      ...(allow ? { allows: allow } : {}),
+      projectFile: (path) => project.get(path),
+      sdkFiles: sdkFiles(),
+    });
+    if (result.problems.length > 0) {
+      throw new ServicesNotChanged("The services cannot change so", result.problems);
+    }
+    const changes = await this.changed(projectId, branch, result.changes, reader);
+    const files = await this.toDrafts(projectId, branch, shown, changes);
+    return { branch, files, extensions: Object.keys(allow ?? {}) };
   }
 
   /**
@@ -501,9 +662,20 @@ export class ProjectExtensionsService {
       ...result.warnings,
       ...(await this.callsLeft(projectId, body.branch, slug, lock.extensions[slug])),
     ];
+    const { globalPrefix, addressChanges } = await this.movedAddresses(
+      projectId,
+      body.branch,
+      lock,
+      slug,
+      result.changes,
+      existing,
+      removes,
+    );
     return {
       neededBy,
       removes,
+      globalPrefix,
+      addressChanges,
       files: result.changes.map((change) => ({
         path: change.path,
         change:
@@ -554,6 +726,33 @@ export class ProjectExtensionsService {
    */
   async setOverrides(projectId: string, slug: string, body: SetRouteOverrides) {
     await this.branchCommits.refuseProtected(projectId, body.branch);
+    const { shown, reader, result } = await this.overridesPlan(projectId, slug, body);
+    if (result.problems.length > 0) {
+      throw new RoutesNotChanged(`The routes of ${slug} cannot change so`, result.problems);
+    }
+    const changes = await this.changed(projectId, body.branch, result.changes, reader);
+    const files = await this.toDrafts(projectId, body.branch, shown, changes);
+    return { branch: body.branch, files, extensions: [slug] };
+  }
+
+  /** The extensions whose address moves under the prefix of the project if these routes change. */
+  async previewOverrides(
+    projectId: string,
+    slug: string,
+    body: SetRouteOverrides,
+  ): Promise<MovedAddresses> {
+    await this.branchCommits.refuseProtected(projectId, body.branch);
+    const { result } = await this.overridesPlan(projectId, slug, body);
+    const lock = await this.lockOf(projectId, body.branch);
+    const existing = await this.existingOf(
+      projectId,
+      body.branch,
+      result.changes.filter((change) => change.content !== null).map((change) => change.path),
+    );
+    return this.movedAddresses(projectId, body.branch, lock, slug, result.changes, existing, []);
+  }
+
+  private async overridesPlan(projectId: string, slug: string, body: SetRouteOverrides) {
     const shown = await this.drafts.shown(projectId, body.branch);
     const reader = async (path: string) => (await shown.read(path))?.content;
     const project = await this.projectFiles(projectId, body.branch, [slug], [], reader);
@@ -563,12 +762,38 @@ export class ProjectExtensionsService {
       projectFile: (path) => project.get(path),
       sdkFiles: sdkFiles(),
     });
-    if (result.problems.length > 0) {
-      throw new RoutesNotChanged(`The routes of ${slug} cannot change so`, result.problems);
-    }
-    const changes = await this.changed(projectId, body.branch, result.changes, reader);
-    const files = await this.toDrafts(projectId, body.branch, shown, changes);
-    return { branch: body.branch, files, extensions: [slug] };
+    return { shown, reader, result };
+  }
+
+  /**
+   * The prefix of the project and the extensions left whose routes answer elsewhere once the
+   * runtime is rewritten, `slug` being the extension the operation is about (its applications say
+   * where the prefix is read) and `except` the ones it removes.
+   */
+  private async movedAddresses(
+    projectId: string,
+    branch: string,
+    lock: Lock,
+    slug: string,
+    changes: readonly { path: string; content: string | null }[],
+    existing: ReadonlySet<string>,
+    except: readonly string[],
+  ): Promise<MovedAddresses> {
+    const globalPrefix = await this.globalPrefix(
+      projectId,
+      branch,
+      lock.extensions[slug]?.apps ?? [],
+      (path) => this.read(projectId, branch, path),
+    );
+    return {
+      globalPrefix,
+      addressChanges: addressChanges(lock.extensions, {
+        prefix: globalPrefix,
+        rewritten: runtimeRewritten(changes, existing),
+        except,
+        nameOf: (each) => this.nameOf(each),
+      }),
+    };
   }
 
   /**
@@ -878,7 +1103,7 @@ export class ProjectExtensionsService {
     const reader = async (path: string) => (await shown.read(path))?.content;
     const lock = await this.lockOf(projectId, body.branch, reader);
     const apps = await this.appsOf(projectId, body.apps);
-    const { catalog, sources } = await this.catalog();
+    const { catalog, sources, versions } = await this.catalog();
     const resolution = resolveInstall({
       root: extension,
       lock,
@@ -890,6 +1115,8 @@ export class ProjectExtensionsService {
     });
     const previous = lock.extensions[slug];
     const none = {
+      lock,
+      versions,
       resolution,
       settings,
       key,
@@ -919,7 +1146,13 @@ export class ProjectExtensionsService {
     }
 
     const slugs = inputs.map(({ step }) => step.key);
-    const project = await this.projectFiles(projectId, body.branch, slugs, body.apps, reader);
+    // Choosing a service writes the files of every application with an extension, not only of those
+    // the person picked: unread, the file they filled in there would be taken for a missing one.
+    const inApps =
+      body.services || body.allow
+        ? [...body.apps, ...Object.values(lock.extensions).flatMap((locked) => locked.apps)]
+        : body.apps;
+    const project = await this.projectFiles(projectId, body.branch, slugs, inApps, reader);
     const installs: InstallInput[] = [];
     // The versions installed that could not be read: what the person changed cannot be told apart.
     const unread: string[] = [];
@@ -964,6 +1197,8 @@ export class ProjectExtensionsService {
     for (const install of installs) Object.assign(install, { usedInProject, tableInProject });
     const result: InstallResult = planInstallSet(installs, {
       allowDeclared: body.allowDeclared === true,
+      ...(body.services ? { services: body.services } : {}),
+      ...(body.allow ? { allows: body.allow } : {}),
     });
     if (unread.length > 0) {
       result.problems.push(
@@ -1040,16 +1275,23 @@ export class ProjectExtensionsService {
   private async catalog(): Promise<{
     catalog: Catalog;
     sources: Map<string, (version: string) => PendingImport["from"]>;
+    /** The versions the registry lists, by key. */
+    versions: Map<string, string[]>;
   }> {
     const listed = await this.marketplace.entries();
     const byId = new Map<string, Candidate[]>();
     const sources = new Map<string, (version: string) => PendingImport["from"]>();
+    const versions = new Map<string, string[]>();
     const verifiedIds = new Set<string>();
     for (const entry of listed) {
       if (entry.badges.some((badge) => badge === "official" || badge === "verified")) {
         verifiedIds.add(entry.id);
       }
       sources.set(entry.key, (version) => importOf(entry, version));
+      versions.set(
+        entry.key,
+        entry.versions.map(({ version }) => version),
+      );
     }
     const add = (candidate: Candidate) => {
       const list = byId.get(candidate.extension.id) ?? [];
@@ -1109,7 +1351,7 @@ export class ProjectExtensionsService {
           .map(([id]) => id),
       isVerified: (id) => verifiedIds.has(id),
     };
-    return { catalog, sources };
+    return { catalog, sources, versions };
   }
 
   /** The changes that make a difference to `branch`: the content as the editor formats it. */
@@ -1291,10 +1533,9 @@ export class ProjectExtensionsService {
           "src/extensions.ts",
         ].map((file) => `apps/${folder}/${file}`),
       ),
-      // Whether the application has the engine the events of an extension go to.
-      ...[...folders].map(engineFile),
-      // Whether that engine can run a workflow for an extension: the code of the tool may be older.
-      ENGINE_SOURCE,
+      ...engineFiles(folders),
+      // What the project answers itself: a file that is there is never written again.
+      ...[...folders].flatMap((folder) => SERVICES.map((service) => answerFile(folder, service))),
     ];
     const read = reader ?? ((path: string) => this.read(projectId, branch, path));
     const files = new Map<string, string>();

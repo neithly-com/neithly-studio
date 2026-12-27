@@ -1023,6 +1023,7 @@ describe("adding a module to a project", () => {
     tables: ["basic_auth_users"],
     baseAddress: null,
     takenRoutes: [],
+    addressChanges: [],
     globalPrefix: null,
     renamable: [],
     routes: [{ method: "POST", path: "/auth/login" }],
@@ -1260,6 +1261,10 @@ describe("adding a module to a project", () => {
     expect(asked.some((body) => body.baseAddress === "b")).toBe(false);
 
     await field.fill("/billing");
+    // A real route of the extension, at the address it will answer (mockup 02).
+    await expect
+      .element(dialog.getByText("Exemple : POST /api/billing/webhook", { exact: true }))
+      .toBeVisible();
     await expect
       .element(dialog.getByText(/GET \/api\/billing\/payments est déjà servie par le projet/))
       .toBeVisible();
@@ -1312,6 +1317,40 @@ describe("adding a module to a project", () => {
     await expect.element(field).toBeDisabled();
     await expect
       .element(dialog.getByText(/Conservée depuis l'ajout : une mise à jour ne la change pas/))
+      .toBeVisible();
+  });
+
+  it("warns, in the last step of an update, which extensions change their address, before and after (#1977)", async () => {
+    const changing = [
+      { extension: "Stripe", routes: 3, before: "/stripe", after: "/api/stripe" },
+      { extension: "Basic Auth", routes: 2, before: "/auth", after: "/api/auth" },
+    ];
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({ ...preview, globalPrefix: "/api", addressChanges: changing }),
+      ),
+      getListExtensionsMockHandler({ extensions: [fastapi, basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog");
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+    await goOn(dialog, 2);
+
+    await expect
+      .element(dialog.getByText("L'adresse des routes de 2 extensions change"))
+      .toBeVisible();
+    await expect.element(dialog.getByRole("cell", { name: /\/api\/stripe$/ })).toBeVisible();
+    await expect.element(dialog.getByRole("cell", { name: "/auth", exact: true })).toBeVisible();
+    await expect.element(dialog.getByText(/Ce projet a le préfixe \/api/)).toBeVisible();
+    await expect
+      .element(dialog.getByText("Vous pouvez rester sur la version actuelle : rien n'est écrit."))
       .toBeVisible();
   });
 
@@ -2019,7 +2058,9 @@ describe("adding a module to a project", () => {
     const screen = await renderApp("/extensions?project=boutique&extension=basic-auth");
 
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
-    const dialog = screen.getByRole("dialog", { name: "Mettre à jour Basic Auth dans Boutique" });
+    const dialog = screen.getByRole("dialog", {
+      name: "Mettre à jour Basic Auth de 0.9.0 à 1.0.0",
+    });
     // Picked already: its chip is in the field.
     await expect
       .element(dialog.getByRole("button", { name: "Retirer API principale" }))
@@ -2040,12 +2081,151 @@ describe("adding a module to a project", () => {
       settings: { registration: false, session: "cookie" },
     });
 
+    // Written, it is still called an update.
+    worker.use(
+      http.post("*/projects/:projectId/extensions/:id", () =>
+        HttpResponse.json(
+          { branch: "main", files: [], extensions: ["basic-auth"] },
+          { status: 201 },
+        ),
+      ),
+    );
+    await dialog.getByRole("button", { name: "Mettre à jour en brouillons" }).click();
+    await expect.element(dialog.getByText(/est ajouté en brouillons sur main/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Fermer" }).last().click();
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    await goOn(dialog);
+
     // No application left: nothing to add, and the sentence that asks for one is said once.
     await dialog.getByRole("button", { name: "Retour" }).click();
     await dialog.getByRole("button", { name: "Retour" }).click();
     await dialog.getByRole("button", { name: "Retirer API principale" }).click();
     await expect.element(dialog.getByRole("button", { name: "Continuer" })).toBeDisabled();
     expect(dialog.getByText(/Choisissez au moins une application/).elements()).toHaveLength(0);
+  });
+
+  describe("an update that loses names of the project (#1970)", () => {
+    const long = Array.from({ length: 40 }, (_, line) => `- Change ${line + 1}.`).join("\n");
+    const update = {
+      key: "basic-auth",
+      name: "Basic Auth",
+      from: "0.9.0",
+      to: "1.0.0",
+      repository: "neithly-com/extensions",
+      gone: [
+        { kind: "table", table: null, name: "basic_auth_users" },
+        { kind: "column", table: "basic_auth_sessions", name: "expires" },
+        { kind: "variable", table: null, name: "BASIC_AUTH_TOKEN_TTL" },
+      ],
+      notes: [
+        {
+          version: "1.0.0",
+          date: "2026-12-20",
+          text: "- The table `users` is now `accounts`. Rename it, your rows are kept.\n- `BASIC_AUTH_TOKEN_TTL` is replaced by `BASIC_AUTH_SESSION_LENGTH`, same value in seconds.",
+          names: ["basic_auth_users", "BASIC_AUTH_TOKEN_TTL"],
+        },
+        {
+          version: "0.9.5",
+          date: "2026-12-02",
+          text: `- Column \`expires\` of \`sessions\` renamed to \`expires_at\`.\n${long}`,
+          names: ["basic_auth_sessions.expires"],
+        },
+        { version: "0.9.2", date: null, text: "- Sign-in is faster.", names: [] },
+      ],
+      silent: [] as string[],
+    };
+
+    async function openStep(updates: object[]) {
+      worker.use(
+        http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+        http.get("*/projects/:projectId/extensions", () =>
+          HttpResponse.json({
+            branch: "main",
+            extensions: [
+              {
+                slug: "basic-auth",
+                id: "neithly-com/basic-auth",
+                version: "0.9.0",
+                apps: ["api"],
+                settings: { registration: false, session: "cookie" },
+                tables: ["basic_auth_users"],
+                routes: [],
+              },
+            ],
+          }),
+        ),
+        http.post("*/projects/:projectId/extensions/:id/preview", () =>
+          HttpResponse.json({ ...preview, installed: "0.9.0", updates }),
+        ),
+        getListExtensionsMockHandler({ extensions: [basicAuth], unread: 0 }),
+      );
+      const screen = await renderApp("/extensions?project=boutique&extension=basic-auth");
+      await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+      const dialog = screen.getByRole("dialog");
+      await dialog.getByRole("button", { name: "Continuer" }).click();
+      return dialog;
+    }
+
+    it("says each name with what is lost, then the notes, the newest version open", async () => {
+      const dialog = await openStep([update]);
+      await expect
+        .element(dialog.getByRole("row", { name: /Table basic_auth_users/ }))
+        .toMatchTextContent(/La table et toutes ses lignes, dans chaque environnement/);
+      await expect
+        .element(dialog.getByRole("row", { name: /Colonne basic_auth_sessions.expires/ }))
+        .toMatchTextContent(/Ses valeurs, dans chaque environnement/);
+      await expect
+        .element(dialog.getByRole("row", { name: /Variable BASIC_AUTH_TOKEN_TTL/ }))
+        .toMatchTextContent(/Sa valeur : elle n'est plus lue/);
+
+      await expect.element(dialog.getByText(/Rename it, your rows are kept/)).toBeVisible();
+      expect(dialog.getByText(/renamed to/).elements()).toHaveLength(0);
+      // Closed, the version that speaks of a name says so; the others say nothing.
+      const older = dialog.getByText("0.9.5", { exact: true });
+      await expect
+        .element(dialog.getByText(/parle de/))
+        .toMatchTextContent(/parle de basic_auth_sessions.expires/);
+      expect(dialog.getByText(/parle de/).elements()).toHaveLength(1);
+
+      await older.click();
+      await expect.element(dialog.getByText(/renamed to/)).toBeVisible();
+      expect(dialog.getByText(/parle de/).elements()).toHaveLength(0);
+      // A long note is cut; a short one is not.
+      const more = dialog.getByRole("button", { name: "Afficher la suite" });
+      expect(more.elements()).toHaveLength(1);
+      await more.click();
+      await expect.element(more).not.toBeInTheDocument();
+      expect(dialog.getByRole("alert").elements()).toHaveLength(0);
+
+      await dialog.getByRole("button", { name: "Continuer" }).click();
+      await expect.element(dialog.getByRole("switch", { name: "Inscription" })).toBeVisible();
+      await dialog.getByRole("button", { name: "Retour" }).click();
+      await expect.element(dialog.getByText("Ce que l'outil constate")).toBeVisible();
+    });
+
+    it("names the versions with no note as long as a name is not explained", async () => {
+      const dialog = await openStep([{ ...update, notes: [], silent: ["0.9.5", "1.0.0"] }]);
+      await expect
+        .element(
+          dialog.getByText(/L'auteur n'a écrit aucune note pour les versions 0.9.5 et 1.0.0/),
+        )
+        .toBeVisible();
+      await expect
+        .element(dialog.getByRole("link", { name: "Signaler un problème" }))
+        .toHaveAttribute("href", "https://github.com/neithly-com/extensions/issues");
+    });
+
+    it("says no version is silent once the others explain every name", async () => {
+      const dialog = await openStep([{ ...update, silent: ["0.9.7"] }]);
+      await expect.element(dialog.getByText("Notes de l'auteur")).toBeVisible();
+      expect(dialog.getByText(/aucune note/).elements()).toHaveLength(0);
+    });
+
+    it("has no such step when nothing goes", async () => {
+      const dialog = await openStep([]);
+      await expect.element(dialog.getByRole("switch", { name: "Inscription" })).toBeVisible();
+      expect(dialog.getByText("Noms qui disparaissent").elements()).toHaveLength(0);
+    });
   });
 
   it("removes it from the branch, its tables kept unless its name is typed again", async () => {
@@ -2081,6 +2261,10 @@ describe("adding a module to a project", () => {
           ],
           tables: [{ name: "basic_auth_users", kept: !deleteTables }],
           neededBy: [],
+          globalPrefix: "/api",
+          addressChanges: [
+            { extension: "Stripe", routes: 3, before: "/stripe", after: "/api/stripe" },
+          ],
           removes: ["basic-auth"],
           problems: [],
           warnings: [],
@@ -2117,6 +2301,12 @@ describe("adding a module to a project", () => {
     // What the extension says of its own removal, in the language of the console.
     await expect.element(dialog.getByText("Les connexions s'arrêtent")).toBeVisible();
     await expect.element(dialog.getByText("Plus personne ne peut se connecter.")).toBeVisible();
+    // The other extensions of the project change address once the runtime is rewritten (#2091).
+    await expect
+      .element(dialog.getByText("L'adresse des routes de 1 extension change"))
+      .toBeVisible();
+    await expect.element(dialog.getByText(/une fois l'extension retirée/)).toBeVisible();
+    await expect.element(dialog.getByRole("cell", { name: /\/api\/stripe$/ })).toBeVisible();
     await expect.element(dialog.getByRole("cell", { name: "clients" })).toBeVisible();
     await expect.element(dialog.getByRole("cell", { name: "fermé" })).toBeVisible();
 
@@ -2516,6 +2706,14 @@ describe("adding a module to a project", () => {
       http.post("*/projects/:projectId/extensions/:id/preview", () =>
         HttpResponse.json({ ...preview, installed: "1.0.0" }),
       ),
+      http.post("*/projects/:projectId/extensions/:id/overrides/preview", () =>
+        HttpResponse.json({
+          globalPrefix: "/api",
+          addressChanges: [
+            { extension: "Stripe", routes: 3, before: "/stripe", after: "/api/stripe" },
+          ],
+        }),
+      ),
       http.put("*/projects/:projectId/extensions/:id/overrides", async ({ request }) => {
         saved.push(await request.json());
         return HttpResponse.json(
@@ -2530,6 +2728,10 @@ describe("adding a module to a project", () => {
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     await screen.getByRole("button", { name: "Routes" }).click();
     const dialog = screen.getByRole("dialog", { name: "Routes de Basic Auth dans Boutique" });
+    await expect
+      .element(dialog.getByText("L'adresse des routes de 1 extension change"))
+      .toBeVisible();
+    await expect.element(dialog.getByText(/une fois les routes changées/)).toBeVisible();
     const paths = dialog.getByRole("textbox", { name: "Chemin" });
     await paths.first().fill("/login");
     await dialog
@@ -2606,6 +2808,12 @@ describe("adding a module to a project", () => {
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     await screen.getByRole("button", { name: "Routes" }).click();
     const dialog = screen.getByRole("dialog", { name: "Routes de Basic Auth dans Boutique" });
+    // The preview of the addresses is not answered: a line says so, and nothing is blocked (#2091).
+    await expect
+      .element(
+        dialog.getByText("Le changement d'adresse des autres extensions n'a pas pu être vérifié."),
+      )
+      .toBeVisible();
     await dialog.getByRole("textbox", { name: "Chemin" }).first().fill("/login");
     await dialog.getByRole("button", { name: "Enregistrer en brouillons" }).click();
 
@@ -2647,6 +2855,34 @@ describe("adding a module to a project", () => {
       .element(screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }))
       .not.toBeInTheDocument();
   });
+});
+
+it("reads the notes of a version when it is opened, not the address the registry gives", async () => {
+  const changelog = "https://raw.githubusercontent.com/neithly-com/extensions/v1/CHANGELOG.md";
+  const docs = { icon: null, banner: null, screenshots: [], readme: null, changelog, locales: {} };
+  worker.use(
+    http.get("*/marketplace", () =>
+      HttpResponse.json({
+        ...market,
+        extensions: [{ ...market.extensions[0]!, versions: [listedVersion("1.0.0", { docs })] }],
+      }),
+    ),
+    http.get("*/marketplace/:key/docs", () =>
+      HttpResponse.json({
+        readme: null,
+        language: null,
+        changelog: "## 1.0.0\n\nThe first one.\n\n## 0.9.0\n\nA try.\n",
+      }),
+    ),
+  );
+  const screen = await renderApp(`/extensions/${market.extensions[0]!.key}?tab=versions`);
+  await screen
+    .getByRole("button", { name: /1\.0\.0/ })
+    .first()
+    .click();
+  await expect.element(screen.getByText("The first one.")).toBeVisible();
+  expect(screen.getByText(changelog).elements()).toHaveLength(0);
+  expect(screen.getByText("A try.").elements()).toHaveLength(0);
 });
 
 describe("the info column of an extension page", () => {

@@ -2,12 +2,14 @@ import { lookup } from "node:dns";
 
 import { Module } from "@nestjs/common";
 
+import { ApplicationsController } from "#src/projects/applications.controller";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { BranchMergesController } from "#src/projects/branches/branch-merges.controller";
 import { BranchMergesService } from "#src/projects/branches/branch-merges.service";
 import { BranchProtectionService } from "#src/projects/branches/branch-protection.service";
 import { BranchesService } from "#src/projects/branches/branches.service";
+import { DraftMigrationsService } from "#src/projects/branches/draft-migrations.service";
 import { DraftsController } from "#src/projects/branches/drafts.controller";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { ExtensionDocumentsService } from "#src/projects/branches/extension-documents.service";
@@ -28,6 +30,8 @@ import { LOOKUP } from "#src/projects/environments/addresses";
 import { AdminClient } from "#src/projects/environments/admin-client";
 import { ConnectionTestsController } from "#src/projects/environments/connection-tests.controller";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
+import { EnvironmentRunsController } from "#src/projects/environments/environment-runs.controller";
+import { EnvironmentStatsController } from "#src/projects/environments/environment-stats.controller";
 import { EnvironmentVariablesService } from "#src/projects/environments/environment-variables.service";
 import { HiddenStatsService } from "#src/projects/environments/hidden-stats.service";
 import { PeopleAccessController } from "#src/projects/environments/people-access.controller";
@@ -48,6 +52,7 @@ import { HostClient } from "#src/projects/repository/repository-hosts";
 import { RepositoryController } from "#src/projects/repository/repository.controller";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { ToolCodeService } from "#src/projects/repository/tool-code.service";
+import { ViewsController } from "#src/projects/views.controller";
 
 /**
  * The projects of the platform, their applications and environments, where each environment
@@ -62,6 +67,10 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     ExtensionScreensController,
     DraftsController,
     JobsController,
+    ViewsController,
+    EnvironmentRunsController,
+    EnvironmentStatsController,
+    ApplicationsController,
     DevController,
     TestModeController,
     RunActionsController,
@@ -92,6 +101,7 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     BranchesService,
     BranchMergesService,
     ToolCodeService,
+    DraftMigrationsService,
     DraftsService,
     ExtensionScreensService,
     ExtensionRegistryFeed,

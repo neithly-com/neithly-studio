@@ -13,3 +13,7 @@ export function logged(logger: Pick<LoggerService, "warn">, what: string) {
     logger.warn(`${what}: ${messageOf(error)}`);
   };
 }
+
+/** A file or folder that is not there: an expected case for a read, where any other error is not. */
+export const isMissing = (error: unknown) =>
+  error instanceof Error && "code" in error && error.code === "ENOENT";
