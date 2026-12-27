@@ -792,7 +792,6 @@
     },
     "lostFields_one": "<event>{{event}}</event> does not have the field <fields>{{fields}}</fields> of <from>{{from}}</from>: the code of this workflow that reads it will no longer compile. Fix it in the Code view.",
     "lostFields_other": "<event>{{event}}</event> does not have the fields <fields>{{fields}}</fields> of <from>{{from}}</from>: the code of this workflow that reads them will no longer compile. Fix it in the Code view.",
-    "form": "These settings are written in <form>{{form}}</form>, the form that <file>{{file}}</file> follows.",
     "change": "Change <event>{{name}}</event>",
     "inputFromEvent": "The input comes from the event <event>{{name}}</event>: its fields are changed in its file."
   },

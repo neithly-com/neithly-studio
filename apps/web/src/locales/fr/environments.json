@@ -33,7 +33,7 @@
     "keyOnItsWay": "{{name}} n'a pas encore la clé que l'outil garde pour lui : il la prend en redémarrant. Si cela dure, redéployez-le"
   },
   "uncounted": {
-    "noRuns": "Elle ne lance aucun workflow : elle n'a pas de runs à compter.",
+    "noRuns": "Aucun workflow dans cette application.",
     "notNow": "Ses runs ne se lisent pas en ce moment.",
     "notInDatabase": "Ses runs ne se comptent pas ici : elle déclare des workflows que la base de l'environnement ne connaît pas.",
     "outdated": "Ses runs ne se comptent pas à part : elle ne décrit pas ses workflows. Mettez à jour le code de l'outil, dans les réglages du projet, pour avoir la révision 2 de l'API d'administration.",
@@ -129,7 +129,6 @@
     "backToForm": "Revenir au formulaire",
     "saveAnyway": "Enregistrer quand même",
     "title": "Réglages de l'environnement {{name}}",
-    "titleHint": "Chaque connexion est testée avant d'enregistrer.",
     "notConnected": "non connectée : pas testée",
     "noneConnected": "Aucune application connectée : rien à tester.",
     "protectedAdmin": "Lecture seule dans l'éditeur. Seul un administrateur retire la protection ou change sa branche.",

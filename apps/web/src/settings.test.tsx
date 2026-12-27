@@ -121,9 +121,7 @@ describe("the settings", () => {
     expect(pressed(screen, "Fichiers secondaires")).toEqual(["Grisés"]);
     await expect
       .element(screen.getByRole("group", { name: "Fichiers secondaires" }))
-      .toHaveAccessibleDescription(
-        /^Dans l'explorateur : la configuration des outils où qu'elle soit/,
-      );
+      .toHaveAccessibleDescription(/^Configuration des outils, migrations et fichiers générés/);
 
     await choose(screen, "Fichiers secondaires", "Masqués");
     expect(JSON.parse(localStorage.getItem(PREFERENCES_KEY)!)).toMatchObject({

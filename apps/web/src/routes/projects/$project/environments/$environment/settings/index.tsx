@@ -6,7 +6,6 @@ import { EnvironmentUnread, useEnvironmentPage } from "#src/components/environme
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { PageHeader, ProductionMark } from "#src/components/page-header";
 import { PageHeading } from "#src/components/page-heading";
-import { WritersOnly } from "#src/components/writers-only";
 
 export const Route = createFileRoute("/projects/$project/environments/$environment/settings/")({
   component: EnvironmentSettingsPage,
@@ -33,13 +32,6 @@ function EnvironmentSettingsPage() {
             <PageHeading>{t("form.title", { name: environment.name })}</PageHeading>
             <ProductionMark name={environment.name} />
           </div>
-          {/* Only where the tool connects to addresses: not Dev, which it deploys, nor Local,
-              which the browser reads. */}
-          {!environment.deployedByTool && !environment.readByBrowser && (
-            <WritersOnly>
-              <p className="text-sm text-muted-foreground">{t("form.titleHint")}</p>
-            </WritersOnly>
-          )}
         </div>
         {/* Another environment, another form: what is typed belongs to the one it was typed for. */}
         <EnvironmentForm key={environment.id} project={project} environment={environment} />

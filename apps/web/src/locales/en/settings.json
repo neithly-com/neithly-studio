@@ -47,7 +47,7 @@
   "editor": {
     "title": "Editor",
     "secondaryFiles": "Secondary files",
-    "secondaryFilesHint": "In the explorer: the configuration of the tools wherever it is, the tooling, docker, scripts and .github folders, the packages that run the engine, the lockfile, migrations and .d.ts files. When hidden, the open file and files with a draft still show.",
+    "secondaryFilesHint": "Tool configuration, migrations and generated files. When hidden, the open file and files with a draft still show.",
     "secondaryFilesChoices": {
       "normal": "Normal",
       "dimmed": "Dimmed",
@@ -56,7 +56,7 @@
     "views": {
       "editorView": {
         "label": "View of workflows",
-        "hint": "Where a file of this kind opens, until a view is chosen in the editor. Saved in this browser.",
+        "hint": "The view a workflow opens in, until one is chosen in the editor.",
         "choices": {
           "organigram": "Flowchart",
           "pile": "Stack",
