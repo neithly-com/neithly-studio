@@ -207,6 +207,20 @@ describe("a grid of fields with 20 roles", () => {
     expect(left(name)).toBe(before);
   });
 
+  it("keeps the page whole at 1024 px, the roles reached by scrolling the frame", async () => {
+    const screen = await open("named", 6, 1024);
+    await expect.element(screen.getByRole("rowheader", { name: /orders.cancel-0/ })).toBeVisible();
+    const frame = frameOf(screen.getByRole("table").element());
+    await expect.poll(() => frame.scrollWidth).toBeGreaterThan(frame.clientWidth);
+    expect(globalThis.document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    expect(frame.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+    const user = screen.getByRole("columnheader", { name: "User" }).element();
+    frame.scrollLeft = frame.scrollWidth;
+    await expect
+      .poll(() => user.getBoundingClientRect().right)
+      .toBeLessThanOrEqual(window.innerWidth);
+  });
+
   it("keeps the titles of the columns in view too, once it is windowed", async () => {
     const screen = await open("named", 30);
     await expect.element(screen.getByRole("rowheader", { name: /orders.cancel-0/ })).toBeVisible();
