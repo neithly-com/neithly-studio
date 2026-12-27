@@ -140,7 +140,7 @@ describe("where the witness project is made", () => {
 });
 
 describe("the build of an extension with tables", () => {
-  it("makes and applies their migration on a database it stops after", async () => {
+  it("makes their migration on a database it stops after", async () => {
     const parent = await mkdtemp(join(tmpdir(), "check-"));
     folders.push(parent);
     const folder = join(parent, "my-extension");
@@ -169,7 +169,6 @@ describe("the build of an extension with tables", () => {
     });
     expect(done).toBe(0);
     expect(commands.some((line) => line.includes("db:generate --name check"))).toBe(true);
-    expect(commands.some((line) => line.endsWith("db:migrate"))).toBe(true);
     expect(stopped).toBe(1);
   });
 });

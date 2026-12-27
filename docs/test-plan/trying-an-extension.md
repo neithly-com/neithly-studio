@@ -19,11 +19,11 @@
 
 ## Checking an extension in three levels (ADR 0107)
 
-| Cond. | Expected                                                                                          | Status                                           |
-| ----- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| N     | `extension check` says each level by name and passes the three in order; `--level` runs one only. | covered: `cli/check-extension.test.ts`           |
-| I     | A level that fails stops the next ones, which are told as not run.                                | covered: `cli/check-extension.test.ts`           |
-| I     | A failure of the build names the file and the line of the extension and what to do.               | covered: `cli/check-extension.test.ts`           |
-| D     | An extension without a `test` script says there is nothing to run, and passes.                    | covered: `cli/check-extension.test.ts`           |
-| N     | An extension with tables has its migration made and applied on a database that is stopped after.  | covered: `cli/check-extension.test.ts`           |
-| E     | Levels 2 and 3 without `pnpm` or the network say which command failed.                            | not covered: the commands are faked in the tests |
+| Cond. | Expected                                                                                                                      | Status                                           |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| N     | `extension check` says each level by name and passes the three in order; `--level` runs one only.                             | covered: `cli/check-extension.test.ts`           |
+| I     | A level that fails stops the next ones, which are told as not run.                                                            | covered: `cli/check-extension.test.ts`           |
+| I     | A failure of the build names the file and the line of the extension and what to do.                                           | covered: `cli/check-extension.test.ts`           |
+| D     | An extension without a `test` script says there is nothing to run, and passes.                                                | covered: `cli/check-extension.test.ts`           |
+| N     | An extension with tables has its tables made on a database and its migration made, and the database is that is stopped after. | covered: `cli/check-extension.test.ts`           |
+| E     | Levels 2 and 3 without `pnpm` or the network say which command failed.                                                        | not covered: the commands are faked in the tests |

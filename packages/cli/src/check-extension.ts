@@ -129,17 +129,17 @@ async function build(input: CheckInput): Promise<string[]> {
       { quiet: true },
     );
     if (!run.ok) return problemsOf(run.output, "The build in the witness project");
-    // Tables: the migration the tool would write for them is made and applied on the witness database.
+    // Tables: the witness database already made them (`drizzle-kit push`), so what is left to prove
+    // is that the migration the tool would write for them can be made: applying it again would only
+    // say that the tables exist.
     if (existsSync(join(dev.project, "packages/db/drizzle.config.ts"))) {
-      for (const [step, args] of [
-        ["The migration of the tables", ["db:generate", "--name", "check"]],
-        ["The migration of the tables, applied", ["db:migrate"]],
-      ] as const) {
-        const done = await input.command("pnpm", ["--filter", "@repo/db", ...args], dev.project, {
-          quiet: true,
-        });
-        if (!done.ok) return problemsOf(done.output, step);
-      }
+      const done = await input.command(
+        "pnpm",
+        ["--filter", "@repo/db", "db:generate", "--name", "check"],
+        dev.project,
+        { quiet: true },
+      );
+      if (!done.ok) return problemsOf(done.output, "The migration of the tables");
     }
     return [];
   } finally {
