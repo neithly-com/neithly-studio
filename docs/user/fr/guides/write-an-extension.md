@@ -2,14 +2,25 @@
 
 Ce guide suit une extension, `ada/word-tools`, d'un dossier vide à sa publication. Chaque exemple de code est un vrai fichier : la CI le vérifie avec le SDK, et un test échoue si cette page et le fichier diffèrent.
 
+## Avant de commencer
+
+- `check` et `dev` construisent un projet de test avec pnpm et la version de Node qu'il demande : il leur faut pnpm, et l'accès réseau au registre npm et à l'endroit où pnpm télécharge Node (`nodejs.org`, ou `unofficial-builds.nodejs.org` pour certaines plateformes). Derrière un pare-feu, autorisez ces hôtes ou installez vous-même la version de Node que le message nomme.
+- `@neithly-com/sdk` et `neithly-studio` ne sont pas encore sur npm. En attendant, demandez les deux fichiers `.tgz` à la personne qui vous a donné ce guide (l'étape 1 dit où les mettre).
+
 ## 1. Commencer
+
+Tant que les paquets ne sont pas sur npm, lancez `init` depuis le dépôt de l'outil, comme dans [Créer une extension](create-an-extension.md) :
 
 ```bash
 pnpm neithly-studio extension init word-tools --id ada/word-tools --model nodes
-cd word-tools && npm install
+cd word-tools
 ```
 
-`init` écrit `extension.ts`, une icône provisoire et des exemples. Tout ce qu'une extension apporte se reconnaît au suffixe de son fichier : `*.route.ts`, `*.node.ts`, `*.table.ts`, `*.provider.ts`, `*.hook.ts`. Tout autre fichier est du code libre. Seul `extension.ts` est obligatoire.
+Puis `npm install` dedans (tant que les paquets ne sont pas sur npm, `npm install -D` avec les deux fichiers `.tgz` à la place).
+
+Lancez les commandes de ce guide en `npx neithly-studio extension <commande>` dans le dossier (son `package.json` a aussi les scripts `build`, `check` et `test`).
+
+`init` écrit `extension.ts`, `neithly.d.ts`, `package.json`, une icône provisoire et des fichiers d'exemple (`src/make-address.node.ts`, `src/count-words.node.ts`, un test). Les exemples ci-dessous les remplacent : supprimez ceux que vous ne gardez pas. `extension.json` et `plans/` sont écrits par `extension build` d'après votre code : validez-les, mais ne les modifiez pas. Tout ce qu'une extension apporte se reconnaît au suffixe de son fichier : `*.route.ts`, `*.node.ts`, `*.table.ts`, `*.provider.ts`, `*.hook.ts`. Tout autre fichier est du code libre. Seul `extension.ts` est obligatoire.
 
 ## 2. Dire qui elle est : `extension.ts`
 
@@ -35,7 +46,7 @@ export default defineExtension({
 });
 ```
 
-Écrivez `neithly.d.ts` une fois : il donne son type à `settings` dans chaque fonction.
+`init` a déjà écrit `neithly.d.ts` : il donne son type à `settings` dans chaque fonction. Il ressemble à ceci.
 
 <!-- example: fixtures/guide/neithly.d.ts -->
 
@@ -112,15 +123,15 @@ export const notes = table("notes", {
 ## 6. L'essayer
 
 ```bash
-pnpm neithly-studio extension dev
+npx neithly-studio extension dev
 ```
 
-Elle construit un projet de test dans `.neithly-studio/dev-project`, y installe votre extension, redémarre à chaque enregistrement et donne un Postgres embarqué à une extension qui a des tables.
+Elle construit un projet de test dans `.neithly-studio/dev-project`, y installe votre extension, redémarre à chaque enregistrement et donne un Postgres embarqué à une extension qui a des tables. Elle affiche l'adresse de l'application quand elle est prête : appelez-y votre route, par exemple `curl <adresse>/word-tools/hello`. `--set perMinute=200` donne une valeur à un réglage, et `--port` choisit le port.
 
 ## 7. La contrôler
 
 ```bash
-pnpm neithly-studio extension check
+npx neithly-studio extension check
 ```
 
 Trois niveaux : les fichiers, un build dans un projet témoin, puis vos tests (le script `test` de votre `package.json`). `--level files|build|tests` n'en lance qu'un.
@@ -130,7 +141,7 @@ Trois niveaux : les fichiers, un build dans un projet témoin, puis vos tests (l
 Validez et poussez votre dépôt sur GitHub, puis :
 
 ```bash
-pnpm neithly-studio extension publish
+npx neithly-studio extension publish
 ```
 
 Elle contrôle, montre ce qu'elle va faire, demande `Continue? [y/N]`, puis pose l'étiquette de la version, crée la release et, la première fois, ouvre une pull request qui inscrit l'extension au registre. `--dry-run` montre seulement le plan ; `--yes` saute la question. Relancez-la après un échec : elle reprend où elle s'était arrêtée.
