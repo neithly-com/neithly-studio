@@ -6,8 +6,6 @@ import { checkExtension } from "./check";
 import { extensionSchema } from "./extension";
 import { asInstalled, isShortWriting, withTablePrefix } from "./short-writing";
 
-const BASIC_AUTH = { slug: "basic-auth", key: "ada--basic-auth" };
-
 const definition: BuildDefinition = {
   id: "ada/basic-auth",
   targets: ["nestjs"],
@@ -149,6 +147,23 @@ function applied(
   }
   return next;
 }
+
+describe("the package of an extension in a project", () => {
+  const packageOf = (language?: string) => {
+    const extension = extensionSchema.parse({ ...manifest, ...(language ? { language } : {}) });
+    const { after } = install(PROJECT, SHORT, { extension });
+    return JSON.parse(after[`packages/${KEY}/package.json`]!) as Record<string, unknown>;
+  };
+
+  it("says the language of its texts, which the editor translates its nodes from", () => {
+    expect(packageOf("fr")["neithly-studio"]).toEqual({ language: "fr" });
+  });
+
+  it("stays as it was for an extension in English", () => {
+    expect(packageOf("en")).toEqual(packageOf());
+    expect(packageOf()).not.toHaveProperty("neithly-studio");
+  });
+});
 
 describe("building an extension in short functions", () => {
   it("gives the plans of the same extension in the older writing", () => {
@@ -342,12 +357,25 @@ describe("what the short functions need", () => {
     expect(isShortWriting(text)).toBe(short);
   });
 
+  const OWNED = { slug: "basic-auth", key: "neithly-com--basic-auth" };
   it("leaves a text that is not code alone", () => {
     const text = `from "@neithly-com/sdk"\n`;
-    expect(asInstalled("LICENSE.md", text, BASIC_AUTH)).toBe(text);
-    expect(asInstalled("src/a.ts", `${text}// by "@neithly-com/sdk-tools"\n`, BASIC_AUTH)).toBe(
+    expect(asInstalled("LICENSE.md", text, OWNED)).toBe(text);
+    expect(asInstalled("src/a.ts", `${text}// by "@neithly-com/sdk-tools"\n`, OWNED)).toBe(
       `from "@repo/extension-sdk"\n// by "@neithly-com/sdk-tools"\n`,
     );
+  });
+
+  it("writes the key in what a file asks of a table and of a service alike", () => {
+    const text = [
+      'import { email } from "@neithly-com/sdk";',
+      'import { column, text, users } from "@neithly-com/sdk/table";',
+      'export const people = users.with({ email: column("E-mail", text()) });',
+      "",
+    ].join("\n");
+    const installed = asInstalled("src/people.ts", text, OWNED);
+    expect(installed).toContain('}, "neithly-com--basic-auth");');
+    expect(installed).toContain('.of("neithly-com--basic-auth");');
   });
 
   it("is a recent tool, which the check asks the manifest to say", () => {

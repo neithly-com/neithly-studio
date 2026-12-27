@@ -1,4 +1,4 @@
-import { bracketsOf, importsOf, placedTokensOf } from "./source-tokens";
+import { bracketsOf, importsOf, placedTokens } from "./source-tokens";
 import {
   callsOf,
   filesRead,
@@ -46,7 +46,7 @@ export function linkedNames(
  */
 export function withTypeKeys(path: string, text: string, key: string) {
   if (!/\bfrom\s*["'](?:@neithly-com\/sdk|@repo\/extension-sdk)\/table["']/.test(text)) return text;
-  const placed = placedTokensOf(text);
+  const placed = placedTokens(text);
   const tokens = placed.map(({ token }) => token);
   const { users, tableType } = sdkNames(importsOf(tokens).names);
   const brackets = bracketsOf(tokens);

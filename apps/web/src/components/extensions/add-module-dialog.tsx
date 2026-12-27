@@ -14,7 +14,7 @@ import {
   Route,
   Table2,
 } from "lucide-react";
-import { type ReactNode, useDeferredValue, useId, useRef, useState } from "react";
+import { type ReactNode, useDeferredValue, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -34,6 +34,7 @@ import type {
 import { BranchSelect } from "#src/components/branch-select";
 import { TYPE_NAMES } from "#src/components/column-type";
 import { Consequence } from "#src/components/confirmation";
+import { AddressChanges } from "#src/components/extensions/address-changes";
 import { CommunityNotice } from "#src/components/extensions/community-notice";
 import { DependencySet } from "#src/components/extensions/dependency-set";
 import {
@@ -119,6 +120,8 @@ export function AddModuleDialog({
   const [failure, setFailure] = useState<string>();
   /** Removing it or changing its routes, on the branch where it is; the form to add it otherwise. */
   const [pane, setPane] = useState<Pane>();
+  /** It is on the branch chosen already: the window updates it, and says so in its title. */
+  const [updating, setUpdating] = useState(false);
 
   return (
     <DialogShell
@@ -145,7 +148,10 @@ export function AddModuleDialog({
       {(added || pane?.kind !== "remove") && (
         <Dialog.Title className="text-base font-semibold">
           {pane === undefined
-            ? t("add.title", { name: extension.name, project: project.name })
+            ? t(updating ? "add.titleUpdate" : "add.title", {
+                name: extension.name,
+                project: project.name,
+              })
             : t(`${pane.kind}.title`, { name: extension.name, project: project.name })}
         </Dialog.Title>
       )}
@@ -191,6 +197,7 @@ export function AddModuleDialog({
           busy={busy}
           failure={failure}
           onPane={setPane}
+          onUpdating={setUpdating}
           onAdd={async (body) => {
             setBusy(true);
             setFailure(undefined);
@@ -227,6 +234,8 @@ type FormProps = {
   }) => Promise<void>;
   /** Asks to remove it, or to change its routes, on the branch where it is. */
   onPane: (pane: Pane) => void;
+  /** Said when the module is on the branch chosen (it is updated) or not (it is added). */
+  onUpdating: (updating: boolean) => void;
 };
 
 type Pane =
@@ -355,6 +364,7 @@ function Choices({
   failure,
   onAdd,
   onPane,
+  onUpdating,
   branch,
   read,
   installed,
@@ -375,6 +385,8 @@ function Choices({
   initialSettings: Settings;
 }) {
   const { t } = useTranslation(["extensions", "common"]);
+  const updates = installed !== undefined;
+  useEffect(() => onUpdating(updates), [updates, onUpdating]);
   const scroller = useRef<HTMLDivElement>(null);
   const overflowing = useOverflowing(scroller);
   const [apps, setApps] = useState<string[]>(initialApps);
@@ -577,6 +589,14 @@ function Choices({
                     : shown?.globalPrefix != null
                       ? t("add.baseHintPrefix", { prefix: shown.globalPrefix })
                       : t("add.baseHint")}
+                </p>
+              )}
+              {!baseWrong && baseAddress !== "" && shown?.routes[0] !== undefined && (
+                // A real route of the extension at the address it will answer (mockup 02).
+                <p className="font-mono text-xs text-muted-foreground">
+                  {t("add.baseExample", {
+                    route: `${shown.routes[0].method} ${normalRoute(shown.globalPrefix ?? "", baseAddress, shown.routes[0].path)}`,
+                  })}
                 </p>
               )}
               {!baseWrong && shown !== undefined && shown.takenRoutes.length > 0 && (
@@ -900,6 +920,7 @@ function Preview({
           </ul>
         </div>
       )}
+      <AddressChanges changes={preview.addressChanges} prefix={preview.globalPrefix} />
       <BringsList kinds={bringsOf(preview, t)} />
       {preview.warnings.length > 0 && (
         <ul className="flex flex-col gap-1 text-xs text-muted-foreground">

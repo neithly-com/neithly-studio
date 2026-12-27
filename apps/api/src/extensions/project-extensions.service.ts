@@ -11,6 +11,7 @@ import {
 } from "@repo/element-index";
 import { PERMISSIONS_FILE, ROLES_FILE } from "@repo/extensions/adopt-roles";
 import {
+  answerFile,
   engineFiles,
   eventConstant,
   eventName,
@@ -41,7 +42,7 @@ import {
   type Resolution,
   resolveInstall,
 } from "@repo/extensions/dependencies";
-import { type Extension, extensionSchema } from "@repo/extensions/extension";
+import { extensionSchema } from "@repo/extensions/extension";
 import { messageText, saidOf } from "@repo/extensions/messages";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { type Plan, planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
@@ -59,6 +60,7 @@ import type {
   AddExtension,
   ExtensionPreview,
   ExtensionRemoval,
+  MovedAddresses,
   ProjectExtensions,
   RemoveProjectExtension,
   SetRouteOverrides,
@@ -67,8 +69,10 @@ import type {
 import { type ApiEnv, ENV } from "#src/env";
 import { GitHub } from "#src/extensions/github";
 import { type Listed, MarketplaceService } from "#src/extensions/marketplace.service";
+import { planDefaultOf, planSettingsOf } from "#src/extensions/plan-settings";
 import { sdkFiles } from "#src/extensions/sdk-files";
 import { ApplicationsService } from "#src/projects/applications.service";
+import { messageOf } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import type { ReadShown } from "#src/projects/branches/shown-files";
@@ -76,6 +80,7 @@ import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-cli
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
 
+import { addressChanges, runtimeRewritten } from "./address-changes";
 import { globalPrefixOf } from "./global-prefix";
 import {
   asksOfProject,
@@ -85,6 +90,8 @@ import {
   withoutMatches,
 } from "./table-matches";
 import { type ProjectRoute, takenByProject } from "./taken-routes";
+
+export { planDefaultOf, planSettingsOf };
 
 /** Why a module cannot be added: the API says it as `problem`, with the list of reasons. */
 export class ExtensionNotAdded extends ConflictException {
@@ -236,6 +243,7 @@ export class ProjectExtensionsService {
         installed: previous?.version ?? null,
         baseAddress: (body.baseAddress ?? previous?.baseAddress) || null,
         takenRoutes: [],
+        addressChanges: [],
         globalPrefix: null,
         conflicts: [],
         files: [],
@@ -260,6 +268,11 @@ export class ProjectExtensionsService {
     );
     const existing = await this.existingOf(projectId, body.branch, [...before]);
     const locked = result.lock.extensions[slug];
+    const globalPrefix = locked
+      ? await this.globalPrefix(projectId, body.branch, locked.apps, (path) =>
+          this.read(projectId, body.branch, path),
+        )
+      : null;
     const takenRoutes = locked
       ? takenByProject(
           locked,
@@ -280,11 +293,13 @@ export class ProjectExtensionsService {
       installed: previous?.version ?? null,
       baseAddress: result.lock.extensions[slug]?.baseAddress ?? null,
       takenRoutes,
-      globalPrefix: locked
-        ? await this.globalPrefix(projectId, body.branch, locked.apps, (path) =>
-            this.read(projectId, body.branch, path),
-          )
-        : null,
+      globalPrefix,
+      addressChanges: addressChanges(result.lock.extensions, {
+        prefix: globalPrefix,
+        rewritten: runtimeRewritten(result.changes, existing),
+        ...(previous === undefined ? { except: [slug] } : {}),
+        nameOf: (each) => this.nameOf(each),
+      }),
       conflicts,
       files: result.changes.map((change) => ({
         path: change.path,
@@ -516,9 +531,20 @@ export class ProjectExtensionsService {
       ...result.warnings,
       ...(await this.callsLeft(projectId, body.branch, slug, lock.extensions[slug])),
     ];
+    const { globalPrefix, addressChanges } = await this.movedAddresses(
+      projectId,
+      body.branch,
+      lock,
+      slug,
+      result.changes,
+      existing,
+      removes,
+    );
     return {
       neededBy,
       removes,
+      globalPrefix,
+      addressChanges,
       files: result.changes.map((change) => ({
         path: change.path,
         change:
@@ -569,6 +595,33 @@ export class ProjectExtensionsService {
    */
   async setOverrides(projectId: string, slug: string, body: SetRouteOverrides) {
     await this.branchCommits.refuseProtected(projectId, body.branch);
+    const { shown, reader, result } = await this.overridesPlan(projectId, slug, body);
+    if (result.problems.length > 0) {
+      throw new RoutesNotChanged(`The routes of ${slug} cannot change so`, result.problems);
+    }
+    const changes = await this.changed(projectId, body.branch, result.changes, reader);
+    const files = await this.toDrafts(projectId, body.branch, shown, changes);
+    return { branch: body.branch, files, extensions: [slug] };
+  }
+
+  /** The extensions whose address moves under the prefix of the project if these routes change. */
+  async previewOverrides(
+    projectId: string,
+    slug: string,
+    body: SetRouteOverrides,
+  ): Promise<MovedAddresses> {
+    await this.branchCommits.refuseProtected(projectId, body.branch);
+    const { result } = await this.overridesPlan(projectId, slug, body);
+    const lock = await this.lockOf(projectId, body.branch);
+    const existing = await this.existingOf(
+      projectId,
+      body.branch,
+      result.changes.filter((change) => change.content !== null).map((change) => change.path),
+    );
+    return this.movedAddresses(projectId, body.branch, lock, slug, result.changes, existing, []);
+  }
+
+  private async overridesPlan(projectId: string, slug: string, body: SetRouteOverrides) {
     const shown = await this.drafts.shown(projectId, body.branch);
     const reader = async (path: string) => (await shown.read(path))?.content;
     const project = await this.projectFiles(projectId, body.branch, [slug], [], reader);
@@ -578,12 +631,38 @@ export class ProjectExtensionsService {
       projectFile: (path) => project.get(path),
       sdkFiles: sdkFiles(),
     });
-    if (result.problems.length > 0) {
-      throw new RoutesNotChanged(`The routes of ${slug} cannot change so`, result.problems);
-    }
-    const changes = await this.changed(projectId, body.branch, result.changes, reader);
-    const files = await this.toDrafts(projectId, body.branch, shown, changes);
-    return { branch: body.branch, files, extensions: [slug] };
+    return { shown, reader, result };
+  }
+
+  /**
+   * The prefix of the project and the extensions left whose routes answer elsewhere once the
+   * runtime is rewritten, `slug` being the extension the operation is about (its applications say
+   * where the prefix is read) and `except` the ones it removes.
+   */
+  private async movedAddresses(
+    projectId: string,
+    branch: string,
+    lock: Lock,
+    slug: string,
+    changes: readonly { path: string; content: string | null }[],
+    existing: ReadonlySet<string>,
+    except: readonly string[],
+  ): Promise<MovedAddresses> {
+    const globalPrefix = await this.globalPrefix(
+      projectId,
+      branch,
+      lock.extensions[slug]?.apps ?? [],
+      (path) => this.read(projectId, branch, path),
+    );
+    return {
+      globalPrefix,
+      addressChanges: addressChanges(lock.extensions, {
+        prefix: globalPrefix,
+        rewritten: runtimeRewritten(changes, existing),
+        except,
+        nameOf: (each) => this.nameOf(each),
+      }),
+    };
   }
 
   /**
@@ -768,7 +847,10 @@ export class ProjectExtensionsService {
             wholeWord: false,
             regex: false,
           })
-          .catch(() => undefined);
+          .catch((error: unknown) => {
+            this.logger.warn(`The search for ${name} failed: ${messageOf(error)}`);
+            return undefined;
+          });
         if (search === undefined || search.timedOut || search.truncated) return;
         const lines = search.files.flatMap(({ path, lines: hits }) =>
           hits.map(({ text }) => ({ path, text })),
@@ -1235,7 +1317,8 @@ export class ProjectExtensionsService {
     try {
       const read = await files;
       return (path: string) => read.get(path);
-    } catch {
+    } catch (error) {
+      this.logger.warn(`The release ${release} is not read: ${messageOf(error)}`);
       this.releases.delete(release);
       return undefined;
     }
@@ -1327,6 +1410,10 @@ export class ProjectExtensionsService {
         ].map((file) => `apps/${folder}/${file}`),
       ),
       ...engineFiles(folders),
+      // What the project answers itself: a file that is there is never written again.
+      ...[...folders].flatMap((folder) =>
+        Object.keys(lock.services ?? {}).map((service) => answerFile(folder, service)),
+      ),
     ];
     const read = reader ?? ((path: string) => this.read(projectId, branch, path));
     const files = new Map<string, string>();
@@ -1390,33 +1477,6 @@ export class ProjectExtensionsService {
     const file = await this.executor.file(projectId, branch, path).catch(ifMissing);
     return file?.content ?? undefined;
   }
-}
-
-/** What a setting that picks a plan takes when nothing is given. */
-export function planDefaultOf(
-  setting: Extract<NonNullable<Extension["settings"]>[string], { type: "boolean" | "choice" }>,
-) {
-  return setting.type === "boolean"
-    ? (setting.default ?? false)
-    : (setting.default ?? setting.options[0]!);
-}
-
-/** The values of the settings that pick a plan: those given, else their defaults. */
-export function planSettingsOf(extension: Extension, given: Record<string, boolean | string>) {
-  const settings: Record<string, boolean | string> = {};
-  for (const [name, setting] of Object.entries(extension.settings ?? {})) {
-    if (setting.type === "boolean") {
-      const value = given[name];
-      settings[name] = typeof value === "boolean" ? value : planDefaultOf(setting);
-    } else if (setting.type === "choice") {
-      const value = given[name];
-      settings[name] =
-        typeof value === "string" && setting.options.includes(value)
-          ? value
-          : planDefaultOf(setting);
-    }
-  }
-  return settings;
 }
 
 /** A version the instance does not hold yet, and where to import it from. */

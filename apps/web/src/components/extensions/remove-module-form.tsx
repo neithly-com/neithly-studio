@@ -11,6 +11,7 @@ import {
   Consequence,
   Consequences,
 } from "#src/components/confirmation";
+import { AddressChanges } from "#src/components/extensions/address-changes";
 import { useServerMessages } from "#src/components/extensions/server-messages";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
@@ -158,6 +159,11 @@ export function RemoveModuleForm({
                   </div>
                 ),
             )}
+            <AddressChanges
+              cause="remove"
+              changes={shown.addressChanges}
+              prefix={shown.globalPrefix}
+            />
             <Consequence tone="lost" title={t("remove.leaves")}>
               {[
                 t("remove.files", { count: removed, branch }),

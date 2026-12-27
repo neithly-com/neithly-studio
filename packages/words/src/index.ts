@@ -2,6 +2,8 @@
 // is in the package (words.json). The console has the same keys in its other languages, and gives
 // the way to say them (`speakWith`); a server never does, and speaks English.
 
+export { type Texts, translate, type Translations } from "./translate";
+
 type WithoutForm<Key extends string> = Key extends `${infer Base}_${"one" | "other"}` ? Base : Key;
 
 /** The keys of the words, as `step.gone`; a plural is named without its form. */

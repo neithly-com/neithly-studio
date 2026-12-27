@@ -8,6 +8,12 @@ import { setTimeout as delay } from "node:timers/promises";
 /** How long each thing may take: the lease of a run whose process died has to expire first. */
 const PATIENCE_MS = 180_000;
 
+/**
+ * The port of the first application, the next ones follow. Under those the system gives to the
+ * connections that go out (32768 and up on Linux): one of these would take it now and then.
+ */
+const FIRST_PORT = 23_100;
+
 /** An application of the project as it is deployed: its bundle, in a process of its own. */
 function start(project: string, folder: string, port: number, log: string) {
   const child = spawn(process.execPath, ["--env-file=.env", "dist/main.js"], {
@@ -44,12 +50,18 @@ export async function checkRestarts(project: string, folders: readonly [string, 
   const count = (start: string) => lines().filter((line) => line.startsWith(start)).length;
   const running: ReturnType<typeof start>[] = [];
 
-  async function until(what: string, there: () => boolean | Promise<boolean>) {
+  async function until(
+    what: string,
+    there: () => boolean | Promise<boolean>,
+    /** The application it is expected of, the last one started unless said. */
+    app = running.at(-1),
+  ) {
     const deadline = performance.now() + PATIENCE_MS;
     while (!(await there())) {
-      if (performance.now() > deadline) {
+      const code = app?.child.exitCode ?? null;
+      if (code !== null || performance.now() > deadline) {
         throw new Error(
-          `The workflows of an extension: no ${what}.\n${lines().join("\n")}\n${running.at(-1)?.output().slice(-4000)}`,
+          `The workflows of an extension: no ${what}${code === null ? "" : `, exit code ${code}`}.\n${lines().join("\n")}\n${app?.output().slice(-4000)}`,
         );
       }
       await delay(100);
@@ -58,18 +70,18 @@ export async function checkRestarts(project: string, folders: readonly [string, 
   async function launch(folder: string, port: number) {
     const app = start(project, folder, port, log);
     running.push(app);
-    await until(`answer of ${folder}`, () =>
+    const answers = () =>
       fetch(`http://127.0.0.1:${port}/health`).then(
         ({ ok }) => ok,
         () => false,
-      ),
-    );
+      );
+    await until(`answer of ${folder}`, answers, app);
     return app;
   }
 
   try {
     const [first, second] = folders;
-    const killed = await launch(first, 43_100);
+    const killed = await launch(first, FIRST_PORT);
     await fetch(`http://127.0.0.1:${killed.port}/sell`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -79,12 +91,12 @@ export async function checkRestarts(project: string, folders: readonly [string, 
     await kill(killed.child);
 
     writeFileSync(`${log}.go`, "");
-    const again = await launch(first, 43_101);
+    const again = await launch(first, FIRST_PORT + 1);
     await until("step done after a death", () => count("printed") === 1);
     // Its five seconds have just begun.
     await kill(again.child);
 
-    await Promise.all([launch(first, 43_102), launch(second, 43_103)]);
+    await Promise.all([launch(first, FIRST_PORT + 2), launch(second, FIRST_PORT + 3)]);
     await until("end of the run after a death in its sleep", () => count("told") === 1);
 
     // Two whole minutes, which both applications were there to start.

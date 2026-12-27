@@ -8,7 +8,7 @@ import { SecurityLog, type SecurityNote } from "#src/accounts/security-log";
 import { DB } from "#src/database";
 import { AdminClient } from "#src/projects/environments/admin-client";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
-import { refuse } from "#src/refusals";
+import { found } from "#src/refusals";
 
 /**
  * The access of the people who sign in to the applications of an environment (ADR 0069), changed by
@@ -59,14 +59,14 @@ export class PeopleAccessService {
 
   /** « Boutique / Production », as the log says where it was. */
   private async nameOf({ projectId, environmentId }: EnvironmentParams) {
-    const [place] = await this.db
-      .select({ project: projectsTable.name, environment: environmentsTable.name })
-      .from(environmentsTable)
-      .innerJoin(projectsTable, eq(projectsTable.id, environmentsTable.projectId))
-      .where(and(eq(environmentsTable.id, environmentId), eq(projectsTable.id, projectId)));
-    if (!place) {
-      throw refuse.notFound("no_such_environment", "No such environment in this project");
-    }
+    const place = found(
+      await this.db
+        .select({ project: projectsTable.name, environment: environmentsTable.name })
+        .from(environmentsTable)
+        .innerJoin(projectsTable, eq(projectsTable.id, environmentsTable.projectId))
+        .where(and(eq(environmentsTable.id, environmentId), eq(projectsTable.id, projectId))),
+      "environment",
+    );
     return `${place.project} / ${place.environment}`;
   }
 }

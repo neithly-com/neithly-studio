@@ -14,7 +14,8 @@ import { and, eq, TransactionRollbackError } from "drizzle-orm";
 
 import { DB } from "#src/database";
 import { type ApiEnv, ENV } from "#src/env";
-import { bestEffort, inBackground } from "#src/projects/background";
+import { bestEffort, inBackground, messageOf } from "#src/projects/background";
+import type { DevEnvironment, DevPlan } from "#src/projects/dev/dev-plan";
 import { storedVariables } from "#src/projects/dev/stored-variables";
 import {
   type EnvironmentKey,
@@ -33,25 +34,12 @@ import {
 } from "#src/projects/repository/executor-client";
 import { KeyVault } from "#src/projects/repository/key-vault";
 import { RepositoryService } from "#src/projects/repository/repository.service";
-import { refuse } from "#src/refusals";
+import { missing, refuse } from "#src/refusals";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** The branch of Dev when its environment names none (ADR 0020). */
 export const DEV_BRANCH = "dev";
-
-/** An environment that Dev may be: its id, its project, its branch. */
-type DevEnvironment = { id: string; projectId: string; branch: string | null };
-
-/** What a deploy of Dev asks of the executor: each API, and the key they share. */
-interface DevPlan {
-  environment: DevEnvironment;
-  apis: { id: string; slug: string }[];
-  key: string;
-  keySetAt: Date;
-  /** The variables given to it (ADR 0084). */
-  variables: Record<string, string>;
-}
 
 /**
  * Dev (ADR 0020, 0021): the environment the executor deploys at each commit on its branch. The
@@ -96,7 +84,10 @@ export class DevService {
     let kept: EnvironmentKey | null;
     try {
       kept = await environmentKey(tx, this.vault, environment.id);
-    } catch {
+    } catch (error) {
+      this.logger.warn(
+        `The key of ${environment.id} does not open, a new one is made: ${messageOf(error)}`,
+      );
       kept = null;
     }
     return {
@@ -180,7 +171,7 @@ export class DevService {
     try {
       await this.db.transaction(async (tx) => {
         if (!(await holdProject(tx, projectId))) {
-          throw refuse.notFound("no_such_project", "No such project");
+          throw missing("project");
         }
         await change?.(tx);
         await this.write(tx, plan, new Map(apps.map((app) => [app.id, app.port])));
@@ -387,8 +378,7 @@ export class DevService {
   async deployNow(projectId: string, environmentId: string, { anyway }: { anyway: boolean }) {
     await devEnvironmentOf(this.db, projectId, environmentId);
     const job = await this.redeploy(projectId, { anyway });
-    if (!job)
-      throw refuse.notFound("not_deployed_by_tool", "The tool does not deploy this environment");
+    if (!job) throw missing("notDeployedByTool");
     return job;
   }
 

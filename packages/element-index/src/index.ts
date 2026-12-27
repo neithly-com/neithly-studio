@@ -211,12 +211,14 @@ export {
   type TableChangeKind,
   type TypeLoss,
 } from "./table-changes";
+export { placeOf } from "./places";
 export {
   combine,
   type DeclarationGap,
   declarationGaps,
   indexProject,
   resolveImport,
+  serviceProblemsOf,
   withDrafts,
 } from "./project";
 export {

@@ -23,7 +23,7 @@ give their extension away.
   names replaced as it is copied.
 - **A version of their own**, from 0.1.0, not the date of the tool: `v2026.12.19.2`, the second
   release of a day, is no version for npm.
-- **The CI tries the packed files** as an author would, for each model. Publishing them is a later step.
+- **The CI tries the packed files** as an author would, for each model. Publishing them is described in the addendum below.
 
 ## Rejected
 
@@ -37,3 +37,22 @@ give their extension away.
 
 - The command carries the licences of the libraries it bundles; its build fails on one that has none.
 - Until the first publication, an author installs the two files the CI keeps, or packs them.
+
+## Addendum: publishing
+
+`.github/workflows/publish-npm.yml` publishes both from `main`, each when its version is new, with the
+npm trusted publisher (the workflow file name is what npm recognises): no token exists. The first
+version of each package is published by hand by the owner, as npm lets no workflow create one.
+
+```mermaid
+flowchart LR
+  main["push to main that changes a version"] --> pack["job pack: builds, packs, tries as an author<br/>(installs dependencies, read rights only)"]
+  pack -- tarballs as an artifact --> publish["job publish: installs nothing,<br/>id-token: write"]
+  publish --> npm{"npm knows the package?"}
+  npm -- "no (404)" --> warn["warning, nothing published<br/>(first version: the owner, by hand)"]
+  npm -- "yes, version already there" --> skip["left alone"]
+  npm -- "yes, new version" --> out["published"]
+```
+
+The one link of trust to keep in mind: the tarballs cross from `pack`, which runs dependencies, to
+`publish`, as an artifact of the same run.

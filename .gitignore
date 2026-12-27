@@ -26,3 +26,5 @@ apps/desktop/test-results/
 .claude/settings.local.json
 # The packages of npm, packed by scripts/npm-packages.ts.
 /npm-packages/
+# The images of pnpm screens: taken on one commit, compared with on another (docs/dev/screens.md).
+apps/web/.screens/
