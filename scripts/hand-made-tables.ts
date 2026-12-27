@@ -42,8 +42,16 @@ export function isChecked(file: string) {
   );
 }
 
+// Parsing a file into a syntax tree is what costs: most files of the console hold no table, so a
+// cheap look at the text comes first and only a file that may hold one is parsed. It never
+// under-matches: it names every tag of `TAGS` and `ROW_TAGS` and the three roles (a tag is
+// case-sensitive in JSX, `<Table>` is a component), and over-matches only on a string or comment.
+const MAY_HOLD_TABLE =
+  /<\s*(?:table|thead|tbody|tfoot|tr|th|td|caption|colgroup)\b|role\s*[=:]\s*\{?\s*["'`](?:table|grid|treegrid)/;
+
 /** What a file writes by hand, one line each, for the message. */
 export function handMadeTables(file: string, text: string): string[] {
+  if (!MAY_HOLD_TABLE.test(text)) return [];
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const found: string[] = [];
   const onBase = BASE_IMPORT.test(text);
