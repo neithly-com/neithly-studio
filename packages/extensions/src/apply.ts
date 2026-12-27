@@ -45,6 +45,7 @@ import { eventConstant, nodeFunction, nodesObject } from "./node-names";
 import { packageManifest } from "./package-manifest";
 import { type Plan, planKey } from "./plan";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
+import { withExtensionsExport } from "./schema-export";
 import { readLocales, sayIn, type Words } from "./screens";
 import { answerFile, answerTemplate, PROJECT_ANSWERS, SERVICES, unanswered } from "./services";
 import { asInstalled, databaseNames, isShortWriting } from "./short-writing";
@@ -783,8 +784,7 @@ export function planInstall(input: InstallInput): InstallResult {
       problems.push(messageText({ code: "noDatabase" }));
     } else {
       if (tables.length > 0 && !schema.includes(`from "./extensions"`)) {
-        const separator = schema === "" || schema.endsWith("\n") ? "" : "\n";
-        changes.set(schemaPath, `${schema}${separator}export * from "./extensions";\n`);
+        changes.set(schemaPath, withExtensionsExport(schema));
       }
       const dbManifest = changes.get("packages/db/package.json");
       if (dbManifest !== undefined) {
