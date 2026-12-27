@@ -1,7 +1,8 @@
+import { readFile } from "@repo/element-index";
 import { type InstallResult, LOCK_FILE } from "@repo/extensions/apply";
 import { describe, expect, it } from "vitest";
 
-import { writeNewPerson } from "./new-person";
+import { refuseUnknownFields, writeNewPerson } from "./new-person";
 
 const TYPES = (
   columns: string,
@@ -115,5 +116,60 @@ describe("writing the workflow New person at the first add (#2002)", () => {
     await writeNewPerson(result, ["other"], branch(`{ email: "courriel", name: "pseudo" }`), read);
     expect(result.changes).toEqual([{ path: LOCK_FILE, content: "{}" }]);
     expect(result.problems).toEqual([]);
+  });
+});
+
+describe("refusing a field the workflow New person does not take (#2002)", () => {
+  const sender = (fields: string) => ({
+    path: "packages/acme--login/src/sign-up.ts",
+    content: `await engine.callWorkflow("new-person", { ${fields} }, { tx });`,
+  });
+
+  it("names the field and the file an extension sends that the workflow lacks", async () => {
+    const result = resultOf();
+    result.changes.push(sender("email, name, avatar"));
+    await refuseUnknownFields(result, read);
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]).toContain("avatar");
+    expect(result.problems[0]).toContain("packages/acme--login/src/sign-up.ts");
+  });
+
+  it("takes the fields of the workflow as the project left it", async () => {
+    const result = resultOf({ newPerson: { file: "apps/api/src/people/new-person.workflow.ts" } });
+    result.changes.push(sender("email, avatar"));
+    const own = `@Workflow({ input: z.object({ email: z.string(), avatar: z.string() }) })`;
+    await refuseUnknownFields(result, (path) =>
+      Promise.resolve(path.endsWith("new-person.workflow.ts") ? own : undefined),
+    );
+    expect(result.problems).toEqual([]);
+  });
+
+  it("says nothing of the common fields, or of a call whose input is not a literal", async () => {
+    const result = resultOf();
+    result.changes.push(sender("email, name"), {
+      path: "packages/acme--login/src/other.ts",
+      content: `engine.callWorkflow("new-person", input);`,
+    });
+    await refuseUnknownFields(result, read);
+    expect(result.problems).toEqual([]);
+  });
+});
+
+describe("the workflow written is read by the editor (#2002)", () => {
+  it("reads as one insert whose values name the columns it fills, so that a required column left out is marked on its block", async () => {
+    const result = resultOf();
+    await writeNewPerson(result, ["acme--login"], branch(`{ email: "courriel" }`), read);
+    const workflow = result.changes.find((change) => change.path.endsWith(".workflow.ts"));
+    const indexed = readFile(workflow?.path ?? "", workflow?.content ?? "");
+    const step = indexed.elements.flatMap((element) =>
+      element.kind === "workflow" ? (element.outline ?? []) : [],
+    )[0];
+    expect(step).toMatchObject({
+      kind: "step",
+      database: {
+        operation: "insert",
+        values: { fields: [{ name: "courriel" }, { name: "pseudo" }] },
+      },
+    });
   });
 });

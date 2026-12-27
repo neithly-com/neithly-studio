@@ -2,7 +2,13 @@ import { createCalledWorkflow, typedTablesIn, USERS_TYPE } from "@repo/element-i
 import { type InstallResult, LOCK_FILE } from "@repo/extensions/apply";
 import { lockText } from "@repo/extensions/lock";
 import { messageText } from "@repo/extensions/messages";
-import { missingFields, NEW_PERSON_SLUG, newPersonSource } from "@repo/extensions/new-person";
+import {
+  declaredFields,
+  missingFields,
+  NEW_PERSON_SLUG,
+  newPersonSource,
+  sentFields,
+} from "@repo/extensions/new-person";
 
 import { afterInstall, type Files } from "./table-matches";
 
@@ -72,4 +78,31 @@ export async function writeNewPerson(
   const saved = result.changes.find((change) => change.path === LOCK_FILE);
   if (saved) saved.content = lockText(result.lock);
   else result.changes.push({ path: LOCK_FILE, content: lockText(result.lock) });
+}
+
+/**
+ * Refuses an add or an update whose code sends the workflow « New person » a field it does not take,
+ * naming the field and the file (#2002): the engine would refuse that call in every sign-up (#1953).
+ * What the workflow takes is read from its file, which the project may have changed, or is the
+ * common fields when it is not written yet.
+ */
+export async function refuseUnknownFields(
+  result: InstallResult,
+  read: (path: string) => Promise<string | undefined>,
+) {
+  const senders = result.changes.flatMap((change) =>
+    change.content === null || !change.path.endsWith(".ts")
+      ? []
+      : [{ path: change.path, fields: sentFields(change.content) }],
+  );
+  if (!senders.some(({ fields }) => fields.length > 0)) return;
+  const file = result.lock.newPerson?.file;
+  const written = result.changes.find((change) => change.path === file)?.content;
+  const workflow = written ?? (file === undefined ? undefined : await read(file));
+  const taken = new Set(declaredFields(workflow));
+  for (const { path, fields } of senders) {
+    for (const field of fields.filter((each) => !taken.has(each))) {
+      result.problems.push(messageText({ code: "newPersonSent", file: path, field }));
+    }
+  }
 }

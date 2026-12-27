@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { lockText, readLock } from "./lock";
-import { missingFields, NEW_PERSON_SLUG, newPersonSource } from "./new-person";
+import {
+  declaredFields,
+  missingFields,
+  NEW_PERSON_SLUG,
+  newPersonSource,
+  sentFields,
+} from "./new-person";
 
 const table = { export: "usersTable", id: "id", columns: { email: "mail", name: "name" } };
 
@@ -56,5 +62,28 @@ describe("the lock that says the workflow was written (#2002)", () => {
     expect(JSON.parse(written)).toMatchObject({ version: 12, newPerson: lock.newPerson });
     expect(readLock(written).newPerson).toEqual(lock.newPerson);
     expect(JSON.parse(lockText({ version: 1, extensions: {} })).version).toBe(1);
+  });
+
+  it("reads the fields an extension sends and those the workflow takes", () => {
+    const call = `await engine.callWorkflow("new-person", { email: profile.email, name, avatar: { url: x, size: 1 } }, { tx });`;
+    expect(sentFields(call)).toEqual(["email", "name", "avatar"]);
+    expect(sentFields(`engine.callWorkflow("new-person", { email, avatar})`)).toEqual([
+      "email",
+      "avatar",
+    ]);
+    expect(sentFields(`engine.callWorkflow('other', { zzz: 1 })`)).toEqual([]);
+    expect(sentFields(`engine.callWorkflow('new-person', input)`)).toEqual([]);
+    expect(declaredFields(undefined)).toEqual(["email", "name"]);
+    expect(declaredFields(newPersonSource(table))).toEqual(["email", "name"]);
+    const grown = newPersonSource(table).replace(
+      "name: z.string().min(1) }",
+      "name: z.string().min(1), plan: z.string() }",
+    );
+    expect(declaredFields(grown)).toEqual(["email", "name", "plan"]);
+    expect(
+      declaredFields(
+        `@Workflow({ input: z.object({ email: z.string(), plan: z.string().max(3) }) })`,
+      ),
+    ).toEqual(["email", "plan"]);
   });
 });

@@ -116,6 +116,8 @@ Une extension peut demander au projet d'envoyer un e-mail, de garder un fichier,
 
 Une extension peut apporter ses propres vérifications. Elles tournent avec celles de la branche, et les problèmes qu'elles trouvent sont listés dans les **Problèmes** de l'éditeur, en lignes d'erreur sous leur fichier. Seule compte la dernière exécution terminée des vérifications.
 
+Une extension qui connecte des personnes ajoute chaque nouvelle personne par le workflow « Nouvelle personne », que l'outil écrit dans votre projet au premier ajout et ne touche plus ensuite. Il prend un e-mail et un nom. Si un ajout ou une mise à jour lui envoyait un autre champ, l'outil le refuse et nomme le champ et le fichier : ajoutez le champ à l'entrée du workflow, ou cessez de l'envoyer. Une colonne obligatoire de votre table que le workflow ne remplit pas est marquée sur son bloc dans l'éditeur.
+
 ## Extensions qui se demandent ou s'excluent
 
 Une extension peut dire ce dont elle a besoin, ce avec quoi elle ne va pas, et ce à quoi elle s'adapte. La fenêtre montre le résultat avant que rien ne soit écrit :

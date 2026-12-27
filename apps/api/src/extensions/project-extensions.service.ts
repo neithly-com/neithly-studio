@@ -104,7 +104,7 @@ import {
   ServicesNotChanged,
 } from "./extension-refusals";
 import { globalPrefixOf } from "./global-prefix";
-import { writeNewPerson } from "./new-person";
+import { refuseUnknownFields, writeNewPerson } from "./new-person";
 import {
   asksOfProject,
   matchInstalled,
@@ -1175,6 +1175,7 @@ export class ProjectExtensionsService {
           this.read(projectId, body.branch, path),
         );
       }
+      await refuseUnknownFields(result, (path) => this.read(projectId, body.branch, path));
     }
     if (unread.length > 0) {
       result.problems.push(
