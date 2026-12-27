@@ -46,7 +46,8 @@ For the author of an extension (ADR 0051). init starts a module in an empty fold
 a model: a screen (screens, the default), nodes of the editor (nodes) or a sign-in. build writes
 plans/<settings>.json of a module from its extension.ts and the suffixes of its files. check reads
 the extension without building a project: its manifest, its description, icon, README and license,
-its plans against those build writes, its permissions against what its plans do. check goes on in a witness
+its plans against those build writes, its permissions against what its plans do, and the names gone
+since the version before in its git history, which its changelog has to explain. It goes on in a witness
 project (the starter of the tool, where the extension is installed, linted, type-checked and built),
 then runs the tests of the extension: three levels, each said by name, a failure names the file and the
 line. --level runs one of them.

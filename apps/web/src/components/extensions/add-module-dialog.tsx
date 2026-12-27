@@ -79,6 +79,7 @@ import {
   PlanProblems,
   PlanWarnings,
 } from "#src/components/extensions/settings/plan-notices";
+import { GoneNamesStep } from "#src/components/extensions/updates/gone-names";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { BusyBar, Spinner } from "#src/components/ui/busy";
@@ -450,6 +451,8 @@ function Choices({
   // (a first add; an update keeps the names its files have).
   const steps = [
     { id: "where", label: t("add.steps.where") },
+    // Absent from an API older than this console, as the services.
+    ...(shown?.updates?.length ? [{ id: "gone", label: t("updates.title") }] : []),
     ...(extension.planSettings.length > 0
       ? [{ id: "settings", label: t("add.steps.settings") }]
       : []),
@@ -465,8 +468,10 @@ function Choices({
     shown !== undefined && steps.length === 2 && brought(bringsOf(shown, t)) <= ALL_OPEN_UP_TO;
   if (single) steps.splice(1, 1);
 
-  const [at, setAt] = useState(0);
-  const index = Math.min(at, steps.length - 1);
+  // By its name: a setting changed may bring a step before the one shown.
+  const [at, setAt] = useState("where");
+  const found = steps.findIndex(({ id }) => id === at);
+  const index = found === -1 ? steps.length - 1 : found;
   const here = steps[index]!.id;
   const last = index === steps.length - 1;
   const baseAddress = typedBase ?? shown?.baseAddress ?? "";
@@ -507,7 +512,7 @@ function Choices({
       onSubmit={(event) => {
         event.preventDefault();
         if (!last) {
-          if (canContinue) setAt(index + 1);
+          if (canContinue) setAt(steps[index + 1]!.id);
           return;
         }
         if (ready) void onAdd(asked);
@@ -624,6 +629,8 @@ function Choices({
           </>
         )}
 
+        {here === "gone" && <GoneNamesStep updates={shown?.updates ?? []} />}
+
         {here === "settings" && (
           <SettingsFields
             extension={extension}
@@ -691,7 +698,12 @@ function Choices({
             {t("common:actions.cancel")}
           </Dialog.Close>
         ) : (
-          <Button type="button" variant="ghost" disabled={busy} onClick={() => setAt(index - 1)}>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => setAt(steps[index - 1]!.id)}
+          >
             {t("add.back")}
           </Button>
         )}
