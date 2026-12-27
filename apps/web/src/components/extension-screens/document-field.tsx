@@ -15,6 +15,7 @@ import type { ExtensionScreens } from "#src/api/generated/api.schemas";
 import { useProjectNames } from "#src/components/extension-screens/project-names";
 import { readShown } from "#src/components/new-element";
 import { Button } from "#src/components/ui/button";
+import { FieldError } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
@@ -257,9 +258,7 @@ export function DocumentField({
         </label>
       )}
       {document.isError ? (
-        <span role="alert" className="text-xs text-status-failed">
-          {t("field.loadFailed")}
-        </span>
+        <FieldError>{t("field.loadFailed")}</FieldError>
       ) : component.control === "toggle" ? (
         <Switch
           id={id}
@@ -360,11 +359,7 @@ export function DocumentField({
           }
         />
       )}
-      {failed && (
-        <span role="alert" className="text-xs text-status-failed">
-          {t("field.saveFailed")}
-        </span>
-      )}
+      {failed && <FieldError>{t("field.saveFailed")}</FieldError>}
     </div>
   );
 }

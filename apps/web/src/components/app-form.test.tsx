@@ -20,7 +20,20 @@ function RefusedForm({ info }: { info?: unknown }) {
   );
 }
 
+function NameForm() {
+  const form = useAppForm({ defaultValues: { name: "" } });
+  return (
+    <form.AppField name="name">{(field) => <field.TextField required label="Nom" />}</form.AppField>
+  );
+}
+
 describe("a form", () => {
+  it("wears the Required tag on a field that must be given", async () => {
+    const screen = await render(<NameForm />);
+    await expect.element(screen.getByText("Obligatoire")).toBeVisible();
+    await expect.element(screen.getByRole("textbox", { name: "Nom" })).toBeRequired();
+  });
+
   it("says the status of a refusal that has no message", async () => {
     const screen = await render(<RefusedForm />);
     await screen.getByRole("button", { name: "Send" }).click();

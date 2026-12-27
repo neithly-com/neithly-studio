@@ -9,6 +9,7 @@ import { needLabel, type NamedType, typeLabel } from "#src/components/table-type
 import { TypeTag } from "#src/components/table-types/type-tag";
 import type { AskedType, useAskedTypes } from "#src/components/table-types/use-asked-types";
 import { Combobox } from "#src/components/ui/combobox";
+import { FieldError } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 
 /** No name of a table: what stands for a new one in the list. */
@@ -133,9 +134,9 @@ function TypeBlock({
             />
           </div>
           {(nameTaken || !isSqlName(matching.table)) && (
-            <p role="alert" className="text-xs text-destructive">
+            <FieldError>
               {nameTaken ? t("nameTaken", { table: matching.table }) : t("badName")}
-            </p>
+            </FieldError>
           )}
         </div>
       )}

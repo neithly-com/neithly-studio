@@ -5,6 +5,7 @@ import {
   eventPathOf,
   isEventName,
   type NewEvent,
+  say,
 } from "@repo/element-index";
 import { Zap } from "lucide-react";
 import { useId, useState } from "react";
@@ -14,9 +15,7 @@ import type { Drafts } from "#src/api/generated/api.schemas";
 import { DerivedSlugField } from "#src/components/derived-slug-field";
 import { type FieldRow, FieldRows, type FieldWords } from "#src/components/field-rows";
 import { FolderElementDialog, useModuleElement } from "#src/components/folder-element-dialog";
-import { Field } from "#src/components/ui/field";
-import { Input } from "#src/components/ui/input";
-import { RequiredLabel } from "#src/components/ui/required-label";
+import { RequiredTextField } from "#src/components/ui/required-text-field";
 import { i18n } from "#src/i18n/i18n";
 import { fileName } from "#src/lib/editor/files";
 
@@ -117,8 +116,11 @@ export function NewEventDialog({
     });
 
   // A name taken or wrong is said under its field, once.
+  const emptyName = tried && event.name === "";
   const shown =
-    moduleElement.folderError ?? (tried && !takenBy && !badName ? problem : undefined) ?? failure;
+    moduleElement.folderError ??
+    (tried && !takenBy && !badName && !emptyName ? problem : undefined) ??
+    failure;
   return (
     <FolderElementDialog
       folder={folder}
@@ -138,18 +140,16 @@ export function NewEventDialog({
       disabled={takenBy !== undefined || badName || placeProblem !== undefined || !module.data}
       onSubmit={() => void submit()}
     >
-      <Field>
-        <RequiredLabel htmlFor={labelId}>{t("name")}</RequiredLabel>
-        <Input
-          id={labelId}
-          ref={nameRef}
-          value={label}
-          required
-          autoComplete="off"
-          placeholder={t("event.labelExample")}
-          onChange={(changed) => setLabel(changed.target.value)}
-        />
-      </Field>
+      <RequiredTextField
+        id={labelId}
+        label={t("name")}
+        ref={nameRef}
+        value={label}
+        autoComplete="off"
+        placeholder={t("event.labelExample")}
+        error={emptyName ? say("create.noName") : undefined}
+        onChange={(changed) => setLabel(changed.target.value)}
+      />
       <DerivedSlugField
         value={name}
         onChange={setTypedName}

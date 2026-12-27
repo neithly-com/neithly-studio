@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { kindWords } from "#src/components/table-types/table-types";
 import { Combobox } from "#src/components/ui/combobox";
+import { FieldError } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 
 /** A column of the table, those of another kind greyed out with theirs, or a new one. */
@@ -81,11 +82,7 @@ export function NewName({
         value={value}
         onChange={(event) => onChange(event.target.value.trim())}
       />
-      {wrong && (
-        <p role="alert" className="pt-1.5 text-xs text-destructive">
-          {t("badName")}
-        </p>
-      )}
+      {wrong && <FieldError className="pt-1.5">{t("badName")}</FieldError>}
     </>
   );
 }

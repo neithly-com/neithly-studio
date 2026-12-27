@@ -255,7 +255,6 @@
     },
     "updateTitle": "Update {{name}} from {{from}} to {{to}}",
     "baseAddress": "Base address",
-    "baseHint": "Every route of the extension answers under this address, after the prefix of the project. The address of a single route can still be changed afterwards.",
     "baseWrong": "A base address starts with a slash and holds letters, digits, dashes, underscores and slashes between them, for example /billing.",
     "taken": {
       "title_one": "A route of the project already answers at this address",
@@ -264,7 +263,6 @@
       "tag": "Taken",
       "note": "Already served by {{file}}"
     },
-    "baseHintPrefix": "Every route of the extension answers under this address, after the {{prefix}} prefix of the project. The address of a single route can still be changed afterwards.",
     "baseKept": "Kept from the addition: an update does not change it. The address of a single route can still be changed.",
     "addressChanges": {
       "title": "Addresses that change",

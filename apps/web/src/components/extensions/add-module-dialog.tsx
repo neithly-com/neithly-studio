@@ -79,6 +79,7 @@ import { useAskedTypes } from "#src/components/table-types/use-asked-types";
 import { BusyBar, Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
+import { FieldError } from "#src/components/ui/field";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Steps } from "#src/components/ui/steps";
 import { useApplicationsRead } from "#src/lib/applications-read";
@@ -576,17 +577,12 @@ function Choices({
                 />
               </div>
               {baseWrong ? (
-                <p role="alert" className="text-sm text-destructive">
-                  {t("add.baseWrong")}
-                </p>
+                <FieldError>{t("add.baseWrong")}</FieldError>
               ) : (
-                <p className="text-sm text-muted-foreground">
-                  {installed !== undefined
-                    ? t("add.baseKept")
-                    : shown?.globalPrefix != null
-                      ? t("add.baseHintPrefix", { prefix: shown.globalPrefix })
-                      : t("add.baseHint")}
-                </p>
+                // Said only to explain why the field is shut; the example below says the rest.
+                installed !== undefined && (
+                  <p className="text-sm text-muted-foreground">{t("add.baseKept")}</p>
+                )
               )}
               {!baseWrong && baseAddress !== "" && shown?.routes[0] !== undefined && (
                 // A real route of the extension at the address it will answer (mockup 02).

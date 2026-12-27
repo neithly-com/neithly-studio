@@ -270,7 +270,6 @@
     },
     "updateTitle": "Mettre à jour {{name}} de {{from}} à {{to}}",
     "baseAddress": "Adresse de base",
-    "baseHint": "Toutes les routes de l'extension répondent sous cette adresse, après le préfixe du projet. L'adresse d'une seule route reste modifiable ensuite.",
     "baseWrong": "Une adresse de base commence par une barre oblique et contient des lettres, des chiffres, des tirets et des tirets bas, séparés par des barres obliques, par exemple /facturation.",
     "taken": {
       "title_one": "Une route du projet répond déjà à cette adresse",
@@ -280,7 +279,6 @@
       "tag": "Déjà prise",
       "note": "Déjà servie par {{file}}"
     },
-    "baseHintPrefix": "Toutes les routes de l'extension répondent sous cette adresse, après le préfixe {{prefix}} du projet. L'adresse d'une seule route reste modifiable ensuite.",
     "baseKept": "Conservée depuis l'ajout : une mise à jour ne la change pas. L'adresse d'une seule route reste modifiable.",
     "addressChanges": {
       "title": "Adresses qui changent",

@@ -956,6 +956,21 @@ describe("a new workflow", () => {
     expect(module).toContain("providers: [CheckoutWorkflow, PayerWorkflow],");
   });
 
+  it("tags its path as required, and says an empty name under its field", async () => {
+    const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
+    await newWorkflow(screen);
+    const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
+    // Dossier, Nom and Chemin: the three fields that must be given.
+    await expect.poll(() => dialog.getByText("Obligatoire").elements().length, SOON).toBe(3);
+    const name = dialog.getByRole("textbox", { name: "Nom" });
+    await expect.element(name).not.toHaveAttribute("aria-invalid", "true");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+    await expect.element(name).toHaveAttribute("aria-invalid", "true");
+    const field = name.element().closest("[data-slot=field]");
+    expect(field?.querySelector("[role=alert]")?.textContent).toBe("Le nom est vide.");
+    expect(batches).toEqual([]);
+  });
+
   it("says what stops it, and creates nothing", async () => {
     // At the root, in no application: the only one there is is offered, and nothing is wrong yet.
     const root = await renderApp(editor);

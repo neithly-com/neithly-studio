@@ -263,9 +263,11 @@ describe("the branch menu of the editor", () => {
     await expect
       .element(dialog.getByRole("button", { name: "Partir de" }))
       .toHaveTextContent("dev");
+    // A window that creates has no help under its fields; its name wears the Required tag.
+    await expect.element(dialog.getByText("Obligatoire")).toBeVisible();
     await expect
       .element(dialog.getByRole("textbox", { name: "Nom" }))
-      .toHaveAccessibleDescription("Les « / » rangent la branche en dossiers.");
+      .not.toHaveAccessibleDescription(/\S/);
     await expect
       .element(dialog.getByRole("switch", { name: "Passer sur cette branche" }))
       .toBeChecked();

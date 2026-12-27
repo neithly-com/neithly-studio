@@ -5,6 +5,7 @@ import { errorMessage, FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
+import { RequiredLabel } from "#src/components/ui/required-label";
 
 // Forms: TanStack Form with the field components of shadcn/ui. Apart from form.tsx, so that only
 // a page that uses it loads it.
@@ -15,6 +16,7 @@ const { fieldContext, formContext, useFieldContext, useFormContext } = createFor
 function TextField({
   label,
   description,
+  required = false,
   ...props
 }: { label: string; description?: string } & ComponentProps<typeof Input>) {
   const field = useFieldContext<string>();
@@ -25,10 +27,15 @@ function TextField({
     .join(" ");
   return (
     <Field data-invalid={invalid}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      {required ? (
+        <RequiredLabel htmlFor={id}>{label}</RequiredLabel>
+      ) : (
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      )}
       <Input
         id={id}
         name={field.name}
+        required={required}
         value={field.state.value}
         onBlur={field.handleBlur}
         onChange={(event) => field.handleChange(event.target.value)}

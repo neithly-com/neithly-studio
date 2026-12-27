@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
 import { useTranslation, Trans } from "react-i18next";
 
 import type {
@@ -16,6 +15,7 @@ import {
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { Markdown } from "#src/components/markdown";
 import { CutText } from "#src/components/ui/cut-text";
+import { Summary } from "#src/components/ui/disclosure";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
@@ -459,11 +459,7 @@ function RouteItems({
       {routes.map((route) => (
         <li key={`${route.method} ${route.path}`}>
           <details className="group">
-            <summary className="flex list-none items-center gap-2 px-3 py-2 text-sm outline-none hover:bg-row-hover focus-visible:inset-ring-2 focus-visible:inset-ring-ring pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
-              <ChevronRight
-                aria-hidden
-                className="size-4 shrink-0 text-muted-foreground transition-transform duration-base group-open:rotate-90"
-              />
+            <Summary className="cursor-pointer items-center px-3 py-2 text-sm hover:bg-row-hover focus-visible:inset-ring-2 focus-visible:inset-ring-ring pointer-coarse:min-h-11">
               <MethodBadge method={route.method} />
               <span className="min-w-0 font-mono text-[0.8rem] wrap-anywhere">{route.path}</span>
               {extensionOf(route) !== undefined && <ExtensionTag id={extensionOf(route)!} />}
@@ -475,7 +471,7 @@ function RouteItems({
                   {route.summary}
                 </CutText>
               )}
-            </summary>
+            </Summary>
             <div className="border-t px-3 py-3">
               <RouteDoc route={route} base={base} workflow={workflowOf(route)} place={place} />
             </div>

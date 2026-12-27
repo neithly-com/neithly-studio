@@ -53,9 +53,6 @@
   },
   "invite": {
     "title": "Inviter quelqu'un",
-    "hint": "La personne ne verra que ces projets. Aucun e-mail n'est envoyé : vous donnez le lien vous-même.",
-    "hintNoProject": "Sans projet choisi, la personne n'en verra aucun. Aucun e-mail n'est envoyé : vous donnez le lien vous-même.",
-    "hintAdmin": "Aucun e-mail n'est envoyé : vous donnez le lien vous-même.",
     "create": "Créer le lien",
     "failed": "Le lien n'a pas pu être créé : {{reason}}",
     "ready": "Le lien est prêt",

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { AnsiText } from "#src/components/ansi-text";
 import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
+import { Summary } from "#src/components/ui/disclosure";
 import { type DesktopLocal, type DesktopLocalStatus } from "#src/lib/desktop";
 
 /** The state of the Local this application runs for a project, told as it changes. */
@@ -83,10 +84,10 @@ export function DesktopLocalControl({
         <FormError size="inherit" message={t(`local.desktop.problems.${status.problem}`)} />
       )}
       {status && status.log.length > 0 && (
-        <details>
-          <summary className="cursor-pointer text-muted-foreground">
+        <details className="group">
+          <Summary className="cursor-pointer items-center text-muted-foreground">
             {t("local.desktop.output")}
-          </summary>
+          </Summary>
           <pre className="mt-2 max-h-60 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-xs">
             <AnsiText text={status.log.slice(-40).join("\n")} />
           </pre>

@@ -7,16 +7,23 @@ import { FieldLabel } from "#src/components/ui/field";
  * the eye, and stays out of the name of the field: its control says `required`.
  */
 export function RequiredLabel(props: React.ComponentProps<typeof FieldLabel>) {
-  const { t } = useTranslation("common");
   return (
     <span className="flex items-center gap-2">
       <FieldLabel {...props} />
-      <span
-        aria-hidden
-        className="rounded border px-1.5 text-[11px] leading-4 font-normal text-muted-foreground"
-      >
-        {t("fields.required")}
-      </span>
+      <RequiredTag />
+    </span>
+  );
+}
+
+/** The tag alone, for a field whose name is not a `<label>` (a group of cards, a list of choices). */
+export function RequiredTag() {
+  const { t } = useTranslation("common");
+  return (
+    <span
+      aria-hidden
+      className="rounded border px-1.5 text-[11px] leading-4 font-normal text-muted-foreground"
+    >
+      {t("fields.required")}
     </span>
   );
 }

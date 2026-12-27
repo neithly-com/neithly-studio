@@ -12,6 +12,7 @@ import { QueryState } from "#src/components/load-state";
 import { ProjectMark } from "#src/components/place-mark";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { CutText } from "#src/components/ui/cut-text";
+import { RequiredTag } from "#src/components/ui/required-label";
 import { fold } from "#src/lib/fold";
 import { cn } from "#src/lib/utils";
 
@@ -35,8 +36,11 @@ export function AccessFields({
   return (
     <fieldset disabled={disabled} className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <span id={`${id}-role`} className="text-sm font-medium">
-          {t("access.role")}
+        <span className="flex items-center gap-2">
+          <span id={`${id}-role`} className="text-sm font-medium">
+            {t("access.role")}
+          </span>
+          <RequiredTag />
         </span>
         <RoleCards
           labelledBy={`${id}-role`}

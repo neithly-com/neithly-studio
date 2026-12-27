@@ -2,6 +2,7 @@ import {
   checkNewTable,
   createTable,
   type NewTable,
+  say,
   SCHEMA_PATH,
   tablePathOf,
   tableReferenceOf,
@@ -20,9 +21,7 @@ import { readShown } from "#src/components/new-element";
 import { ElementDialog, useCreation } from "#src/components/new-element-dialog";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { ColumnItem, type ColumnRow, ColumnRows, columnOfRow } from "#src/components/table-columns";
-import { Field, FieldError } from "#src/components/ui/field";
-import { Input } from "#src/components/ui/input";
-import { RequiredLabel } from "#src/components/ui/required-label";
+import { RequiredTextField } from "#src/components/ui/required-text-field";
 import { wordsOf } from "#src/lib/data/type-words";
 import { fileName } from "#src/lib/editor/files";
 
@@ -129,7 +128,9 @@ export function NewTableDialog({
     });
 
   // A name taken or wrong is said under its field, once.
-  const shown = placeProblem ?? (tried && !takenBy && !badName ? problem : undefined) ?? failure;
+  const emptyName = tried && table.name === "";
+  const shown =
+    placeProblem ?? (tried && !takenBy && !badName && !emptyName ? problem : undefined) ?? failure;
   return (
     <ElementDialog
       icon={Table}
@@ -156,25 +157,25 @@ export function NewTableDialog({
     >
       {/* Its focus rings drawn whole: the scroll would cut them at its edges. */}
       <div className="-m-1 flex min-h-0 flex-col gap-4 overflow-y-auto p-1">
-        <Field>
-          <RequiredLabel htmlFor={nameId}>{t("name")}</RequiredLabel>
-          <Input
-            id={nameId}
-            value={name}
-            required
-            className="font-mono"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder={t("table.nameExample")}
-            aria-invalid={takenBy !== undefined || badName}
-            onChange={(changed) => setName(changed.target.value)}
-          />
-          {takenBy ? (
-            <FieldError>{t("nameOf", { file: fileName(takenBy.path) })}</FieldError>
-          ) : (
-            badName && <FieldError>{t("table.badName")}</FieldError>
-          )}
-        </Field>
+        <RequiredTextField
+          id={nameId}
+          label={t("name")}
+          value={name}
+          className="font-mono"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={t("table.nameExample")}
+          error={
+            takenBy
+              ? t("nameOf", { file: fileName(takenBy.path) })
+              : badName
+                ? t("table.badName")
+                : emptyName
+                  ? say("create.noName")
+                  : undefined
+          }
+          onChange={(changed) => setName(changed.target.value)}
+        />
         <ColumnRows
           rows={rows}
           tables={tables}

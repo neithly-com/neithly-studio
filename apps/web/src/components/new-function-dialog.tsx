@@ -3,6 +3,7 @@ import {
   createFunction,
   functionPathOf,
   type NewFunction,
+  say,
   slugOf,
 } from "@repo/element-index";
 import { SquareFunction } from "lucide-react";
@@ -11,9 +12,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { FolderElementDialog, useModuleElement } from "#src/components/folder-element-dialog";
-import { Field, FieldError } from "#src/components/ui/field";
-import { Input } from "#src/components/ui/input";
-import { RequiredLabel } from "#src/components/ui/required-label";
+import { RequiredTextField } from "#src/components/ui/required-text-field";
 import { fileName } from "#src/lib/editor/files";
 
 // « Nouvelle fonction » (mockup V3-nouvel-element, lot 8 of the big test): its file in the folder
@@ -90,7 +89,9 @@ export function NewFunctionDialog({
     });
 
   // A name taken is said under its field, once.
-  const shown = moduleElement.folderError ?? (tried && !takenBy ? problem : undefined) ?? failure;
+  const emptyName = tried && fn.slug === "";
+  const shown =
+    moduleElement.folderError ?? (tried && !takenBy && !emptyName ? problem : undefined) ?? failure;
   return (
     <FolderElementDialog
       folder={folder}
@@ -108,22 +109,24 @@ export function NewFunctionDialog({
       disabled={takenBy !== undefined || placeProblem !== undefined || !module.data}
       onSubmit={() => void submit()}
     >
-      <Field>
-        <RequiredLabel htmlFor={nameId}>{t("name")}</RequiredLabel>
-        <Input
-          id={nameId}
-          ref={nameRef}
-          value={typed}
-          required
-          className="font-mono"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder={t("function.nameExample")}
-          aria-invalid={takenBy !== undefined}
-          onChange={(changed) => setTyped(slugTyped(changed.target.value))}
-        />
-        {takenBy && <FieldError>{t("nameOf", { file: fileName(takenBy.path) })}</FieldError>}
-      </Field>
+      <RequiredTextField
+        id={nameId}
+        label={t("name")}
+        ref={nameRef}
+        value={typed}
+        className="font-mono"
+        autoComplete="off"
+        spellCheck={false}
+        placeholder={t("function.nameExample")}
+        error={
+          takenBy
+            ? t("nameOf", { file: fileName(takenBy.path) })
+            : emptyName
+              ? say("create.functionName")
+              : undefined
+        }
+        onChange={(changed) => setTyped(slugTyped(changed.target.value))}
+      />
       {pieces.note}
     </FolderElementDialog>
   );
