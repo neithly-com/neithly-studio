@@ -2662,6 +2662,12 @@ describe("adding a module to a project", () => {
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     await screen.getByRole("button", { name: "Routes" }).click();
     const dialog = screen.getByRole("dialog", { name: "Routes de Basic Auth dans Boutique" });
+    // The preview of the addresses is not answered: a line says so, and nothing is blocked (#2091).
+    await expect
+      .element(
+        dialog.getByText("Le changement d'adresse des autres extensions n'a pas pu être vérifié."),
+      )
+      .toBeVisible();
     await dialog.getByRole("textbox", { name: "Chemin" }).first().fill("/login");
     await dialog.getByRole("button", { name: "Enregistrer en brouillons" }).click();
 

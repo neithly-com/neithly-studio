@@ -82,7 +82,7 @@ export function RouteOverridesForm({
     ),
   );
   // Saving rewrites the runtime of the project whatever is changed: the addresses that move under
-  // its prefix are said before. Left out when the preview cannot be read, since it only informs.
+  // its prefix are said before. When the preview cannot be read, a line says so and nothing blocks.
   const moved = useQuery({
     queryKey: ["extension-overrides-preview", project.id, extension.id, branch],
     queryFn: () =>
@@ -124,12 +124,18 @@ export function RouteOverridesForm({
       }}
     >
       <p className="text-sm text-muted-foreground">{t("routes.hint")}</p>
+      {/* Beside the list, so that it keeps the width of the cards when a scroll bar narrows them. */}
       {moved.data !== undefined && (
-        <AddressChanges
-          cause="routes"
-          changes={moved.data.addressChanges}
-          prefix={moved.data.globalPrefix}
-        />
+        <div className={cn(overflowing && "pr-2")}>
+          <AddressChanges
+            cause="routes"
+            changes={moved.data.addressChanges}
+            prefix={moved.data.globalPrefix}
+          />
+        </div>
+      )}
+      {moved.isError && (
+        <p className="text-xs text-muted-foreground">{t("add.addressChanges.unchecked")}</p>
       )}
       <ul
         ref={scroller}
