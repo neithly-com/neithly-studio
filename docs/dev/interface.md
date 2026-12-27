@@ -191,9 +191,14 @@ forms; this guide says how they look and respond.
   `components/project-activity.tsx`; the menu is `components/activity-menu.tsx`). It lists what the
   tool does and says that is not worth a badge: the repository (no repository, no remote, remote
   down, history rewritten, commits on the remote), Local in the desktop application, the disk, the
-  role (« Read only »), and in the editor the jobs of the branch (checks, tests, packages,
-  migration, Dev). A row is an `ActivityRow` (it unfolds what acts on it) or an `ActivityNote` (a
-  link or one action). The execution server and the errors of the code keep a badge of their own,
+  role (« Read only »), and the jobs of the branch (checks, tests, packages, Dev; the migration too
+  in the editor). Outside the editor they are those of the branch it opens on (`BranchActivity`,
+  `startBranchOf`). A row is an `ActivityRow` (it unfolds what acts on it) or an `ActivityNote` (a
+  link or one action). Both draw the state as a dot (red a failure, amber a warning, green what is
+  well, a hollow circle what never ran, a spinner while it runs) and may carry at their right the
+  button that puts it right (`LineAction`: « Run again », « Retry the installation », « Link a
+  repository », « Run »); the editor's own « Run again » under an unfolded row gives way to it. The
+  list goes from what fails to what is well. The execution server and the errors of the code keep a badge of their own,
   and the production mark and the page's actions stay beside. The button is grey; a row that
   failed counts on it in red, a warning in amber (`Activity · n`); a state that is only worth
   knowing, such as tests never run or no remote, fills the list and never colours it. A new status

@@ -18,11 +18,11 @@ import {
 import type { BranchComparison, Project } from "#src/api/generated/api.schemas";
 import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
 import { BranchSelect } from "#src/components/branch-select";
-import { failedStepOf } from "#src/components/checks-status";
 import { ConfirmHeading } from "#src/components/confirmation";
 import { MergeFixes } from "#src/components/extensions/merge-fixes";
 import { type FoldItem, FoldList } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
+import { failedStepOf } from "#src/components/job-words";
 import { LoadError } from "#src/components/load-state";
 import { refusedBy } from "#src/components/migration-fix/trial-summary";
 import { losesRows, MigrationWarnings } from "#src/components/migration-warnings";

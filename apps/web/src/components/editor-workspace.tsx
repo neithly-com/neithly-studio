@@ -34,16 +34,13 @@ import {
   useReadRepositoryFiles,
 } from "#src/api/generated/api";
 import type { Project, Repository } from "#src/api/generated/api.schemas";
+import { ChecksStatus } from "#src/components/branch-checks";
 import { BranchMenu } from "#src/components/branch-menu";
 import { ChangesDialog } from "#src/components/changes-dialog";
-import {
-  ChecksStatus,
-  DevStatus,
-  LockfileStatus,
-  MigrationsStatus,
-} from "#src/components/checks-status";
+import { MigrationsStatus } from "#src/components/checks-status";
 import { DeleteFileDialog } from "#src/components/delete-file-dialog";
 import { deleteAsDrafts, type DeletionPlan, deletionPlan } from "#src/components/deletion-plan";
+import { DevStatus } from "#src/components/dev-status";
 import { NewPageDialog } from "#src/components/documentation/new-page-dialog";
 import { filesWithDrafts } from "#src/components/documentation/pages";
 import { EditorHome } from "#src/components/editor-home";
@@ -53,6 +50,7 @@ import { FilePane } from "#src/components/file-pane";
 import { FormError } from "#src/components/form";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { QueryState } from "#src/components/load-state";
+import { LockfileStatus } from "#src/components/lockfile-status";
 import {
   importersOf,
   importRewrites,
@@ -92,6 +90,7 @@ import {
 } from "#src/components/use-language-server";
 import { WritersOnly } from "#src/components/writers-only";
 import { anyDraftUnsaved, draftQueue, subscribeDraftsUnsaved } from "#src/lib/editor/draft-queue";
+import { devOf } from "#src/lib/editor/editor-branch";
 import { folderOf, foldersAbove, languageOf } from "#src/lib/editor/files";
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
 import { countable, installDue, silenced } from "#src/lib/editor/install-due";
@@ -398,9 +397,7 @@ export function EditorWorkspace({
   const paneSaysIt = Boolean(path) && !test && drafts.data === undefined;
   const creationRefused = drafts.data === undefined || protectedBy !== undefined || !canWrite;
   // Dev, when it runs this branch: each commit deploys it.
-  const devHere = project.environments.find(
-    (environment) => environment.deployedByTool && (environment.branch ?? "dev") === branch,
-  );
+  const devHere = devOf(project, branch);
 
   // An empty file, as a draft that creates it from the head the drafts were read at: the API
   // refuses it if the branch, or a draft, has it since.
