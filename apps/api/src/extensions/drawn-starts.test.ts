@@ -51,12 +51,18 @@ describe("the drawing of a workflow of an extension", () => {
     expect(drawingOf(stored(), "src/none.workflow.ts", warn)).toBeNull();
   });
 
-  it("is null for a file larger than the limit, which is not even read", () => {
+  it("is null for a file larger than the limit", () => {
     write(
       "src/thank.workflow.ts",
       `${workflow("async () => {}")}// ${"x".repeat(MAX_DRAWN_KB * 1024)}\n`,
     );
     expect(drawingOf(stored(), "src/thank.workflow.ts", warn)).toBeNull();
+  });
+
+  it("is null, with a warning, for a file that cannot be read at all", () => {
+    mkdirSync(join(folder, "src/folder.workflow.ts"));
+    expect(drawingOf(stored(), "src/folder.workflow.ts", warn)).toBeNull();
+    expect(warn).toHaveBeenCalledOnce();
   });
 
   it("is null for a file the reader cannot make a workflow of, without a warning", () => {
