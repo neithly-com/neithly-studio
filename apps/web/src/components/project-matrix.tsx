@@ -459,7 +459,7 @@ function EnvironmentHead({
         </span>
         <Link
           {...overviewLink(place)}
-          className="hit-area shrink-0 font-medium underline-offset-4 hover:underline"
+          className="hit-area font-medium underline-offset-4 hover:underline"
         >
           {environment.name}
         </Link>

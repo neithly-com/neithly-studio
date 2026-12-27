@@ -95,14 +95,16 @@ describe("the overview of a project and the deploy of Dev", () => {
   });
 });
 
+/** Of several words, it goes to the next line rather than pushing the gear. */
+const LONG = "Pre production for the partners of the north";
 const NEXT = "Voir l’environnement suivant";
 
 it("keeps the gear of each environment in its cell when the state has no room (#2196)", async () => {
   await page.viewport(1440, 900);
-  const environments = ["Local", "Dev", "Staging", "Production"].map((name, index) => ({
+  const environments = ["Local", "Dev", LONG, "Production"].map((name, index) => ({
     ...boutique.environments[0]!,
     id: `0198f0b2-0000-7000-8000-0000000000e${index}`,
-    slug: name.toLowerCase(),
+    slug: name.toLowerCase().replaceAll(" ", "-"),
     name,
     protected: index > 1,
     deployedByTool: false,
