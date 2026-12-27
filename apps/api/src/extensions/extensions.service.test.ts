@@ -319,6 +319,26 @@ describe("the extensions of the instance", () => {
     expect(listed[0]!.uses).toEqual([use]);
   });
 
+  it("gives what a repository offers with its descriptions in other languages, if well written (#2410)", async () => {
+    const kind = (id: string, descriptions?: unknown) => {
+      const { type: _type, ...rest } = django("1.0.0", id);
+      return JSON.stringify({
+        ...rest,
+        id: `alice/${id}`,
+        manifest: 2,
+        kind: "app-kind",
+        descriptions,
+      });
+    };
+    const { gitHub } = github({
+      "django/extension.json": kind("django", { fr: "Une API." }),
+      "go/extension.json": kind("go"),
+    });
+    const { extensions } = service(gitHub, temporary());
+    const offered = (await extensions.sources("alice/extensions")).extensions;
+    expect(offered.map((one) => one.descriptions)).toEqual([{ fr: "Une API." }, undefined]);
+  });
+
   it("tells what a repository offers at its latest tag, each folder with an extension.json", async () => {
     const { gitHub } = github({
       "django/extension.json": JSON.stringify(django()),

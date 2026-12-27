@@ -116,6 +116,7 @@ import {
 } from "./table-matches";
 import { dropPeople, mayLeaveOut, warnOfSignIns } from "./table-people";
 import { type ProjectRoute, takenByProject } from "./taken-routes";
+import { labelled } from "./type-labels";
 
 export { planDefaultOf, planSettingsOf };
 
@@ -1187,7 +1188,8 @@ export class ProjectExtensionsService {
       const files = await this.tableFiles(projectId, body.branch, reader);
       const chosen = body.tableTypes ?? [];
       const nameOf = (each: string) => this.nameOf(each);
-      if (asksTables) tableTypes = matchInstalled(result, slugs, chosen, files, nameOf);
+      if (asksTables)
+        tableTypes = labelled(matchInstalled(result, slugs, chosen, files, nameOf), inputs);
       warnOfSignIns(result, slugs, files, nameOf);
       if (asksTables && result.problems.length === 0) {
         await writeNewPerson(result, slugs, files, (path) =>
