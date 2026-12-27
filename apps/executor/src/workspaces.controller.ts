@@ -334,7 +334,7 @@ const toolAdditionsSchema = toolMarksSchema.extend({
   files: z
     .array(toolFilesSchema.element.extend({ before: z.string().optional() }))
     .min(1)
-    .max(5000),
+    .max(MAX_FILES),
 });
 
 /** What the tool writes today for a project, over the last commit of its code (K2). */
