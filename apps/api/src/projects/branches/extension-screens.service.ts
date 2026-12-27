@@ -126,6 +126,7 @@ export class ExtensionScreensService {
    * What `of` found, by the state it read: the project and branch, the head, the drafts (with when
    * each was saved) and the registry that vouched for it. A commit or a draft changes the key, so
    * nothing stale is ever served; the rights of the caller are checked by the route before it asks.
+   * A sequence of the registry names one signed payload, so it is enough to tell registries apart.
    * The few entries kept are the screens of the branches being worked on (#2073: reading every
    * file of every extension took about a second each time a page opened).
    */
@@ -147,10 +148,16 @@ export class ExtensionScreensService {
     ]);
     const held = this.found.get(key);
     if (held) return held;
-    const reading = this.read(projectId, branch, changes, verdict);
+    const degraded = { value: false };
+    const reading = this.read(projectId, branch, changes, verdict, degraded);
     this.found.set(key, reading);
-    // A failure is not kept, and the oldest entry goes when there are too many.
-    reading.catch(() => this.found.delete(key));
+    // A failure is not kept, nor a read that left a file out (an unreadable file would stay
+    // missing until the next commit, which may never come on a quiet branch); the oldest entry
+    // goes when there are too many.
+    reading.then(
+      () => degraded.value && this.found.get(key) === reading && this.found.delete(key),
+      () => this.found.get(key) === reading && this.found.delete(key),
+    );
     for (const oldest of this.found.keys()) {
       if (this.found.size <= ExtensionScreensService.KEPT) break;
       this.found.delete(oldest);
@@ -163,6 +170,7 @@ export class ExtensionScreensService {
     branch: string,
     changes: Awaited<ReturnType<DraftsService["list"]>>,
     verdict: Extract<RegistryVerdict, { ok: true }> | null,
+    degraded: { value: boolean },
   ): Promise<ExtensionScreens> {
     const files = await this.repositories.fileList(projectId, branch);
     const changed = new Map(changes.drafts.map((draft) => [draft.path, draft.kind]));
@@ -181,7 +189,8 @@ export class ExtensionScreensService {
         .file(projectId, branch, path)
         .catch(ifUnreadable)
         .catch((error: unknown) => {
-          // The other screens are still shown.
+          // The other screens are still shown, but this answer is not kept.
+          degraded.value = true;
           this.logger.warn(`${path} of ${projectId} is not read: ${messageOf(error)}`);
         });
       return file?.content ?? undefined;
