@@ -30,9 +30,10 @@ import { withWorkflowsPoint } from "@repo/extensions/fixtures";
 import { runtimeFiles } from "@repo/extensions/runtime-files";
 
 import { blockDocument, type BlockDocument, blockFilesOf, importBlock } from "./blocks";
-import { checkRestarts } from "./check-restarts";
+import { checkRestarts, checkUpdate } from "./check-restarts";
 import {
   addExtension,
+  changesOf,
   fileOf,
   LETTERS,
   removeExtension,
@@ -533,9 +534,8 @@ async function check(keep: boolean) {
   }
   // An extension that sends an event to the engine of the boutique, and a workflow it starts; its own
   // workflows, in both applications.
-  const takeBack = withWorkflowsPoint();
+  withWorkflowsPoint();
   const { written } = addExtension(PROJECT, TICKETS, ["api", "shipping"]);
-  takeBack();
   cpSync(
     join(FIXTURES, TICKETS.folder, "witness-events.test.ts"),
     join(PROJECT, "apps/api/src/witness-events.test.ts"),
@@ -568,6 +568,15 @@ async function check(keep: boolean) {
   run("pnpm turbo run lint typecheck test build");
   console.log("\nIts applications, killed while the workflows of the extension run.");
   await checkRestarts(PROJECT, ["api", "shipping"]);
+  console.log("\nThe extension updated while one of its workflows waits, then added again.");
+  await checkUpdate(
+    PROJECT,
+    "api",
+    changesOf(PROJECT, ["api", "shipping"], () => {
+      run("pnpm install --no-frozen-lockfile");
+      run("pnpm turbo run lint typecheck build");
+    }),
+  );
 
   console.log("\nThe generated project passes its full check.");
   if (keep) {

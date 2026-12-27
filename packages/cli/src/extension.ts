@@ -6,8 +6,10 @@ import { runInNewContext } from "node:vm";
 import { readFile as readElements } from "@repo/element-index";
 import * as sdk from "@repo/extension-sdk";
 import { type BuildDefinition, type BuiltPlan, buildPlans } from "@repo/extensions/build";
-import { checkExtension, type ImageInfo, readImage } from "@repo/extensions/check";
+import { checkExtension, compareVersions, type ImageInfo, readImage } from "@repo/extensions/check";
 import { manifestOf } from "@repo/extensions/manifest";
+
+import { isShallow, previousVersion } from "#src/previous-version";
 
 /**
  * `neithly-studio extension build | check` (ADR 0051): what an author of an extension runs in its
@@ -171,7 +173,7 @@ const textsOfNodes = (files: Record<string, string>) =>
     )
     .flatMap((texts) => texts?.en ?? []);
 
-/** The first level of the check: the problems, none when it passes. */
+/** The first level of the check: the problems, none when it passes, and what the author has to know. */
 export async function checkExtensionFolder(folder: string) {
   const { files, images } = await readExtension(folder);
   let manifest: unknown;
@@ -181,11 +183,18 @@ export async function checkExtensionFolder(folder: string) {
   } catch {
     manifest = undefined;
   }
-  return checkExtension({
-    manifest,
-    definition: definitionIn(files),
-    files,
-    images,
-    texts: textsOfNodes(files),
-  });
+  const { version } = (manifest ?? {}) as { version?: unknown };
+  const previous = await previousVersion(folder, version);
+  const notes =
+    previous === undefined && (await isShallow(folder))
+      ? [
+          "The git history is shallow, with no version before this one: what changed since was not compared.",
+        ]
+      : compareVersions(previous?.files ?? {}, files).notices;
+  const definition = definitionIn(files);
+  const texts = textsOfNodes(files);
+  return {
+    problems: checkExtension({ manifest, definition, files, images, previous, texts }),
+    notes,
+  };
 }

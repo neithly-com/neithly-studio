@@ -1,7 +1,9 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 
+import { messageOf } from "#src/projects/background";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import type { ReadShown } from "#src/projects/branches/shown-files";
+import { ExecutorError } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
 /** A branch as the editor showed it at one moment. */
@@ -10,6 +12,8 @@ type Shown = { head: string; read: ReadShown };
 /** How the tool changes a branch: as drafts the developer reads and commits (ADR 0091). */
 @Injectable()
 export class BranchChanges {
+  private readonly logger = new Logger(BranchChanges.name);
+
   constructor(
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
     @Inject(DraftsService) private readonly drafts: DraftsService,
@@ -83,7 +87,11 @@ export class BranchChanges {
             content: change.content,
           });
           return { ...change, content };
-        } catch {
+        } catch (error) {
+          // Refused, the code cannot be formatted; else the executor failed.
+          if (!(error instanceof ExecutorError && error.statusCode < 500)) {
+            this.logger.warn(`${change.path} is not formatted: ${messageOf(error)}`);
+          }
           return change;
         }
       }),

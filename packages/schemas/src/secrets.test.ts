@@ -34,6 +34,12 @@ describe("findSecrets", () => {
     expect(kinds("a.ts", "ghp_" + "a".repeat(36))).toEqual(["github_token"]);
   });
 
+  it("flags a password only when its value has a digit or a sign, and is not an address", () => {
+    expect(kinds("a.yml", "password: hunter2hunter2")).toEqual(["plain_secret"]);
+    expect(kinds("a.yml", "password: onlylettersinhere")).toEqual([]);
+    expect(kinds("a.yml", "token: https://example.test/path1")).toEqual([]);
+  });
+
   it("says nothing of ordinary text", () => {
     expect(kinds("README.md", "Set sk_live_xxx in the console. The key is a secret.")).toEqual([]);
     expect(kinds("pnpm-lock.yaml", "AKIAIOSFODNN7EXAMPLE")).toEqual([]);

@@ -219,6 +219,7 @@ export const adminCallsSchema = z.object({
 
 /** Revision 25: which workflow, by its slug. */
 export const callProblemsQuerySchema = z.object({ workflow: z.string().min(1).max(200) });
+export type CallProblemsQuery = z.output<typeof callProblemsQuerySchema>;
 
 /** Revision 25: why the last calls of a workflow were refused or failed, the newest first. */
 export const adminCallProblemsSchema = z.object({
@@ -826,6 +827,7 @@ export const rankedStatsQuerySchema = statsQuerySchema.extend({
 });
 export const stepStatsQuerySchema = rankedStatsQuerySchema.omit({ bucket: true });
 export type StatsQuery = z.infer<typeof statsQuerySchema>;
+export type RunConditions = z.output<typeof runConditionsSchema>;
 export type RankedStatsQuery = z.infer<typeof rankedStatsQuerySchema>;
 export type StepStatsQuery = z.infer<typeof stepStatsQuerySchema>;
 
