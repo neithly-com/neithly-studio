@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { LOCK_FILE, readLock } from "@repo/extensions/apply";
 import { ExtensionStore } from "@repo/extensions/store";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { GitHub } from "#src/extensions/github";
 import type { MarketplaceService } from "#src/extensions/marketplace.service";
@@ -739,6 +739,24 @@ describe("adding a module to a project", () => {
     expect(formatted).toContain(LOCK_FILE);
     expect(formatted.every((path) => /\.(ts|json)$/.test(path))).toBe(true);
     expect(commits[0]!.changes.map((change) => change.path).sort()).toEqual([...formatted].sort());
+  });
+
+  it("adds the files as they are when they cannot be formatted, and logs only a failure of the executor", async () => {
+    for (const [status, problem, logs] of [
+      [400, "invalid", false],
+      [503, "executor_unavailable", true],
+    ] as const) {
+      const { extensions, commits } = service();
+      const warn = vi.spyOn(extensions["logger"], "warn").mockImplementation(() => {});
+      vi.spyOn(extensions["repositories"], "format").mockRejectedValue(
+        new ExecutorError(status, problem, "No format"),
+      );
+      await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
+      expect(commits[0]!.changes.map((change) => change.path)).toContain(LOCK_FILE);
+      const line = expect.stringContaining(`${LOCK_FILE} is not formatted: No format`);
+      if (logs) expect(warn).toHaveBeenCalledWith(line);
+      else expect(warn).not.toHaveBeenCalledWith(line);
+    }
   });
 
   it("refuses an application of another kind, and an extension the instance does not have", async () => {

@@ -76,7 +76,7 @@ import { messageOf } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import type { ReadShown } from "#src/projects/branches/shown-files";
-import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-client";
+import { ExecutorClient, ExecutorError, ifMissing } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
 
@@ -889,8 +889,9 @@ export class ProjectExtensionsService {
             // The list the tool writes, where the constant is made.
             .filter((path) => !path.endsWith("/src/extensions.ts"));
           found.set(constant, users.toSorted());
-        } catch {
+        } catch (error) {
           // Nothing is told: it is kept.
+          this.logger.warn(`The search for ${constant} failed: ${messageOf(error)}`);
         }
       }),
     );
@@ -939,7 +940,11 @@ export class ProjectExtensionsService {
             content: change.content,
           });
           return { ...change, content };
-        } catch {
+        } catch (error) {
+          // Refused, the code cannot be formatted; else the executor failed.
+          if (!(error instanceof ExecutorError && error.statusCode < 500)) {
+            this.logger.warn(`${change.path} is not formatted: ${messageOf(error)}`);
+          }
           return change;
         }
       }),
