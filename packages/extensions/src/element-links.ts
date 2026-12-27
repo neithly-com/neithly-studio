@@ -24,10 +24,17 @@ function importsOf(file: string, text: string, copied: ReadonlySet<string>) {
       if (part === "..") parts.pop();
       else if (part !== "." && part !== "") parts.push(part);
     }
+    // `./x.js` names `x.ts` in code written for Node's resolution: both are tried.
     const base = parts.join("/");
-    const target = [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`].find((path) =>
-      copied.has(path),
-    );
+    const bare = base.replace(/\.(?:m?js|jsx)$/, "");
+    const target = [
+      base,
+      `${base}.ts`,
+      `${base}.tsx`,
+      `${base}/index.ts`,
+      `${bare}.ts`,
+      `${bare}.tsx`,
+    ].find((path) => copied.has(path));
     if (target !== undefined) found.push(target);
   }
   return found;
@@ -44,6 +51,15 @@ function reach(from: Iterable<string>, imports: ReadonlyMap<string, readonly str
   }
   return seen;
 }
+
+/** The operations that are an element of their own: the others are code the extension keeps. */
+const ELEMENT_OPERATIONS: ReadonlySet<string> = new Set([
+  "table",
+  "route",
+  "workflow",
+  "event",
+  "env",
+]);
 
 const rootOf = (element: PlanElement) => (element.file === undefined ? [] : [element.file]);
 
@@ -65,10 +81,10 @@ export function followLinks(
   );
   // What always stays: the files of an element that is on, and those an operation that is not an
   // element names (a hook, a node, a provider, a check).
+  // By the kind of the operation, not by its file: a hook may name the file of a route, and that
+  // file stays when the route goes.
   const alone = (operation: PlanOperation) =>
-    operation.op !== "files" &&
-    "file" in operation &&
-    !elements.some((e) => e.file === operation.file);
+    operation.op !== "files" && !ELEMENT_OPERATIONS.has(operation.op) && "file" in operation;
   const stays = reach(
     [
       ...elements.filter((e) => e.kind !== "file" && !off.has(e.id)).flatMap(rootOf),

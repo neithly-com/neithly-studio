@@ -96,4 +96,44 @@ describe("what an element that is off takes with it", () => {
       ...followLinks(plan2, (path) => files[path], new Set(["route:POST /f"])).keys(),
     ]).toEqual(["file:src/shared/reset/index.ts"]);
   });
+  it("reads `./x.js` as the file `x.ts` it stands for, so that a file still used stays", () => {
+    const files: Record<string, string> = {
+      "src/a.route.ts": `import { x } from "./shared.js";\n`,
+      "src/b.route.ts": `import { x } from "./shared.js";\n`,
+      "src/shared.ts": `export const x = 1;\n`,
+    };
+    const both = planSchema.parse({
+      plan: 1,
+      settings: {},
+      operations: [
+        { op: "files", paths: Object.keys(files) },
+        { op: "route", method: "GET", path: "/a", file: "src/a.route.ts" },
+        { op: "route", method: "GET", path: "/b", file: "src/b.route.ts" },
+      ],
+    });
+    const read2 = (path: string) => files[path];
+    expect(followLinks(both, read2, new Set(["route:GET /a"]))).toEqual(new Map());
+    expect([...followLinks(both, read2, new Set(["route:GET /a", "route:GET /b"])).keys()]).toEqual(
+      ["file:src/shared.ts"],
+    );
+  });
+
+  it("keeps what a file imports when a hook names the file of a route that is off", () => {
+    const files: Record<string, string> = {
+      "src/a.route.ts": `import { x } from "./helper";\n`,
+      "src/helper.ts": `export const x = 1;\n`,
+    };
+    const hooked = planSchema.parse({
+      plan: 1,
+      settings: {},
+      operations: [
+        { op: "files", paths: Object.keys(files) },
+        { op: "route", method: "GET", path: "/a", file: "src/a.route.ts" },
+        { op: "hook", at: "nestjs.imports@1", file: "src/a.route.ts" },
+      ],
+    });
+    expect(followLinks(hooked, (path) => files[path], new Set(["route:GET /a"]))).toEqual(
+      new Map(),
+    );
+  });
 });

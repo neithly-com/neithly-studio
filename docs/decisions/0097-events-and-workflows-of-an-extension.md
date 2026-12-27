@@ -171,7 +171,8 @@ flowchart LR
   served, and the screen says why. The tool reads the links from the code and the author declares nothing: the static
   imports between the files of the package (`element-links.ts`) and the names of the variables found in their text.
   Only a free file and a variable follow; a table, a workflow, a route or an event is never turned off for the
-  developer. What the reading misses (a dynamic import, a name built in code) leaves the element on, so it is never
+  developer. An import with a literal path is read, `import("./x")` included, and `./x.js` stands for `x.ts`. What the
+  reading misses (a name built in code, an import by a computed path) leaves the element on, so it is never
   turned off wrongly. The lock keeps only what the developer chose: the rest is read again at each add and update.
 - **Left for later tasks**: turning off a table already created while keeping its data, and the screens.
 
