@@ -148,7 +148,7 @@ export function ElementDialog(
   const { t } = useTranslation("creating");
   return (
     <FormDialog
-      className="flex w-[min(calc(100vw-2rem),36rem)] max-w-none flex-col gap-4 p-5"
+      className="flex flex-col gap-4 p-5"
       {...props}
       placement="top"
       submitLabel={t("create")}

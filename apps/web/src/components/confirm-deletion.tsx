@@ -158,7 +158,7 @@ export function ConfirmDeletion({
           }
         }}
         // Its buttons stay on a low screen, such as a phone on its side: what it says scrolls.
-        className="flex max-h-[calc(100dvh-2rem)] max-w-[27.5rem] flex-col p-5"
+        className="flex max-h-[calc(100dvh-2rem)] flex-col p-5"
         // Done, the page that follows gives the focus to its heading.
         finalFocus={() => !deleted.current}
       >

@@ -70,7 +70,7 @@ export function DeleteBranchDialog({
       onOpenChange={(next) => {
         if (!busy) onOpenChange(next);
       }}
-      className="max-w-[30rem] p-5"
+      className="p-5"
       finalFocus={finalFocus}
     >
       <Deletion

@@ -74,7 +74,7 @@ export function UsedBy({
       >
         <ListTree aria-hidden />
       </IconButton>
-      <DialogShell open={open} onOpenChange={setOpen} className="max-w-lg p-5">
+      <DialogShell open={open} onOpenChange={setOpen} className="p-5">
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <Dialog.Title className="text-base font-semibold">

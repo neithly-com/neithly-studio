@@ -65,7 +65,7 @@ export function ShortcutsDialog({
       initialFocus={title}
       finalFocus={finalFocus}
       viewportClassName="px-4"
-      className="max-h-[min(calc(100dvh-2rem),48rem)] max-w-lg [scrollbar-width:thin] overflow-y-auto overscroll-contain p-5"
+      className="max-h-[min(calc(100dvh-2rem),48rem)] [scrollbar-width:thin] overflow-y-auto overscroll-contain p-5"
     >
       <div className="flex items-center justify-between gap-3">
         <Dialog.Title ref={title} tabIndex={-1} className="text-base font-semibold outline-none">

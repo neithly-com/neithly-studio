@@ -23,13 +23,13 @@ export function FormDialog({
   onOpenChange,
   onClose,
   children,
-  className = "flex w-[min(calc(100vw-2rem),32rem)] max-w-none flex-col gap-4 p-5",
+  className = "flex flex-col gap-4 p-5",
   formClassName = "flex flex-col gap-4",
   actionsClassName,
   ...dialog
 }: Pick<
   ComponentProps<typeof DialogShell>,
-  "open" | "onOpenChange" | "initialFocus" | "placement"
+  "open" | "onOpenChange" | "initialFocus" | "placement" | "size"
 > & {
   icon: LucideIcon;
   title: string;

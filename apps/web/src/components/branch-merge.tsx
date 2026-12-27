@@ -325,7 +325,7 @@ export function BranchMergeDialog({
       alert={environment !== undefined}
       open={open}
       onOpenChange={close}
-      className="max-w-[30rem] p-5"
+      className="p-5"
       initialFocus={environment !== undefined ? field : undefined}
       finalFocus={finalFocus}
     >

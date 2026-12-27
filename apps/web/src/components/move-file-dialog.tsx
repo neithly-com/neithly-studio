@@ -88,7 +88,7 @@ export function MoveFileDialog({
         if (!sending) onOpenChange(next);
       }}
       finalFocus={finalFocus}
-      className="flex w-[min(calc(100vw-2rem),30rem)] flex-col gap-4 p-5"
+      className="flex flex-col gap-4 p-5"
     >
       <div className="flex flex-col gap-1">
         <Dialog.Title className="text-base font-semibold">

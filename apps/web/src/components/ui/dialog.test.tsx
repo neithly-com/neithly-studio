@@ -46,3 +46,42 @@ describe("a dialog taller than the screen", () => {
     },
   );
 });
+
+describe("the two sizes of a dialog", () => {
+  it.each([
+    ["standard", 480],
+    ["large", 720],
+  ] as const)("a %s dialog is %i px wide at the root font of the console", async (size, width) => {
+    await page.viewport(1366, 768);
+    const screen = await render(
+      <DialogShell open onOpenChange={() => {}} label="Sized" size={size} className="p-5">
+        <p>Content</p>
+      </DialogShell>,
+    );
+    // The layout width: its entrance scales it, which `getBoundingClientRect` would count.
+    const dialog = screen.getByRole("dialog", { name: "Sized" }).element();
+    expect(Number.parseFloat(getComputedStyle(dialog).width)).toBe(width);
+  });
+
+  it("is a standard dialog when no size is given", async () => {
+    await page.viewport(1366, 768);
+    const screen = await render(
+      <DialogShell open onOpenChange={() => {}} label="Sized" className="p-5">
+        <p>Content</p>
+      </DialogShell>,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Sized" }).element();
+    expect(Number.parseFloat(getComputedStyle(dialog).width)).toBe(480);
+  });
+
+  it("stays 2rem short of a phone screen", async () => {
+    await page.viewport(390, 760);
+    const screen = await render(
+      <DialogShell open onOpenChange={() => {}} label="Sized" size="large" className="p-5">
+        <p>Content</p>
+      </DialogShell>,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Sized" }).element();
+    expect(Number.parseFloat(getComputedStyle(dialog).width)).toBe(390 - 30);
+  });
+});

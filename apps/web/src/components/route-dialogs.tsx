@@ -277,7 +277,8 @@ export function NewRouteDialog({
         onOpenChange(next);
       }}
       placement="top"
-      className="flex w-[min(calc(100vw-2rem),40rem)] max-w-none flex-col gap-4 p-5"
+      size="large"
+      className="flex flex-col gap-4 p-5"
     >
       <Dialog.Title className="flex items-center gap-2 text-base font-semibold">
         <Globe aria-hidden className="size-4 text-muted-foreground" />
@@ -529,7 +530,7 @@ export function ReadRowsDialog({
         onOpenChange(next);
       }}
       placement="top"
-      className="flex w-[min(calc(100vw-2rem),32rem)] max-w-none flex-col gap-4 p-5"
+      className="flex flex-col gap-4 p-5"
     >
       <Dialog.Title className="text-base font-semibold">{t("flows.read.title")}</Dialog.Title>
       <form
@@ -607,7 +608,7 @@ export function RemoveRouteDialog({
         if (!next) reset();
         onOpenChange(next);
       }}
-      className="flex w-[min(calc(100vw-2rem),28rem)] max-w-none flex-col gap-4 p-5"
+      className="flex flex-col gap-4 p-5"
     >
       <Dialog.Title className="text-base font-semibold">
         {t("flows.remove.title", { route })}

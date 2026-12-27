@@ -301,7 +301,7 @@ export function StartField({
       <DialogShell
         open={asked !== undefined}
         onOpenChange={(open) => !open && setAsked(undefined)}
-        className="flex w-[min(calc(100vw-2rem),30rem)] max-w-none flex-col gap-3 p-5"
+        className="flex flex-col gap-3 p-5"
       >
         {asked && (
           <>

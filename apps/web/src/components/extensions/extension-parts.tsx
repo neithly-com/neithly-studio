@@ -275,7 +275,7 @@ export function Uninstall({
             setFailure(undefined);
           }
         }}
-        className="flex max-w-[27.5rem] flex-col gap-4 p-5"
+        className="flex flex-col gap-4 p-5"
       >
         <ConfirmHeading
           title={t("uninstall.title", { name: extension.name })}
