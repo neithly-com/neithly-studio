@@ -758,7 +758,7 @@ export function EnvironmentForm({
             setFailures(undefined);
           }
         }}
-        className="max-w-[27.5rem] p-5"
+        className="p-5"
       >
         <div className="flex flex-col gap-4">
           <ConfirmHeading plain title={t("form.saveAnywayTitle")} />

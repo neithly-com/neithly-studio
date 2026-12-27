@@ -170,9 +170,7 @@ export function DialogView({
       alert={confirm?.tone === "danger"}
       label={say(component.title)}
       className={cn(
-        drawer
-          ? "ml-auto h-svh max-h-none max-w-md rounded-none border-y-0 border-r-0"
-          : "max-w-lg",
+        drawer ? "ml-auto h-svh max-h-none max-w-md rounded-none border-y-0 border-r-0" : undefined,
       )}
       viewportClassName={drawer ? "px-0 py-0" : undefined}
     >

@@ -151,7 +151,8 @@ export function BulkRowsDialog({
       onOpenChange={(next) => {
         if (sending === undefined) onOpenChange(next);
       }}
-      className="flex max-h-[calc(100dvh-2rem)] w-[min(calc(100vw-2rem),48rem)] flex-col gap-3 overflow-y-auto p-5"
+      size="large"
+      className="flex max-h-[calc(100dvh-2rem)] flex-col gap-3 overflow-y-auto p-5"
     >
       <Dialog.Title className="text-base font-semibold">
         <Trans

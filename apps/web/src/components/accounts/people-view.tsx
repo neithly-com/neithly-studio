@@ -216,7 +216,7 @@ function RemoveDialog({
       onOpenChange={(open) => {
         if (!open && !remove.isPending) onClose();
       }}
-      className="flex w-[min(calc(100vw-2rem),28rem)] max-w-none flex-col gap-4 p-5"
+      className="flex flex-col gap-4 p-5"
     >
       <ConfirmHeading
         plain
@@ -304,7 +304,7 @@ function ResetDialog({ person, onClose }: { person: Person | undefined; onClose:
       onOpenChange={(open) => {
         if (!open && !make.isPending) onClose();
       }}
-      className="flex w-[min(calc(100vw-2rem),30rem)] max-w-none flex-col gap-4 p-5"
+      className="flex flex-col gap-4 p-5"
     >
       <Dialog.Title className="text-base font-semibold">
         {t("accounts:manage.reset.title", { name: shown?.name })}
@@ -400,7 +400,7 @@ function ConfirmDialog({
       onOpenChange={(open) => {
         if (!open && !action.isPending) onClose();
       }}
-      className="flex w-[min(calc(100vw-2rem),28rem)] max-w-none flex-col gap-4 p-5"
+      className="flex flex-col gap-4 p-5"
     >
       <ConfirmHeading
         plain

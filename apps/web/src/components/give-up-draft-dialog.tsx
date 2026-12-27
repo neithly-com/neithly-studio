@@ -30,12 +30,7 @@ export function GiveUpDraftDialog({
 }) {
   const { t } = useTranslation(["editor", "shell"]);
   return (
-    <DialogShell
-      alert
-      open={open}
-      onOpenChange={onOpenChange}
-      className="flex w-[min(calc(100vw-2rem),28rem)] flex-col gap-4 p-5"
-    >
+    <DialogShell alert open={open} onOpenChange={onOpenChange} className="flex flex-col gap-4 p-5">
       <ConfirmHeading
         plain
         title={

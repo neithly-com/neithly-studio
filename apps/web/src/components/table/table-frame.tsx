@@ -25,6 +25,11 @@ import { cn } from "#src/lib/utils";
  *   frame and its height come from it, as the virtualizer scrolls this very frame.
  * - `room="content"`: the frame grows with its rows and the page scrolls.
  *
+ * The ground the frozen cells, the titles and the fade paint is `--table-bg`, the ground of the page
+ * when nothing sets it: a table in a card, which is not that ground, is in an element that sets
+ * `--table-bg: var(--card)` (`[--table-bg:var(--card)]`), or the frozen column would be a darker
+ * band over the card. The frame itself has no ground: it shows its parent's.
+ *
  * `firstWidth` is the width of the frozen first column (a CSS length), at most 7.5 rem on a phone.
  * `minWidth` makes the columns share a fixed layout of at least that width; without it the
  * columns take what their content and their minimum widths ask. `border-separate` and no
@@ -145,7 +150,7 @@ export function TableFrame({
             <div
               aria-hidden
               style={{ right: gutter + 1 }}
-              className="pointer-events-none absolute inset-y-px z-40 w-8 rounded-r-md bg-linear-to-l from-background to-transparent sm:w-20"
+              className="pointer-events-none absolute inset-y-px z-40 w-8 rounded-r-md bg-linear-to-l from-(--table-bg,var(--background)) to-transparent sm:w-20"
             />
             <Tooltip content={t("table.next")}>
               <Button

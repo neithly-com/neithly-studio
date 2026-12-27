@@ -442,9 +442,7 @@ export function NewWorkflowDialog({
       icon={route ? Globe : Workflow}
       title={route ? tEditor("flows.new.title") : t("workflow.title")}
       lead={route?.lead}
-      className={
-        route ? "flex w-[min(calc(100vw-2rem),40rem)] max-w-none flex-col gap-4 p-5" : undefined
-      }
+      size={route ? "large" : "standard"}
       open={open}
       onOpenChange={(next) => {
         if (!next) reset();

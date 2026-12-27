@@ -111,7 +111,7 @@ export function ImportExtensionDialog({
         if (!next) reset();
         onOpenChange(next);
       }}
-      className="flex max-h-[calc(100dvh-2rem)] w-[min(calc(100vw-2rem),34rem)] max-w-none flex-col gap-4 p-5"
+      className="flex max-h-[calc(100dvh-2rem)] flex-col gap-4 p-5"
     >
       <div className="flex items-start gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
