@@ -8,6 +8,8 @@ on:
   pull_request:
     paths:
       - docs/pdf/**
+      # The screenshots that the pages reuse.
+      - docs/user/images/**
       - scripts/pdf/**
       - .github/workflows/manuals.yml
   workflow_dispatch:
