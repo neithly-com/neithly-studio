@@ -1,0 +1,60 @@
+{
+  "banner": {
+    "merge": "L'IA connectée avec votre clé « {{key}} » demande votre accord pour fusionner <code>{{source}}</code> dans <code>{{target}}</code>.",
+    "commit": "L'IA connectée avec votre clé « {{key}} » demande votre accord pour committer sur <code>{{branch}}</code>.",
+    "deploy": "L'IA connectée avec votre clé « {{key}} » demande votre accord pour déployer <code>{{branch}}</code> sur Dev.",
+    "see": "Voir la demande"
+  },
+  "title": {
+    "merge": "Laisser l'IA fusionner cette branche ?",
+    "commit": "Laisser l'IA committer ces fichiers ?",
+    "deploy": "Laisser l'IA déployer sur Dev ?"
+  },
+  "authorize": {
+    "merge": "Autoriser la fusion",
+    "commit": "Autoriser le commit",
+    "deploy": "Autoriser le déploiement"
+  },
+  "doing": {
+    "merge": "Fusion…",
+    "commit": "Commit…",
+    "deploy": "Déploiement…"
+  },
+  "done": {
+    "merge": "{{source}} fusionnée dans {{target}}.",
+    "commit": "Commit fait sur {{branch}}.",
+    "deploy": "Dev se déploie depuis {{branch}}."
+  },
+  "refuse": "Refuser",
+  "refused": "Demande refusée. L'IA est prévenue.",
+  "askedWith": "Demandé avec votre clé « {{key}} »",
+  "expiresIn": "Expire dans {{count, number}} min",
+  "kept": "Les environnements protégés, comme Production, ne sont pas touchés.",
+  "files": "Fichiers du commit",
+  "checks": {
+    "branch": "Les contrôles de la branche ont échoué",
+    "files": "Les contrôles de ces fichiers ont échoué",
+    "step": "L'étape en échec : {{step}}.",
+    "unknown": "Ce qu'ils ont écrit ne peut plus être lu.",
+    "output": "Ce que les contrôles ont écrit"
+  },
+  "secretStays": "Un secret committé reste dans l'historique pour toujours.",
+  "unwritten": {
+    "title": "La migration de la branche n'a pas pu être écrite",
+    "text": "Le code partira avec des colonnes que la base de Dev n'a pas encore : les routes qui les lisent échoueront."
+  },
+  "reported": "L'IA signale elle-même ces erreurs",
+  "stale": {
+    "title": "Cette demande n'est plus valable",
+    "merge": "La branche a changé depuis la demande. Rien n'a été fusionné. L'IA doit redemander votre accord.",
+    "commit": "Les fichiers ont changé depuis la demande. Rien n'a été committé. L'IA doit redemander votre accord.",
+    "deploy": "La branche a changé depuis la demande. Rien n'a été déployé. L'IA doit redemander votre accord."
+  },
+  "expired": {
+    "title": "Cette demande a expiré",
+    "text": "Elle a attendu 15 minutes sans réponse. Rien n'a été fait. L'IA doit redemander votre accord."
+  },
+  "failed": {
+    "title": "Ce que vous avez autorisé n'a pas abouti"
+  }
+}
