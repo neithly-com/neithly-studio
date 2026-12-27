@@ -1,4 +1,4 @@
-import type { ComponentProps, ElementType } from "react";
+import type { ComponentProps, ElementType, ReactNode } from "react";
 
 /**
  * Text cut with an ellipsis (or clamped) whose whole value stays at hand: in the native `title`
@@ -17,5 +17,18 @@ export function CutText<T extends ElementType = "span">({
   return (
     // oxlint-disable-next-line react/forbid-dom-props -- see the comment of the component
     <Tag title={title || undefined} className={className} {...props} />
+  );
+}
+
+/**
+ * A title cut at three lines, its whole value in the native `title`. Apart from `HeadCell` so that
+ * a header holding a button can clamp only its text: the target of the button (`hit-area`) lives
+ * outside its box and a clamp around it would clip it.
+ */
+export function ClampedTitle({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <CutText title={title} className="line-clamp-3 min-w-0 [overflow-wrap:anywhere]">
+      {children}
+    </CutText>
   );
 }

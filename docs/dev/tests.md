@@ -61,7 +61,9 @@ To try an installer by hand (Windows), download `installers-windows-latest` from
   console;
 - `web-tests`: the tests of the console, in three parts (`--shard`);
 - `e2e`: the end-to-end tests, in six parts; `bootstrap` and `images`: a fresh clone and the image.
-  The three wait for `ci`;
+  The three wait for `ci`. A failed e2e test leaves its trace and screenshot as the artifact
+  `e2e-traces-<part>` of the run (`e2e-network-traces` for the `@network` ones), kept three days:
+  `pnpm exec playwright show-trace trace.zip` in `apps/e2e` shows what the page did;
 - `generated-project`: a generated project, installed and typechecked;
 - `check-project`: the whole check of the generated projects, with the tests of the workflow engine;
 - `gate`: waits for all of the above and fails if one failed or was cancelled (a skipped one is

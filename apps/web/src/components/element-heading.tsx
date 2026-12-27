@@ -7,10 +7,11 @@ import {
   resolveWorkflow,
 } from "@repo/element-index";
 import { Zap } from "lucide-react";
-import { type ReactNode, useDeferredValue, useMemo } from "react";
+import { type ReactElement, useDeferredValue, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { CutText } from "#src/components/ui/cut-text";
+import { Tag } from "#src/components/ui/tag";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { cn } from "#src/lib/utils";
@@ -93,10 +94,9 @@ type Trigger =
 
 /**
  * How a workflow starts: `order.created`, `POST /orders`, by hand. Whole, unless it `shrinks`
- * with the names beside it when the row is short: cut then, whole on hover, down to its icon or
- * three letters, under which it goes out of sight, all of it. An event keeps three letters at
- * least, or goes, its icon alone left: never a letter that would read as its name, nor a sliver
- * of a chip.
+ * with the names beside it when the row is short: cut then, whole on hover, down to three letters
+ * (and its icon), under which it goes out of sight, all of it. Never a letter that would read as
+ * its name, nor a sliver of a chip.
  */
 export function TriggerChip({
   element,
@@ -108,64 +108,56 @@ export function TriggerChip({
   const { t } = useTranslation("workflows");
   const { trigger } = element;
   if (element.kind !== "workflow" || trigger === undefined) return null;
-  // Shrunk below its icon and three letters, the event goes to a second line of the chip, out of
-  // sight.
-  const chip = cn(
-    "inline-flex items-center gap-1 rounded border px-1.5 font-mono text-xs",
-    shrinks ? "h-[calc(1rem+2px)] max-w-max flex-wrap content-start overflow-hidden" : "shrink-0",
-  );
+  // Its floor: three letters, its padding and its border (and its icon and the gap after it).
+  const floor = (icon: boolean) =>
+    shrinks &&
+    (icon
+      ? "flex-[1_1_calc(3ch+0.75rem+0.25rem+14px)] min-w-[calc(3ch+0.75rem+0.25rem+14px)]"
+      : "flex-[1_1_calc(3ch+14px)] min-w-[calc(3ch+14px)]");
   // Below its floor, its flex basis, the chip goes whole to a second line, out of sight.
-  const fits = (shown: ReactNode) =>
-    shrinks ? (
-      <span className="flex h-[calc(1rem+2px)] min-w-0 flex-wrap content-start overflow-hidden">
-        {/* As high as the line: alone on it, it keeps the second out of sight. */}
-        <span aria-hidden className="h-full" />
-        {shown}
-      </span>
-    ) : (
-      shown
-    );
+  const chip = (text: string, said: string, icon?: typeof Zap) => (
+    <Chip said={said} shrinks={shrinks}>
+      <Tag mono icon={icon} className={cn(!shrinks && "shrink-0", floor(icon !== undefined))}>
+        {text}
+      </Tag>
+    </Chip>
+  );
   if (trigger.type === "event") {
     return trigger.event === undefined
       ? null
-      : fits(
-          <CutText
-            // Its floor: its icon, its padding and its border.
-            className={cn(chip, shrinks && "flex-[1_1_calc(0.75rem+14px)]")}
-            title={t("trigger.event", { event: trigger.event })}
-          >
-            {/* As high as a line: alone on it, it stays in the middle of the chip. */}
-            <Zap aria-hidden className="h-4 w-3 shrink-0 text-muted-foreground" />
-            <span className={cn("truncate", shrinks && "min-w-[3ch] flex-[1_1_3ch]")}>
-              {trigger.event}
-            </span>
-          </CutText>,
-        );
+      : chip(trigger.event, t("trigger.event", { event: trigger.event }), Zap);
   }
-  // Its floor: three letters, its padding and its border.
-  const words = cn(chip, shrinks && "flex-[1_1_calc(3ch+14px)]");
   if (trigger.type === "http") {
     const route = [trigger.method, trigger.path].filter(Boolean).join(" ");
-    return fits(
-      <CutText className={words} title={route ? t("trigger.route", { route }) : t("trigger.http")}>
-        <span className="truncate">{route || "HTTP"}</span>
-      </CutText>,
-    );
+    return chip(route || "HTTP", route ? t("trigger.route", { route }) : t("trigger.http"));
   }
-  if (trigger.type === "cron") {
-    return fits(
-      <CutText className={words} title={t("trigger.cron")}>
-        <span className="truncate">{t("trigger.cronShort")}</span>
-      </CutText>,
-    );
-  }
-  return trigger.type === "manual"
-    ? fits(
-        <CutText className={words} title={t("trigger.manual")}>
-          <span className="truncate">{t("trigger.manualShort")}</span>
-        </CutText>,
-      )
-    : null;
+  if (trigger.type === "cron") return chip(t("trigger.cronShort"), t("trigger.cron"));
+  return trigger.type === "manual" ? chip(t("trigger.manualShort"), t("trigger.manual")) : null;
+}
+
+/**
+ * The room of a trigger chip: the sentence that says it on hover, and, when it `shrinks`, a box
+ * of one line that hides the chip whole when it goes to a second.
+ */
+function Chip({
+  said,
+  shrinks,
+  children,
+}: {
+  said: string;
+  shrinks: boolean;
+  children: ReactElement<Record<string, unknown>>;
+}) {
+  const chip = <Tooltip content={said}>{children}</Tooltip>;
+  return shrinks ? (
+    <span className="flex h-[calc(1.25rem+2px)] min-w-0 flex-wrap content-start overflow-hidden">
+      {/* As high as the line: alone on it, it keeps the second out of sight. */}
+      <span aria-hidden className="h-full" />
+      {chip}
+    </span>
+  ) : (
+    chip
+  );
 }
 
 /**
@@ -176,7 +168,10 @@ export function ElementHeading({ element }: { element: IndexedElement }) {
   return (
     // Centred on the line, not set on its baseline: the chip hides its second line by overflow, and
     // a box that clips has no text baseline of its own, so it sat five pixels over the name (R34).
-    <span className="flex min-w-0 items-center gap-2 self-center" data-element={element.kind}>
+    <span
+      className="-my-px flex min-w-0 items-center gap-2 self-center"
+      data-element={element.kind}
+    >
       <TriggerChip element={element} shrinks />
     </span>
   );
