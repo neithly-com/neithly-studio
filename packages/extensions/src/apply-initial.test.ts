@@ -17,14 +17,16 @@ const SHIPPED = `${JSON.stringify({ version: 1, groups: { source: "none" } }, nu
 const FILES: Record<string, string> = { "data/scope.json": SHIPPED };
 const SCOPE = "packages/acme--scope/data/scope.json";
 
-const extension = extensionSchema.parse({
-  manifest: 2,
-  kind: "module",
-  id: "acme/scope",
-  name: "Scope",
-  version: "1.0.0",
-  targets: ["nestjs"],
-});
+const extensionOf = (version: string) =>
+  extensionSchema.parse({
+    manifest: 2,
+    kind: "module",
+    id: "acme/scope",
+    name: "Scope",
+    version,
+    targets: ["nestjs"],
+  });
+const extension = extensionOf("1.0.0");
 const planOf = (operations: object[]) =>
   planSchema.parse({
     plan: 1,
@@ -78,10 +80,17 @@ describe("values a plan starts a data file with", () => {
       ...project,
       [SCOPE]: `${JSON.stringify({ version: 1, groups: { source: "column" } }, null, 2)}\n`,
     };
-    const update = install(planOf([setTable]), edited, { baseFile: (path) => FILES[path] });
+    // The new version ships one more key in the file, so the update has a file to merge.
+    const next = `${JSON.stringify({ version: 1, groups: { source: "none" }, more: true }, null, 2)}\n`;
+    const update = install(planOf([setTable]), edited, {
+      extension: extensionOf("1.0.1"),
+      extensionFile: (path) => (path === "data/scope.json" ? next : undefined),
+      baseFile: (path) => FILES[path],
+    });
     expect(update.problems).toEqual([]);
-    const content = written(update);
-    expect(content == null || JSON.parse(content).groups.source === "column").toBe(true);
+    // The values of the first install are not written again: the file is the person's.
+    expect(written(update)).toBe(next);
+    expect(update.merges.map(({ path }) => path)).toEqual([SCOPE]);
   });
 
   it("says a file that cannot take the values", () => {
