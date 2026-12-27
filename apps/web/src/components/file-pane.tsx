@@ -129,6 +129,7 @@ import { InlineCode } from "#src/components/ui/inline-code";
 import { TabList } from "#src/components/ui/page-tabs";
 import { SplitPane } from "#src/components/ui/split-pane";
 import { Status } from "#src/components/ui/status";
+import { Tag } from "#src/components/ui/tag";
 import { textLink } from "#src/components/ui/text-link";
 import { type CodeTarget, useCodeCommands } from "#src/components/use-code-commands";
 import { GUEST_LANGUAGE_IDS, LANGUAGE_IDS } from "#src/components/use-language-server";
@@ -1571,12 +1572,9 @@ export function FilePane({
         </CutText>
         {binary && formatOf(path) !== undefined && (
           // A file the editor does not open: its format, which no status bar says (V3-fichier-ordinaire).
-          <CutText
-            title={t("file.format")}
-            className="shrink-0 rounded border px-1.5 font-mono text-[11px] leading-4 text-muted-foreground"
-          >
-            {formatOf(path)}
-          </CutText>
+          <span title={t("file.format")} className="shrink-0">
+            <Tag mono>{formatOf(path)}</Tag>
+          </span>
         )}
         {/* The folder takes only the room the names leave: it is in the tree. Grown from nothing
             up to its width, it is cut, then gone, before any name is. Under three letters it goes

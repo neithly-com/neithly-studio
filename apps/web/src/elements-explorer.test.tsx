@@ -82,6 +82,16 @@ describe("the versions in the list of elements", () => {
     expect(screen.getByText("v2").elements()).toHaveLength(0);
   });
 
+  it("draws the version as a Tag: the height of every tag, the current one in the primary tone", async () => {
+    const screen = await explorer();
+    await expect.element(screen.getByText("v3 · actuelle")).toBeVisible();
+    const tag = screen.getByText("v3 · actuelle").element().parentElement!;
+    // A 15 px root: a 1.25 rem line and a 1 px border on each side, 20.75 px.
+    expect(Math.round(tag.getBoundingClientRect().height * 10)).toBeGreaterThan(200);
+    expect(Math.round(tag.getBoundingClientRect().height * 10)).toBeLessThan(215);
+    expect(tag.className).toContain("text-primary");
+  });
+
   it("unfolds the older versions under it, and opens the one clicked", async () => {
     const opened: string[] = [];
     const screen = await explorer(undefined, (path) => opened.push(path));

@@ -24,6 +24,7 @@ import { MethodPill } from "#src/components/routes";
 import { Button } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { TabList } from "#src/components/ui/page-tabs";
+import { Tag } from "#src/components/ui/tag";
 import { cn } from "#src/lib/utils";
 
 /**
@@ -230,20 +231,11 @@ export function FlowCharts({
                 </span>
               </h2>
               <span className="ml-auto flex shrink-0 items-center gap-1.5">
-                {runName === undefined && (
-                  <span className="inline-flex h-6 items-center rounded-md border px-2 text-[11px] text-muted-foreground">
-                    {t("flows.badge.noWorkflow")}
-                  </span>
-                )}
+                {runName === undefined && <Tag>{t("flows.badge.noWorkflow")}</Tag>}
                 {flow.access !== undefined && (
-                  <span className="inline-flex h-6 items-center gap-1 rounded-md border px-2 text-[11px] text-muted-foreground">
-                    {flow.access === "public" ? (
-                      <Globe aria-hidden className="size-3" />
-                    ) : (
-                      <Lock aria-hidden className="size-3" />
-                    )}
+                  <Tag icon={flow.access === "public" ? Globe : Lock}>
                     {t(`flows.badge.${flow.access}`)}
-                  </span>
+                  </Tag>
                 )}
               </span>
               {onEdit && (
