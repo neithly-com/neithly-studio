@@ -12,6 +12,7 @@ import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
 import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { answeredProblem } from "#src/lib/api-error";
+import { logFailure } from "#src/lib/log-failure";
 
 type Fix = ExtensionCheck["fixes"][number];
 
@@ -70,7 +71,8 @@ export function MergeFixes({
       await addProjectExtension(project.id, fix.keep.slug, body);
       setSaid(t("fix.keptDone", { name: nameOf(fix.keep.id), source }));
       onChanged();
-    } catch {
+    } catch (error) {
+      logFailure(`Keeping ${fix.keep.slug} did not work`, error);
       setFailure(t("fix.failed"));
     } finally {
       setBusy(false);
@@ -90,7 +92,8 @@ export function MergeFixes({
       setAsking(undefined);
       setConflicts(false);
       onChanged();
-    } catch {
+    } catch (error) {
+      logFailure("Removing the module did not work", error);
       setFailure(t(merged ? "fix.failedAfterMerge" : "fix.failed", { target, source }));
     } finally {
       setBusy(false);
