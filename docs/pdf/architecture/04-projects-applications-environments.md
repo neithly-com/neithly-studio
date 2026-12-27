@@ -41,12 +41,12 @@ For an API, the tool reads its **admin API** (below): its workflows and routes, 
 
 The project page ([figure 1](01-overview.md), chapter 1) shows one row per application and one column per environment. A cell stays empty ("No application") until you give the address where that application runs in that environment. The tool flags an environment whose running commit is behind its branch.
 
-| Environment | Where it runs        | Branch by default | Who deploys it                                                 |
-| ----------- | -------------------- | ----------------- | -------------------------------------------------------------- |
-| Local       | Your machine         | `dev`             | You, with `pnpm dev` in your clone, or the desktop application |
-| Dev         | The execution server | `dev`             | The tool, at each commit                                       |
-| Staging     | A host you choose    | `staging`         | You                                                            |
-| Production  | A host you choose    | `main`            | You                                                            |
+| Environment | Where it runs        | Branch by default           | Who deploys it                                                 |
+| ----------- | -------------------- | --------------------------- | -------------------------------------------------------------- |
+| Local       | Your machine         | `dev`                       | You, with `pnpm dev` in your clone, or the desktop application |
+| Dev         | The execution server | `dev`                       | The tool, at each commit                                       |
+| Staging     | A host you choose    | `staging`                   | You                                                            |
+| Production  | A host you choose    | `main` (the default branch) | You                                                            |
 
 **Local** is read by the [desktop application](09-backup-and-updates.md) only (a plain browser greys it out): neither its key nor its data goes through the tool's server. Each person has their own Local, with their own key.
 
@@ -66,7 +66,7 @@ Each application says which version of the admin API it speaks, and the console 
 
 Three parts of the tool take part: the API (which orchestrates and remembers), the execution server (which owns git) and the generator (which decides what the files say).
 
-1. **The API records the project** and its four environments in one transaction. The form asks only for a name, so a new project has no application. The identifier used in addresses comes from the name (`cafe`, then `cafe-2` if taken). By default, Local and Dev follow the branch `dev`, Staging follows `staging` and Production `main`; Staging and Production are _protected_.
+1. **The API records the project** (only an admin may create one) and its four environments in one transaction. The form asks only for a name, so a new project has no application. The identifier used in addresses comes from the name (`cafe`, then `cafe-2` if taken). By default, Local and Dev follow the branch `dev`, Staging follows `staging` and Production `main`; Staging and Production are _protected_.
 2. **The execution server creates an empty repository**, owned by a system user of its own so that projects cannot read each other.
 3. **The generator returns the starter files**: only the **core**, the root files any TypeScript repository needs ([chapter 5](05-the-generated-project.md)).
 4. **The execution server commits them** on `main` with the message `chore: starter monorepo`, then creates `dev` and `staging` from it.

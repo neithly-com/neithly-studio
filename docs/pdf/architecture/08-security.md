@@ -35,7 +35,7 @@ Some actions are for admins alone because they cannot be undone or they expose P
 
 ### Closed by default
 
-A new route of the API is closed unless it says it is open. A test lists every route the API holds and fails if one answers without a session and is not on the short list of open routes (health, the state of the session, the first account, sign-in). So opening a route is a visible change, read in review.
+A new route of the API is closed unless it says it is open. A test lists every route the API holds and fails if one answers without a session and is not on the short list of open routes (health, the state of the session, the first account, sign-in and sign-out, and the routes of password reset, invitations, passkeys and GitHub sign-in). So opening a route is a visible change, read in review.
 
 The same rule covers the first minutes: before the first account exists, the tool answers only what is needed to make it ([the single image](02-the-single-image.md) says why to create it at once).
 

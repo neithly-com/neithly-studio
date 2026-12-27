@@ -26,7 +26,7 @@ Three choices in it matter for the architecture:
 
 To create the first account, open the address of the tool in a browser: it asks for a name, an email address and a password, and that account is the administrator.
 
-> **Warning** Create the first account as soon as the tool is up. Until it exists, the tool answers nothing else, but anyone who reaches the address can create it. Reach the tool through a VPN, or put an access proxy in front of it.
+> **Warning** Create the first account as soon as the tool is up. Until it exists, the tool answers only the routes needed to sign in and to make it, but anyone who reaches the address can create it. Reach the tool through a VPN, or put an access proxy in front of it.
 
 Docker Compose adds a second container, the updater, which makes the **Update the tool** button work ([Backup and updates](09-backup-and-updates.md)).
 
@@ -34,13 +34,13 @@ Docker Compose adds a second container, the updater, which makes the **Update th
 
 ![The five services of the image, the order they start in, and the volume that keeps their data.](figures/02-single-image.svg)
 
-| Service          | Runs as          | Role                                                                                                                                                                                               |
-| ---------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Caddy            | `caddy`          | A web server. It serves the files of the console, sends `/api` to the API, and gets the HTTPS certificate when `SITE_ADDRESS` is a domain.                                                         |
-| API              | `neithly-studio` | The server of the console. The only app that writes to the tool's database.                                                                                                                        |
-| Execution server | root             | Git repositories, installs, checks and Dev. It makes one system user per project and runs each project's commands as that user.                                                                    |
-| PostgreSQL       | `postgres`       | The tool's own database, and one database per project for Dev.                                                                                                                                     |
-| Valkey           | `valkey`         | A fast in-memory store. The tool itself only pings it for its health check; it is here for the projects run in Dev, whose workflow engines use it as a queue (chapter 6). Losing it loses nothing. |
+| Service          | Runs as          | Role                                                                                                                                                                      |
+| ---------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Caddy            | `caddy`          | A web server. It serves the files of the console, sends `/api` to the API, and gets the HTTPS certificate when `SITE_ADDRESS` is a domain.                                |
+| API              | `neithly-studio` | The server of the console. The only app that writes to the tool's database.                                                                                               |
+| Execution server | root             | Git repositories, installs, checks and Dev. It makes one system user per project and runs each project's commands as that user.                                           |
+| PostgreSQL       | `postgres`       | The tool's own database, and one database per project for Dev.                                                                                                            |
+| Valkey           | `valkey`         | A fast in-memory store. The tool itself only pings it for its health check; it is here for the projects run in Dev, whose workflow engines use it as a queue (chapter 6). |
 
 PostgreSQL, Valkey, the API and the execution server listen on `127.0.0.1` only. Only Caddy faces the outside. The supervisor, below, is the sixth process: it starts the five services. Each process gets only the environment variables it needs: Caddy and the execution server never see the password of the tool's database.
 

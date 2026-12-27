@@ -14,7 +14,7 @@ Nothing you draw is hidden in a database of the tool, except your unsaved edits 
 
 ![The projects page of the console, redrawn and simplified: one project with an API and a website, one row per application, one column per environment.](figures/01-projects-grid.svg)
 
-Take an online shop as the running example: an API that takes the orders and a website that shows them. Both live in one project, and the console shows them in one grid. Notice the grid: one row per application, one column per environment, and for each cell what answers there. The rest of this manual explains what stands behind that grid.
+Take an online shop as the running example: an API that takes the orders and a website that shows them. Both live in one project, and the console shows them in one grid. The grid has one row per application, one column per environment, and for each cell what answers there. The rest of this manual explains what stands behind that grid.
 
 ## Where to start
 
@@ -76,7 +76,7 @@ You open **Changes**, tick the files, write a message and commit. The execution 
 
 ### 4. Test in Dev
 
-The execution server builds `dev` and starts each API of the project, with a database of its own. You open the **test mode** in the editor, pick a workflow, fill in a request and send it. The API reads Dev through its admin API, with a key it made for that environment, and the answer comes back to the console. A request sent this way leaves no run; a workflow started by an event does, and you can follow it step by step (chapter 6). If a build fails, the previous code keeps running and the console shows the error.
+The execution server builds `dev` and starts each API of the project, with a database of its own. You open the **test mode** in the editor, pick a workflow, fill in a request and send it. The API reads Dev through its admin API (the set of routes each API offers the tool, [chapter 4](04-projects-applications-environments.md)), with a key it made for that environment, and the answer comes back to the console. A request sent this way leaves no run; a workflow started by an event does, and you can follow it step by step (chapter 6). If a build fails, the previous code keeps running and the console shows the error.
 
 ### 5. Go to Staging, then Production
 
