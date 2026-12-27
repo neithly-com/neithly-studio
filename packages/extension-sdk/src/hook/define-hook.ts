@@ -1,4 +1,6 @@
 import type { ExtensionContext, ExtensionRequest } from "../extension/context";
+import type { PersonAction } from "../person/action";
+import type { Text } from "../person/texts";
 import type { RouteResult } from "../route/define-route";
 
 /** A NestJS module, as the `imports` of another take it. Said by its shape: this file knows no framework. */
@@ -51,7 +53,26 @@ export type HookDefinition = {
       at: "api.simulation@1";
       run: (input: SimulationRequest, context: ExtensionContext) => unknown;
     }
+  | {
+      /**
+       * Called when the console opens the row of a person, in the tab « Extensions » (ADR 0100): what
+       * this extension knows of them. It reads, never writes; nothing leaves the extension out.
+       */
+      at: "api.person-status@1";
+      run: (
+        person: ShownPerson,
+        context: ExtensionContext,
+      ) => Promise<PersonStatus | void> | PersonStatus | void;
+    }
+  /** An action on a person, in the same tab: `action(…)` makes it. */
+  | ({ at: "api.person-action@1" } & PersonAction)
 );
+
+/** The person whose row is open, as the project knows them. */
+export type ShownPerson = { id: string; name: string | null };
+
+/** What an extension knows of a person: a few words, and a sentence under them. */
+export type PersonStatus = { status: Text; detail?: Text };
 
 /**
  * Who the simulation asks about: a role and some profiles of the rules, and, when known, one

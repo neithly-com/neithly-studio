@@ -7,6 +7,8 @@ import {
   type ExtensionHook,
   type HookDefinition,
   type NestImport,
+  type PersonStatus,
+  type ShownPerson,
 } from "./define-hook";
 
 type Options = Pick<HookDefinition, "order">;
@@ -14,6 +16,7 @@ type Options = Pick<HookDefinition, "order">;
 /** What a hook that runs is given: the request or the person it is for, and the usual. */
 export type RequestHookContext = HandlerContext & { request: ExtensionRequest };
 export type PersonHookContext = HandlerContext & { person: CreatedPerson };
+export type StatusHookContext = HandlerContext & { person: ShownPerson };
 
 /**
  * What plugs into a hook point of the application (`*.hook.ts`), one function per point, by what
@@ -52,6 +55,14 @@ export const hook = {
       run: (person, context) => handler({ person, ...givenBy(context) }),
     });
   },
+  /** `api.person-status@1`: what the extension knows of the person whose row the console opens. */
+  personStatus: (
+    handler: (context: StatusHookContext) => Promise<PersonStatus | void> | PersonStatus | void,
+  ): ExtensionHook =>
+    defineHook({
+      at: "api.person-status@1",
+      run: (person, context) => handler({ person, ...givenBy(context) }),
+    }),
   /** `nestjs.imports@1`: a NestJS module the application imports, with its guards and start-up code. */
   nestModule: (module: NestImport, options: Options = {}): ExtensionHook =>
     defineHook({ at: "nestjs.imports@1", ...options, module }),
