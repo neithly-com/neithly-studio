@@ -1,6 +1,6 @@
 import { servesAdmin, servesFeature } from "@repo/schemas";
 import { Link } from "@tanstack/react-router";
-import { AppWindow, ExternalLink, Lock, Server, Settings } from "lucide-react";
+import { ExternalLink, Lock, Settings } from "lucide-react";
 import { useTranslation, Trans } from "react-i18next";
 
 import {
@@ -27,6 +27,7 @@ import { DaysUnread, useWorkflowDays, WorkflowRows } from "#src/components/workf
 import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { type ApplicationTab } from "#src/lib/address/tabs";
+import { FAMILY_ICONS, FAMILY_LABELS } from "#src/lib/application-family";
 import { filedBy } from "#src/lib/application-groups";
 import { awaitsTheTool, useFrameworkOf } from "#src/lib/applications-read";
 import {
@@ -149,7 +150,7 @@ export function ApplicationView({
   // 0032) has no tab for them; one that lists nothing is an API of the tool, which runs them.
   const runsWorkflows =
     mine?.features === undefined || servesFeature({ features: mine.features }, "workflows");
-  const Icon = application.type === "web" ? AppWindow : Server;
+  const Icon = FAMILY_ICONS[application.type];
   const described = plan.data?.applications.find(
     (item) => item.applicationId === application.id,
   )?.plan;
@@ -193,7 +194,7 @@ export function ApplicationView({
           apps/{application.slug}
         </span>
         <span className="rounded border px-1.5 py-0.5 text-xs text-muted-foreground">
-          {application.type === "web" ? "Web" : "API"}
+          {FAMILY_LABELS[application.type]}
           {framework !== undefined && ` · ${framework}`}
         </span>
         <span className={cn("text-sm", look.tone)}>{look.short}</span>

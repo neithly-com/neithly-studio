@@ -30,7 +30,7 @@ export function useTakenName(name: string, own?: { id: string; name: string }) {
     // Without its name when the viewer does not reach it.
     const taken = problem === "project_name_taken" || problem === "project_name_unavailable";
     if (taken) {
-      setAnswer({ name, message: errorMessage(error as Error) });
+      setAnswer({ name, message: errorMessage(error) });
     }
     return taken;
   };

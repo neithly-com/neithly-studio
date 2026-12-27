@@ -24,6 +24,9 @@ export function createDb(url: string, logger?: PoolLogger) {
 
 export type Db = ReturnType<typeof createDb>;
 
+/** What `db.transaction` hands to its callback. */
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
 /** Fails when the database cannot be reached: for health checks. */
 export async function pingDb(db: Db) {
   await db.execute(sql`select 1`);
