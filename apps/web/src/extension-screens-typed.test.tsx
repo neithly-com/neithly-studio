@@ -92,7 +92,11 @@ mockApi(
   http.get("*/projects", () => HttpResponse.json({ projects: [project] })),
   http.get("*/projects/:projectId/repository", () => HttpResponse.json(repository)),
   http.get("*/projects/:projectId/extension-screens", () => HttpResponse.json(screens)),
-  http.get("*/projects/:projectId/table-types", () => HttpResponse.json({ branch: "main", types })),
+  http.get("*/projects/:projectId/table-types", () =>
+    unreadable
+      ? HttpResponse.json({ problem: "unreachable" }, { status: 502 })
+      : HttpResponse.json({ branch: "main", types }),
+  ),
   http.get("*/projects/:projectId/repository/drafts", () =>
     HttpResponse.json({ branch: "main", head: HEAD, drafts: [] }),
   ),
