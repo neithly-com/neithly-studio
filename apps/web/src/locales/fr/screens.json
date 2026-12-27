@@ -135,8 +135,7 @@
     "open": "Ce qui utilise {{name}}",
     "nothing": "L'outil ne trouve rien qui la demande dans le code de {{branch}}. Il ne lit pas tous les fichiers : une utilisation peut exister ailleurs.",
     "hint": "Tout ce qui la demande dans le code de {{branch}}.",
-    "close": "Fermer",
-    "nothingYet": "Rien pour l'instant"
+    "close": "Fermer"
   },
   "row": {
     "save": "Enregistrer",

@@ -233,11 +233,8 @@ export function NewRow({
         </td>
       ))}
       <td colSpan={span} />
-      {usedBy && (
-        <td className="border-l px-3 py-2 text-xs text-muted-foreground">
-          {t("usedBy.nothingYet")}
-        </td>
-      )}
+      {/* Nothing to say of a row that is not saved yet: it is not in the code, and the cell stays empty (mockup 1b). */}
+      {usedBy && <td className="border-l px-3 py-2" />}
       <td className="px-3 py-2">
         <RowActions edit={edit} row={undefined} />
       </td>

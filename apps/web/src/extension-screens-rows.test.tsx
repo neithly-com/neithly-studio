@@ -58,6 +58,7 @@ const screens = {
               removable: true,
               editable: true,
             },
+            usedBy: { title: "Used by", tool: "permissions" },
             rowTitle: "Permission",
             columns: [
               {
@@ -115,6 +116,17 @@ mockApi(
       size: document.length,
       encoding: "utf-8",
       content: document,
+    }),
+  ),
+  http.get("*/projects/:projectId/repository/index", () =>
+    HttpResponse.json({
+      branch: "main",
+      head: HEAD,
+      oldVersionColumns: [],
+      permissionUses: [],
+      truncated: false,
+      problems: [],
+      elements: [],
     }),
   ),
   http.put("*/projects/:projectId/extension-screens/documents", async ({ request }) => {
@@ -182,6 +194,14 @@ describe("the rows of a table that are rows of a document", () => {
     const added = written[0]?.permissions[2];
     expect(added).toMatchObject({ name: "stock.adjust", table: "orders" });
     expect(added?.id).toMatch(/^[a-z0-9]{8}$/);
+  });
+
+  it("leaves the « Used by » cell of a row not saved yet empty", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: "Add a permission" }).click();
+    await expect.element(screen.getByRole("textbox", { name: "Permission" })).toBeVisible();
+    await expect.element(screen.getByText("Rien pour l'instant")).not.toBeInTheDocument();
+    await expect.element(screen.getByText("Nothing yet")).not.toBeInTheDocument();
   });
 
   it("does not save a name that another row already has", async () => {
