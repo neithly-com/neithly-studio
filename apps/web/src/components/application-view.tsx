@@ -22,6 +22,7 @@ import { STATUS_TEXT } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { buttonVariants } from "#src/components/ui/button";
 import { PageTabs } from "#src/components/ui/page-tabs";
+import { Tag } from "#src/components/ui/tag";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { DaysUnread, useWorkflowDays, WorkflowRows } from "#src/components/workflows-list";
 import { WritersOnly } from "#src/components/writers-only";
@@ -190,13 +191,10 @@ export function ApplicationView({
             {application.name}
           </span>
         </PageHeading>
-        <span className="rounded border px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
-          apps/{application.slug}
-        </span>
-        <span className="rounded border px-1.5 py-0.5 text-xs text-muted-foreground">
-          {FAMILY_LABELS[application.type]}
-          {framework !== undefined && ` · ${framework}`}
-        </span>
+        <Tag mono>{`apps/${application.slug}`}</Tag>
+        <Tag>
+          {`${FAMILY_LABELS[application.type]}${framework !== undefined ? ` · ${framework}` : ""}`}
+        </Tag>
         <span className={cn("text-sm", look.tone)}>{look.short}</span>
       </div>
       {deployment && (

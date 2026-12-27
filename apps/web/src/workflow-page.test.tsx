@@ -142,11 +142,10 @@ describe("the page of a workflow", () => {
   it("says what starts it and what it waits for, what it did in five figures, its versions, and no tab of runs", async () => {
     const screen = await renderApp(`${local}/workflows/ship-order`);
 
-    await expect
-      .element(screen.getByRole("heading", { level: 1, name: "Expédier la commande" }))
-      .toBeVisible();
+    const title = screen.getByRole("heading", { level: 1, name: "Expédier la commande" });
+    await expect.element(title).toBeVisible();
     // Its slug in a tag beside the title.
-    await expect.element(screen.getByRole("code").filter({ hasText: "ship-order" })).toBeVisible();
+    expect(title.element().nextElementSibling?.textContent).toBe("ship-order");
     const does = screen.getByRole("region", { name: "Ce qu'il fait" });
     await expect.element(does.getByText(/^Événement order\.paid, émis par/)).toBeVisible();
     await expect

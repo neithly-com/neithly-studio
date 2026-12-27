@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode, SVGProps } from "react";
+import type { ComponentProps, ComponentType, ReactNode, SVGProps } from "react";
 
 import { CutText } from "#src/components/ui/cut-text";
 import { cn } from "#src/lib/utils";
@@ -21,25 +21,35 @@ export type TagTone = keyof typeof TONES;
  * one text size: `tone` says the state, `mono` is for what comes from the code, `icon` is drawn at
  * 12 px. Something pressed is never a `Tag` (a choice is a `ToggleChip`). A text longer than its
  * room is cut, its whole value kept in the native `title` (`CutText`). `className` is for placement
- * only (margin, `shrink-0`), never for the form.
+ * only (margin, `shrink-0`), never for the form. The other props of a `span` pass on, so that a
+ * `Tooltip` can wrap it (it hands its trigger's props to its child).
  */
 export function Tag({
   tone = "neutral",
   mono = false,
   icon: Icon,
+  clamp = false,
   className,
   children,
-}: {
+  ...rest
+}: Omit<ComponentProps<"span">, "title" | "children" | "className"> & {
   tone?: TagTone;
   /** What comes from the code (a version, a path, an identifier, an enum value). */
   mono?: boolean;
   icon?: ComponentType<SVGProps<SVGSVGElement>>;
+  /**
+   * For a Tag in a column that must not widen: the text is cut to one line anywhere, with no
+   * ellipsis. `truncate` cannot wrap, so its minimum width would grow the column and scroll the
+   * table (#2196).
+   */
+  clamp?: boolean;
   /** Placement (margin, `shrink-0`), not the form. */
   className?: string;
   children: ReactNode;
 }) {
   return (
     <span
+      {...rest}
       className={cn(
         "inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 align-middle text-xs leading-5",
         mono && "font-mono",
@@ -50,7 +60,7 @@ export function Tag({
       {Icon && <Icon aria-hidden className="size-3 shrink-0" />}
       <CutText
         title={typeof children === "string" ? children : undefined}
-        className="min-w-0 truncate"
+        className={clamp ? "line-clamp-1 min-w-0 break-all" : "min-w-0 truncate"}
       >
         {children}
       </CutText>

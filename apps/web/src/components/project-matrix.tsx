@@ -19,10 +19,12 @@ import type {
 } from "#src/api/generated/api.schemas";
 import { OutageIcon, useDeploying, useFailedDeploy } from "#src/components/environment-outage";
 import { FailureCount, overallOf } from "#src/components/environment-switch";
+import { OUTAGE_TAG_ICONS, toneOf } from "#src/components/outage-tag";
 import { type ApplicationLook, lookOf, StateDisc } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
+import { Tag } from "#src/components/ui/tag";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
@@ -473,18 +475,18 @@ function EnvironmentHead({
         {/* The state in a badge beside the name, as short as a status; the sentence, and the first
             application that does not answer, in its tooltip (feedback VP-1). */}
         <Tooltip content={detail}>
-          <span
-            className={cn(
-              // Short of room, it gives way before the name and the gear.
-              "inline-flex min-w-0 items-center gap-1 rounded-full border border-current/30 px-1.5 text-[0.7rem] leading-4 font-medium",
-              look.tone,
-            )}
+          {/* Short of room, it gives way before the name and the gear. Its text clamps to one line
+              and breaks anywhere instead of `truncate`: a text that cannot wrap would widen the
+              column (its minimum width) and scroll the table (#2196). */}
+          <Tag
+            tone={toneOf(look)}
+            icon={outage && OUTAGE_TAG_ICONS[outage.kind]}
+            clamp
+            className="min-w-0"
           >
-            {outage && <OutageIcon kind={outage.kind} className="size-3 shrink-0" />}
-            {/* Not `truncate`: a text that cannot wrap would widen the column, and scroll the table. */}
-            <span className="line-clamp-1 break-all">{look.short}</span>
+            {look.short}
             {detail !== look.short && <span className="sr-only">{` : ${detail}`}</span>}
-          </span>
+          </Tag>
         </Tooltip>
         {recent && failuresOf(recent) > 0 && (
           <FailureCount failed={failuresOf(recent)} hours={recent.hours} />

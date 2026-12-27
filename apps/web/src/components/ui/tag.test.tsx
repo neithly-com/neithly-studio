@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 
 import { Tag } from "#src/components/ui/tag";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { ValueChip } from "#src/components/ui/value-chip";
 
 describe("a tag", () => {
@@ -36,6 +37,16 @@ describe("a tag", () => {
     // A 15 px root: a 1.25 rem line and a 1 px border on each side.
     expect(heights[0]).toBeGreaterThan(200);
     expect(heights[0]).toBeLessThan(215);
+  });
+
+  it("passes its other span props on, so that a Tooltip can wrap it", async () => {
+    const screen = await render(
+      <Tooltip content="Environment prod">
+        <Tag tone="production">PROD</Tag>
+      </Tooltip>,
+    );
+    await screen.getByText("PROD").hover();
+    await expect.element(screen.getByText("Environment prod")).toBeVisible();
   });
 
   it("draws mono for what comes from the code, and a tint for a tone", async () => {
