@@ -1490,6 +1490,21 @@ export class AWorkflow {
 });
 
 describe("overriding the routes of a module", () => {
+  it("lists the modules as the drafts of the branch leave them, as the preview does (#2194)", async () => {
+    const { extensions, commits } = service();
+    await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
+    const lock = commits[0]!.changes.find((change) => change.path === LOCK_FILE)!.content!;
+    // Removed as drafts, nothing committed: it is no longer there to update.
+    const removed = JSON.stringify({ ...JSON.parse(lock), extensions: {} });
+    const left = service({ ...PROJECT, [LOCK_FILE]: lock }, { drafted: { [LOCK_FILE]: removed } });
+    expect((await left.extensions.list("p", "main")).extensions).toEqual([]);
+    // Added as drafts: there already.
+    const drafted = service(PROJECT, { drafted: { [LOCK_FILE]: lock } });
+    expect((await drafted.extensions.list("p", "main")).extensions).toMatchObject([
+      { slug: "alice--hello" },
+    ]);
+  });
+
   it("writes the overrides as drafts of the branch, and lists them", async () => {
     const { extensions, commits } = service();
     await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });

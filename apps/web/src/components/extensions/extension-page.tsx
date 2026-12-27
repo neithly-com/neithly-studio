@@ -558,7 +558,8 @@ function Brings({
                   })
                 : t("panel.module", { targets: targetsText(extension.targets) })}
           </li>
-          {extension !== undefined && (
+          {/* « New application » creates one of a kind, never of a module. */}
+          {extension !== undefined && !module && (
             <li className="flex items-center gap-2 text-muted-foreground">
               <Check
                 aria-hidden
