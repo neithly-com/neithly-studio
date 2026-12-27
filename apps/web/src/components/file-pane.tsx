@@ -1558,7 +1558,9 @@ export function FilePane({
     <div className="@container flex items-center gap-2 border-b py-1.5 pr-2 pl-4">
       <FileCode aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       {/* What does not fit is cut here, never drawn under the controls beside it. */}
-      <div className="flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden">
+      {/* A pixel of padding, taken back by the margin, for the border of the trigger's Tag, which is
+          two pixels higher than the name and is clipped here otherwise. */}
+      <div className="-my-px flex min-w-0 flex-1 items-baseline gap-2 overflow-hidden py-px">
         {/* Its whole path on hover, when the folder beside it is gone. It gives way a little faster
             than the trigger of a workflow, which would go under its three letters at the narrowest
             editor with a draft, where the text is drawn wider (Linux). */}
