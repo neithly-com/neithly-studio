@@ -1953,6 +1953,18 @@ export const clientsTable = snakeCase.table("clients", {
     expect(await warned(project, "alice--badge")).toEqual([]);
   });
 
+  it("no longer uses the people once the version or the settings installed ask nothing of them", async () => {
+    const files = await added();
+    const path = "packages/db/src/table-types.ts";
+    const asking = files[path]!.replace('"alice--teams": { email', '"alice--badge": {}, $&');
+    expect(asking).not.toBe(files[path]);
+    const { extensions, commits } = service({ ...files, [path]: asking });
+    await extensions.add("p", "alice--badge", body);
+    const written = commits[0]!.changes.find((each) => each.path === path)?.content;
+    expect(written).not.toContain("alice--badge");
+    expect(written).toContain('"alice--teams": { email');
+  });
+
   it("goes with its matches, leaves the columns, and keeps its table on those of the project", async () => {
     const files = await added();
     const { extensions, commits } = service(files);

@@ -97,6 +97,7 @@ import { addressChanges, runtimeRewritten } from "./address-changes";
 import { globalPrefixOf } from "./global-prefix";
 import {
   asksOfProject,
+  dropPeople,
   matchInstalled,
   mayLeaveOut,
   realLinksIn,
@@ -1257,6 +1258,7 @@ export class ProjectExtensionsService {
       merge: (texts) => this.executor.mergeTexts(projectId, texts),
     });
     let tableTypes = none.tableTypes;
+    if (result.problems.length === 0) await dropPeople(result, slugs, reader);
     const asksTables = asksOfProject(result.lock, slugs);
     if (result.problems.length === 0 && (asksTables || mayLeaveOut(result.lock, slugs))) {
       const files = await this.tableFiles(projectId, body.branch, reader);

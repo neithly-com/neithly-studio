@@ -7,6 +7,7 @@ import {
   typedTablesIn,
   USERS_TYPE,
   withoutExtension,
+  withoutPeople,
   withRealLinks,
 } from "@repo/element-index";
 import { asksTables, type InstallResult, type Lock } from "@repo/extensions/apply";
@@ -173,6 +174,7 @@ export function warnOfSignIns(
   nameOf: (key: string) => string,
 ) {
   const { extensions } = result.lock;
+  if (!Object.values(extensions).some(({ people }) => people)) return;
   const files = afterInstall(branch, result);
   const table = typedTablesIn(files)?.find(({ type }) => type === USERS_TYPE)?.tableName;
   if (table === undefined || table === TOOL_PEOPLE_TABLE) return;
@@ -182,6 +184,26 @@ export function warnOfSignIns(
     if (!keys.includes(key) && !keys.some((each) => extensions[each]?.people)) continue;
     result.warnings.push(messageText({ code: "signInLeftOut", table, name: nameOf(key) }));
   }
+}
+
+/**
+ * Takes out of the types what the extensions `keys` asked of the people before, when the version or the
+ * settings installed (`result`, completed here) no longer ask it: left there, they would still sign
+ * people in to that table.
+ */
+export async function dropPeople(
+  result: InstallResult,
+  keys: readonly string[],
+  read: (path: string) => Promise<string | undefined>,
+) {
+  const gone = keys.filter((key) => !result.lock.extensions[key]?.people);
+  const change = result.changes.find(({ path }) => path === TABLE_TYPES_PATH);
+  const text = gone.length > 0 ? (change?.content ?? (await read(TABLE_TYPES_PATH))) : undefined;
+  if (text === undefined) return;
+  const content = gone.reduce(withoutPeople, text);
+  if (content === text) return;
+  if (change) change.content = content;
+  else result.changes.push({ path: TABLE_TYPES_PATH, content });
 }
 
 /** The preview of what is asked, with the tables that have each type in `files`. */
