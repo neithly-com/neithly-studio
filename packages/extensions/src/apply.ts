@@ -94,6 +94,7 @@ import {
   type TypedColumn,
   typedColumnsOf,
 } from "./tables";
+import { CONSOLE_LANGUAGES } from "./type-texts";
 import { workflowSizeProblem } from "./workflow-files";
 
 /**
@@ -1465,9 +1466,6 @@ export function planRemoveSet(inputs: readonly RemoveInput[]): RemoveResult {
   };
 }
 
-/** The languages of the console: what an extension says on its removal is written in each. */
-const MESSAGE_LANGUAGES = ["en", "fr"] as const;
-
 /**
  * Its removal message in each language of the console (ADR 0091), a key read in its own
  * `locales/<language>.json`: the lock keeps the sentences, not the files. Nothing when it says none.
@@ -1479,7 +1477,7 @@ function removalOf(
   if (extension.removal === undefined) return {};
   const messages = readLocales(
     Object.fromEntries(
-      MESSAGE_LANGUAGES.flatMap((language) => {
+      CONSOLE_LANGUAGES.flatMap((language) => {
         const path = `locales/${language}.json`;
         const content = fileOf(path);
         return content === undefined ? [] : [[path, content] as const];
@@ -1488,7 +1486,7 @@ function removalOf(
   ).messages;
   const say = (words: Words) =>
     Object.fromEntries(
-      MESSAGE_LANGUAGES.flatMap((language) => {
+      CONSOLE_LANGUAGES.flatMap((language) => {
         const said = sayIn(language, words, messages);
         return said === "" ? [] : [[language, said] as const];
       }),

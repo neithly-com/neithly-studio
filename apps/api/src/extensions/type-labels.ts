@@ -1,7 +1,12 @@
 import { asksTables, type Lock } from "@repo/extensions/apply";
 import { type Messages, readLocales } from "@repo/extensions/screens";
 import { readExtensionFile, type InstalledExtension } from "@repo/extensions/store";
-import { needLabelKey, translationsOf, typeLabelKey } from "@repo/extensions/type-texts";
+import {
+  CONSOLE_LANGUAGES,
+  needLabelKey,
+  translationsOf,
+  typeLabelKey,
+} from "@repo/extensions/type-texts";
 import type { ExtensionPreview } from "@repo/schemas";
 
 /**
@@ -16,9 +21,6 @@ type Types = ExtensionPreview["tableTypes"];
 /** The texts of each extension by its key, then by language: what its `locales/` say. */
 export type TypeLocales = ReadonlyMap<string, Messages>;
 
-/** The languages of the console. */
-const LANGUAGES = ["en", "fr"] as const;
-
 /** What an extension holds, by the path in its folder: the text, or none. */
 type FileOf = (path: string) => string | undefined;
 
@@ -29,7 +31,7 @@ function localesOf(files: Iterable<readonly [string, FileOf]>): TypeLocales {
       key,
       readLocales(
         Object.fromEntries(
-          LANGUAGES.flatMap((language) => {
+          CONSOLE_LANGUAGES.flatMap((language) => {
             const path = `locales/${language}.json`;
             const text = fileOf(path);
             return text === undefined ? [] : [[path, text] as const];
@@ -53,7 +55,7 @@ export async function branchLocales(
     keys.map(async (key) => {
       const texts = new Map<string, string | undefined>(
         await Promise.all(
-          LANGUAGES.map(
+          CONSOLE_LANGUAGES.map(
             async (language) =>
               [
                 `locales/${language}.json`,

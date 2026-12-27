@@ -10,6 +10,9 @@ import { typeName, USERS } from "./table-needs";
  */
 
 /** The description of an extension in each language of its `locales/`: `{ fr: "…" }`. */
+/** The languages of the console: what the tool reads of `locales/` and says of an extension. One list, so a new language is added once. */
+export const CONSOLE_LANGUAGES = ["en", "fr"] as const;
+
 export const descriptionsSchema = z.record(
   z.string().regex(/^[a-z]{2}$/),
   z.string().min(1).max(200),
