@@ -276,7 +276,7 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
           if (taken.refused(failed)) {
             field.current?.focus();
           } else {
-            setFailure(refusalOf(failed as Error & { status?: number }));
+            setFailure(refusalOf(failed));
           }
         } finally {
           setSending(false);

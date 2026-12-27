@@ -64,7 +64,7 @@ export function ApplicationSettings({
       setSaved(true);
       return true;
     } catch (failed) {
-      setError(refusalOf(failed as Error & { status?: number }));
+      setError(refusalOf(failed));
       return false;
     }
   };

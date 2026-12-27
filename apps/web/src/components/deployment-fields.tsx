@@ -284,7 +284,7 @@ export function useConnectionTests() {
         ? await testConnection(body)
         : [...new Set(checked.error.issues.map((issue) => issue.message))].join("\n");
     } catch (failure) {
-      result = errorMessage(failure as Error);
+      result = errorMessage(failure);
     }
     if (turns.current[key] === turn) {
       const at = new Date().toISOString();

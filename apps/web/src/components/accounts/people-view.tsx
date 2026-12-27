@@ -80,7 +80,7 @@ function People() {
             setFailure(
               t("manage.enable.failed", {
                 name: person.name,
-                reason: errorMessage(error as unknown as Error),
+                reason: errorMessage(error),
               }),
             ),
         },
@@ -254,7 +254,7 @@ function RemoveDialog({
                   onFailure(
                     t("accounts:remove.failed", {
                       name: person.name,
-                      reason: errorMessage(error as unknown as Error),
+                      reason: errorMessage(error),
                     }),
                   );
                   onClose();
@@ -351,7 +351,7 @@ function ResetDialog({ person, onClose }: { person: Person | undefined; onClose:
                     onError: (error) =>
                       setFailure(
                         t("accounts:manage.reset.failed", {
-                          reason: errorMessage(error as unknown as Error),
+                          reason: errorMessage(error),
                         }),
                       ),
                   },
@@ -447,7 +447,7 @@ function ConfirmDialog({
                   onFailure(
                     t(`accounts:${keys}.failed`, {
                       name: person.name,
-                      reason: errorMessage(error as unknown as Error),
+                      reason: errorMessage(error),
                     }),
                   );
                   onClose();
