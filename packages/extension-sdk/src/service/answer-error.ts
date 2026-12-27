@@ -33,6 +33,6 @@ export function answerError(thrown: unknown, input: unknown): unknown {
   copy.name = thrown.name;
   const frames = (thrown.stack ?? "").split("\n").filter((line) => /^\s+at /.test(line));
   copy.stack = [`${copy.name}: ${message}`, ...frames].join("\n");
-  const { code } = thrown as { code?: unknown };
+  const code = "code" in thrown ? thrown.code : undefined;
   return typeof code === "string" ? Object.assign(copy, { code }) : copy;
 }
