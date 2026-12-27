@@ -21,6 +21,7 @@ it("says the workflows a module brings, what starts each, and which starts by it
     event: null,
     schedule: { cron, timezone },
     added: true,
+    drawn: null,
   });
   const preview = {
     ...emptyPreview,
@@ -33,6 +34,7 @@ it("says the workflows a module brings, what starts each, and which starts by it
         event: "Payment received",
         schedule: null,
         added: true,
+        drawn: null,
       },
       at("src/retry.workflow.ts", "Retry the failed payments", "0 8 * * *", "UTC"),
       at("src/sweep.workflow.ts", "Sweep", "*/12 * * * *", "Europe/Paris"),
