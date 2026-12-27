@@ -1,5 +1,6 @@
 import { type BuildDefinition, buildPlans } from "./build";
 import { CHANGELOG, mentions, readChangelog } from "./changelog";
+import { compareVersions } from "./compare-versions";
 import { planElements } from "./elements";
 import { engineVersion, type Extension, extensionSchema, slugOf, toolEngine } from "./extension";
 import { columnNames, goneLabel, goneNames, type VersionNames } from "./gone-names";
@@ -33,7 +34,7 @@ export interface CheckInput {
   texts?: readonly string[];
 }
 
-export { type ImageInfo, readImage };
+export { compareVersions, type ImageInfo, readImage };
 
 /** The width and height of a PNG, from its first bytes; none for another file. */
 export function pngSize(bytes: Uint8Array): ImageInfo {
@@ -281,6 +282,7 @@ export function checkExtension({
   }
   if (previous !== undefined) {
     problems.push(
+      ...compareVersions(previous.files, files).problems,
       ...unexplainedNames(extension, present.docs?.changelog ?? CHANGELOG, files, previous),
     );
   }

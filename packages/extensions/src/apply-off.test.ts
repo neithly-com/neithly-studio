@@ -206,7 +206,7 @@ describe("turning elements off at the install", () => {
   it("goes up to the lock version that says what is off, which a tool from before refuses", () => {
     const off = ["route:POST /auth/register"];
     const lock = readLock(applied(PROJECT, install(PROJECT, { off }).changes)[LOCK_FILE]);
-    expect(JSON.parse(lockText(lock)).version).toBe(10);
+    expect(JSON.parse(lockText(lock)).version).toBe(11);
     expect(
       JSON.parse(lockText(readLock(applied(PROJECT, install(PROJECT).changes)[LOCK_FILE]))).version,
     ).toBeLessThan(9);

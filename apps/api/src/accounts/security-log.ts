@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { accountsTable, type Db, securityEventsTable } from "@repo/db";
+import { accountsTable, type Db, type Tx, securityEventsTable } from "@repo/db";
 import { SECURITY_LOG_PAGE, type SecurityEvent, type SecurityLogQuery } from "@repo/schemas";
 import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -32,7 +32,7 @@ export type SecurityNote = {
 export class SecurityLog {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  async note(event: SecurityNote, db: Db = this.db) {
+  async note(event: SecurityNote, db: Db | Tx = this.db) {
     const [line] = await db
       .insert(securityEventsTable)
       .values({

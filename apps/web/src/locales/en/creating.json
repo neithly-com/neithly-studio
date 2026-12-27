@@ -71,8 +71,7 @@
     "title": "New table",
     "badName": "Lowercase letters, digits and _, not starting with a digit",
     "nameExample": "deliveries",
-    "key": "key",
-    "onCreation": "when created"
+    "key": "key"
   },
   "function": {
     "nothing": "nothing would provide the function",

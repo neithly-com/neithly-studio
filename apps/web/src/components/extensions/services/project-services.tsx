@@ -6,6 +6,7 @@ import type { AddedExtension, Project, ProjectServices } from "#src/api/generate
 import { BranchSelect } from "#src/components/branch-select";
 import { ExtensionTag } from "#src/components/extensions/extension-tag";
 import { useServerMessages } from "#src/components/extensions/server-messages";
+import { MissingValues } from "#src/components/extensions/services/missing-values";
 import { SERVICE_ICONS, useAnswerers } from "#src/components/extensions/services/service-rows";
 import type { ServiceChoices } from "#src/components/extensions/services/services-step";
 import {
@@ -103,6 +104,7 @@ export function ProjectServices({ project }: { project: Project }) {
                   {services.map((service) => (
                     <ServiceLine
                       key={service.service}
+                      project={project}
                       service={service}
                       services={services}
                       disabled={busy || !canWrite}
@@ -122,11 +124,13 @@ export function ProjectServices({ project }: { project: Project }) {
 }
 
 function ServiceLine({
-  service: { service, who, options, askedBy },
+  project,
+  service: { service, who, options, variables, askedBy },
   services,
   disabled,
   onChoose,
 }: {
+  project: Project;
   service: Service;
   services: readonly Service[];
   disabled: boolean;
@@ -177,6 +181,8 @@ function ServiceLine({
                 })}
           </p>
         )}
+        {/* Absent from an API older than this console, as the desktop's may be. */}
+        <MissingValues project={project} variables={variables ?? []} />
       </td>
       <td className="px-3 py-3">
         <ul className="flex flex-col gap-2">

@@ -100,10 +100,11 @@ ENV NODE_ENV=production
 # secrets. The only thing to back up.
 VOLUME /data
 EXPOSE 80 443
-# The API answers once it reached its database and Valkey; it migrates first, which may be long.
+# The API answers once it reached its database and Valkey; it migrates first, which may be long. The
+# executor is asked too: without it the console opens, but no project does.
 # The updater runs this image too and inherits the check: its port answers when the tool's does not.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=5m --retries=5 \
-    CMD ["node", "-e", "const ok = (port) => fetch(`http://127.0.0.1:${port}/health`).then((r) => process.exit(r.ok ? 0 : 1)); ok(3000).catch(() => ok(process.env.PORT ?? 3300).catch(() => process.exit(1)))"]
+    CMD ["node", "-e", "const ok = (port) => fetch(`http://127.0.0.1:${port}/health`).then((r) => r.ok); ok(3000).then((up) => up && ok(3200).catch(() => false), () => ok(process.env.PORT ?? 3300)).then((up) => process.exit(up ? 0 : 1), () => process.exit(1))"]
 STOPSIGNAL SIGTERM
 ENTRYPOINT ["tini", "--"]
 CMD ["node", "/app/supervisor/src/main.ts"]

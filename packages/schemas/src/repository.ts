@@ -1037,7 +1037,8 @@ export const migrationQuestionSchema = z.object({
 /**
  * What a statement of a migration may do to the rows already there: fail on a table that has some
  * (a column added NOT NULL without a default, NOT NULL set, a type changed), or lose them (a
- * column or a table dropped). drizzle-kit warns of them on a push only, never on `generate`.
+ * column or a table dropped, rows removed, or a statement written by hand that the tool does not
+ * read). drizzle-kit warns of them on a push only, never on `generate`.
  */
 export const MIGRATION_WARNING_KINDS = [
   "not_null_without_default",
@@ -1049,6 +1050,8 @@ export const MIGRATION_WARNING_KINDS = [
   "add_check",
   "add_unique",
   "rows_rewritten",
+  "rows_deleted",
+  "hand_written",
   /** A migration both branches have, whose text the merge changes: the target may have applied it. */
   "migration_rewritten",
 ] as const;
@@ -1168,18 +1171,18 @@ export type StartChecks = z.output<typeof startChecksSchema>;
 export const migrationFixSchema = z.discriminatedUnion("action", [
   z.object({
     table: z.string().min(1).max(63),
-    column: z.string().min(1).max(63),
+    column: z.string().min(1).max(1000),
     action: z.literal("value"),
     value: z.string().max(10_000),
   }),
   z.object({
     table: z.string().min(1).max(63),
-    column: z.string().min(1).max(63),
+    column: z.string().min(1).max(1000),
     action: z.literal("optional"),
   }),
   z.object({
     table: z.string().min(1).max(63),
-    column: z.string().min(1).max(63),
+    column: z.string().min(1).max(1000),
     action: z.literal("undo"),
   }),
 ]);
@@ -1199,6 +1202,23 @@ export const migrationBlockerSchema = z.discriminatedUnion("kind", [
     choices: z.array(z.string()).optional(),
     /** A required column that is also a foreign key: no value settles it, a row must exist. */
     references: z.literal(true).optional(),
+    tableRows: z.number().int(),
+    rows: z.number().int(),
+  }),
+  /**
+   * A unique column, or group of columns, that rows already break: how many rows hold a value
+   * another holds too, never a value. Only undoing the change settles it: the tool never picks
+   * which row stays.
+   */
+  z.object({
+    kind: z.literal("duplicate"),
+    migration: z.string(),
+    table: z.string(),
+    /** The columns joined by ", ": what a fix names it by. */
+    column: z.string(),
+    columns: z.array(z.string()),
+    /** The uniqueness takes `Ann` and `ann` for one value. */
+    ignoreCase: z.literal(true).optional(),
     tableRows: z.number().int(),
     rows: z.number().int(),
   }),

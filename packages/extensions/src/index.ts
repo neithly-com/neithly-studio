@@ -7,6 +7,7 @@
  */
 import { CALL_POINT, EVENTS_POINT } from "./event-files";
 import { ANSWERS_POINT } from "./services";
+import { TABLE_POINTS } from "./table-needs";
 
 /**
  * What an application is to the console: an API or a web app. It is what the platform keeps of an
@@ -91,8 +92,10 @@ export type HookPoint = {
     | "event"
     | "workflow"
     | "call"
-    | "answer"
     | "table"
+    | "type"
+    | "people"
+    | "answer"
     | "hook";
   /** For the operation `provider`, the kind of provider it takes. */
   provider?: string;
@@ -200,6 +203,7 @@ export const APP_KINDS: readonly AppKind[] = [nestjs, vite];
 /** The hook points of a project whatever its applications: those of the base of the generator. */
 export const PROJECT_HOOK_POINTS: readonly HookPoint[] = [
   { id: "db.tables@1", operation: "table" },
+  ...TABLE_POINTS,
 ];
 
 /** The hook point of this name, whatever declares it. */

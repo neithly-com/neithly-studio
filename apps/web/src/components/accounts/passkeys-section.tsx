@@ -43,7 +43,7 @@ export function PasskeysSection() {
       setProblem(
         failureOf(error) === "cancelled"
           ? t("passkeys.cancelled")
-          : t("passkeys.failed", { reason: errorMessage(error as Error) }),
+          : t("passkeys.failed", { reason: errorMessage(error) }),
       );
     } finally {
       setMaking(false);
@@ -97,7 +97,7 @@ export function PasskeysSection() {
                           onError: (error) =>
                             setProblem(
                               t("passkeys.removeFailed", {
-                                reason: errorMessage(error as unknown as Error),
+                                reason: errorMessage(error),
                               }),
                             ),
                         },

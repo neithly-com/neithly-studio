@@ -1062,6 +1062,7 @@
       "controllerPrefix": "Préfixe du chemin",
       "controllerFolder": "Dossier",
       "controllerNameMissing": "Nommez le contrôleur.",
+      "controllerUnlisted": "pas encore dans le module",
       "controllerExists": "{{path}} existe déjà.",
       "workflowChoice": "Workflow",
       "workflowExisting": "Workflow existant",
@@ -1105,6 +1106,7 @@
   },
   "problems": {
     "all": "Tout · {{count, number}}",
+    "atCommit": "Les avertissements du projet n'ont pas pu être calculés avec vos brouillons : ce sont ceux du dernier commit.",
     "close": "Fermer",
     "errors_one": "{{count, number}} erreur",
     "errors_many": "{{count, number}} erreurs",

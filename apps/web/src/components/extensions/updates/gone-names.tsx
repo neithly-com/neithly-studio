@@ -44,14 +44,55 @@ export function GoneNamesStep({ updates }: { updates: readonly Update[] }) {
 function Found({ update: { to, gone } }: { update: Update }) {
   const { t } = useTranslation("extensions");
   return (
-    <section className="flex flex-col gap-2">
-      <h3 className="text-sm font-medium">{t("updates.found")}</h3>
+    <GoneNames
+      title={t("updates.found")}
+      gone={gone}
+      labels={{ name: t("updates.gone", { version: to }), lost: t("updates.lost") }}
+      hint={t("updates.rename")}
+    />
+  );
+}
+
+/** Whether names go with the settings, not with a version (#2021): said beside the settings. */
+export const isSettingsLoss = ({ from, to }: Update) => from === to;
+
+/** What other settings of the same version take out of the project (#2021), said as they change. */
+export function SettingsLoss({ updates }: { updates: readonly Update[] | undefined }) {
+  const { t } = useTranslation("extensions");
+  const gone = (updates ?? []).filter(isSettingsLoss).flatMap((update) => update.gone);
+  if (gone.length === 0) return null;
+  return (
+    <GoneNames
+      title={t("updates.settings.title")}
+      gone={gone}
+      labels={{ name: t("updates.settings.gone"), lost: t("updates.settings.lost") }}
+      hint={t("updates.settings.keep")}
+    />
+  );
+}
+
+/** Names of the project that go, each with what is lost with it. */
+function GoneNames({
+  title,
+  gone,
+  labels,
+  hint,
+}: {
+  title: string;
+  gone: Update["gone"];
+  labels: { name: string; lost: string };
+  hint: string;
+}) {
+  const { t } = useTranslation("extensions");
+  return (
+    <section aria-label={title} className="flex flex-col gap-2">
+      <h3 className="text-sm font-medium">{title}</h3>
       <div className="overflow-x-auto rounded-lg border border-status-waiting/40">
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-muted-foreground">
             <tr>
-              <th className="px-3 py-2 font-medium">{t("updates.gone", { version: to })}</th>
-              <th className="px-3 py-2 font-medium">{t("updates.lost")}</th>
+              <th className="px-3 py-2 font-medium">{labels.name}</th>
+              <th className="px-3 py-2 font-medium">{labels.lost}</th>
             </tr>
           </thead>
           <tbody>
@@ -74,7 +115,7 @@ function Found({ update: { to, gone } }: { update: Update }) {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-muted-foreground">{t("updates.rename")}</p>
+      <p className="text-xs text-muted-foreground">{hint}</p>
     </section>
   );
 }

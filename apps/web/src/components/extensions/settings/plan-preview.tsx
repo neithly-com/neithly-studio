@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { previewProjectExtension } from "#src/api/generated/api";
 import type { ExtensionItem, Project } from "#src/api/generated/api.schemas";
+import { AddressChanges } from "#src/components/extensions/address-changes";
 import { DependencySet } from "#src/components/extensions/dependency-set";
 import { useServerMessages } from "#src/components/extensions/server-messages";
 import {
@@ -12,6 +13,7 @@ import {
   PlanProblems,
   PlanWarnings,
 } from "#src/components/extensions/settings/plan-notices";
+import { SettingsLoss } from "#src/components/extensions/updates/gone-names";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 
 type Body = Parameters<typeof previewProjectExtension>[2];
@@ -94,12 +96,14 @@ export function PlanSaid({
   }
   return (
     <div className="flex flex-col gap-2 text-sm empty:hidden">
+      <SettingsLoss updates={shown.updates} />
       {/* Beside a reason to stop, it would speak of an update refused. */}
       {(shown.problems.length === 0 || shown.declaredConflicts.length > 0) && (
         <DependencySet preview={shown} {...choices} />
       )}
       <PlanProblems preview={shown} extensionName={extensionName} />
       <PlanConflicts preview={shown} />
+      <AddressChanges changes={shown.addressChanges} prefix={shown.globalPrefix} cause="settings" />
       <PlanWarnings preview={shown} extensionName={extensionName} />
     </div>
   );

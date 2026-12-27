@@ -5,6 +5,7 @@ import {
   applicationsTable,
   accountsTable,
   type Db,
+  type Tx,
   deploymentsTable,
   environmentsTable,
   projectImagesTable,
@@ -48,10 +49,9 @@ import {
   urlsOf,
 } from "#src/projects/environments/environment-key";
 import { environmentOf, lockProject } from "#src/projects/project-rows";
-import { KeyVault } from "#src/projects/repository/key-vault";
+import { KeyForAnotherAddress, KeyVault } from "#src/projects/repository/key-vault";
 import { found, missing, refuse } from "#src/refusals";
 
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type DeploymentRow = typeof deploymentsTable.$inferSelect;
 
 /** What a form says an environment deploys of an application. */
@@ -850,7 +850,7 @@ export class ProjectsService {
     }
     // An address the platform did not seal the key for: the row changed outside it.
     if (!kept.urls.includes(url)) {
-      throw new Error(
+      throw new KeyForAnotherAddress(
         `The key of environment ${environmentId} does not go to ${url}: give it again`,
       );
     }

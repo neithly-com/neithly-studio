@@ -25,7 +25,6 @@ import {
   lockSource,
   askedBy,
   catalogOf,
-  planInstallSet,
   planOverrides,
   planRemoveSet,
   planServices,
@@ -48,7 +47,7 @@ import { goneLabel } from "@repo/extensions/gone-names";
 import { messageText, saidOf } from "@repo/extensions/messages";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { type Plan, planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
-import { FORMER_RUNTIME_FILES } from "@repo/extensions/project-runtime";
+import { FORMER_RUNTIME_FILES, RUNTIME_TURBO } from "@repo/extensions/project-runtime";
 import { closedRows } from "@repo/extensions/removal-list";
 import {
   answerersOf,
@@ -82,6 +81,7 @@ import type {
 import { type ApiEnv, ENV } from "#src/env";
 import { GitHub } from "#src/extensions/github";
 import { type Listed, MarketplaceService } from "#src/extensions/marketplace.service";
+import { planMerged } from "#src/extensions/plan-merged";
 import { planDefaultOf, planSettingsOf } from "#src/extensions/plan-settings";
 import { sdkFiles } from "#src/extensions/sdk-files";
 import { ApplicationsService } from "#src/projects/applications.service";
@@ -89,12 +89,19 @@ import { messageOf } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import type { ReadShown } from "#src/projects/branches/shown-files";
-import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-client";
+import { ExecutorClient, ExecutorError, ifMissing } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
 
 import { addressChanges, runtimeRewritten } from "./address-changes";
 import { globalPrefixOf } from "./global-prefix";
+import {
+  asksOfProject,
+  matchInstalled,
+  realLinksIn,
+  tableFiles,
+  withoutMatches,
+} from "./table-matches";
 import { type ProjectRoute, takenByProject } from "./taken-routes";
 
 export { planDefaultOf, planSettingsOf };
@@ -271,6 +278,7 @@ export class ProjectExtensionsService {
         files: [],
         tables: [],
         renamable: [],
+        tableTypes: [],
         routes: plan.operations.flatMap((each) =>
           each.op === "route" ? [{ method: each.method, path: each.path }] : [],
         ),
@@ -335,6 +343,7 @@ export class ProjectExtensionsService {
           ? result.tables.map((table) => table.name)
           : plan.operations.flatMap((each) => (each.op === "table" ? [each.name] : [])),
       renamable: result.tables,
+      tableTypes: work.tableTypes,
       routes: plan.operations.flatMap((each) =>
         each.op === "route" ? [{ method: each.method, path: each.path }] : [],
       ),
@@ -449,7 +458,11 @@ export class ProjectExtensionsService {
             ]
           : [],
       );
-      return askedBy.length === 0 ? [] : [{ service, ...this.answersOf(lock, service), askedBy }];
+      if (askedBy.length === 0) return [];
+      const answers = this.answersOf(lock, service);
+      const answerer = answers.who === null ? undefined : lock.extensions[answers.who.key];
+      const variables = (answerer?.env ?? []).map(({ name }) => name);
+      return [{ service, ...answers, variables, askedBy }];
     });
     return { branch, services };
   }
@@ -1040,8 +1053,9 @@ export class ProjectExtensionsService {
             // The list the tool writes, where the constant is made.
             .filter((path) => !path.endsWith("/src/extensions.ts"));
           found.set(constant, users.toSorted());
-        } catch {
+        } catch (error) {
           // Nothing is told: it is kept.
+          this.logger.warn(`The search for ${constant} failed: ${messageOf(error)}`);
         }
       }),
     );
@@ -1057,6 +1071,9 @@ export class ProjectExtensionsService {
       body.withDependants && slug in lock.extensions ? removalSet(lock, slug) : [slug];
     const project = await this.projectFiles(projectId, body.branch, removes, [], reader);
     const imported = await this.importedPackages(projectId, body.branch, removes, project);
+    const files = asksOfProject(lock, removes)
+      ? await this.tableFiles(projectId, body.branch, reader)
+      : undefined;
     // The tables of the others that go with it are kept unless the person asked for them all.
     const result = planRemoveSet(
       removes.map((each) => ({
@@ -1065,9 +1082,23 @@ export class ProjectExtensionsService {
         projectFile: (path: string) => project.get(path),
         sdkFiles: sdkFiles(),
         imported,
+        ...(files ? { realLinks: realLinksIn(files) } : {}),
       })),
     );
+    if (files && result.problems.length === 0) {
+      result.changes.push(...withoutMatches(files, removes));
+    }
     return { result, removes, shown, lock };
+  }
+
+  /** The files that say the tables of the project and their types, as the editor shows them. */
+  private async tableFiles(
+    projectId: string,
+    branch: string,
+    reader: (path: string) => Promise<string | undefined>,
+  ) {
+    const { paths } = await this.executor.fileList(projectId, branch);
+    return tableFiles(paths, reader);
   }
 
   /**
@@ -1090,7 +1121,11 @@ export class ProjectExtensionsService {
             content: change.content,
           });
           return { ...change, content };
-        } catch {
+        } catch (error) {
+          // Refused, the code cannot be formatted; else the executor failed.
+          if (!(error instanceof ExecutorError && error.statusCode < 500)) {
+            this.logger.warn(`${change.path} is not formatted: ${messageOf(error)}`);
+          }
           return change;
         }
       }),
@@ -1135,6 +1170,7 @@ export class ProjectExtensionsService {
       installed,
       previous,
       conflicts: [] as string[],
+      tableTypes: [] as ExtensionPreview["tableTypes"],
     };
 
     // The versions of the set that the instance does not hold: imported first, from the registry.
@@ -1206,11 +1242,24 @@ export class ProjectExtensionsService {
     const usedInProject = await this.packagesInUse(projectId, body.branch, lock, asked);
     const tableInProject = await this.projectTables(projectId, body.branch, lock, installs, reader);
     for (const install of installs) Object.assign(install, { usedInProject, tableInProject });
-    const result: InstallResult = planInstallSet(installs, {
-      allowDeclared: body.allowDeclared === true,
-      ...(body.services ? { services: body.services } : {}),
-      ...(body.allow ? { allows: body.allow } : {}),
+    const { result, conflicts } = await planMerged({
+      installs,
+      project,
+      reader,
+      head: (path) => this.read(projectId, body.branch, path),
+      options: {
+        allowDeclared: body.allowDeclared === true,
+        ...(body.services ? { services: body.services } : {}),
+        ...(body.allow ? { allows: body.allow } : {}),
+      },
+      merge: (texts) => this.executor.mergeTexts(projectId, texts),
     });
+    let tableTypes = none.tableTypes;
+    if (result.problems.length === 0 && asksOfProject(result.lock, slugs)) {
+      const files = await this.tableFiles(projectId, body.branch, reader);
+      const chosen = body.tableTypes ?? [];
+      tableTypes = matchInstalled(result, slugs, chosen, files, (each) => this.nameOf(each));
+    }
     if (unread.length > 0) {
       result.problems.push(
         ...unread.map(
@@ -1220,15 +1269,6 @@ export class ProjectExtensionsService {
       );
       // They announce the replacement this refusal prevents.
       result.warnings = [];
-    }
-    // Both the person and the new version changed these: merged as git does, in conflict markers
-    // where they touch the same lines, to solve in the editor before the branch is merged.
-    const conflicts: string[] = [];
-    for (const merge of result.merges) {
-      const merged = await this.executor.mergeTexts(projectId, merge);
-      if (merged.conflicts > 0) conflicts.push(merge.path);
-      const change = result.changes.find((each) => each.path === merge.path);
-      if (change) change.content = merged.content;
     }
     if (result.problems.length === 0) {
       for (const each of slugs) {
@@ -1242,7 +1282,7 @@ export class ProjectExtensionsService {
       // empty change otherwise (E4).
       result.changes = await this.changed(projectId, body.branch, result.changes, reader);
     }
-    return { ...none, conflicts, pending, result, read: shown };
+    return { ...none, conflicts, tableTypes, pending, result, read: shown };
   }
 
   /** The plan of an extension for its settings, read and checked: what it does is what it announced. */
@@ -1532,7 +1572,7 @@ export class ProjectExtensionsService {
       ...slugs.flatMap((slug) =>
         (lock.kept?.[slug]?.tables ?? []).map((table) => keptPath(slug, table.file)),
       ),
-      ...[...sdkFiles().map((file) => file.path), ...FORMER_RUNTIME_FILES].map(
+      ...[...sdkFiles().map((file) => file.path), ...FORMER_RUNTIME_FILES, RUNTIME_TURBO].map(
         (path) => `${SDK_FOLDER}/${path}`,
       ),
       ...[...folders].flatMap((folder) =>
