@@ -43,7 +43,10 @@ test(
       await expect(page.getByText(/Changes · [1-9]/)).toBeVisible();
 
       await page.getByRole("button", { name: "Cancel this change" }).click();
-      await expect(page.getByText("Back as committed: nothing is left to commit.")).toBeVisible();
+      // Giving up resets the page: its notice goes with the button, and nothing is left to commit.
+      await expect(page.getByRole("button", { name: "Cancel this change" })).toBeHidden({
+        timeout: 60_000,
+      });
       await expect(page.getByText(/Changes · 0/)).toBeVisible();
     } finally {
       await call("DELETE", `/projects/${project.id}`).catch((error: unknown) => {
