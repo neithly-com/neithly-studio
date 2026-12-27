@@ -448,8 +448,8 @@ const jobsQuery = z.object({
 
 const devSchema = z.object({
   branch: z.string().min(1).max(200),
-  // Deployed though the migration of the branch could not be written: asked by hand.
-  anyway: z.boolean().default(false),
+  // Deployed though the migration of the branch could not be written: asked by hand, or for a commit.
+  anyway: z.union([z.boolean(), z.string().max(64)]).default(false),
   // Pushes the branch, when the repository lacks it and has a remote.
   token: z.string().min(1).max(4096).optional(),
   // An admin key as the generated APIs take it: visible ASCII, no space.

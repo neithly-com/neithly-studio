@@ -1,11 +1,15 @@
+import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
+
 import { Inject, Injectable } from "@nestjs/common";
-import type { HeldWarning, Job } from "@repo/schemas";
+import type { HeldAction, HeldWarning, Job } from "@repo/schemas";
 
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 
-/** A draft as it was saved: saved again, it is another. */
+/** A draft as it was saved: saved again, or its text changed, it is another. */
 interface SavedDraft {
   path: string;
+  content: string | null;
   updatedAt: Date;
 }
 
@@ -13,8 +17,56 @@ interface SavedDraft {
 const MOST_JOBS = 5000;
 
 /** What tells a set of drafts from any other, whatever their order. */
-const setOf = (rows: readonly SavedDraft[]) =>
-  JSON.stringify(rows.map((row) => `${row.updatedAt.getTime()} ${row.path}`).toSorted());
+function setOf(rows: readonly SavedDraft[]) {
+  const each = rows.map(({ path, content, updatedAt }) =>
+    JSON.stringify([path, updatedAt.getTime(), content]),
+  );
+  return createHash("sha256").update(each.toSorted().join("\n")).digest("hex");
+}
+
+/** What a request made with an API key holds: the action, and all a person must know of it. */
+export interface Held {
+  action: HeldAction;
+  warnings: HeldWarning[];
+  /** The drafts of a commit, as they are saved: the action names them, and says nothing of them. */
+  drafts?: string;
+}
+
+/** What an API key may do of an action its warnings hold: nothing, unless a person authorised it. */
+export interface KeyUse {
+  /** What the assistant says it found wrong itself. */
+  reported?: readonly string[] | undefined;
+  /** What a person read and authorised, in the console. */
+  authorised?: Held;
+}
+
+/** Refused for its warnings: `asked` is what a person may be asked to authorise. */
+export class HeldError extends ExecutorError {
+  constructor(
+    readonly asked: Held,
+    confirmationId?: string,
+  ) {
+    const next =
+      confirmationId === undefined
+        ? "Settle it, or ask the person of the key with askConfirmation: an API key does not go past a warning"
+        : `The person of the key is asked in the console: read the answer of confirmation ${confirmationId}`;
+    super(
+      409,
+      "confirmation_required",
+      `${NOT_DONE[asked.action.kind]}: ${asked.warnings.map(sayWarning).join("; ")}. ${next}`,
+      undefined,
+      undefined,
+      undefined,
+      { warnings: asked.warnings, ...(confirmationId !== undefined && { confirmationId }) },
+    );
+  }
+}
+
+const NOT_DONE = { merge: "Not merged", commit: "Not committed", deploy: "Not deployed" };
+
+/** The same action on the same code, whatever its warnings. */
+const sameCode = (a: Held, b: Held) =>
+  isDeepStrictEqual([a.action, a.drafts], [b.action, b.drafts]);
 
 /** One warning in a sentence, for the script or the assistant that is refused. */
 function sayWarning(warning: HeldWarning) {
@@ -34,6 +86,8 @@ function sayWarning(warning: HeldWarning) {
     }
     case "migration_unwritten":
       return "the migration of its branch could not be written, and its code reads what the database does not have";
+    case "reported":
+      return `the assistant that asks reports: ${warning.problems.join(", ")}`;
   }
 }
 
@@ -62,22 +116,38 @@ export class KeyWarnings {
     }
   }
 
-  /** Refuses an action its warnings hold; `what` was not done, in a word or two. */
-  refuse(what: string, warnings: HeldWarning[]) {
-    if (warnings.length === 0) return;
-    throw new ExecutorError(
-      409,
-      "confirmation_required",
-      `${what}: ${warnings.map(sayWarning).join("; ")}. Settle it, or let a person do it from the console: an API key does not go past a warning`,
-      undefined,
-      undefined,
-      undefined,
-      { warnings },
-    );
+  /**
+   * Refuses an action its warnings hold. One a person authorised goes on, as long as it is still the
+   * one they read: the same code, and no warning they did not see.
+   */
+  hold(held: Held, { authorised, reported = [] }: KeyUse) {
+    if (authorised === undefined) {
+      const warnings = [
+        ...held.warnings,
+        ...(reported.length > 0 ? [{ kind: "reported" as const, problems: [...reported] }] : []),
+      ];
+      if (warnings.length > 0) throw new HeldError({ ...held, warnings });
+      return;
+    }
+    const seen = (warning: HeldWarning) =>
+      authorised.warnings.some((one) => isDeepStrictEqual(one, warning));
+    if (!sameCode(held, authorised) || !held.warnings.every(seen)) {
+      throw new ExecutorError(
+        409,
+        "confirmation_stale",
+        "What was authorised changed since: nothing is done, ask again",
+      );
+    }
+  }
+
+  /** What a commit takes: the drafts, as they are saved. */
+  draftsOf(rows: readonly SavedDraft[]) {
+    return setOf(rows);
   }
 
   /** The checks of the commit a merge takes: none when they passed. */
-  async ofCommit(projectId: string, branch: string, commit: string) {
+  async ofCommit(projectId: string, branch: string, commit: string, key: KeyUse) {
+    if (knownToFail(key)) return [];
     return this.ofChecks(
       projectId,
       branch,
@@ -93,7 +163,9 @@ export class KeyWarnings {
     projectId: string,
     branch: string,
     { commit, rows }: { commit: string; rows: readonly SavedDraft[] },
+    key: KeyUse,
   ) {
+    if (knownToFail(key)) return [];
     const taken = setOf(rows);
     return this.ofChecks(
       projectId,
@@ -135,3 +207,10 @@ export class KeyWarnings {
  */
 const waits = (job: Job) =>
   job.commit === null && (job.status === "queued" || job.status === "running");
+
+/**
+ * A person authorised it though the checks failed: they are not asked again, since `hold` makes sure
+ * the code is the same, and the executor may have forgotten the job.
+ */
+const knownToFail = ({ authorised }: KeyUse) =>
+  authorised?.warnings.some((warning) => warning.kind === "checks_failed") === true;

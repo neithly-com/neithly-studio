@@ -15,7 +15,7 @@ import { bestEffort, inBackground, messageOf } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftMigrationsService } from "#src/projects/branches/draft-migrations.service";
 import { lockFixes } from "#src/projects/branches/lock-fixes";
-import { KeyWarnings } from "#src/projects/confirmations/key-warnings.service";
+import { type KeyUse, KeyWarnings } from "#src/projects/confirmations/key-warnings.service";
 import { DevService } from "#src/projects/dev/dev.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
 import { ExecutorClient, ExecutorError, isMissing } from "#src/projects/repository/executor-client";
@@ -197,22 +197,23 @@ export class BranchMergesService {
     target: string,
     body: z.output<typeof mergeMergeRequestSchema>,
     author: CommitAuthor,
-    viaKey = false,
+    key?: KeyUse,
   ) {
     await this.repositories.existing(projectId);
     // A promotion is a person's act, confirmed by typing the environment's name in the console. A
     // key stands for a script or an assistant (ADR 0050): whatever its role, it never moves the
     // branch of a protected environment, as it cannot write there.
-    if (viaKey) await this.branchCommits.refuseProtected(projectId, target);
+    if (key) await this.branchCommits.refuseProtected(projectId, target);
     const comparison = await this.executor.compare(projectId, source, target);
     this.branchCommits.refuseMarked(comparison);
     const unwritten = await this.branchCommits.refuseUnwritten(projectId, comparison);
-    if (viaKey) {
+    if (key) {
       const { expected } = body;
-      this.keyWarnings.refuse("Not merged", [
+      const warnings = [
         ...(await this.migrationWarnings(projectId, target, expected, comparison)),
-        ...(await this.keyWarnings.ofCommit(projectId, source, expected.source)),
-      ]);
+        ...(await this.keyWarnings.ofCommit(projectId, source, expected.source, key)),
+      ];
+      this.keyWarnings.hold({ action: { kind: "merge", source, target, expected }, warnings }, key);
     }
     let merged;
     try {

@@ -109,6 +109,7 @@
     "no_such_api_key": "This API key does not exist any more.",
     "no_such_application": "This application does not exist in the project.",
     "no_such_avatar": "No image.",
+    "no_such_confirmation": "This request does not exist any more.",
     "no_such_environment": "This environment does not exist in the project.",
     "no_such_extension": "The extension {{slug}} is not in this instance.",
     "no_such_invitation": "This invitation does not exist any more.",
@@ -152,6 +153,7 @@
     "routes_not_changed": "These routes cannot be changed so. Open the settings again to see why.",
     "services_not_changed": "These services cannot be chosen so. Open the settings again to see why.",
     "no_image": "This extension has no image.",
-    "marketplace_unavailable": "The marketplace does not answer. Try again in a moment."
+    "marketplace_unavailable": "The marketplace does not answer. Try again in a moment.",
+    "unexpected": "Something failed in the tool: its log says what."
   }
 }

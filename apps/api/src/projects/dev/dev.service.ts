@@ -16,7 +16,7 @@ import { and, eq, TransactionRollbackError } from "drizzle-orm";
 import { DB } from "#src/database";
 import { type ApiEnv, ENV } from "#src/env";
 import { bestEffort, inBackground, messageOf } from "#src/projects/background";
-import { KeyWarnings } from "#src/projects/confirmations/key-warnings.service";
+import { type KeyUse, KeyWarnings } from "#src/projects/confirmations/key-warnings.service";
 import type { DevEnvironment, DevPlan } from "#src/projects/dev/dev-plan";
 import { storedVariables } from "#src/projects/dev/stored-variables";
 import {
@@ -150,7 +150,7 @@ export class DevService {
       again = false,
     }: {
       change?: (tx: Tx) => Promise<unknown>;
-      anyway?: boolean | undefined;
+      anyway?: boolean | string | undefined;
       /** This deploy already makes up for one that was not written: it asks for no other. */
       again?: boolean | undefined;
     } = {},
@@ -268,7 +268,7 @@ export class DevService {
    */
   async redeploy(
     projectId: string,
-    { branch, anyway, again }: { branch?: string; anyway?: boolean; again?: boolean } = {},
+    { branch, anyway, again }: { branch?: string; anyway?: boolean | string; again?: boolean } = {},
   ) {
     return this.deploys.run(projectId, async () => {
       const plan = await this.db.transaction(async (tx) => {
@@ -375,23 +375,31 @@ export class DevService {
    * « Redéployer »: Dev deployed again from the head of its branch, its job to follow. Held as a
    * commit is when the migration of the branch could not be written: whoever was told so may have
    * no other way to bring a fix to Dev, and asks for it `anyway`, « Déployer quand même ». An API
-   * key does not go past it: asked after a deploy of this very commit was held, it is refused, and
-   * otherwise its deploy is held like any other.
+   * key does not go past it alone: asked after a deploy of this very commit was held, it is refused
+   * until a person authorises it, and otherwise its deploy is held like any other.
    */
   async deployNow(
     projectId: string,
     environmentId: string,
-    { anyway, viaKey }: { anyway: boolean; viaKey: boolean },
+    { anyway, key }: { anyway: boolean; key?: KeyUse | undefined },
   ) {
     await devEnvironmentOf(this.db, projectId, environmentId);
-    if (viaKey && anyway) {
+    let past: boolean | string = anyway;
+    if (key && anyway) {
       // Read before: the executor answers a deploy with its job queued, and holds it afterwards.
-      const { head, job } = await this.state(projectId, environmentId);
-      if (job?.held !== undefined && job.commit === head) {
-        this.keyWarnings.refuse("Not deployed", [{ kind: "migration_unwritten" }]);
-      }
+      const { branch, head, job } = await this.state(projectId, environmentId);
+      const held = job?.held !== undefined && job.commit === head;
+      this.keyWarnings.hold(
+        {
+          action: { kind: "deploy", branch, commit: head },
+          warnings: held ? [{ kind: "migration_unwritten" }] : [],
+        },
+        key,
+      );
+      // The commit the person read, and no other: one made since is held by the executor.
+      past = key.authorised !== undefined && head !== null && head;
     }
-    const job = await this.redeploy(projectId, { anyway: anyway && !viaKey });
+    const job = await this.redeploy(projectId, { anyway: past });
     if (!job) throw missing("notDeployedByTool");
     return job;
   }
