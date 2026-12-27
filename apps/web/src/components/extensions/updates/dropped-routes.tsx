@@ -30,9 +30,10 @@ export function useDroppedRoutes(preview: ExtensionPreview | undefined) {
   const dropped = droppedBy(preview);
   const sent: Record<string, string[]> = {};
   for (const each of dropped) {
-    if (accepted.has(idOf(each))) {
-      (sent[each.extension] ??= []).push(each.route, ...(each.turnedOff ?? []));
-    }
+    if (!accepted.has(idOf(each))) continue;
+    // Once each: two of them may list the same routes.
+    const routes = [...(sent[each.extension] ?? []), each.route, ...(each.turnedOff ?? [])];
+    sent[each.extension] = [...new Set(routes)];
   }
   return {
     accepted,
