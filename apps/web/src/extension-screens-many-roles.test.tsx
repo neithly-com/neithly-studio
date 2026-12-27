@@ -172,6 +172,18 @@ const screens = {
   stale: false,
 };
 
+// The same screen with its rows editable: the pencil turns a row into inputs, a dropdown of tables among them.
+const editing = structuredClone(screens.screens[0]);
+if (editing) {
+  editing.screen.id = "editing";
+  editing.screen.rank = 78;
+  const table = editing.screen.body[0];
+  if (table && "rows" in table && "document" in table.rows) {
+    Object.assign(table.rows, { editable: true });
+  }
+  screens.screens.push(editing);
+}
+
 const names = ["Admin", "Manager", "Support", "User", "Accountant", "Logistics", "Seller"];
 const roles = Array.from({ length: 20 }, (_, at) => ({
   id: `r${at}`,
@@ -234,7 +246,7 @@ afterEach(() => page.viewport(1280, 800));
 
 /** The screen at 1366 px with `count` permissions and 20 roles. */
 async function open(
-  screen: "named" | "plain" | "heat" | "rights",
+  screen: "named" | "editing" | "plain" | "heat" | "rights",
   count: number,
   width = 1366,
   named = (at: number) => `orders-${at}`,
@@ -407,6 +419,17 @@ describe("a table as the sheets of the common table draw it", () => {
     const row = rights.getByRole("rowheader", { name: "orders-0" });
     await expect.element(row).toBeVisible();
     expect(getComputedStyle(row.element()).fontFamily).toMatch(CODE);
+  });
+
+  it("writes the dropdown of table names in code type while a row is edited", async () => {
+    const named = await open("editing", 6);
+    await named.getByRole("button", { name: "Modifier orders.cancel-0" }).click();
+    const select = named.getByRole("combobox", { name: "Table" });
+    await expect.element(select).toBeVisible();
+    expect(getComputedStyle(select.element()).fontFamily).toMatch(CODE);
+    // The open list takes the same font, an option being drawn by the browser from its own style.
+    const option = select.element().querySelector("option[value='orders']");
+    expect(option && getComputedStyle(option).fontFamily).toMatch(CODE);
   });
 
   it("writes a plain text field named table in normal type, the name carrying no rule", async () => {

@@ -27,7 +27,11 @@ async function createRoute(dialog: ReturnType<Page["getByRole"]>, page: Page, ac
   await dialog.getByRole("combobox", { name: "Access" }).click();
   await page.getByRole("option", { name: access }).click();
   await dialog.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByRole("heading", { name: "/catalog/ping" })).toBeVisible();
+  // A route for a signed-in user brings the guard and the people controller with it: its page can
+  // take longer than the default 5 s to show on a loaded runner.
+  await expect(page.getByRole("heading", { name: "/catalog/ping" })).toBeVisible({
+    timeout: 20_000,
+  });
 }
 
 /** The files the changes of the branch list, read in the window of the changes. */

@@ -619,6 +619,7 @@ function TableRows({
                               <span className="min-w-0 font-mono text-xs [overflow-wrap:anywhere]">
                                 <SortButton
                                   label={column.name}
+                                  clampTitle={column.name}
                                   direction={ariaSort(sorted, order === "desc")}
                                   onClick={() => sortBy(column.name)}
                                 >

@@ -36,6 +36,7 @@ import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { Summary } from "#src/components/ui/disclosure";
 import { Field, FieldLabel } from "#src/components/ui/field";
+import { Tag } from "#src/components/ui/tag";
 import { textLink } from "#src/components/ui/text-link";
 import { WritersOnly } from "#src/components/writers-only";
 import { answeredProblem } from "#src/lib/api-error";
@@ -289,9 +290,7 @@ function Compared({
             {files.items.map((file) => (
               <li key={file.path} className="flex items-center justify-between gap-3 px-2.5 py-1.5">
                 <span className="min-w-0 font-mono text-xs break-all">{file.path}</span>
-                <span className="shrink-0 rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
-                  {t(`toolCode.status.${file.status}`)}
-                </span>
+                <Tag className="shrink-0">{t(`toolCode.status.${file.status}`)}</Tag>
               </li>
             ))}
           </ul>
