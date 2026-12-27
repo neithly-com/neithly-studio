@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { previewProjectExtension } from "#src/api/generated/api";
 import type { ExtensionItem, Project } from "#src/api/generated/api.schemas";
+import { AddressChanges } from "#src/components/extensions/address-changes";
 import { DependencySet } from "#src/components/extensions/dependency-set";
 import { BringsList } from "#src/components/extensions/extension-brings";
 import { useServerMessages } from "#src/components/extensions/server-messages";
@@ -111,6 +112,7 @@ export function PlanSaid({
       <PlanProblems preview={shown} extensionName={extensionName} />
       <PlanConflicts preview={shown} />
       {startsAdded.length > 0 && <BringsList kinds={startsAdded} />}
+      <AddressChanges changes={shown.addressChanges} prefix={shown.globalPrefix} cause="settings" />
       <PlanWarnings preview={shown} extensionName={extensionName} />
     </div>
   );

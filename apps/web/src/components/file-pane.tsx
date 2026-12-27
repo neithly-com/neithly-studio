@@ -136,7 +136,8 @@ import { ReferencesPanel } from "#src/components/references-panel";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { SavedElsewhere } from "#src/components/saved-elsewhere";
 import { useServiceProblems } from "#src/components/service-problems";
-import { keyOffset, TableForm, type TableFormEdits } from "#src/components/table-form";
+import { tableEditsOf } from "#src/components/table-edits";
+import { TableForm } from "#src/components/table-form";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
@@ -760,45 +761,21 @@ export function FilePane({
   );
   // A column of a table of the file added, made optional, taken off, or renamed by TypeScript at
   // its name, which renames the code that reads it too.
-  const tableEdits: TableFormEdits = {
-    // A column added waits for the renames under way, as a field does (G18): written meanwhile, it
-    // was refused ("The code is still changing").
-    edit: (edit) =>
-      edit.kind === "column-add"
-        ? inTurn(async () => {
-            await shownSettled();
-            return fieldNow.current.edit(edit);
-          })
-        : visual.edit(edit),
-    rename: (column, next) => {
-      const text = elementFile?.text ?? "";
-      const key = keyOffset(text, column.name, column.at.from);
-      if (key === undefined) return Promise.resolve(t("file.columnInCode"));
-      return inTurn(async () => {
-        await shownSettled();
-        const now = fieldNow.current.shown;
-        // Its key again, by its rank among those of its name, in the file the others left.
-        const from =
-          now === undefined || now === text ? key : movedKey(text, now, column.name, key);
-        if (from === undefined) return t("code.typedMeanwhile", { name: column.name });
-        const at = from + (column.at.from - key);
-        // TypeScript does not answer or does not link the name (the branch is not installed, or it
-        // is not responding): the name changes in this file, as a field's does, rather than going
-        // back to the old one.
-        const inFileOnly = () =>
-          fieldNow.current.edit({ kind: "column-name", at, name: next }).then((refused) => {
-            if (refused === undefined) {
-              commands.say(t("code.fieldNotFollowed", { name: column.name, next }));
-            }
-            return refused;
-          });
-        if (languageServer?.status === "ready") {
-          return commands.renameAt(from, column.name, next, inFileOnly);
-        }
-        return inFileOnly();
-      });
+  const tableEdits = tableEditsOf({
+    words: {
+      columnInCode: t("file.columnInCode"),
+      typedMeanwhile: (name) => t("code.typedMeanwhile", { name }),
+      notFollowed: (name, next) => t("code.fieldNotFollowed", { name, next }),
     },
-  };
+    inTurn,
+    shownSettled,
+    fieldEdit: (edit) => fieldNow.current.edit(edit),
+    shown: () => fieldNow.current.shown,
+    visual,
+    commands,
+    text: elementFile?.text ?? "",
+    languageReady: languageServer?.status === "ready",
+  });
   const onAddField: AddField = (name) =>
     inTurn(async () => {
       await shownSettled();

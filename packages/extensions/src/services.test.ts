@@ -284,12 +284,16 @@ describe("who answers a service", () => {
   it("is the first extension that can, and the choice of the project after", () => {
     const { after: asked } = add(PROJECT, "acme/stripe", ASKS);
     const first = add(asked, "acme/smtp", ANSWERS);
-    expect(first.warnings).toEqual([]);
+    // It was only added: the person is told that the e-mails now go through it.
+    expect(first.warnings).toEqual([
+      messageText({ code: "serviceTaken", name: "acme/smtp", service: "email" }),
+    ]);
     expect(servicesOf(first.after)).toEqual({ email: "acme--smtp" });
     expect(first.after[LIST]).toContain(`from "@repo/acme--smtp/src/smtp.answer";`);
     expect(first.after[LIST]).toContain("    answers: [acmeSmtp0],");
 
     const second = add(first.after, "acme/resend", ANSWERS);
+    expect(second.warnings).toEqual([]);
     expect(servicesOf(second.after)).toEqual({ email: "acme--smtp" });
     expect(second.after[LIST]).not.toContain("@repo/acme--resend/src/smtp.answer");
 
@@ -347,7 +351,9 @@ describe("who answers a service", () => {
       inputOf(PROJECT, "acme/stripe", ASKS),
       inputOf(PROJECT, "acme/smtp", ANSWERS),
     ]);
-    expect(together.warnings).toEqual([]);
+    expect(together.warnings).toEqual([
+      messageText({ code: "serviceTaken", name: "acme/smtp", service: "email" }),
+    ]);
     const after = applied(PROJECT, together);
     const imported = () => false;
     const remove = (slug: string) => ({ slug, deleteTables: false, imported, ...reading(after) });

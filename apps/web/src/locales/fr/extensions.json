@@ -296,8 +296,10 @@
       "stay_update": "Vous pouvez rester sur la version actuelle : rien n'est écrit.",
       "why_remove": "Ce projet a le préfixe {{prefix}} : une fois l'extension retirée, les routes des autres extensions répondent sous ce préfixe. Les applications qui les appellent doivent changer d'adresse.",
       "why_routes": "Ce projet a le préfixe {{prefix}} : une fois les routes changées, les routes de toutes ses extensions répondent sous ce préfixe. Les applications qui les appellent doivent changer d'adresse.",
+      "why_settings": "Ce projet a le préfixe {{prefix}} : une fois les réglages changés, les routes de toutes ses extensions répondent sous ce préfixe. Les applications qui les appellent doivent changer d'adresse.",
       "stay_remove": "Vous pouvez renoncer : rien n'est écrit tant que vous ne confirmez pas.",
       "stay_routes": "Vous pouvez renoncer : rien n'est écrit tant que vous ne confirmez pas.",
+      "stay_settings": "Vous pouvez renoncer : rien n'est écrit tant que vous n'appliquez pas.",
       "unchecked": "Le changement d'adresse des autres extensions n'a pas pu être vérifié."
     },
     "baseExample": "Exemple : {{route}}"
