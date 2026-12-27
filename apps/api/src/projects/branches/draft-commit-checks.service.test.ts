@@ -31,8 +31,12 @@ const lockWith = (overrides: object, given: object = {}, services?: Record<strin
   });
 
 /** The checks of a branch whose lock file is `head`, with a draft of each of `held`. */
-function checks(head: string, held: Record<string, string | null>) {
-  const drafts = Object.entries(held).map(([path, lock]) => ({ path, lock }));
+function checks(head: string, held: Record<string, string | null>, tracked: string[] = []) {
+  const drafts = Object.entries(held).map(([path, lock]) => ({
+    path,
+    lock,
+    baseSha: tracked.includes(path) ? "a".repeat(40) : null,
+  }));
   return new DraftCommitChecks(
     { select: () => ({ from: () => ({ where: async () => drafts }) }) } as never,
     { file: async () => ({ content: head }) } as never,
@@ -75,9 +79,56 @@ describe("checkExtensionCommit", () => {
     await expect(subject.checkExtensionCommit("p", "dev", [LOCK, LIST])).rejects.toThrow(
       `An extension change is committed whole: also take ${ANSWER}`,
     );
-    // Chosen before, the file is code of the project like any other.
-    const later = checks(chosen, { [LOCK]: chosen, [LIST]: null, [ANSWER]: null });
-    await expect(later.checkExtensionCommit("p", "dev", [LIST])).resolves.toBeUndefined();
+    // Written before, the file is code of the project like any other.
+    const held = {
+      [LOCK]: lockWith({}, { baseAddress: "/hi" }, { email: "project" }),
+      [ANSWER]: null,
+    };
+    await expect(
+      checks(chosen, held, [ANSWER]).checkExtensionCommit("p", "dev", [LOCK]),
+    ).resolves.toBeUndefined();
+    // Its choice left for an extension, nothing imports it.
+    const left = checks(chosen, { [LOCK]: lockWith({}), [ANSWER]: null });
+    await expect(left.checkExtensionCommit("p", "dev", [LOCK])).resolves.toBeUndefined();
+  });
+
+  it("asks for the file to fill in of an application the extension comes to", async () => {
+    const ANSWER = "apps/worker/src/email.answer.ts";
+    const services = { email: "project" };
+    const next = lockWith({}, { apps: ["api", "worker"] }, services);
+    const subject = checks(lockWith({}, {}, services), { [LOCK]: next, [ANSWER]: null });
+    await expect(subject.checkExtensionCommit("p", "dev", [LOCK])).rejects.toThrow(
+      `An extension change is committed whole: also take ${ANSWER}`,
+    );
+  });
+
+  it("asks for the package of an extension only when it is written again", async () => {
+    const CODE = "packages/alice--hello/src/hello.ts";
+    const allowed = { [LOCK]: lockWith({}, { allows: ["email"] }), [CODE]: null };
+    await expect(
+      checks(lockWith({}), allowed).checkExtensionCommit("p", "dev", [LOCK]),
+    ).resolves.toBeUndefined();
+    const updated = { [LOCK]: lockWith({}, { version: "1.1.0" }), [CODE]: null };
+    await expect(
+      checks(lockWith({}), updated).checkExtensionCommit("p", "dev", [LOCK]),
+    ).rejects.toThrow(`also take ${CODE}`);
+  });
+
+  it("takes along what another extension writes again: its links, the rules Scope marks", async () => {
+    const LINKS = "packages/bob--shop/extension-links.ts";
+    const RULES = "packages/neithly-com--permissions/data/permissions.json";
+    const withOthers = (ids: string[]) => {
+      const lock = JSON.parse(lockWith({}));
+      const hello = lock.extensions["alice--hello"];
+      for (const id of ids) lock.extensions[id.replace("/", "--")] = { ...hello, id };
+      return JSON.stringify(lock);
+    };
+    const kept = ["bob/shop", "neithly-com/permissions"];
+    const added = withOthers([...kept, "neithly-com/scope"]);
+    const subject = checks(withOthers(kept), { [LOCK]: added, [LINKS]: null, [RULES]: null });
+    await expect(subject.checkExtensionCommit("p", "dev", [LOCK])).rejects.toThrow(
+      `also take ${LINKS}, ${RULES}`,
+    );
   });
 
   it("asks nothing when the extensions and their routes are as the branch has them", async () => {
