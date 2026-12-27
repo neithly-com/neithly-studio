@@ -127,6 +127,58 @@ export const people = users.with({
 - `tableType("Groups", { unique: true, columns: { … } })`, alone in `groups.type.ts`, brings a type of your own. `unique: false` lets several tables have it.
 - The answers are in `packages/db/src/table-types.ts` of the project. Removing the extension takes them out and leaves the columns.
 
+### Removing the files of a deleted person
+
+A file your extension saved for a person stays when the person is deleted. Keep one row per file, and remove the files whose row has lost its person:
+
+```ts
+// receipts.table.ts
+import { table } from "@neithly-com/sdk/table";
+import { text } from "drizzle-orm/pg-core";
+
+import { people } from "./people";
+
+export const receipts = table("receipts", {
+  path: text().primaryKey(),
+  person: people.link({ onDelete: "set null" }),
+});
+```
+
+```ts
+// remove-left.workflow.ts
+import { files, workflow } from "@neithly-com/sdk";
+import { eq, isNull } from "drizzle-orm";
+
+import { receipts } from "./receipts.table";
+
+export default workflow(
+  "Remove the files of deleted people",
+  { every: "hour" },
+  async ({ db, step }) => {
+    await step("Remove the files left behind", async () => {
+      const left = await db.select().from(receipts).where(isNull(receipts.person));
+      let failure: unknown;
+      for (const { path } of left) {
+        try {
+          await files.remove(path);
+          await db.delete(receipts).where(eq(receipts.path, path));
+        } catch (error) {
+          failure = error;
+        }
+      }
+      if (failure) throw failure;
+    });
+  },
+);
+```
+
+- With `onDelete: "set null"`, deleting the person, however it is done, keeps the row with `person` empty. Without it, the row would go with the person, and nothing would say which file to remove.
+- Write the row before `files.save`, so that no file exists without a row.
+- Give each file a path of its own, never used again, such as one with a random id: `path` is the key of the row, and `files.save` replaces a file of the same name.
+- The file does not go at once: the workflow removes it at its next run, here within the hour.
+- When removing fails, the row stays and a later run tries again. The other files are still removed, and the run fails, so the failure shows.
+- The extension asks for the `files` service and brings a workflow: see [Services of the project](extensions.md#services-of-the-project) and [Workflows](extensions.md#workflows).
+
 ## Events
 
 An extension sends events, and the workflows of the project start on them or wait for them.
