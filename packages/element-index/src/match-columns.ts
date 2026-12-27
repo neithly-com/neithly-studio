@@ -73,7 +73,11 @@ function leadsTo(project: Project, from: string, to: string) {
 }
 
 /** Whether a column of the project holds what is asked. */
-export function holds(column: TableColumn, asked: AskedColumn, id: TableColumn | undefined) {
+export function holds(
+  column: TableColumn,
+  asked: Pick<AskedColumn, "kind">,
+  id: TableColumn | undefined,
+) {
   if (column.array) return false;
   if (asked.kind === "link") return id !== undefined && family(column.type) === family(id.type);
   // `mode` changes what the code reads: a text for a date, a number for an amount.

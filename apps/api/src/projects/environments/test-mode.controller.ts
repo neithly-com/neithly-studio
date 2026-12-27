@@ -2,24 +2,17 @@ import {
   applyDecorators,
   Body,
   Controller,
-  Get,
-  HttpCode,
   Inject,
   Param,
-  Post,
-  Put,
   Query,
   UseFilters,
 } from "@nestjs/common";
 import {
-  ApiFailedDependencyResponse,
   ApiBadRequestResponse,
   ApiConflictResponse,
-  ApiCreatedResponse,
+  ApiFailedDependencyResponse,
   ApiForbiddenResponse,
-  ApiNoContentResponse,
   ApiNotFoundResponse,
-  ApiOkResponse,
   ApiParam,
   ApiTags,
 } from "@nestjs/swagger";
@@ -28,31 +21,29 @@ import {
   adminTestAnswerSchema,
   adminTestCreatedSchema,
   adminTestEmissionsSchema,
+  type DeploymentParams,
+  deploymentParamsSchema,
   environmentErrorSchema,
+  type TestBreakpoints,
+  type TestEmissionsQuery,
+  type TestEmitEvent,
+  type TestRequest,
+  type TestResumeRun,
+  type DeploymentRunParams,
+  type TestStartRun,
   testBreakpointsSchema,
   testEmissionsQuerySchema,
   testEmitEventSchema,
   testRequestSchema,
   testResumeRunSchema,
+  deploymentRunParamsSchema,
   testStartRunSchema,
 } from "@repo/schemas";
-import { z } from "zod";
 
 import { AdminClient, EnvironmentErrorFilter } from "#src/projects/environments/admin-client";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
 import { ProjectsService } from "#src/projects/projects.service";
-
-const applicationParams = z.object({
-  projectId: z.uuid(),
-  environmentId: z.uuid(),
-  applicationId: z.uuid(),
-});
-const runParams = applicationParams.extend({ runId: z.uuid() });
-
-const breakpoints = testBreakpointsSchema.meta({ id: "TestBreakpoints" });
-const created = adminTestCreatedSchema.meta({ id: "TestCreated" });
-const emissions = adminTestEmissionsSchema.meta({ id: "TestEmissions" });
-const answer = adminTestAnswerSchema.meta({ id: "TestAnswer" });
+import { Route } from "#src/routes/route";
 
 /**
  * A route of the test mode of one API of an environment: the platform relays it to that app, for
@@ -99,22 +90,20 @@ export class TestModeController {
   ) {}
 
   /** Its breakpoints, in the memory of the app: they go when it restarts. */
-  @Get("breakpoints")
+  @Route.get("breakpoints", { returns: { relayed: testBreakpointsSchema, id: "TestBreakpoints" } })
   @RelaysTheTestMode()
-  @ApiOkResponse({ standardSchema: breakpoints })
-  listTestBreakpoints(@Param({ schema: applicationParams }) params: Params) {
+  listTestBreakpoints(@Param({ schema: deploymentParamsSchema }) params: Params) {
     return this.call(params, (target) =>
       this.admin.test(target, "breakpoints", { schema: testBreakpointsSchema }),
     );
   }
 
   /** Replaces them: each stops a run of its workflow before its step of that key. */
-  @Put("breakpoints")
+  @Route.put("breakpoints", { returns: { relayed: testBreakpointsSchema, id: "TestBreakpoints" } })
   @RelaysTheTestMode()
-  @ApiOkResponse({ standardSchema: breakpoints })
   setTestBreakpoints(
-    @Param({ schema: applicationParams }) params: Params,
-    @Body({ schema: testBreakpointsSchema }) body: z.output<typeof testBreakpointsSchema>,
+    @Param({ schema: deploymentParamsSchema }) params: Params,
+    @Body({ schema: testBreakpointsSchema }) body: TestBreakpoints,
   ) {
     return this.call(params, (target) =>
       this.admin.test(target, "breakpoints", {
@@ -127,12 +116,11 @@ export class TestModeController {
   }
 
   /** A run of a workflow the app runs, with this input: « Relancer avec la même entrée ». */
-  @Post("runs")
+  @Route.post("runs", { returns: { relayed: adminTestCreatedSchema, id: "TestCreated" } })
   @RelaysTheTestMode()
-  @ApiCreatedResponse({ standardSchema: created })
   startTestRun(
-    @Param({ schema: applicationParams }) params: Params,
-    @Body({ schema: testStartRunSchema }) body: z.output<typeof testStartRunSchema>,
+    @Param({ schema: deploymentParamsSchema }) params: Params,
+    @Body({ schema: testStartRunSchema }) body: TestStartRun,
   ) {
     return this.call(params, (target) =>
       this.admin.test(target, "runs", {
@@ -145,13 +133,11 @@ export class TestModeController {
   }
 
   /** A run stopped at a breakpoint let go on: to its end, or (`step`) to its next step. */
-  @Post("runs/:runId/resume")
-  @HttpCode(204)
+  @Route.post("runs/:runId/resume", { returns: { none: "It goes on" } })
   @RelaysTheTestMode("runId")
-  @ApiNoContentResponse({ description: "It goes on" })
   async resumeTestRun(
-    @Param({ schema: runParams }) params: z.output<typeof runParams>,
-    @Body({ schema: testResumeRunSchema }) body: z.output<typeof testResumeRunSchema>,
+    @Param({ schema: deploymentRunParamsSchema }) params: DeploymentRunParams,
+    @Body({ schema: testResumeRunSchema }) body: TestResumeRun,
   ) {
     await this.call(params, (target) =>
       this.admin.test(target, `runs/${params.runId}/resume`, {
@@ -163,11 +149,9 @@ export class TestModeController {
   }
 
   /** « Avancer le temps »: its sleep, its wait or its delay before a retry ends now. */
-  @Post("runs/:runId/advance")
-  @HttpCode(204)
+  @Route.post("runs/:runId/advance", { returns: { none: "Its time came" } })
   @RelaysTheTestMode("runId")
-  @ApiNoContentResponse({ description: "Its time came" })
-  async advanceTestRun(@Param({ schema: runParams }) params: z.output<typeof runParams>) {
+  async advanceTestRun(@Param({ schema: deploymentRunParamsSchema }) params: DeploymentRunParams) {
     await this.call(params, (target) =>
       this.admin.test(target, `runs/${params.runId}/advance`, {
         method: "POST",
@@ -177,12 +161,11 @@ export class TestModeController {
   }
 
   /** The emissions of the project: the last ones, or those after `after`, oldest first. */
-  @Get("events")
+  @Route.get("events", { returns: { relayed: adminTestEmissionsSchema, id: "TestEmissions" } })
   @RelaysTheTestMode()
-  @ApiOkResponse({ standardSchema: emissions })
   listTestEmissions(
-    @Param({ schema: applicationParams }) params: Params,
-    @Query({ schema: testEmissionsQuerySchema }) query: z.output<typeof testEmissionsQuerySchema>,
+    @Param({ schema: deploymentParamsSchema }) params: Params,
+    @Query({ schema: testEmissionsQuerySchema }) query: TestEmissionsQuery,
   ) {
     return this.call(params, (target) =>
       this.admin.test(target, "events", {
@@ -197,12 +180,11 @@ export class TestModeController {
   }
 
   /** An event the app knows, emitted as its code would: « Envoyer un événement ». */
-  @Post("events")
+  @Route.post("events", { returns: { relayed: adminTestCreatedSchema, id: "TestCreated" } })
   @RelaysTheTestMode()
-  @ApiCreatedResponse({ standardSchema: created })
   emitTestEvent(
-    @Param({ schema: applicationParams }) params: Params,
-    @Body({ schema: testEmitEventSchema }) body: z.output<typeof testEmitEventSchema>,
+    @Param({ schema: deploymentParamsSchema }) params: Params,
+    @Body({ schema: testEmitEventSchema }) body: TestEmitEvent,
   ) {
     return this.call(params, (target) =>
       this.admin.test(target, "events", {
@@ -218,24 +200,22 @@ export class TestModeController {
    * « Réinitialiser la base »: the tables of the project and the runs and emissions of its engine
    * emptied, then its test data written. In Dev, the data written there is gone with them.
    */
-  @Post("reset")
-  @HttpCode(204)
+  @Route.post("reset", { returns: { none: "The database holds the test data only" } })
   @RelaysTheTestMode()
-  @ApiNoContentResponse({ description: "The database holds the test data only" })
-  async resetTestDatabase(@Param({ schema: applicationParams }) params: Params) {
+  async resetTestDatabase(@Param({ schema: deploymentParamsSchema }) params: Params) {
     await this.call(params, (target) =>
       this.admin.test(target, "reset", { method: "POST", timeoutMs: TEST_TIMEOUT_MS }),
     );
   }
 
   /** A route of the app called as a client would, and its answer: « Envoyer la requête ». */
-  @Post("request")
-  @HttpCode(200)
+  @Route.post("request", {
+    returns: { relayed: adminTestAnswerSchema, id: "TestAnswer", status: 200 },
+  })
   @RelaysTheTestMode()
-  @ApiOkResponse({ standardSchema: answer })
   sendTestRequest(
-    @Param({ schema: applicationParams }) params: Params,
-    @Body({ schema: testRequestSchema }) body: z.output<typeof testRequestSchema>,
+    @Param({ schema: deploymentParamsSchema }) params: Params,
+    @Body({ schema: testRequestSchema }) body: TestRequest,
   ) {
     return this.call(params, (target) =>
       this.admin.test(target, "request", {
@@ -262,4 +242,4 @@ export class TestModeController {
   }
 }
 
-type Params = z.output<typeof applicationParams>;
+type Params = DeploymentParams;

@@ -7,6 +7,7 @@ import { ExtensionStore } from "@repo/extensions/store";
 import type { TableMatch } from "@repo/schemas";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { BranchChanges } from "#src/extensions/branch-changes";
 import type { GitHub } from "#src/extensions/github";
 import type { MarketplaceService } from "#src/extensions/marketplace.service";
 import {
@@ -16,6 +17,7 @@ import {
   officialModule,
   relatedModule,
   servicesModule,
+  sharingModules,
   tableModule,
   teamsModule,
 } from "#src/extensions/modules.fixture";
@@ -122,6 +124,7 @@ function instance() {
     join(dir, "pay/CHANGELOG.md"),
     "## 2.0.0 - 2026-12-20\n\n- PAY_MODE is gone.\n\n## 1.0.0\n\n- First, with PAY_KEY.\n",
   );
+  sharingModules(dir);
   tableModule(join(dir, "shelf"));
   officialModule(join(dir, "scope"), "scope");
   officialModule(join(dir, "permissions"), "permissions", ["data/permissions.json"]);
@@ -353,7 +356,6 @@ function service(
       instance(),
       applications as unknown as ApplicationsService,
       executor as unknown as ExecutorClient,
-      repositories as unknown as RepositoryService,
       github(downloads, down) as unknown as GitHub,
       drafts as unknown as DraftsService,
       {
@@ -364,6 +366,10 @@ function service(
         },
       } as unknown as BranchCommits,
       marketplace as unknown as MarketplaceService,
+      new BranchChanges(
+        repositories as unknown as RepositoryService,
+        drafts as unknown as DraftsService,
+      ),
       { TOOL_VERSION: "2026.12.28" },
     ),
   };
@@ -626,8 +632,8 @@ describe("adding a module to a project", () => {
       [503, "executor_unavailable", true],
     ] as const) {
       const { extensions, commits } = service();
-      const warn = vi.spyOn(extensions["logger"], "warn").mockImplementation(() => {});
-      vi.spyOn(extensions["repositories"], "format").mockRejectedValue(
+      const warn = vi.spyOn(extensions["changes"]["logger"], "warn").mockImplementation(() => {});
+      vi.spyOn(extensions["changes"]["repositories"], "format").mockRejectedValue(
         new ExecutorError(status, problem, "No format"),
       );
       await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
@@ -1441,6 +1447,36 @@ describe("extensions that need or exclude each other (ADR 0091)", () => {
       response: { problem: "extension_not_added" },
     });
     expect(commits).toEqual([]);
+  });
+
+  it("links a module to one it does without, as that one comes and goes (ADR 0109)", async () => {
+    const links = "packages/alice--greeter/extension-links.ts";
+    const project: Record<string, string> = { ...PROJECT };
+    const apply = async (act: (extensions: ProjectExtensionsService) => Promise<unknown>) => {
+      const { extensions, commits } = service({ ...project });
+      await act(extensions);
+      for (const { path, content } of commits[0]!.changes) {
+        if (content === null) delete project[path];
+        else project[path] = content!;
+      }
+      return commits[0]!.changes.map(({ path }) => path);
+    };
+    await apply((extensions) => extensions.add("p", "alice--greeter", body));
+    expect(project[links]).toContain("undefined as");
+
+    // The files of the module that is there already are read to link it.
+    expect(await apply((extensions) => extensions.add("p", "alice--sharer", body))).toContain(
+      links,
+    );
+    expect(project[links]).toContain("@repo/alice--sharer/public");
+    await apply((extensions) =>
+      extensions.remove("p", "alice--sharer", {
+        branch: "main",
+        deleteTables: false,
+        withDependants: false,
+      }),
+    );
+    expect(project[links]).toContain("undefined as");
   });
 
   it("refuses to remove a module another needs, and removes both when asked", async () => {

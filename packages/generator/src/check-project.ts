@@ -29,18 +29,18 @@ import { planServices } from "@repo/extensions/apply";
 import { runtimeFiles } from "@repo/extensions/runtime-files";
 
 import { blockDocument, type BlockDocument, blockFilesOf, importBlock } from "./blocks";
+import { fileOf, install, runIn, write } from "./check-files";
 import { checkRestarts, checkUpdate } from "./check-restarts";
+import { checkSharing } from "./check-sharing";
 import {
   addExtension,
   changesOf,
-  fileOf,
   LETTERS,
   removeExtension,
   TEAMS,
   TICKETS,
   WITNESS,
   witnessFile,
-  write,
 } from "./check-witness";
 import { projectName } from "./monorepo";
 import { ALL_PIECES, type Piece } from "./pieces";
@@ -86,10 +86,7 @@ const PORTS: [number, number][] = [
   [6379, 56379],
 ];
 
-function run(command: string, cwd = PROJECT) {
-  console.log(`\n$ ${command}`);
-  execSync(command, { cwd, stdio: "inherit" });
-}
+const run = (command: string, cwd = PROJECT) => runIn(cwd, command);
 
 /**
  * The check stops before it touches anything: what it would use is another check's, or Docker
@@ -421,7 +418,10 @@ async function checkSmall(pieces: Piece[], api = false, table = true) {
   }
   run("pnpm format:check", SMALL);
   run("pnpm turbo run lint typecheck test build", SMALL);
-  if (api && pieces.length === 0) checkExtension();
+  if (api && pieces.length === 0) {
+    checkExtension();
+    checkSharing(SMALL);
+  }
   if (api && pieces.includes("database")) await checkTables();
   removeProject(SMALL);
 }
@@ -432,13 +432,8 @@ async function checkSmall(pieces: Piece[], api = false, table = true) {
  */
 function checkExtension() {
   console.log("\nThe same API, with an extension that hooks into it.");
-  const install = () => {
-    run("pnpm install --no-frozen-lockfile", SMALL);
-    // As the tool does before it commits them.
-    run("pnpm format", SMALL);
-  };
   const { slug, sdkFiles } = addExtension(SMALL, WITNESS);
-  install();
+  install(SMALL);
   const test = join(SMALL, "apps/api/src/witness.test.ts");
   writeFileSync(test, witnessFile(WITNESS.folder)("witness.test.ts"));
   run("pnpm format:check", SMALL);
@@ -446,7 +441,7 @@ function checkExtension() {
 
   rmSync(test);
   removeExtension(SMALL, { slug, sdkFiles });
-  install();
+  install(SMALL);
   run("pnpm turbo run typecheck", SMALL);
 }
 

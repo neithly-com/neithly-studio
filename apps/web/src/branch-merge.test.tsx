@@ -69,6 +69,7 @@ const previewOf = () => ({
   files: [],
   tables: [],
   renamable: [],
+  tableTypes: [],
   routes: [],
   env: [],
   providers: [],

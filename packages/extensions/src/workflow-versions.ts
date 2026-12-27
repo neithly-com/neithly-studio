@@ -1,6 +1,7 @@
 import { posix } from "node:path";
 
 import { eventName } from "./event-files";
+import { LINKS_FILE } from "./sharing/links";
 import { importsOf, partsIn, stringOf, tokensOf } from "./source-tokens";
 import { readWorkflow, stepCalls } from "./workflow-files";
 
@@ -14,8 +15,11 @@ import { readWorkflow, stepCalls } from "./workflow-files";
 /** A file of the package, by its path there. */
 export type ReadFile = (path: string) => string | undefined;
 
-/** Never kept twice: the runs read the tables of today, and an event only gains optional fields. */
-const SHARED = /\.(?:table|event)\.ts$/;
+/**
+ * Never kept twice: the runs read the tables of today, an event only gains optional fields, and the
+ * links to the other extensions (ADR 0109) say which are there today: a copy would need them for ever.
+ */
+const SHARED = new RegExp(`\\.(?:table|event)\\.ts$|^${LINKS_FILE.replace(".", "\\.")}$`);
 
 const IMPORTED = /(\b(?:from|import)\s*(?:\(\s*)?)(["'])(\.{1,2}(?:\/[^"']*)?)\2/g;
 
@@ -49,6 +53,8 @@ function codeOf(path: string, read: ReadFile) {
 function resolved(file: string, from: string, read: ReadFile) {
   const path = posix.join(posix.dirname(file), from).replace(/\/$/, "");
   if (path.startsWith("..")) return undefined;
+  // The tool writes it last, once all that comes with an install is known: it is there, read or not.
+  if (`${path}.ts` === LINKS_FILE) return LINKS_FILE;
   // Without its ending it may be a folder, `./wait` for `wait/index.ts`, which is not to be read.
   const written = /\.(?:ts|js|json)$/.test(path) ? [path, path.replace(/\.js$/, ".ts")] : [];
   return [...written, `${path}.ts`, posix.join(path, "index.ts")].find(
@@ -56,7 +62,7 @@ function resolved(file: string, from: string, read: ReadFile) {
   );
 }
 
-/** The files of the package that `file` runs with, itself included, but its tables and its events. */
+/** The files of the package that `file` runs with, itself included, but those never kept twice. */
 export function filesOfWorkflow(file: string, read: ReadFile): string[] {
   const seen = new Set<string>();
   const left = [file];

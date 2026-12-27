@@ -5,6 +5,7 @@ import {
   tableImport,
   withoutExtension,
   withoutPeople,
+  withoutTypedTable,
   withTypedTable,
 } from "./table-types";
 
@@ -159,5 +160,23 @@ describe("the types of the tables of a project", () => {
     expect(withTypedTable("export const types = make();", { ...clients, columns: {} })).toBe(
       undefined,
     );
+  });
+
+  it("lose a table that leaves its type, with the import only it used", () => {
+    const people = withoutTypedTable(BY_HAND, "users", "clientsTable");
+    expect(readTableTypes(people)?.map(({ type }) => type)).toEqual(["acme--teams:groups"]);
+    expect(people).not.toContain("clientsTable");
+    expect(people).toContain("teamsTable");
+    const none = withoutTypedTable(people, "acme--teams:groups", "teamsTable");
+    expect(readTableTypes(none)).toEqual([]);
+    expect(none).not.toContain("linked");
+    // Another table than the one that has it: nothing leaves.
+    expect(withoutTypedTable(BY_HAND, "users", "teamsTable")).toBe(BY_HAND);
+  });
+
+  it("lose the display name of a person when no column says it any more", () => {
+    const text = withTypedTable(BY_HAND, { ...clients, name: [], columns: {} });
+    expect(readTableTypes(text!)?.[0]).toMatchObject({ id: "id", name: [] });
+    expect(text).not.toContain("prenom");
   });
 });

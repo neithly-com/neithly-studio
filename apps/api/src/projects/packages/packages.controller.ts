@@ -1,28 +1,22 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Inject,
-  Param,
-  Post,
-  Query,
-  Req,
-  SerializeOptions,
-  UseFilters,
-} from "@nestjs/common";
+import { Body, Controller, Inject, Param, Query, Req, UseFilters } from "@nestjs/common";
 import {
   ApiBadRequestResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
-  ApiOkResponse,
   ApiParam,
   ApiServiceUnavailableResponse,
   ApiTags,
 } from "@nestjs/swagger";
 import {
+  type ChangePackage,
   changePackageSchema,
   packageChangedSchema,
+  type PackageAvatarQuery,
+  type PackageDetailsQuery,
+  type PackageDownloadsQuery,
+  type PackageLogoQuery,
+  type PackagePopularQuery,
+  type PackageSearchQuery,
   packageDetailsQuerySchema,
   packageDownloadsQuerySchema,
   packageDownloadsSchema,
@@ -35,15 +29,16 @@ import {
   packagePopularQuerySchema,
   packagePopularSchema,
   packageSearchSchema,
+  type ProjectParams,
+  projectParamsSchema,
   repositoryErrorSchema,
 } from "@repo/schemas";
-import { z } from "zod";
 
-import { ForReaders, type SignedInRequest } from "#src/accounts/signed-in.guard";
+import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { PackagesService } from "#src/projects/packages/packages.service";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
+import { Route } from "#src/routes/route";
 
-const projectParams = z.object({ projectId: z.uuid() });
 const error = repositoryErrorSchema;
 
 /**
@@ -63,97 +58,64 @@ export class PackagesController {
   constructor(@Inject(PackagesService) private readonly packages: PackagesService) {}
 
   /** Packages of the installation's registry that match a text. */
-  @Get("search")
-  @ForReaders()
-  @SerializeOptions({ schema: packageSearchSchema })
-  @ApiOkResponse({ standardSchema: packageSearchSchema })
+  @Route.get("search", { access: "reader", returns: { schema: packageSearchSchema } })
   @ApiBadRequestResponse({ description: "An empty or too long text", standardSchema: error })
-  searchPackages(
-    @Query({ schema: packageSearchQuerySchema }) query: z.output<typeof packageSearchQuerySchema>,
-  ) {
+  searchPackages(@Query({ schema: packageSearchQuerySchema }) query: PackageSearchQuery) {
     return this.packages.search(query.text);
   }
 
   /** The popular packages of the frameworks of a project, in the order of npm's own score. */
-  @Get("popular")
-  @ForReaders()
-  @SerializeOptions({ schema: packagePopularSchema })
-  @ApiOkResponse({ standardSchema: packagePopularSchema })
+  @Route.get("popular", { access: "reader", returns: { schema: packagePopularSchema } })
   @ApiBadRequestResponse({ description: "No framework, or one not listed", standardSchema: error })
-  popularPackages(
-    @Query({ schema: packagePopularQuerySchema }) query: z.output<typeof packagePopularQuerySchema>,
-  ) {
+  popularPackages(@Query({ schema: packagePopularQuerySchema }) query: PackagePopularQuery) {
     return this.packages.popular(query.frameworks);
   }
 
   /** The logo of a package, as a small `data:` URL or null: never an error (see the schema). */
-  @Get("logo")
-  @ForReaders()
-  @SerializeOptions({ schema: packageLogoSchema })
-  @ApiOkResponse({ standardSchema: packageLogoSchema })
+  @Route.get("logo", { access: "reader", returns: { schema: packageLogoSchema } })
   @ApiBadRequestResponse({
     description: "Not the name of a package of the registry",
     standardSchema: error,
   })
-  readPackageLogo(
-    @Query({ schema: packageLogoQuerySchema }) query: z.output<typeof packageLogoQuerySchema>,
-  ) {
+  readPackageLogo(@Query({ schema: packageLogoQuerySchema }) query: PackageLogoQuery) {
     return this.packages.logo(query.name);
   }
 
   /** The picture of a collaborator, as a small `data:` URL or null: never an error (see the schema). */
-  @Get("avatar")
-  @ForReaders()
-  @SerializeOptions({ schema: packageAvatarSchema })
-  @ApiOkResponse({ standardSchema: packageAvatarSchema })
+  @Route.get("avatar", { access: "reader", returns: { schema: packageAvatarSchema } })
   @ApiBadRequestResponse({
     description: "Not the name of a package of the registry",
     standardSchema: error,
   })
-  readPackageAvatar(
-    @Query({ schema: packageAvatarQuerySchema }) query: z.output<typeof packageAvatarQuerySchema>,
-  ) {
+  readPackageAvatar(@Query({ schema: packageAvatarQuerySchema }) query: PackageAvatarQuery) {
     return this.packages.avatar(query.name, query.maintainer);
   }
 
   /** The page of a package: manifest, readme, install scripts, flags. */
-  @Get("details")
-  @ForReaders()
-  @SerializeOptions({ schema: packageDetailsSchema })
-  @ApiOkResponse({ standardSchema: packageDetailsSchema })
+  @Route.get("details", { access: "reader", returns: { schema: packageDetailsSchema } })
   @ApiBadRequestResponse({
     description: "Not the name of a package of the registry",
     standardSchema: error,
   })
   @ApiNotFoundResponse({ description: "No such package or version", standardSchema: error })
-  readPackage(
-    @Query({ schema: packageDetailsQuerySchema }) query: z.output<typeof packageDetailsQuerySchema>,
-  ) {
+  readPackage(@Query({ schema: packageDetailsQuerySchema }) query: PackageDetailsQuery) {
     return this.packages.details(query.name, query.version);
   }
 
   /** The downloads of each of the last 52 weeks, for the chart of the page of a package. */
-  @Get("downloads")
-  @ForReaders()
-  @SerializeOptions({ schema: packageDownloadsSchema })
-  @ApiOkResponse({ standardSchema: packageDownloadsSchema })
+  @Route.get("downloads", { access: "reader", returns: { schema: packageDownloadsSchema } })
   @ApiBadRequestResponse({
     description: "Not the name of a package of the registry",
     standardSchema: error,
   })
   readPackageDownloads(
-    @Query({ schema: packageDownloadsQuerySchema }) query: z.output<
-      typeof packageDownloadsQuerySchema
-    >,
+    @Query({ schema: packageDownloadsQuerySchema }) query: PackageDownloadsQuery,
   ) {
     return this.packages.downloads(query.name);
   }
 
   /** Adds, updates or removes a package as drafts of a branch: nothing is committed. */
-  @Post()
-  @HttpCode(200)
-  @SerializeOptions({ schema: packageChangedSchema })
-  @ApiOkResponse({ standardSchema: packageChangedSchema })
+  @Route.post(undefined, { returns: { schema: packageChangedSchema, status: 200 } })
   @ApiBadRequestResponse({
     description: "A source or a version that is refused",
     standardSchema: error,
@@ -164,8 +126,8 @@ export class PackagesController {
   })
   @ApiNotFoundResponse({ description: "No such project or branch", standardSchema: error })
   changePackage(
-    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
-    @Body({ schema: changePackageSchema }) body: z.output<typeof changePackageSchema>,
+    @Param({ schema: projectParamsSchema }) { projectId }: ProjectParams,
+    @Body({ schema: changePackageSchema }) body: ChangePackage,
     @Req() request: SignedInRequest,
   ) {
     // No account (the tool before its first account, or the tests' guard) is the tool itself.

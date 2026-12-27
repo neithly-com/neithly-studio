@@ -40,7 +40,7 @@ const item = (id: string, name: string): ExtensionItem => ({
   planSettings: [],
 });
 
-const step = (key: string, name: string, action: "update" | "keep") => ({
+const step = (key: string, name: string, action: "add" | "update" | "keep") => ({
   id: key.replace("--", "/"),
   key,
   name,
@@ -81,7 +81,7 @@ const preview: ExtensionPreview = {
 };
 
 const branches = [{ name: "dev", head: "1".repeat(40), committedAt: "2026-12-20T00:00:00.000Z" }];
-mockApi(
+const worker = mockApi(
   getListProjectsMockHandler({ projects: [project] }),
   getGetRepositoryMockHandler({
     ...linkedRepository,
@@ -137,7 +137,30 @@ describe("an extension the project already has", () => {
     // So small an extension is one window: « Continuer » is there only until its preview is.
     await expect.element(dialog.getByText("Orders s'adapte à Rights.")).toBeVisible();
     expect(dialog.getByText(/s'adapte à/).elements()).toHaveLength(1);
+    // Neither is new: one is updated, the other is already there.
+    expect(dialog.getByText(/extensions? (est|sont) ajoutée/).elements()).toHaveLength(0);
+    await expect.element(dialog.getByText(/^déjà là/)).toBeVisible();
     await expect.element(dialog.getByText(/demande le service Fichiers\./)).toBeVisible();
+  });
+
+  it("is not counted among those an add brings", async () => {
+    const set = [
+      step("acme--rights", "Rights", "keep"),
+      step("acme--files", "Files", "update"),
+      step(ORDERS, "Orders", "add"),
+    ];
+    worker.use(
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({ ...preview, installed: null, set }),
+      ),
+    );
+    const screen = await renderApp(`/extensions/${ORDERS}?project=boutique`);
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog");
+    await expect.element(dialog.getByText("1 extension est ajoutée.")).toBeVisible();
+    await expect
+      .element(dialog.getByRole("button", { name: "Ajouter en brouillons" }))
+      .toBeVisible();
   });
 
   it("is not said to recognise folders, as a kind of application does", async () => {

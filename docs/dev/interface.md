@@ -120,7 +120,9 @@ forms; this guide says how they look and respond.
   drag, a trash to remove; the fields of one condition are the caller's.
 - A value among a closed list (an enum) is a chip (`ValueChip`), and one to choose among at most
   eight is a group of `ToggleChip` (`ChoiceChips`). What an extension brought into a project wears
-  the tag of that extension (`ExtensionTag`).
+  the tag of that extension (`ExtensionTag`). What a table is for is a tag too (`TypeTag`): its own
+  name alone, who brings the type on hover; in a list where a type is chosen, its extension is
+  written.
 - A field that must be given, in a form built from what an extension declares, wears the word "Required"
   at the right of its name (`tag` of `ValueEditor`); no sentence under it says the same.
 - A segmented switch between two views (form / code) takes the full width of its panel, and so

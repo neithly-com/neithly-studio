@@ -48,12 +48,14 @@ interface Badge {
   facts?: readonly { term: string; value: string; mono?: boolean }[];
 }
 
+// The hover tint is 12 %, not 20: at 20 % the warning and danger labels read at 4.17:1 and 4.35:1
+// in light, under the 4.5:1 they need; a pointer left over a badge made `app.test.tsx` fail.
 const TONE: Record<Tone, string> = {
   ok: "border-border bg-card text-status-completed hover:bg-muted",
   warning:
-    "border-status-waiting/50 bg-status-waiting/10 text-status-waiting hover:bg-status-waiting/20",
+    "border-status-waiting/50 bg-status-waiting/10 text-status-waiting hover:bg-status-waiting/12",
   danger:
-    "border-status-failed/50 bg-status-failed/10 text-status-failed hover:bg-status-failed/20",
+    "border-status-failed/50 bg-status-failed/10 text-status-failed hover:bg-status-failed/12",
   neutral: "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
 };
 

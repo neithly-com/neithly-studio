@@ -161,17 +161,17 @@ export function servicesModule(
   );
 }
 
-/** A module with one file, and the relations given (ADR 0091). */
+/** A module with the relations given (ADR 0091), and one file when none is given. */
 export function relatedModule(
   folder: string,
   id: string,
   relations: Record<string, unknown>,
   version = "1.0.0",
   catalog?: Record<string, string>,
+  files: Record<string, string> = { [`src/${id}.ts`]: "export default 1;\n" },
 ) {
   mkdirSync(join(folder, "plans"), { recursive: true });
   mkdirSync(join(folder, "src"));
-  const file = `src/${id}.ts`;
   const json = {
     "extension.json": {
       manifest: 2,
@@ -193,7 +193,7 @@ export function relatedModule(
       plan: 1,
       settings: {},
       operations: [
-        { op: "files", paths: [file] },
+        { op: "files", paths: Object.keys(files) },
         ...(catalog ? [{ op: "dependency", catalog }] : []),
       ],
     },
@@ -201,7 +201,17 @@ export function relatedModule(
   for (const [path, content] of Object.entries(json)) {
     writeFileSync(join(folder, path), JSON.stringify(content));
   }
-  writeFileSync(join(folder, file), "export default 1;\n");
+  for (const [path, content] of Object.entries(files)) writeFileSync(join(folder, path), content);
+}
+
+/** `sharer` shares a function, that `greeter` does without (ADR 0109). */
+export function sharingModules(dir: string) {
+  const shared = { "public.ts": "export const greet = (name: string) => name;\n" };
+  relatedModule(join(dir, "sharer"), "sharer", {}, "1.0.0", undefined, shared);
+  const integrates = [{ extension: "alice/sharer" }];
+  relatedModule(join(dir, "greeter"), "greeter", { integrates }, "1.0.0", undefined, {
+    "src/greeter.ts": `import { optional } from "@neithly-com/sdk";\nconst sharer = optional("#extensions/alice/sharer");\nexport const hello = () => sharer?.greet("a");\n`,
+  });
 }
 
 /** A module with a table, `shelf_books`. */
