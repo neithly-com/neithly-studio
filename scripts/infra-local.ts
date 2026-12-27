@@ -31,6 +31,8 @@ export { binariesPackage, binariesVersion } from "@repo/cli/postgres-binaries";
 const root = join(import.meta.dirname, "..");
 const infra = join(root, ".infra");
 const POSTGRES_PORT = 5432;
+/** As the image (`apps/supervisor/src/postgres-settings.ts`): thirty Dev applications need more than 100. */
+const MAX_CONNECTIONS = 400;
 const VALKEY_PORT = 6379;
 
 /** The version of Postgres the image of docker/postgres runs: `FROM postgres:18.6`. */
@@ -150,7 +152,7 @@ async function up() {
       "-w",
       "start",
       "-o",
-      `-c listen_addresses=127.0.0.1 -p ${POSTGRES_PORT} -k ${infra}`,
+      `-c listen_addresses=127.0.0.1 -c max_connections=${MAX_CONNECTIONS} -p ${POSTGRES_PORT} -k ${infra}`,
     ]);
     if (fresh) {
       if (!which("psql")) throw new Error("psql is needed once, to make the roles.");

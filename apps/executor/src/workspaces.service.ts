@@ -39,6 +39,7 @@ import { BranchIndexes } from "#src/branch-index";
 import { type Account, baseEnv, runCommand } from "#src/command";
 import { type AppRun, runOf, spawnOf } from "#src/dev/app-run";
 import { DevBackends, DevUnavailable } from "#src/dev/dev-backends";
+import { devBuildArgs } from "#src/dev/dev-build";
 import { DEV_MEMORY, DevProcess, killProcessesIn } from "#src/dev/dev-process";
 import { allocatePorts, appId, type DevConfig, devPassword, DevStore } from "#src/dev/dev-store";
 import { type AppEnv, ENV } from "#src/env";
@@ -2576,19 +2577,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         built.apps.length === 0
           ? nothing
           : (live) =>
-              this.pnpm(
-                projectId,
-                folder,
-                [
-                  "turbo",
-                  "run",
-                  "build",
-                  ...built.apps.map((app) => `--filter=${app.id}`),
-                  "--output-logs=errors-only",
-                ],
-                {},
-                live,
-              ),
+              this.pnpm(projectId, folder, devBuildArgs(built.apps.map((app) => app.id)), {}, live),
       database: async () => {
         const name = projectUser(projectId);
         // A Dev removed whose drop failed: its old rows and keys go first, the new one starts empty.

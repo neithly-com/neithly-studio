@@ -3,6 +3,9 @@ name: neithly-studio
 services:
   postgres:
     build: ./postgres
+    # As the image of the tool (apps/supervisor/src/postgres-settings.ts): the applications of a Dev
+    # hold up to 16 connections each, and the default of 100 runs out at about thirty.
+    command: ["postgres", "-c", "max_connections=400"]
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       APP_RW_PASSWORD: ${APP_RW_PASSWORD:?}
