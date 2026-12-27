@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { SearchField } from "#src/components/list-head";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
-import { ValueChip } from "#src/components/ui/value-chip";
+import { Tag } from "#src/components/ui/tag";
 import { cn } from "#src/lib/utils";
 import { compareVersions, jumpBetween, parseVersion } from "#src/lib/versions";
 
@@ -178,8 +178,7 @@ export function VersionList({
                               )}
                               {row.revoked && <Tag tone="danger">{t("versions.tag.revoked")}</Tag>}
                               {row.flaws !== undefined && row.flaws > 0 && (
-                                <Tag tone="warning">
-                                  <TriangleAlert aria-hidden className="size-3" />
+                                <Tag tone="warning" icon={TriangleAlert}>
                                   {t("versions.flaw", { count: row.flaws })}
                                 </Tag>
                               )}
@@ -197,9 +196,7 @@ export function VersionList({
                           </div>
                           <span className="hidden @xl:block">
                             {installed !== undefined && !isInstalled && (
-                              <ValueChip className="font-sans">
-                                {t(`versions.jump.${jumpBetween(row.version, installed)}`)}
-                              </ValueChip>
+                              <Tag>{t(`versions.jump.${jumpBetween(row.version, installed)}`)}</Tag>
                             )}
                           </span>
                           <span className="hidden text-xs text-muted-foreground tabular-nums @xl:block">
@@ -281,26 +278,5 @@ export function VersionList({
         })
       )}
     </div>
-  );
-}
-
-const TONES = {
-  success: "border-status-success/40 text-status-success",
-  primary: "border-primary/50 text-primary",
-  warning: "border-status-waiting/50 text-status-waiting",
-  danger: "border-destructive/50 text-destructive",
-  none: "text-muted-foreground",
-} as const;
-
-function Tag({ tone = "none", children }: { tone?: keyof typeof TONES; children: ReactNode }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-md border px-1.5 text-xs leading-5",
-        TONES[tone],
-      )}
-    >
-      {children}
-    </span>
   );
 }

@@ -168,7 +168,6 @@
     "apps/web/src/components/tool-code.tsx": 433,
     "apps/web/src/components/use-code-commands.ts": 460,
     "apps/web/src/components/use-language-server.ts": 446,
-    "apps/web/src/components/version-list.tsx": 326,
     "apps/web/src/components/workflow-view.tsx": 1268,
     "apps/web/src/components/workflows-list.tsx": 968,
     "apps/web/src/dashboard.test.tsx": 856,

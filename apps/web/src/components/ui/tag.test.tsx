@@ -1,0 +1,68 @@
+import "../../styles.css";
+import { Package } from "lucide-react";
+import { describe, expect, it } from "vitest";
+import { render } from "vitest-browser-react";
+
+import { Tag } from "#src/components/ui/tag";
+import { ValueChip } from "#src/components/ui/value-chip";
+
+describe("a tag", () => {
+  it("is read, never pressed: no button, no link, no handler", async () => {
+    const screen = await render(<Tag>missing</Tag>);
+    expect(screen.getByRole("button").elements()).toHaveLength(0);
+    expect(screen.getByRole("link").elements()).toHaveLength(0);
+  });
+
+  it("has one height, whatever its tone, its font or its icon", async () => {
+    const screen = await render(
+      <div>
+        <Tag>a</Tag>
+        <Tag tone="info">b</Tag>
+        <Tag tone="success">c</Tag>
+        <Tag tone="warning">d</Tag>
+        <Tag tone="danger">e</Tag>
+        <Tag tone="primary" mono icon={Package}>
+          f
+        </Tag>
+        <Tag tone="production">g</Tag>
+        <ValueChip>h</ValueChip>
+      </div>,
+    );
+    const heights = screen
+      .getByText(/^[a-h]$/)
+      .elements()
+      .map((el) => Math.round((el.parentElement?.getBoundingClientRect().height ?? 0) * 10));
+    expect(new Set(heights).size).toBe(1);
+    // A 15 px root: a 1.25 rem line and a 1 px border on each side.
+    expect(heights[0]).toBeGreaterThan(200);
+    expect(heights[0]).toBeLessThan(215);
+  });
+
+  it("draws mono for what comes from the code, and a tint for a tone", async () => {
+    const screen = await render(
+      <div>
+        <Tag mono>apps/api</Tag>
+        <Tag tone="danger">missing</Tag>
+      </div>,
+    );
+    const mono = screen.getByText("apps/api").element().parentElement;
+    const tinted = screen.getByText("missing").element().parentElement;
+    if (!mono || !tinted) throw new Error("tags not drawn");
+    expect(getComputedStyle(mono).fontFamily).toContain("mono");
+    expect(getComputedStyle(tinted).fontFamily).not.toBe(getComputedStyle(mono).fontFamily);
+    expect(getComputedStyle(tinted).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  });
+
+  it("cuts a long text and keeps its whole value", async () => {
+    const long = "a-very-long-identifier-".repeat(8);
+    const screen = await render(
+      <div style={{ width: 120 }}>
+        <Tag mono>{long}</Tag>
+      </div>,
+    );
+    const text = screen.getByText(long).element();
+    expect(text.getAttribute("title")).toBe(long);
+    expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
+    expect(text.parentElement?.getBoundingClientRect().width).toBeLessThanOrEqual(120);
+  });
+});
