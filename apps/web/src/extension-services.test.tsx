@@ -130,6 +130,7 @@ beforeEach(async () => {
 const planOf = (given: Partial<ExtensionPreview>): ExtensionPreview => ({
   globalPrefix: null,
   baseAddress: null,
+  addressChanges: [],
   takenRoutes: [],
   plan: "test=true",
   settings: { test: true },
