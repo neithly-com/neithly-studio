@@ -15,6 +15,7 @@ export {
   sayIn,
 } from "@repo/extensions/screens";
 export * from "./packages";
+export * from "./project-routes";
 export * from "./projects";
 export * from "./repository";
 export * from "./test-mode";
