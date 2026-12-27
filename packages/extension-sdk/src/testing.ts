@@ -157,7 +157,13 @@ export function callAction(
   const settings = context.settings ?? {};
   const extension = { slug: "test", settings, env: Object.keys(env), hooks: [action] };
   return answered(context, () =>
-    actOn(id, { extension: "test", action: action.key }, [extension], servicesOf(context), env),
+    actOn(
+      id,
+      { extension: "test", action: action.key },
+      [extension],
+      withReceiver(context.services ?? {}, context.emitted),
+      env,
+    ),
   );
 }
 
