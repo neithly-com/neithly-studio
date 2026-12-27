@@ -94,12 +94,7 @@ export function DevReset({ project, environment }: { project: Project; environme
           { key: "runs", icon: Workflow, name: t("reset.runs"), tag: t("reset.erased") },
           { key: "kept", icon: ShieldCheck, name: t("reset.kept"), tag: t("reset.unchanged") },
         ]}
-        action={
-          <>
-            <Trash2 aria-hidden />
-            {t("reset.confirm")}
-          </>
-        }
+        action={t("reset.confirm")}
         onConfirm={async () => {
           await resetTestDatabase(project.id, environment.id, api.id);
           setDone(true);

@@ -246,6 +246,15 @@ deleting rows (`components/database/delete-rows-dialog.tsx`).
 
 ![Deleting rows: the rows deleted, and the rows that oppose it, with See on the line](../images/forms/group-actions.png)
 
+**The red button of a confirmation** carries no icon, in any window of the console (the owner's choice,
+27 Dec): the title and the groups already say the risk, and the word on the button says the act. The
+button that opens the confirmation, on the page, keeps its own icon.
+
+**A line that is settled by a choice.** One line (what is wrong, in a sentence), a button at its right
+that unfolds the ways to settle it under it, each with a sentence and its own button: `Button`
+`outline` `sm` with a chevron, `aria-expanded`, in `end` and `below` of the `FoldItem`
+(`components/extensions/merge-fixes.tsx`, the extensions that contradict each other in a merge).
+
 **A dialog in steps.** `Steps` (`components/ui/steps.tsx`) under the title, one step at a time, the
 buttons at the bottom; what must be read before going on is a `FoldList` above the fields, in the first
 step. Reference: adding an extension (`components/extensions/add-module-dialog.tsx`).

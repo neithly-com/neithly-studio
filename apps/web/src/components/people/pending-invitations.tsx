@@ -1,6 +1,6 @@
 import { INVITATION_DAYS } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link as LinkIcon, Link2, Link2Off, ShieldCheck, Trash2 } from "lucide-react";
+import { Link as LinkIcon, Link2, Link2Off, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -200,7 +200,7 @@ function RevokeDialog({
             if (shown !== undefined) onConfirm(shown);
           }}
         >
-          <Trash2 aria-hidden /> {t("pending.revokeAction")}
+          {t("pending.revokeAction")}
         </Button>
       </ConfirmActions>
     </DialogShell>

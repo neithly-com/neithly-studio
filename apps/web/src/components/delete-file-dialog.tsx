@@ -1,6 +1,5 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQuery } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
@@ -298,7 +297,6 @@ export function DeleteFileDialog({
           disabled={sending || !ready || refusal !== undefined}
           onClick={() => void confirm()}
         >
-          <Trash2 aria-hidden />{" "}
           {sending
             ? t("deletion.deleting")
             : t(needed.length > 0 ? "deletion.deleteAnyway" : "deletion.delete")}

@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpCircle, Check, FolderOpen, Trash2, type LucideIcon } from "lucide-react";
+import { ArrowUpCircle, Check, FolderOpen, type LucideIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -295,7 +295,6 @@ export function Uninstall({
             {t("common:actions.cancel")}
           </Dialog.Close>
           <Button variant="destructive" disabled={busy} onClick={() => void remove()}>
-            <Trash2 aria-hidden />
             {busy ? t("uninstall.busy") : t("uninstall.confirm")}
           </Button>
         </ConfirmActions>

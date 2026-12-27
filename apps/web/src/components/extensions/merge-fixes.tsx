@@ -1,4 +1,5 @@
-import { type RefObject, useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import { type ReactNode, type RefObject, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -9,6 +10,7 @@ import {
 } from "#src/api/generated/api";
 import type { ExtensionCheck, Project } from "#src/api/generated/api.schemas";
 import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
+import { type FoldItem } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { answeredProblem } from "#src/lib/api-error";
@@ -25,11 +27,13 @@ const nameOf = (id: string) =>
 
 /**
  * What settles a requirement that a missing extension breaks once two branches are merged
- * (mockup 7, ADR 0091), written as drafts of the source branch, never committed: "keep" puts the
- * removed extension back; "remove also" first brings the target into the source (the extension that
- * needs it was added there), then writes the removal, so the target is never broken in between.
+ * (mockup 7, ADR 0091; the button "Régler" of the line, #2311), written as drafts of the source
+ * branch, never committed: "keep" puts the removed extension back; "remove also" first brings the
+ * target into the source (the extension that needs it was added there), then writes the removal,
+ * so the target is never broken in between. It gives the lines of the group to settle, and what
+ * the window says once one is done.
  */
-export function MergeFixes({
+export function useMergeFixes({
   project,
   source,
   target,
@@ -47,8 +51,9 @@ export function MergeFixes({
   focusAfter: RefObject<HTMLElement | null>;
   /** Something moved: the checks are read again. */
   onChanged: () => void;
-}) {
+}): { items: FoldItem[]; status: ReactNode } {
   const { t } = useTranslation("requests");
+  const [unfolded, setUnfolded] = useState<string | undefined>();
   const [asking, setAsking] = useState<Fix | undefined>();
   const [busy, setBusy] = useState(false);
   const [conflicts, setConflicts] = useState(false);
@@ -122,44 +127,83 @@ export function MergeFixes({
     await removeAlso(fix, true);
   }
 
-  if (said !== undefined) {
-    return (
+  const status =
+    said !== undefined ? (
       <p role="status" className="rounded-lg border p-2.5 text-sm">
         {said}
       </p>
-    );
-  }
+    ) : undefined;
+  if (said !== undefined) return { items: [], status };
 
-  return (
-    <div className="flex flex-col gap-2.5">
-      {fixes.map((fix) => (
-        <div key={`${fix.broken.key}-${fix.lacks}`} className="flex flex-col gap-2">
-          <p className="text-sm">
-            {t("fix.lacks", { name: nameOf(fix.broken.name), lacks: fix.lacks, source, target })}
-          </p>
-          {fix.keep !== null && (
-            <div className="flex flex-col gap-1.5 rounded-lg border p-2.5">
-              <p className="font-medium">{t("fix.keepTitle", { name: nameOf(fix.keep.id) })}</p>
-              <p className="text-sm text-muted-foreground">{t("fix.keepBody", { source })}</p>
-              <div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => void keep(fix)}
-                >
-                  {t("fix.keepAction", { name: nameOf(fix.keep.id) })}
-                </Button>
-              </div>
-            </div>
-          )}
-          <div className="flex flex-col gap-1.5 rounded-lg border p-2.5">
-            <p className="font-medium">{t("fix.removeTitle", { name: nameOf(fix.broken.name) })}</p>
-            <p className="text-sm text-muted-foreground">
-              {t("fix.removeBody", { source, target })}
-            </p>
-            {asking?.broken.key === fix.broken.key ? (
+  const choice = (title: string, note: string, action: ReactNode, more?: ReactNode) => (
+    <div className="flex flex-col gap-1.5 border-t py-2 pr-1 pl-8">
+      <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="text-sm">{title}</span>
+          <span className="text-xs text-muted-foreground">{note}</span>
+        </div>
+        {action}
+      </div>
+      {more}
+    </div>
+  );
+
+  const items = fixes.map((fix): FoldItem => {
+    const key = `${fix.broken.key}-${fix.lacks}`;
+    const open = unfolded === key;
+    const asked = asking?.broken.key === fix.broken.key;
+    return {
+      key,
+      name: t("fix.lacks", {
+        name: nameOf(fix.broken.name),
+        lacks: fix.keep === null ? fix.lacks : nameOf(fix.keep.id),
+        source,
+      }),
+      end: () => (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-expanded={open}
+          onClick={() => setUnfolded(open ? undefined : key)}
+        >
+          {t("fix.settle")}
+          {open ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
+        </Button>
+      ),
+      below: open && (
+        <>
+          {fix.keep !== null &&
+            choice(
+              t("fix.keepTitle", { name: nameOf(fix.keep.id) }),
+              t("fix.keepBody", { source }),
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                aria-label={t("fix.keepAction", { name: nameOf(fix.keep.id) })}
+                onClick={() => void keep(fix)}
+              >
+                {t("fix.keepShort")}
+              </Button>,
+            )}
+          {choice(
+            t("fix.removeTitle", { name: nameOf(fix.broken.name) }),
+            t("fix.removeBody", { source, target }),
+            asked ? null : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                aria-label={t("fix.removeAction", { name: nameOf(fix.broken.name) })}
+                onClick={() => setAsking(fix)}
+              >
+                {t("fix.removeShort")}
+              </Button>
+            ),
+            asked && (
               <div className="flex flex-col gap-1.5">
                 <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm">
                   <li>{t("fix.step1", { source, target })}</li>
@@ -205,23 +249,16 @@ export function MergeFixes({
                   )}
                 </div>
               </div>
-            ) : (
-              <div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => setAsking(fix)}
-                >
-                  {t("fix.removeAction", { name: nameOf(fix.broken.name) })}
-                </Button>
-              </div>
-            )}
-          </div>
-        </div>
-      ))}
-      {failure !== undefined && <FormError message={failure} />}
-    </div>
-  );
+            ),
+          )}
+          {failure !== undefined && (
+            <div className="border-t py-2 pl-8">
+              <FormError message={failure} />
+            </div>
+          )}
+        </>
+      ),
+    };
+  });
+  return { items, status };
 }

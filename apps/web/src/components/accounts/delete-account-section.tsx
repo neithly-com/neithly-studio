@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { KeyRound, ShieldCheck, UserX } from "lucide-react";
+import { KeyRound, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -135,7 +135,6 @@ export function DeleteAccountSection() {
               )
             }
           >
-            <UserX aria-hidden />
             {t("accounts:danger.confirm")}
           </Button>
         </ConfirmActions>
