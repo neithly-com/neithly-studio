@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useSimulateExtension } from "#src/api/generated/api";
 import { Consequence } from "#src/components/confirmation";
 import { documentQuery, MARKS, type Where } from "#src/components/extension-screens/document-field";
+import { useResolvedRows } from "#src/components/extension-screens/picked-rows";
 import { usePicked, usePickerRows } from "#src/components/extension-screens/screen-picked";
 import { PickerView } from "#src/components/extension-screens/screen-picker";
 import { ScenariosView } from "#src/components/extension-screens/screen-scenarios";
@@ -122,8 +123,9 @@ export function SimulateView({
   const [chosenPerson] = usePicked(choose ? PERSON : undefined);
   const [chosenGroup] = usePicked(withGroups ? GROUP : undefined);
   const [pickedPerson] = usePicked(component.personFrom);
-  const looked = usePickerRows(component.personFrom);
-  const lookup = choose ? choose.person.rows : looked;
+  const looked = usePickerRows(component.personFrom, where);
+  const chosenRows = useResolvedRows(choose?.person.rows, where);
+  const lookup = choose ? chosenRows : looked;
   const person = choose
     ? by === "person"
       ? chosenPerson

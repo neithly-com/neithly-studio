@@ -26,6 +26,11 @@ const HOOK_POINT_TEXTS = {
     note: "add.hookPoints.nestjsModuleNote",
   },
   "api.request@1": { label: "add.hookPoints.apiRequest", note: undefined },
+  "api.person-status@1": { label: "add.hookPoints.personStatus", note: undefined },
+  "api.person-action@1": {
+    label: "add.hookPoints.personAction",
+    note: "add.hookPoints.personActionNote",
+  },
 } as const;
 
 /** Its texts, by its name: the points of a newer API have none. */

@@ -1,6 +1,7 @@
 import { readdir } from "node:fs/promises";
 import { join, matchesGlob, relative, sep } from "node:path";
 
+import { type Emitted, withReceiver } from "./event/test-receiver";
 import type { AuthUser } from "./extension/context";
 import type { ExtensionDefinition } from "./extension/define-extension";
 import type { InstalledExtension } from "./extension/installed";
@@ -42,6 +43,8 @@ export type TestedExtension = {
   put(path: string, body?: unknown, call?: TestCall): Promise<RouteResult>;
   patch(path: string, body?: unknown, call?: TestCall): Promise<RouteResult>;
   delete(path: string, call?: TestCall): Promise<RouteResult>;
+  /** The events the extension sent, in order, with their content as the event says it: read them after a call. */
+  events: readonly Emitted[];
   /** The same application, where every call is made by `user`; limits are shared with it. */
   as(user: AuthUser): TestedExtension;
 };
@@ -143,9 +146,9 @@ async function contributions(
 
 /**
  * Installs the extension in a test and answers calls to its routes as an application would: the
- * access, the rate limit, the check of the input and of the output, with no project, no server
- * and no database (`services` lends a fake one). What the extension sends as events is not read
- * yet.
+ * access, the rate limit, the check of the input, with no project, no server
+ * and no database (`services` lends a fake one). The events its routes send are read in
+ * `app.events`.
  *
  * ```ts
  * const app = await testExtension(extension);
@@ -169,7 +172,8 @@ export async function testExtension(
     options.target ?? extension.targets?.[0] ?? "nestjs",
   );
   const limiter = new RateLimiter();
-  const services = options.services ?? {};
+  const events: Emitted[] = [];
+  const services = withReceiver(options.services ?? {}, events);
 
   const build = (user: AuthUser | undefined): TestedExtension => {
     const installed: InstalledExtension = {
@@ -212,6 +216,7 @@ export async function testExtension(
       return { status: 404, body: { message: `No route ${method} ${url.pathname}` } };
     };
     return {
+      events,
       get: (path, more) => call("GET", path, undefined, more),
       post: (path, body, more) => call("POST", path, body, more),
       put: (path, body, more) => call("PUT", path, body, more),

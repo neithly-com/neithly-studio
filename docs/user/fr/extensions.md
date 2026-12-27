@@ -90,6 +90,8 @@ L'outil ne renomme rien à votre place. Pour une table ou une colonne renommée,
 
 Un changement de réglages peut aussi retirer des noms, dans la même version : éteindre une partie d'une extension peut retirer sa table ou ses routes. La liste **Ce que ce changement retire** est alors sous les réglages, dans la fenêtre et dans l'onglet **Réglages**, avant que rien ne soit écrit. Remettez les réglages comme avant pour les garder.
 
+Ce que vous avez changé sur une route depuis **Routes** (son chemin, qui peut l'appeler, sa limite de débit) reste après une mise à jour, même si la nouvelle version donne d'autres noms à ses paramètres. Quand la nouvelle version n'a plus cette route, ou que deux routes peuvent être elle, la fenêtre (ou l'onglet **Réglages**) montre ce que vous aviez réglé : cochez la case de chaque route pour continuer sans. D'ici là, rien n'est écrit. Une mise à jour qui apporte une route à une adresse que vous aviez donnée à une autre est refusée, avec le nom des deux : donnez d'abord un autre chemin à la vôtre dans **Routes**.
+
 ## Les services qu'une extension demande
 
 Une extension peut demander au projet d'envoyer un e-mail, de garder un fichier, de prévenir une personne ou d'interroger un modèle d'IA. Elle ne sait jamais qui le fait : le projet choisit une fois, pour toutes ses extensions, et donne son accord à chacune.
@@ -122,7 +124,7 @@ Une extension peut dire ce dont elle a besoin, ce avec quoi elle ne va pas, et c
 - Tout est écrit d'un bloc, tout ou rien : si une extension ne peut pas être ajoutée, aucune ne l'est.
 - Une extension que l'instance n'a pas encore s'importe d'abord depuis la fenêtre, puis on ajoute à nouveau.
 - Retirer une extension dont une autre a besoin est refusé. La fenêtre nomme celles-ci et peut les retirer ensemble.
-- Les outils d'un assistant (MCP) ne passent jamais une incompatibilité déclarée par un auteur.
+- Les outils d'un assistant (MCP) ne passent jamais une incompatibilité déclarée par un auteur, et n'acceptent pas à votre place qu'une route parte avec ce que vous aviez réglé dessus.
 
 ## Modifier ou retirer un module
 

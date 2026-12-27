@@ -465,12 +465,12 @@ describe("the title of the tab", () => {
   it("is the page's, and the only one", async () => {
     await renderApp(`/projects/boutique/environments/local/runs`);
 
-    await expect.poll(() => document.title).toBe("Runs · Local");
+    await expect.poll(() => document.title).toBe("Runs · Local · Boutique");
     // The page of the test runner has a title of its own.
     const titles = [...document.querySelectorAll("title")]
       .map((title) => title.textContent)
       .filter((title) => title !== "Vitest Browser Tester");
-    expect(titles).toEqual(["Runs · Local"]);
+    expect(titles).toEqual(["Runs · Local · Boutique"]);
   });
 
   it("names a page that says what is not there, or that failed, rather than the app", async () => {

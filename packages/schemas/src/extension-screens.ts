@@ -163,3 +163,8 @@ export const simulatedExtensionSchema = z.object({
   tooLong: z.boolean(),
   rows: z.array(simulatedRowSchema).max(500),
 });
+
+export type ExtensionScreensQuery = z.output<typeof extensionScreensQuerySchema>;
+export type ExtensionDocument = z.output<typeof extensionDocumentSchema>;
+export type RestoreExtension = z.output<typeof restoreExtensionSchema>;
+export type SimulateExtension = z.output<typeof simulateExtensionSchema>;

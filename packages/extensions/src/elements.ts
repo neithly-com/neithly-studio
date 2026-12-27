@@ -1,4 +1,6 @@
+import { messageText } from "./messages";
 import type { Plan, PlanOperation } from "./plan";
+import { renamedRoute } from "./route-overrides";
 
 /**
  * The elements of an extension the developer may turn off one by one (ADR 0097, "Turning off an
@@ -134,6 +136,21 @@ export function withoutElements(plan: Plan, off: ReadonlySet<string>): Plan {
   };
 }
 
+const ROUTE = "route:";
+
+/** What the lock kept, each element under the name it has now: an update may rename the parameters of a route. */
+function followed(kept: readonly string[], elements: ReadonlyMap<string, PlanElement>) {
+  const routes = (ids: Iterable<string>) =>
+    [...ids].flatMap((id) => (id.startsWith(ROUTE) ? [id.slice(ROUTE.length)] : []));
+  const gone = routes(kept.filter((id) => !elements.has(id)));
+  const free = routes(elements.keys()).filter((key) => !kept.includes(ROUTE + key));
+  return kept.map((id) => {
+    if (elements.has(id) || !id.startsWith(ROUTE)) return id;
+    const to = renamedRoute(id.slice(ROUTE.length), gone, free);
+    return to === undefined ? id : ROUTE + to;
+  });
+}
+
 /**
  * The elements that are off: those asked for, else those the lock kept. One an update no longer
  * finds is dropped, and a locked or unknown one that is asked for is a problem. A version that makes
@@ -150,13 +167,14 @@ export function elementsOff(input: {
   const optional = new Set(extension.optional ?? []);
   const off = new Set<string>();
   const problems: string[] = [];
-  for (const id of asked ?? kept ?? []) {
+  for (const id of asked ?? followed(kept ?? [], elements)) {
     const element = elements.get(id);
     if (element === undefined) {
-      if (asked !== undefined) problems.push(`${id} is not an element of ${extension.id}`);
+      if (asked !== undefined)
+        problems.push(messageText({ code: "notElement", id, extension: extension.id }));
     } else if (lockOf(plan, element, optional) !== undefined) {
       if (asked !== undefined)
-        problems.push(`${id} cannot be turned off: ${extension.name} needs it`);
+        problems.push(messageText({ code: "elementLocked", id, name: extension.name }));
     } else off.add(id);
   }
   return { off, problems };

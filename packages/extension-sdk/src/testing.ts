@@ -1,15 +1,15 @@
-import { RECEIVER, type Receiver } from "./event/emit";
+import { type Emitted, withReceiver } from "./event/test-receiver";
 import { contextOf } from "./extension/installed";
 import { answerBefore } from "./hook/run-hooks";
 import type {
   AuthUser,
-  ExtensionEvent,
   ExtensionHook,
   ExtensionProvider,
   ExtensionRoute,
   RouteResult,
   Settings,
 } from "./index";
+import { actOn } from "./person/run-person";
 import { userOf } from "./provider/sign-in";
 import { RateLimiter } from "./route/rate-limit";
 import { routesToMount, runRoute } from "./route/run-route";
@@ -49,23 +49,10 @@ export type TestContext = {
   answers?: readonly ServiceAnswer[];
 };
 
-/** An event a test has seen sent: the one its file exports, and its content as its schema gives it. */
-export type Emitted = { event: ExtensionEvent; content: unknown };
-
-/** The services of a test, with what receives the events in place of the engine. */
-function servicesOf({ services, emitted }: Pick<TestContext, "services" | "emitted">) {
-  const receive: Receiver = (event, content) => {
-    // The engine refuses a content that is not the one the event says: a test sees it too.
-    const read: unknown = event.schema.parse(content);
-    emitted?.push({ event, content: read });
-  };
-  return Object.defineProperty({ ...services }, RECEIVER, { value: receive });
-}
-
 /** Runs `call` with the answers of a test, and no other. */
 function answered<T>({ answers = [], ...context }: Pick<TestContext, Lent>, call: () => T): T {
   const extension = { slug: "test", settings: context.settings ?? {}, answers };
-  const services = servicesOf(context);
+  const services = withReceiver(context.services ?? {}, context.emitted);
   return testAnswers.run(
     answersOf([extension], () => services, context.env ?? {}),
     call,
@@ -120,7 +107,7 @@ export function callRoute(
         params: request.params ?? {},
       },
       [extension],
-      servicesOf(context),
+      withReceiver(context.services ?? {}, context.emitted),
       context.limiter ?? new RateLimiter(),
       env,
     ),
@@ -150,7 +137,31 @@ export function callHook(
           hooks: [hook],
         },
       ],
-      servicesOf(context),
+      withReceiver(context.services ?? {}, context.emitted),
+      env,
+    ),
+  );
+}
+
+/**
+ * What an action gives for the person `id`, its texts in each language: `{ refused }` when it throws
+ * `error(…)`, nothing when nobody has that id. The table of the people is the one `testTables` gives.
+ */
+export function callAction(
+  action: ExtensionHook,
+  id: string,
+  context: Pick<TestContext, Lent> = {},
+): ReturnType<typeof actOn> {
+  if (action.at !== "api.person-action@1") throw new TypeError("This hook is not an action");
+  const env = context.env ?? {};
+  const settings = context.settings ?? {};
+  const extension = { slug: "test", settings, env: Object.keys(env), hooks: [action] };
+  return answered(context, () =>
+    actOn(
+      id,
+      { extension: "test", action: action.key },
+      [extension],
+      withReceiver(context.services ?? {}, context.emitted),
       env,
     ),
   );
@@ -173,11 +184,12 @@ export function authenticate(
     userOf(
       { method: "GET", path: "/", headers, ip: "127.0.0.1" },
       [extension],
-      servicesOf(context),
+      withReceiver(context.services ?? {}, context.emitted),
       env,
     ),
   );
 }
 
 export { contextOf, RateLimiter };
+export type { Emitted };
 export * from "./test-extension";

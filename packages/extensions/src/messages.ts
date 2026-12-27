@@ -7,7 +7,7 @@
  */
 
 /** Tried in this order: a longer form comes before the one it contains. */
-const TEMPLATES = {
+export const TEMPLATES = {
   brokenPlan: "The plan of {{extension}} is not valid",
   missingPackage:
     "The catalog of pnpm-workspace.yaml has no {{package}}, which {{extension}} needs",
@@ -51,12 +51,17 @@ const TEMPLATES = {
   plugs: "It now plugs into {{point}}",
   unplugs: "It no longer plugs into {{point}}",
   overrideGone: "{{route}} is gone from this version: its override goes too",
+  overrideMoved: "{{route}} is now {{to}}: what the project changed on it is kept",
+  routeToAccept:
+    "{{name}} {{version}} has no route {{route}}, on which the project set {{what}}: accept to go on without it",
   noExtension: "The branch has no extension {{key}}",
   sameObject: "The nodes of {{key}} and of {{other}} would both be called {{object}}",
   sameFunction: "{{file}} and {{other}} would both be called {{name}}",
   routeTaken:
     "{{key}} and {{other}} would both answer {{route}}: give that route of {{other}} another path first",
   sameRoute: "{{key}} and {{other}} would both answer {{route}}",
+  reservedPath:
+    "{{key}} would answer {{route}}, a reserved path of the project: give that route another path, or the extension a base address",
   noRoute: "{{key}} has no route {{route}}",
   noAppModule: "apps/{{folder}} has no src/app.module.ts, which lists its extensions",
   noEngine:
@@ -140,6 +145,10 @@ const TEMPLATES = {
   stillCalls: "{{path}} still calls {{call}}: it fails without the extension",
   stillUses: "{{path}} still uses the event {{event}}: it fails without the extension",
   callsCut: "some calls may not be listed: the search of the project was cut short",
+  baseInvalid:
+    "The base address {{base}} is not valid: start with a slash and use letters, digits, - and _ only, like /billing",
+  notElement: "{{id}} is not an element of {{extension}}",
+  elementLocked: "{{id}} cannot be turned off: {{name}} needs it",
 };
 
 export type Message =

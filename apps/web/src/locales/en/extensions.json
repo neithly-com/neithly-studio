@@ -169,7 +169,10 @@
     "hookPoints": {
       "nestjsModule": "NestJS module",
       "nestjsModuleNote": "can change anything in the API",
-      "apiRequest": "every request of the API"
+      "apiRequest": "every request of the API",
+      "personStatus": "what it knows of a person, on their row",
+      "personAction": "actions on a person, on their row",
+      "personActionNote": "each asks for your confirmation"
     },
     "change": {
       "added": "+",
@@ -519,13 +522,15 @@
     "noColumn": "{{table}}: The table has no column {{column}}.",
     "badColumnName": "{{table}}: {{name}} is not a column name: lower-case letters, digits and _.",
     "columnNotRenamable": "{{table}}: The column {{column}} is not written the way modules do, so it cannot be renamed.",
-    "columnTwice": "{{table}}: Two columns are named {{name}}.",
     "plugs": "It now plugs into {{point}}.",
     "unplugs": "It no longer plugs into {{point}}.",
     "overrideGone": "{{route}} is gone from this version: its override goes too.",
+    "overrideMoved": "{{route}} is now {{to}}: what you changed on it is kept.",
+    "routeToAccept": "{{name}} {{version}} no longer has the route {{route}}, which you had set: accept to go on without these settings.",
     "noExtension": "The branch has no extension {{key}}.",
     "sameObject": "The nodes of {{key}} and of {{other}} would both be called {{object}}.",
     "sameFunction": "{{file}} and {{other}} would both be called {{name}}.",
+    "reservedPath": "{{key}} would answer {{route}}, a reserved path of the project: give that route another path, or the extension a base address.",
     "routeTaken": "{{key}} and {{other}} would both answer {{route}}: give that route of {{other}} another path first.",
     "noAppModule": "apps/{{folder}} has no src/app.module.ts, which lists its extensions.",
     "noModuleImports": "{{path}} has no @Module({ imports: [...] }): add ExtensionsModule.forRoot(EXTENSIONS) to it by hand.",
@@ -590,7 +595,11 @@
     "callsCut": "Some calls may not be listed: the search of the project was cut short.",
     "spellingDropped": "The roles of the project spell one name twice: \"{{kept}}\" is kept and \"{{dropped}}\" is not. People who have \"{{dropped}}\" will get no role.",
     "sameRoute": "{{key}} and {{other}} would both answer {{route}}.",
-    "noRoute": "{{key}} has no route {{route}}."
+    "noRoute": "{{key}} has no route {{route}}.",
+    "baseInvalid": "The base address {{base}} is not valid: start with a slash and use letters, digits, - and _ only, like /billing.",
+    "notElement": "{{id}} is not a part of {{extension}}.",
+    "elementLocked": "{{id}} cannot be turned off: {{name}} needs it.",
+    "columnTwice": "{{table}}: Two columns are named {{name}}."
   },
   "services": {
     "title": "Services",
@@ -691,6 +700,13 @@
     "silent_one": "The author wrote no note for version {{versions}}. Ask them whether these names were renamed or removed.",
     "silent_other": "The author wrote no note for versions {{versions}}. Ask them whether these names were renamed or removed.",
     "report": "Report a problem",
+    "dropped": "After this change, {{name}} no longer has a route that you had set",
+    "droppedAccess": "Access: {{who}}",
+    "role": "the role {{role}}",
+    "droppedLimit": "Rate limit: {{requests}} per {{seconds}} s",
+    "droppedNoLimit": "Rate limit: none, you had taken it away",
+    "droppedNext": "These settings go with it. If the new version has the route at another path, set it again from Routes.",
+    "droppedRead": "I have read it, go on without these settings",
     "settings": {
       "title": "What this change takes out",
       "gone": "No longer there with these settings",

@@ -204,6 +204,8 @@ export const BASE_OPERATIONS = new Map([
     "adminInsertRows",
     "adminUpdateRow",
     "adminChangePersonAccess",
+    "adminPersonExtensions",
+    "adminPersonAction",
     "adminDeleteRows",
     "adminCancelRun",
     "adminPauseRun",

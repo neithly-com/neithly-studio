@@ -21,13 +21,17 @@ export type Person<N extends Needs> = Row<N, { name: string | null }>;
  */
 export const users = {
   with: <const N extends Needs>(needs: Free<N, "id" | "name">, key = "") =>
-    rowsOf<N, { name: string | null }>({
-      label: "Users",
-      find: () => types.users,
-      needs,
-      keyOf: () => key,
-      named: true,
-    }),
+    // Marked, for what takes the people alone: another type may well have a column `name`.
+    Object.assign(
+      rowsOf<N, { name: string | null }>({
+        label: "Users",
+        find: () => types.users,
+        needs,
+        keyOf: () => key,
+        named: true,
+      }),
+      { ofPeople: true as const },
+    ),
 };
 
 export type OneTable<N extends Needs> = Rows<N> & {

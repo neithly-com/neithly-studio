@@ -14,6 +14,7 @@ import {
   commitDraftsSchema,
   createRepositorySchema,
   deleteBranchSchema,
+  deployDevSchema,
   deleteFileSchema,
   draftRefSchema,
   formatFileSchema,
@@ -81,3 +82,4 @@ export type AddPiece = z.output<typeof addPieceSchema>;
 export type BranchPair = z.output<typeof branchPairSchema>;
 export type ResolveConflicts = z.output<typeof resolveConflictsSchema>;
 export type MergeRequestBody = z.output<typeof mergeMergeRequestSchema>;
+export type DeployDev = z.output<typeof deployDevSchema>;

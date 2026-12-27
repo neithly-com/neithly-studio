@@ -239,6 +239,7 @@ function DatabasePage() {
                   tables={described}
                   extensionTables={fromExtensions}
                   project={project.slug}
+                  environment={environment.name}
                   branch={environment.branch ?? undefined}
                 />
               )),

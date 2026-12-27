@@ -179,7 +179,10 @@
     "hookPoints": {
       "nestjsModule": "module NestJS",
       "nestjsModuleNote": "peut tout modifier dans l'API",
-      "apiRequest": "chaque requête de l'API"
+      "apiRequest": "chaque requête de l'API",
+      "personStatus": "ce qu'elle sait d'une personne, sur sa ligne",
+      "personAction": "actions sur une personne, sur sa ligne",
+      "personActionNote": "chacune demande votre confirmation"
     },
     "change": {
       "added": "+",
@@ -546,13 +549,15 @@
     "noColumn": "{{table}} : la table n'a pas de colonne {{column}}.",
     "badColumnName": "{{table}} : {{name}} n'est pas un nom de colonne. Utilisez des minuscules, des chiffres et _.",
     "columnNotRenamable": "{{table}} : la colonne {{column}} ne peut pas être renommée, car elle n'est pas écrite comme celles des extensions.",
-    "columnTwice": "{{table}} : deux colonnes s'appellent {{name}}.",
     "plugs": "L'extension se branche maintenant sur {{point}}.",
     "unplugs": "L'extension ne se branche plus sur {{point}}.",
     "overrideGone": "La route {{route}} n'existe plus dans cette version : votre réglage sur elle est supprimé aussi.",
+    "overrideMoved": "La route {{route}} devient {{to}} : vos réglages sur elle sont gardés.",
+    "routeToAccept": "{{name}} {{version}} n'a plus la route {{route}}, que vous aviez réglée : acceptez de continuer sans ces réglages.",
     "noExtension": "La branche n'a pas l'extension {{key}}.",
     "sameObject": "Les nœuds de {{key}} et de {{other}} s'appelleraient tous {{object}}.",
     "sameFunction": "{{file}} et {{other}} s'appelleraient tous les deux {{name}}.",
+    "reservedPath": "{{key}} répondrait à {{route}}, un chemin réservé du projet : donnez un autre chemin à cette route, ou une adresse de base à l’extension.",
     "routeTaken": "{{key}} et {{other}} répondraient toutes les deux à {{route}} : changez d'abord le chemin de cette route dans {{other}}.",
     "noAppModule": "apps/{{folder}} n'a pas de fichier src/app.module.ts, qui liste ses extensions.",
     "noModuleImports": "{{path}} n'a pas de @Module({ imports: [...] }) : ajoutez-y ExtensionsModule.forRoot(EXTENSIONS) à la main.",
@@ -617,7 +622,11 @@
     "callsCut": "Des appels peuvent manquer à cette liste : la recherche dans le projet a été interrompue.",
     "spellingDropped": "Le projet écrit le même rôle de deux façons : « {{kept}} » est gardée, « {{dropped}} » ne l'est pas. Les personnes qui ont « {{dropped}} » n'auront aucun rôle.",
     "sameRoute": "{{key}} et {{other}} répondraient toutes les deux à {{route}} : donnez-leur des chemins différents.",
-    "noRoute": "{{key}} n'a pas de route {{route}}."
+    "noRoute": "{{key}} n'a pas de route {{route}}.",
+    "baseInvalid": "L'adresse de base {{base}} n'est pas valide : commencez par une barre oblique et n'utilisez que des lettres, des chiffres, - et _, comme /facturation.",
+    "notElement": "{{id}} ne fait pas partie de {{extension}}.",
+    "elementLocked": "{{id}} ne peut pas être désactivé : {{name}} en a besoin.",
+    "columnTwice": "{{table}} : deux colonnes s'appellent {{name}}."
   },
   "services": {
     "title": "Services",
@@ -720,6 +729,13 @@
     "silent_many": "L'auteur n'a écrit aucune note pour les versions {{versions}}. Demandez-lui si ces noms ont été renommés ou supprimés.",
     "silent_other": "L'auteur n'a écrit aucune note pour les versions {{versions}}. Demandez-lui si ces noms ont été renommés ou supprimés.",
     "report": "Signaler un problème",
+    "dropped": "Après ce changement, {{name}} n'a plus une route que vous aviez réglée",
+    "droppedAccess": "Accès : {{who}}",
+    "role": "le rôle {{role}}",
+    "droppedLimit": "Limite de débit : {{requests}} par {{seconds}} s",
+    "droppedNoLimit": "Limite de débit : aucune, vous l'aviez retirée",
+    "droppedNext": "Ces réglages partent avec elle. Si la route existe à un autre chemin dans la nouvelle version, réglez-la de nouveau depuis Routes.",
+    "droppedRead": "J'ai lu, continuer sans ces réglages",
     "settings": {
       "title": "Ce que ce changement retire",
       "gone": "N'existe plus avec ces réglages",

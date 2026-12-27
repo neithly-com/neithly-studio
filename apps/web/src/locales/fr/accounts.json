@@ -205,7 +205,8 @@
       "app_role_given": "Rôle donné dans une application : {{detail}}",
       "app_role_removed": "Rôle retiré dans une application : {{detail}}",
       "app_person_blocked": "Personne bloquée dans une application : {{detail}}",
-      "app_person_unblocked": "Personne débloquée dans une application : {{detail}}"
+      "app_person_unblocked": "Personne débloquée dans une application : {{detail}}",
+      "app_person_action": "Action d'une extension sur une personne : {{detail}}"
     },
     "columns": {
       "when": "Quand",
@@ -265,7 +266,8 @@
       "app_role_given": "Rôle d'application donné",
       "app_role_removed": "Rôle d'application retiré",
       "app_person_blocked": "Personne bloquée (application)",
-      "app_person_unblocked": "Personne débloquée (application)"
+      "app_person_unblocked": "Personne débloquée (application)",
+      "app_person_action": "Action d'extension sur une personne"
     }
   },
   "danger": {
