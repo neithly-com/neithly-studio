@@ -494,9 +494,7 @@ describe("the page of an application", () => {
       .element(
         screen
           .getByRole("alertdialog")
-          .getByText(
-            "Ses fichiers restent dans les changements de leur branche, où les abandonner.",
-          ),
+          .getByText("Dans les changements de leur branche, où vous pouvez les abandonner."),
       )
       .toBeVisible();
   });

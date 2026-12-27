@@ -148,8 +148,6 @@
     "hintCapitals_other": "Type {{name}}, including its capital letters.",
     "failed": "Deletion failed: {{reason}}",
     "step": "Step {{step}}",
-    "deletes": "Deleted for good:",
-    "forgets": "The tool will forget:",
     "want": "I want to delete {{name}}",
     "delete": "Delete {{name}}",
     "typeAll": "The button becomes active once you type the full name.",
@@ -163,7 +161,10 @@
       "title": "Delete application {{name}}?",
       "type": "To confirm, type the application name: <b>{{name}}</b>",
       "field": "Application name"
-    }
+    },
+    "groupDeletes": "Deleted for good",
+    "groupForgets": "Forgotten by the tool",
+    "groupKept": "What stays"
   },
   "confirmation": {
     "lost": "What is lost",
