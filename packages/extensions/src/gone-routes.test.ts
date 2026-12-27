@@ -66,6 +66,20 @@ describe("the routes a new version no longer has", () => {
       { kind: "route", name: "GET /shop/orders", original: "GET /orders" },
       { kind: "route", name: "GET /shop/bought/:id", original: "GET /orders/:id" },
     ]);
+    // Its parameter has another name: the path the project gave it is not found again.
+    const renamed = { ...LIST, "src/one.route.ts": route("get", "/orders/:orderId") };
+    expect(goneOf(own, renamed)[0]?.names).toEqual([
+      { kind: "route", name: "GET /shop/bought/:id", original: "GET /orders/:id" },
+    ]);
+    expect(goneOf(own, { ...LIST, ...ONE })).toEqual([]);
+  });
+
+  it("are all of them when the update gives another base address", () => {
+    const { gone } = install({ ...LIST, ...ONE }, project, {
+      baseAddress: "/shop",
+      extension: extensionSchema.parse({ ...EXTENSION, version: "2.0.0" }),
+    });
+    expect(gone[0]?.names.map(({ name }) => name)).toEqual(["GET /orders", "GET /orders/:id"]);
   });
 });
 
@@ -77,6 +91,8 @@ describe("a note that names a route", () => {
     ["`POST /orders` is gone.", "GET /orders", false],
     ["`GET /orders/:id` is gone.", "GET /orders", false],
     ["`GET /shop/orders` is new.", "GET /orders", false],
+    ["`/orders/` is gone.", "GET /orders", true],
+    ["`/orders/late` is gone.", "GET /orders", false],
     ["Our orders are faster.", "GET /orders", false],
     ["`/orders/:id` is gone.", "GET /orders/:id", true],
     ["Faster and/or smaller.", "GET /", false],

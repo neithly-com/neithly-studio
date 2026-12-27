@@ -125,7 +125,8 @@ function mentionsRoute(note: string, route: string) {
     for (let at = text.indexOf(path); at !== -1; at = text.indexOf(path, at + 1)) {
       const before = text.slice(Math.max(0, at - 10), at);
       const after = text.slice(at + path.length);
-      const whole = !PATH_CHARACTER.test(before.at(-1) ?? "") && !/^(\.?[\w/-]|:\w)/.test(after);
+      const whole =
+        !PATH_CHARACTER.test(before.at(-1) ?? "") && !/^(\.?[\w-]|\/?:\w|\/\w)/.test(after);
       const said = METHOD_BEFORE.exec(before)?.[1];
       if (whole && (said === undefined || said === method)) return true;
     }

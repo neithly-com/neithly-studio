@@ -44,7 +44,7 @@ import { eventConstant, nodeFunction, nodesObject } from "./node-names";
 import { packageManifest } from "./package-manifest";
 import { type Plan, planKey } from "./plan";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
-import { addressOf, lockedRoutes, routesOf, shapeOf } from "./route-address";
+import { addressOf, lockedRoutes, shapeOf } from "./route-address";
 import { readLocales, sayIn, type Words } from "./screens";
 import { answerFile, answerTemplate, PROJECT_ANSWERS, SERVICES, unanswered } from "./services";
 import { asInstalled, databaseNames, isShortWriting } from "./short-writing";
@@ -796,6 +796,9 @@ export function planInstall(input: InstallInput): InstallResult {
     }
     seen.add(now);
   }
+  const routes = plan.operations.flatMap((each) =>
+    each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
+  );
   const names =
     // The same version loses a name only with other settings (#2021).
     previous === undefined ||
@@ -825,13 +828,15 @@ export function planInstall(input: InstallInput): InstallResult {
             }),
             env: variables.map(({ name }) => name),
             settings: Object.keys(settings),
-            routes: routesOf(plan.operations),
+            // The path a person gave a route is lost with the name it was given under.
+            routes: lockedRoutes({
+              overrides: previous.overrides,
+              ...baseOf(input.baseAddress ?? previous.baseAddress, []),
+              routes,
+            }).map(({ name }) => name),
           },
         );
   const appFolders = [...new Set([...(previous?.apps ?? []), ...apps.map((app) => app.folder)])];
-  const routes = plan.operations.flatMap((each) =>
-    each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
-  );
   const asks = plan.operations.flatMap((each) => (each.op === "ask" ? [each.service] : []));
   const answers = plan.operations.flatMap((each) =>
     each.op === "answer" ? [{ service: each.service, file: each.file }] : [],

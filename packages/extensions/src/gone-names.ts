@@ -28,7 +28,7 @@ export type GoneName = OwnedName & {
 export const goneLabel = ({ table, name }: { table?: string | null | undefined; name: string }) =>
   table == null ? name : `${table}.${name}`;
 
-/** The next version is known by what its author writes: the address stays the choice of the person. */
+/** Of the routes of the next version, only where they answer counts. */
 type NextNames = Omit<VersionNames, "routes"> & { routes: string[] };
 
 export function goneNames(before: VersionNames, after: NextNames): GoneName[] {
@@ -50,7 +50,7 @@ export function goneNames(before: VersionNames, after: NextNames): GoneName[] {
     ...own(before.env, after.env, "variable"),
     ...own(before.settings, after.settings, "setting"),
     ...before.routes
-      .filter(({ original }) => !answered.has(shapeOf(original)))
+      .filter(({ name }) => !answered.has(shapeOf(name)))
       .map((route): GoneName => ({ kind: "route", ...route })),
   ];
 }
