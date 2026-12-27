@@ -33,6 +33,7 @@
     "./removal-list": "./src/removal-list.ts",
     "./messages": "./src/messages.ts",
     "./screens": "./src/screens.ts",
+    "./lock-services": "./src/lock-services.ts",
     "./services": "./src/services.ts",
     "./sharing": "./src/sharing/index.ts",
     "./short-writing": "./src/short-writing.ts",

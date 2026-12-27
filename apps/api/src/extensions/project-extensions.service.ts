@@ -45,6 +45,7 @@ import {
 import { elementViews } from "@repo/extensions/element-view";
 import { extensionSchema } from "@repo/extensions/extension";
 import { goneLabel } from "@repo/extensions/gone-names";
+import { bringerOf, servicesOf as allServicesOf } from "@repo/extensions/lock-services";
 import { messageText, saidOf } from "@repo/extensions/messages";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { type Plan, planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
@@ -54,7 +55,6 @@ import {
   answerersOf,
   answerFile,
   PROJECT_ANSWERS,
-  SERVICES,
   servicesAskedBy,
   unansweredIn,
 } from "@repo/extensions/services";
@@ -76,7 +76,6 @@ import type {
   ProjectExtensions,
   ProjectServices,
   RemoveProjectExtension,
-  ServiceName,
   SetProjectServices,
   SetRouteOverrides,
 } from "@repo/schemas";
@@ -393,14 +392,21 @@ export class ProjectExtensionsService {
     );
   }
 
-  /** Who answers a service, and who can. */
-  private answersOf(lock: Lock, service: ServiceName) {
+  /** Who answers a service, who can, and the extension that brings it. */
+  private answersOf(lock: Lock, service: string) {
     const named = (key: string) => ({
       key,
       name: key === PROJECT_ANSWERS ? null : this.nameOf(key),
     });
     const who = lock.services?.[service];
+    const bringer = bringerOf(service);
+    const from = bringer === undefined ? undefined : lock.extensions[bringer];
+    const label = from?.brings?.find((each) => each.service === service)?.label;
     return {
+      brought:
+        bringer === undefined || from === undefined
+          ? null
+          : { id: from.id, name: this.nameOf(bringer), label: label ?? service },
       who: who === undefined ? null : named(who),
       options: answerersOf(lock, service).map(named),
     };
@@ -409,7 +415,7 @@ export class ProjectExtensionsService {
   /** The services the extensions of a branch ask for, who answers and who may use them (ADR 0104). */
   async services(projectId: string, branch: string): Promise<ProjectServices> {
     const lock = await this.shownLock(projectId, branch);
-    const services = SERVICES.flatMap((service) => {
+    const services = allServicesOf(lock).flatMap((service) => {
       const askedBy = Object.entries(lock.extensions).flatMap(([key, locked]) =>
         servicesAskedBy(lock, key).includes(service)
           ? [
@@ -1457,6 +1463,7 @@ export class ProjectExtensionsService {
       ...apps,
       ...slugs.flatMap((slug) => lock.extensions[slug]?.apps ?? []),
     ]);
+    const services = allServicesOf(lock);
     const paths = [
       ...LOCK_FILES,
       "pnpm-workspace.yaml",
@@ -1491,7 +1498,7 @@ export class ProjectExtensionsService {
       ),
       ...engineFiles(folders),
       // What the project answers itself: a file that is there is never written again.
-      ...[...folders].flatMap((folder) => SERVICES.map((service) => answerFile(folder, service))),
+      ...[...folders].flatMap((folder) => services.map((service) => answerFile(folder, service))),
     ];
     const read = reader ?? ((path: string) => this.read(projectId, branch, path));
     const files = new Map<string, string>();

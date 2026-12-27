@@ -2,13 +2,23 @@ import { CALL_POINT, EVENTS_POINT, eventName } from "./event-files";
 import { engineVersion, type Extension, toolEngine } from "./extension";
 import { hookPoint } from "./index";
 import type { Plan, PlanOperation } from "./plan";
+import { BROUGHT_SERVICES_SINCE, serviceName } from "./service-files";
 import { ANSWERS_POINT } from "./services";
 import { TABLE_TYPES_SINCE } from "./table-needs";
 import { workflowName, WORKFLOWS_POINT } from "./workflow-files";
 
 type Announced = {
   /** The list of `permissions` that names it. */
-  list?: "tables" | "routes" | "env" | "hooks" | "events" | "workflows" | "asks" | "answers";
+  list?:
+    | "tables"
+    | "routes"
+    | "env"
+    | "hooks"
+    | "events"
+    | "workflows"
+    | "services"
+    | "asks"
+    | "answers";
   name: string;
   /** The point of the project it plugs into, which an older tool may not have. */
   point?: string;
@@ -33,6 +43,12 @@ export function announcedBy(operation: PlanOperation): Announced {
       return { list: "workflows", name: workflowName(operation.file), point: WORKFLOWS_POINT };
     case "call":
       return { list: "workflows", name: operation.workflow, point: CALL_POINT };
+    case "service":
+      return {
+        list: "services",
+        name: serviceName(operation.file),
+        since: BROUGHT_SERVICES_SINCE,
+      };
     case "ask":
       return { list: "asks", name: operation.service, point: ANSWERS_POINT };
     case "answer":
@@ -44,6 +60,10 @@ export function announcedBy(operation: PlanOperation): Announced {
       return { name: "" };
   }
 }
+
+/** The first version of the tool that knows what an operation says, if it asks for one. */
+export const sinceOf = ({ since, point }: Announced) =>
+  since ?? (point === undefined ? undefined : hookPoint(point)?.since);
 
 /**
  * What a plan does that its manifest did not announce (E7), one line each. The permissions are
@@ -59,6 +79,7 @@ export function permissionProblems(plan: Plan, extension: Extension, path: strin
       env?: string[];
       hooks?: string[];
       events?: string[];
+      services?: string[];
       asks?: string[];
       answers?: string[];
       workflows?: string[];
@@ -73,8 +94,7 @@ export function permissionProblems(plan: Plan, extension: Extension, path: strin
       problems.push(`extension.json: permissions.${list} does not name ${name}, which ${path} has`);
     }
     // An older tool has no such point: it must not offer the extension.
-    const since =
-      said.since ?? (said.point === undefined ? undefined : hookPoint(said.point)?.since);
+    const since = sinceOf(said);
     const engine = toolEngine(engines);
     if (since !== undefined && (engine === undefined || engineVersion(engine) < since)) {
       problems.push(

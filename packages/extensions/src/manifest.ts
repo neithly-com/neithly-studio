@@ -3,8 +3,7 @@ import { translate } from "@repo/words";
 import { type BuildDefinition, type BuiltPlan, manifestSettings } from "./build";
 import { withoutComments } from "./code-text";
 import { engineVersion, slugOf, toolEngine } from "./extension";
-import { hookPoint } from "./index";
-import { announcedBy } from "./permissions";
+import { announcedBy, sinceOf } from "./permissions";
 import { readLocales, readScreens } from "./screens";
 import { importedBy, relationsIn } from "./sharing/relations";
 import { isShortTable, isShortWriting, SHARING_SINCE, SHORT_WRITING_SINCE } from "./short-writing";
@@ -50,6 +49,7 @@ function permissionsIn(files: Readonly<Record<string, string>>, plans: BuiltPlan
     hooks: new Set<string>(),
     events: new Set<string>(),
     workflows: new Set<string>(),
+    services: new Set<string>(),
     asks: new Set<string>(),
     answers: new Set<string>(),
     screens: new Set(readScreens({ ...files }).screens.map((screen) => screen.at)),
@@ -67,7 +67,7 @@ function toolNeeded(files: Readonly<Record<string, string>>, plans: BuiltPlan[])
     ([path, text]) => path.endsWith(".ts") && isShortWriting(text),
   );
   const points = plans.flatMap(({ plan }) =>
-    plan.operations.map((each) => hookPoint(announcedBy(each).point ?? "")?.since ?? ""),
+    plan.operations.map((each) => sinceOf(announcedBy(each)) ?? ""),
   );
   const shares = importedBy(files, plans).size > 0;
   return (

@@ -125,7 +125,7 @@ Who adds the extension chooses the table of each type and the column that answer
 
 `email`, `files`, `notify` and `ai` (ADR 0104) are services an extension calls and the project has someone
 answer: another extension, or its own code. Each is made by `service(…)` in `src/service/service.ts`, which checks
-what goes in and what comes back.
+what goes in and what comes back. An extension brings its own with the same function (ADR 0110).
 
 ```ts
 import { email } from "@neithly-com/sdk";

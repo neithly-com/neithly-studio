@@ -603,6 +603,10 @@
     "serviceMissing": "{{id}} demande le service {{service}}, et personne n'y répond dans apps/{{folder}}. Chaque appel échoue tant que vous n'avez pas choisi qui répond dans Réglages du projet, Services.",
     "serviceNotAllowed": "{{id}} demande le service {{service}}. Chaque appel échoue tant que vous ne l'avez pas autorisé dans Réglages du projet, Services.",
     "notAsked": "{{id}} ne demande pas le service {{service}}.",
+    "serviceField": "{{name}} {{version}} change {{field}} dans le service {{service}}, que d'autres demandent et auquel d'autres répondent tel qu'il était : cette version ne peut pas remplacer celle du projet.",
+    "serviceContent": "{{name}} {{version}} change ce que le service {{service}} reçoit ou renvoie, que d'autres demandent et auquel d'autres répondent tel qu'il était : cette version ne peut pas remplacer celle du projet.",
+    "serviceInUse": "{{path}} répond au service {{service}}, qui part avec son extension : supprimez d'abord ce fichier.",
+    "serviceNotRead": "{{id}} prend le service {{service}} dans {{file}} d'une façon que l'outil ne sait pas lire, et le projet ne pourrait pas l'autoriser : son auteur doit écrire import { … } depuis l'extension dans chaque fichier qui l'utilise.",
     "serviceTaken": "{{name}} répond maintenant au service {{service}}, auquel personne ne répondait.",
     "cannotAnswer": "{{who}} ne répond pas au service {{service}}.",
     "stillUses": "{{path}} utilise encore l'événement {{event}} : il échouera sans l'extension.",
@@ -648,6 +652,13 @@
       "files": "La version {{version}} ne gardait pas de fichier.",
       "notify": "La version {{version}} n'envoyait pas de notification.",
       "ai": "La version {{version}} ne se servait pas de votre modèle d'IA."
+    },
+    "brought": {
+      "does": "Un service que {{extension}} apporte au projet",
+      "allows": "Se servir du service que {{extension}} apporte",
+      "refused": "Refusé : chaque appel à {{service}} échouera, et l'erreur renverra à ce réglage.",
+      "nobody": "Personne ne répond à {{service}} dans ce projet. Vous pouvez ajouter {{name}} quand même, mais ce qui a besoin de ce service échouera, avec un message qui renvoie à ce réglage.",
+      "before": "La version {{version}} ne se servait pas de {{service}}."
     },
     "intro": "Ce que {{name}} pourra faire avec les services du projet.",
     "introMany": "Ce que {{names}} pourront faire avec les services du projet.",

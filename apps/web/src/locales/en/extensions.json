@@ -577,6 +577,10 @@
     "serviceMissing": "{{id}} asks for the service {{service}}, and no one answers it in apps/{{folder}}. Each call fails until you choose who does in Project settings, Services.",
     "serviceNotAllowed": "{{id}} asks for the service {{service}}. Each call fails until you allow it in Project settings, Services.",
     "notAsked": "{{id}} does not ask for the service {{service}}.",
+    "serviceField": "{{name}} {{version}} changes {{field}} in the service {{service}}, which others ask for and answer as it was: it cannot replace the version of the project.",
+    "serviceContent": "{{name}} {{version}} changes what the service {{service}} takes or gives, which others ask for and answer as it was: it cannot replace the version of the project.",
+    "serviceInUse": "{{path}} answers the service {{service}}, which goes with its extension: delete that file first.",
+    "serviceNotRead": "{{id}} takes the service {{service}} in {{file}} in a way the tool cannot read, so the project could not agree to it: its author has to write import { … } from the extension in each file that uses it.",
     "serviceTaken": "{{name}} now answers the service {{service}}, which no one did.",
     "cannotAnswer": "{{who}} does not answer the service {{service}}.",
     "stillUses": "{{path}} still uses the event {{event}}: it fails without the extension.",
@@ -622,6 +626,13 @@
       "files": "Version {{version}} kept no file.",
       "notify": "Version {{version}} sent no notification.",
       "ai": "Version {{version}} did not use your AI model."
+    },
+    "brought": {
+      "does": "A service {{extension}} brings to the project",
+      "allows": "Use the service {{extension}} brings",
+      "refused": "Refused: each call to {{service}} will fail, and the error will point to this setting.",
+      "nobody": "No one answers {{service}} in this project. You can add {{name}} all the same, but what needs this service will fail, with a message that points to this setting.",
+      "before": "Version {{version}} did not use {{service}}."
     },
     "intro": "What {{name}} may do with the services of the project.",
     "introMany": "What {{names}} may do with the services of the project.",

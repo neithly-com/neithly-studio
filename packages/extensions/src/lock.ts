@@ -173,6 +173,13 @@ const lockedExtension = z.object({
    * turned-off ones are kept, not the active: an element a later version adds is on.
    */
   off: z.array(z.string()).optional(),
+  /**
+   * The services it brings (ADR 0110), by their whole name (`acme--payment.payment`), each with its
+   * file and the text it is shown by; absent when none.
+   */
+  brings: z
+    .array(z.object({ service: z.string(), file: z.string(), label: z.string() }))
+    .optional(),
   /** The services it asks of the project, by name (ADR 0104); absent when none. */
   asks: z.array(z.string()).optional(),
   /** Those of them the project agreed to: a call to any other fails. */
@@ -226,6 +233,7 @@ export const lockSchema = z.object({
     z.literal(9),
     z.literal(10),
     z.literal(11),
+    z.literal(12),
   ]),
   extensions: z.record(z.string(), lockedExtension),
   /**
@@ -278,6 +286,7 @@ export function lockText(lock: Lock) {
     extensions.some((locked) => (holds(locked) ?? []).length > 0);
   // The highest first: the first that is true is the version.
   const versions: [Lock["version"], boolean][] = [
+    [12, some((locked) => locked.brings)],
     [11, some((locked) => locked.off)],
     [10, extensions.some((locked) => (locked.types ?? locked.people) !== undefined)],
     [

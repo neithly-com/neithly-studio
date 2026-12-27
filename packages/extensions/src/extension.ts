@@ -4,6 +4,7 @@ import { isCapability } from "./capabilities";
 import { APPLICATION_FAMILIES, type AppKind, CAPABILITIES } from "./index";
 import { HOOK_POINT } from "./plan";
 import { removalMessageSchema } from "./screens";
+import { BROUGHT_NAME } from "./service-files";
 import { parseRange } from "./versions";
 
 /**
@@ -14,6 +15,9 @@ import { parseRange } from "./versions";
 
 /** Lowercase words joined by dashes: what an extension, and the kind it brings, is known by. */
 const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+
+/** A service by its name: `email`, or `acme--payment.payment` for one an extension brings. */
+const serviceAsked = z.union([z.string().regex(ID), z.string().regex(BROUGHT_NAME)]);
 const command = z.array(z.string().min(1)).min(1);
 
 /** A folder inside the archive: relative, without `..`. */
@@ -317,10 +321,12 @@ const common = {
       hooks: z.array(z.string().regex(HOOK_POINT)).optional(),
       /** The events it sends, by the name of their file (ADR 0097): `payment-received`. */
       events: z.array(z.string().regex(ID)).optional(),
+      /** The services it brings, by the name of their file (ADR 0110): `payment`. */
+      services: z.array(z.string().regex(ID)).optional(),
       /** The services it asks of the project, by name (ADR 0104): `email`. */
-      asks: z.array(z.string().regex(ID)).optional(),
-      /** The services it can answer. */
-      answers: z.array(z.string().regex(ID)).optional(),
+      asks: z.array(serviceAsked).optional(),
+      /** The services it can answer: `email`, or `acme--payment.payment` that another brings. */
+      answers: z.array(serviceAsked).optional(),
       /**
        * The workflows it runs (ADR 0097): its own, by the name of their file (`thank-customer`), and
        * those of the project it runs in the request, by slug (`new-person`).

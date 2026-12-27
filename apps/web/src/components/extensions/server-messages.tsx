@@ -14,7 +14,10 @@ const keyOf = (value: string) =>
 
 /** A service by the name the window gives it; one of a newer API stays as written. */
 const serviceName = (t: TFunction<"extensions">, service: string) =>
-  t(`services.name.${service}` as "services.name.email", { defaultValue: service });
+  service.includes(".")
+    ? // One an extension brings, `acme--payment.payment`: `payment (acme/payment)`.
+      service.replace(/^(.+?)--(.+)\.(.+)$/, "$3 ($1/$2)")
+    : t(`services.name.${service}` as "services.name.email", { defaultValue: service });
 
 /** Why an add or a removal was refused, as the body of the error gives it: none without an error. */
 type Refusal = { info?: { problems?: string[]; said?: Said } } | null | undefined;

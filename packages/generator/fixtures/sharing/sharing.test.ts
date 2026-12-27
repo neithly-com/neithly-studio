@@ -14,7 +14,7 @@ afterAll(() => app.close());
 it("calls what another extension shares, needed or not", async () => {
   const answer = async (path: string) =>
     (await request(app.getHttpServer()).get(path).expect(200)).body as unknown;
-  expect(await answer("/digest")).toEqual({ sent: "mail to ada@example.com" });
+  expect(await answer("/digest")).toEqual({ sent: "mail to ada@example.com", cents: 40 });
   expect(await answer("/notes")).toEqual({
     sent: "mail to ada@example.com",
     from: "shop@example.com",

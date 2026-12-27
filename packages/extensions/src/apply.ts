@@ -40,6 +40,18 @@ import {
   moduleOf,
   readLock,
 } from "./lock";
+import {
+  dropAnswers,
+  forgetAnswers,
+  lockedServices,
+  notAllowed,
+  nowUnanswered,
+  servicesIn,
+  servicesOf,
+  serviceProblem,
+  takeServices,
+  writeAnswers,
+} from "./lock-services";
 import { lockedParts } from "./locked-parts";
 import { messageText } from "./messages";
 import { eventConstant, nodeFunction, nodesObject } from "./node-names";
@@ -57,7 +69,8 @@ import { addressProblems, lockedRoutes } from "./route-address";
 import { carryOverrides, type DroppedRoute } from "./route-overrides";
 import { withExtensionsExport } from "./schema-export";
 import { readLocales, sayIn, type Words } from "./screens";
-import { answerFile, answerTemplate, PROJECT_ANSWERS, SERVICES, unanswered } from "./services";
+import { broughtName, serviceName } from "./service-files";
+import { PROJECT_ANSWERS, unanswered } from "./services";
 import { linkExtensions } from "./sharing/link-extensions";
 import { LINKS_FILE } from "./sharing/links";
 import { asInstalled, databaseNames, isShortWriting } from "./short-writing";
@@ -350,14 +363,7 @@ function writeRegistries(
     } else if (!sameFile(path, now, file.content)) changes.set(path, file.content);
   }
   for (const folder of apps) {
-    // Asked of its code, a service has a file to fill in, in each application with an extension.
-    const isUsed = Object.values(lock.extensions).some((locked) => locked.apps.includes(folder));
-    for (const [service, who] of Object.entries(lock.services ?? {})) {
-      const path = answerFile(folder, service);
-      if (isUsed && who === PROJECT_ANSWERS && changes.get(path) === undefined) {
-        changes.set(path, answerTemplate(service));
-      }
-    }
+    writeAnswers(changes, lock, folder);
     const { files, problem } = SOCKETS[LOCKED_KIND]!(lock, folder, (path) => changes.get(path));
     for (const file of files) changes.set(file.path, file.content);
     if (problem !== undefined) problems.push(problem);
@@ -511,8 +517,9 @@ export function planInstall(input: InstallInput): InstallResult {
       ...kept.values(),
     ].flatMap((text) => (text === undefined ? [] : databaseNames(text))),
   );
+  const brought = servicesIn(lock, { key: slug, plan });
   const inProject = (path: string, text: string | undefined) =>
-    text === undefined ? undefined : asInstalled(path, text, extension, named);
+    text === undefined ? undefined : asInstalled(path, text, extension, named, brought);
   const base = (path: string) => (previous ? inProject(path, input.baseFile?.(path)) : undefined);
   let short = false;
   for (const operation of plan.operations) {
@@ -551,6 +558,15 @@ export function planInstall(input: InstallInput): InstallResult {
             ),
           );
         }
+      }
+      // A service is the same one wherever its file goes: it is known by its name.
+      const known = previous?.brings?.find(
+        ({ service }) => service === broughtName(slug, serviceName(path)),
+      );
+      if (known !== undefined) {
+        const was = base(known.file) ?? input.projectFile(`${folder}/${known.file}`);
+        if (was !== undefined)
+          problems.push(...serviceProblem(extension, known.service, was, theirs));
       }
       if (path.endsWith(".workflow.ts")) {
         const problem = workflowSizeProblem(path, theirs);
@@ -842,18 +858,15 @@ export function planInstall(input: InstallInput): InstallResult {
           },
         );
   const appFolders = [...new Set([...(previous?.apps ?? []), ...apps.map((app) => app.folder)])];
-  const asks = plan.operations.flatMap((each) => (each.op === "ask" ? [each.service] : []));
-  const answers = plan.operations.flatMap((each) =>
-    each.op === "answer" ? [{ service: each.service, file: each.file }] : [],
-  );
-  const allows = asks.filter(
-    (service) => input.allow?.includes(service) || previous?.allows?.includes(service),
-  );
-  for (const service of asks) {
-    // One already refused was a choice: an update does not ask again.
-    if (allows.includes(service) || previous?.asks?.includes(service)) continue;
-    warnings.push(messageText({ code: "serviceNotAllowed", id: extension.id, service }));
-  }
+  const services = lockedServices({
+    key: slug,
+    plan,
+    lock,
+    previous,
+    allow: input.allow,
+    code: files.map((file) => [file, changes.get(`${folder}/${file}`) ?? ""] as const),
+  });
+  warnings.push(...notAllowed(extension.id, services, previous));
   const lacking = unanswered(lock);
   const reason = input.reason ?? previous?.reason ?? "chosen";
   lock.extensions[slug] = {
@@ -895,20 +908,18 @@ export function planInstall(input: InstallInput): InstallResult {
     ...lockedNeeds(plan),
     ...(workflows.length > 0 ? { workflows } : {}),
     ...(keptWorkflows.length > 0 ? { keptWorkflows } : {}),
-    ...(asks.length > 0 ? { asks } : {}),
-    ...(allows.length > 0 ? { allows } : {}),
-    ...(answers.length > 0 ? { answers } : {}),
+    ...services,
     overrides: carried.overrides,
     ...baseOf(input.baseAddress ?? previous?.baseAddress, problems),
   };
+  problems.push(
+    ...dropAnswers(changes, slug, previous, lock.extensions[slug], (path) =>
+      input.projectFile(path),
+    ),
+  );
   forgetAnswers(lock);
-  // The first that can answer does. One that could already was left out by a choice of the project.
-  for (const { service } of answers) {
-    if (lock.services?.[service] !== undefined) continue;
-    if (previous?.answers?.some((before) => before.service === service)) continue;
-    lock.services = { ...lock.services, [service]: slug };
-    warnings.push(messageText({ code: "serviceTaken", name: extension.name, service }));
-  }
+  // The first that can answer does.
+  warnings.push(...takeServices(lock, slug, extension.name, previous));
   if (input.checkRelations !== false) warnings.push(...nowUnanswered(lacking, lock, slug));
   if (previous) warnings.push(...changedElsewhere(previous, settings, apps));
   if (previous) warnings.push(...changedPoints(previous, lock.extensions[slug]));
@@ -963,30 +974,6 @@ function namesBefore(
     settings: Object.keys(previous.settings),
     routes: lockedRoutes(previous),
   };
-}
-
-/** A service whose answerer is gone, or no longer answers it, has nobody. */
-function forgetAnswers(lock: Lock) {
-  const services = Object.entries(lock.services ?? {}).filter(
-    ([service, who]) =>
-      who === PROJECT_ANSWERS ||
-      lock.extensions[who]?.answers?.some((answer) => answer.service === service),
-  );
-  if (services.length > 0) lock.services = Object.fromEntries(services);
-  else delete lock.services;
-}
-
-/**
- * The services no one answers since a change, one line each; those the extension `added` asks for
- * are said even when they had nobody before.
- */
-function nowUnanswered(before: ReturnType<typeof unanswered>, lock: Lock, added?: string) {
-  const at = (each: { key: string; service: string; folder: string }) =>
-    `${each.key} ${each.service} ${each.folder}`;
-  const known = new Set(before.map(at));
-  return unanswered(lock)
-    .filter((each) => each.key === added || !known.has(at(each)))
-    .map(({ id, service, folder }) => messageText({ code: "serviceMissing", id, service, folder }));
 }
 
 /**
@@ -1082,7 +1069,7 @@ export function planServices({ services = {}, allows = {}, projectFile, sdkFiles
   const lock = readLock(lockSource(projectFile));
   const lacking = unanswered(lock);
   for (const [service, who] of Object.entries(services)) {
-    const isKnown = (SERVICES as readonly string[]).includes(service);
+    const isKnown = servicesOf(lock).includes(service);
     const answers =
       who === PROJECT_ANSWERS ||
       lock.extensions[who ?? ""]?.answers?.some((answer) => answer.service === service);
@@ -1234,6 +1221,7 @@ export function planRemove({
   // What links the project to it.
   const lacking = unanswered(lock);
   delete lock.extensions[slug];
+  problems.push(...dropAnswers(changes, slug, locked, undefined, projectFile));
   // Added again, its workflows go on from their last number: the engine starts no lower one.
   setGone(lock, slug, lastNumbers(locked, lock.workflowVersions?.[slug]));
   forgetAnswers(lock);
