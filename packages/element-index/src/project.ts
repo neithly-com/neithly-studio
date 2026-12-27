@@ -232,7 +232,6 @@ export function combine(read: IndexedFile[]): ProjectIndex {
   const translated = translatorOf(read);
   const eventConstants = read.flatMap((file) => file.eventConstants ?? []);
   const known = found.map((each) => {
-    if (each.kind === "extension-workflow") return translated(each);
     if (each.kind === "event" && each.extension !== undefined) {
       const event = translated(each);
       const constants = eventConstants
@@ -240,7 +239,7 @@ export function combine(read: IndexedFile[]): ProjectIndex {
         .map(({ app, constant }) => ({ app, name: constant }));
       return constants.length > 0 ? { ...event, constants } : event;
     }
-    if (each.kind !== "node") return each;
+    if (each.kind !== "node") return each.kind === "extension-workflow" ? translated(each) : each;
     const element = translated(each);
     const calledAs = nodeFunctions
       .filter((each) => each.extension === element.extension && each.node === element.slug)

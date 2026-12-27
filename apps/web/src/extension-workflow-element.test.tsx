@@ -14,6 +14,9 @@ const HEAD = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
 const PATH = "packages/acme--stripe/src/thank-customer.workflow.ts";
 
 mockApi(
+  http.get("*/projects/:projectId/repository/files", () =>
+    HttpResponse.json({ branch: "main", paths: [], truncated: false }),
+  ),
   getListProjectsMockHandler({ projects: [project] }),
   getReadElementIndexMockHandler({
     branch: "main",
@@ -53,8 +56,23 @@ it("is among the workflows, by the text its extension gives it, and opens its fi
 
   await expect.element(elements.getByRole("heading", { name: "Workflows · 1" })).toBeVisible();
   await expect.element(elements.getByText("Remercier le client")).toBeVisible();
+  await expect
+    .element(elements.getByRole("link", { name: "acme--stripe--thank-customer" }))
+    .toHaveAttribute("title", `Workflow · ${PATH}`);
   await elements.getByRole("link", { name: "acme--stripe--thank-customer" }).click();
   await expect
     .poll(() => screen.router.state.location.search)
     .toEqual({ branch: "main", path: PATH });
+});
+
+it("is found in the palette by its text, and said to be a workflow", async () => {
+  const screen = await renderApp("/projects/boutique/editor");
+  await expect.element(screen.getByRole("region", { name: "Éléments" })).toBeVisible();
+  await screen.getByRole("button", { name: /Aller à/ }).click();
+  const palette = screen.getByRole("dialog", { name: "Palette de commandes" });
+  await palette.getByRole("combobox").fill("Remercier");
+
+  await expect
+    .element(palette.getByRole("option", { name: /Remercier le client\s*Workflow/ }))
+    .toBeVisible();
 });

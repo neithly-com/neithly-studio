@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { extensionWorkflowFields, textsSchema } from "./element-index-extensions";
 import { branchNameSchema } from "./repository";
 
 // The element index of a branch, as the API gives it: what @repo/element-index reads in the code,
@@ -119,9 +120,6 @@ const common = {
   declaredAs: z.string().optional(),
 };
 
-/** A text of an extension in the languages of the console. */
-const textsSchema = z.object({ en: z.string(), fr: z.string() });
-
 /** The modules whose providers list a class, by the path of their file: what it can inject. */
 const modulesSchema = z.array(z.string()).optional();
 
@@ -179,16 +177,7 @@ export const indexedElementSchema = z.discriminatedUnion("kind", [
     /** Its extension no longer sends it: declared for the code that still names it. */
     kept: z.literal(true).optional(),
   }),
-  /** A workflow of an extension (ADR 0097), which the tool versions and no module declares. */
-  z.object({
-    ...common,
-    kind: z.literal("extension-workflow"),
-    /** What the engine calls it: `acme--stripe--thank-customer`. */
-    slug: z.string(),
-    extension: z.string(),
-    /** The text its extension shows it by. */
-    label: textsSchema.optional(),
-  }),
+  z.object({ ...common, ...extensionWorkflowFields }),
   z.object({
     ...common,
     kind: z.literal("table"),
