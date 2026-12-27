@@ -7,7 +7,6 @@ import {
   CircleX,
   Database,
   ListChecks,
-  LoaderCircle,
   Play,
   RefreshCw,
   TriangleAlert,
@@ -51,6 +50,7 @@ import { badgeClassName, type Tone } from "#src/components/project-status";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { JobStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
+import { Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Summary } from "#src/components/ui/disclosure";
@@ -448,7 +448,7 @@ export function ChecksStatus({ projectId, branch }: { projectId: string; branch:
       ? jobs.isPending
         ? {
             tone: "neutral",
-            icon: <LoaderCircle aria-hidden className="animate-spin" />,
+            icon: <Spinner />,
             message: t("loading"),
           }
         : {
@@ -470,7 +470,7 @@ export function ChecksStatus({ projectId, branch }: { projectId: string; branch:
         : running(latest)
           ? {
               tone: "neutral",
-              icon: <LoaderCircle aria-hidden className="animate-spin" />,
+              icon: <Spinner />,
               word: t("running.word"),
               message: runningText(latest),
             }
@@ -658,13 +658,7 @@ export function DevStatus({
         }}
         tone={running(job) ? "neutral" : held ? "warning" : "danger"}
         icon={
-          running(job) ? (
-            <LoaderCircle aria-hidden className="animate-spin" />
-          ) : held ? (
-            <CirclePause aria-hidden />
-          ) : (
-            <CircleX aria-hidden />
-          )
+          running(job) ? <Spinner /> : held ? <CirclePause aria-hidden /> : <CircleX aria-hidden />
         }
         word={word}
         message={message}
@@ -1035,9 +1029,7 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
           order: 3,
         }}
         tone={busy ? "neutral" : "danger"}
-        icon={
-          busy ? <LoaderCircle aria-hidden className="animate-spin" /> : <CircleX aria-hidden />
-        }
+        icon={busy ? <Spinner /> : <CircleX aria-hidden />}
         word={busy ? t("packages.running") : t("packages.failed")}
         message={message}
         label={t("packages.ofBranch", { branch })}
@@ -1400,7 +1392,7 @@ export function MigrationsStatus({
   const badge: { tone: Tone; icon: ReactNode; word?: string; message: string } = running(latest)
     ? {
         tone: "neutral",
-        icon: <LoaderCircle aria-hidden className="animate-spin" />,
+        icon: <Spinner />,
         word: t("migration.running"),
         message: t("migration.runningAt", { step: stepAt(latest) }),
       }
@@ -1465,7 +1457,7 @@ export function MigrationsStatus({
           <div className="flex items-center gap-1.5">
             {running(latest) ? (
               <>
-                <LoaderCircle aria-hidden className="size-3.5 animate-spin text-muted-foreground" />
+                <Spinner className="size-3.5 text-muted-foreground" />
                 <span>{t("migration.databaseRunningAt", { step: stepAt(latest) })}</span>
               </>
             ) : latest.status === "passed" ? (

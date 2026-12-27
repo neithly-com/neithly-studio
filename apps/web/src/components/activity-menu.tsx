@@ -1,6 +1,6 @@
 import { Popover } from "@base-ui/react/popover";
 import { useRouterState } from "@tanstack/react-router";
-import { Activity, LoaderCircle } from "lucide-react";
+import { Activity } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -16,6 +16,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { badgeClassName, type Tone } from "#src/components/project-status";
+import { Spinner } from "#src/components/ui/busy";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { cn } from "#src/lib/utils";
 
@@ -147,11 +148,7 @@ export function ActivityMenu() {
         data-activity=""
         className={cn(badgeClassName(tone, true), "justify-center tabular-nums sm:min-w-30")}
       >
-        {running > 0 ? (
-          <LoaderCircle aria-hidden className="animate-spin" />
-        ) : (
-          <Activity aria-hidden />
-        )}
+        {running > 0 ? <Spinner /> : <Activity aria-hidden />}
         <span className={cn(problems === 0 && running === 0 && "max-sm:sr-only")}>{name}</span>
       </Popover.Trigger>
       <PopoverPopup

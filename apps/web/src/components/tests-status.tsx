@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleX, FlaskConical, LoaderCircle, Play, RefreshCw } from "lucide-react";
+import { CircleX, FlaskConical, Play, RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -12,6 +12,7 @@ import { Loading } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { JobStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
+import { Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { WritersOnly } from "#src/components/writers-only";
 
@@ -78,7 +79,7 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
       ? jobs.isPending
         ? {
             tone: "neutral" as const,
-            icon: <LoaderCircle aria-hidden className="animate-spin" />,
+            icon: <Spinner />,
             message: t("tests.loading"),
           }
         : {
@@ -100,7 +101,7 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
         : running(latest)
           ? {
               tone: "neutral" as const,
-              icon: <LoaderCircle aria-hidden className="animate-spin" />,
+              icon: <Spinner />,
               word: t("tests.running.word"),
               message: t("tests.running.message", {
                 step: stepNames(

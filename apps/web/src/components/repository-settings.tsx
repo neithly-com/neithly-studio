@@ -10,15 +10,7 @@ import {
 } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-  CircleCheck,
-  CircleX,
-  Download,
-  KeyRound,
-  LoaderCircle,
-  RefreshCw,
-  TriangleAlert,
-} from "lucide-react";
+import { CircleCheck, CircleX, Download, KeyRound, RefreshCw, TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -48,6 +40,7 @@ import { FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Time } from "#src/components/time";
+import { Spinner } from "#src/components/ui/busy";
 import { Button, buttonVariants } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
@@ -1315,9 +1308,7 @@ function ConnectionState({ projectId }: { projectId: string }) {
     ? "checking"
     : (query.data?.state ?? (query.isError ? "unknown" : "checking"));
   const icon = {
-    checking: (
-      <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin text-muted-foreground" />
-    ),
+    checking: <Spinner className="size-4 text-muted-foreground" />,
     connected: <CircleCheck aria-hidden className="size-4 shrink-0 text-status-completed" />,
     auth: <CircleX aria-hidden className="size-4 shrink-0 text-status-failed" />,
     failed: <CircleX aria-hidden className="size-4 shrink-0 text-status-failed" />,
