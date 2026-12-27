@@ -116,6 +116,7 @@
     "no_such_api_key": "Cette clé d'API n'existe plus.",
     "no_such_application": "Cette application n'existe pas dans le projet.",
     "no_such_avatar": "Pas d'image.",
+    "no_such_confirmation": "Cette demande n'existe plus.",
     "no_such_environment": "Cet environnement n'existe pas dans le projet.",
     "no_such_extension": "L'extension {{slug}} n'est pas dans cette instance.",
     "no_such_invitation": "Cette invitation n'existe plus.",
@@ -159,6 +160,7 @@
     "routes_not_changed": "Ces routes ne peuvent pas être changées ainsi. Rouvrez les réglages pour voir pourquoi.",
     "services_not_changed": "Ces services ne peuvent pas être choisis ainsi. Rouvrez les réglages pour voir pourquoi.",
     "no_image": "Cette extension n'a pas d'image.",
-    "marketplace_unavailable": "La place de marché ne répond pas. Réessayez dans un instant."
+    "marketplace_unavailable": "La place de marché ne répond pas. Réessayez dans un instant.",
+    "unexpected": "Quelque chose a échoué dans l'outil : son journal dit quoi."
   }
 }

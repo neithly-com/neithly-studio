@@ -56,7 +56,7 @@ export class ExecutorError extends Error {
     /** Where a commit looks like it holds a secret. */
     readonly findings?: SecretFinding[],
     /** What holds an action asked with an API key (ADR 0111). */
-    readonly held?: { warnings?: HeldWarning[]; jobId?: string },
+    readonly held?: { warnings?: HeldWarning[]; confirmationId?: string; jobId?: string },
   ) {
     super(message);
     this.name = "ExecutorError";

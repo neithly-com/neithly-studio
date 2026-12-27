@@ -86,6 +86,8 @@ export const REPOSITORY_PROBLEMS = [
    * (ADR 0111).
    */
   "confirmation_required",
+  /** What a person authorised is no longer what would be done: it is asked again (ADR 0111). */
+  "confirmation_stale",
   /**
    * Asked with an API key before the checks of the code ended: they are run first, or waited for
    * when `jobId` gives the ones that run.
@@ -108,6 +110,8 @@ export const heldWarningSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("secrets"), findings: z.array(secretFindingSchema).min(1) }),
   /** Dev is held: the migration of its branch could not be written. */
   z.object({ kind: z.literal("migration_unwritten") }),
+  /** What the assistant that asks says it found, in its words: the API did not read it. */
+  z.object({ kind: z.literal("reported"), problems: z.array(z.string()).min(1) }),
 ]);
 export type HeldWarning = z.infer<typeof heldWarningSchema>;
 
@@ -127,6 +131,8 @@ export const repositoryErrorSchema = z.object({
   findings: z.array(secretFindingSchema).optional(),
   /** What only a person may go past (`confirmation_required`). */
   warnings: z.array(heldWarningSchema).optional(),
+  /** The request a person answers in the console (`confirmation_required`), when it was asked. */
+  confirmationId: z.uuid().optional(),
   /** The checks that run already (`checks_needed`). */
   jobId: z.uuid().optional(),
 });

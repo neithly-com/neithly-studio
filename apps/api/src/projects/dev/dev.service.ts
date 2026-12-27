@@ -16,7 +16,7 @@ import { and, eq, TransactionRollbackError } from "drizzle-orm";
 import { DB } from "#src/database";
 import { type ApiEnv, ENV } from "#src/env";
 import { bestEffort, inBackground, messageOf } from "#src/projects/background";
-import { KeyWarnings } from "#src/projects/confirmations/key-warnings.service";
+import { type KeyUse, KeyWarnings } from "#src/projects/confirmations/key-warnings.service";
 import type { DevEnvironment, DevPlan } from "#src/projects/dev/dev-plan";
 import { storedVariables } from "#src/projects/dev/stored-variables";
 import {
@@ -375,23 +375,31 @@ export class DevService {
    * « Redéployer »: Dev deployed again from the head of its branch, its job to follow. Held as a
    * commit is when the migration of the branch could not be written: whoever was told so may have
    * no other way to bring a fix to Dev, and asks for it `anyway`, « Déployer quand même ». An API
-   * key does not go past it: asked after a deploy of this very commit was held, it is refused, and
-   * otherwise its deploy is held like any other.
+   * key does not go past it alone: asked after a deploy of this very commit was held, it is refused
+   * until a person authorises it, and otherwise its deploy is held like any other.
    */
   async deployNow(
     projectId: string,
     environmentId: string,
-    { anyway, viaKey }: { anyway: boolean; viaKey: boolean },
+    { anyway, key }: { anyway: boolean; key?: KeyUse | undefined },
   ) {
     await devEnvironmentOf(this.db, projectId, environmentId);
-    if (viaKey && anyway) {
-      // Read before: the executor answers a deploy with its job queued, and holds it afterwards.
-      const { head, job } = await this.state(projectId, environmentId);
-      if (job?.held !== undefined && job.commit === head) {
-        this.keyWarnings.refuse("Not deployed", [{ kind: "migration_unwritten" }]);
-      }
+    if (key && anyway) {
+      // Read before: the executor answers a deploy with its job queued, and holds it afterwards. A
+      // commit made between this and the deploy goes with it: the executor takes the head.
+      const { branch, head, job } = await this.state(projectId, environmentId);
+      const held = job?.held !== undefined && job.commit === head;
+      this.keyWarnings.hold(
+        {
+          action: { kind: "deploy", branch, commit: head },
+          warnings: held ? [{ kind: "migration_unwritten" }] : [],
+        },
+        key,
+      );
     }
-    const job = await this.redeploy(projectId, { anyway: anyway && !viaKey });
+    const job = await this.redeploy(projectId, {
+      anyway: anyway && (key === undefined || key.authorised !== undefined),
+    });
     if (!job) throw missing("notDeployedByTool");
     return job;
   }

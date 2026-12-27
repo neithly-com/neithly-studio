@@ -13,7 +13,7 @@ import {
   packageDraftsOf,
   textOnBranch,
 } from "#src/projects/branches/package-drafts";
-import { KeyWarnings } from "#src/projects/confirmations/key-warnings.service";
+import { type KeyUse, KeyWarnings } from "#src/projects/confirmations/key-warnings.service";
 import { ExecutorClient, ExecutorError, isMissing } from "#src/projects/repository/executor-client";
 import { isIgnored } from "#src/projects/repository/ignored-paths";
 import { refuse } from "#src/refusals";
@@ -22,8 +22,8 @@ import { refuse } from "#src/refusals";
 export interface Committer {
   /** An admin may allow an install script; whoever else commits may not (ADR 0089). */
   admin: boolean;
-  /** With an API key: a script or an assistant, which goes past no warning (ADR 0111). */
-  viaKey: boolean;
+  /** With an API key: a script or an assistant, which goes past no warning alone (ADR 0111). */
+  key: KeyUse | undefined;
 }
 
 /**
@@ -45,7 +45,11 @@ export class DraftCommitChecks {
    */
   async refuseWarnings(
     projectId: string,
-    { branch, acceptSecrets }: { branch: string; acceptSecrets?: boolean | undefined },
+    {
+      branch,
+      message,
+      acceptSecrets,
+    }: { branch: string; message: string; acceptSecrets?: boolean | undefined },
     rows: readonly { path: string; content: string | null; encoding: string; updatedAt: Date }[],
     { commit, by }: { commit: string; by: Committer },
   ) {
@@ -56,11 +60,19 @@ export class DraftCommitChecks {
           : [],
       ),
     );
-    if (by.viaKey) {
-      this.keyWarnings.refuse("Not committed", [
-        ...(found.length > 0 ? [{ kind: "secrets" as const, findings: found }] : []),
-        ...(await this.keyWarnings.ofDrafts(projectId, branch, { commit, rows })),
-      ]);
+    if (by.key) {
+      const paths = rows.map((row) => row.path).toSorted();
+      this.keyWarnings.hold(
+        {
+          action: { kind: "commit", branch, parent: commit, message, paths },
+          drafts: this.keyWarnings.draftsOf(rows),
+          warnings: [
+            ...(found.length > 0 ? [{ kind: "secrets" as const, findings: found }] : []),
+            ...(await this.keyWarnings.ofDrafts(projectId, branch, { commit, rows }, by.key)),
+          ],
+        },
+        by.key,
+      );
     } else if (found.length > 0 && acceptSecrets !== true) {
       throw new ExecutorError(
         409,

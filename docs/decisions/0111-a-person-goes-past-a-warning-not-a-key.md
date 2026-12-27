@@ -1,8 +1,8 @@
 # 0111. A person goes past a warning, an API key asks one
 
 Date: 27 December 2026. Status: accepted (diagram approved by the owner on 27 December 2026).
-Completes 0050 and 0053. Built in two parts: the warnings hold a key (#2275), then the request
-a person answers (#2276).
+Completes 0050 and 0053. Built in parts: the warnings hold a key (#2275), the request a person
+answers (#2276), then the console and the MCP server that use it (#2282).
 
 ## Context
 
@@ -32,6 +32,10 @@ assistant should settle by itself what it can; what it cannot settle is a person
 - **An authorisation is for one action, once.** It holds the branches with their commits, the drafts
   as they were, and the warnings that were shown. The API does the action itself; if anything of it
   changed since, nothing is done and the assistant asks again.
+- **What the assistant reports** (`reported`: the errors of the editor, which the API does not read)
+  holds its action too, and is shown to the person as said by the assistant.
+- **A refusal lasts as long as the request would have**: the same action asked again gets the same
+  answer, not another request.
 - Nothing changes for a person in the console. A protected environment stays out of reach of a key,
   with or without a request.
 
@@ -62,6 +66,14 @@ flowchart TB
 
 ## Consequences
 
+- `askConfirmation` goes in the body of the merge, the commit and the deploy. The assistant reads the
+  answer at `GET /projects/:id/confirmations/:confirmationId`; authorising, refusing and listing are
+  refused to a key.
+- Checks a person authorised as failed are not read again: the code is the same, and the executor may
+  have forgotten their job.
+- A commit made on the branch of Dev in the instant between the last look and the deploy goes with it:
+  the executor takes the head of the branch, not a commit it is given.
+- An account keeps 20 requests at most, the oldest making room.
 - A script that commits or merges with a key runs the checks first
   (`POST /projects/:id/repository/checks`) and waits for them.
 - An install that fails (the registry is down) holds a commit too: nothing says what the code is worth.
