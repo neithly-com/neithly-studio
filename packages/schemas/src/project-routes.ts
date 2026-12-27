@@ -3,8 +3,13 @@ import { z } from "zod";
 import { RUN_SORTS, runConditionsSchema, tableNameSchema } from "./admin";
 import {
   createApplicationSchema,
+  createProjectSchema,
   newSavedViewSchema,
+  PROJECT_IMAGE_KINDS,
+  projectImageSchema,
   renameApplicationSchema,
+  renameProjectSchema,
+  saveEnvironmentSchema,
   saveViewSchema,
   workflowSlugSchema,
 } from "./projects";
@@ -68,3 +73,18 @@ export type SaveView = z.output<typeof saveViewSchema>;
 export type CreateApplication = z.output<typeof createApplicationSchema>;
 
 export type RenameApplication = z.output<typeof renameApplicationSchema>;
+
+/** The address of an image of a project: its banner or its icon. */
+export const projectImageParamsSchema = projectParamsSchema.extend({
+  kind: z.enum(PROJECT_IMAGE_KINDS),
+});
+
+export type ProjectImageParams = z.output<typeof projectImageParamsSchema>;
+
+export type CreateProject = z.output<typeof createProjectSchema>;
+
+export type RenameProject = z.output<typeof renameProjectSchema>;
+
+export type SaveEnvironment = z.output<typeof saveEnvironmentSchema>;
+
+export type ProjectImage = z.output<typeof projectImageSchema>;
