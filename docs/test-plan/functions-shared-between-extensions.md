@@ -15,3 +15,14 @@
 | I     | Two extensions that import each other are refused, even where they do without.                                                                                                 | covered: `extensions/sharing/link-extensions.test.ts`                                                                                                             |
 | E     | `check` asks for the version of the tool that links the imports.                                                                                                               | covered: `extensions/sharing/link-extensions.test.ts`                                                                                                             |
 | B     | A change of the body or of a comment is no change; one of a type it is written with is.                                                                                        | covered: `extensions/sharing/imports.test.ts`                                                                                                                     |
+
+## Bringing what another extension shares (ADR 0109)
+
+| Cond. | Expected                                                                                                                    | Status                                 |
+| ----- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| N     | `extension add` brings the types and the comments: the compiler of the author reads them, for an import and for `optional`. | covered: `cli/sharing/sharing.test.ts` |
+| N     | Without a name, it brings back the version `extension.json` starts from, even when a later one is out.                      | covered: `cli/sharing/sharing.test.ts` |
+| N     | `check` names a function that is gone or changed in the last release its range takes, and an extension that is nowhere.     | covered: `cli/sharing/sharing.test.ts` |
+| I     | `@owner/name` for an extension is refused with the right name; a package of npm is not.                                     | covered: `cli/sharing/sharing.test.ts` |
+| P     | Without the network, `add` says so; `check` goes on and says what it did not compare.                                       | covered: `cli/sharing/sharing.test.ts` |
+| S     | A path that leaves the folder of the extension is never read.                                                               | covered: `cli/sharing/sharing.test.ts` |

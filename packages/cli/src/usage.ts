@@ -22,6 +22,7 @@ or the command was misused.
        neithly-studio extension init <folder> --id <owner/name> [--model screens|nodes|sign-in]
        neithly-studio extension build [<folder>]
        neithly-studio extension check [<folder>] [--level files|build|tests]
+       neithly-studio extension add [<owner/name>] [--root <folder>] [--from <folder>]
        neithly-studio extension preview [<folder>]
        neithly-studio extension publish [<folder>] [--yes] [--dry-run]
        neithly-studio extension dev [<folder>] [--with <folder>]... [--set <name>=<value>]... [--port <port>]
@@ -30,11 +31,14 @@ For the author of an extension (ADR 0051). init starts a module in an empty fold
 a model: a screen (screens, the default), nodes of the editor (nodes) or a sign-in. build writes
 plans/<settings>.json of a module from its extension.ts and the suffixes of its files. check reads
 the extension without building a project: its manifest, its description, icon, README and license,
-its plans against those build writes, its permissions against what its plans do, and the names gone
-since the version before in its git history, which its changelog has to explain. It goes on in a witness
-project (the starter of the tool, where the extension is installed, linted, type-checked and built),
-then runs the tests of the extension: three levels, each said by name, a failure names the file and the
-line. --level runs one of them.
+its plans against those build writes, its permissions against what its plans do, the names gone since
+the version before in its git history, which its changelog has to explain, and the functions it takes
+from other extensions against their last release. It goes on in a witness project (the starter of the
+tool, where the extension is installed, linted, type-checked and built), then runs the tests of the
+extension: three levels, each said by name, a failure names the file and the line. --level runs one of
+them. add brings what another extension shares, its types and its comments, so that you import it from
+"#extensions/<owner/name>"; without a name, that of all those the code imports. --from reads it from a
+folder, before it is published.
 publish runs the three levels of check, then, after showing what it will do and asking (--yes skips the
 question, --dry-run stops there), tags v<version>, makes the GitHub release and, the first time, opens the
 pull request that lists the extension in the registry. It uses your git and gh, and publishes nothing when
