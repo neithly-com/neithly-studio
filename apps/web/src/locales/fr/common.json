@@ -212,6 +212,7 @@
   },
   "noApiIn": "Aucune API n'est déployée dans {{name}}.",
   "table": {
+    "next": "Voir les colonnes suivantes",
     "width": "Largeur de la colonne {{column}}",
     "columnsHint": "Colonnes : afficher, masquer, ordonner, épingler",
     "columns": "Colonnes",
