@@ -107,8 +107,10 @@ ext4, in a container of the image's Node:
   project ends, and by the daily cleaning after a preview that no job followed. The next change of
   packages reads the registry again: 12 s instead of 10 (five changes each, in the image). One cache
   for all the projects was rejected: written by the projects, one could change what another resolves;
-  written by the tool alone, it would have to resolve for them. A project with a store of its own
-  keeps its cache.
+  written by the tool alone, it would have to resolve for them. A project never linked from the
+  store keeps its cache, and so does every project while `SHARED_PACKAGES` is `off`. One that was
+  linked and falls back to its own store for an install (a package whose script must run) loses it as
+  the others do: it only reads the registry again.
 
 ## Open risks
 

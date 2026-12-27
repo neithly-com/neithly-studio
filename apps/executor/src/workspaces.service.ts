@@ -912,7 +912,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     await this.isolation.killOrphans(projectId).catch((error: unknown) => {
       this.logger.warn(`Processes of ${projectId} are left: ${(error as Error).message}`);
     });
-    await this.dropCaches(projectId);
+    if (this.sharedStore) await this.dropCaches(projectId);
     job.status = failed ? "failed" : "passed";
     job.endedAt = new Date().toISOString();
   }
