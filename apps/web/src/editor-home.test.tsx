@@ -343,6 +343,18 @@ describe("a repository that has no branch for Dev", () => {
   });
 });
 
+/** Opens a status of Dev, a row of the Activity menu of the header, and gives it unfolded. */
+async function openDev(screen: Awaited<ReturnType<typeof renderApp>>, name: RegExp) {
+  const activity = screen.getByRole("button", { name: /^Activité/ });
+  await expect.element(activity, SOON).toBeVisible();
+  await activity.click();
+  const said = screen.getByRole("group", { name: "Déploiement de Dev" });
+  const row = said.getByRole("button").first();
+  await expect.element(row, SOON).toHaveAccessibleName(name);
+  if (row.element().getAttribute("aria-expanded") !== "true") await row.click();
+  return said;
+}
+
 describe("the state on the home of the editor", () => {
   const ENDED = "2026-12-07T09:00:00.000Z";
   const step = (name: Job["steps"][number]["name"], status: Job["steps"][number]["status"]) => ({
@@ -425,13 +437,8 @@ describe("the state on the home of the editor", () => {
     checks = [job("checks", "passed", [step("checks", "passed")])];
     const clock = pollingClock();
     const screen = await renderApp(`${editor}?branch=main&path=${encodeURIComponent(ORDER)}`);
-    const header = screen.getByRole("group", { name: "État de la branche main" });
-    const badge = header.getByRole("button", {
-      name: "Déploiement de Dev en échec : démarrage des applications",
-    });
-    await expect.element(badge, SOON).toHaveTextContent("Déploiement de Dev en échec");
-    await badge.click();
-    const said = screen.getByRole("dialog", { name: "Déploiement de Dev" });
+    const header = screen;
+    const said = await openDev(screen, /^Déploiement de Dev en échec.*démarrage des applications/);
     await expect.element(said.getByText(/Dev fait tourner le code d'avant\./)).toBeVisible();
     await expect
       .element(said.getByRole("link", { name: "Ouvrir Dev" }))
@@ -444,7 +451,7 @@ describe("the state on the home of the editor", () => {
     // Deployed again, and passed: the badge of Dev goes, those of the checks and of the tests stay.
     dev = deployed(job("dev", "passed", [step("start", "passed")]));
     clock.advance(15_000);
-    await expect.element(badge, SOON).not.toBeInTheDocument();
+    await expect.element(said, SOON).not.toBeInTheDocument();
     await header.getByRole("button", { name: /^Activité/ }).click();
     await expect
       .element(screen.getByRole("button", { name: /^Vérifications réussies/ }))
@@ -463,13 +470,7 @@ describe("the state on the home of the editor", () => {
       )
       .toBeVisible();
 
-    const header = screen.getByRole("group", { name: "État de la branche main" });
-    const badge = header.getByRole("button", {
-      name: "Déploiement de Dev retenu : la migration de la base n'est pas écrite, l'éditeur dit pourquoi",
-    });
-    await expect.element(badge, SOON).toHaveTextContent("Déploiement de Dev retenu");
-    await badge.click();
-    const said = screen.getByRole("dialog", { name: "Déploiement de Dev" });
+    const said = await openDev(screen, /^Déploiement de Dev retenu/);
     await expect
       .element(
         said.getByText(/Dev fait tourner le code d'avant\. Il part dès qu'elle est écrite\./),
@@ -520,13 +521,8 @@ describe("the state on the home of the editor", () => {
         }),
       );
       const screen = await renderApp(`${editor}?branch=main`);
-      const header = screen.getByRole("group", { name: "État de la branche main" });
-      const badge = header.getByRole("button", {
-        name: "Déploiement de Dev en échec : migrations de la base",
-      });
-      await expect.element(badge, SOON).toBeVisible();
-      await badge.click();
-      const said = screen.getByRole("dialog", { name: "Déploiement de Dev" });
+      const header = screen;
+      const said = await openDev(screen, /^Déploiement de Dev en échec.*migrations de la base/);
       await expect
         .element(said.getByText(/tant qu'elle est dans la branche, aucun commit ne se déploie/))
         .toMatchTextContent(`La migration ${RAYON} ne s'applique pas à la base de Dev :`);

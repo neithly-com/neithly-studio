@@ -93,6 +93,7 @@
     "onRemote_one": "{{count, number}} on remote",
     "onRemote_other": "{{count, number}} on remote",
     "rewritten": "History rewritten",
+    "rewrittenOn": "History rewritten on {{branch}}",
     "rewrittenTitle": "History rewritten on the remote",
     "rewrittenText_one": "{{branch}} no longer has {{count, number}} commit made in the tool. Fetching keeps it, outside the branches.",
     "rewrittenText_other": "{{branch}} no longer has {{count, number}} commits made in the tool. Fetching keeps them, outside the branches.",

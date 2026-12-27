@@ -137,7 +137,9 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
           ? { title: t("tests.running.word"), detail: currentStep(latest), running: true }
           : latest.status === "passed"
             ? { title: t("tests.passed"), detail: <Time value={latest.endedAt} /> }
-            : { title: t("tests.noDatabase.word"), detail: t("tests.noDatabase.message") };
+            : noDatabase(latest)
+              ? { title: t("tests.noDatabase.word"), detail: t("tests.noDatabase.message") }
+              : { title: badge.message, detail: <Time value={latest.endedAt} /> };
   return (
     <>
       <JobBadge

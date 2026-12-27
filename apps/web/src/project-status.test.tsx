@@ -32,12 +32,12 @@ describe("the state of a project, in the header of its pages", () => {
     await expect
       .element(screen.getByText("Serveur d'exécution : prêt", { exact: true }), { timeout: 3000 })
       .toBeVisible();
-    const remote = status.getByRole("link", {
-      name: /^Dépôt distant : https:\/\/github\.com\/equipe\/boutique\.git, relu /,
-    });
-    await expect.element(remote).toBeVisible();
-    // All is well: no word beside the icons.
+    // All is well: no word beside the icon. The remote is a row of « Activité ».
     expect(status.element().textContent).toBe("");
+    await screen.getByRole("button", { name: "Activité" }).click();
+    await expect
+      .element(screen.getByRole("group", { name: "Dépôt distant" }))
+      .toMatchTextContent(/https:\/\/github\.com\/equipe\/boutique\.git/);
   });
 
   it("puts the help of the page at the right of its crumbs, apart from the badges (R1)", async () => {
@@ -79,18 +79,17 @@ describe("the state of a project, in the header of its pages", () => {
       .toHaveAttribute("href", SETTINGS);
   });
 
-  it("says a project has no repository yet, a word beside its icon", async () => {
+  it("says a project has no repository yet, in « Activité » and not in the status", async () => {
     const screen = await renderApp("/projects/boutique");
-    const status = statusOf(screen);
+    await screen.getByRole("button", { name: "Activité" }).click();
 
-    const badge = status.getByRole("link", {
-      name: "Pas de dépôt : Ce projet n'a pas encore de dépôt : créez-le pour écrire son code.",
-    });
-    await expect.element(badge).toBeVisible();
-    await expect.element(badge).toHaveTextContent("Pas de dépôt");
-    await expect.element(badge).toHaveAttribute("href", SETTINGS);
+    const row = screen.getByRole("group", { name: "Pas de dépôt" });
+    await expect.element(row).toBeVisible();
+    await expect.element(row.getByRole("link")).toHaveAttribute("href", SETTINGS);
     // Without a repository, the execution server is not asked: nothing is said of it.
-    expect(status.element().querySelectorAll("a")).toHaveLength(1);
+    await expect
+      .element(screen.getByRole("group", { name: "État du projet" }))
+      .not.toBeInTheDocument();
   });
 
   it("says the execution server does not answer, and that the code has no remote", async () => {
@@ -105,21 +104,18 @@ describe("the state of a project, in the header of its pages", () => {
         }),
       )
       .toHaveTextContent("Serveur injoignable");
-    await expect
-      .element(
-        status.getByRole("link", {
-          name: /^Sans dépôt distant : Le code n'existe que sur le serveur d'exécution/,
-        }),
-      )
-      .toHaveTextContent("Sans dépôt distant");
+    // No remote is worth knowing, not a problem: it is listed and does not count on the button.
+    const activity = screen.getByRole("button", { name: "Activité" });
+    await expect.element(activity).toBeVisible();
+    await activity.click();
+    await expect.element(screen.getByRole("group", { name: "Sans dépôt distant" })).toBeVisible();
   });
 
   it("is on the pages of an environment too, and on no page of no project", async () => {
     repositoryOf(localRepository);
     const screen = await renderApp("/projects/boutique/environments/local/settings");
-    await expect
-      .element(statusOf(screen).getByRole("link", { name: /^Sans dépôt distant/ }))
-      .toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Activité" })).toBeVisible();
+    await expect.element(statusOf(screen).getByRole("button")).toBeVisible();
 
     // The settings of the tool: a page of no project.
     await screen.router.navigate({ to: "/settings" });
@@ -129,6 +125,7 @@ describe("the state of a project, in the header of its pages", () => {
     await expect
       .element(screen.getByRole("group", { name: "État du projet" }))
       .not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Activité" }).elements()).toEqual([]);
   });
 
   it("shows only what is wrong on a phone, an icon each", async () => {
@@ -136,11 +133,9 @@ describe("the state of a project, in the header of its pages", () => {
     onTestFinished(() => browser.viewport(1280, 800));
     repositoryOf(localRepository);
     const screen = await renderApp("/projects/boutique");
-    const status = statusOf(screen);
 
-    const remote = status.getByRole("link", { name: /^Sans dépôt distant/ });
-    await expect.element(remote).toBeVisible();
-    expect(status.element().querySelectorAll("a")).toHaveLength(1);
-    expect(status.element().textContent).toBe("");
+    // The server answers: nothing is wrong, so the status shows nothing; the rest is in « Activité ».
+    await expect.element(screen.getByRole("button", { name: "Activité" })).toBeVisible();
+    await expect.element(statusOf(screen)).not.toBeInTheDocument();
   });
 });

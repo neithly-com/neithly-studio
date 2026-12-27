@@ -98,6 +98,7 @@
     "onRemote_many": "{{count, number}} sur le distant",
     "onRemote_other": "{{count, number}} sur le distant",
     "rewritten": "Historique réécrit",
+    "rewrittenOn": "Historique réécrit sur {{branch}}",
     "rewrittenTitle": "Historique réécrit sur le distant",
     "rewrittenText_one": "{{branch}} n'a plus {{count, number}} commit fait dans l'outil. Récupérer le garde, hors des branches.",
     "rewrittenText_many": "{{branch}} n'a plus {{count, number}} commits faits dans l'outil. Récupérer les garde, hors des branches.",

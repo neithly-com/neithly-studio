@@ -77,7 +77,7 @@ forms; this guide says how they look and respond.
 - Several choices among a list that grows with the project (the columns of an index, the values to keep, the applications of an extension) are a `MultiCombobox` (`components/ui/multi-combobox.tsx`): a search bar whose picks are chips, movable when their order means something. A list of loose boxes to tick is for a few fixed options, never for names of the code.
 - The projects of a person or of an invitation are a list of boxes under a search (`components/people/access-fields.tsx`): whoever gives access must see what is given and what is not.
 - An action the viewer may never do is not shown (their own removal, a project to create when they are not an admin). One that is only blocked for now stays, disabled, and says why.
-- A reader sees all that a page holds and nothing that writes: a button, a menu entry, a hint or a card that only serves to write goes in `WritersOnly` (`components/writers-only.tsx`), or asks `useCanWrite` (`lib/rights.ts`); a field stays, disabled, for its value. The chip "Read only" of the header says it once for the page (`ReadOnlyMark`): no page repeats it. A new control that writes adds its line to `read-only.test.tsx`.
+- A reader sees all that a page holds and nothing that writes: a button, a menu entry, a hint or a card that only serves to write goes in `WritersOnly` (`components/writers-only.tsx`), or asks `useCanWrite` (`lib/rights.ts`); a field stays, disabled, for its value. The row "Read only" of the Activity menu says it once for the page: no page repeats it. A new control that writes adds its line to `read-only.test.tsx`.
 - The options of one thing that are on or off (a column: optional, unique, private) are one field of
   tags (`components/column-options.tsx`), not a row of boxes: a tag that is there is on, its cross
   turns it off, and a list offers the others. One that cannot go with those on is greyed there with
@@ -154,7 +154,7 @@ forms; this guide says how they look and respond.
   the branch (`ProblemsMenu`, `components/problems/`), and its dialog lists them by file, the open
   one first, each file folding, each line a way to the place, with its fix as a button.
 - A problem of the server (the disk almost full) is counted there in the editor, and elsewhere is a
-  mark in the top bar with the same dialog (`components/disk/`). Only a full disk, which loses what
+  row of the Activity menu (`components/disk/`). Only a full disk, which loses what
   is typed, is a banner on every page: it stays at the top, and `--header-h` counts its height, so
   that nothing that fills the screen scrolls because of it.
 - A message about something that ended (saved, failed) is a toast at the bottom right, which can be
@@ -187,11 +187,17 @@ forms; this guide says how they look and respond.
   last crumb, never among the badges.
 - The bar is never empty: a page with no parent (Projects, People, Account) shows its name alone,
   as the last crumb.
-- In the editor, the jobs of the branch that ask nothing (running, passed, never run) are one badge,
-  "Activity · n", that counts what runs and keeps one width; pressed, it lists them, and a row
-  unfolds what acts on it (`ActivityMenu`, `components/activity-menu.tsx`). A job that failed or
-  waits for the user keeps a badge of its own; from two of them on a bar narrower than 80rem, those
-  badges show their icon alone; from three of them, on a bar narrower than 110rem too.
+- Every page of a project has one « Activity » button in the header (`PageProjectActivity`,
+  `components/project-activity.tsx`; the menu is `components/activity-menu.tsx`). It lists what the
+  tool does and says that is not worth a badge: the repository (no repository, no remote, remote
+  down, history rewritten, commits on the remote), Local in the desktop application, the disk, the
+  role (« Read only »), and in the editor the jobs of the branch (checks, tests, packages,
+  migration, Dev). A row is an `ActivityRow` (it unfolds what acts on it) or an `ActivityNote` (a
+  link or one action). The execution server and the errors of the code keep a badge of their own,
+  and the production mark and the page's actions stay beside. The button is grey; a row that
+  failed counts on it in red, a warning in amber (`Activity · n`); a state that is only worth
+  knowing, such as tests never run or no remote, fills the list and never colours it. A new status
+  of the bar is a row, not a badge, unless the owner says it is important to see.
 - A pane beside the explorer lays itself out by its own width (container queries, `@container`),
   never by that of the window: its side column goes under when it is narrow.
 - The header holds the state badges, then what acts. The installer of the desktop application is

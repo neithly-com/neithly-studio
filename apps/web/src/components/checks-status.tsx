@@ -19,7 +19,6 @@ import {
   useEffect,
   useEffectEvent,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -325,15 +324,8 @@ export function JobBadge({
   children: ReactNode;
 }) {
   const menu = useActivityMenu();
-  const quiet = menu !== null && (tone === "ok" || tone === "neutral");
-  // A row that fails leaves the menu for its own badge, which waits to be pressed: it does not
-  // open over the menu by itself.
-  const wasQuiet = useRef(quiet);
-  useLayoutEffect(() => {
-    if (wasQuiet.current && !quiet && open) onOpenChange(false);
-    wasQuiet.current = quiet;
-  });
-  if (quiet) {
+  // In the activity menu, whatever its state: what fails counts on the button (`tone`).
+  if (menu !== null) {
     return (
       <ActivityRow
         icon={icon}
@@ -342,6 +334,7 @@ export function JobBadge({
         running={row.running ?? false}
         label={label}
         order={row.order}
+        tone={tone}
         open={open}
         onOpenChange={onOpenChange}
         trigger={trigger}
@@ -659,7 +652,8 @@ export function DevStatus({
       <JobBadge
         row={{
           title: word,
-          ...(running(job) && { detail: currentStep(job), running: true }),
+          ...(at !== undefined && { detail: running(job) ? currentStep(job) : at }),
+          ...(running(job) && { running: true }),
           order: 5,
         }}
         tone={running(job) ? "neutral" : held ? "warning" : "danger"}
@@ -681,14 +675,17 @@ export function DevStatus({
         className="w-80"
       >
         <BadgeSummary>
+          <p>{message}.</p>
+        </BadgeSummary>
+        {/* What the row, which says the state itself, still has to say. */}
+        {(held || (!running(job) && dev.data?.commit != null)) && (
           <p>
-            {message}.
             {!running(job) &&
               dev.data?.commit != null &&
-              ` ${t("deploy.codeBefore", { environment: environment.name })}`}
+              t("deploy.codeBefore", { environment: environment.name })}
             {held && ` ${t("deploy.heldUntil")}`}
           </p>
-        </BadgeSummary>
+        )}
         {blocking !== undefined && (
           <>
             <div className="flex flex-col gap-1 text-muted-foreground">
@@ -1032,8 +1029,9 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
     <>
       <JobBadge
         row={{
-          title: t("packages.running"),
-          ...(busy && { detail: currentStep(latest), running: true }),
+          title: busy ? t("packages.running") : t("packages.failed"),
+          detail: busy ? currentStep(latest) : message,
+          ...(busy && { running: true }),
           order: 3,
         }}
         tone={busy ? "neutral" : "danger"}

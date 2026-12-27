@@ -1071,13 +1071,8 @@ describe("the repository of a project", () => {
     // Its branches are managed in the editor (#490): the settings list none.
     expect(section.getByRole("list", { name: "Branches", exact: true }).query()).toBeNull();
     // That its code lives only there, the state of the project says it, in the header.
-    await expect
-      .element(
-        screen
-          .getByRole("group", { name: "État du projet" })
-          .getByRole("link", { name: /^Sans dépôt distant : / }),
-      )
-      .toBeVisible();
+    await screen.getByRole("button", { name: "Activité" }).click();
+    await expect.element(screen.getByRole("group", { name: "Sans dépôt distant" })).toBeVisible();
     expect(sent).toEqual([{ start: "empty", defaultBranch: "trunk" }]);
   });
 
@@ -1176,16 +1171,11 @@ describe("the repository of a project", () => {
       .element(section.getByText("Connecté : le dépôt répond avec ce jeton."))
       .toBeVisible();
     // The state of the project, in the header, says no more that the code has no remote.
+    await screen.getByRole("button", { name: "Activité" }).click();
     await expect
-      .element(screen.getByRole("link", { name: /^Sans dépôt distant : / }))
-      .not.toBeInTheDocument();
-    await expect
-      .element(
-        screen.getByRole("group", { name: "État du projet" }).getByRole("link", {
-          name: /^Dépôt distant : https:\/\/github\.com\/equipe\/boutique\.git/,
-        }),
-      )
-      .toBeVisible();
+      .element(screen.getByRole("group", { name: "Dépôt distant" }))
+      .toMatchTextContent(/https:\/\/github\.com\/equipe\/boutique\.git/);
+    expect(screen.getByRole("group", { name: "Sans dépôt distant" }).elements()).toEqual([]);
     expect(sent).toEqual([
       { url: "https://github.com/equipe/boutique.git", token: "ghp_a-token-3f9a" },
     ]);

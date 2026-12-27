@@ -115,7 +115,9 @@
       "fetched": "Dernière lecture",
       "never": "Jamais",
       "settings": "Réglages du dépôt"
-    }
+    },
+    "remoteTitle": "Dépôt distant",
+    "localTitle": "Local"
   },
   "banner": {
     "title": "Bannière",

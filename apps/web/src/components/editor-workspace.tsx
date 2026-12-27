@@ -34,7 +34,6 @@ import {
   useReadRepositoryFiles,
 } from "#src/api/generated/api";
 import type { Project, Repository } from "#src/api/generated/api.schemas";
-import { ActivityMenu } from "#src/components/activity-menu";
 import { BranchMenu } from "#src/components/branch-menu";
 import { ChangesDialog } from "#src/components/changes-dialog";
 import {
@@ -575,10 +574,9 @@ export function EditorWorkspace({
           <div
             role="group"
             aria-label={t("workspace.stateOf", { branch })}
-            // Two badges of their own beside that of the activity push the breadcrumb out of
-            // a narrow bar: they then keep their icon, their name still said. Three or more do
-            // so up to a wider screen, in French above all.
-            className="flex shrink-0 items-center gap-2 pointer-coarse:gap-3 max-xl:[&:has(>button:not([data-activity])~button:not([data-activity]))>button:not([data-activity])>span]:sr-only max-[110rem]:[&:has(>button:not([data-activity])~button:not([data-activity])~button:not([data-activity]))>button:not([data-activity])>span]:sr-only"
+            // The errors and warnings of the code, beside the button of the activity in the header;
+            // empty while there are none, so that it takes no gap.
+            className="flex shrink-0 items-center gap-2 empty:hidden pointer-coarse:gap-3"
           >
             <ProblemsMenu
               projectId={project.id}
@@ -590,7 +588,7 @@ export function EditorWorkspace({
               environments={project.environments}
               readOnly={creationRefused}
             />
-            <ActivityMenu>
+            <>
               <ChecksStatus projectId={project.id} branch={branch} />
               <TestsStatus projectId={project.id} branch={branch} />
               <LockfileStatus projectId={project.id} branch={branch} />
@@ -603,7 +601,7 @@ export function EditorWorkspace({
                 onOpen={onOpen}
               />
               {devHere && <DevStatus project={project} environment={devHere} />}
-            </ActivityMenu>
+            </>
           </div>,
           statusSlot,
         )}

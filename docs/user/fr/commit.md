@@ -21,7 +21,7 @@ Elle signale aussi un secret possible : un fichier d'environnement qui donne une
 
 ## Lancer les tests
 
-En haut de l'éditeur, **Activité** rassemble ce qui tourne ou a réussi sur la branche : vérifications, tests, paquets, migration de la base, déploiement de Dev. Ce qui échoue ou vous attend garde un badge.
+En haut de chaque page d'un projet, **Activité** rassemble ce que l'outil fait et dit : le dépôt et son distant, le disque, Local, et, dans l'éditeur, les vérifications, les tests, les paquets, la migration de la base et le déploiement de Dev. Ce qui a échoué compte sur le bouton en rouge, un avertissement en orange ; le serveur d'exécution et les erreurs de votre code gardent leur propre badge.
 
 La ligne des tests lance les tests de la branche. Ils portent sur ce qui est commité, pas sur les brouillons, sur une base vide créée pour l’exécution et supprimée ensuite.
 
