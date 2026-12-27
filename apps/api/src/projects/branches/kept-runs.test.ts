@@ -3,12 +3,62 @@ import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
 import { type Db, projectsTable } from "@repo/db";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { DB } from "#src/database";
+import { keptRuns } from "#src/projects/branches/kept-runs";
 import { ExecutorClient } from "#src/projects/repository/executor-client";
 import { FakeExecutor } from "#src/projects/repository/executor.fixture";
 import { startApp } from "#src/testing";
+
+const lock = "neithly-studio.extensions.json";
+const code = "packages/alice--hello/src/greet.workflow.ts";
+const own = "packages/alice--hello/src/ours.ts";
+const greet = (step: string) =>
+  `import { workflow } from "@repo/extension-sdk";\n\nimport { say } from "./ours";\n\nexport default workflow("Greet", { every: "hour" }, async ({ step }) => {\n  await step("${step}", () => say());\n});\n`;
+const locked = {
+  id: "alice/hello",
+  version: "1.0.0",
+  settings: {},
+  plan: "default",
+  apps: ["api"],
+  source: { repository: "alice/extensions", folder: "hello", commit: "c".repeat(40) },
+  files: ["src/greet.workflow.ts"],
+  tables: [],
+  env: [],
+  routes: [],
+  providers: [],
+  nodes: [],
+  workflows: [{ file: "src/greet.workflow.ts", label: "Greet", scheduled: true }],
+  overrides: {},
+};
+
+describe("what a commit keeps for the runs under way", () => {
+  const locks = JSON.stringify({ version: 6, extensions: { "alice--hello": locked } });
+  const data = "packages/alice--hello/src/delay.json";
+  const head: Record<string, string> = {
+    [lock]: locks,
+    [code]: `import { days } from "./delay.json";\n${greet("Say hello").replace("await", "await sleep(days); await")}`,
+    [own]: "export const say = () => 1;\n",
+    [data]: `{ "days": "1d" }\n`,
+  };
+  const kept = (text: Record<string, string>, row: { path: string; content: string }) => {
+    const warn = vi.fn();
+    const changes = keptRuns(async (path) => text[path], [row], { warn });
+    return changes.then((all) => ({ paths: all.map(({ path }) => path), warn }));
+  };
+
+  it("holds the data its workflow reads around the steps", async () => {
+    const { paths } = await kept(head, { path: data, content: `{ "days": "7d" }\n` });
+    expect(paths).toContain("packages/alice--hello/kept/greet.v1/src/delay.json");
+  });
+
+  it("is nothing, and says why, when the lock file cannot be read", async () => {
+    const { paths, warn } = await kept({ ...head, [lock]: "<<<<<<<" }, { path: own, content: "" });
+    expect(paths).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(`${lock} cannot be read`));
+  });
+});
 
 describe("a commit that edits a workflow of an extension", () => {
   const executor = new FakeExecutor();
@@ -64,27 +114,6 @@ describe("a commit that edits a workflow of an extension", () => {
 
   it("keeps the code of the runs under way", async () => {
     const { id, head } = await started();
-    const lock = "neithly-studio.extensions.json";
-    const code = "packages/alice--hello/src/greet.workflow.ts";
-    const own = "packages/alice--hello/src/ours.ts";
-    const greet = (step: string) =>
-      `import { workflow } from "@repo/extension-sdk";\n\nimport { say } from "./ours";\n\nexport default workflow("Greet", { every: "hour" }, async ({ step }) => {\n  await step("${step}", () => say());\n});\n`;
-    const locked = {
-      id: "alice/hello",
-      version: "1.0.0",
-      settings: {},
-      plan: "default",
-      apps: ["api"],
-      source: { repository: "alice/extensions", folder: "hello", commit: "c".repeat(40) },
-      files: ["src/greet.workflow.ts"],
-      tables: [],
-      env: [],
-      routes: [],
-      providers: [],
-      nodes: [],
-      workflows: [{ file: "src/greet.workflow.ts", label: "Greet", scheduled: true }],
-      overrides: {},
-    };
     const commit = (paths: string[]) =>
       api()
         .post(`/projects/${id}/repository/commits`)

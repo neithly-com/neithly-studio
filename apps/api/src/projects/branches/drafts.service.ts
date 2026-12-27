@@ -1486,7 +1486,8 @@ export class DraftsService {
     // the commit adds another file under that folder, it holds nothing, and it went in all the
     // same (test of 2026-12-13, J41). Left out, its draft is given up with the others.
     const kept = rows.filter((row) => !holdsOnlyAFolder(row, rows));
-    const runs = await keptRuns((path) => this.textOnBranch(projectId, body.branch, path), kept);
+    const onBranch = (path: string) => this.textOnBranch(projectId, body.branch, path);
+    const runs = await keptRuns(onBranch, kept, this.logger);
     const withRuns = new Set(runs.map((change) => change.path));
     const keepers = await this.gitkeepChanges(projectId, body.branch, kept);
     const result = await this.repositories.commit(projectId, {
