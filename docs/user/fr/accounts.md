@@ -63,7 +63,7 @@ La commande affiche un lien qui ne sert qu'une fois, pendant une heure. Le mot d
 
 ## Se connecter avec une clé d'accès
 
-Faites-en une dans **Compte**, **Clés d'accès**. Elle ne sert qu'à l'adresse de l'outil où elle a été faite, en HTTPS (ou sur localhost) : si l'outil change de nom, connectez-vous avec votre mot de passe et refaites vos clés.
+Facultatif, et éteint par défaut : la console ne montre rien des clés d'accès tant que vous n'avez pas mis `PASSKEYS=on` et redémarré l'outil. Faites alors une clé dans **Compte**, **Clés d'accès**. Elle ne sert qu'à l'adresse de l'outil où elle a été faite, en HTTPS (ou sur localhost) : si l'outil change de nom, connectez-vous avec votre mot de passe et refaites vos clés.
 
 ## Se connecter avec GitHub
 
@@ -79,4 +79,4 @@ L'écran de connexion propose alors **Se connecter avec GitHub**.
 | Vous avez déjà un compte   | Ouvrez **Compte**, **GitHub**, et choisissez **Relier GitHub**                                               |
 | Vous avez une invitation   | **Rejoindre avec GitHub** fait le compte à partir de votre nom et de votre e-mail vérifié, sans mot de passe |
 | Un compte GitHub non relié | Il ne connecte rien                                                                                          |
-| Détacher GitHub            | Un compte fait avec GitHub n'a pas de mot de passe : faites d'abord une clé d'accès                          |
+| Détacher GitHub            | Un compte fait avec GitHub n'a pas de mot de passe : définissez d'abord un mot de passe                      |

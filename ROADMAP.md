@@ -90,7 +90,7 @@ Each release has a [milestone](https://github.com/neithly-com/neithly-studio/mil
 
 ### Later, not in a release yet
 
-- **Passkeys** to confirm serious actions.
+- **Passkeys** to confirm serious actions (the passkeys that sign in exist but are off by default, `PASSKEYS=on`).
 - **Linking a remote repository without an access token**, and linking a hosted application to the
   tool more simply.
 - **An activity table in each project** (who did what).
@@ -117,7 +117,7 @@ These need a discussion before anything is built. Comments are welcome.
 
 ## Recently released
 
-- **Accounts and roles**, invitations, passkeys, sign-in with GitHub, and access project by project.
+- **Accounts and roles**, invitations, sign-in with GitHub, and access project by project.
 - **The editor**: a real code editor, reworked flowchart and stack views, richer steps, workflows that
   launch workflows, and tables with arrays, constraints and indexes.
 - **Branches merged from the editor**, instead of merge requests

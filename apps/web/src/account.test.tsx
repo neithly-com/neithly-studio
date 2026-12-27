@@ -17,6 +17,7 @@ const worker = mockApi(getListProjectsMockHandler({ projects: [project] }));
 function account() {
   worker.use(
     http.get("*/session", () => HttpResponse.json(signedIn)),
+    http.get("*/session/passkeys", () => HttpResponse.json({ enabled: true })),
     http.get("*/account/passkeys", () => HttpResponse.json({ passkeys: [] })),
     http.get("*/account/api-keys", () => HttpResponse.json({ apiKeys: [] })),
     http.get("*/account/github", () => HttpResponse.json({ login: null })),
@@ -112,6 +113,19 @@ describe("the account page", () => {
     await expect
       .element(screen.getByRole("heading", { name: "Clés d'API", level: 2 }))
       .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("heading", { name: "Clés d'accès", level: 2 }))
+      .not.toBeInTheDocument();
+  });
+
+  it("shows no passkeys while the server does not offer them", async () => {
+    account();
+    worker.use(http.get("*/session/passkeys", () => HttpResponse.json({ enabled: false })));
+    const screen = await renderApp("/account");
+
+    await expect
+      .element(screen.getByRole("heading", { name: "Clés d'API", level: 2 }))
+      .toBeVisible();
     await expect
       .element(screen.getByRole("heading", { name: "Clés d'accès", level: 2 }))
       .not.toBeInTheDocument();

@@ -19,6 +19,7 @@ import { SecurityLog } from "#src/accounts/security-log";
 import { agentOf } from "#src/accounts/session-cookie";
 import { whereIs } from "#src/accounts/where-is";
 import { DB } from "#src/database";
+import { type ApiEnv, ENV } from "#src/env";
 import { refuse } from "#src/refusals";
 
 /** What a passkey is shown with by the browser and the manager that keeps it. */
@@ -42,7 +43,13 @@ export class PasskeysService {
     @Inject(DB) private readonly db: Db,
     @Inject(AccountsService) private readonly accounts: AccountsService,
     @Inject(SecurityLog) private readonly log: SecurityLog,
+    @Inject(ENV) private readonly env: ApiEnv,
   ) {}
+
+  /** Whether the server offers passkeys (`PASSKEYS=on`): off, nothing of them is shown or served. */
+  enabled() {
+    return this.env.PASSKEYS === "on";
+  }
 
   async list(account: Account) {
     const rows = await this.db

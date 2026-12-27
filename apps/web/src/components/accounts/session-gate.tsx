@@ -19,6 +19,7 @@ import {
 import {
   failureOf,
   passkeysAvailable,
+  usePasskeysEnabled,
   signInWithAPasskey,
 } from "#src/components/accounts/passkeys";
 import { useAppForm } from "#src/components/app-form";
@@ -164,6 +165,7 @@ function SignIn() {
   const { t } = useTranslation("shell");
   const signedIn = useSignedIn();
   const github = useGithubEnabled();
+  const passkeysEnabled = usePasskeysEnabled();
   const githubResult = useGithubResult();
   const form = useAppForm({
     defaultValues: { email: "", password: "" },
@@ -201,7 +203,7 @@ function SignIn() {
         </form.Form>
       </form.AppForm>
       <p className="text-center text-xs text-muted-foreground">{t("account.signIn.forgot")}</p>
-      {passkeysAvailable() && <PasskeySignIn onSignedIn={signedIn} />}
+      {passkeysEnabled && passkeysAvailable() && <PasskeySignIn onSignedIn={signedIn} />}
       {github && <GithubButton intent="signin">{t("account.signIn.github")}</GithubButton>}
       <GithubNotice result={githubResult} keys="shell:account.githubResults" />
     </Screen>

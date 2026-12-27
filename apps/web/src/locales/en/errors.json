@@ -105,7 +105,7 @@
     "no_host": "The request names no host.",
     "no_key_here": "The platform keeps no key for this application here: give it.",
     "no_key_kept": "No key is kept for this API.",
-    "no_password_to_unlink": "This account has no password: make a passkey before unlinking GitHub.",
+    "no_password_to_unlink": "This account has no password: set a password before unlinking GitHub.",
     "no_such_api_key": "This API key does not exist any more.",
     "no_such_application": "This application does not exist in the project.",
     "no_such_avatar": "No image.",
