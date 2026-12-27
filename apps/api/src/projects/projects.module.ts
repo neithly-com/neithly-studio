@@ -2,6 +2,7 @@ import { lookup } from "node:dns";
 
 import { Module } from "@nestjs/common";
 
+import { ApplicationsController } from "#src/projects/applications.controller";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { BranchMergesController } from "#src/projects/branches/branch-merges.controller";
@@ -64,6 +65,7 @@ import { ViewsController } from "#src/projects/views.controller";
     DraftsController,
     JobsController,
     ViewsController,
+    ApplicationsController,
     DevController,
     TestModeController,
     RunActionsController,

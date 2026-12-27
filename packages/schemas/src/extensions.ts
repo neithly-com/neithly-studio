@@ -417,6 +417,21 @@ const saidSchema = z.array(
   }),
 );
 
+/**
+ * The extensions whose routes answer at another address once an operation rewrites the runtime of
+ * the project (the prefix of the project is then applied to all of them): before and after.
+ */
+export const addressChangesSchema = z.array(
+  z.object({ extension: z.string(), routes: z.number(), before: z.string(), after: z.string() }),
+);
+
+/** What changing the routes of a module moves, for the other extensions of the project. */
+export const movedAddressesSchema = z.object({
+  globalPrefix: z.string().nullable(),
+  addressChanges: addressChangesSchema,
+});
+export type MovedAddresses = z.infer<typeof movedAddressesSchema>;
+
 /** What adding a module would write, before anything is: what the console shows. */
 export const extensionPreviewSchema = z.object({
   /** The key of the plan the settings pick. */
@@ -430,9 +445,7 @@ export const extensionPreviewSchema = z.object({
    * The extensions of the project whose routes answer at another address once this operation has
    * rewritten the runtime of the project (the prefix of the project is then applied to them all).
    */
-  addressChanges: z.array(
-    z.object({ extension: z.string(), routes: z.number(), before: z.string(), after: z.string() }),
-  ),
+  addressChanges: addressChangesSchema,
   /** The prefix the project gives to all its routes (`/api`), read from its code; null when it has none. */
   globalPrefix: z.string().nullable(),
   /**
@@ -603,6 +616,9 @@ export type RemoveProjectExtension = z.infer<typeof removeProjectExtensionSchema
 
 /** What removing a module would write. */
 export const extensionRemovalSchema = z.object({
+  /** The prefix the project gives to its routes, and the extensions left whose address moves under it. */
+  globalPrefix: z.string().nullable(),
+  addressChanges: addressChangesSchema,
   /** The extensions of the project that need it, with their names: removed too with `withDependants`. */
   neededBy: z.array(z.object({ key: z.string(), name: z.string() })),
   /** The extensions that go, in the order they go. */
