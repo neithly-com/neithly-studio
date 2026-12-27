@@ -167,9 +167,9 @@ describe("an action on a person", () => {
   it("is on the people alone: the id of a person means nothing in another table", () => {
     const groups = tableType("Groups", {
       unique: true,
-      columns: { label: column("Label", text()) },
+      columns: { name: column("Name", text()) },
     });
-    // @ts-expect-error -- a group has no display name
+    // @ts-expect-error -- a group is not one of the people
     expect(action("Rename", { on: groups }, () => {})).toMatchObject({ key: "rename" });
   });
 

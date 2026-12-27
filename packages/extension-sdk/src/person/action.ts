@@ -30,15 +30,14 @@ export type PersonAction = {
 
 /** Where the person of an action is read: `users.with({ … })`, said by its shape, without Drizzle. */
 type People<R> = {
+  /** `users` alone has it: the id of a person would name someone or something else elsewhere. */
+  ofPeople: true;
   // oxlint-disable-next-line typescript/no-explicit-any -- the database of the application, typed by ./table
   find(db: any, by: { id: string }): Promise<R | undefined>;
 };
 
 export type ActionOptions<R> = {
-  /**
-   * The people it acts on: `row` is then a person by the names of your columns. A row with no display
-   * name is one of another table: the id of a person would name someone or something else there.
-   */
+  /** The people it acts on, from `users.with`: `row` is then a person by the names of your columns. */
   on: People<R>;
   /** What the action allows, a sentence each: the console asks to confirm under them. */
   allows?: readonly Text[];
@@ -50,7 +49,7 @@ const lines = (texts: readonly Text[] = []) =>
   texts.slice(0, MAX_LINES).map((text) => shown(text, MAX_LINE));
 
 /**
- * An action on a person, in the tab « Extensions » of their row (`*.action.ts`, ADR 0100):
+ * An action on a person, given for their row by the admin API of the project (`*.action.ts`, ADR 0100):
  *
  * ```ts
  * export default action(
@@ -60,10 +59,10 @@ const lines = (texts: readonly Text[] = []) =>
  * );
  * ```
  *
- * The tool adds to its warning the name of the extension and the environment, asks an Admin for it in a
- * protected one, and writes in its activity who did it, for whom and when. None of it can be left out.
+ * Whoever holds the admin key of the project may call it. The tab of the console, with its warning, the
+ * Admin asked for in a protected environment and the line in the activity, comes with #2257 and #1956.
  */
-export function action<R extends { id: string; name: string | null }>(
+export function action<R extends { id: string }>(
   name: Text,
   { on, allows, keeps }: ActionOptions<R>,
   handler: (
