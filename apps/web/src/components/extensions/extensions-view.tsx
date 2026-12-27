@@ -20,6 +20,7 @@ import { sentenceLink } from "#src/components/ui/text-link";
 import { AdminsOnly } from "#src/components/writers-only";
 import { type ExtensionsSearch } from "#src/lib/address/extensions-search";
 import { fold } from "#src/lib/fold";
+import { describedIn } from "#src/lib/in-language";
 import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -28,7 +29,7 @@ function matches(extension: ExtensionItem, words: string[]) {
     [
       extension.name,
       extension.id,
-      extension.description ?? "",
+      describedIn(extension) ?? "",
       extension.language,
       extension.source.repository,
     ].join(" "),

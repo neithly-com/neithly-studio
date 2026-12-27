@@ -18,6 +18,7 @@ import { Combobox } from "#src/components/ui/combobox";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
+import { describedIn } from "#src/lib/in-language";
 import { useOverflowing } from "#src/lib/use-overflowing";
 import { cn } from "#src/lib/utils";
 
@@ -244,7 +245,7 @@ export function ImportExtensionDialog({
                               </span>
                             ) : (
                               <>
-                                {each.description}
+                                {describedIn(each)}
                                 {each.installed !== null && (
                                   <span className="block text-xs">
                                     {t("importDialog.installedVersion", {

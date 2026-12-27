@@ -221,6 +221,35 @@ describe("the tables of the project an extension works on, as it is added", () =
     }
   });
 
+  it("says the type and its columns in the language of the console, as the extension translates them (#2410)", async () => {
+    const translated = {
+      type: `${SCOPE.key}:groups`,
+      label: "Groups",
+      labels: { fr: "Équipes" },
+      extension: SCOPE,
+      unique: true,
+      asked: [
+        {
+          extension: SCOPE,
+          columns: [
+            need("name", "Name", "text", { labels: { fr: "Libellé" } }),
+            // No French for this one: what its author wrote shows, not English's own.
+            need("parent", "Parent group", "text", { optional: true }),
+          ],
+        },
+      ],
+      tables: [],
+    };
+    const { dialog, choose } = await open(SCOPE, [usersFor(SCOPE), translated]);
+    await expect.element(dialog.getByRole("heading", { name: "Table Équipes" })).toBeVisible();
+    await expect.element(dialog.getByRole("combobox", { name: "Table Équipes" })).toBeVisible();
+    await choose("Table des utilisateurs", /^clients/);
+    await choose("Table Équipes", /^equipes/);
+    await expect.element(dialog.getByRole("combobox", { name: "Libellé" })).toBeVisible();
+    await expect.element(dialog.getByRole("combobox", { name: "Parent group" })).toBeVisible();
+    expect(dialog.getByText("Groups", { exact: true }).query()).toBeNull();
+  });
+
   it("goes on without a table for a type made for several, and points links at the people", async () => {
     const columns = [
       need("name", "Nom", "text"),
