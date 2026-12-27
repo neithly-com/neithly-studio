@@ -18,7 +18,11 @@ export type TableRows = { table: string; label: string; value: string };
  */
 export function useResolvedRows(rows: PickedRows | undefined, where: Where): TableRows | undefined {
   const asksType = rows !== undefined && "tool" in rows && rows.tool === "type";
-  const typed = useTypedTable(where, asksType ? rows.type : undefined);
+  const typed = useTypedTable(
+    where,
+    asksType ? rows.type : undefined,
+    asksType ? rows.extension : undefined,
+  );
   const asksPeople = rows !== undefined && "tool" in rows && rows.tool === "people";
   const projects = useListProjects();
   const project = projects.data?.projects.find(
@@ -36,7 +40,7 @@ export function useResolvedRows(rows: PickedRows | undefined, where: Where): Tab
     return {
       table: table.table,
       value: table.id,
-      label: table.columns[where.extension]?.name ?? table.name[0] ?? table.id,
+      label: table.columns[typed.owner]?.name ?? table.name[0] ?? table.id,
     };
   }
   if (tables.data === undefined && !tables.isError) return undefined;

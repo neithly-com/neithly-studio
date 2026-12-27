@@ -161,13 +161,13 @@ export function multiselect<I>(label: string, place: Place, choices: ChoicesFrom
 
 /**
  * One among the tables of the project (only those marked with a type of the extension, by its name, with
- * `type`), or among the columns of the table another field holds.
+ * `type`; of another extension, with `extension`), or among the columns of the table another field holds.
  */
 export function selectFrom(
   label: string,
   place: Place,
   from:
-    | { tool: "tables"; extensionTables?: boolean; type?: string }
+    | { tool: "tables"; extensionTables?: boolean; type?: string; extension?: string }
     | { tool: "columns"; table: Place },
 ): Part {
   const source =
@@ -176,6 +176,7 @@ export function selectFrom(
           tool: "tables",
           extensionTables: from.extensionTables ?? false,
           ...(from.type === undefined ? {} : { type: from.type }),
+          ...(from.extension === undefined ? {} : { extension: from.extension }),
         }
       : { tool: "columns", table: dotted(from.table) };
   return field(label, place, "select", { from: source });

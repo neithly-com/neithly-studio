@@ -9,6 +9,7 @@ import { groups, SCOPE } from "#src/components/table-types/fixture";
 import { linkedRepository, project as fixture } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
+const PERMISSIONS = "neithly-com--permissions";
 const HEAD = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
 
 const repository: Repository = {
@@ -54,6 +55,38 @@ const screens = {
           { type: "typed-table", tableType: "groups", label: "Groups", needs: ["name", "parent"] },
           field,
           { type: "picker", name: "group", label: "Group", rows: { tool: "type", type: "groups" } },
+        ],
+      },
+    },
+    {
+      // A screen of another extension, that reads the types of Scope by naming it.
+      extension: PERMISSIONS,
+      screen: {
+        ui: 1,
+        id: "other",
+        title: "Other",
+        at: "ui.project-page@1",
+        rank: 80,
+        body: [
+          {
+            type: "typed-table",
+            tableType: "groups",
+            extension: SCOPE.key,
+            label: "Groups of Scope",
+            needs: ["name"],
+          },
+          {
+            type: "picker",
+            name: "group",
+            label: "Group",
+            rows: { tool: "type", type: "groups", extension: SCOPE.key },
+          },
+          {
+            // Without the extension, the type of the screen's own extension: none here.
+            type: "typed-table",
+            tableType: "groups",
+            label: "Own groups",
+          },
         ],
       },
     },
@@ -182,5 +215,28 @@ describe("a table read by its type", () => {
     unreadable = true;
     const screen = await open();
     await expect.element(screen.getByText(/n.ont pas pu être lues/)).toBeVisible();
+  });
+});
+
+describe("a table read by its type from another extension", () => {
+  const openOther = () => renderApp(`/projects/boutique/screens/${PERMISSIONS}/other?branch=main`);
+
+  it("reads the table of the named extension, not that of the screen's own", async () => {
+    const screen = await openOther();
+    await expect.element(screen.getByText("Groups of Scope")).toBeVisible();
+    await expect.element(screen.getByRole("link", { name: "equipes" })).toBeVisible();
+    await expect.element(screen.getByText("nom", { exact: true })).toBeVisible();
+    // The same type, without naming the extension, is that of the screen's own: the project has none.
+    await expect.element(screen.getByText("Own groups")).toBeVisible();
+    await expect
+      .element(screen.getByText(/Le projet n.a pas encore marqué de table/))
+      .toBeVisible();
+  });
+
+  it("lists the rows of that table in a picker, by the column of the extension that asks", async () => {
+    const screen = await openOther();
+    await screen.getByRole("combobox", { name: "Group" }).click();
+    await expect.element(screen.getByRole("option", { name: "Nord" })).toBeVisible();
+    expect(asked.every((one) => one.table === "equipes" && one.columns === "id,nom")).toBe(true);
   });
 });

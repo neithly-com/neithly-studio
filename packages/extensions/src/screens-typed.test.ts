@@ -60,3 +60,48 @@ describe("a table read by its type", () => {
     expect(read([{ type: "typed-table", tableType: "x y", label: "G" }]).problems).not.toEqual([]);
   });
 });
+
+describe("a table read by its type from another extension", () => {
+  it("names the extension that brings the type, on the three forms", () => {
+    const { screens, problems } = read([
+      {
+        type: "picker",
+        name: "g",
+        label: "G",
+        rows: { tool: "type", type: "groups", extension: "neithly-com--scope" },
+      },
+      {
+        type: "field",
+        document: "d.json",
+        path: "a",
+        label: "Table",
+        control: "select",
+        from: { tool: "tables", type: "groups", extension: "neithly-com--scope" },
+      },
+      {
+        type: "typed-table",
+        tableType: "groups",
+        extension: "neithly-com--scope",
+        label: "Groups",
+      },
+    ]);
+    expect(problems).toEqual([]);
+    expect(screens[0]?.body[0]).toMatchObject({ rows: { extension: "neithly-com--scope" } });
+    expect(screens[0]?.body[1]).toMatchObject({ from: { extension: "neithly-com--scope" } });
+    expect(screens[0]?.body[2]).toMatchObject({ extension: "neithly-com--scope" });
+  });
+
+  it("refuses an extension key that is not valid", () => {
+    const rows = (extension: string) => ({
+      type: "picker",
+      name: "g",
+      label: "G",
+      rows: { tool: "type", type: "groups", extension },
+    });
+    expect(read([rows("Scope")]).problems).not.toEqual([]);
+    expect(read([rows("neithly-com/scope")]).problems).not.toEqual([]);
+    expect(
+      read([{ type: "typed-table", tableType: "groups", extension: "a b", label: "G" }]).problems,
+    ).not.toEqual([]);
+  });
+});

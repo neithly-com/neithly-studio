@@ -10,7 +10,7 @@ import { DOCUMENT } from "./refs";
 export type PickerRows =
   | { table: string; label: string; value: string }
   | { tool: "people" }
-  | { tool: "type"; type: string };
+  | { tool: "type"; type: string; extension?: string };
 
 /** Rows of a table of the app that tell what a person has: their role, their profiles. */
 export type PersonRows = { table: string; user: string; value: string };
@@ -25,7 +25,7 @@ export function picker(
   rows:
     | { table: string; label: string; value?: string }
     | { tool: "people" }
-    | { tool: "type"; type: string },
+    | { tool: "type"; type: string; extension?: string },
   placeholder?: string,
 ): Part {
   return {
