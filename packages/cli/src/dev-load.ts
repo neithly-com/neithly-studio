@@ -1,5 +1,5 @@
 import { readdir, readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { buildPlans, planCombinations, type BuildDefinition } from "@repo/extensions/build";
 import { type Extension, extensionSchema } from "@repo/extensions/extension";
@@ -45,13 +45,15 @@ export async function load(folder: string): Promise<Loaded> {
  * the extension: the registry is not read by the command (#2060). Those they require come too.
  */
 export async function required(main: Loaded, given: readonly string[]): Promise<Loaded[]> {
-  const candidates = new Map<string, string>();
-  const parent = dirname(main.folder);
+  // By their whole path: a folder beside the extension may be given too, relative to elsewhere.
+  const candidates = new Set<string>();
+  const own = resolve(main.folder);
+  const parent = dirname(own);
   const beside = await readdir(parent, { withFileTypes: true }).catch(() => []);
   for (const entry of beside) {
-    if (entry.isDirectory()) candidates.set(join(parent, entry.name), join(parent, entry.name));
+    if (entry.isDirectory()) candidates.add(join(parent, entry.name));
   }
-  for (const folder of given) candidates.set(folder, folder);
+  for (const folder of given) candidates.add(resolve(folder));
 
   const found = new Map<string, Loaded>();
   const idOf = async (folder: string) => {
@@ -67,9 +69,9 @@ export async function required(main: Loaded, given: readonly string[]): Promise<
   };
   const byId = new Map<string, string>();
   const twice = new Set<string>();
-  for (const folder of candidates.values()) {
+  for (const folder of candidates) {
     const id = await idOf(folder);
-    if (id === undefined || folder === main.folder) continue;
+    if (id === undefined || folder === own) continue;
     if (byId.has(id)) twice.add(id);
     byId.set(id, folder);
   }
