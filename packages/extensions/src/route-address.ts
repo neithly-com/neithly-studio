@@ -32,6 +32,36 @@ export const lockedRoutes = (
     };
   });
 
+/** The routes of an extension at the address where they answer. */
+const answeredBy = (locked: Pick<LockedExtension, "baseAddress" | "overrides" | "routes">) =>
+  locked.routes.map(({ method, path }) => {
+    const key = `${method} ${path}`;
+    const own = locked.overrides[key]?.path;
+    const now = addressOf(locked, own ?? path);
+    return {
+      key,
+      given: own !== undefined,
+      at: `${method} ${now}`,
+      shape: `${method} ${shapeOf(now)}`,
+    };
+  });
+
+/**
+ * The routes of one extension that the paths the person gave put at the same address. Two that its
+ * author wrote so are theirs to settle.
+ */
+export function sharedAddresses(
+  locked: Pick<LockedExtension, "baseAddress" | "overrides" | "routes">,
+) {
+  const answered = answeredBy(locked);
+  return answered.flatMap((route, index) =>
+    answered
+      .slice(0, index)
+      .filter((other) => other.shape === route.shape && (other.given || route.given))
+      .map((other) => `${route.key} and ${other.key} would both answer ${route.at}`),
+  );
+}
+
 /**
  * The routes of `key` another extension of the same application answers already, the paths the person
  * gave included: the first one mounted would answer, and the other never.
@@ -39,15 +69,10 @@ export const lockedRoutes = (
 export function takenRoutes(lock: Lock, key: string) {
   const own = lock.extensions[key];
   if (own === undefined) return [];
-  const answered = (locked: LockedExtension) =>
-    locked.routes.map(({ method, path }) => {
-      const now = addressOf(locked, locked.overrides[`${method} ${path}`]?.path ?? path);
-      return { at: `${method} ${now}`, shape: `${method} ${shapeOf(now)}` };
-    });
   return Object.entries(lock.extensions).flatMap(([other, locked]) => {
     if (other === key || !locked.apps.some((app) => own.apps.includes(app))) return [];
-    const theirs = new Set(answered(locked).map((route) => route.shape));
-    return answered(own)
+    const theirs = new Set(answeredBy(locked).map((route) => route.shape));
+    return answeredBy(own)
       .filter((route) => theirs.has(route.shape))
       .map(
         (route) =>

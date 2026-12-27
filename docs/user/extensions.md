@@ -90,7 +90,7 @@ The tool renames nothing for you. For a table or a column that was renamed, choo
 
 A change of settings can take names out too, in the same version: turning off a part of an extension may remove its table or its routes. The list **What this change takes out** is then under the settings, in the window and in the **Settings** tab, before anything is written. Put the settings back as they were to keep them.
 
-What you changed on a route from **Routes** (its path, who may call it, its rate limit) stays through an update, even when the new version gives its parameters other names. When the new version no longer has that route, or two routes could be it, the last step shows what you had set on it: tick the box of each route to go on without. Until then nothing is written.
+What you changed on a route from **Routes** (its path, who may call it, its rate limit) stays through an update, even when the new version gives its parameters other names. When the new version no longer has that route, or two routes could be it, the window (or the **Settings** tab) shows what you had set on it: tick the box of each route to go on without. Until then nothing is written.
 
 ## Services an extension asks for
 

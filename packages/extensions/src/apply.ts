@@ -45,7 +45,7 @@ import { eventConstant, nodeFunction, nodesObject } from "./node-names";
 import { packageManifest } from "./package-manifest";
 import { type Plan, planKey } from "./plan";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
-import { addressOf, lockedRoutes, takenRoutes } from "./route-address";
+import { lockedRoutes, sharedAddresses, takenRoutes } from "./route-address";
 import { carryOverrides, type DroppedRoute } from "./route-overrides";
 import { withExtensionsExport } from "./schema-export";
 import { readLocales, sayIn, type Words } from "./screens";
@@ -914,6 +914,7 @@ export function planInstall(input: InstallInput): InstallResult {
   if (previous) warnings.push(...changedElsewhere(previous, settings, apps));
   if (previous) warnings.push(...changedPoints(previous, lock.extensions[slug]));
   problems.push(...sameNames(lock, appFolders), ...takenRoutes(lock, slug));
+  problems.push(...sharedAddresses(lock.extensions[slug]));
   if (input.checkRelations !== false) problems.push(...lockProblems(lock));
   saveLock(changes, input.projectFile, lock);
   writeRegistries(changes, lock, appFolders, input.sdkFiles, problems, merges);
@@ -1048,14 +1049,7 @@ export function planOverrides({ slug, overrides, projectFile, sdkFiles }: Overri
   for (const key of Object.keys(overrides)) {
     if (!known.has(key)) problems.push(`${slug} has no route ${key}`);
   }
-  const answered = new Map<string, string>();
-  for (const route of locked.routes) {
-    const key = `${route.method} ${route.path}`;
-    const at = `${route.method} ${addressOf(locked, overrides[key]?.path ?? route.path)}`;
-    const other = answered.get(at);
-    if (other) problems.push(`${key} and ${other} would both answer ${at}`);
-    answered.set(at, key);
-  }
+  problems.push(...sharedAddresses({ ...locked, overrides }));
   if (problems.length > 0) return { changes: [], lock, problems };
   // An empty override is no override.
   locked.overrides = Object.fromEntries(

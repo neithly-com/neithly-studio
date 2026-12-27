@@ -680,7 +680,7 @@
     "dropped": "After this change, {{name}} no longer has a route that you had set",
     "droppedAccess": "Access: {{who}}",
     "role": "the role {{role}}",
-    "droppedLimit": "Rate limit: {{requests}} requests per {{seconds}} seconds",
+    "droppedLimit": "Rate limit: {{requests}} per {{seconds}} s",
     "droppedNoLimit": "Rate limit: none, you had taken it away",
     "droppedNext": "These settings go with it. If the new version has the route at another path, set it again from Routes.",
     "droppedRead": "I have read it, go on without these settings",

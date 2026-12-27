@@ -708,7 +708,7 @@
     "dropped": "Après ce changement, {{name}} n'a plus une route que vous aviez réglée",
     "droppedAccess": "Accès : {{who}}",
     "role": "le rôle {{role}}",
-    "droppedLimit": "Limite de débit : {{requests}} requêtes par {{seconds}} secondes",
+    "droppedLimit": "Limite de débit : {{requests}} par {{seconds}} s",
     "droppedNoLimit": "Limite de débit : aucune, vous l'aviez retirée",
     "droppedNext": "Ces réglages partent avec elle. Si la route existe à un autre chemin dans la nouvelle version, réglez-la de nouveau depuis Routes.",
     "droppedRead": "J'ai lu, continuer sans ces réglages",

@@ -108,6 +108,14 @@ describe("an update of an extension", () => {
     expect(droppedRoutes).toEqual([]);
   });
 
+  it("is refused when the path the project gave is the one of another route, whatever its names", () => {
+    const own = file("/orders/:orderId");
+    const files = { ...own, "src/two.route.ts": file("/bought/:key")["src/one.route.ts"] };
+    expect(install(files, project, { extension }).problems).toEqual([
+      "GET /bought/:key and GET /orders/:orderId would both answer GET /bought/:key",
+    ]);
+  });
+
   it("gives the routes that go, with their access and their limit", () => {
     const files = file("/purchases/:id");
     const { droppedRoutes, lock } = install(files, project, { extension });
