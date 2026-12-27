@@ -40,11 +40,11 @@ test(
       await expect(done.or(failed).first()).toBeVisible({ timeout: 150_000 });
       expect(await failed.allTextContents()).toEqual([]);
       await expect(done).toBeVisible();
-      await expect(page.getByRole("button", { name: /Changes · 1/ })).toBeVisible();
+      await expect(page.getByText(/Changes · 1/)).toBeVisible();
 
       await page.getByRole("button", { name: "Cancel this change" }).click();
       await expect(page.getByText("Back as committed: nothing is left to commit.")).toBeVisible();
-      await expect(page.getByRole("button", { name: /Changes · 0/ })).toBeVisible();
+      await expect(page.getByText(/Changes · 0/)).toBeVisible();
     } finally {
       await call("DELETE", `/projects/${project.id}`).catch((error: unknown) => {
         console.warn(`The cleanup after the test failed: ${String(error)}`);
@@ -71,7 +71,7 @@ test("warns of a critical flaw before adding a package that has one", async ({ p
     await page.getByRole("button", { name: "Add to apps/api" }).click();
     await expect(page.getByText(/has a critical known flaw/)).toBeVisible();
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect(page.getByRole("button", { name: /Changes · 0/ })).toBeVisible();
+    await expect(page.getByText(/Changes · 0/)).toBeVisible();
   } finally {
     await call("DELETE", `/projects/${project.id}`).catch((error: unknown) => {
       console.warn(`The cleanup after the test failed: ${String(error)}`);
