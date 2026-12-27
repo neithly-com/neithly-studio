@@ -60,7 +60,7 @@ Ajoutez une étiquette avec Entrée ou une virgule, retirez-en une avec Retour a
 
 ## Les réglages
 
-Ce qui supprime ou abandonne demande d'abord, et dit ce qui est perdu (rouge), à vérifier (orange) et conservé (vert).
+Ce qui supprime ou abandonne demande d'abord, et dit ce qui est perdu et ce qui reste, en lignes courtes ou en groupes à ouvrir quand il y a beaucoup à lire.
 
 Deux projets ne prennent jamais le même nom, majuscules ou non : le champ le dit, et rien n'est
 enregistré tant qu'un autre nom n'est pas saisi.

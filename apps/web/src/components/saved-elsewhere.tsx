@@ -157,7 +157,8 @@ export function SavedElsewhere({
                     count: `+${added} −${removed}`,
                     items: lines.map((line, index) => ({
                       key: String(index),
-                      name: `${line.kind === "added" ? "+" : "−"} ${line.text}`,
+                      // A no-break space keeps the indentation the line has: it is what is lost.
+                      name: `${line.kind === "added" ? "+" : "−"} ${line.text.replace(/^ +/, (spaces) => "\u00a0".repeat(spaces.length))}`,
                       code: true,
                       tone: line.kind === "added" ? "text-status-completed" : "text-destructive",
                     })),

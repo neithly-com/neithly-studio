@@ -544,6 +544,12 @@ describe("the state on the home of the editor", () => {
       await expect.element(removal.getByText(RAYON!, { exact: true })).toBeVisible();
       await expect.element(removal.getByText(BACK!, { exact: true })).toBeVisible();
       await expect.element(removal.getByText("Échoue", { exact: true })).toBeVisible();
+      // The one after it says so; what to know next is there, folded.
+      await expect.element(removal.getByText("Vient après elle")).toBeVisible();
+      await expect.element(removal.getByText("À savoir ensuite")).toBeVisible();
+      await expect
+        .element(removal.getByText(/L'outil réécrit ensuite la migration qui manque/))
+        .toBeInTheDocument();
       await expect
         .element(removal.getByText(/Dev n'en a rien appliqué : ses données ne bougent pas\./))
         .toBeVisible();
@@ -576,6 +582,9 @@ describe("the state on the home of the editor", () => {
         .toMatchTextContent("Staging a peut-être");
       await expect.element(removal.getByText(RAYON!, { exact: true })).toBeVisible();
       expect(removal.getByRole("button", { name: /^Retirer/ }).query()).toBeNull();
+      // Held by another environment: the list stays, with neither tag nor the next steps.
+      await expect.element(removal.getByText("Échoue", { exact: true })).not.toBeInTheDocument();
+      await expect.element(removal.getByText("À savoir ensuite")).not.toBeInTheDocument();
       await removal.getByRole("button", { name: "Fermer" }).click();
       await expect.element(removal).not.toBeInTheDocument();
       expect(sent).toEqual([]);
