@@ -57,20 +57,32 @@ export interface Dev {
   stop: () => Promise<void>;
 }
 
+/** Where a project is made: its folder, its name, and whether git of the author must ignore it. */
+export interface Place {
+  base: string;
+  name: string;
+  ignored: boolean;
+}
+
 /**
  * Makes the test project if it is not there and installs the extension. The result is what `run`
  * keeps up to date, and what the tests call.
  */
-export async function startDev(input: DevInput, projectName = PROJECT): Promise<Dev | undefined> {
+export async function startDev(input: DevInput, place?: Place): Promise<Dev | undefined> {
   const folder = input.folder;
   const main = await load(folder);
-  const project = join(folder, DEV_FOLDER, projectName);
+  const { base, name, ignored } = place ?? {
+    base: join(folder, DEV_FOLDER),
+    name: PROJECT,
+    ignored: true,
+  };
+  const project = join(base, name);
   const first = !existsSync(join(project, "package.json"));
   // The packages are installed at the first install, then when a package.json changes.
   let installed = false;
-  await mkdir(join(folder, DEV_FOLDER), { recursive: true });
+  await mkdir(base, { recursive: true });
   // What the author must not commit: the project, with its packages.
-  await writeFile(join(folder, DEV_FOLDER, ".gitignore"), "*\n");
+  if (ignored) await writeFile(join(base, ".gitignore"), "*\n");
   // The database is a piece of the project: made with it, or not at all (the piece is not added later).
   const withDatabase = [main, ...(await required(main, input.with))].some((loaded, index) =>
     hasTables(loaded, index === 0 ? input.settings : []),
@@ -85,7 +97,7 @@ export async function startDev(input: DevInput, projectName = PROJECT): Promise<
     );
   } else if (withDatabase && !existsSync(join(project, "packages/db"))) {
     throw new ExtensionError(
-      `The test project was made before this extension had tables: delete ${join(folder, DEV_FOLDER)} and run the command again`,
+      `The test project was made before this extension had tables: delete ${base} and run the command again`,
     );
   }
   let database: Database | undefined;
@@ -110,7 +122,7 @@ export async function startDev(input: DevInput, projectName = PROJECT): Promise<
     }
     if (withDatabase) {
       database ??= await (input.database ?? startDatabase)({
-        root: join(folder, DEV_FOLDER),
+        root: base,
         project,
         command: input.command,
         say: input.out,

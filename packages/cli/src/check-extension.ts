@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { type DevInput, startDev } from "#src/dev";
+import { type DevInput, type Place, startDev } from "#src/dev";
 import type { Command } from "#src/dev-process";
 import { checkExtensionFolder } from "#src/extension";
 
@@ -63,6 +65,20 @@ export function problemsOf(output: string, what: string): string[] {
   return [`${what} failed and names no file of the extension: ${tail || "no output"}`];
 }
 
+/**
+ * The witness project is made in the temporary folder of the machine, one per extension, kept from
+ * one check to the next: lint ignores every file under a folder that a parent `.gitignore` ignores,
+ * so a project under the hidden folder of `extension dev` would have "No files found to lint".
+ */
+function witnessPlace(folder: string): Place {
+  const key = createHash("sha1").update(folder).digest("hex").slice(0, 12);
+  return {
+    base: join(tmpdir(), "neithly-studio-check", key),
+    name: "check-project",
+    ignored: false,
+  };
+}
+
 /** Level 2: installed in a witness project, then what the project checks of its code. */
 async function build(input: CheckInput): Promise<string[]> {
   const errors: string[] = [];
@@ -74,7 +90,7 @@ async function build(input: CheckInput): Promise<string[]> {
       out: () => {},
       err: (text) => errors.push(text.replace(/^✗ /, "").trim()),
     },
-    "check-project",
+    witnessPlace(input.folder),
   );
   if (!dev) return errors.length > 0 ? errors : ["The witness project could not be made"];
   try {

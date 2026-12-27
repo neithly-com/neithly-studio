@@ -105,6 +105,34 @@ describe("extension check, in three levels", () => {
   });
 });
 
+describe("where the witness project is made", () => {
+  it("is outside the folder of the extension, so that no .gitignore of it hides the files from lint", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "check-"));
+    folders.push(parent);
+    const folder = join(parent, "my-extension");
+    await initExtension(folder, "ada/my-extension", "sign-in");
+    const cwds: string[] = [];
+    const command: Command = async (_program, _args, cwd) => {
+      cwds.push(cwd);
+      return { ok: true, output: "" };
+    };
+    await checkExtensionFully({
+      folder,
+      with: [],
+      settings: [],
+      assets: devAssets(),
+      command,
+      out: () => {},
+      err: () => {},
+      level: "build",
+    });
+    expect(cwds.length).toBeGreaterThan(0);
+    expect(cwds.filter((cwd) => cwd.startsWith(folder) && cwd.includes(".neithly-studio"))).toEqual(
+      [],
+    );
+  });
+});
+
 describe("the build of an extension with tables", () => {
   it("makes and applies their migration on a database it stops after", async () => {
     const parent = await mkdtemp(join(tmpdir(), "check-"));
