@@ -174,6 +174,9 @@ flowchart LR
   developer. An import with a literal path is read, `import("./x")` included, and `./x.js` stands for `x.ts`. What the
   reading misses (a name built in code, an import by a computed path) leaves the element on, so it is never
   turned off wrongly. The lock keeps only what the developer chose: the rest is read again at each add and update.
+- **What the console reads**: the preview of an extension returns `elements` (`element-view.ts`): each element with its
+  name, its lock (`required`, `called`, `event`), whether it is off and, when it follows others, which. The add and the
+  update take `off`, the ids turned off, and the engine refuses a locked or unknown one with its reason.
 - **Left for later tasks**: turning off a table already created while keeping its data, and the screens.
 
 ### How they reach the engine

@@ -42,6 +42,7 @@ import {
   type Resolution,
   resolveInstall,
 } from "@repo/extensions/dependencies";
+import { elementViews } from "@repo/extensions/element-view";
 import { extensionSchema } from "@repo/extensions/extension";
 import { goneLabel } from "@repo/extensions/gone-names";
 import { messageText, saidOf } from "@repo/extensions/messages";
@@ -57,6 +58,7 @@ import {
   servicesAskedBy,
   unansweredIn,
 } from "@repo/extensions/services";
+import { sharingFiles } from "@repo/extensions/sharing";
 import { startProblems, startsOf } from "@repo/extensions/starts";
 import {
   ExtensionStore,
@@ -282,6 +284,7 @@ export class ProjectExtensionsService {
         files: [],
         tables: [],
         renamable: [],
+        elements: [],
         tableTypes: [],
         routes: plan.operations.flatMap((each) =>
           each.op === "route" ? [{ method: each.method, path: each.path }] : [],
@@ -348,6 +351,12 @@ export class ProjectExtensionsService {
           ? result.tables.map((table) => table.name)
           : plan.operations.flatMap((each) => (each.op === "table" ? [each.name] : [])),
       renamable: result.tables,
+      elements: elementViews({
+        plan,
+        optional: installed.extension.optional ?? [],
+        off: locked?.off ?? [],
+        read: (path) => readExtensionFile(installed, path),
+      }),
       tableTypes: work.tableTypes,
       routes: plan.operations.flatMap((each) =>
         each.op === "route" ? [{ method: each.method, path: each.path }] : [],
@@ -1239,6 +1248,7 @@ export class ProjectExtensionsService {
         ...(here ? { renames: body.tables } : {}),
         eventUsers,
         ...(here && body.baseAddress !== undefined ? { baseAddress: body.baseAddress } : {}),
+        ...(here && body.off !== undefined ? { off: body.off } : {}),
         reason: step.reason,
       });
     }
@@ -1581,8 +1591,7 @@ export class ProjectExtensionsService {
       // Permissions, and the rules Scope marks.
       ROLES_FILE,
       PERMISSIONS_FILE,
-      // Those of the others too: a package one of them needs stays in the application.
-      ...Object.keys(lock.extensions).map((slug) => `packages/${slug}/package.json`),
+      ...sharingFiles(lock),
       ...slugs.flatMap((slug) => [
         `packages/${slug}/package.json`,
         `packages/${slug}/tsconfig.json`,

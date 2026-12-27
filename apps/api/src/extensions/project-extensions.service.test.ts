@@ -16,6 +16,7 @@ import {
   officialModule,
   relatedModule,
   servicesModule,
+  sharingModules,
   tableModule,
   teamsModule,
 } from "#src/extensions/modules.fixture";
@@ -73,6 +74,7 @@ function instance() {
       targets: ["nestjs"],
       settings: { loud: { type: "boolean" } },
       permissions: { routes: ["GET /hello", "GET /shout"] },
+      optional: ["route:GET /shout"],
     }),
   );
   writeFileSync(
@@ -121,6 +123,7 @@ function instance() {
     join(dir, "pay/CHANGELOG.md"),
     "## 2.0.0 - 2026-12-20\n\n- PAY_MODE is gone.\n\n## 1.0.0\n\n- First, with PAY_KEY.\n",
   );
+  sharingModules(dir);
   tableModule(join(dir, "shelf"));
   officialModule(join(dir, "scope"), "scope");
   officialModule(join(dir, "permissions"), "permissions", ["data/permissions.json"]);
@@ -430,6 +433,33 @@ describe("adding a module to a project", () => {
       change: "added",
     });
     expect(commits).toEqual([]);
+  });
+
+  it("lists the elements the person may turn off, and leaves out what is turned off (#2069)", async () => {
+    const { extensions } = service();
+    const body = { branch: "main", apps: ["api"], settings: { loud: true } };
+    const all = await extensions.preview("p", "alice--hello", body);
+    expect(all.elements).toEqual([
+      expect.objectContaining({ id: "route:GET /hello", lock: "required", off: false }),
+      expect.objectContaining({ id: "route:GET /shout", lock: null, off: false }),
+    ]);
+    const off = await extensions.preview("p", "alice--hello", {
+      ...body,
+      off: ["route:GET /shout"],
+    });
+    expect(off.problems).toEqual([]);
+    expect(off.routes).toEqual([
+      { method: "GET", path: "/hello" },
+      { method: "GET", path: "/shout" },
+    ]);
+    expect(off.files.map(({ path }) => path)).not.toContain(
+      "packages/alice--hello/src/shout.route.ts",
+    );
+    const locked = await extensions.preview("p", "alice--hello", {
+      ...body,
+      off: ["route:GET /hello"],
+    });
+    expect(locked.problems).toEqual(["route:GET /hello cannot be turned off: Hello needs it"]);
   });
 
   it("still shows the preview, without the taken routes, when the executor cannot search (#1993)", async () => {
@@ -1413,6 +1443,36 @@ describe("extensions that need or exclude each other (ADR 0091)", () => {
       response: { problem: "extension_not_added" },
     });
     expect(commits).toEqual([]);
+  });
+
+  it("links a module to one it does without, as that one comes and goes (ADR 0109)", async () => {
+    const links = "packages/alice--greeter/extension-links.ts";
+    const project: Record<string, string> = { ...PROJECT };
+    const apply = async (act: (extensions: ProjectExtensionsService) => Promise<unknown>) => {
+      const { extensions, commits } = service({ ...project });
+      await act(extensions);
+      for (const { path, content } of commits[0]!.changes) {
+        if (content === null) delete project[path];
+        else project[path] = content!;
+      }
+      return commits[0]!.changes.map(({ path }) => path);
+    };
+    await apply((extensions) => extensions.add("p", "alice--greeter", body));
+    expect(project[links]).toContain("undefined as");
+
+    // The files of the module that is there already are read to link it.
+    expect(await apply((extensions) => extensions.add("p", "alice--sharer", body))).toContain(
+      links,
+    );
+    expect(project[links]).toContain("@repo/alice--sharer/public");
+    await apply((extensions) =>
+      extensions.remove("p", "alice--sharer", {
+        branch: "main",
+        deleteTables: false,
+        withDependants: false,
+      }),
+    );
+    expect(project[links]).toContain("undefined as");
   });
 
   it("refuses to remove a module another needs, and removes both when asked", async () => {

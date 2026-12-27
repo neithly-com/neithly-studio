@@ -125,6 +125,8 @@ export const TEMPLATES = {
   exclusive: "{{names}} give {{capability}}, which one extension at most may give",
   missingExtension: "{{name}} needs {{needed}}, which is not in the project",
   wrongRange: "{{name}} needs {{needed}} {{range}}, and the project has {{version}}",
+  notShared: "{{name}} uses {{function}} of {{needed}}, which version {{version}} does not share",
+  sharesNothing: "{{name}} imports {{needed}}, which shares nothing: it has no public.ts",
   noGiver: "{{name}} needs {{capability}}, which no extension of the project gives",
   chooseGiver: "Choose what gives {{capability}}",
   importFirst: "Import {{id}} {{version}} first",

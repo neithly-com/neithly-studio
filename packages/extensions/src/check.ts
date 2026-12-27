@@ -11,7 +11,8 @@ import { permissionProblems } from "./permissions";
 import { planSchema, problemsOfPlan } from "./plan";
 import { routesOf } from "./route-address";
 import { screenProblems } from "./screens";
-import { isShortWriting, SHORT_WRITING_SINCE } from "./short-writing";
+import { importedBy, relationsIn } from "./sharing/relations";
+import { isShortWriting, SHARING_SINCE, SHORT_WRITING_SINCE } from "./short-writing";
 import { unusedTexts } from "./unused-texts";
 
 /**
@@ -153,7 +154,9 @@ function notWritten(
   const differs = (left: unknown, right: unknown) =>
     JSON.stringify(canonical(left)) !== JSON.stringify(canonical(right));
   const problems = Object.entries(presented)
-    .filter(([field, value]) => differs(value, manifest[field]))
+    .filter(([field, value]) =>
+      differs(value, manifest[field] ?? (Array.isArray(value) ? [] : undefined)),
+    )
     .map(([field]) => `extension.json: ${field} is not what extension.ts says`);
   const declared = (manifest.secretColumns ?? {}) as Record<string, string[] | undefined>;
   for (const [file, columns] of Object.entries(secretColumns)) {
@@ -235,8 +238,19 @@ export function checkExtension({
 
   const built = buildPlans(definition, files);
   problems.push(...built.problems);
-  const said = { ...saidBy(definition), secretColumns: secretColumnsIn(files, built.plans) };
-  problems.push(...notWritten(said, manifest as Record<string, unknown>));
+  const manifestFields = manifest as Record<string, unknown>;
+  const imported = importedBy(files, built.plans);
+  const said = {
+    ...saidBy(definition),
+    ...relationsIn(imported, { ...manifestFields, ...definition }),
+    secretColumns: secretColumnsIn(files, built.plans),
+  };
+  if (imported.size > 0 && (engine === undefined || engineVersion(engine) < SHARING_SINCE)) {
+    problems.push(
+      `extension.json: engines["neithly-studio"] has to be >=${SHARING_SINCE} or later, the first version that links ${[...imported.keys()].join(", ")} to its imports: run neithly-studio extension build`,
+    );
+  }
+  problems.push(...notWritten(said, manifestFields));
   // The settings are written twice, in `extension.ts` and in `extension.json`: they must agree.
   const written = (manifest as { settings?: unknown }).settings;
   if (
