@@ -67,7 +67,8 @@
     "missing_one": "{{names}} is missing and required.",
     "missing_other": "{{names}} are missing and required.",
     "notNumbers_one": "{{names}}: not a number.",
-    "notNumbers_other": "{{names}}: not numbers."
+    "notNumbers_other": "{{names}}: not numbers.",
+    "extensions": "Extensions"
   },
   "yes": "Yes",
   "no": "No",
@@ -305,5 +306,28 @@
   "noTableState": {
     "heading": "No table in {{name}}",
     "open": "Open the editor"
+  },
+  "person": {
+    "reading": "Asking the extensions…",
+    "none": "No extension says anything of this person.",
+    "gone": "This person is no longer in the application.",
+    "actionGone": "The person or this action is no longer in the application.",
+    "unanswered_one": "No answer from {{names}}: the extensions there are missing from this list.",
+    "unanswered_other": "No answer from {{names}}: their extensions are missing from this list.",
+    "failed": "No answer",
+    "failedDetail": "The extension could not say what it knows of this person. The log of the application says why.",
+    "act": "{{action}} for {{person}}?",
+    "allows": "What this action of {{extension}} allows",
+    "unsaidTitle": "An action of {{extension}}",
+    "unsaid": "It acts on the account of {{person}}. Its author did not say what it allows.",
+    "noted": "It is noted under your name in the activity of the tool.",
+    "adminOnly": "In {{environment}}, only an admin of the tool may do this: it acts on the account of {{person}}.",
+    "ask": "Ask {{names}}.",
+    "protectedLocal": "{{environment}} is protected: the extensions act on nobody here.",
+    "done": "Done",
+    "copyLabel": "What “{{action}}” gave to copy",
+    "notedLink": "Noted in <to>the activity of the tool</to>",
+    "notedPlain": "Noted in the activity of the tool",
+    "maybe": "{{why}}. The action may have been done: look at the status before you start again."
   }
 }

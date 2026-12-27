@@ -116,4 +116,4 @@ Sur l'import :
 - Un texte dans une colonne de nombres est marqué dans l'aperçu, et rien n'est importé tant qu'il n'est pas corrigé.
 - Un zéro devant un nombre ne reste pas : `0612…` est ajouté comme `612…`.
 
-> Un environnement protégé est ici en lecture seule, sauf pour [l'accès d'une personne](access.md#donner-un-rôle-ou-bloquer-une-personne). Ailleurs, une API qui tourne en production n'accepte les écritures qu'avec `ADMIN_DATA_WRITES=on`.
+> Un environnement protégé est ici en lecture seule, sauf pour [l'accès d'une personne](access.md#donner-un-rôle-ou-bloquer-une-personne) et [les actions des extensions](access.md#ce-que-les-extensions-savent-dune-personne). Ailleurs, une API qui tourne en production n'accepte les écritures qu'avec `ADMIN_DATA_WRITES=on`.

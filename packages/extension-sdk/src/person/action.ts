@@ -59,8 +59,10 @@ const lines = (texts: readonly Text[] = []) =>
  * );
  * ```
  *
- * Whoever holds the admin key of the project may call it. The tab of the console, with its warning, the
- * Admin asked for in a protected environment and the line in the activity, comes with #2257 and #1956.
+ * It is a button of the tab « Extensions » of that row, in the console, which asks to confirm under
+ * `allows` and `keeps`. The tool adds what an author cannot remove: an Admin alone runs it in a
+ * protected environment, and its activity has a line. Whoever holds the admin key of the project may
+ * call it too.
  */
 export function action<R extends { id: string }>(
   name: Text,

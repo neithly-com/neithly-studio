@@ -132,7 +132,7 @@ export const people = users.with({
 
 ### On the row of a person
 
-Your extension can say what it knows of a person, and give actions on them. The admin API of the project serves both, for the row of that person in the console:
+Your extension can say what it knows of a person, and give actions on them. Both show in the **Extensions** tab of [their row](../access.md#what-the-extensions-know-of-a-person):
 
 ```ts
 // access-link.action.ts
@@ -168,7 +168,7 @@ export default hook.personStatus(async ({ person, db }) => {
 
 - `row` is the person by the names of your columns. Nothing runs when their row is gone.
 - `status` is a few words, `detail` a sentence under it. `copy` is a value to copy, such as a link: it is given once and kept nowhere.
-- `allows` and `keeps` say what the action opens and what stays, a sentence each: they go in the warning shown before it runs.
+- `allows` and `keeps` say what the action opens and what stays, a sentence each: they go in the warning shown before it runs. With no `allows`, the tool shows a general warning in its place.
 - `throw error(409, "…")` refuses, and your sentence is shown. Any other error is in the log of the application only.
 - A text is a string, or `{ en, fr }`: these come from the application, not from `locales/`. A name has 60 characters at most, a sentence 200, and `allows` and `keeps` 5 sentences each.
 - Two actions of an extension have two names: the name in English is the address of the action.

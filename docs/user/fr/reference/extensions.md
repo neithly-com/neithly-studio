@@ -132,7 +132,7 @@ export const people = users.with({
 
 ### Sur la ligne d'une personne
 
-Votre extension peut dire ce qu'elle sait d'une personne, et donner des actions sur elle. L'API d'administration du projet sert les deux, pour la ligne de cette personne dans la console :
+Votre extension peut dire ce qu'elle sait d'une personne, et donner des actions sur elle. Les deux s'affichent dans l'onglet **Extensions** de [sa ligne](../access.md#ce-que-les-extensions-savent-dune-personne) :
 
 ```ts
 // access-link.action.ts
@@ -168,7 +168,7 @@ export default hook.personStatus(async ({ person, db }) => {
 
 - `row` est la personne sous les noms de vos colonnes. Rien ne s'exécute quand sa ligne n'existe plus.
 - `status` tient en quelques mots, `detail` est une phrase dessous. `copy` est une valeur à copier, comme un lien : elle est donnée une fois et gardée nulle part.
-- `allows` et `keeps` disent ce que l'action ouvre et ce qui reste, une phrase chacun : elles vont dans l'avertissement montré avant de l'exécuter.
+- `allows` et `keeps` disent ce que l'action ouvre et ce qui reste, une phrase chacun : elles vont dans l'avertissement montré avant de l'exécuter. Sans `allows`, l'outil affiche une alerte générale à la place.
 - `throw error(409, "…")` refuse, et votre phrase est montrée. Toute autre erreur n'est que dans le journal de l'application.
 - Un texte est une chaîne, ou `{ en, fr }` : ceux-ci viennent de l'application, pas de `locales/`. Un nom a 60 caractères au plus, une phrase 200, et `allows` et `keeps` 5 phrases chacun.
 - Deux actions d'une extension ont deux noms : le nom en anglais est l'adresse de l'action.
