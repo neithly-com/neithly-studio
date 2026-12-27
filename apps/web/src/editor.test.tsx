@@ -1506,7 +1506,7 @@ describe("the drafts of the editor", () => {
     answers = true;
     await asked.getByRole("button", { name: "Réessayer" }).click();
     // Theirs added one line to the committed file: what was typed here is no loss of theirs.
-    await expect.element(asked.getByText(/^1 ligne ajoutée, 0 ligne supprimée/)).toBeVisible();
+    await expect.element(asked.getByText("+1 −0", { exact: true })).toBeVisible();
     await expect
       .element(asked.getByRole("button", { name: "Remplacer ce brouillon" }))
       .toBeEnabled();
