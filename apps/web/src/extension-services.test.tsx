@@ -512,8 +512,9 @@ describe("the settings of an extension in a project", () => {
     await test.click();
     // Read again, the services that fail once more leave what was changed.
     await screen.getByRole("button", { name: "Réessayer" }).click();
-    // Refused before the answer changes: else this reading gets the services, and no button is left.
-    await expect.poll(() => refused).toBeGreaterThan(before);
+    // Refused with all its retries before the answer changes: else one of them gets the services, and
+    // no button is left.
+    await expect.poll(() => refused).toBe(before * 2);
     await expect.element(test).not.toBeChecked();
     withServices();
     await screen.getByRole("button", { name: "Réessayer" }).click();
