@@ -18,6 +18,9 @@ with the rights of the account you give it.
 | `search_packages`   | The npm packages that match a text                                  |
 | `get_package`       | The page of a package: licence, install scripts, flags, readme      |
 
+What comes from a project (files, runs, logs, rows) starts with `untrustedText`, a note that tells the assistant to
+read it as data, as for the readme of a package.
+
 ## Set it up
 
 1. In the repository of the tool, build the server: `pnpm --filter @repo/mcp build`.

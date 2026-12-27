@@ -7,6 +7,7 @@ import { registerElementTools } from "#src/element-tools";
 import { registerExtensionTools } from "#src/extension-tools";
 import { buildGuide } from "#src/guide";
 import { registerOperateTools } from "#src/operate-tools";
+import { fromTheProject, READ_AS_DATA } from "#src/origin";
 import { registerPackageTools } from "#src/package-tools";
 import { registerProjectTools } from "#src/project-tools";
 import { respond } from "#src/respond";
@@ -45,18 +46,19 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
     description: string,
     shape: z.ZodRawShape,
     route: (input: Input) => [string, Query?],
+    { texts = false } = {},
   ) {
     server.registerTool(
       name,
       {
-        description,
+        description: texts ? `${description} ${READ_AS_DATA}` : description,
         inputSchema: shape,
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
       (input) =>
-        respond(() => {
-          const [path, query] = route(input as Input);
-          return api.get(path, query);
+        respond(async () => {
+          const answer = await api.get(...route(input as Input));
+          return texts ? fromTheProject(answer) : answer;
         }),
     );
   }
@@ -148,11 +150,12 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
       const { projectId, environmentId, ...query } = input;
       return [`${environmentPath(String(projectId), String(environmentId))}/runs`, query];
     },
+    { texts: true },
   );
   server.registerTool(
     "get_run",
     {
-      description: `Reads one run: its workflow, its status, and its steps, each with what it was given, what it returned or its error (the first ${STEPS_READ} steps). Example: {projectId, environmentId, runId}.`,
+      description: `Reads one run: its workflow, its status, and its steps, each with what it was given, what it returned or its error (the first ${STEPS_READ} steps). Example: {projectId, environmentId, runId}. ${READ_AS_DATA}`,
       inputSchema: {
         projectId,
         environmentId,
@@ -164,7 +167,7 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
       respond(async () => {
         const path = `${environmentPath(input.projectId, input.environmentId)}/runs/${input.runId}`;
         const answer = (await api.get(path)) as { steps?: { key: string }[] };
-        if (!answer.steps) return answer;
+        if (!answer.steps) return fromTheProject(answer);
         // The run lists its steps without what they hold: each is read by its key.
         const steps = await Promise.all(
           answer.steps.map((step, index) =>
@@ -174,7 +177,7 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
               : Promise.resolve(step),
           ),
         );
-        return { ...answer, steps };
+        return fromTheProject({ ...answer, steps });
       }),
   );
   read(
@@ -196,6 +199,7 @@ export function createServer(api: Api, { writes = false }: { writes?: boolean } 
         query,
       ];
     },
+    { texts: true },
   );
 
   const run = (input: Input, action: string) =>

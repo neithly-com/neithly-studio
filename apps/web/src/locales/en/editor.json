@@ -1037,6 +1037,7 @@
   },
   "problems": {
     "all": "All · {{count, number}}",
+    "atCommit": "The warnings of the project could not be made with your drafts: these are those of the last commit.",
     "close": "Close",
     "errors_one": "{{count, number}} error",
     "errors_other": "{{count, number}} errors",

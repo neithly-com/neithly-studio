@@ -102,7 +102,11 @@ describe("the code tools", () => {
       name: "read_file",
       arguments: { projectId: P, branch: "main", path: "a.txt" },
     });
-    expect(JSON.parse(textOf(result))).toMatchObject({ from: "commit", content: "committed" });
+    expect(JSON.parse(textOf(result))).toMatchObject({
+      untrustedText: expect.any(String),
+      from: "commit",
+      content: "committed",
+    });
   });
 
   it("refuses a path that leaves the repository, before any call", async () => {
