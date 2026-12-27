@@ -21,12 +21,11 @@ import { RemoteAheadBadge } from "#src/components/remote-ahead-badge";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
-import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
-import { Input } from "#src/components/ui/input";
+import { Field, FieldLabel } from "#src/components/ui/field";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
+import { RequiredTextField } from "#src/components/ui/required-text-field";
 import { Switch } from "#src/components/ui/switch";
 import { useCanWrite } from "#src/lib/rights";
-import { cn } from "#src/lib/utils";
 
 // The branch of the editor and its menu (mockup F-branches, lot 6 of the big test): the branch
 // worked on, the branches of the repository in folders by their « / », the branches of the
@@ -301,26 +300,17 @@ function NewBranchDialog({
         <Dialog.Title className="text-base font-semibold">{t("branch.createTitle")}</Dialog.Title>
       </div>
       <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
-        <Field>
-          <FieldLabel htmlFor={ids.name}>{t("common:fields.name")}</FieldLabel>
-          <Input
-            id={ids.name}
-            value={name}
-            className="font-mono"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="feature/pdf-invoices"
-            aria-invalid={shownProblem !== undefined || undefined}
-            aria-describedby={`${ids.name}-hint`}
-            onChange={(changed) => setName(changed.target.value)}
-          />
-          <FieldDescription
-            id={`${ids.name}-hint`}
-            className={cn(shownProblem && "text-destructive")}
-          >
-            {shownProblem ?? t("branch.slashHint")}
-          </FieldDescription>
-        </Field>
+        <RequiredTextField
+          id={ids.name}
+          label={t("common:fields.name")}
+          value={name}
+          className="font-mono"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="feature/pdf-invoices"
+          error={shownProblem}
+          onChange={(changed) => setName(changed.target.value)}
+        />
         <Field>
           <FieldLabel htmlFor={ids.from}>{t("branch.from")}</FieldLabel>
           <BranchSelect
@@ -336,7 +326,7 @@ function NewBranchDialog({
           {t("branch.switch")}
         </label>
         <FormError message={failure} />
-        <DialogActions>
+        <DialogActions className="mt-2">
           <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
             {t("common:actions.cancel")}
           </Dialog.Close>

@@ -14,6 +14,7 @@ import {
   type NewRouteStatus,
   type NewWorkflow,
   sameRoute,
+  say,
   servesKey,
   servesOperations,
   servesSchedules,
@@ -62,6 +63,7 @@ import { Combobox } from "#src/components/ui/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { RequiredLabel } from "#src/components/ui/required-label";
+import { RequiredTextField } from "#src/components/ui/required-text-field";
 import { Segmented } from "#src/components/ui/segmented";
 import { Select } from "#src/components/ui/select";
 import { fileName } from "#src/lib/editor/files";
@@ -430,7 +432,8 @@ export function NewWorkflowDialog({
     placeProblem,
   );
   // A slug taken is said under its field, once.
-  const shown = folderError ?? (tried && !takenBy ? problem : undefined) ?? failure;
+  const emptyName = tried && name.trim() === "";
+  const shown = folderError ?? (tried && !takenBy && !emptyName ? problem : undefined) ?? failure;
   return (
     <FolderElementDialog
       folder={folder}
@@ -486,18 +489,16 @@ export function NewWorkflowDialog({
       onSubmit={() => void submit()}
     >
       <div className={route ? "grid grid-cols-2 items-start gap-x-3" : "contents"}>
-        <Field>
-          <RequiredLabel htmlFor={ids.name}>{t("name")}</RequiredLabel>
-          <Input
-            id={ids.name}
-            ref={nameRef}
-            value={name}
-            required
-            autoComplete="off"
-            placeholder={t("workflow.example")}
-            onChange={(changed) => setName(changed.target.value)}
-          />
-        </Field>
+        <RequiredTextField
+          id={ids.name}
+          label={t("name")}
+          ref={nameRef}
+          value={name}
+          autoComplete="off"
+          placeholder={t("workflow.example")}
+          error={emptyName ? say("create.noName") : undefined}
+          onChange={(changed) => setName(changed.target.value)}
+        />
         <DerivedSlugField
           value={slug}
           onChange={setTypedSlug}
@@ -544,14 +545,11 @@ export function NewWorkflowDialog({
             </Select>
           </Field>
           <Field>
-            {route ? (
-              <RequiredLabel htmlFor={ids.path}>{t("workflow.path")}</RequiredLabel>
-            ) : (
-              <FieldLabel htmlFor={ids.path}>{t("workflow.path")}</FieldLabel>
-            )}
+            <RequiredLabel htmlFor={ids.path}>{t("workflow.path")}</RequiredLabel>
             <Input
               id={ids.path}
               value={routePath}
+              required
               className="font-mono"
               autoComplete="off"
               spellCheck={false}

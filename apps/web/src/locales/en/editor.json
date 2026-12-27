@@ -78,7 +78,6 @@
     "found": "Branches found",
     "exists": "This branch already exists.",
     "createTitle": "Create a branch",
-    "slashHint": "Each “/” puts the branch in a folder.",
     "from": "Start from",
     "switch": "Switch to this branch",
     "create": "Create the branch",

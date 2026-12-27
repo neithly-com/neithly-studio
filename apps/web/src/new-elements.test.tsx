@@ -484,6 +484,25 @@ describe("a new event", () => {
   });
 });
 
+/** An empty name is said once, under its field, whose label and ring turn red; not at the bottom. */
+describe.each([
+  ["Nouvel événement…", "Nouvel événement"],
+  ["Nouvelle table…", "Nouvelle table"],
+])("the empty name of %s", (item, title) => {
+  it("is said under its field, once Create is pressed", async () => {
+    const screen = await renderApp(editor);
+    await fromMenu(screen, item);
+    const dialog = screen.getByRole("dialog", { name: title });
+    const name = dialog.getByRole("textbox", { name: "Nom", exact: true });
+    await expect.element(dialog.getByRole("alert")).not.toBeInTheDocument();
+    await dialog.getByRole("button", { name: "Créer" }).click();
+    await expect.element(name).toHaveAttribute("aria-invalid", "true");
+    const field = name.element().closest("[data-slot=field]");
+    expect(field?.getAttribute("data-invalid")).toBe("true");
+    expect(field?.querySelector("[role=alert]")?.textContent).toBe("Le nom est vide.");
+  });
+});
+
 describe("a new function", () => {
   it("writes its file in functions/ with a first step, in the providers of its module, then opens it", async () => {
     const screen = await renderApp(editor);
@@ -544,6 +563,7 @@ describe("a new function", () => {
     await name.fill("!!");
     await expect.element(name).toHaveValue("");
     await dialog.getByRole("button", { name: "Créer" }).click();
+    await expect.element(name).toHaveAttribute("aria-invalid", "true");
     await expect
       .element(dialog.getByRole("alert"))
       .toHaveTextContent(

@@ -80,7 +80,6 @@
     "found": "Branches trouvées",
     "exists": "Cette branche existe déjà.",
     "createTitle": "Créer une branche",
-    "slashHint": "Les « / » rangent la branche en dossiers.",
     "from": "Partir de",
     "switch": "Passer sur cette branche",
     "create": "Créer la branche",
