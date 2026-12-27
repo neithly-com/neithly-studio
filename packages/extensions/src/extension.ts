@@ -311,6 +311,10 @@ const common = {
       hooks: z.array(z.string().regex(HOOK_POINT)).optional(),
       /** The events it sends, by the name of their file (ADR 0097): `payment-received`. */
       events: z.array(z.string().regex(ID)).optional(),
+      /** The services it asks of the project, by name (ADR 0104): `email`. */
+      asks: z.array(z.string().regex(ID)).optional(),
+      /** The services it can answer. */
+      answers: z.array(z.string().regex(ID)).optional(),
       /** The workflows of the project it runs in the request, by slug (ADR 0097): `new-person`. */
       workflows: z.array(z.string().regex(ID)).optional(),
       /**

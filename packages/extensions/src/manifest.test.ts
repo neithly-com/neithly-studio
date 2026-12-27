@@ -73,6 +73,20 @@ export default event("Paid", { id: z.string() });
     });
   });
 
+  it("names the services it asks for and answers, and asks for the first tool that has them", () => {
+    const keep = `import { files, route } from "@neithly-com/sdk";
+export default route.post("/keep", { access: "user" }, () => files.available);
+`;
+    const send = `import { email } from "@neithly-com/sdk";
+export default email.answer({ send: () => {} });
+`;
+    const sources = { ...files, "src/keep.route.ts": keep, "src/mail.answer.ts": send };
+    expect(made(undefined, {}, sources)).toMatchObject({
+      permissions: { asks: ["files"], answers: ["email"] },
+      engines: { "neithly-studio": ">=2026.12.28" },
+    });
+  });
+
   it("keeps what only the manifest says, and drops what the code no longer does", () => {
     const manifest = made({
       homepage: "https://example.com",
