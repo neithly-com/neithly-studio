@@ -25,12 +25,14 @@ export type PlacedToken = { token: string; from: number; to: number };
 
 /** The tokens of a code and their places: no space, no comment, no comma nor `;` at an end. */
 export function placedTokens(text: string): PlacedToken[] {
-  const tokens = [...text.matchAll(TOKEN)]
-    .map(({ 0: raw, index }) => ({ token: sameQuotes(raw), from: index, to: index + raw.length }))
-    .filter(({ token }) => !SILENT.test(token) && token !== ";");
-  return tokens.filter(
-    ({ token }, index) => token !== "," || !/^[)\]}]$/.test(tokens[index + 1]?.token ?? ""),
-  );
+  // One pass, and nothing is made for a space: they are a good part of what is matched.
+  const tokens: PlacedToken[] = [];
+  for (const { 0: raw, index } of text.matchAll(TOKEN)) {
+    if (raw === ";" || SILENT.test(raw)) continue;
+    if (/^[)\]}]$/.test(raw) && tokens.at(-1)?.token === ",") tokens.pop();
+    tokens.push({ token: sameQuotes(raw), from: index, to: index + raw.length });
+  }
+  return tokens;
 }
 
 /** The same without their places: what two codes are compared by, whatever their formatter. */
