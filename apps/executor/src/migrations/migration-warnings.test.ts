@@ -254,3 +254,105 @@ describe("engineDrops", () => {
     ]);
   });
 });
+
+// A migration a person wrote, or pushed from Git, does not look like drizzle-kit's (audit of
+// 2026-12-27): the same losses must be seen, and what cannot be read must be said, not skipped.
+describe("the warnings of a migration written by hand", () => {
+  it("find the losses with bare names, ONLY, IF EXISTS and several actions in one statement", () => {
+    expect(
+      migrationWarnings(
+        PATH,
+        migration(
+          "ALTER TABLE orders DROP COLUMN total;",
+          'ALTER TABLE ONLY "orders" DROP COLUMN "note";',
+          "ALTER TABLE IF EXISTS public.orders ADD COLUMN ref text NOT NULL, DROP COLUMN old;",
+          "ALTER TABLE orders ALTER COLUMN qty TYPE integer USING qty::integer;",
+          "drop table if exists drafts, public.tests cascade;",
+        ),
+      ),
+    ).toEqual([
+      { kind: "drop_column", path: PATH, table: "orders", column: "total" },
+      { kind: "drop_column", path: PATH, table: "orders", column: "note" },
+      { kind: "not_null_without_default", path: PATH, table: "orders", column: "ref" },
+      { kind: "drop_column", path: PATH, table: "orders", column: "old" },
+      { kind: "type_change", path: PATH, table: "orders", column: "qty" },
+      { kind: "drop_table", path: PATH, table: "drafts" },
+      { kind: "drop_table", path: PATH, table: "tests" },
+    ]);
+  });
+
+  it("find the rows removed with the table kept", () => {
+    expect(
+      migrationWarnings(
+        PATH,
+        migration(
+          'TRUNCATE TABLE "orders";',
+          "truncate orders, lines restart identity;",
+          'DELETE FROM "orders" WHERE total = 0;',
+        ),
+      ),
+    ).toEqual([
+      { kind: "rows_deleted", path: PATH, table: "orders" },
+      { kind: "rows_deleted", path: PATH, table: "lines" },
+    ]);
+  });
+
+  it("say a statement it cannot read as hand-written, a DO block with its semicolons included", () => {
+    const warnings = migrationWarnings(
+      PATH,
+      [
+        'DO $$ BEGIN DROP TABLE "orders"; DELETE FROM "lines"; END $$;',
+        "EXECUTE 'drop table orders';",
+        "SELECT cleanup();",
+        'CREATE INDEX "orders_total" ON "orders" ("total");',
+      ].join("\n"),
+    );
+    expect(warnings).toEqual([
+      { kind: "hand_written", path: PATH, table: "DO" },
+      { kind: "hand_written", path: PATH, table: "EXECUTE" },
+      { kind: "hand_written", path: PATH, table: "SELECT" },
+    ]);
+  });
+
+  it("read a name with a semicolon or a comma in a string or between quotes as one", () => {
+    expect(
+      migrationWarnings(
+        PATH,
+        migration(
+          'ALTER TABLE "a" ALTER COLUMN "x" SET DEFAULT \'a;b\', ALTER COLUMN "y" SET DEFAULT \'c,d\';',
+          'ALTER TABLE "a;b" DROP COLUMN "c,d";',
+        ),
+      ),
+    ).toEqual([{ kind: "drop_column", path: PATH, table: "a;b", column: "c,d" }]);
+  });
+});
+
+describe("the statements that remove the workflow engine, however they are written", () => {
+  it.each([
+    'DROP SCHEMA "wf" CASCADE;',
+    "DROP SCHEMA wf CASCADE;",
+    "drop schema if exists wf;",
+    "DROP TABLE wf.runs;",
+    'TRUNCATE "wf"."runs";',
+    'DELETE FROM "wf"."runs";',
+    'ALTER SCHEMA "wf" RENAME TO old;',
+    'DO $$ BEGIN DROP TABLE "wf"."runs"; END $$;',
+    "EXECUTE 'truncate wf.runs';",
+  ])("refuse %s", (sql) => {
+    expect(engineDrops(sql)).toHaveLength(1);
+  });
+
+  it("let the rest of a migration pass", () => {
+    expect(
+      engineDrops(
+        migration(
+          'ALTER TABLE "wf"."runs" ADD COLUMN "tag" text;',
+          'ALTER TABLE "orders" DROP COLUMN "wf";',
+          'DROP TABLE "orders";',
+          'DROP SCHEMA "wf_old";',
+          'DELETE FROM "wfs";',
+        ),
+      ),
+    ).toEqual([]);
+  });
+});
