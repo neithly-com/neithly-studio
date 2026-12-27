@@ -9,7 +9,7 @@ import { statusOf, answeredProblem } from "#src/lib/api-error";
  * Where the writes of a file's draft stand, as the editor says it. A save the tool did not answer
  * is tried again at `retryAt` (a time of `Date.now()`); one it refused is not.
  */
-type DraftSaveState =
+export type DraftSaveState =
   | { state: "idle" | "saving" | "saved" }
   | { state: "failed"; error: unknown; retryAt?: number };
 

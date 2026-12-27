@@ -109,7 +109,7 @@
     "apps/web/src/components/field-table.tsx": 844,
     "apps/web/src/components/file-editor.tsx": 621,
     "apps/web/src/components/file-explorer.tsx": 1340,
-    "apps/web/src/components/file-pane.tsx": 2375,
+    "apps/web/src/components/file-pane.tsx": 2271,
     "apps/web/src/components/first-start.tsx": 476,
     "apps/web/src/components/flow-charts.tsx": 443,
     "apps/web/src/components/flux/chain-drawer.tsx": 360,
