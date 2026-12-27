@@ -61,6 +61,8 @@ const TEMPLATES = {
   noAppModule: "apps/{{folder}} has no src/app.module.ts, which lists its extensions",
   noEngine:
     "apps/{{folder}} has no workflow engine, which {{id}} needs for its events or its workflows: add the workflows to it, or update the code of the tool, first",
+  noSchedules:
+    "The workflow engine of the project does not start a workflow at a time, which {{id}} asks: update the code of the tool first",
   eventField:
     "{{name}} {{version}} changes {{field}} in the event {{event}}, which a workflow under way may still read as it was: it cannot replace the version of the project",
   eventContent:
@@ -69,6 +71,13 @@ const TEMPLATES = {
     "{{name}} {{version}} no longer sends the event {{event}}, still used in {{files}}: it stays declared, and starts nothing any more",
   eventMaybeKept:
     "{{name}} {{version}} no longer sends the event {{event}}, which the project may still use: it stays declared, and starts nothing any more",
+  serviceMissing:
+    "{{id}} asks for the service {{service}}, and no one answers it in apps/{{folder}}: each call fails until you choose who does in Project settings, Services",
+  serviceNotAllowed:
+    "{{id}} asks for the service {{service}}: each call fails until you allow it in Project settings, Services",
+  notAsked: "{{id}} does not ask for the service {{service}}",
+  serviceTaken: "{{name}} now answers the service {{service}}, which no one did",
+  cannotAnswer: "{{who}} does not answer the service {{service}}",
   noModuleImports:
     "{{path}} has no @Module({ imports: [...] }): add ExtensionsModule.forRoot(EXTENSIONS) to it by hand",
   tableNotThere: "{{path}} is not there: the table {{table}} cannot be kept",

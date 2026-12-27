@@ -42,5 +42,6 @@ flowchart LR
 - An extension installed with a base address answers at other addresses than the one it was
   published with: the documentation of the extension and the OpenAPI document of the application
   give the real ones.
+- Rewriting the runtime of a project that has a prefix moves the routes of every extension it already holds under that prefix. The preview of an update lists them (`addressChanges`), with their address before and after, so the person can stay on the current version. The removal of an extension and the change of its routes rewrite it too: their previews say the same (`addressChanges`, and `globalPrefix`).
 - Lock version 7 is provisional: 6 belongs to ADR 0097, and the number is settled with the other
   changes of the lock before the merge.

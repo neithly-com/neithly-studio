@@ -23,6 +23,7 @@ import {
   branchNameSchema,
   extensionPreviewSchema,
   extensionRemovalSchema,
+  movedAddressesSchema,
   extensionItemSchema,
   type ExtensionSourceQuery,
   extensionSourceQuerySchema,
@@ -313,6 +314,18 @@ export class ExtensionsController {
     body: RemoveProjectExtension,
   ) {
     return this.projectExtensions.remove(projectId, extensionId, body);
+  }
+
+  /** The extensions whose address moves under the prefix of the project if these routes change. */
+  @Route.post("projects/:projectId/extensions/:extensionId/overrides/preview", {
+    returns: { schema: movedAddressesSchema, id: "MovedAddresses", status: 200 },
+  })
+  previewProjectExtensionOverrides(
+    @Param({ schema: projectExtensionParams })
+    { projectId, extensionId }: ProjectExtensionParams,
+    @Body({ schema: setRouteOverridesSchema }) body: SetRouteOverrides,
+  ) {
+    return this.projectExtensions.previewOverrides(projectId, extensionId, body);
   }
 
   /**

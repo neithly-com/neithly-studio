@@ -131,6 +131,7 @@ describe("messages the console says in its own words (#1730)", () => {
     { code: "stillCalls", path: "apps/api/src/a.ts", call: "Some call" },
     { code: "stillUses", path: "apps/api/src/a.ts", event: "payment-received" },
     { code: "noEngine", folder: "web", id: "acme/stripe" },
+    { code: "noSchedules", id: "acme/stripe" },
     {
       code: "eventField",
       name: "Basic Auth",
@@ -147,6 +148,11 @@ describe("messages the console says in its own words (#1730)", () => {
       files: "apps/api/src/a.ts, apps/api/src/b.ts",
     },
     { code: "eventMaybeKept", name: "Basic Auth", version: "1.2.0", event: "payment-received" },
+    { code: "serviceMissing", id: "acme/stripe", service: "email", folder: "api" },
+    { code: "serviceNotAllowed", id: "acme/stripe", service: "email" },
+    { code: "notAsked", id: "acme--stripe", service: "email" },
+    { code: "serviceTaken", name: "E-mails by SMTP", service: "email" },
+    { code: "cannotAnswer", who: "acme--stripe", service: "email" },
     { code: "callsCut" },
   ])("reads back what it writes: $code", (message) => {
     expect(readMessage(messageText(message))).toEqual(message);

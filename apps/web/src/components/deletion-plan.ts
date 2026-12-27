@@ -9,6 +9,7 @@ import {
 } from "#src/api/generated/api";
 import { formatted, readShown, settledFile } from "#src/components/new-element";
 import { i18n } from "#src/i18n/i18n";
+import { logFailure } from "#src/lib/log-failure";
 
 // What deleting a file from the explorer, or a whole folder (test of 2026-12-15, L15), does to the
 // other files of the branch (the owner's ask of 2026-12-09), read when « Supprimer » is asked, as
@@ -42,7 +43,8 @@ async function found(projectId: string, branch: string, query: string) {
       paths: result.files.map((file) => file.path),
       complete: !result.truncated && !result.partial && !result.timedOut,
     };
-  } catch {
+  } catch (error) {
+    logFailure("The search for the files that use it did not answer", error);
     return { paths: [], complete: false };
   }
 }

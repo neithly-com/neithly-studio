@@ -61,7 +61,7 @@ import { ignorePatternsOf, isIgnored } from "#src/projects/repository/ignored-pa
 import { KeyVault, repositoryBinding } from "#src/projects/repository/key-vault";
 import { HostClient, recognizeHost } from "#src/projects/repository/repository-hosts";
 import { conventionOf, hostOf, type Row } from "#src/projects/repository/repository-row";
-import { refuse } from "#src/refusals";
+import { found, missing } from "#src/refusals";
 
 /**
  * The base of the generator, which the bundled API ships next to itself (rspack.config.ts). From
@@ -170,11 +170,13 @@ export class RepositoryService {
   ) {}
 
   private async project(projectId: string) {
-    const [project] = await this.db
-      .select({ id: projectsTable.id, name: projectsTable.name, slug: projectsTable.slug })
-      .from(projectsTable)
-      .where(eq(projectsTable.id, projectId));
-    if (!project) throw refuse.notFound("no_such_project", "No such project");
+    const project = found(
+      await this.db
+        .select({ id: projectsTable.id, name: projectsTable.name, slug: projectsTable.slug })
+        .from(projectsTable)
+        .where(eq(projectsTable.id, projectId)),
+      "project",
+    );
     return project;
   }
 
@@ -610,7 +612,7 @@ export class RepositoryService {
       }
       await this.forgetWorkspace(projectId);
       // The project went meanwhile, and its workspace with it.
-      if (isForeignKeyViolation(error)) throw refuse.notFound("no_such_project", "No such project");
+      if (isForeignKeyViolation(error)) throw missing("project");
       throw error;
     }
   }

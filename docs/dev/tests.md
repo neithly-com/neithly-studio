@@ -8,6 +8,7 @@
 | End to end            | `apps/e2e`, in Chromium, WebKit and Firefox      | `pnpm infra:up`, a build      |
 | Generated project     | `check-project`                                  | Docker, several minutes       |
 | Linux only            | `pnpm test:linux`                                | `pnpm infra:up`               |
+| Screens in images     | `pnpm screens` in `apps/web`, on demand          | Playwright's Chromium         |
 | Desktop application   | `apps/desktop/launch`, Playwright for Electron   | The Electron binary, a screen |
 
 Without Docker (a cloud session, a machine without it), `pnpm infra:local` starts the same Postgres and

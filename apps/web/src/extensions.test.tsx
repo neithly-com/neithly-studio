@@ -1023,6 +1023,7 @@ describe("adding a module to a project", () => {
     tables: ["basic_auth_users"],
     baseAddress: null,
     takenRoutes: [],
+    addressChanges: [],
     globalPrefix: null,
     renamable: [],
     routes: [{ method: "POST", path: "/auth/login" }],
@@ -1259,6 +1260,10 @@ describe("adding a module to a project", () => {
     expect(asked.some((body) => body.baseAddress === "b")).toBe(false);
 
     await field.fill("/billing");
+    // A real route of the extension, at the address it will answer (mockup 02).
+    await expect
+      .element(dialog.getByText("Exemple : POST /api/billing/webhook", { exact: true }))
+      .toBeVisible();
     await expect
       .element(dialog.getByText(/GET \/api\/billing\/payments est déjà servie par le projet/))
       .toBeVisible();
@@ -1311,6 +1316,40 @@ describe("adding a module to a project", () => {
     await expect.element(field).toBeDisabled();
     await expect
       .element(dialog.getByText(/Conservée depuis l'ajout : une mise à jour ne la change pas/))
+      .toBeVisible();
+  });
+
+  it("warns, in the last step of an update, which extensions change their address, before and after (#1977)", async () => {
+    const changing = [
+      { extension: "Stripe", routes: 3, before: "/stripe", after: "/api/stripe" },
+      { extension: "Basic Auth", routes: 2, before: "/auth", after: "/api/auth" },
+    ];
+    worker.use(
+      http.get("*/projects/:projectId/applications", () => HttpResponse.json(read)),
+      http.get("*/projects/:projectId/extensions", () =>
+        HttpResponse.json({ branch: "main", extensions: [] }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({ ...preview, globalPrefix: "/api", addressChanges: changing }),
+      ),
+      getListExtensionsMockHandler({ extensions: [fastapi, basicAuth], unread: 0 }),
+    );
+    const screen = await renderApp("/extensions/basic-auth?project=boutique");
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    const dialog = screen.getByRole("dialog");
+    await dialog.getByRole("combobox", { name: /^Applications/ }).click();
+    await screen.getByRole("option", { name: /API principale/ }).click();
+    await userEvent.keyboard("{Escape}");
+    await goOn(dialog, 2);
+
+    await expect
+      .element(dialog.getByText("L'adresse des routes de 2 extensions change"))
+      .toBeVisible();
+    await expect.element(dialog.getByRole("cell", { name: /\/api\/stripe$/ })).toBeVisible();
+    await expect.element(dialog.getByRole("cell", { name: "/auth", exact: true })).toBeVisible();
+    await expect.element(dialog.getByText(/Ce projet a le préfixe \/api/)).toBeVisible();
+    await expect
+      .element(dialog.getByText("Vous pouvez rester sur la version actuelle : rien n'est écrit."))
       .toBeVisible();
   });
 
@@ -2080,6 +2119,10 @@ describe("adding a module to a project", () => {
           ],
           tables: [{ name: "basic_auth_users", kept: !deleteTables }],
           neededBy: [],
+          globalPrefix: "/api",
+          addressChanges: [
+            { extension: "Stripe", routes: 3, before: "/stripe", after: "/api/stripe" },
+          ],
           removes: ["basic-auth"],
           problems: [],
           warnings: [],
@@ -2116,6 +2159,12 @@ describe("adding a module to a project", () => {
     // What the extension says of its own removal, in the language of the console.
     await expect.element(dialog.getByText("Les connexions s'arrêtent")).toBeVisible();
     await expect.element(dialog.getByText("Plus personne ne peut se connecter.")).toBeVisible();
+    // The other extensions of the project change address once the runtime is rewritten (#2091).
+    await expect
+      .element(dialog.getByText("L'adresse des routes de 1 extension change"))
+      .toBeVisible();
+    await expect.element(dialog.getByText(/une fois l'extension retirée/)).toBeVisible();
+    await expect.element(dialog.getByRole("cell", { name: /\/api\/stripe$/ })).toBeVisible();
     await expect.element(dialog.getByRole("cell", { name: "clients" })).toBeVisible();
     await expect.element(dialog.getByRole("cell", { name: "fermé" })).toBeVisible();
 
@@ -2515,6 +2564,14 @@ describe("adding a module to a project", () => {
       http.post("*/projects/:projectId/extensions/:id/preview", () =>
         HttpResponse.json({ ...preview, installed: "1.0.0" }),
       ),
+      http.post("*/projects/:projectId/extensions/:id/overrides/preview", () =>
+        HttpResponse.json({
+          globalPrefix: "/api",
+          addressChanges: [
+            { extension: "Stripe", routes: 3, before: "/stripe", after: "/api/stripe" },
+          ],
+        }),
+      ),
       http.put("*/projects/:projectId/extensions/:id/overrides", async ({ request }) => {
         saved.push(await request.json());
         return HttpResponse.json(
@@ -2529,6 +2586,10 @@ describe("adding a module to a project", () => {
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     await screen.getByRole("button", { name: "Routes" }).click();
     const dialog = screen.getByRole("dialog", { name: "Routes de Basic Auth dans Boutique" });
+    await expect
+      .element(dialog.getByText("L'adresse des routes de 1 extension change"))
+      .toBeVisible();
+    await expect.element(dialog.getByText(/une fois les routes changées/)).toBeVisible();
     const paths = dialog.getByRole("textbox", { name: "Chemin" });
     await paths.first().fill("/login");
     await dialog
@@ -2605,6 +2666,12 @@ describe("adding a module to a project", () => {
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     await screen.getByRole("button", { name: "Routes" }).click();
     const dialog = screen.getByRole("dialog", { name: "Routes de Basic Auth dans Boutique" });
+    // The preview of the addresses is not answered: a line says so, and nothing is blocked (#2091).
+    await expect
+      .element(
+        dialog.getByText("Le changement d'adresse des autres extensions n'a pas pu être vérifié."),
+      )
+      .toBeVisible();
     await dialog.getByRole("textbox", { name: "Chemin" }).first().fill("/login");
     await dialog.getByRole("button", { name: "Enregistrer en brouillons" }).click();
 

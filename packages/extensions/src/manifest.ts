@@ -50,6 +50,8 @@ function permissionsIn(files: Readonly<Record<string, string>>, plans: BuiltPlan
     hooks: new Set<string>(),
     events: new Set<string>(),
     workflows: new Set<string>(),
+    asks: new Set<string>(),
+    answers: new Set<string>(),
     screens: new Set(readScreens({ ...files }).screens.map((screen) => screen.at)),
   };
   for (const operation of plans.flatMap(({ plan }) => plan.operations)) {
