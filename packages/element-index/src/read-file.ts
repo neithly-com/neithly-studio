@@ -18,11 +18,12 @@ import {
   readExtensionWorkflow,
 } from "./extension-elements";
 import { readTexts } from "./extension-texts";
-import { readPermissionUses, type PermissionUseKind } from "./permission-uses";
+import { readPermissionUses, type PermissionUseKind, type UseLabel } from "./permission-uses";
 import {
   CONTROLLER_FILE,
   hasUnreadRoute,
   readRouteFlows,
+  type IndexedRoute,
   readRoutes,
   SERVICE_FILE,
 } from "./routes";
@@ -1098,7 +1099,7 @@ export function readFile(path: string, text: string): IndexedFile {
       routes: readRoutes(path, source),
       unreadRoute: hasUnreadRoute(source),
       flows: readRouteFlows(path, source, importsOf(source)),
-      ...usesOf(path, source, "route"),
+      ...usesOf(path, source, "route", routeLabel(readRoutes(path, source))),
     };
   }
   if (kind === undefined && SERVICE_FILE.test(path)) {
@@ -1164,19 +1165,46 @@ export function readFile(path: string, text: string): IndexedFile {
     imports,
     problems,
     ...(kind === "function" ? { flows: functionFlows(source, imports) } : {}),
-    ...usesOf(path, source, kindOfUse(kind, elements)),
+    ...usesOf(path, source, kindOfUse(kind, elements), elementLabel(elements)),
   };
 }
 
 /** The kind of place a file is, for the permissions it asks for: a workflow by what starts it. */
 function kindOfUse(kind: string, elements: IndexedElement[]): PermissionUseKind {
+  // An event file is read as the place of its event, not as code: the permissions screen lists it under Events.
+  if (kind === "event") return "event";
   if (kind !== "workflow") return "code";
   const trigger = elements.find((element) => element.kind === "workflow")?.trigger.type;
   return trigger === "event" ? "event" : trigger === "cron" ? "schedule" : "workflow";
 }
 
 /** `permissionUses` of a file, left out when it asks for none. */
-function usesOf(path: string, source: Source, kind: PermissionUseKind) {
-  const permissionUses = readPermissionUses(path, source, kind);
+function usesOf(path: string, source: Source, kind: PermissionUseKind, label?: UseLabel) {
+  const permissionUses = readPermissionUses(path, source, kind).map((use) => ({
+    ...use,
+    ...label?.(use.line),
+  }));
   return permissionUses.length > 0 ? { permissionUses } : {};
 }
+
+/** The route a call is in, by the lines of its method (its decorators included). */
+const routeLabel =
+  (routes: readonly IndexedRoute[]): UseLabel =>
+  (line) => {
+    const route = routes.find(({ at }) => at.line <= line && line <= at.endLine);
+    return route ? { label: route.route, method: route.method } : undefined;
+  };
+
+/** The workflow or event a file declares, by its name, else its slug, else what it is declared as. */
+const elementLabel =
+  (elements: readonly IndexedElement[]): UseLabel =>
+  () => {
+    const named = elements.find(
+      (element) => element.kind === "workflow" || element.kind === "event",
+    );
+    const label =
+      named === undefined
+        ? undefined
+        : (("slug" in named ? named.slug : undefined) ?? named.name ?? named.declaredAs);
+    return label === undefined ? undefined : { label };
+  };

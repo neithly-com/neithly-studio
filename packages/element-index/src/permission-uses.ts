@@ -16,7 +16,16 @@ export interface PermissionUse {
   path: string;
   /** The line of the call, from 1. */
   line: number;
+  /**
+   * What the place is called, so that two places of a file are told apart: the path of the route
+   * (`/orders/:id/cancel`) with its `method`, the name of a workflow or of an event. None for code.
+   */
+  label?: string;
+  method?: string;
 }
+
+/** What names the place of a use, found by the line of its call. */
+export type UseLabel = (line: number) => Pick<PermissionUse, "label" | "method"> | undefined;
 
 /**
  * The functions that take the name (or the names) of the permission as their first argument:

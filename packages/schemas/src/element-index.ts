@@ -314,6 +314,10 @@ export const permissionUseSchema = z.object({
   kind: z.enum(["route", "workflow", "event", "schedule", "code"]),
   path: z.string(),
   line: z.number().int(),
+  /** What names the place: the path of a route, the slug of a workflow, the name of an event. None for code. */
+  label: z.string().optional(),
+  /** The HTTP method of a route. */
+  method: z.string().optional(),
 });
 
 export const elementIndexSchema = z.object({
