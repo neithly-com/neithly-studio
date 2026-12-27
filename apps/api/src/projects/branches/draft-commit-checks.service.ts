@@ -1,14 +1,12 @@
-import { isDeepStrictEqual } from "node:util";
-
 import { Inject, Injectable } from "@nestjs/common";
 import { type Db, draftsTable } from "@repo/db";
-import { SDK_FOLDER } from "@repo/extensions/apply";
 import { LOCK_FILE, readLock } from "@repo/extensions/lock";
 import { findSecrets } from "@repo/schemas";
 import { scriptRuleRefusal } from "@repo/schemas/builds";
 import { and, eq, sql } from "drizzle-orm";
 
 import { DB } from "#src/database";
+import { filesOfChange } from "#src/projects/branches/extension-commit";
 import {
   LOCKFILE,
   PACKAGE_FILE,
@@ -124,16 +122,17 @@ export class DraftCommitChecks {
   }
 
   /**
-   * A new version of an extension is committed whole (#1711): the lock file alone would say the
-   * project has it, and adding it again would find nothing to change. Its `data/` folder is the
-   * person's, committed when they like. What the project sets on its routes goes the same way: the
-   * lock file, the list of the extensions of an app and the runtime that reads them say one thing.
+   * A change of an extension is committed whole (#1711): a new version, what the project sets on its
+   * routes, its settings, its base address, the services it may use and who answers them. The lock
+   * file, the list of the extensions of an app, the files of the extension and the runtime that
+   * reads them say one thing.
    */
   async checkExtensionCommit(projectId: string, branch: string, paths: readonly string[]) {
     if (!paths.some((path) => path === LOCK_FILE || APP_EXTENSIONS.test(path))) return;
     const held = await this.db
       .select({
         path: draftsTable.path,
+        baseSha: draftsTable.baseSha,
         // The text of the lock file alone: the others may be large, and only their path is read.
         lock: sql<
           string | null
@@ -146,49 +145,16 @@ export class DraftCommitChecks {
     const head = await textOnBranch(this.executor, projectId, branch, LOCK_FILE);
     let before, after;
     try {
-      before = readLock(head).extensions;
-      after = readLock(next.lock ?? undefined).extensions;
+      before = readLock(head);
+      after = readLock(next.lock ?? undefined);
     } catch {
       // A lock file the tool cannot read says nothing of what goes with it.
       return;
     }
-    const changed = Object.keys({ ...before, ...after }).filter(
-      (slug) =>
-        before[slug]?.version !== after[slug]?.version ||
-        !isDeepStrictEqual(before[slug]?.overrides, after[slug]?.overrides),
-    );
-    if (changed.length === 0) return;
-    const apps = new Set(
-      changed.flatMap((slug) => [...(before[slug]?.apps ?? []), ...(after[slug]?.apps ?? [])]),
-    );
-    const prefixes = [
-      ...changed.flatMap((slug) => [`packages/${slug}/`, `packages/db/src/kept/${slug}/`]),
-      // The runtime the extensions run on is written with them.
-      `${SDK_FOLDER}/`,
-    ];
-    const shared = new Set([
-      LOCK_FILE,
-      "pnpm-workspace.yaml",
-      "pnpm-lock.yaml",
-      "packages/db/package.json",
-      "packages/db/src/extensions.ts",
-      "packages/db/src/schema.ts",
-      ...[...apps].flatMap((app) =>
-        [
-          "package.json",
-          ".env.example",
-          "src/app.module.ts",
-          "src/database.ts",
-          "src/extensions.ts",
-        ].map((file) => `apps/${app}/${file}`),
-      ),
-    ]);
+    const goesWith = filesOfChange(before, after);
+    if (goesWith === undefined) return;
     const apart = held.filter(
-      ({ path }) =>
-        !paths.includes(path) &&
-        (shared.has(path) ||
-          (prefixes.some((prefix) => path.startsWith(prefix)) &&
-            !changed.some((slug) => path.startsWith(`packages/${slug}/data/`)))),
+      ({ path, baseSha }) => !paths.includes(path) && goesWith(path, baseSha === null),
     );
     if (apart.length > 0) {
       throw new ExecutorError(
