@@ -14,6 +14,7 @@ import { spawnCommand } from "#src/dev-process";
 import { buildExtension, ExtensionError } from "#src/extension";
 import { initExtension, isModel, MODELS } from "#src/init";
 import { assetsFromFolder, embeddedAssets, startPreview } from "#src/preview";
+import { runPublish } from "#src/publish-command";
 import { report, reportProject } from "#src/report";
 import { checkProject } from "#src/static";
 import { fetchTransport } from "#src/transport";
@@ -40,6 +41,7 @@ or the command was misused.
        neithly-studio extension build [<folder>]
        neithly-studio extension check [<folder>] [--level files|build|tests]
        neithly-studio extension preview [<folder>]
+       neithly-studio extension publish [<folder>] [--yes] [--dry-run]
        neithly-studio extension dev [<folder>] [--with <folder>]... [--set <name>=<value>]... [--port <port>]
 
 For the author of an extension (ADR 0051). init starts a module in an empty folder, from
@@ -50,6 +52,10 @@ its plans against those build writes, its permissions against what its plans do.
 project (the starter of the tool, where the extension is installed, linted, type-checked and built),
 then runs the tests of the extension: three levels, each said by name, a failure names the file and the
 line. --level runs one of them.
+publish runs the three levels of check, then, after showing what it will do and asking (--yes skips the
+question, --dry-run stops there), tags v<version>, makes the GitHub release and, the first time, opens the
+pull request that lists the extension in the registry. It uses your git and gh, and publishes nothing when
+a step before it fails; run it again to go on.
 dev makes a test project in <folder>/.neithly-studio (an API, with pnpm), installs the extension in it as the
 tool does and installs it again at each save, with the server of the project running. The extensions it
 requires are installed too, from the folders beside it or --with. --set chooses the setting a plan is
@@ -85,6 +91,8 @@ export async function run(
         set: { type: "string", multiple: true },
         port: { type: "string" },
         level: { type: "string" },
+        yes: { type: "boolean" },
+        "dry-run": { type: "boolean" },
         model: { type: "string" },
         root: { type: "string" },
         json: { type: "boolean" },
@@ -188,6 +196,8 @@ async function runExtension(
     set = [],
     port = "3000",
     level,
+    yes = false,
+    "dry-run": dryRun = false,
   }: {
     id?: string | undefined;
     model?: string | undefined;
@@ -195,12 +205,17 @@ async function runExtension(
     set?: string[] | undefined;
     port?: string | undefined;
     level?: string | undefined;
+    yes?: boolean | undefined;
+    "dry-run"?: boolean | undefined;
   },
   io: Io,
   env: Readonly<Record<string, string | undefined>>,
 ) {
   const [command, folder = process.cwd(), ...more] = args;
-  if (more.length > 0 || !["init", "build", "check", "preview", "dev"].includes(command ?? "")) {
+  if (
+    more.length > 0 ||
+    !["init", "build", "check", "preview", "dev", "publish"].includes(command ?? "")
+  ) {
     io.err(USAGE);
     return 2;
   }
@@ -221,6 +236,7 @@ async function runExtension(
         level,
       });
     }
+    if (command === "publish") return await runPublish(folder, { yes, dryRun }, io);
     if (command === "dev") {
       if (!/^\d+$/.test(port) || Number(port) > 65535) {
         io.err(`--port ${port} is not a port\n`);
