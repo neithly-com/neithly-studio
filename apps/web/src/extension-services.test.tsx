@@ -432,7 +432,9 @@ describe("the services of a project", () => {
     await expect.element(row.getByText("Un service que Paiement apporte au projet")).toBeVisible();
     await expect.element(row.getByText("payment", { exact: true })).toBeVisible();
     await row.getByRole("switch", { name: "Stripe : Paiements" }).click();
-    expect(sent.choices).toEqual([{ branch: "dev", allow: { [STRIPE]: ["email", "files"] } }]);
+    await expect
+      .poll(() => sent.choices)
+      .toEqual([{ branch: "dev", allow: { [STRIPE]: ["email", "files"] } }]);
   });
 
   it("say which variable of who answers an environment lacks, and where to give it", async () => {
