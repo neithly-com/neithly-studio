@@ -9,6 +9,8 @@ import { LOCK_FILE, readLock } from "@repo/extensions/apply";
 import { type DevInput, type Place, startDev } from "#src/dev";
 import type { Command } from "#src/dev-process";
 import { checkExtensionFolder } from "#src/extension";
+import type { AddOptions } from "#src/sharing/add";
+import { checkShared } from "#src/sharing/check";
 
 /**
  * `neithly-studio extension check` in three levels (ADR 0107), each said by its name: the files read
@@ -30,6 +32,8 @@ const TITLES: Record<Level, string> = {
 export interface CheckInput extends Omit<DevInput, "port"> {
   /** Only this level, else the three in order. */
   level?: Level | undefined;
+  /** Where the other extensions are read, to compare what they share; not compared without it. */
+  network?: Omit<AddOptions, "from"> | undefined;
 }
 
 /**
@@ -97,6 +101,16 @@ async function scopeOf(project: string) {
     // A project with no readable lock (nothing was installed) is checked whole: slower, never less strict.
     return [];
   }
+}
+
+/** Level 1: the extension read as it is, then beside what the others it imports share today. */
+async function files({ folder, network }: CheckInput) {
+  const own = await checkExtensionFolder(folder);
+  const shared = network && (await checkShared(folder, network));
+  return {
+    problems: [...own.problems, ...(shared?.problems ?? [])],
+    notes: [...own.notes, ...(shared?.notes ?? [])],
+  };
 }
 
 /** Level 2: installed in a witness project, then what the project checks of its code. */
@@ -177,7 +191,7 @@ export async function checkExtensionFully(input: CheckInput): Promise<number> {
     // What a level could not look at: said, and no failure.
     let notes: string[] = [];
     if (!skipped) {
-      if (level === "files") ({ problems, notes } = await checkExtensionFolder(input.folder));
+      if (level === "files") ({ problems, notes } = await files(input));
       else problems = level === "build" ? await build(input) : await tests(input);
     }
     if (skipped) input.out(`- ${TITLES[level]}: not run, fix the level before it first\n`);

@@ -7,7 +7,7 @@
  */
 
 /** Tried in this order: a longer form comes before the one it contains. */
-const TEMPLATES = {
+export const TEMPLATES = {
   brokenPlan: "The plan of {{extension}} is not valid",
   missingPackage:
     "The catalog of pnpm-workspace.yaml has no {{package}}, which {{extension}} needs",
@@ -143,6 +143,10 @@ const TEMPLATES = {
   stillCalls: "{{path}} still calls {{call}}: it fails without the extension",
   stillUses: "{{path}} still uses the event {{event}}: it fails without the extension",
   callsCut: "some calls may not be listed: the search of the project was cut short",
+  baseInvalid:
+    "The base address {{base}} is not valid: start with a slash and use letters, digits, - and _ only, like /billing",
+  notElement: "{{id}} is not an element of {{extension}}",
+  elementLocked: "{{id}} cannot be turned off: {{name}} needs it",
 };
 
 export type Message =

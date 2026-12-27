@@ -1,6 +1,6 @@
 import { createInterface } from "node:readline/promises";
 
-import { checkExtensionFully } from "#src/check-extension";
+import { type CheckInput, checkExtensionFully } from "#src/check-extension";
 import { devAssets } from "#src/dev-assets";
 import { spawnCommand } from "#src/dev-process";
 import { publishExtension } from "#src/publish";
@@ -20,6 +20,7 @@ export function runPublish(
   folder: string,
   flags: { yes: boolean; dryRun: boolean },
   io: { out: (text: string) => void; err: (text: string) => void },
+  network: CheckInput["network"],
 ) {
   return publishExtension({
     folder,
@@ -35,6 +36,7 @@ export function runPublish(
         out: io.out,
         err: io.err,
         level: undefined,
+        network,
       }),
     ask: askOnTerminal,
     out: io.out,

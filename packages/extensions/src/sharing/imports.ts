@@ -1,6 +1,7 @@
 import { posix } from "node:path";
 
 import { withoutComments, withoutTexts } from "../code-text";
+import { EXTENSION_ID, EXTENSION_KEY, idOfKey } from "../extension-id";
 
 /**
  * What the extensions share with each other (ADR 0109), read from their text: an author shares what
@@ -11,10 +12,8 @@ import { withoutComments, withoutTexts } from "../code-text";
 /** The one file others may import, at the root of an extension. */
 export const PUBLIC_FILE = "public.ts";
 
-export const ID = String.raw`[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*`;
-const KEY = String.raw`[a-z0-9][a-z0-9-]*--[a-z0-9][a-z0-9-]*`;
 /** The name the author writes, or the one an install gives it in the project. */
-const FROM = String.raw`(["'])(?:#extensions\/(${ID})|@repo\/(${KEY})\/public)`;
+const FROM = String.raw`(["'])(?:#extensions\/(${EXTENSION_ID})|@repo\/(${EXTENSION_KEY})\/public)`;
 
 export type SharedImport = {
   /** `neithly-com/mail`. */
@@ -25,7 +24,7 @@ export type SharedImport = {
   names: string[];
 };
 
-const idOf = (id: string | undefined, key = "") => id ?? key.replace("--", "/");
+const idOf = (id: string | undefined, key = "") => id ?? idOfKey(key);
 
 /** What a clause takes: `{ a, type B as C }` is `a` and `B`, `* as mail` what follows `mail.`. */
 function namesIn(clause: string, code: string): string[] {
@@ -110,7 +109,7 @@ export const scopedImports = (text: string): string[] => [
   ...new Set(
     [
       ...withoutTexts(text).matchAll(
-        /(?:\bfrom|\bimport)\s*\(?\s*["']@([a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*)["'/]/g,
+        new RegExp(String.raw`(?:\bfrom|\bimport)\s*\(?\s*["']@(${EXTENSION_ID})["'/]`, "g"),
       ),
     ].map((each) => each[1] ?? ""),
   ),

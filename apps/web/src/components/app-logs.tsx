@@ -47,7 +47,8 @@ const LEVEL_TONE: Record<string, string> = {
   fatal: "bg-status-failed/15 text-status-failed",
   error: "bg-status-failed/15 text-status-failed",
   warn: "bg-status-waiting/15 text-status-waiting",
-  info: "bg-status-running/15 text-status-running",
+  // 10 %, not 15: with 15 the label read at 4.47:1, under the 4.5:1 it needs, in light and dark.
+  info: "bg-status-running/10 text-status-running",
   debug: "bg-muted text-muted-foreground",
   trace: "bg-muted text-muted-foreground",
 };

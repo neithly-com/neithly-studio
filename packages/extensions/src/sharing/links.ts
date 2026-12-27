@@ -1,12 +1,12 @@
 import { posix } from "node:path";
 
 import { isImportedAfter, mapTokens } from "../code-text";
-import { ID } from "./imports";
+import { EXTENSION_ID, keyOfId } from "../extension-id";
 
 /** What the tool writes in the package of an extension that has optional ones: which are there. */
 export const LINKS_FILE = "extension-links.ts";
 
-const NAME = new RegExp(String.raw`^(["'])#extensions\/(${ID})\1$`);
+const NAME = new RegExp(String.raw`^(["'])#extensions\/(${EXTENSION_ID})\1$`);
 
 /**
  * A file as an install writes it: each shared import from the package of the extension in the
@@ -18,7 +18,7 @@ export function withSharedImports(path: string, text: string) {
     const id = NAME.exec(token)?.[2];
     if (id === undefined || !isImportedAfter(before)) return token;
     if (before[1] !== "optional" || before[0] !== "(") {
-      return token.replace(`#extensions/${id}`, `@repo/${id.replace("/", "--")}/public`);
+      return token.replace(`#extensions/${id}`, `@repo/${keyOfId(id)}/public`);
     }
     isLinked = true;
     return `${token}, extensionLinks`;
@@ -51,7 +51,6 @@ export function linksText(links: readonly ExtensionLink[]) {
   if (links.length === 0) return null;
   const sorted = links.toSorted((a, b) => (a.id < b.id ? -1 : 1));
   const present = sorted.filter((each) => each.installed);
-  const keyOf = (id: string) => id.replace("/", "--");
   const nameOf = (id: string) => `extension${sorted.findIndex((each) => each.id === id) + 1}`;
   return [
     "// Written by the tool (ADR 0109): the extensions this one adapts to, and which are installed.",
@@ -59,7 +58,7 @@ export function linksText(links: readonly ExtensionLink[]) {
     ...(sorted.some((each) => !each.installed && each.names.some(({ called }) => called))
       ? ['import type { AbsentFunction } from "@repo/extension-sdk";']
       : []),
-    ...present.map(({ id }) => `import * as ${nameOf(id)} from "@repo/${keyOf(id)}/public";`),
+    ...present.map(({ id }) => `import * as ${nameOf(id)} from "@repo/${keyOfId(id)}/public";`),
     "",
     "export const extensionLinks = {",
     ...sorted.map((link) => {
