@@ -49,7 +49,7 @@ export function bodyFor(event: SignEvent, source: string | undefined) {
   return `${verdict}: signed for the review ${source}.`;
 }
 
-type PullRequest = {
+export type PullRequest = {
   number: number;
   state?: string;
   base?: { ref: string };
@@ -106,7 +106,7 @@ async function adminsAmong(token: string, repository: string, logins: ReadonlySe
   return admins;
 }
 
-async function sign(read: string, write: string, repository: string, pull: PullRequest) {
+export async function sign(read: string, write: string, repository: string, pull: PullRequest) {
   // A fork gets no signature: its branch is not the owner's. Nor a pull request that is closed or
   // aimed elsewhere than `dev`, which the list of the open ones never held and one read may.
   if (pull.head.repo?.full_name !== repository) return;
