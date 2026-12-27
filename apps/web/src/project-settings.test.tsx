@@ -61,7 +61,7 @@ const repositoryTab = `${settings}?tab=repository`;
  * common table names itself once, so when its frame scrolls the region of the frame carries the
  * name and the table has none (`TableFrame`). Wide enough or not, the same table is read.
  */
-const branchesTable = (screen: Awaited<ReturnType<typeof renderApp>>) =>
+const branchesTable = (screen: Pick<Awaited<ReturnType<typeof renderApp>>, "getByRole">) =>
   screen.getByRole("region", { name: "Branches des environnements" }).first().getByRole("table");
 
 /** The smallest PNG there is: 1 px, signature included. */
