@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createHmac, hkdfSync } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
@@ -25,7 +25,7 @@ import {
   type OnApplicationShutdown,
   type OnModuleInit,
 } from "@nestjs/common";
-import { type DraftSource, KEPT_VERSION, readFile, versionStarts } from "@repo/element-index";
+import type { DraftSource } from "@repo/element-index";
 import {
   generatedBytes,
   type Lock,
@@ -35,8 +35,8 @@ import {
 } from "@repo/extensions/apply";
 import { withoutDecisions } from "@repo/schemas/builds";
 
-import { BranchIndexes, HISTORY_LIMITS, INDEX_LIMITS } from "#src/branch-index";
-import { type Account, baseEnv, CommandError, runCommand } from "#src/command";
+import { BranchIndexes } from "#src/branch-index";
+import { type Account, baseEnv, runCommand } from "#src/command";
 import { type AppRun, runOf, spawnOf } from "#src/dev/app-run";
 import { DevBackends, DevUnavailable } from "#src/dev/dev-backends";
 import { DEV_MEMORY, DevProcess, killProcessesIn } from "#src/dev/dev-process";
@@ -60,7 +60,7 @@ import {
   SESSIONS_PER_PROJECT,
 } from "#src/language-servers/language-server";
 import { Locks } from "#src/locks";
-import { type Fix, FixRefused, fixStatements, literal } from "#src/migrations/migration-fix";
+import { FixRefused, literal } from "#src/migrations/migration-fix";
 import { fixTableFile } from "#src/migrations/migration-fix-tables";
 import {
   answersOf,
@@ -76,7 +76,7 @@ import {
 import { chained, UnknownHistory, without } from "#src/migrations/migration-history";
 import { type MigrationCheck, replayMigrations } from "#src/migrations/migration-replay";
 import { type Blocker, type Trial, tryMigrations } from "#src/migrations/migration-trial";
-import { engineDrops, migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
+import { migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
 import { branchName, InvalidRequest, projectId as validProjectId, PROJECT_ID } from "#src/names";
 import {
   blockedPackages,
@@ -120,298 +120,54 @@ import {
   repositoriesFolder,
   repositoryDir,
 } from "#src/repository-home";
-import { patternOf, type SearchQuery } from "#src/search";
-import { runSearch } from "#src/searcher";
 import { extensionStore } from "#src/toolchains/extensions";
 import { pnpmCommand } from "#src/toolchains/pnpm";
 import { kindOfFolder, Toolchains, toolsOf } from "#src/toolchains/toolchains";
 import { defaultWorkspacesDir, repositoryAround } from "#src/workspaces-dir";
+import { exePathScript } from "#src/workspaces/exe-path";
+import {
+  type SearchRequest,
+  type RemoteInput,
+  type ToolCodeConflictInput,
+  type DevInput,
+  type LockfileInput,
+  type MigrationsInput,
+} from "#src/workspaces/inputs";
+import { interrupted, indexFile, failureOutput } from "#src/workspaces/job-helpers";
+import {
+  MAX_FILE_BYTES,
+  MAX_MIGRATION_FILES,
+  START_STOPS,
+  COMPARE_LIMITS,
+  REPLAYS,
+  OWN_COMMITS,
+} from "#src/workspaces/limits";
+import {
+  fillMigrations,
+  refuseEngineDrops,
+  GENERATE,
+  GENERATE_ENV,
+  LOCKFILE,
+  MANIFESTS,
+  MIGRATIONS,
+  migrationName,
+  ofCommits,
+  stillUnwritten,
+} from "#src/workspaces/migration-files";
+import { BranchReads } from "#src/workspaces/reads";
+import { WorkspaceRemotes } from "#src/workspaces/remotes";
+import {
+  type StepRun,
+  type Live,
+  type LanguageServerSlot,
+  type ServerCommand,
+  APP_FOLDER,
+  type Fill,
+  type WrittenFile,
+} from "#src/workspaces/workspace-types";
 
-/** The largest file the editor gets: larger ones are refused. */
-export const MAX_FILE_BYTES = 2 * 1024 * 1024;
-
-/**
- * The largest file whose bytes the console gets, to show an image or download a file: more than
- * the editor's, as a binary file is not typed in. Sent in base64, a third larger.
- */
-export const MAX_RAW_BYTES = 20 * 1024 * 1024;
-
-/**
- * The largest zip of a branch the console downloads (« Télécharger le code »): a generated
- * project weighs less than a megabyte, its images and fixtures aside. Sent in base64 as well.
- */
-export const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024;
-
-/** The most files a migrations job commits at once: drizzle-kit writes two per migration. */
-const MAX_MIGRATION_FILES = 1000;
-
-/**
- * The program that prints where the binary of the project's TypeScript is. TypeScript 7.1 takes
- * the Node modules it needs as an argument (`getExePath({ fs, module, path, url })`), where 7.0
- * took none and ignores one: both work given the modules. Called with none, 7.1 threw, the
- * language server did not start and the console said « not responding ».
- */
-export const exePathScript = (locate: string) =>
-  [
-    'import fs from "node:fs";',
-    'import module from "node:module";',
-    'import path from "node:path";',
-    'import url from "node:url";',
-    `import exe from ${JSON.stringify(locate)};`,
-    "console.log(exe({ fs, module, path, url }));",
-  ].join(" ");
-
-/** The most paths the list of a branch's files gives: the palette's, not a copy of the repository. */
-const FILES_LIMIT = 20_000;
-/** How far back the code of a version is looked for, and how many files are read at a time. */
-const SOURCE_LIMITS = { commits: 2000, bytes: INDEX_LIMITS.bytes, batch: 100 };
-/**
- * What a search reads of a branch: its text files, each up to 1 MiB, the first 5,000 by path and
- * 32 MiB in all. A larger file is rarely code, and a project past these is left partly unread.
- */
-const SEARCH_LIMITS = { files: 5000, bytes: 1024 * 1024, total: 32 * 1024 * 1024 };
-/** The most lines a search finds: past them it says there are more. */
-const SEARCH_RESULTS = 2000;
-/**
- * How many times an application of Dev may stop before it answers /health once deployed: one stop
- * may be a moment (a port still held), three in a row are a start that fails.
- */
-const START_STOPS = 3;
-
-/** How long a search has to match, the start of its process included. */
-const SEARCH_TIMEOUT_MS = 5000;
-/** How much of a text a NUL byte makes it binary in, as git and the editor read it. */
-const BINARY_PREFIX = 8000;
-
-/** A search in the files of a branch, with the drafts that stand for their files. */
-export type SearchRequest = SearchQuery & {
-  branch: string;
-  /** `content` null: a draft that deletes its file. */
-  drafts: { path: string; content: string | null }[];
-};
-
-export type RemoteInput = { url: string; token?: string | undefined };
-
-/**
- * A step of a job: an exit code other than 0 is an answer (it failed), not an error. It may tell
- * `live` what its command writes as it comes, which the job shows until the step ends; then the
- * output it resolves with takes its place.
- */
-type StepRun = (live: Live) => Promise<{ exitCode: number; output: string }>;
-
-/** A file in conflict to read, and the names git's marks give its two sides. */
-type ToolCodeConflictInput = { path: string; source: string; target: string };
-
-/** Hears what a step's command writes as it comes. */
-type Live = (text: string) => void;
-
-/** A language server of a project: counted once asked for, its process known once it runs. */
-type LanguageServerSlot = { server: ChildProcess | undefined; kind: "typescript" | "lint" };
-
-/**
- * How a language server starts: what its account runs once the session has its slot (finding
- * TypeScript's binary, installing a guest's tools), then its program in its folder.
- */
-type ServerCommand = {
-  start: (account: Awaited<ReturnType<Isolation["account"]>>) => Promise<{
-    program: string;
-    args: string[];
-    cwd: string;
-    env: Record<string, string>;
-  }>;
-};
-
-/** A folder of `apps/`, as the editor names the application of a guest's language server. */
-const APP_FOLDER = /^(?!\.)[A-Za-z0-9._-]{1,100}$/;
-
-/**
- * What the API asks of a project's Dev: its branch, and the admin key of each application. A
- * branch the repository lacks is made from its default branch, pushed with the token. `anyway`:
- * deployed though the migration of the branch could not be written, as someone asks by hand.
- */
-export type DevInput = {
-  branch: string;
-  apps: { id: string; adminKey: string }[];
-  /** What a person gave Dev (ADR 0084). */
-  variables?: Record<string, string>;
-  token?: string | undefined;
-  anyway?: boolean;
-};
-
-/** What the API asks of a job that commits what it wrote: on its branch, as whom, pushed how. */
-export type LockfileInput = {
-  branch: string;
-  message: string;
-  author: { name: string; email: string };
-  token?: string | undefined;
-};
-
-/** What the API asks of a migrations job: the commit it makes of what drizzle-kit wrote. */
-export type MigrationsInput = {
-  branch: string;
-  /** The name drizzle-kit gives the migration: `init` for the first one. */
-  name?: string | undefined;
-  message: string;
-  author: { name: string; email: string };
-  token?: string | undefined;
-  /** The answers to the questions drizzle-kit asked the job before: rename or new. */
-  hints?: MigrationHint[] | undefined;
-  /**
-   * Puts the migrations of two branches in a row first, in a commit of its own with this message:
-   * those drizzle-kit finds in conflict, and writes none after.
-   */
-  repair?: { message: string } | undefined;
-  /**
-   * Removes these migrations first, by their folders, in a commit of its own with this message:
-   * all those that block Dev (`blockingMigrations`), none else.
-   */
-  remove?: { message: string; migrations: string[] } | undefined;
-  /**
-   * The fixes of the columns Dev would refuse (ADR 0087), one for each, or `undoAll`: the table
-   * files are corrected and the pending migrations removed in a commit of its own with this
-   * message, then the migration is written again, with the values in its SQL.
-   */
-  fix?: { message: string; fixes: Fix[]; undoAll?: boolean | undefined } | undefined;
-};
-
-/** A fix with the blocker it answers: what writes its part of the SQL needs the type. */
-type Fill = { fix: Fix; blocker: Extract<Blocker, { column: string }> };
-
-type WrittenFile = { path: string; content: string };
-
-/**
- * Puts the fixes in the SQL of the migrations drizzle-kit wrote: each in the first migration that
- * has the statement it changes. One that none has, a column the schema no longer asks for, stops
- * the commit: nothing is written that would not do what the person chose.
- */
-function fillMigrations(changes: WrittenFile[], fills: Fill[]): WrittenFile[] {
-  const sqls = changes.map((change) => change.content);
-  for (const { fix, blocker } of fills) {
-    if (
-      blocker.kind === "duplicate" ||
-      fix.action === "undo" ||
-      (fix.action === "optional" && blocker.kind !== "reference")
-    )
-      continue;
-    const at = sqls.findIndex((sql, place) => {
-      if (!changes[place]!.path.endsWith("/migration.sql")) return false;
-      try {
-        return fixStatements(sql, blocker, fix) !== sql;
-      } catch {
-        return false;
-      }
-    });
-    if (at < 0) {
-      throw new Error(`The migration written holds no statement for ${fix.table}.${fix.column}`);
-    }
-    sqls[at] = fixStatements(sqls[at]!, blocker, fix);
-  }
-  return changes.map((change, place) => ({ path: change.path, content: sqls[place]! }));
-}
-
-/**
- * Stops the commit of a migration that removes the workflow engine: its tables hold the runs and
- * the registry of every workflow, and a `schema.ts` that lost one export (a push, a merge, a
- * file taken away) is not a decision to lose them. The job fails, which holds Dev on the version
- * that runs, with its rows, as for any migration that could not be written.
- */
-function refuseEngineDrops(changes: WrittenFile[]): WrittenFile[] {
-  const dropped = changes
-    .filter((change) => change.path.endsWith("/migration.sql"))
-    .flatMap((change) => engineDrops(change.content));
-  if (dropped.length === 0) return changes;
-  throw new Error(
-    "The migration would delete the tables of the workflow engine, with every run and the registry of the workflows, and the tool does not write that. " +
-      "Check that packages/db/src/schema.ts still exports @repo/workflow/tables. " +
-      "If you mean to remove the engine, write the migration with drizzle-kit on your machine and commit it with the schema: the tool then has nothing left to write.",
-  );
-}
-
-/** drizzle-kit generate of a project, as its package has it. */
-const GENERATE = ["--filter", "@repo/db", "db:generate"];
-/** drizzle-kit generate reads the schema only: the address it is given is never reached. */
-const GENERATE_ENV = { DATABASE_URL: "postgres://generate@127.0.0.1:1/generate" };
-
-/** What pnpm resolved of the packages of a project: its installs take nothing else. */
-const LOCKFILE = "pnpm-lock.yaml";
-/** The files it resolves them from. Drafts of one leave the lockfile behind until their commit. */
-const MANIFESTS = /(?:^|\/)package\.json$|^pnpm-workspace\.yaml$/;
-
-/** Where drizzle-kit writes the migrations of a project, as `pnpm bootstrap` has them. */
-const MIGRATIONS = "packages/db/migrations";
-/** The migration a file belongs to: its folder there, its date and its name. */
-const migrationName = (path: string) => path.slice(MIGRATIONS.length + 1).split("/")[0]!;
-
-/** An answer of git about commits, or no when the repository no longer has one of them. */
-async function ofCommits(ask: () => Promise<boolean>) {
-  try {
-    return await ask();
-  } catch (error) {
-    if (error instanceof CommandError && error.reason === "exit") return false;
-    throw error;
-  }
-}
-
-/**
- * Whether the migration of `failed`, a commit it could not be written after, is still missing at
- * `head`, for who is at `had`: not if they have that commit already, nor once one more was
- * written. Changing those that were there writes nothing of what is missing (M4).
- */
-const stillUnwritten = (repository: Repository, failed: string, head: string, had: string | null) =>
-  // A commit the repository no longer has, its history rewritten: that job says nothing of it.
-  ofCommits(async () => {
-    if (had !== null && (await repository.isAncestor(failed, had))) return false;
-    const added = await repository.addedFiles(failed, head, MIGRATIONS);
-    return !added.some((path) => path.endsWith("/migration.sql"));
-  });
-
-/**
- * What the comparison of two branches lists (ADR 0029): enough commits and files for a page to
- * show, with their totals; every migration the target lacks, read as a migrations job reads them.
- */
-const COMPARE_LIMITS = {
-  commits: 250,
-  files: 1000,
-  migrations: { folder: MIGRATIONS, files: MAX_MIGRATION_FILES, bytes: MAX_FILE_BYTES },
-};
-
-/** The replays of migrations kept: one for each merge request a person has before them. */
-const REPLAYS = 50;
-
-/** The most commits listed of those a branch alone has, before its deletion (K32). */
-const OWN_COMMITS = 50;
-
-/** A migrations job as a restart leaves it: nothing written of the tables of `head`. */
-const interrupted = (job: Job, head: string): Job => ({
-  ...job,
-  commit: head,
-  status: "failed",
-  startedAt: job.createdAt,
-  endedAt: job.createdAt,
-  steps: job.steps.map((step, at) => ({
-    ...step,
-    status: "skipped",
-    ...(at === 0 && { output: "The tool restarted before this migration was written\n" }),
-  })),
-});
-
-/**
- * The git index of a checkout's folder, next to it. No folder of a branch takes that name: a `~`
- * in it stands for a `/` of the branch name, and no part of a branch name starts with `.`.
- */
-function indexFile(folder: string) {
-  return `${folder}~.index`;
-}
-
-/** What a step that threw shows: the end of what its command wrote, then why it was stopped. */
-function failureOutput(error: unknown) {
-  if (error instanceof CommandError && error.reason !== "exit") {
-    const written = tail(`${error.stdout}${error.stderr}`);
-    const separator = written === "" || written.endsWith("\n") ? "" : "\n";
-    return `${written}${separator}Stopped: ${error.message}`;
-  }
-  return messageOf(error);
-}
+// The test of the paths of the language server reads it here: kept for it.
+export { exePathScript } from "#src/workspaces/exe-path";
 
 /**
  * The workspaces of the projects: a folder each, with a bare git repository. What moves the
@@ -424,6 +180,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   /** The one copy of the packages the projects link from; undefined when each keeps its own. */
   private readonly sharedStore: SharedStore | undefined;
   private readonly locks = new Locks();
+  private readonly remotes = new WorkspaceRemotes({
+    locks: this.locks,
+    repository: (projectId) => this.repository(projectId),
+    summary: (repository) => this.summary(repository),
+    auth: (token) => this.auth(token),
+    remoteUrl: (url) => this.remoteUrl(url),
+  });
   /** The replays of migrations, by project and heads, the oldest first (K29). */
   private readonly replays = new Map<string, Promise<MigrationCheck>>();
   private readonly board = new JobBoard();
@@ -437,6 +200,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(WorkspacesService.name);
   /** The element indexes of the branches, by commit and with drafts (`branch-index.ts`). */
   private readonly indexes = new BranchIndexes(this.logger);
+  private readonly reads = new BranchReads({
+    locks: this.locks,
+    repository: (projectId) => this.repository(projectId),
+    indexes: this.indexes,
+  });
   /** The language servers of each project, starting or running. */
   private readonly languageServers = new Map<string, Set<LanguageServerSlot>>();
   /** The projects being deleted: their jobs skip what is left, nothing of theirs starts. */
@@ -3345,177 +3113,51 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   tree(projectId: string, branch: string, path: string) {
-    return this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      return { branch, path, entries: await repository.tree(branch, path) };
-    });
+    return this.reads.tree(projectId, branch, path);
   }
 
   /** The paths of every file of a branch, for the palette of the console (ADR 0020). */
   files(projectId: string, branch: string) {
-    return this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      const { paths, truncated } = await repository.files(branchName(branch), FILES_LIMIT);
-      return { branch, paths, truncated };
-    });
+    return this.reads.files(projectId, branch);
   }
 
-  /**
-   * The element index of a branch: its workflows, functions, events and tables, and what is wrong
-   * with them. Kept by commit; the outline of each workflow is left out (the console reads it from
-   * the file it opens).
-   */
+  /** The element index of a branch, kept by commit (`BranchReads.index`). */
   index(projectId: string, branch: string) {
-    return this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      const head = await repository.requireHead(branch);
-      return { branch, ...(await this.indexes.commit(projectId, repository, head)) };
-    });
+    return this.reads.index(projectId, branch);
   }
 
-  /**
-   * The same index with the drafts of the branch over its head (#2093): what the branch will be
-   * once committed. Said so when it cannot be made (`atCommit`) and how long it took (`tookMs`).
-   */
+  /** The same index with the drafts of the branch over its head (#2093). */
   async indexWithDrafts(projectId: string, branch: string, drafts: DraftSource[]) {
-    // The lock is held to read the head, not while the index is made: a commit is immutable, and a
-    // writer of the project would wait for seconds behind a computation it does not touch.
-    const { repository, head } = await this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      return { repository, head: await repository.requireHead(branch) };
-    });
-    const made = await this.indexes.withDrafts(projectId, repository, branch, head, drafts);
-    return { branch, ...made };
+    return this.reads.indexWithDrafts(projectId, branch, drafts);
   }
 
-  /**
-   * Where the code of version `version` of the workflow `slug` is (ADR 0022): in the branch
-   * itself, or in the newest commit of its history that has it, for the console to restore it
-   * for the runs it blocks.
-   */
+  /** Where the code of version `version` of the workflow `slug` is (ADR 0022). */
   async versionSource(projectId: string, branch: string, slug: string, version: number) {
-    const declares = (path: string, text: string) =>
-      readFile(path, text).elements.some(
-        (element) =>
-          element.kind === "workflow" && element.slug === slug && element.version === version,
-      );
-    const index = await this.index(projectId, branch);
-    const here = index.elements.find(
-      (element) =>
-        element.kind === "workflow" && element.slug === slug && element.version === version,
-    );
-    if (here) return { branch, inHead: true, path: here.path, commit: index.head, content: null };
-    return this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      const found = await repository.findWorkflowFile(index.head, declares, SOURCE_LIMITS);
-      if (!found) {
-        throw new NotFound(`No commit of ${branch} has version ${version} of ${slug}`);
-      }
-      return { branch, inHead: false, path: found.path, commit: found.commit, content: found.text };
-    });
+    return this.reads.versionSource(projectId, branch, slug, version);
   }
 
-  /**
-   * When each version of the workflow `slug` started on the branch, and why (ADR 0022,
-   * « v4 · abc1234 »): read in the history of its file, as far as the index reads it.
-   */
-  /** When the commits were made: `{ dates: { <full sha>: <ISO date> } }`. */
   async commitDates(projectId: string, shas: string[]) {
-    return this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      return { dates: await repository.commitDates(shas) };
-    });
+    return this.reads.commitDates(projectId, shas);
   }
 
   async versionHistory(projectId: string, branch: string, slug: string) {
-    const index = await this.index(projectId, branch);
-    const workflow = index.elements.find(
-      (element) =>
-        element.kind === "workflow" && element.slug === slug && !KEPT_VERSION.test(element.path),
-    );
-    if (!workflow) throw new NotFound(`No workflow ${slug} in ${branch}`);
-    return this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      const history =
-        (await repository.workflowHistory(index.head, [workflow.path], HISTORY_LIMITS)).get(
-          workflow.path,
-        ) ?? [];
-      const { versions, complete } = versionStarts(workflow.path, history, {
-        bounded: history.length >= HISTORY_LIMITS.perFile,
-      });
-      return { branch, head: index.head, path: workflow.path, versions, complete };
-    });
+    return this.reads.versionHistory(projectId, branch, slug);
   }
 
   file(projectId: string, branch: string, path: string, commit?: string) {
-    return this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      return { branch, ...(await repository.readFile(branch, path, MAX_FILE_BYTES, commit)) };
-    });
+    return this.reads.file(projectId, branch, path, commit);
   }
 
-  /** The bytes of a file of a branch, whatever they hold, in base64: an image, a download. */
   raw(projectId: string, branch: string, path: string) {
-    return this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      const { bytes, ...blob } = await repository.readBlob(branch, path, MAX_RAW_BYTES);
-      return { branch, ...blob, content: bytes.toString("base64") };
-    });
+    return this.reads.raw(projectId, branch, path);
   }
 
-  /** The committed files of a branch as a zip, in base64: the code of a project with no remote. */
   archive(projectId: string, branch: string, prefix: string) {
-    return this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      const { commit, bytes } = await repository.archive(branch, prefix, MAX_ARCHIVE_BYTES);
-      return { branch, commit, size: bytes.length, content: bytes.toString("base64") };
-    });
+    return this.reads.archive(projectId, branch, prefix);
   }
 
-  /**
-   * Searches the text files of a branch (Ctrl Maj F in the editor), each draft the API sends in
-   * place of its file. Read first, then matched in a process apart, which has SEARCH_TIMEOUT_MS: a
-   * pattern that backtracks without end holds neither the project, whose deletion waits for its
-   * reads, nor the executor. A regular expression that does not read is refused before anything is
-   * read.
-   */
   async search(projectId: string, input: SearchRequest) {
-    try {
-      patternOf(input);
-    } catch (error) {
-      throw new InvalidRequest(`The pattern does not read: ${(error as Error).message}`);
-    }
-    const read = await this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      const head = await repository.requireHead(input.branch);
-      return { head, ...(await repository.textFiles(head, () => true, SEARCH_LIMITS)) };
-    });
-    const drafted = new Set(input.drafts.map((draft) => draft.path));
-    const files = [
-      ...read.files
-        .filter((file) => !drafted.has(file.path))
-        .map((file) => ({ ...file, draft: false })),
-      ...input.drafts.flatMap((draft) =>
-        draft.content === null ? [] : [{ path: draft.path, text: draft.content, draft: true }],
-      ),
-    ]
-      .filter((file) => !file.text.slice(0, BINARY_PREFIX).includes("\0"))
-      // By code point, as git sorts paths.
-      .toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-    const { query, caseSensitive, wholeWord, regex } = input;
-    const found = await runSearch(
-      { query, caseSensitive, wholeWord, regex, files, limit: SEARCH_RESULTS },
-      SEARCH_TIMEOUT_MS,
-    );
-    return {
-      branch: input.branch,
-      head: read.head,
-      files: found?.files ?? [],
-      total: found?.total ?? 0,
-      truncated: found?.truncated ?? false,
-      partial: read.truncated,
-      timedOut: found === undefined,
-    };
+    return this.reads.search(projectId, input);
   }
 
   /**
@@ -3754,84 +3396,32 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   fetch(projectId: string, token: string | undefined) {
-    return this.locks.run(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      if ((await repository.remoteUrl()) === null) {
-        throw new Conflict("This project has no remote repository", "no_remote");
-      }
-      await repository.fetch(this.auth(token));
-      return this.summary(repository);
-    });
+    return this.remotes.fetch(projectId, token);
   }
 
   /** Whether the remote answers with this token, without the lock: it changes nothing. */
   async checkRemote(projectId: string, token: string | undefined) {
-    const { repository } = await this.repository(projectId);
-    if ((await repository.remoteUrl()) === null) {
-      throw new Conflict("This project has no remote repository", "no_remote");
-    }
-    await repository.checkRemote(this.auth(token));
+    return this.remotes.checkRemote(projectId, token);
   }
 
-  /**
-   * The commits the remote has that the project does not, by branch, without the lock: it moves no
-   * branch, it only reads the remote into refs of its own.
-   */
+  /** The commits the remote has that the project does not, by branch, without the lock. */
   async remoteAhead(projectId: string, token: string | undefined) {
-    const { repository } = await this.repository(projectId);
-    if ((await repository.remoteUrl()) === null) {
-      throw new Conflict("This project has no remote repository", "no_remote");
-    }
-    const branches = await repository.remoteAhead(this.auth(token));
-    return { branches, kept: await repository.rewritten() };
+    return this.remotes.remoteAhead(projectId, token);
   }
 
-  /**
-   * Links a remote to a project that had none: the remote must be empty, and gets every branch. It
-   * is the project's once it has them, as a page may read the project meanwhile.
-   */
+  /** Links a remote to a project that had none: the remote must be empty, and gets every branch. */
   async linkRemote(
     projectId: string,
     remote: RemoteInput & {
       commit?: Pick<CommitInput, "message" | "author" | "changes"> | undefined;
     },
   ) {
-    const url = this.remoteUrl(remote.url);
-    return this.locks.run(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      if ((await repository.remoteUrl()) !== null) {
-        throw new Conflict("This project already has a remote repository", "has_remote");
-      }
-      const auth = this.auth(remote.token);
-      if (!(await repository.remoteIsEmpty(url, auth))) {
-        throw new Conflict("The remote repository is not empty", "remote_not_empty");
-      }
-      let added: { branch: string; commit: string; parent: string | null } | undefined;
-      if (remote.commit) {
-        const branch = await repository.defaultBranch();
-        const parent = await repository.head(branch);
-        added = await repository.commit({ ...remote.commit, branch, parent });
-      }
-      try {
-        await repository.pushAll(url, auth);
-      } catch (error) {
-        // Refused: the commit would stay, and be refused again with the box unticked.
-        if (added) await repository.takeBack(added);
-        throw error;
-      }
-      await repository.setRemote(url);
-      return this.summary(repository);
-    });
+    return this.remotes.linkRemote(projectId, remote);
   }
 
   /** Unlinks the remote: the branches stay as they are here, and nothing changes there. */
   async unlinkRemote(projectId: string) {
-    return this.locks.run(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      // Gone already is done: the API may ask again after an answer it did not get.
-      if ((await repository.remoteUrl()) !== null) await repository.removeRemote();
-      return this.summary(repository);
-    });
+    return this.remotes.unlinkRemote(projectId);
   }
 }
 

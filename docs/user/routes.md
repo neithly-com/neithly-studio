@@ -4,7 +4,7 @@ The routes of a controller are drawn and changed in the editor. Pick a route in 
 
 ## New route
 
-**New route…** is in the **+** menu of the explorer, in the right-click menu of a folder, and under the list of the routes of a controller. From a folder, the window first asks the **Controller** the route goes in: the one the folder's module lists, or the one to choose when it lists several. **New controller…** makes one (a file name, an optional path prefix and a folder) and lists it in the module with the route in it; it is already chosen when the module lists none. **Route with workflow** stays in the same window: pick a workflow that exists (it says which route it already has, if any), then the method, the path, the answer and who may call it; the new route runs the workflow too, and the first stays. **New workflow** makes the workflow in the same window, with its route in the controller chosen above, and an optional **Summary** for that route. Opened from a controller file, the window proposes that controller first. Then it asks what answers:
+**New route…** is in the **+** menu of the explorer, in the right-click menu of a folder, and under the list of the routes of a controller. From a folder, the window first asks the **Controller** the route goes in: the one the folder's module lists, or the one to choose when it lists several. **New controller…** makes one (a file name, an optional path prefix and a folder) and lists it in the module with the route in it; it is already chosen when the module lists none. **Route with workflow** stays in the same window: pick a workflow that exists (it says which route it already has, if any), then the method, the path, the answer and who may call it; the new route runs the workflow too, and the first stays. **New workflow** makes the workflow in the same window, with its route in the controller chosen above, and an optional **Summary** for that route. Opened from a controller file, the window proposes that controller first. A controller whose constructor does not receive `Workflows` yet is given it, so a route that runs a workflow can be added to any controller. Then it asks what answers:
 
 | Choose                    | When                                                                                |
 | ------------------------- | ----------------------------------------------------------------------------------- |
@@ -45,7 +45,7 @@ A **Transaction** block keeps all its writes, or none. Add it with **+**, or rig
 | Dragging a block in or out      | Refused: the block would keep the wrong connection      |
 
 A block that is the value of a `return` is first put in a variable, which the route then returns, when a gesture needs it apart. Wrapping a workflow run in a transaction is refused, as it is not undone with it: put it after the transaction.
-A call to a method of a service that calls over HTTP itself is warned as well; a call the editor cannot follow, such as a method that calls another one, is not.
+A call to a method of a service that calls over HTTP is warned as well, whether it does so itself or through other methods of its class (followed up to five calls deep), and whatever name the class is imported under; a call the editor cannot follow, such as a method of another class, is not.
 
 ## Documentation
 

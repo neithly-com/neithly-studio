@@ -3,15 +3,29 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { LOCK_FILE, readLock } from "@repo/extensions/apply";
-import { buildPlans } from "@repo/extensions/build";
 import { ExtensionStore } from "@repo/extensions/store";
 import type { TableMatch } from "@repo/schemas";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { GitHub } from "#src/extensions/github";
 import type { MarketplaceService } from "#src/extensions/marketplace.service";
+import {
+  hashModule,
+  hookModule,
+  officialModule,
+  relatedModule,
+  servicesModule,
+  tableModule,
+  teamsModule,
+} from "#src/extensions/modules.fixture";
 import { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
 import { sdkFiles } from "#src/extensions/sdk-files";
+import {
+  bellModule,
+  chimeModule,
+  echoFile,
+  eventFile,
+} from "#src/extensions/workflow-modules.fixture";
 import type { ApplicationsService } from "#src/projects/applications.service";
 import type { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import type { DraftsService } from "#src/projects/branches/drafts.service";
@@ -95,6 +109,10 @@ function instance() {
   teamsModule(join(dir, "teams"));
   servicesModule(join(dir, "invoices"), "invoices", { asks: ["email", "files"] });
   servicesModule(join(dir, "smtp"), "smtp", { answers: "email" });
+  chimeModule(join(dir, "chime"));
+  relatedModule(join(dir, "tower"), "tower", { requires: [{ extension: "alice/chime" }] });
+  // Its plan says it starts on an event, its file at a time.
+  chimeModule(join(dir, "liar"), "liar", 'every: "minute"');
   relatedModule(join(dir, "needy"), "needy", { requires: [{ extension: "alice/hello" }] });
   relatedModule(join(dir, "pay"), "pay", {}, "2.0.0", { stripe: "^17.0.0" });
   writeFileSync(
@@ -115,282 +133,6 @@ function instance() {
   return new ExtensionStore(dir);
 }
 
-/** A module of the tool itself, by its id: what it writes besides depends on the project. */
-function officialModule(folder: string, name: string, shipped: string[] = ["src/index.ts"]) {
-  mkdirSync(join(folder, "plans"), { recursive: true });
-  for (const [path, content] of [
-    [
-      "extension.json",
-      JSON.stringify({
-        manifest: 2,
-        kind: "module",
-        id: `neithly-com/${name}`,
-        name,
-        version: "1.0.0",
-        targets: ["nestjs"],
-      }),
-    ],
-    [
-      ".source.json",
-      JSON.stringify({
-        repository: "neithly-com/neithly-studio-extensions",
-        folder: name,
-        ref: "v1.0.0",
-        commit: "e".repeat(40),
-        installedAt: "2026-12-20T00:00:00.000Z",
-      }),
-    ],
-    [
-      "plans/default.json",
-      JSON.stringify({ plan: 1, settings: {}, operations: [{ op: "files", paths: shipped }] }),
-    ],
-    ...shipped.map((path) => [path, '{ "version": 1, "roles": [] }\n']),
-  ] as [string, string][]) {
-    mkdirSync(join(folder, path, ".."), { recursive: true });
-    writeFileSync(join(folder, path), content);
-  }
-}
-
-/** A module `hash` with a node, `hash-text`. */
-function hashModule(folder: string) {
-  mkdirSync(join(folder, "plans"), { recursive: true });
-  mkdirSync(join(folder, "src"));
-  writeFileSync(
-    join(folder, "extension.json"),
-    JSON.stringify({
-      manifest: 2,
-      kind: "module",
-      id: "alice/hash",
-      name: "Hash",
-      version: "1.0.0",
-      targets: ["nestjs"],
-    }),
-  );
-  writeFileSync(
-    join(folder, ".source.json"),
-    JSON.stringify({
-      repository: "alice/extensions",
-      folder: "hash",
-      ref: "v1.0.0",
-      commit: "d".repeat(40),
-      installedAt: "2026-12-20T00:00:00.000Z",
-    }),
-  );
-  writeFileSync(
-    join(folder, "src/hash-text.node.ts"),
-    'import { z } from "zod";\n\nexport default defineNode({ name: "Hash", input: z.object({ text: z.string() }), run });\n',
-  );
-  writeFileSync(
-    join(folder, "plans/default.json"),
-    JSON.stringify({
-      plan: 1,
-      settings: {},
-      operations: [
-        { op: "files", paths: ["src/hash-text.node.ts"] },
-        { op: "node", file: "src/hash-text.node.ts", category: "text" },
-      ],
-    }),
-  );
-}
-
-const eventFile = (name: string) =>
-  `import { event } from "@neithly-com/sdk";\nimport { z } from "zod";\n\nexport default event("${name}", { at: z.string() });\n`;
-
-/** A module that sends an event, `rung` (ADR 0097). */
-function bellModule(folder: string) {
-  relatedModule(folder, "bell", {
-    permissions: { events: ["rung"] },
-    engines: { "neithly-studio": ">=2026.12.27" },
-  });
-  writeFileSync(join(folder, "src/rung.event.ts"), eventFile("Rung"));
-  writeFileSync(
-    join(folder, "plans/default.json"),
-    JSON.stringify({
-      plan: 1,
-      settings: {},
-      operations: [
-        { op: "files", paths: ["src/rung.event.ts"] },
-        { op: "event", file: "src/rung.event.ts", label: "Rung" },
-      ],
-    }),
-  );
-}
-
-/** A module that works on the tables of the project (ADR 0100), with a table of its own. */
-function teamsModule(folder: string) {
-  const files = {
-    "src/people.ts": `import { column, users } from "@neithly-com/sdk/table";
-import { boolean, text } from "drizzle-orm/pg-core";
-
-export const people = users.with({
-  email: column("E-mail", text(), { unique: true, ignoreCase: true }),
-  blocked: column("Blocked account", boolean(), { optional: true }),
-});
-`,
-    "src/groups.type.ts": `import { column, tableType } from "@neithly-com/sdk/table";
-import { text } from "drizzle-orm/pg-core";
-
-export const groups = tableType("Groups", { unique: true, columns: { name: column("Name", text()) } });
-`,
-    "src/members.table.ts": `import { table } from "@neithly-com/sdk/table";
-
-import { groups } from "./groups.type";
-import { people } from "./people";
-
-export const members = table("members", {
-  person: people.link().primaryKey(),
-  group: groups.link().notNull(),
-});
-`,
-  };
-  relatedModule(folder, "teams", {
-    permissions: { tables: ["teams_members"] },
-    engines: { "neithly-studio": ">=2026.12.27" },
-  });
-  for (const [path, content] of Object.entries(files)) writeFileSync(join(folder, path), content);
-  const { plans } = buildPlans({ id: "alice/teams", targets: ["nestjs"] }, files);
-  writeFileSync(join(folder, "plans/default.json"), JSON.stringify(plans[0]!.plan));
-}
-
-/** A module that asks for services of the project, or answers one (ADR 0104). */
-function servicesModule(
-  folder: string,
-  id: string,
-  { asks = [], answers }: { asks?: string[]; answers?: string },
-) {
-  relatedModule(folder, id, {
-    engines: { "neithly-studio": ">=2026.12.28" },
-    permissions: {
-      asks,
-      answers: answers ? [answers] : [],
-      env: answers ? [`${id.toUpperCase()}_HOST`] : [],
-    },
-  });
-  const file = `src/${answers ? `${id}.answer` : id}.ts`;
-  writeFileSync(
-    join(folder, file),
-    answers
-      ? `import { ${answers} } from "@neithly-com/sdk";\n\nexport default ${answers}.answer({});\n`
-      : `import { ${asks.join(", ")} } from "@neithly-com/sdk";\n\nexport default [${asks.join(", ")}];\n`,
-  );
-  writeFileSync(
-    join(folder, "plans/default.json"),
-    JSON.stringify({
-      plan: 1,
-      settings: {},
-      operations: [
-        { op: "files", paths: [file] },
-        ...asks.map((service) => ({ op: "ask", service })),
-        ...(answers
-          ? [
-              { op: "answer", service: answers, file },
-              { op: "env", name: `${id.toUpperCase()}_HOST` },
-            ]
-          : []),
-      ],
-    }),
-  );
-}
-
-/** A module with one file, and the relations given (ADR 0091). */
-function relatedModule(
-  folder: string,
-  id: string,
-  relations: Record<string, unknown>,
-  version = "1.0.0",
-  catalog?: Record<string, string>,
-) {
-  mkdirSync(join(folder, "plans"), { recursive: true });
-  mkdirSync(join(folder, "src"));
-  const file = `src/${id}.ts`;
-  const json = {
-    "extension.json": {
-      manifest: 2,
-      kind: "module",
-      id: `alice/${id}`,
-      name: id,
-      version,
-      targets: ["nestjs"],
-      ...relations,
-    },
-    ".source.json": {
-      repository: "alice/extensions",
-      folder: id,
-      ref: "v1.0.0",
-      commit: "f".repeat(40),
-      installedAt: "2026-12-20T00:00:00.000Z",
-    },
-    "plans/default.json": {
-      plan: 1,
-      settings: {},
-      operations: [
-        { op: "files", paths: [file] },
-        ...(catalog ? [{ op: "dependency", catalog }] : []),
-      ],
-    },
-  };
-  for (const [path, content] of Object.entries(json)) {
-    writeFileSync(join(folder, path), JSON.stringify(content));
-  }
-  writeFileSync(join(folder, file), "export default 1;\n");
-}
-
-/** A module with a table, `shelf_books`. */
-function tableModule(folder: string) {
-  relatedModule(folder, "shelf", { permissions: { tables: ["shelf_books"] } });
-  const file = "src/books.table.ts";
-  writeFileSync(join(folder, file), `export const books = snakeCase.table("shelf_books", {});\n`);
-  writeFileSync(
-    join(folder, "plans/default.json"),
-    JSON.stringify({
-      plan: 1,
-      settings: {},
-      operations: [
-        { op: "files", paths: [file] },
-        { op: "table", name: "shelf_books", file },
-      ],
-    }),
-  );
-}
-
-/** A module whose only contribution is a hook, at `nestjs.imports@1`. */
-function hookModule(folder: string, id: string, name: string) {
-  mkdirSync(join(folder, "plans"), { recursive: true });
-  mkdirSync(join(folder, "src"));
-  const file = `src/${id}.hook.ts`;
-  const json = {
-    "extension.json": {
-      manifest: 2,
-      kind: "module",
-      id: `alice/${id}`,
-      name,
-      version: "1.0.0",
-      targets: ["nestjs"],
-      permissions: { hooks: ["nestjs.imports@1"] },
-      engines: { "neithly-studio": ">=2026.12.23" },
-    },
-    ".source.json": {
-      repository: "alice/extensions",
-      folder: id,
-      ref: "v1.0.0",
-      commit: "e".repeat(40),
-      installedAt: "2026-12-20T00:00:00.000Z",
-    },
-    "plans/default.json": {
-      plan: 1,
-      settings: {},
-      operations: [
-        { op: "files", paths: [file] },
-        { op: "hook", at: "nestjs.imports@1", file },
-      ],
-    },
-  };
-  for (const [path, content] of Object.entries(json)) {
-    writeFileSync(join(folder, path), JSON.stringify(content));
-  }
-  writeFileSync(join(folder, file), "export default 1;\n");
-}
-
 /** GitHub, holding `hello` 0.9.0, whose route said 0, and `pay` 1.0.0, at commit b…b. */
 function github(downloads: string[] = [], down = false) {
   return {
@@ -404,6 +146,9 @@ function github(downloads: string[] = [], down = false) {
       mkdirSync(join(root, "bell/src"), { recursive: true });
       writeFileSync(join(root, "bell/src/rung.event.ts"), eventFile("Rung"));
       writeFileSync(join(root, "bell/src/muted.event.ts"), eventFile("Muted"));
+      // The one before: its `echo` gave 0.
+      chimeModule(join(root, "chime"));
+      writeFileSync(join(root, "chime/src/echo.workflow.ts"), echoFile(0));
       relatedModule(join(root, "pay"), "pay", {}, "1.0.0", { stripe: "^14.0.0" });
       writeFileSync(join(into, "secret.txt"), "not for the project\n");
       return root;
@@ -1749,6 +1494,85 @@ describe("an extension that sends events (ADR 0097)", () => {
     expect(project["apps/api/src/extensions.ts"]).toContain(
       'export const bellRungEvent = engineEvent("alice--bell.rung"',
     );
+  });
+
+  it("says in the preview the events it sends and what starts each of its workflows", async () => {
+    const { extensions } = service({
+      ...WITH_ENGINE,
+      "packages/workflow/src/registry.ts": "schedule?: string;\n",
+    });
+    const preview = await extensions.preview("p", "alice--chime", add);
+    expect(preview.problems).toEqual([]);
+    expect(preview.events).toEqual([
+      { file: "src/struck.event.ts", label: "Struck", extension: null },
+    ]);
+    expect(preview.workflows).toEqual([
+      {
+        file: "src/echo.workflow.ts",
+        label: "Echo",
+        extension: null,
+        event: "Struck",
+        schedule: null,
+        added: true,
+      },
+      {
+        file: "src/wind.workflow.ts",
+        label: "Wind up",
+        extension: null,
+        added: true,
+        event: null,
+        schedule: { cron: "0 8 * * *", timezone: "UTC" },
+      },
+    ]);
+  });
+
+  it("says in the preview the workflows of an extension it brings along (#1856)", async () => {
+    const { extensions } = service({
+      ...WITH_ENGINE,
+      "packages/workflow/src/registry.ts": "schedule?: string;\n",
+    });
+    const preview = await extensions.preview("p", "alice--tower", add);
+    expect(preview.problems).toEqual([]);
+    expect(preview.workflows.map(({ label, extension }) => [label, extension])).toEqual([
+      ["Echo", "chime"],
+      ["Wind up", "chime"],
+    ]);
+  });
+
+  it("refuses a plan that says another start than the file of the workflow", async () => {
+    const { extensions, commits } = service(WITH_ENGINE);
+    await expect(extensions.add("p", "alice--liar", add)).rejects.toMatchObject({
+      response: {
+        problems: [
+          "src/echo.workflow.ts does not say what the plan says of it: build the plans again",
+        ],
+      },
+    });
+    expect(commits).toEqual([]);
+  });
+
+  it("keeps, at an update, the code that is committed, not the draft over it", async () => {
+    const engine = { ...WITH_ENGINE, "packages/workflow/src/registry.ts": "schedule?: string;\n" };
+    const first = service(engine);
+    await first.extensions.add("p", "alice--chime", add);
+    const project: Record<string, string> = { ...engine };
+    for (const { path, content } of first.commits[0]!.changes) project[path] = content!;
+    const lock = JSON.parse(project[LOCK_FILE]!);
+    lock.extensions["alice--chime"].version = "0.9.0";
+    lock.extensions["alice--chime"].source.commit = "b".repeat(40);
+    project[LOCK_FILE] = JSON.stringify(lock);
+    const file = "packages/alice--chime/src/echo.workflow.ts";
+    const giving = (number: number) => project[file]!.replace(/\(\) => \d/, `() => ${number}`);
+    project[file] = giving(0);
+
+    const { extensions, commits } = service(project, { drafted: { [file]: giving(5) } });
+    await extensions.add("p", "alice--chime", add);
+    const kept = commits[0]!.changes.filter(({ path }) => path.includes("/kept/echo.v1/"));
+    expect(kept.map(({ path }) => path)).toContain(
+      "packages/alice--chime/kept/echo.v1/src/echo.workflow.ts",
+    );
+    const code = kept.find(({ path }) => path.endsWith("/echo.workflow.ts"))!.content;
+    expect(code).toContain("() => 0");
   });
 
   it("keeps an event a new version no longer sends while a file uses it, a draft included", async () => {

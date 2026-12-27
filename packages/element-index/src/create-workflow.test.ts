@@ -776,6 +776,56 @@ import { OrdersController } from "#src/orders/orders.controller";
     expect(controllerPlaceIn(path, "export class Plain {}")).toBeUndefined();
   });
 
+  it("gives a controller whose constructor lacks Workflows the parameter, with its imports (#2118)", () => {
+    const place = { path: CONTROLLER, className: "OrdersController", listed: true };
+    const bare = ordersController
+      .replace(
+        "@Inject(Workflows) private readonly workflows: Workflows",
+        "@Inject(DB) private readonly db: Db",
+      )
+      .replace(/import \{ Workflows \}[^\n]*\n/, "");
+    const files = written(
+      notify(POST),
+      { path: ORDERS, text: ordersModule },
+      { ...place, text: bare },
+    );
+    const controller = files.find((file) => file.path === CONTROLLER)!.text;
+    expect(controller).toContain(
+      "constructor(@Inject(DB) private readonly db: Db, @Inject(Workflows) private readonly workflows: Workflows)",
+    );
+    expect(controller).toContain("this.workflows.run(NotifyCarrierWorkflow");
+    expect(controller).toMatch(/import \{[^}]*\bWorkflows\b[^}]*\} from/);
+    expect(controller).toMatch(/import \{[^}]*\bInject\b[^}]*\} from "@nestjs\/common"/);
+  });
+
+  it.each([
+    [
+      "an empty constructor",
+      "constructor()",
+      "constructor(@Inject(Workflows) private readonly workflows: Workflows)",
+    ],
+    [
+      "a constructor with a trailing comma over several lines",
+      "constructor(\n    @Inject(DB) private readonly db: Db,\n  )",
+      "constructor(\n    @Inject(DB) private readonly db: Db, @Inject(Workflows) private readonly workflows: Workflows\n  )",
+    ],
+  ])("adds Workflows to %s (#2118)", (_name, before, after) => {
+    const place = { path: CONTROLLER, className: "OrdersController", listed: true };
+    const bare = ordersController
+      .replace(
+        "constructor(@Inject(Workflows) private readonly workflows: Workflows) {}",
+        `${before} {}`,
+      )
+      .replace(/import \{ Workflows \}[^\n]*\n/, "");
+    const files = written(
+      notify(POST),
+      { path: ORDERS, text: ordersModule },
+      { ...place, text: bare },
+    );
+    const controller = files.find((file) => file.path === CONTROLLER)!.text;
+    expect(controller).toContain(`${after} {}`);
+  });
+
   it("writes the prefix of a controller made with a new workflow", () => {
     const place = controllerPlaceOf("apps/api/src/orders", "Refunds", "/refunds/")!;
     expect(place.prefix).toBe("refunds");
@@ -1001,7 +1051,7 @@ export class WorkflowsModule {}
         ...listed,
         text: ordersController.replace(
           "@Inject(Workflows) private readonly workflows: Workflows",
-          "private readonly db: Db",
+          "private readonly workflows: Logger",
         ),
       }),
     ).toBe(

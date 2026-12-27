@@ -1131,6 +1131,9 @@ export const WARNING_TEXT: Record<
   add_check: (table, constraint) => i18n.t("checks:warnings.addCheck", { table, constraint }),
   add_unique: (table) => i18n.t("checks:warnings.addUnique", { table }),
   rows_rewritten: (table) => i18n.t("checks:warnings.rowsRewritten", { table }),
+  rows_deleted: (table) => i18n.t("checks:warnings.rowsDeleted", { table }),
+  // The table of the warning is the first word of the statement: DO, EXECUTE.
+  hand_written: () => i18n.t("checks:warnings.handWritten"),
   // The table of the warning is the folder of the migration.
   migration_rewritten: () => i18n.t("checks:warnings.migrationRewritten"),
 };

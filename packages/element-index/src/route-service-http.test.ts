@@ -73,7 +73,7 @@ describe("a service that calls over HTTP, called in a transaction of a route", (
     expect(codes(files)).toEqual([]);
   });
 
-  it("says nothing of a method that only calls another one: the index does not follow it", () => {
+  it("is flagged when the method calls another of its class that calls over HTTP (#2029)", () => {
     const files = [
       {
         path: CONTROLLER,
@@ -81,7 +81,63 @@ describe("a service that calls over HTTP, called in a transaction of a route", (
       },
       { path: MAILER, text: MAIL },
     ];
-    expect(codes(files)).toEqual([]);
+    expect(codes(files)).toEqual([CONTROLLER]);
+    expect(JSON.stringify(indexProject(files).problems)).toContain("add: Mailer.relay");
+  });
+
+  it("follows a chain of methods up to a bound, and survives a cycle", () => {
+    const chain = (length: number) =>
+      `export class Mailer {
+  async m0(to: string) {
+    await fetch("https://mail.example.com", { method: "POST", body: to });
+  }
+${Array.from({ length }, (_, k) => `  async m${k + 1}(to: string) {\n    return this.m${k}(to);\n  }`).join("\n")}
+}
+`;
+    const call = (method: string) => [
+      {
+        path: CONTROLLER,
+        text: controller(`${insert}\n      await this.mailer.${method}(body.name);`),
+      },
+    ];
+    expect(codes([...call("m4"), { path: MAILER, text: chain(4) }])).toEqual([CONTROLLER]);
+    // Past the bound it says nothing, rather than reading a whole project for one warning.
+    expect(codes([...call("m9"), { path: MAILER, text: chain(9) }])).toEqual([]);
+    const cycle = `export class Mailer {
+  async a(to: string) { return this.b(to); }
+  async b(to: string) { return this.a(to); }
+}
+`;
+    expect(codes([...call("a"), { path: MAILER, text: cycle }])).toEqual([]);
+  });
+
+  it("does not follow a call to a method of another class", () => {
+    const other = `export class Mailer {
+  constructor(private readonly gateway: Gateway) {}
+  async relay(to: string) { return this.gateway.send(to); }
+}
+`;
+    expect(
+      codes([
+        {
+          path: CONTROLLER,
+          text: controller(`${insert}\n      await this.mailer.relay(body.name);`),
+        },
+        { path: MAILER, text: other },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("is flagged for a class imported under another name (#2029)", () => {
+    const text = controller(`${insert}\n      await this.mailer.send(body.name);`)
+      .replace("import { Mailer } from", "import { Mailer as PostOffice } from")
+      .replace("private readonly mailer: Mailer,", "private readonly mailer: PostOffice,");
+    expect(
+      codes([
+        { path: CONTROLLER, text },
+        { path: MAILER, text: MAIL },
+      ]),
+    ).toEqual([CONTROLLER]);
   });
 
   it("is not flagged outside of the transaction", () => {

@@ -4,23 +4,15 @@ import {
   type ColumnRename,
   constraintsOf,
   declarationGaps,
-  editWorkflow,
   eventsOfApp,
-  fieldKindOf,
   type IndexedEvent,
   type IndexedTable,
   type IndexedWorkflow,
   KEPT_VERSION,
-  keyBefore,
   moveRouteBefore,
   kindOfPath,
-  namesAt,
-  rowNames,
   type OutlineNode,
-  type ScopeName,
-  tableOf,
   tableReferenceOf,
-  toolNames,
   turnProblems,
   type Problem,
   walkOutline,
@@ -85,7 +77,8 @@ import { linkTargets } from "#src/components/element-links";
 import { EventForm, type LinkedWorkflow } from "#src/components/event-form";
 import { KnownNodes, useNodesOf } from "#src/components/extension-nodes/known-nodes";
 import type { Constrain } from "#src/components/field-constraints";
-import type { AddField, EditField } from "#src/components/field-table";
+import { fieldEditOf } from "#src/components/field-edit";
+import type { AddField } from "#src/components/field-table";
 import type { Cursor, FileEditorHandle } from "#src/components/file-editor";
 import { Notice, RetryCountdown } from "#src/components/file-notices";
 import { FileStatusBar, type LanguageServer } from "#src/components/file-status-bar";
@@ -103,14 +96,8 @@ import {
 } from "#src/components/organigram/add-part-menu";
 import { ChartPane } from "#src/components/organigram/chart-pane";
 import { useConstants } from "#src/components/organigram/constants";
-import {
-  completerIn,
-  diagnoserIn,
-  useExpressionDocument,
-  valueStart,
-} from "#src/components/organigram/expression-completion";
+import { useExpressionDocument } from "#src/components/organigram/expression-completion";
 import { routesOf } from "#src/components/organigram/http-routes";
-import { missingRequired } from "#src/components/organigram/missing-columns";
 import { useChosenParts } from "#src/components/organigram/moving/use-chosen-parts";
 import { useUndoKeys } from "#src/components/organigram/moving/use-undo-keys";
 import { type OpenFor } from "#src/components/organigram/node-menu";
@@ -123,7 +110,7 @@ import type {
 import { partHolding, partName } from "#src/components/organigram/problem-mark";
 import { StepDrawer } from "#src/components/organigram/step-drawer";
 import { useVisualEdits } from "#src/components/organigram/use-visual-edits";
-import { columnValueType, summable } from "#src/components/organigram/value-types";
+import { summable } from "#src/components/organigram/value-types";
 import {
   showsSource,
   WorkflowDocumentation,
@@ -151,11 +138,10 @@ import { textLink } from "#src/components/ui/text-link";
 import { type CodeTarget, useCodeCommands } from "#src/components/use-code-commands";
 import { GUEST_LANGUAGE_IDS, LANGUAGE_IDS } from "#src/components/use-language-server";
 import { useWaitingSave } from "#src/components/use-waiting-save";
+import { valuesContextOf } from "#src/components/values-context";
 import { WritersOnly } from "#src/components/writers-only";
 import { answeredProblem } from "#src/lib/api-error";
 import { useFrameworkOf } from "#src/lib/applications-read";
-import { wordsOf } from "#src/lib/data/type-words";
-import { isIdentifier, positionIn } from "#src/lib/editor/code-locations";
 import { draftQueue } from "#src/lib/editor/draft-queue";
 import {
   fileName,
@@ -170,7 +156,6 @@ import { useHoldUnload } from "#src/lib/editor/hold-unload";
 import { countable } from "#src/lib/editor/install-due";
 import { mergeAncestor } from "#src/lib/editor/merge-ancestor";
 import { partAtLine } from "#src/lib/editor/part-at";
-import { movedKey } from "#src/lib/key-places";
 import { projectEditorLink, versionsHelpLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
 import { useCanWrite } from "#src/lib/rights";
@@ -707,46 +692,21 @@ export function FilePane({
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
   };
-  const onField: EditField = (edit) => {
-    const text = edited?.text;
-    const key =
-      edit.kind === "field-name" && text !== undefined ? keyBefore(text, edit.at) : undefined;
-    // A name written between quotes reads otherwise: the field alone is renamed.
-    const renamed =
-      edit.kind === "field-name" && text !== undefined && key && isIdentifier(edit.name)
-        ? { edit, text, key }
-        : undefined;
-    // The other gestures write at once: a type chosen while a rename is under way is asked again
-    // by the rename (see `typedMeanwhile`), which keeps the code and the form alike.
-    if (!renamed) return visual.edit(edit);
-    // What the field table refuses: a name another field has, a schema in code.
-    const checked = editWorkflow(path, renamed.text, edit);
-    if ("refused" in checked) return Promise.resolve(checked.refused);
-    return inTurn(async () => {
-      await shownSettled();
-      const now = fieldNow.current.shown;
-      const changed = now !== undefined && now !== renamed.text;
-      // Its key again, by its rank among those of its name, in the file the others left.
-      const from = changed
-        ? movedKey(renamed.text, now, renamed.key.name, renamed.key.from)
-        : renamed.key.from;
-      if (from === undefined) return t("code.typedMeanwhile", { name: renamed.key.name });
-      const moved = { ...renamed.edit, at: from + (renamed.edit.at - renamed.key.from) };
-      // TypeScript does not answer, or does not link the name (a branch with no dependencies):
-      // the name changes in this file alone and says so, rather than staying in the form only.
-      const inFileOnly = async () => {
-        const refused = await fieldNow.current.edit(moved);
-        if (refused === undefined) {
-          commands.say(
-            t("code.fieldNotFollowed", { name: renamed.key.name, next: renamed.edit.name }),
-          );
-        }
-        return refused;
-      };
-      if (languageServer?.status !== "ready") return inFileOnly();
-      return commands.renameAt(from, renamed.key.name, renamed.edit.name, inFileOnly);
-    });
-  };
+  const onField = fieldEditOf({
+    path,
+    text: edited?.text,
+    words: {
+      typedMeanwhile: (name) => t("code.typedMeanwhile", { name }),
+      notFollowed: (name, next) => t("code.fieldNotFollowed", { name, next }),
+    },
+    inTurn,
+    shownSettled,
+    fieldEdit: (edit) => fieldNow.current.edit(edit),
+    shown: () => fieldNow.current.shown,
+    visual,
+    commands,
+    languageReady: languageServer?.status === "ready",
+  });
   // The tables a column added here can point at: those of the other files of the branch, its
   // drafts read; one of this file would point at itself, which Drizzle types only by hand.
   const relationTargets = useMemo(
@@ -1230,221 +1190,40 @@ export function FilePane({
       (elementFile && flow ? { text: elementFile.text, nodes: flow.outline } : undefined),
     [outline, elementFile, flow],
   );
-  const values = useMemo<ValuesContext | undefined>(() => {
-    if (!valued) return undefined;
-    // By its name, as the index resolved it from its import: two events of the application
-    // exported under the same local name are told apart.
-    const eventOf = (event?: string) => events.find((known) => known.name === event);
-    const fieldsOf = (event?: string) => eventOf(event)?.fields ?? [];
-    const elements = index.data?.elements ?? [];
-    // What a launched workflow takes: the schema of the event that starts it, else its own.
-    const launchedSchema = (slug?: string) => {
-      const launched = elements.find(
-        (element): element is IndexedWorkflow =>
-          element.kind === "workflow" && element.slug === slug,
-      );
-      if (launched?.trigger.type === "event") return eventOf(launched.trigger.event)?.schema;
-      return launched?.input;
-    };
-    const launchedFields = (slug?: string) =>
-      (launchedSchema(slug)?.fields ?? []).filter((field) => field.parent === undefined);
-    // Those of the event that starts it, else of the schema of its own a route's workflow has.
-    const own = workflow?.kind === "workflow" ? workflow.input : undefined;
-    const input = ((started ? started.schema : own)?.fields ?? []).filter(
-      (field) => field.parent === undefined,
-    );
-    const fieldTypes = Object.fromEntries(
-      input.flatMap((field) => {
-        const kind = fieldKindOf(field);
-        return kind
-          ? [[field.name, field.array ? t("file.listOf", { type: wordsOf(kind) }) : wordsOf(kind)]]
-          : [];
+  const values = useMemo<ValuesContext | undefined>(
+    () =>
+      valued &&
+      valuesContextOf({
+        path,
+        valued,
+        elements: index.data?.elements ?? [],
+        events,
+        workflows,
+        tables,
+        applications: JSON.parse(otherApis) as KnownApplication[],
+        workflow,
+        started,
+        expressions,
+        words: {
+          listOf: (type) => t("file.listOf", { type }),
+          elementOf: (kind) => t(`file.elementOf.${kind}`),
+        },
+        showCode: (line, character) => showCodeNow.current(line, character),
       }),
-    );
-    const fieldValueTypes = Object.fromEntries(
-      input.map((field) => [
-        field.name,
-        {
-          type: field.type,
-          array: field.array,
-          values: field.values,
-          format: field.format,
-          optional: field.optional,
-        },
-      ]),
-    );
-    // The signed-in user of the route, as the guard of the project gives it (ADR 0069).
-    const text = wordsOf("text");
-    const userFields = { id: text, name: text, role: "Role" };
-    const tools = toolNames(valued.text);
-    // An event, a table or a function the file imports has no type written: the selector said
-    // nothing of it (TB-10, #462). It says what it is.
-    const kinds = new Map(
-      elements.flatMap((element) =>
-        element.declaredAs === undefined ? [] : [[element.declaredAs, element.kind] as const],
-      ),
-    );
-    const typed = (name: ScopeName): ScopeName => {
-      const kind = name.origin === "module" && !name.type ? kinds.get(name.name) : undefined;
-      return kind ? { ...name, type: t(`file.elementOf.${kind}`) } : name;
-    };
-    // A row read has the columns of its table, without TypeScript to say so.
-    const rows = rowNames(valued.nodes, valued.text);
-    const withColumns = (name: ScopeName) => {
-      // A parameter given that row: its type names the step it comes from.
-      const method = /^Awaited<ReturnType<\w+\["(\w+)"\]>>$/.exec(name.type ?? "")?.[1];
-      // By name among what a step or a loop declares: a variable of a step's method may bear it too.
-      const declared = name.origin === "step" || name.origin === "loop";
-      const row = method
-        ? rows.steps.get(method)
-        : declared
-          ? rows.names.get(name.name)
-          : undefined;
-      if (!row || row.many || name.origin === "module") return typed(name);
-      const table = tableOf(path, row.database.table, elements);
-      if (table?.kind !== "table") return typed(name);
-      return {
-        ...name,
-        row: {
-          table: row.database.tableName ?? table.name,
-          fields: table.columns.map((column) => column.name),
-        },
-        fieldTypes: Object.fromEntries(table.columns.map((column) => [column.name, column.type])),
-        // What each column holds as Drizzle gives it: a column read by a step is as certain as a
-        // field of the input, so one that cannot be given to the field asked is refused (H2).
-        fieldValueTypes: Object.fromEntries(
-          table.columns.flatMap((column) => {
-            const held = columnValueType(column);
-            return held ? [[column.name, held]] : [];
-          }),
-        ),
-      };
-    };
-    return {
-      namesAt: (offset, call) =>
-        namesAt(valued.text, offset, call)
-          .filter((name) => name.origin !== "module" || !tools.has(name.name))
-          .map((name) =>
-            name.origin === "user"
-              ? { ...name, fieldTypes: userFields }
-              : // The input as the run takes it, or as a step it was given to takes it (`input: Input`):
-                // the same schema, whichever name says it (H2). Only that parameter bears the type `Input`:
-                // « New workflow » declares it, and no step or row is typed so.
-                name.whole || name.type === "Input"
-                ? { ...name, fieldTypes, fieldValueTypes }
-                : withColumns(name),
-          ),
-      inputFields: started ? started.fields : input.map((field) => field.name),
-      eventFields: (node) =>
-        node.kind === "launch"
-          ? launchedFields(node.workflow).map((field) => field.name)
-          : node.kind === "emit" || node.kind === "wait"
-            ? fieldsOf(node.event)
-            : [],
-      // A field of its own, not one of an object in it: the drawer gives only those.
-      eventField: (node, name) =>
-        node.kind === "launch"
-          ? launchedFields(node.workflow).find((field) => field.name === name)
-          : node.kind === "emit" || node.kind === "wait"
-            ? eventOf(node.event)?.schema?.fields.find(
-                (field) => field.parent === undefined && field.name === name,
-              )
-            : undefined,
-      workflows,
+    [
+      valued,
       events,
-      applications: JSON.parse(otherApis) as KnownApplication[],
-      // By the import of the file, as the index names the table: none when it does not know it.
+      workflows,
+      started,
+      workflow,
+      expressions,
+      path,
+      index.data,
       tables,
-      tableColumns: (node) => {
-        const table =
-          node.kind === "step" && node.database
-            ? tableOf(path, node.database.table, elements)
-            : undefined;
-        return table?.kind === "table" ? table.columns.map((column) => column.name) : [];
-      },
-      tableTypes: (node) => {
-        const table =
-          node.kind === "step" && node.database
-            ? tableOf(path, node.database.table, elements)
-            : undefined;
-        return table?.kind === "table"
-          ? Object.fromEntries(table.columns.map((column) => [column.name, column.type]))
-          : {};
-      },
-      tableFacts: (node) => {
-        const table =
-          node.kind === "step" && node.database
-            ? tableOf(path, node.database.table, elements)
-            : undefined;
-        return table?.kind === "table"
-          ? Object.fromEntries(
-              table.columns.map((column) => [
-                column.name,
-                {
-                  required: column.required,
-                  filled: column.filled,
-                  // No two rows share it: what an insert that updates can find the row by.
-                  key:
-                    column.unique === true ||
-                    column.primaryKey === true ||
-                    (table.indexes ?? []).some(
-                      ({ kind, columns }) =>
-                        kind === "unique" && columns.length === 1 && columns[0] === column.name,
-                    ),
-                },
-              ]),
-            )
-          : {};
-      },
-      missingColumns: (node) => {
-        if (node.kind !== "step" || !node.database) return [];
-        const table = tableOf(path, node.database.table, elements);
-        if (table?.kind !== "table") return [];
-        const facts = Object.fromEntries(
-          table.columns.map((column) => [column.name, { required: column.required }]),
-        );
-        return missingRequired(
-          node.database,
-          table.columns.map((column) => column.name),
-          facts,
-        );
-      },
-      // What a value of one of them is: a yes or no, one of its values, a moment (P15).
-      columnType: (node, name) => {
-        const table =
-          node.kind === "step" && node.database
-            ? tableOf(path, node.database.table, elements)
-            : undefined;
-        const column =
-          table?.kind === "table" ? table.columns.find((each) => each.name === name) : undefined;
-        return column && columnValueType(column);
-      },
-      completeAt: expressions ? completerIn(expressions, path, valued.text) : undefined,
-      diagnoseAt: diagnoserIn(expressions, path, valued.text),
-      // Found when it is asked for: the writer runs on the file once per click, not per render.
-      showAt:
-        (...places) =>
-        () => {
-          const { line, character } = positionIn(
-            valued.text,
-            valueStart(path, valued.text, places),
-          );
-          showCodeNow.current(line + 1, character);
-        },
-    };
-  }, [
-    valued,
-    events,
-    workflows,
-    started,
-    workflow,
-    expressions,
-    path,
-    index.data,
-    tables,
-    t,
-    otherApis,
-  ]);
+      t,
+      otherApis,
+    ],
+  );
 
   // What a link of the documentation can name: the workflows, routes and events of the branch.
   const targets = useMemo(() => linkTargets(index.data?.elements ?? []), [index.data]);

@@ -26,7 +26,6 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import type { Documents } from "@repo/definition";
 import { planServices } from "@repo/extensions/apply";
-import { withWorkflowsPoint } from "@repo/extensions/fixtures";
 import { runtimeFiles } from "@repo/extensions/runtime-files";
 
 import { blockDocument, type BlockDocument, blockFilesOf, importBlock } from "./blocks";
@@ -525,7 +524,6 @@ async function check(keep: boolean) {
   }
   // An extension that sends an event to the engine of the boutique, and a workflow it starts; its own
   // workflows, in both applications.
-  withWorkflowsPoint();
   const { written } = addExtension(PROJECT, TICKETS, ["api", "shipping"]);
   cpSync(
     join(FIXTURES, TICKETS.folder, "witness-events.test.ts"),

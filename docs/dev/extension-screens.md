@@ -379,7 +379,7 @@ is read only on the left, the table on the right ("12 of 340", and yes / no / de
 Give the screen `"width": "wide"`, or the two columns share the 720 px of a form. The cost of each
 table of that mockup is drawn as soon as a row of the result has a `cost`.
 
-**One person.** With `personFrom`, `"roleFrom": { "table", "user", "value" }` and
+**One person.** With `personFrom` (or with `choose`, for the user the switch picks, never for a group, whose role and profiles are picked; profiles are read only where a list of profiles is given), `"roleFrom": { "table", "user", "value" }` and
 `"profilesFrom": { ... }` read the person's role (the first row) and profiles on Dev, as the rows of
 `table` whose `user` column is the person, asking for the `value` column only (the right of the
 database pages, so a secret column is refused). The role and profile selectors are then not shown and
@@ -459,4 +459,5 @@ private key means a new pair, a new public key in the tool and a new release.
 `.neithly-studio/dev-project`, installs the extension with `planInstallSet` and watches the folder.
 The base of the generator and the runtime files are carried by the bundle (`dev-assets-embedded.ts`,
 swapped by `build.ts`); from the sources they are read from the repository. To run it from the
-repository, the tests call `startDev` with a fake `Command`; `src/bin.ts` needs the bundle.
+repository, the tests call `startDev` with a fake `Command`; `src/bin.ts` needs the bundle. What the project
+holds besides an API (a database, the workflow engine) comes from the plans (`dev-pieces.ts`).
