@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { normalRoute } from "@repo/element-index";
 import { addExtensionSchema } from "@repo/schemas";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { GitBranch, Route, Table2 } from "lucide-react";
@@ -110,6 +110,7 @@ export function AddModuleDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation(["extensions", "common"]);
+  const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<
     AddedExtension & { done: "add" | "remove" | "routes"; heading?: string }
@@ -201,6 +202,8 @@ export function AddModuleDialog({
             } catch (error) {
               const reason = refusal(error, extension.name) ?? repositoryRefusal(error as Error);
               setFailure(t("add.failed", { reason }));
+              // What it refused may have changed since the preview: read again, it says so where one answers.
+              void queryClient.invalidateQueries({ queryKey: ["extension-preview", project.id] });
             } finally {
               setBusy(false);
             }

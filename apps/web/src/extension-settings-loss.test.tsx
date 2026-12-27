@@ -228,9 +228,7 @@ describe("what a change of settings takes out", () => {
     await dialog.getByRole("button", { name: "Continuer" }).click();
     const add = dialog.getByRole("button", { name: "Mettre à jour en brouillons" });
     await expect.element(dialog.getByText("Accès : le rôle admin")).toBeVisible();
-    await expect
-      .element(dialog.getByText("Limite de débit : 3 requêtes par 60 secondes"))
-      .toBeVisible();
+    await expect.element(dialog.getByText("Limite de débit : 3 par 60 s")).toBeVisible();
     await expect.element(dialog.getByText("Accès : Un utilisateur connecté")).toBeVisible();
     await expect.element(add).toBeDisabled();
     await dialog.getByRole("checkbox", { name: READ }).first().click();
@@ -250,5 +248,29 @@ describe("what a change of settings takes out", () => {
     await boxes.last().click();
     await apply.click();
     await expect.poll(() => sent).toMatchObject([{}, { dropRoutes: accepted }]);
+  });
+
+  it("shows a route to accept that appeared since the preview, once the add is refused", async () => {
+    let late = false;
+    worker.use(
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({
+          ...planOf(false),
+          droppedRoutes: late
+            ? [{ extension: AUTH, name: "Auth", route: "POST /auth/reset", access: "user" }]
+            : [],
+        }),
+      ),
+      http.post("*/projects/:projectId/extensions/:id", () => {
+        late = true;
+        return HttpResponse.json({ problem: "extension_not_added" }, { status: 409 });
+      }),
+    );
+    const screen = await renderApp(`/extensions/${AUTH}?project=boutique&tab=settings`);
+    await screen.getByRole("switch", { name: "Mot de passe oublié" }).click();
+    const apply = screen.getByRole("button", { name: "Appliquer en brouillons" });
+    await apply.click();
+    await expect.element(screen.getByText("Accès : Un utilisateur connecté")).toBeVisible();
+    await expect.element(apply).toBeDisabled();
   });
 });
