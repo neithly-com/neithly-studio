@@ -674,7 +674,9 @@ export class AdminReader {
       await discard(response);
       throw problemOf(response.status, response.headers.get("location"), url);
     }
-    const parsed = schema.safeParse(parse(await this.text(target, path, response)));
+    const parsed = schema.safeParse(
+      parse(await this.text(target, path, response, MAX_ANSWER_BYTES, timeoutMs)),
+    );
     if (!parsed.success) {
       throw new EnvironmentError(
         "incompatible",
