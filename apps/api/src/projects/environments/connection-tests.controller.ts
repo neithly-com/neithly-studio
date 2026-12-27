@@ -1,23 +1,19 @@
-import { Body, Controller, HttpCode, Inject, Post, Req, SerializeOptions } from "@nestjs/common";
-import {
-  ApiBadRequestResponse,
-  ApiNotFoundResponse,
-  ApiOkResponse,
-  ApiTags,
-} from "@nestjs/swagger";
+import { Body, Controller, Inject, Req } from "@nestjs/common";
+import { ApiTags } from "@nestjs/swagger";
 import {
   type ConnectionResult,
   connectionResultSchema,
   connectionTestSchema,
   servesAdmin,
+  type ConnectionTest,
 } from "@repo/schemas";
-import type { z } from "zod";
 
 import { ProjectAccess } from "#src/accounts/project-access";
 import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { AdminClient, EnvironmentError } from "#src/projects/environments/admin-client";
 import { ProjectsService } from "#src/projects/projects.service";
 import { missing, refuse } from "#src/refusals";
+import { Route } from "#src/routes/route";
 
 /**
  * Tests an address before a form saves it: the admin API of an API, which says which application
@@ -37,18 +33,16 @@ export class ConnectionTestsController {
    * for this application in this environment is used, at its own address only,
    * for who reaches its project: the guard, which reads the address, does not see it in the body.
    */
-  @Post()
-  @HttpCode(200)
-  @SerializeOptions({ schema: connectionResultSchema })
-  @ApiOkResponse({ standardSchema: connectionResultSchema.meta({ id: "ConnectionResult" }) })
-  @ApiBadRequestResponse({
-    description:
-      "A body that is invalid, or no key to send: none given, none kept for this address",
+  @Route.post(undefined, {
+    returns: { schema: connectionResultSchema, id: "ConnectionResult", status: 200 },
+    errors: {
+      400: "A body that is invalid, or no key to send: none given, none kept for this address",
+      404: "No such project, for the key it keeps",
+    },
   })
-  @ApiNotFoundResponse({ description: "No such project, for the key it keeps" })
   async testConnection(
     @Req() request: SignedInRequest,
-    @Body({ schema: connectionTestSchema }) body: z.output<typeof connectionTestSchema>,
+    @Body({ schema: connectionTestSchema }) body: ConnectionTest,
   ): Promise<ConnectionResult> {
     if (body.stored && !(await this.access.reaches(request.account, body.stored.projectId))) {
       throw missing("project");
