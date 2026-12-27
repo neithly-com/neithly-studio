@@ -221,7 +221,8 @@ export function Combobox({
                         </span>
                       )}
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className={cn("truncate", mono && "font-mono")}>
+                        {/* Wrapped, not cut: long names that start alike (groups) can only be told apart whole. */}
+                        <span className={cn("[overflow-wrap:anywhere]", mono && "font-mono")}>
                           <Matched label={labelOf(option)} typed={query} />
                         </span>
                         {option.description && (
