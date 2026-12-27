@@ -1,6 +1,6 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -122,6 +122,9 @@ describe("extension dev", () => {
     const lock = await readFile(join(dev!.project, "neithly-studio.extensions.json"), "utf8");
     expect(lock).toContain("ada--other");
     expect(lock).toContain("ada--my-extension");
+    // The same folder beside it and given from where the command runs is one folder.
+    const given = relative(process.cwd(), other);
+    expect(await startDev(fakeInput(folder, { with: [given] }).input)).toBeDefined();
   });
 
   it("says a bootstrap that fails, and tries it again the next time", async () => {

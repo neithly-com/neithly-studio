@@ -484,6 +484,10 @@ function Choices({
       </>
     );
   const brings = single ? <Group title={t("add.steps.brings")}>{bringsPane}</Group> : bringsPane;
+  // Those the button speaks of: the new ones, or all those an update writes.
+  const written = (shown?.set ?? []).filter(({ action }) =>
+    shown?.installed ? action !== "keep" : action === "add",
+  ).length;
   return (
     <form
       data-fit={single ? "" : undefined}
@@ -712,9 +716,9 @@ function Choices({
             {busy && <Spinner />}
             {busy
               ? t("add.adding")
-              : shown !== undefined && shown.set.filter((step) => step.action !== "keep").length > 1
-                ? t(shown.installed ? "add.confirmUpdateMany" : "add.confirmMany", {
-                    count: shown.set.filter((step) => step.action !== "keep").length,
+              : written > 1
+                ? t(shown?.installed ? "add.confirmUpdateMany" : "add.confirmMany", {
+                    count: written,
                   })
                 : shown?.installed
                   ? t("add.confirmUpdate")
