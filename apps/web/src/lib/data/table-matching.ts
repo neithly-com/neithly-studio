@@ -89,11 +89,17 @@ export const identifies = (column: TableColumn) =>
   (column.primaryKey === true || (column.unique === true && !column.ignoreCase)) &&
   ["uuid", "number", "text"].includes(familyOf(column.type));
 
+/** The names of the new columns, but that of the line `except`. */
+export const createdNames = (answers: Matching["answers"], except?: string) =>
+  Object.entries(answers).flatMap(([key, answer]) =>
+    key !== except && answer && "create" in answer ? [answer.create] : [],
+  );
+
 /** The name of a new column: that of what is asked, as a database writes it, unless it is taken. */
-export function newNameOf(need: Need, columns: readonly TableColumn[]) {
+export function newNameOf(need: Need, names: readonly string[]) {
   const link = need.kind === "link" && !/id$/i.test(need.name) ? `${need.name}Id` : need.name;
   const base = link.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
-  const taken = new Set(columns.map(({ name }) => name));
+  const taken = new Set(names);
   let name = base;
   for (let number = 2; taken.has(name); number += 1) name = `${base}_${number}`;
   return name;
@@ -115,6 +121,8 @@ interface Start {
 function startOf(
   line: NeedLine,
   start: Pick<Start, "table" | "typed" | "targetOf" | "adds">,
+  /** The new columns of the lines before. */
+  created: readonly string[],
 ): Answer {
   const { need } = line;
   const { table, typed, targetOf, adds } = start;
@@ -125,14 +133,24 @@ function startOf(
   if (known) return { column: known.name };
   // The column one would expect is of another kind: another one that fits by chance is no better.
   if (adds && (able.length === 0 || unfitFor(line, start)))
-    return { create: newNameOf(need, table.columns) };
+    return { create: newNameOf(need, [...table.columns.map(({ name }) => name), ...created]) };
   return need.optional ? null : undefined;
+}
+
+/** The answer of each line, given the new columns of those before: no two get one name. */
+function inTurn(
+  lines: readonly NeedLine[],
+  answerOf: (line: NeedLine, created: readonly string[]) => Answer,
+) {
+  const answers: Record<string, Answer> = {};
+  for (const line of lines) answers[line.key] = answerOf(line, createdNames(answers));
+  return answers;
 }
 
 /** A table as it is matched, or as it would start to be. */
 export function matchingOf({ lines, ...start }: Start): Matching {
   const { table, typed } = start;
-  const answerOf = (line: NeedLine): Answer => {
+  const answerOf = (line: NeedLine, created: readonly string[]): Answer => {
     const columns = line.extensions.flatMap(({ key }) => {
       const own = typed?.columns[key];
       return own ? [own] : [];
@@ -141,14 +159,14 @@ export function matchingOf({ lines, ...start }: Start): Matching {
     if (column !== undefined) return { column };
     // Matched already, and answered by nothing: that is what was chosen.
     if (columns.length > 0 && line.need.optional) return null;
-    return startOf(line, start);
+    return startOf(line, start, created);
   };
   return {
     table: table.name ?? "",
     created: false,
     id: typed?.id ?? table.columns.find((column) => column.primaryKey)?.name,
     name: typed?.name ?? [],
-    answers: Object.fromEntries(lines.map((line) => [line.key, answerOf(line)])),
+    answers: inTurn(lines, answerOf),
   };
 }
 
@@ -162,9 +180,10 @@ export const createdMatching = (
   created: true,
   id: "id",
   name: [...personName],
-  answers: Object.fromEntries(
-    lines.map((line) => [line.key, { create: newNameOf(line.need, []) }]),
-  ),
+  answers: inTurn(lines, ({ need }, created) => ({
+    // The table has its identifier, and the name of the person, already.
+    create: newNameOf(need, ["id", ...personName, ...created]),
+  })),
 });
 
 const answered = (answer: Answer, optional: boolean) =>

@@ -9,6 +9,7 @@ import { extensionIdOf, kindWords, typeLabel } from "#src/components/table-types
 import { familyOf, TypeBadge } from "#src/components/ui/type-badge";
 import {
   type Answer,
+  createdNames,
   fits,
   type MatchedTable,
   type Matching,
@@ -161,7 +162,10 @@ export function NeedRow({
           columns={table.columns}
           able={(column) => fits(column, need, targetOf)}
           value={answer === null ? "" : answer && "column" in answer ? answer.column : created}
-          creates={newNameOf(need, table.columns)}
+          creates={newNameOf(need, [
+            ...table.columns.map((column) => column.name),
+            ...createdNames(matching.answers, line.key),
+          ])}
           optional={need.optional}
           disabled={disabled}
           onChange={(name) =>
