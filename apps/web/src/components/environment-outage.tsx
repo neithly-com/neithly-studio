@@ -51,11 +51,16 @@ export function useDeploying(
   projectId: string,
   environment: Pick<Environment, "id" | "deployedByTool"> | undefined,
   wanted: boolean,
+  /**
+   * False while what shows it is off screen: nothing is read then, but what was read stays, so a
+   * deploy that runs does not end, to a reader of the page, because its card scrolled away.
+   */
+  watching = true,
 ) {
   const enabled = wanted && environment?.deployedByTool === true;
   const dev = useReadDev(projectId, environment?.id ?? "", {
     query: {
-      enabled,
+      enabled: enabled && watching,
       retry: false,
       refetchInterval: (query) => (running(query.state.data?.job) ? 2000 : 10_000),
     },

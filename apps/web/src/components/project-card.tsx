@@ -242,7 +242,8 @@ function EnvironmentPill({ project, environment }: { project: Project; environme
   const deploying = useDeploying(
     project.id,
     environment,
-    inView && !health.isError && outageOf(health.data, false) !== undefined,
+    !health.isError && outageOf(health.data, false) !== undefined,
+    inView,
   );
   const summary = summaryOf(health.data, health.isError, deploying);
   const label = t("common:labelled", { label: environment.name, text: summary.text });

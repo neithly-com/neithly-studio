@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 /**
  * Whether an element is on screen, or close to it: a ref callback to put on it, and the answer. A
  * list of hundreds of rows reads the state of the visible ones only. Where the browser has no
- * `IntersectionObserver` (the tests, an old engine) every element counts as seen: nothing is
+ * `IntersectionObserver` (an old engine, a test environment without one) every element counts as seen: nothing is
  * held back.
  */
 export function useInView<T extends Element>() {

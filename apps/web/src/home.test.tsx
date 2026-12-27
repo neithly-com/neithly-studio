@@ -537,15 +537,39 @@ describe("the new project", () => {
 });
 
 describe("the state of the environments on a long home page", () => {
-  // 200 projects made 800 reads at the opening (audit of 27 Dec, finding 1): only what is on
-  // screen, or close, is read, and what scrolls in is read then.
-  it("reads the state of the cards on screen only, and of the others once they scroll in", async () => {
-    const many: Project[] = Array.from({ length: 60 }, (_, index) => ({
+  const manyProjects = (): Project[] =>
+    Array.from({ length: 60 }, (_, index) => ({
       ...project,
       id: `0198f0b2-0000-7000-8000-${String(index + 1000).padStart(12, "0")}`,
       slug: `projet-${index}`,
       name: `Projet ${String(index).padStart(2, "0")}`,
     }));
+
+  // The list view hands its ref through a tooltip trigger: a ref lost there would leave the
+  // rows unread for ever.
+  it("reads the rows of the list on screen only, and the others once they scroll in", async () => {
+    setPreferences({ projectsView: "list" });
+    const many = manyProjects();
+    const asked = new Set<string>();
+    worker.use(
+      getListProjectsMockHandler({ projects: many }),
+      http.get("*/projects/:projectId/environments/:environmentId/health", ({ params }) => {
+        asked.add(String(params.projectId));
+        return HttpResponse.json(healthFrom(up));
+      }),
+    );
+    await renderApp("/");
+    await expect.poll(() => asked.size).toBeGreaterThan(0);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(asked.has(many.at(-1)!.id)).toBe(false);
+    document.querySelector(`a[href*="${many.at(-1)!.slug}"]`)!.scrollIntoView();
+    await expect.poll(() => asked.has(many.at(-1)!.id)).toBe(true);
+  });
+
+  // 200 projects made 800 reads at the opening (audit of 27 Dec, finding 1): only what is on
+  // screen, or close, is read, and what scrolls in is read then.
+  it("reads the state of the cards on screen only, and of the others once they scroll in", async () => {
+    const many = manyProjects();
     const asked = new Set<string>();
     worker.use(
       getListProjectsMockHandler({ projects: many }),
