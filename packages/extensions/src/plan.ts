@@ -4,7 +4,7 @@ import { z } from "zod";
 import { eventName, KEPT_IN_PACKAGE } from "./event-files";
 import { SERVICES } from "./services";
 import { tablePrefix } from "./short-writing";
-import { needSchema, typeName } from "./table-needs";
+import { needSchema, typeFields, typeName } from "./table-needs";
 import { parseRange } from "./versions";
 import { isTimeZone, workflowName } from "./workflow-files";
 
@@ -14,6 +14,8 @@ import { isTimeZone, workflowName } from "./workflow-files";
  * undo; an unknown one is refused. The tool never runs the code of an extension to install it: it
  * reads this. Browser-safe, as the console shows a plan before it is applied.
  */
+
+export { planKey } from "./plan-key";
 
 /** The version of the plan format this tool reads. */
 export const PLAN_VERSION = 1;
@@ -73,10 +75,7 @@ const operationSchema = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("type"),
     file: packagePath,
-    label: z.string().min(1).max(200),
-    /** For one table of the project, or for as many as it wants. */
-    unique: z.boolean(),
-    columns: z.array(needSchema),
+    ...typeFields,
   }),
   /** The columns it asks of the table of the people, whatever it is called there. */
   z.object({ op: z.literal("people"), file: packagePath, columns: z.array(needSchema) }),
@@ -292,16 +291,4 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
     }
   }
   return problems;
-}
-
-/**
- * The name of the plan of `settings` among those of a version, `plans/<key>.json`: the settings
- * sorted by name, `name=value` joined by commas, `default` when there are none. Readable, stable,
- * and safe as a file name since names and options are plain words.
- */
-export function planKey(settings: Record<string, boolean | string>): string {
-  const entries = Object.entries(settings).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return entries.length === 0
-    ? "default"
-    : entries.map(([name, value]) => `${name}=${value}`).join(",");
 }

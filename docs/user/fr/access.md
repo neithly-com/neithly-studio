@@ -38,6 +38,8 @@ Une route qui demande un utilisateur connecté a un champ **En tant que** : choi
 
 ## Donner un rôle, ou bloquer une personne
 
+Quand une extension travaille sur [une table de votre projet](reference/extensions.md#tables-du-projet), comme vos clients, les personnes sont les lignes de cette table : une personne sans ligne est refusée, **Modifier l'accès** bloque avec la colonne que vous avez associée, et les rôles viennent de l'extension Permissions. La suite de cette section concerne `auth_users`.
+
 Une personne a une ligne dans `auth_users` dès son premier appel. Ouvrez-la dans la page [Base de données](runs.md#la-base-de-données) de l'environnement :
 
 - en Local et en Dev, changez la ligne ;

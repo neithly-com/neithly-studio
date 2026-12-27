@@ -40,7 +40,13 @@ export const LETTERS = {
 export const TEAMS = {
   folder: "witness-tables",
   id: "nocode/teams",
-  paths: ["src/people.ts", "src/groups.type.ts", "src/members.table.ts"],
+  paths: [
+    "src/people.ts",
+    "src/groups.type.ts",
+    "src/members.table.ts",
+    "src/client-id.provider.ts",
+    "src/me.route.ts",
+  ],
 };
 
 /** The files of a witness extension, by their path in it. */

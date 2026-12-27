@@ -122,6 +122,7 @@ export const people = users.with({
 - La personne qui ajoute l'extension dit quelle table contient les utilisateurs, et quelle colonne répond à chaque demande. Une colonne ou une table qui manque peut être créée à ce moment-là.
 - Une nouvelle colonne est toujours facultative dans la base : la table peut avoir des lignes. Une valeur peut donc être `null`.
 - `people.find(db, { email })`, `people.list(db, { where, limit })` et `people.update(db, id, values)` lisent et écrivent avec vos noms. `people.has("blocked")` dit si une colonne facultative a été associée.
+- `blocked` a un sens : le projet refuse toute personne pour qui elle est vraie, sur ses routes et sur celles des extensions. Votre connexion donne l'`id` d'une ligne de cette table ; un identifiant sans ligne est refusé avec un 401.
 - `people.link()` est la colonne d'une table à vous qui désigne une personne : ses lignes partent avec la personne.
 - `tableType("Groups", { unique: true, columns: { … } })`, seul dans `groups.type.ts`, apporte un type à vous. `unique: false` permet à plusieurs tables de l'avoir.
 - Les réponses sont dans `packages/db/src/table-types.ts` du projet. Retirer l'extension les enlève et laisse les colonnes.

@@ -114,6 +114,9 @@ export const ADMIN_FEATURES = [
   // Revision 28: what a role and some profiles could do, counted by the simulator an extension
   // registered in the app (`POST /admin/v1/simulate/:extension`). Listed by an app that has one.
   "simulate",
+  // Revision 30: which table holds the people who sign in, and by which columns, whatever the project
+  // calls it (`tables[].people`, ADR 0100). Listed as `people` is.
+  "tables.people",
 ] as const;
 export type AdminFeature = (typeof ADMIN_FEATURES)[number];
 
@@ -590,6 +593,16 @@ export const adminTableSchema = z.object({
       onDelete: z.enum(DELETE_ACTIONS).optional(),
     }),
   ),
+  /** Revision 30: this table holds the people who sign in to the APIs, by these columns. */
+  people: z
+    .object({
+      id: z.string(),
+      /** Put together in this order; none, and only the id names a person. */
+      displayName: z.array(z.string()),
+      /** One that is true refuses the person; none, and no one can be blocked. */
+      blocked: z.array(z.string()),
+    })
+    .optional(),
 });
 
 /** Revision 6: the tables of the code of the project, and whether their rows may be written. */

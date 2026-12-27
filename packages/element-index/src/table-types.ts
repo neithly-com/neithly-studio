@@ -246,10 +246,18 @@ export function withTypedTable(
  * The file without what an extension asked: its matches, and the types it brought. The table of the
  * people keeps its type, which is the project's.
  */
-export function withoutExtension(text: string, extension: string): string {
+export const withoutExtension = (text: string, extension: string) =>
+  withoutMatches(text, extension, () => true);
+
+/** The file without what an extension asked of the people: it stays, and no longer uses them. */
+export const withoutPeople = (text: string, extension: string) =>
+  withoutMatches(text, extension, (type) => type === USERS_TYPE);
+
+function withoutMatches(text: string, extension: string, of: (type: string) => boolean): string {
   const [next] = edited(TABLE_TYPES_PATH, text, (writer) => {
     const { source } = writer;
     const ranges = entriesOf(source, typesObject(source)).flatMap(({ property, key, value }) => {
+      if (!of(key)) return [];
       if (key.startsWith(`${extension}:`)) return [removeItem(writer, property)];
       return linkedCalls(source, value).flatMap(({ options }) => {
         const all = propertyOf(source, options, "columns");

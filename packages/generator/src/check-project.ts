@@ -6,7 +6,7 @@
 // an API alone, to which it adds an extension, then removes it (ADR 0076). The boutique gets an
 // extension that sends an event, a workflow that event starts, and workflows of the extension itself,
 // whose applications are then killed and started again (ADR 0097).
-// The API with a database gets one that works on tables of the project, on PostgreSQL (ADR 0100).
+// The API with a database gets one that works on tables of the project, whose people sign in, on PostgreSQL (ADR 0100).
 // Two APIs: the boutique, and shipping, which serves orders/shipping and shares with it events
 // and a block through packages.
 // Nothing of it touches the platform: the project has its own containers, on ports of its own.
@@ -422,7 +422,7 @@ async function checkSmall(pieces: Piece[], api = false, table = true) {
   run("pnpm format:check", SMALL);
   run("pnpm turbo run lint typecheck test build", SMALL);
   if (api && pieces.length === 0) checkExtension();
-  if (api && pieces.includes("database")) checkTables();
+  if (api && pieces.includes("database")) await checkTables();
   removeProject(SMALL);
 }
 
@@ -455,8 +455,17 @@ function checkExtension() {
  * project, its tables point at those of the project, and it reads and writes them on PostgreSQL. The
  * matches are written as the tool does, which a test of `@repo/element-index` holds to.
  */
-function checkTables() {
+async function checkTables() {
   console.log("\nThe same project, with an extension that works on its tables.");
+  // Its people sign in from now on: what that adds, over a project already on its own ports.
+  const apps = [{ id: "api", port: 3000 }];
+  const now = await projectFiles(SMALL_TITLE, { pieces: ["database"], apps });
+  const had = new Map(now.map(({ path, content }) => [path, content]));
+  const next = await projectFiles(SMALL_TITLE, { pieces: ["database", "users"], apps });
+  for (const { path, content } of next.filter((file) => had.get(file.path) !== file.content)) {
+    mkdirSync(dirname(join(SMALL, path)), { recursive: true });
+    writeFileSync(join(SMALL, path), content);
+  }
   const fixtures = join(FIXTURES, TEAMS.folder);
   mkdirSync(join(SMALL, "packages/db/src/tables"), { recursive: true });
   for (const [from, to] of [
@@ -464,13 +473,13 @@ function checkTables() {
     ["project/teams.table.ts", "packages/db/src/tables/teams.table.ts"],
     ["project/table-types.ts", "packages/db/src/table-types.ts"],
     ["witness-tables.test.ts", "apps/api/src/witness-tables.test.ts"],
+    ["witness-people.test.ts", "apps/api/src/witness-people.test.ts"],
   ] as const) {
     cpSync(join(fixtures, from), join(SMALL, to));
   }
   const schema = join(SMALL, "packages/db/src/schema.ts");
   const exports = ["clients", "teams"].map((name) => `export * from "./tables/${name}.table";\n`);
-  // The first tables of the project: its schema exported nothing.
-  writeFileSync(schema, exports.join(""));
+  writeFileSync(schema, `${readFileSync(schema, "utf8")}${exports.join("")}`);
   addExtension(SMALL, TEAMS);
   run("pnpm install --no-frozen-lockfile", SMALL);
   run("pnpm format", SMALL);

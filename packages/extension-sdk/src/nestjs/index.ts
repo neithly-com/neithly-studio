@@ -12,7 +12,8 @@ import { APP_GUARD, HttpAdapterHost, ModuleRef } from "@nestjs/core";
 
 import { type InstalledExtension, LENT } from "../extension/installed";
 import { hooksAt, isAdminPath } from "../hook/run-hooks";
-import { ExtensionRoutes, type Request, requestOf } from "./extension-routes";
+import { ExtensionRoutes } from "./extension-routes";
+import { type Request, requestOf } from "./request";
 
 export type { InstalledExtension, RouteOverride } from "../extension/installed";
 export { NodeError, nodeCalls, nodeRunner } from "../node/run-node";
