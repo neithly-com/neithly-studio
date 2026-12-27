@@ -535,3 +535,33 @@ describe("the new project", () => {
     });
   });
 });
+
+describe("the state of the environments on a long home page", () => {
+  // 200 projects made 800 reads at the opening (audit of 27 Dec, finding 1): only what is on
+  // screen, or close, is read, and what scrolls in is read then.
+  it("reads the state of the cards on screen only, and of the others once they scroll in", async () => {
+    const many: Project[] = Array.from({ length: 60 }, (_, index) => ({
+      ...project,
+      id: `0198f0b2-0000-7000-8000-${String(index + 1000).padStart(12, "0")}`,
+      slug: `projet-${index}`,
+      name: `Projet ${String(index).padStart(2, "0")}`,
+    }));
+    const asked = new Set<string>();
+    worker.use(
+      getListProjectsMockHandler({ projects: many }),
+      http.get("*/projects/:projectId/environments/:environmentId/health", ({ params }) => {
+        asked.add(String(params.projectId));
+        return HttpResponse.json(healthFrom(up));
+      }),
+    );
+    const screen = await renderApp("/");
+    await expect.poll(() => asked.size).toBeGreaterThan(0);
+    // Past the first screens: nothing asked yet for the last cards.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(asked.size).toBeLessThan(many.length / 2);
+    expect(asked.has(many.at(-1)!.id)).toBe(false);
+    const last = screen.getByRole("list", { name: "Environnements de Projet 59" });
+    last.element().scrollIntoView();
+    await expect.poll(() => asked.has(many.at(-1)!.id)).toBe(true);
+  });
+});

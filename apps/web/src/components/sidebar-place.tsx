@@ -77,10 +77,17 @@ export const ROW =
 /** An item of the folded sidebar, an icon alone: a 44 px target on a touch screen. */
 export const RAIL_ITEM = "size-8 justify-center pointer-coarse:size-11";
 
-/** How each application of an environment is doing, read every 10 s once its place is known. */
-export function useEnvironmentHealth(place: EnvironmentPlace | undefined) {
+/**
+ * How each application of an environment is doing, read every 10 s once its place is known. A
+ * caller that is off screen passes `wanted` false: nothing is read, and what was read stays.
+ */
+export function useEnvironmentHealth(place: EnvironmentPlace | undefined, wanted = true) {
   return useReadEnvironmentHealth(place?.projectId ?? "", place?.environmentId ?? "", {
-    query: { enabled: place !== undefined, retry: false, refetchInterval: POLL_MS.environment },
+    query: {
+      enabled: place !== undefined && wanted,
+      retry: false,
+      refetchInterval: POLL_MS.environment,
+    },
   });
 }
 
