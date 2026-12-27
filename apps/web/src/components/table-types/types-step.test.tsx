@@ -1,19 +1,12 @@
 // The step of the window that adds an extension where it is given the tables of the project it works
 // on (ADR 0100): one that is there, a new one, or the one that has the type already.
 import "../../styles.css";
-import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 
-import {
-  getListExtensionsMockHandler,
-  getListProjectsMockHandler,
-} from "#src/api/generated/api.msw";
-import type {
-  AddProjectExtensionBody,
-  ExtensionItem,
-  TableTypesTypesItem,
-} from "#src/api/generated/api.schemas";
+import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
+import type { AddProjectExtensionBody, TableTypesTypesItem } from "#src/api/generated/api.schemas";
+import { addHandlers } from "#src/components/table-types/add-fixture";
 import {
   BASIC,
   BLOCKED,
@@ -24,43 +17,12 @@ import {
   SCOPE,
   typedProject,
 } from "#src/components/table-types/fixture";
-import { MAIN_API, project } from "#src/test-fixtures";
-import { emptyPreview } from "#src/test-preview";
+import { project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
 const worker = mockApi(getListProjectsMockHandler({ projects: [project] }));
 const SOON = { timeout: 5000 };
 const FIDELITY = { key: "neithly-com--fidelity", name: "Fidélité" };
-
-const extensionOf = ({ key, name }: typeof BASIC): ExtensionItem => ({
-  id: key,
-  name,
-  version: "2.0.0",
-  description: null,
-  type: "module",
-  tier: "official",
-  source: {
-    repository: "neithly-com/neithly-studio-extensions",
-    folder: key,
-    ref: "v2.0.0",
-    commit: "a".repeat(40),
-    installedAt: "2026-12-20T01:00:00.000Z",
-  },
-  family: null,
-  language: null,
-  model: false,
-  targets: ["nestjs"],
-  planSettings: [],
-  tools: [],
-  uses: [],
-  icon: null,
-  banner: null,
-});
-const preview = {
-  ...emptyPreview,
-  plan: "",
-  files: [{ path: "packages/db/src/table-types.ts", change: "added" }],
-};
 
 beforeEach(async () => {
   await page.viewport(1440, 900);
@@ -82,41 +44,7 @@ async function open(
   const sent: AddProjectExtensionBody[] = [];
   const { state, handlers } = typedProject(there);
   if (unread) state.unread = unread;
-  worker.use(
-    ...handlers,
-    http.get("*/projects/:projectId/applications", () =>
-      HttpResponse.json({
-        branch: "main",
-        devBranch: null,
-        problem: null,
-        changed: false,
-        applications: [project.applications[0]],
-        kinds: { [MAIN_API]: "nestjs" },
-        unrecognised: [],
-      }),
-    ),
-    http.get("*/projects/:projectId/extensions", () =>
-      HttpResponse.json({ branch: "main", extensions: [] }),
-    ),
-    http.post("*/projects/:projectId/extensions/:id/preview", async ({ request }) => {
-      const body = (await request.json()) as AddProjectExtensionBody;
-      previewed.push(body);
-      const problems = body.tableTypes ? [] : ["Choose the table of the type"];
-      return HttpResponse.json({ ...preview, tableTypes: asked, problems });
-    }),
-    http.post("*/projects/:projectId/extensions/:id", async ({ request }) => {
-      sent.push((await request.json()) as AddProjectExtensionBody);
-      return HttpResponse.json(
-        { branch: "main", files: [], extensions: [added.key] },
-        { status: 201 },
-      );
-    }),
-    http.get("*/marketplace", () =>
-      HttpResponse.json({ extensions: [], fetchedAt: "2026-12-26T00:00:00.000Z", stale: false }),
-    ),
-    http.get("*/projects/:projectId/extension-screens", () => HttpResponse.json({ screens: [] })),
-    getListExtensionsMockHandler({ extensions: [extensionOf(added)], unread: 0 }),
-  );
+  worker.use(...handlers, ...addHandlers(added, asked, { previewed, sent }));
   const screen = await renderApp(`/extensions/${added.key}?project=boutique`);
   await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
   const dialog = screen.getByRole("dialog", { name: `Ajouter ${added.name} à Boutique` });

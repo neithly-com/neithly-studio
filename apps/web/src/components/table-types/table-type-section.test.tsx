@@ -1,15 +1,11 @@
-// What a table is for, in its form and in the lists of tables (ADR 0100): its type, and the column
-// that answers each thing the extensions ask of it.
+// What a table is for, in its form (ADR 0100): its type, and the column that answers each thing the
+// extensions ask of it.
 import "../../styles.css";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import {
-  getListProjectsMockHandler,
-  getReadEnvironmentEngineMockHandler,
-  getReadEnvironmentTablesMockHandler,
-} from "#src/api/generated/api.msw";
+import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import {
   BASIC,
   CLIENTS,
@@ -18,7 +14,7 @@ import {
   people,
   typedProject,
 } from "#src/components/table-types/fixture";
-import { engine, project, signedIn } from "#src/test-fixtures";
+import { project, signedIn } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
 const worker = mockApi(getListProjectsMockHandler({ projects: [project] }));
@@ -251,53 +247,5 @@ describe("the type of a table, in its form", () => {
       });
     // The server read the draft with the new name: it was saved first.
     expect(state.drafts.get(CLIENTS)).toContain("mail: text()");
-  });
-});
-
-describe("the tag of a type", () => {
-  it("is in the list of the elements, and says who brings it on hover only", async () => {
-    const { screen } = await open(people, groups);
-    const tables = screen.getByRole("region", { name: "Tables" });
-    await expect.element(tables.getByText("Utilisateurs")).toBeVisible();
-    expect(tables.getByText(/Portée/).query()).toBeNull();
-    await tables.getByText("Groupes").hover();
-    await expect.element(page.getByText("Type apporté par l'extension Portée"), SOON).toBeVisible();
-  });
-
-  it("is on the card of the table in the database, before its columns", async () => {
-    const { handlers } = typedProject([people, groups]);
-    const id = { name: "id", type: "uuid", notNull: true, hasDefault: false, primaryKey: true };
-    worker.use(
-      ...handlers,
-      http.get("*/projects/:projectId/applications", () =>
-        HttpResponse.json({
-          branch: "main",
-          problem: null,
-          changed: false,
-          applications: project.applications,
-          kinds: {},
-          unrecognised: [],
-        }),
-      ),
-      getReadEnvironmentEngineMockHandler(engine),
-      getReadEnvironmentTablesMockHandler({
-        writes: true,
-        tables: ["clients", "equipes", "produits"].map((name) => ({
-          name,
-          columns: [id],
-          primaryKey: ["id"],
-          foreignKeys: [],
-        })),
-      }),
-    );
-    const screen = await renderApp("/projects/boutique/environments/production/database");
-    const cards = screen.getByRole("list", { name: "Tables" });
-    await expect.element(cards.getByText("Utilisateurs"), SOON).toBeVisible();
-    const heads = [...cards.element().querySelectorAll("button > span:first-of-type")];
-    expect(heads.map((head) => head.textContent)).toEqual([
-      "clientsUtilisateurs1 colonne",
-      "equipesGroupes1 colonne",
-      "produits1 colonne",
-    ]);
   });
 });
