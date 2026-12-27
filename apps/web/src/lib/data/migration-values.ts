@@ -1,11 +1,11 @@
+import { escapeRegExp } from "#src/lib/reg-exp";
+
 // A value for the rows already there of a column that a migration adds NOT NULL without a
 // default: drizzle-kit writes `ADD COLUMN "c" text NOT NULL`, which fails on a table that has rows
 // (test of 2026-12-14, J33).
 
 /** A text as a literal of SQL, its quotes doubled. Postgres casts it to the column's type. */
 export const sqlText = (value: string) => `'${value.replaceAll("'", "''")}'`;
-
-const escaped = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * The migration with a value for the rows already there of a column it adds NOT NULL without a
@@ -19,7 +19,7 @@ const escaped = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  */
 export function withValueForRows(sql: string, table: string, column: string, value: string) {
   const statement = new RegExp(
-    String.raw`^(ALTER TABLE ((?:"[^"\n]+"\.)?"${escaped(table)}") ADD COLUMN "${escaped(column)}" [^\n;]*?)( NOT NULL[^\n;]*;)`,
+    String.raw`^(ALTER TABLE ((?:"[^"\n]+"\.)?"${escapeRegExp(table)}") ADD COLUMN "${escapeRegExp(column)}" [^\n;]*?)( NOT NULL[^\n;]*;)`,
     "m",
   );
   const found = statement.exec(sql);

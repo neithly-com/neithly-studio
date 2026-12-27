@@ -761,8 +761,10 @@ describe("generate", () => {
   it.each([
     ["/health", "the health checks"],
     ["/Docs/", "the documentation of the API"],
-    ["/docs-json", "the documentation of the API, in JSON"],
+    ["/swagger-json", "the documentation of the API, in JSON"],
     ["/docs-yaml", "the documentation of the API, in YAML"],
+    ["/Swagger/", "the documentation of the API"],
+    ["/swagger-yaml", "the documentation of the API, in YAML"],
   ])("refuses a workflow on GET %s: the base answers it with %s", (path) => {
     const documents = boutique();
     documents.workflows.push({

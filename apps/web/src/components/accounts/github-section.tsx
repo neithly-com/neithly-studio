@@ -13,7 +13,7 @@ import {
   useGithubEnabled,
   useGithubResult,
 } from "#src/components/accounts/github";
-import { errorMessage } from "#src/components/form";
+import { errorMessage, FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { Section } from "#src/components/settings-rows";
 import { Button } from "#src/components/ui/button";
@@ -77,11 +77,7 @@ function Linked() {
       </QueryState>
       <div className="px-4 pb-3">
         <GithubNotice result={result} keys="settings:github.results" />
-        {problem && (
-          <p role="alert" className="text-sm text-destructive">
-            {problem}
-          </p>
-        )}
+        <FormError message={problem} />
       </div>
     </Section>
   );

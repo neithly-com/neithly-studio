@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { FormError } from "#src/components/form";
 import { ExpressionField } from "#src/components/organigram/expression-field";
 import { Button } from "#src/components/ui/button";
 import { RemoveButton } from "#src/components/ui/icon-button";
@@ -49,7 +50,7 @@ export function TableRowChecks({
         >
           <Plus aria-hidden /> {t("rowCheck.add")}
         </Button>
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        <FormError message={error} size="xs" />
       </div>
     );
   }
@@ -81,7 +82,7 @@ export function TableRowChecks({
         onKeyDown={() => undefined}
       />
       <p className="text-xs text-muted-foreground">{t("rowCheck.hint")}</p>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      <FormError message={error} size="xs" />
       <div className="flex justify-end gap-2">
         <RemoveButton
           type="button"

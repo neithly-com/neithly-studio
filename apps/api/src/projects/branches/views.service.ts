@@ -11,6 +11,7 @@ import type { z } from "zod";
 
 import { DB } from "#src/database";
 import { isUniqueViolation } from "#src/postgres-errors";
+import { lockProject } from "#src/projects/project-rows";
 import { refuse } from "#src/refusals";
 
 /** The unique index of the names of the views of a project, which drizzle-kit names. */
@@ -66,14 +67,7 @@ export class ViewsService {
     try {
       return await this.db.transaction(async (tx) => {
         // The project, locked: two views saved at once count each other.
-        const [project] = await tx
-          .select({ id: projectsTable.id })
-          .from(projectsTable)
-          .where(eq(projectsTable.id, projectId))
-          .for("update");
-        if (!project) {
-          throw refuse.notFound("no_such_project", "No such project");
-        }
+        await lockProject(tx, projectId);
         const [{ views } = { views: 0 }] = await tx
           .select({ views: count() })
           .from(savedViewsTable)

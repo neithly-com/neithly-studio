@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -23,6 +23,7 @@ import { appEnv, ENV } from "#src/env";
 import { projectUser } from "#src/isolation";
 import { InvalidRequest } from "#src/names";
 import { repositoryDir } from "#src/repository-home";
+import { repositoryPnpm } from "#src/test-pnpm";
 import {
   apiKeyOf,
   appsSecretOf,
@@ -876,7 +877,7 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
           EXECUTOR_SECRET: SECRET,
           EXTENSIONS_DIR: join(root, "extensions"),
           WORKSPACES_DIR: join(root, "dev"),
-          PNPM: process.env.npm_execpath ?? "pnpm",
+          PNPM: repositoryPnpm(),
           DEV_DATABASE_URL: DATABASE_URL ?? "",
           DEV_VALKEY_URL: VALKEY_URL ?? "",
           DEV_PORTS: "4600-4699",
@@ -1202,6 +1203,40 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
         expect(await deploys(id)).toEqual([
           expect.objectContaining({ id: job!.id, status: "failed" }),
         ]);
+      } finally {
+        await call("delete", `/v1/projects/${id}/dev`).expect(204);
+      }
+    });
+  });
+
+  // A volume restored from a backup has the build of Dev but not its packages (#1928): its
+  // applications stopped at their first import and started again for ever.
+  describe("when the packages of Dev are gone, as after a restored backup", () => {
+    const packages = (id: string) => {
+      const slots = readdirSync(join(root, "dev", id, "dev"));
+      return join(root, "dev", id, "dev", slots[0]!, "node_modules");
+    };
+
+    it("installs them again at the start and runs Dev", async () => {
+      const { id } = await project();
+      try {
+        const { body } = await deploy(id);
+        expect((await ended(id, body.job.id)).status).toBe("passed");
+        const folder = packages(id);
+        expect(existsSync(folder)).toBe(true);
+        await app.close();
+        rmSync(folder, { recursive: true, force: true });
+
+        await start();
+
+        await vi.waitFor(() => expect(existsSync(folder)).toBe(true), { timeout: 30_000 });
+        await vi.waitFor(
+          async () => {
+            const { body: dev } = await call("get", `/v1/projects/${id}/dev`).expect(200);
+            expect(dev.apps[0]).toMatchObject({ status: "running", restarts: 0 });
+          },
+          { timeout: 30_000, interval: 200 },
+        );
       } finally {
         await call("delete", `/v1/projects/${id}/dev`).expect(204);
       }
@@ -2341,7 +2376,7 @@ describe("the migrations of a project", { timeout: 60_000 }, () => {
           ISOLATE: "off",
           EXECUTOR_SECRET: SECRET,
           WORKSPACES_DIR: join(root, "migrations"),
-          PNPM: process.env.npm_execpath ?? "pnpm",
+          PNPM: repositoryPnpm(),
         }),
       )
       .compile();

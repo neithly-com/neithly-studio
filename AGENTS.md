@@ -113,6 +113,20 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   except `.env.example`, which holds names and dummy values only.
 - Never destroy data or history without asking: Docker volumes, the dev database (tests have
   their own), `git reset --hard`, `git push --force`, deleting a branch.
+- Size and types: a source file holds 300 lines at most, tests included, and a file holds no forced
+  type (`!`, `as X`; `as const` is fine, and tests are left out). The files already over a ceiling
+  are listed in `scripts/code-limits.json` with their count, which can only go down: CI
+  (`pnpm code-limits`) fails on a file that grows, a new one over 300 lines or a forced type added; a count that went
+  down is only a notice, and `pnpm code-limits --update` lowers it. Never raise an
+  entry, never add one: split the file, or write the type so that it needs no cast. A file that
+  moves carries its entry in the same commit, by hand.
+- Caught errors: an error that is caught keeps its cause in the log (`logger.warn` with the
+  message, never a secret), unless it is an expected case that a comment says so: a file that may
+  not exist, a process already gone, input that may not parse. `catch {}` and `.catch(() => undefined)`
+  on a call that can fail for a reason that matters (the network, the executor, the database, a
+  secret that no longer opens, a cleanup that leaves something behind) are not allowed. In the API,
+  `messageOf` and `bestEffort` (`projects/background.ts`); in the executor, `messageOf` and `logged`
+  (`failures.ts`); in the console, `logFailure` (`lib/log-failure.ts`).
 - Imports have no file extension. App-internal imports use `#src/*` (package.json `imports`;
   React apps mirror it in `vite.config.ts`), scripts use `#scripts/*`: Node runs them as they
   are. Non-TS files (CSS) are imported relatively.
@@ -148,6 +162,14 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
 
 - Stay in scope: change what the task needs, nothing more. A refactor or optimization pass
   changes no behavior and no test file.
+- Build on what exists, and make it grow: before writing a component, a hook, a function, a format
+  or a logic the console shares with a server, search by what it does, not only by the name you
+  would give it, in the app and in `packages/`. Reusing is not only calling the same function as it
+  is. When the need is close but not the same, make one core that holds what is common, and build the
+  cases on it: variants, types, subclasses, sub-components that use the core component, a hook that
+  extends another. The existing case is rebuilt on that core in the same change or in its own
+  refactor, never left beside a copy, and never bent by a pile of flags. The pull request says what
+  core it builds on or draws out, and why anything written apart could not be a variant of it.
 - Tests are the contract. Never weaken one to make it pass: no edited assertion, skip, `.only`,
   deletion or looser matcher unless the task is about that test. When a test fails after your
   change, assume the code is wrong: fix it, or stop and say why the test should change.
@@ -233,6 +255,12 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
   ADR 0063): a review whose text starts with `Approved by reviewer`, or an approval of GitHub. Any
   commit pushed after it, a merge of `dev` included, needs a second pass of the reviewer agent.
   Never write that verdict without the review, nor set the status by hand.
+- A pull request does not merge while a review thread is open (the rule of dev, "resolve conversations
+  before merging"): each inline comment of the reviewer is dealt with, then resolved, before the
+  auto-merge is switched on. Fix what is right, or answer why not; then resolve the thread
+  (`gh api -X POST repos/{owner}/{repo}/pulls/{n}/ccr/comments/{comment_id}/resolve`, the ids from
+  `GET .../pulls/{n}/ccr/review_threads`). A pull request left with an open thread leaves the merge
+  queue with `BRANCH_PROTECTIONS` and holds the ones behind it.
 - Merge `dev` into a pull request only to settle a conflict: the merge queue tests each one with the
   latest `dev` anyway, and a merge costs a run of the CI and a review. The queue leaves out the e2e:
   they run on `staging`, after each promotion. It merges with a merge commit, whatever `--rebase` asks.
@@ -251,6 +279,7 @@ README, decisions in ADR 0016); its tests run in the generated project (`check-p
 - The pull request description is the summary of the task:
   - why: the task or the problem;
   - what changed, by workspace;
+  - what it reuses, and why anything new was needed;
   - what you decided alone, and what you are unsure of;
   - on a line of its own each, any change to the data model (tables, migrations), the API
     contract (routes, schemas, `operationId`s), dependencies, environment variables or features;
@@ -326,7 +355,11 @@ When you upgrade one of these libraries, update or remove its entry.
   relational queries take object filters (`db.query.<table>.findMany({ where: { id } })`).
   `drizzle()` takes `{ connection, relations }`.
 - NestJS 12: validate with `@Body({ schema })` (Standard Schema, zod) and the global
-  `StandardSchemaValidationPipe`; shape responses with `@SerializeOptions({ schema })`. Method
+  `StandardSchemaValidationPipe`. A route is written with `@Route.get|post|put|patch|delete(path,
+  { access, returns, errors })` (`apps/api/src/routes/route.ts`), which sets its method, its
+  rights, the checked answer and its OpenAPI; `@Owner()` gives the account signed in; types come
+  from `@repo/schemas` (`NewApiKey`), not `z.output<...>`. A route moved to this style keeps the
+  OpenAPI document byte for byte: build, run `node dist/openapi.js` before and after, `diff`. Method
   names are the OpenAPI `operationId`s, so they are unique across controllers and name the
   generated hooks (`checkHealth` → `useCheckHealth`). After an API change, the web app picks
   it up through `turbo run generate`.

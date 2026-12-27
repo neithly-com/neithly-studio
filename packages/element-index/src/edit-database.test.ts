@@ -1831,3 +1831,32 @@ describe("an insert that updates the row already there (#921)", () => {
     });
   });
 });
+
+describe("a step that returns its query", () => {
+  const LISTED = STOCK.replace(
+    /  @Step\(\)\n  async order[\s\S]*?\n  }\n/,
+    `  @Step()
+  async order(orderId: string) {
+    return this.db.select().from(ordersTable).orderBy(ordersTable.customer_email);
+  }
+`,
+  );
+
+  it("is a list the writer changes in place, the return kept", () => {
+    expect(databaseOf(LISTED, "order")).toMatchObject({ operation: "list" });
+    const edited = applied(
+      "order",
+      where(0, { column: "id", operator: "eq", value: { reference: "orderId" } }),
+      LISTED,
+    );
+    expect(edited).toContain("return this.db");
+    expect(edited).toContain("eq(ordersTable.id, orderId)");
+    expect(databaseOf(edited, "order")).toMatchObject({ operation: "list" });
+  });
+
+  it("refuses a failure when there is no row: the step gives rows, whatever their number", () => {
+    expect(apply("order", noRow({ status: 404 }), LISTED)).toMatchObject({
+      refused: expect.any(String),
+    });
+  });
+});

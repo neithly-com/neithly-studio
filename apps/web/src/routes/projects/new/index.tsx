@@ -36,6 +36,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components
 import { Input } from "#src/components/ui/input";
 import { RequiredLabel } from "#src/components/ui/required-label";
 import { sentenceLink } from "#src/components/ui/text-link";
+import { answeredProblem } from "#src/lib/api-error";
 import { formatMs } from "#src/lib/format";
 import { homeLink, projectEditorLink, projectSettingsLink } from "#src/lib/links";
 import { useCanCreateProjects } from "#src/lib/rights";
@@ -186,7 +187,7 @@ function NewProjectPage() {
       // Its fields stay, in the place of what is saved: the next try sends them alone.
       setCreated(project);
       setPhase("failed");
-      const refused = (error as { info?: { problem?: string } }).info?.problem === "remote_auth";
+      const refused = answeredProblem(error) === "remote_auth";
       if (refused) {
         setErrors({ token: t("new.tokenRefused") });
         setRemoteOpen(true);

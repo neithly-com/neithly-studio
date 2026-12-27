@@ -24,7 +24,7 @@ export class SendInvoice {
 
 ## Call it from a workflow
 
-In the flowchart, choose **Add a node**. Under **Functions of the project**, each step of each function is listed, such as `send-invoice.run`. Choose one, then give its inputs in the drawer.
+In the flowchart, choose **Add a block**. Under **Functions of the project**, each step of each function is listed, such as `send-invoice.run`. Choose one, then give its inputs in the drawer.
 
 **New function…**, in the same menu, creates the function and calls it at once.
 

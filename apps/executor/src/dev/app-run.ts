@@ -1,7 +1,6 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { type AppKind } from "@repo/extensions";
 
-import { type AppKind, kindOfManifest } from "@repo/extensions";
+import { kindOfFolder } from "#src/toolchains/toolchains";
 
 /** How Dev runs an application: what its kind says (ADR 0032). */
 export type AppRun = NonNullable<AppKind["run"]>;
@@ -16,16 +15,7 @@ export async function runOf(
   folder: string,
   kinds: readonly AppKind[],
 ): Promise<AppRun | undefined> {
-  let manifest: unknown;
-  try {
-    manifest = JSON.parse(await readFile(join(folder, "package.json"), "utf8"));
-  } catch {
-    return undefined;
-  }
-  if (typeof manifest !== "object" || manifest === null || Array.isArray(manifest)) {
-    return undefined;
-  }
-  return kindOfManifest(manifest as Record<string, unknown>, kinds)?.run;
+  return (await kindOfFolder(folder, kinds))?.run;
 }
 
 /**

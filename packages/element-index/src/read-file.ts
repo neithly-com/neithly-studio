@@ -1,14 +1,34 @@
 import type { SyntaxNode } from "@lezer/common";
 
-import { usersWritten } from "./caller-checks";
+import {
+  inRouteTransactions,
+  serviceCallsInRouteTransactions,
+  usersWritten,
+} from "./caller-checks";
 import { takesCaller } from "./caller-type";
 import { blockCalls, callsHttp, checkClass, checkDefinedRun, nodeCallsIn } from "./checks";
 import { decidedWrites } from "./decided-writes";
 import { runFollows } from "./event-schema";
-import { CONTROLLER_FILE, hasUnreadRoute, readRouteFlows, readRoutes } from "./routes";
+import { readTexts } from "./extension-texts";
+import { withoutExtension } from "./places";
+import {
+  CONTROLLER_FILE,
+  hasUnreadRoute,
+  readRouteFlows,
+  readRoutes,
+  SERVICE_FILE,
+} from "./routes";
 import { said } from "./say";
-import { shapeOf } from "./schema-fields";
-import { argumentsOf, children, importedBy, initializerOf, type Source, sourceOf } from "./syntax";
+import { fieldsOf, shapeOf } from "./schema-fields";
+import {
+  argumentsOf,
+  children,
+  findAll,
+  importedBy,
+  initializerOf,
+  type Source,
+  sourceOf,
+} from "./syntax";
 import { constraintsOfColumn, readChecks, readIndexes } from "./table-checks";
 import { docAbove, docOf } from "./table-doc";
 import type {
@@ -16,7 +36,9 @@ import type {
   CodeFlow,
   ElementKind,
   FunctionStep,
+  HttpMethods,
   IndexedElement,
+  EventConstant,
   IndexedEvent,
   IndexedFile,
   IndexedModule,
@@ -596,8 +618,57 @@ function readWorkflows(
   return workflows;
 }
 
+/** A file of the package of an extension, `packages/<owner>--<name>/`, and its place there. */
+const IN_EXTENSION = /^packages\/([^/]+--[^/]+)\/(.+)$/;
+
+/** The call a file exports by default, with that export: `export default node(…)`. */
+function defaultCall(source: Source) {
+  const exported = source.top
+    .getChildren("ExportDeclaration")
+    .find((node) => children(node).some((child) => source.of(child) === "default"));
+  const call = exported && children(exported).find((child) => child.name === "CallExpression");
+  return call && { call, exported };
+}
+
+/**
+ * The event of an extension (ADR 0097): `export default event("Payment received", { … })`, whose
+ * file names it. None when written otherwise.
+ */
+function readExtensionEvent(
+  path: string,
+  extension: string,
+  own: string,
+  source: Source,
+): IndexedEvent[] {
+  const found = defaultCall(source);
+  if (!found || source.path(calleeOf(found.call))?.join(".") !== "event") return [];
+  if (!fromSdk("event", source)) return [];
+  const [text, content] = argumentsOf(found.call);
+  const label = labelOf(text, source);
+  const fields = content?.name === "ObjectExpression" ? fieldsOf(content, source) : undefined;
+  const schema = fields ? { fields } : shapeOf(content, source);
+  const shape = content?.name === "CallExpression" ? argumentsOf(content)[0] : content;
+  return [
+    {
+      kind: "event",
+      path,
+      at: source.at(found.exported),
+      name: `${extension}.${own.slice(own.lastIndexOf("/") + 1).replace(/\.event\.ts$/, "")}`,
+      fields: [...source.properties(shape).keys()],
+      ...(schema ? { schema } : {}),
+      extension,
+      ...(label ? { label } : {}),
+      ...(own.startsWith("kept/") ? { kept: true as const } : {}),
+    },
+  ];
+}
+
 /** `defineEvent("order.created", z.object({ … }), { description })`. */
 function readEvents(path: string, source: Source, problems: Problem[]) {
+  const [, extension, own] = IN_EXTENSION.exec(path) ?? [];
+  if (extension !== undefined && own !== undefined) {
+    return readExtensionEvent(path, extension, own, source);
+  }
   const events: IndexedEvent[] = [];
   for (const { name, value, node } of constants(source)) {
     if (
@@ -676,31 +747,72 @@ function readNodeFunctions(path: string, source: Source): NodeFunction[] {
   });
 }
 
-/** The node of a `*.node.ts`, `export default defineNode({ … })`: none when written otherwise. */
-function readNodes(path: string, source: Source): IndexedNode[] {
-  const exported = source.top
-    .getChildren("ExportDeclaration")
-    .find((node) => children(node).some((child) => source.of(child) === "default"));
-  const call = exported && children(exported).find((child) => child.name === "CallExpression");
-  if (!call || source.path(calleeOf(call))?.join(".") !== "defineNode") return [];
-  const settings = source.properties(argumentsOf(call)[0]);
-  const label = labelOf(settings.get("name"), source);
-  const description = labelOf(settings.get("description"), source);
-  const category = source.string(settings.get("category"));
-  const icon = source.string(settings.get("icon"));
-  const schema = shapeOf(settings.get("input"), source);
-  const fieldLabels = [...source.properties(settings.get("fields"))].flatMap(([name, field]) => {
-    const label = labelOf(source.properties(field).get("label"), source);
-    return label ? [[name, label] as const] : [];
+/**
+ * The events of the extensions in a `src/extensions.ts` the tool wrote (ADR 0097):
+ * `export const stripePaymentReceivedEvent = engineEvent("acme--stripe.payment-received", x)`.
+ */
+function readEventConstants(path: string, source: Source): EventConstant[] {
+  const app = EXTENSIONS_FILE.exec(path)?.[1];
+  if (app === undefined) return [];
+  return constants(source).flatMap(({ name: constant, value }) => {
+    if (value.name !== "CallExpression") return [];
+    if (source.path(calleeOf(value))?.join(".") !== "engineEvent") return [];
+    const event = source.string(argumentsOf(value)[0]);
+    return event === undefined ? [] : [{ app, constant, event }];
   });
+}
+
+/** The name and the options of `node("Hash a password", { … }, …)`, of `defineNode({ … })`. */
+function nodeSettings(call: SyntaxNode, source: Source) {
+  const [first, second] = argumentsOf(call);
+  const callee = source.path(calleeOf(call))?.join(".");
+  if (callee === "defineNode") {
+    const settings = source.properties(first);
+    const fieldLabels = [...source.properties(settings.get("fields"))].map(
+      ([name, field]) => [name, labelOf(source.properties(field).get("label"), source)] as const,
+    );
+    const schema = shapeOf(settings.get("input"), source);
+    return { settings, name: settings.get("name"), schema, fieldLabels };
+  }
+  if (callee !== "node" || !fromSdk("node", source)) return undefined;
+  // Each field is `field("Password", z.string())`: its name, then its schema.
+  const settings = source.properties(second);
+  const named = fromSdk("field", source) !== null;
+  const partsOf = (value: SyntaxNode) =>
+    named && value.name === "CallExpression" && source.path(calleeOf(value))?.join(".") === "field"
+      ? argumentsOf(value)
+      : [];
+  const fields = fieldsOf(settings.get("input"), source, (value) => partsOf(value)[1] ?? value);
+  const fieldLabels = [...source.properties(settings.get("input"))].map(
+    ([name, value]) => [name, labelOf(partsOf(value)[0], source)] as const,
+  );
+  return { settings, name: first, schema: fields && { fields }, fieldLabels, short: true };
+}
+
+/** The node of a `*.node.ts`, exported by default: none when written otherwise. */
+function readNodes(path: string, source: Source): IndexedNode[] {
+  const found = defaultCall(source);
+  const read = found && nodeSettings(found.call, source);
+  if (!read) return [];
+  const { settings, schema } = read;
+  const label = labelOf(read.name, source);
+  const description = labelOf(settings.get("description"), source);
+  const extension = /^packages\/([^/]+)\//.exec(path)?.[1];
+  // `node()` may leave it out, for the name of its extension: `basic-auth` of `ada--basic-auth`, as
+  // the plan says it.
+  const category =
+    source.string(settings.get("category")) ??
+    ("short" in read ? extension?.replace(/^.*?--/, "") : undefined);
+  const icon = source.string(settings.get("icon"));
+  const fieldLabels = read.fieldLabels.flatMap(([name, label]) =>
+    label ? [[name, label] as const] : [],
+  );
   return [
     {
       kind: "node",
       path,
-      at: source.at(exported),
-      ...(/^packages\/([^/]+)\//.exec(path)?.[1] === undefined
-        ? {}
-        : { extension: /^packages\/([^/]+)\//.exec(path)![1] }),
+      at: source.at(found.exported),
+      ...(extension === undefined ? {} : { extension }),
       slug: path.slice(path.lastIndexOf("/") + 1).replace(/\.node\.ts$/, ""),
       ...(label ? { label } : {}),
       ...(description ? { description } : {}),
@@ -743,13 +855,22 @@ const SERIALS = new Set(["serial", "smallserial", "bigserial"]);
 /** The helper of the generated `@repo/db` that marks a column private: `privateColumn(text("x"))`. */
 export const PRIVATE_COLUMN = "privateColumn";
 
+/** The same in the short writing of an extension: `secret(text())`, of `@repo/extension-sdk/table`. */
+export const SECRET_COLUMN = "secret";
+const SDK = /^(?:@neithly-com\/sdk|@repo\/extension-sdk)(\/table)?$/;
+/** Whether `name` is that of the SDK: a project may have a function of its own by that name. */
+const fromSdk = (name: string, source: Source) => SDK.exec(importsOf(source)[name] ?? "");
+const fromSdkTable = (source: Source) => fromSdk(SECRET_COLUMN, source)?.[1] !== undefined;
+
 /**
  * What a column is made of, under `privateColumn(…)` when it is private: the builder it wraps, or
  * the node itself. The edits of a column work on that builder.
  */
 export function unwrapPrivate(node: SyntaxNode, source: Source) {
   if (node.name !== "CallExpression") return { node, private: false };
-  if (source.path(calleeOf(node))?.join(".") !== PRIVATE_COLUMN) return { node, private: false };
+  const callee = source.path(calleeOf(node))?.join(".");
+  const marks = callee === PRIVATE_COLUMN || (callee === SECRET_COLUMN && fromSdkTable(source));
+  if (!marks) return { node, private: false };
   const inner = argumentsOf(node)[0];
   return inner ? { node: inner, private: true } : { node, private: false };
 }
@@ -1005,6 +1126,23 @@ function functionFlows(source: Source, imports: Record<string, string>): CodeFlo
   });
 }
 
+/** The methods of each class of a file that call a service over HTTP in their own code. */
+function httpMethodsOf(path: string, source: Source): HttpMethods[] {
+  return findAll(source.top, (node) => node.name === "ClassDeclaration").flatMap((klass) => {
+    const name = klass.getChild("VariableDefinition");
+    const methods = (klass.getChild("ClassBody")?.getChildren("MethodDeclaration") ?? []).flatMap(
+      (method) => {
+        const methodName = method.getChild("PropertyDefinition");
+        const body = method.getChild("Block");
+        return methodName && body && callsHttp(body, source) ? [source.of(methodName)] : [];
+      },
+    );
+    return name && methods.length > 0
+      ? [{ place: `${withoutExtension(path)}#${source.of(name)}`, methods }]
+      : [];
+  });
+}
+
 /** Reads one file: the elements its suffix announces, its NestJS modules, its imports. */
 export function readFile(path: string, text: string): IndexedFile {
   const kind = kindOfPath(path);
@@ -1012,8 +1150,13 @@ export function readFile(path: string, text: string): IndexedFile {
   if (kind === undefined && CONTROLLER_FILE.test(path)) {
     // Its routes only: the order of its methods is what Express matches in (step 9).
     const source = sourceOf(text);
-    problems.push(...usersWritten(path, source));
+    problems.push(
+      ...usersWritten(path, source),
+      ...inRouteTransactions(path, source, importsOf(source)),
+    );
+    const serviceCalls = serviceCallsInRouteTransactions(source, importsOf(source));
     return {
+      ...(serviceCalls.length > 0 ? { serviceCalls } : {}),
       path,
       elements: [],
       modules: [],
@@ -1024,11 +1167,33 @@ export function readFile(path: string, text: string): IndexedFile {
       flows: readRouteFlows(path, source, importsOf(source)),
     };
   }
+  if (kind === undefined && SERVICE_FILE.test(path)) {
+    const source = sourceOf(text);
+    return {
+      path,
+      elements: [],
+      modules: [],
+      imports: importsOf(source),
+      problems,
+      httpMethods: httpMethodsOf(path, source),
+    };
+  }
   if (kind === undefined && EXTENSIONS_FILE.test(path)) {
     const source = sourceOf(text);
     const nodeFunctions = readNodeFunctions(path, source);
-    return { path, elements: [], modules: [], imports: importsOf(source), problems, nodeFunctions };
+    const eventConstants = readEventConstants(path, source);
+    return {
+      path,
+      elements: [],
+      modules: [],
+      imports: importsOf(source),
+      problems,
+      nodeFunctions,
+      eventConstants,
+    };
   }
+  const texts = kind === undefined ? readTexts(path, text) : undefined;
+  if (texts) return { path, elements: [], modules: [], imports: {}, problems, texts };
   if (kind === undefined) return { path, elements: [], modules: [], imports: {}, problems };
   const source = sourceOf(text);
   const imports = importsOf(source);

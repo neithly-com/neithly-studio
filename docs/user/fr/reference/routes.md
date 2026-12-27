@@ -14,7 +14,7 @@ Ce que l'outil ajoute au code d'une API, pour dire qui peut appeler une route et
 | `@ForUser({ roles: ["admin"] })` | une route, un contrôleur | Un utilisateur connecté qui a l'un des rôles | 401, ou 403                 | `#src/apps/user.guard`        |
 | `@ForApps()`                     | une route, un contrôleur | Les autres applications du projet            | 401                         | `#src/apps/apps-secret.guard` |
 
-`@Caller()`, sur un paramètre d'une route `@ForUser()`, donne l'utilisateur : `id`, `name` et `role`. Le nom et le rôle peuvent être `null`.
+`@Caller()`, sur un paramètre d'une route `@ForUser()`, donne l'utilisateur : `id`, `name` et `role`. Le nom et le rôle peuvent être `null`. Les rôles qu'une route peut nommer sont ceux de `ROLES`, ou ceux du fichier de règles de l'extension Permissions quand elle est installée.
 
 La première route pour un utilisateur connecté que vous créez dans l'éditeur ajoute le garde et la table `auth_users`.
 

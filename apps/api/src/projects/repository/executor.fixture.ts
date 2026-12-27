@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { indexProject, oldVersionUses, isIndexSource, readFile } from "@repo/element-index";
 import {
   type BranchComparison,
+  type ChangePackage,
   CONFLICT_MARKER,
   FAILED_DEPENDENCY,
   type Job,
@@ -13,6 +14,9 @@ import {
   type MigrationFix,
   type MigrationHint,
   type MigrationTrial,
+  type PackageDetails,
+  type PackageHit,
+  type PopularPackageHit,
   type RepositorySearch,
   type VersionHistory,
 } from "@repo/schemas";
@@ -638,6 +642,14 @@ export class FakeExecutor implements Public<ExecutorClient> {
       commits: { total: commits.length, items: commits },
       files: { total: files.length, items: files },
       migrations,
+      // As the executor lists them: the files the source changed with both ends of a git mark.
+      marked: [...after.keys()]
+        .filter(
+          (path) => typeof after.get(path) === "string" && before.get(path) !== after.get(path),
+        )
+        .filter((path) => /^<<<<<<< /m.test(after.get(path) as string))
+        .filter((path) => /^>>>>>>> /m.test(after.get(path) as string))
+        .toSorted(),
       ...(unwritten && { unwritten }),
     };
   }
@@ -1266,6 +1278,116 @@ export class FakeExecutor implements Public<ExecutorClient> {
     return this.queue(projectId, "lockfile", input.branch);
   }
 
+  /** What the registry answers the tests, set by one. */
+  readonly packagesOfRegistry: { hits: PackageHit[]; details: Record<string, PackageDetails> } = {
+    hits: [],
+    details: {},
+  };
+
+  /** The popular packages npm answers the tests, and the frameworks it was asked for. */
+  readonly popularOfRegistry: PopularPackageHit[] = [];
+  readonly popularAsked: (readonly string[])[] = [];
+
+  async popularPackages(frameworks: readonly string[]) {
+    this.popularAsked.push(frameworks);
+    return this.popularOfRegistry;
+  }
+
+  /** The logos the tests have, by package name; a package not here has none. */
+  readonly logos = new Map<string, string>();
+
+  /** The pictures of the collaborators the tests have, by `package/name`; one not here has none. */
+  readonly avatars = new Map<string, string>();
+
+  async packageAvatar(name: string, maintainer: string) {
+    return { avatar: this.avatars.get(`${name}/${maintainer}`) ?? null };
+  }
+
+  async packageLogo(name: string) {
+    return { logo: this.logos.get(name) ?? null };
+  }
+
+  /** The package changes asked, in order, with the drafts they were worked out over. */
+  readonly packageChanges: (ChangePackage & {
+    projectId: string;
+    drafts: { path: string; content: string }[];
+  })[] = [];
+
+  /** What a package change writes in the tests: the files of its preview. */
+  packageFiles: { path: string; content: string }[] = [
+    { path: "package.json", content: '{"dependencies":{"necord":"7.1.2"}}\n' },
+    { path: "pnpm-lock.yaml", content: "lockfileVersion: '9.0'\n" },
+  ];
+
+  /** Whether a package change brings the files back to the branch's (an added package removed). */
+  packageFilesRestored = false;
+
+  /** What `verifyPackages` answers the tests. */
+  lockfileConsistent = true;
+
+  readonly verified: { projectId: string; branch: string; paths: string[] }[] = [];
+
+  async searchPackages(text: string) {
+    return this.packagesOfRegistry.hits.filter((hit) => hit.name.includes(text));
+  }
+
+  /** What `packageDownloads` answers the tests, by package name. */
+  readonly downloadsOfRegistry: Record<string, { from: string; to: string; downloads: number }[]> =
+    {};
+
+  async packageDownloads(name: string) {
+    return { weeks: this.downloadsOfRegistry[name] ?? null };
+  }
+
+  async packageDetails(name: string) {
+    const found = this.packagesOfRegistry.details[name];
+    if (found === undefined)
+      throw new ExecutorError(404, "not_found", "This package does not exist");
+    return found;
+  }
+
+  async previewPackages(
+    projectId: string,
+    input: ChangePackage & { drafts: { path: string; content: string }[] },
+  ) {
+    this.record("previewPackages", projectId);
+    if (this.workspace(projectId).branches.get(input.branch) === undefined) {
+      throw new ExecutorError(404, "not_found", `No branch ${input.branch}`);
+    }
+    this.packageChanges.push({ ...input, projectId });
+    return { files: this.packageFiles, installed: true, restored: this.packageFilesRestored };
+  }
+
+  /** What `relockPackages` answers the tests, and the drafts it was given. */
+  relocked: { path: string; content: string }[] = [
+    { path: "pnpm-lock.yaml", content: "lockfileVersion: '9.0'\n# relocked\n" },
+  ];
+
+  readonly relockedOver: { projectId: string; paths: string[] }[] = [];
+
+  async relockPackages(
+    projectId: string,
+    _branch: string,
+    drafts: { path: string; content: string }[],
+  ) {
+    this.record("relockPackages", projectId);
+    this.relockedOver.push({ projectId, paths: drafts.map((draft) => draft.path) });
+    return { files: this.relocked, installed: true };
+  }
+
+  async verifyPackages(
+    projectId: string,
+    branch: string,
+    drafts: { path: string; content: string }[],
+  ) {
+    this.record("verifyPackages", projectId);
+    this.verified.push({ projectId, branch, paths: drafts.map((draft) => draft.path) });
+    return {
+      consistent: this.lockfileConsistent,
+      output: this.lockfileConsistent ? "" : "outdated",
+    };
+  }
+
   async describeDev(projectId: string): Promise<ExecutorDev> {
     this.record("describeDev", projectId);
     const dev = this.devs.get(projectId);
@@ -1417,14 +1539,22 @@ export class FakeExecutor implements Public<ExecutorClient> {
   }
 
   /** A merge of whole texts: one side's change, or the two in conflict markers. */
-  async mergeTexts(projectId: string, input: { ours: string; ancestor: string; theirs: string }) {
+  async mergeTexts(
+    projectId: string,
+    input: {
+      ours: string;
+      ancestor: string;
+      theirs: string;
+      labels?: { ours: string; theirs: string } | undefined;
+    },
+  ) {
     this.record("mergeTexts", projectId);
     if (input.theirs === input.ancestor || input.theirs === input.ours) {
       return { content: input.ours, conflicts: 0 };
     }
     if (input.ours === input.ancestor) return { content: input.theirs, conflicts: 0 };
     return {
-      content: `${CONFLICT_MARKER}\n${input.ours}=======\n${input.theirs}>>>>>>> Saved by someone else\n`,
+      content: `<<<<<<< ${input.labels?.ours ?? "Your draft"}\n${input.ours}=======\n${input.theirs}>>>>>>> ${input.labels?.theirs ?? "Saved by someone else"}\n`,
       conflicts: 1,
     };
   }

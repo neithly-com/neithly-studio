@@ -21,15 +21,22 @@ export function TabList<Value extends string>({
   label,
   tabs,
   className,
+  tight = false,
 }: {
   label: string;
   tabs: readonly Pick<PageTab<Value>, "value" | "label" | "count">[];
   className?: string;
+  /** Narrower tabs, for a panel as small as the editor's explorer: three words in 224 px. */
+  tight?: boolean;
 }) {
   return (
     <Tabs.List
       aria-label={label}
-      className={cn("relative z-0 flex gap-1 overflow-x-auto border-b", className)}
+      className={cn(
+        "relative z-0 flex overflow-x-auto border-b",
+        tight ? "gap-0" : "gap-1",
+        className,
+      )}
       data-scroll=""
     >
       {tabs.map((tab) => (
@@ -37,7 +44,8 @@ export function TabList<Value extends string>({
           key={tab.value}
           value={tab.value}
           className={cn(
-            "relative flex shrink-0 items-center gap-1.5 px-3 py-2 text-sm whitespace-nowrap text-muted-foreground outline-none",
+            tight ? "px-2.5" : "px-3",
+            "relative flex shrink-0 items-center gap-1.5 py-2 text-sm whitespace-nowrap text-muted-foreground outline-none",
             "transition-colors duration-fast ease-move hover:text-foreground data-[active]:text-foreground",
             "focus-visible:inset-ring-2 focus-visible:inset-ring-ring pointer-coarse:min-h-11",
           )}

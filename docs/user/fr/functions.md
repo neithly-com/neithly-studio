@@ -24,7 +24,7 @@ export class SendInvoice {
 
 ## L'appeler depuis un workflow
 
-Dans l'organigramme, choisissez **Ajouter un nœud**. Sous **Fonctions du projet**, chaque étape de chaque fonction est listée, comme `send-invoice.run`. Choisissez-en une, puis donnez ses entrées dans le tiroir.
+Dans l'organigramme, choisissez **Ajouter un bloc**. Sous **Fonctions du projet**, chaque étape de chaque fonction est listée, comme `send-invoice.run`. Choisissez-en une, puis donnez ses entrées dans le tiroir.
 
 **Nouvelle fonction…**, dans le même menu, crée la fonction et l'appelle aussitôt.
 

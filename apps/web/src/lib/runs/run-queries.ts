@@ -1,8 +1,9 @@
 import { keepPreviousData } from "@tanstack/react-query";
 
 import { useReadEnvironmentRun, useReadEnvironmentStep } from "#src/api/generated/api";
+import { isClientError } from "#src/lib/api-error";
 import { POLL_MS } from "#src/lib/polling";
-import { isClientError, isFinal, isMoving, retryUnlessEnvironment } from "#src/lib/runs/runs";
+import { isFinal, isMoving, retryUnlessEnvironment } from "#src/lib/runs/runs";
 
 // The reads of a run and of its steps, with the one rule of how often each is read again: the page
 // of the run and the side pane of the list share them (and their cache), so they never disagree.

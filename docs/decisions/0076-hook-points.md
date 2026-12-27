@@ -3,7 +3,8 @@
 Date: 22 December 2026. Status: accepted, built (#1204): the points have a name, the
 wiring of NestJS is behind its kind, an operation without a point is refused, and `hook` works with
 `nestjs.imports@1` and `api.request@1`. It replaces in ADR 0051 the shape of the `hook` operation and the way
-an application is linked to its extensions, and completes ADR 0032 (a kind says what it can do).
+an application is linked to its extensions, and completes ADR 0032 (a kind says what it can do). ADR 0097
+gives the `workflow` operation its point, and plans `workflow.events@1`.
 
 ## Context
 
@@ -40,14 +41,17 @@ case to `apply.ts`.
 A prefix says how far a contract goes: `api.*` names nothing of the framework, `nestjs.*` is NestJS
 itself, `db.*` and `workflow.*` belong to the project.
 
-| Point              | Declared by | Reached by        | Since               |
-| ------------------ | ----------- | ----------------- | ------------------- |
-| `api.routes@1`     | `nestjs`    | `route`           | exists, gets a name |
-| `api.auth@1`       | `nestjs`    | `provider` `auth` | exists, gets a name |
-| `workflow.nodes@1` | `nestjs`    | `node`            | exists, gets a name |
-| `db.tables@1`      | the base    | `table`           | exists, gets a name |
-| `nestjs.imports@1` | `nestjs`    | `hook`            | new                 |
-| `api.request@1`    | `nestjs`    | `hook`            | new                 |
+| Point               | Declared by | Reached by        | Since               |
+| ------------------- | ----------- | ----------------- | ------------------- |
+| `api.routes@1`      | `nestjs`    | `route`           | exists, gets a name |
+| `api.auth@1`        | `nestjs`    | `provider` `auth` | exists, gets a name |
+| `workflow.nodes@1`  | `nestjs`    | `node`            | exists, gets a name |
+| `db.tables@1`       | the base    | `table`           | exists, gets a name |
+| `nestjs.imports@1`  | `nestjs`    | `hook`            | new                 |
+| `api.request@1`     | `nestjs`    | `hook`            | new                 |
+| `workflow.events@1` | `nestjs`    | `event`           | added by ADR 0097   |
+| `workflow.call@1`   | `nestjs`    | `call`            | added by ADR 0097   |
+| `api.answers@1`     | `nestjs`    | `answer`          | added by ADR 0104   |
 
 - **`nestjs.imports@1`** takes a NestJS module, in `module` in place of `run`: its guards, interceptors and start-up code come with
   it. It can change anything in the application, and the preview says so. It gives no right that

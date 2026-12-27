@@ -15,9 +15,10 @@ import { Input } from "#src/components/ui/input";
 import { Switch } from "#src/components/ui/switch";
 import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
-import { perLanguage } from "#src/lib/format";
+import { usePreference } from "#src/lib/preferences";
 import { useCanWrite } from "#src/lib/rights";
 import { PROBLEM, PROBLEM_SHORT } from "#src/lib/runs/runs";
+import { day } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
 
 /** What a form says an environment does with an application, as typed. */
@@ -304,14 +305,6 @@ export function useConnectionTests() {
   return { tests, run, forget };
 }
 
-/** « 02/11/2026 », the day a key was sealed. */
-const days = perLanguage(
-  // The month in letters in English, whose readers do not agree on which number it is.
-  (language) =>
-    new Intl.DateTimeFormat(language, { dateStyle: language === "en" ? "medium" : "short" }),
-);
-const day = (iso: string) => days().format(new Date(iso));
-
 /**
  * The key the APIs of an environment share (ADR 0022), in its form: the one the tool keeps, said
  * without being shown, or the field of a new one. A new address of an API needs it again: the kept
@@ -337,6 +330,7 @@ export function EnvironmentKeyField({
 }) {
   const { t } = useTranslation(["environments", "common"]);
   const id = useId();
+  const timeZone = usePreference((preferences) => preferences.timeZone);
   if (sealedAt !== null && !value.replacing && !moved) {
     return (
       <div className="flex flex-col gap-1.5">
@@ -346,7 +340,7 @@ export function EnvironmentKeyField({
             <Trans
               t={t}
               i18nKey="key.sealed"
-              values={{ day: day(sealedAt) }}
+              values={{ day: day(sealedAt, timeZone) }}
               components={{ hint: <span className="text-muted-foreground" /> }}
             />
           </p>

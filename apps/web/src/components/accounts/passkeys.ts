@@ -6,6 +6,7 @@ import {
 
 import { signInWithPasskey, startPasskey, startPasskeySignIn } from "#src/api/generated/api";
 import { addPasskey } from "#src/api/generated/api";
+import { statusOf } from "#src/lib/api-error";
 
 // What the browser does for a passkey (ADR 0039): the API gives the options, the authenticator
 // answers them (the browser asks the person), and the answer goes back to the API to check.
@@ -19,7 +20,7 @@ export type PasskeyFailure = "cancelled" | "unknown" | "failed";
 export function failureOf(error: unknown): PasskeyFailure {
   // The person closed the prompt, or took too long: not a fault.
   if ((error as { name?: string }).name === "NotAllowedError") return "cancelled";
-  if ((error as { status?: number }).status === 401) return "unknown";
+  if (statusOf(error) === 401) return "unknown";
   return "failed";
 }
 

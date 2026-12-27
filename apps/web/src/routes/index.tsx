@@ -18,6 +18,7 @@ import { buttonVariants } from "#src/components/ui/button";
 import { Segmented } from "#src/components/ui/segmented";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { shownLanguage } from "#src/i18n/i18n";
+import { fold } from "#src/lib/fold";
 import { formatCount } from "#src/lib/format";
 import { newProjectLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
@@ -138,14 +139,9 @@ function NoneGiven() {
   );
 }
 
-/** Without its accents and its case: « Église » is found by « eglise ». */
-function plain(text: string) {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-}
-
 /** Each word of the search in its name, what it is for, its tags or its group. */
 function matches(project: Project, words: string[]) {
-  const haystack = plain(
+  const haystack = fold(
     [project.name, project.description, ...project.tags, project.group ?? ""].join(" "),
   );
   return words.every((word) => haystack.includes(word));
@@ -159,14 +155,14 @@ function sorted(values: Iterable<string>) {
 function tagsOf(projects: Project[]) {
   const tags = new Map<string, string>();
   for (const tag of projects.flatMap((project) => project.tags)) {
-    if (!tags.has(plain(tag))) {
-      tags.set(plain(tag), tag);
+    if (!tags.has(fold(tag))) {
+      tags.set(fold(tag), tag);
     }
   }
   return sorted(tags.values());
 }
 
-const sameTag = (a: string, b: string) => plain(a) === plain(b);
+const sameTag = (a: string, b: string) => fold(a) === fold(b);
 
 /**
  * The projects, found by a search, their tags and their group; filed by group under a heading of
@@ -185,7 +181,7 @@ function ProjectList({ projects }: { projects: Project[] }) {
   const group =
     filters.group !== undefined && groups.includes(filters.group) ? filters.group : undefined;
   const view = usePreference((preferences) => preferences.projectsView);
-  const words = plain(query).split(/\s+/).filter(Boolean);
+  const words = fold(query).split(/\s+/).filter(Boolean);
   const shown = projects.filter(
     (project) =>
       matches(project, words) &&

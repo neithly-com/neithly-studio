@@ -108,6 +108,9 @@ export const ADMIN_FEATURES = [
   "people",
   // Revision 27: the test mode calls a route as one of these people (`as`), listed as `people` is.
   "test.as",
+  // Revision 28: what a role and some profiles could do, counted by the simulator an extension
+  // registered in the app (`POST /admin/v1/simulate/:extension`). Listed by an app that has one.
+  "simulate",
 ] as const;
 export type AdminFeature = (typeof ADMIN_FEATURES)[number];
 
@@ -691,6 +694,14 @@ export const rowsQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).optional(),
   sort: z.string().min(1).optional(),
   order: z.enum(["asc", "desc"]).optional(),
+  /**
+   * Asked of the tool, never relayed to the application: the only columns to give, by name and
+   * comma, so that a list that uses two (a picker) does not carry the others to the browser.
+   */
+  columns: z
+    .string()
+    .regex(/^[A-Za-z_]\w{0,62}(?:,[A-Za-z_]\w{0,62}){0,9}$/)
+    .optional(),
   /** The filters, all kept, as JSON: `[{"column":"status","op":"eq","value":"paid"}]`. */
   filter: z
     .string()

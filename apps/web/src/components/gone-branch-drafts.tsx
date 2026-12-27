@@ -19,12 +19,14 @@ import {
   Consequence,
   Consequences,
 } from "#src/components/confirmation";
+import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "#src/components/ui/field";
 import { i18n } from "#src/i18n/i18n";
+import { answeredProblem } from "#src/lib/api-error";
 
 /** The red of a destructive button on a dialog, as the other deletions have it. */
 const onDialog = "dark:bg-destructive/15 dark:hover:bg-destructive/25";
@@ -33,7 +35,7 @@ type Gone = GoneDraftBranchesBranchesItem;
 
 /** Why a move was refused, said for this move: the server's words are for the logs. */
 function refusalOf(error: unknown, to: string) {
-  const problem = (error as { info?: { problem?: string } }).info?.problem;
+  const problem = answeredProblem(error);
   if (problem === "file_exists") {
     return i18n.t("editor:gone.taken", { branch: to });
   }
@@ -182,11 +184,7 @@ function GiveUpDialog({
           {t("gone.discardHint", { count: gone.files })}
         </Consequence>
       </Consequences>
-      {refusal && (
-        <p role="alert" className="text-sm text-destructive">
-          {refusal}
-        </p>
-      )}
+      <FormError message={refusal} />
       <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />}>{t("gone.keep")}</Dialog.Close>
         <Button
@@ -303,9 +301,7 @@ export function GoneBranchDrafts({
   const id = useId();
   if (gone.data === undefined) {
     return gone.isError ? (
-      <p className="text-sm text-destructive">
-        {t("gone.unread", { reason: repositoryRefusal(gone.error) })}
-      </p>
+      <FormError message={t("gone.unread", { reason: repositoryRefusal(gone.error) })} />
     ) : null;
   }
   if (gone.data.branches.length === 0) return null;

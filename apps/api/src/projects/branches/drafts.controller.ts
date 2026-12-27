@@ -336,7 +336,12 @@ export class DraftsController {
     @Body({ schema: commitDraftsSchema }) body: z.output<typeof commitDraftsSchema>,
     @Req() request: SignedInRequest,
   ) {
-    return this.drafts.commit(projectId, body, commitAuthorOf(request));
+    return this.drafts.commit(
+      projectId,
+      body,
+      commitAuthorOf(request),
+      request.account?.role === "admin",
+    );
   }
 
   /**

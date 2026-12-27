@@ -37,6 +37,7 @@ import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/lib/data/type-words";
 import { listOf } from "#src/lib/format";
+import { escapeRegExp } from "#src/lib/reg-exp";
 import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
@@ -113,8 +114,9 @@ function keyOf(columns: readonly TableColumn[], index: number) {
  * `"nom": text()`. None when something else stands between them, a comment say.
  */
 export function keyOffset(text: string, name: string, definition: number) {
-  const escaped = name.replaceAll(/[$.*+?^()[\]{}|]/g, "\\$&");
-  const match = new RegExp(`(["']?)${escaped}\\1\\s*:\\s*$`).exec(text.slice(0, definition));
+  const match = new RegExp(`(["']?)${escapeRegExp(name)}\\1\\s*:\\s*$`).exec(
+    text.slice(0, definition),
+  );
   return match ? match.index + (match[1]?.length ?? 0) : undefined;
 }
 

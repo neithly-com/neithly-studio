@@ -342,9 +342,10 @@ ${body}
       );
     const query = "this.db.select().from(ordersTable).where(eq(ordersTable.id, orderId))";
     expect(read(`    const [row] = await ${query}.limit(1);\n    return row;`)).toBeDefined();
-    // Every row given back, or the first of two: no « Lire une ligne ». All the rows kept under a
-    // name are « Lire des lignes » (J16), however few.
-    expect(read(`    return ${query};`)).toBeUndefined();
+    // Every row given back, or the first of two: no « Lire une ligne ». All the rows, kept under a
+    // name or given back by the step itself, are « Lire des lignes » (J16), however few.
+    expect(read(`    return ${query};`)?.operation).toBe("list");
+    expect(read(`    return await ${query};`)?.operation).toBe("list");
     expect(read(`    const [row] = await ${query}.limit(2);\n    return row;`)).toBeUndefined();
     expect(read(`    const rows = await ${query}.limit(1);\n    return rows;`)?.operation).toBe(
       "list",
@@ -506,9 +507,12 @@ ${body}
     ]) {
       expect(rowsOf(query)).toBeUndefined();
     }
-    // Rows read and kept nowhere, or given back as the query itself: nothing for the steps after.
+    // Rows read and kept nowhere: nothing for the steps after.
     expect(stepWith("    await this.db.select().from(ordersTable);")).toBeUndefined();
-    expect(stepWith("    return this.db.select().from(ordersTable);")).toBeUndefined();
+    // Given back as the query itself: the step's rows, read as a list (the owner's capture).
+    expect(stepWith("    return this.db.select().from(ordersTable);")).toMatchObject({
+      operation: "list",
+    });
   });
 
   it("reads a delete, its conditions, and its failure when it deletes no row", () => {
@@ -621,5 +625,43 @@ ${body}
         "    const [row] = await this.db.select({ count: count() }).from(ordersTable).limit(1);\n    return row;",
       ),
     ).toMatchObject({ operation: "read", kept: { code: "{ count: count() }" } });
+  });
+});
+
+describe("a step that returns its query, in the forms the editor knows", () => {
+  const given = (body: string) =>
+    databaseOf(
+      workflowWith(
+        `
+  @Step()
+  async hours(orderId: string) {
+${body}
+  }`,
+        "    await this.hours(input.order_id);",
+      ),
+      "hours",
+    );
+
+  it("reads conditions, chosen columns and a write that gives its rows back", () => {
+    expect(
+      given(
+        "    return this.db.select({ id: ordersTable.id }).from(ordersTable).where(and(eq(ordersTable.id, orderId), or(isNull(ordersTable.total_cents), gte(ordersTable.total_cents, 1))));",
+      ),
+    ).toMatchObject({ operation: "list", where: { connective: "and" } });
+    expect(
+      given(
+        "    return this.db.update(ordersTable).set({ total_cents: 1 }).where(eq(ordersTable.id, orderId)).returning();",
+      ),
+    ).toMatchObject({ operation: "update" });
+    // Nothing says whether a returned insert gives its row or its rows: code.
+    expect(
+      given("    return this.db.insert(ordersTable).values({ total_cents: 1 }).returning();"),
+    ).toBeUndefined();
+    // Code after a return is never run: the step stays code.
+    expect(
+      given(
+        "    return this.db.select().from(ordersTable);\n    await this.db.select().from(ordersTable);",
+      ),
+    ).toBeUndefined();
   });
 });

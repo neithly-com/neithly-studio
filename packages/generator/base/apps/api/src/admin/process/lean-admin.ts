@@ -5,7 +5,7 @@ import { INSTANCE } from "#src/instance";
  * tool, ADMIN_FEATURES). It lists the features it serves, `explicit` among them (ADR 0032), so the
  * console shows nothing of the runs and the workflows an API with no engine has not.
  */
-const REVISION = 27;
+const REVISION = 28;
 
 /** What an API with no workflow engine serves of its admin API. */
 const FEATURES = [

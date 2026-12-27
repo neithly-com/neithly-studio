@@ -72,6 +72,17 @@ const index = {
       columns: [{ name: "id", type: "uuid" }],
     },
     {
+      kind: "table",
+      path: "packages/db/src/tables/accounts.table.ts",
+      name: "accounts",
+      declaredAs: "accountsTable",
+      columns: [
+        { name: "id", type: "uuid", primaryKey: true },
+        { name: "email", type: "text" },
+        { name: "passwordHash", type: "text", private: true },
+      ],
+    },
+    {
       kind: "event",
       path: "apps/api/src/orders/events/order-paid.event.ts",
       name: "order.paid",
@@ -345,6 +356,162 @@ export const petsTable = snakeCase.table("pets", {
     expect(puts).toHaveLength(1);
   });
 
+  it("change the routes of a controller: add, document, add a block, all or none", async () => {
+    const path = "apps/api/src/orders/orders.controller.ts";
+    const { client, puts } = await connect({
+      "apps/api/src/apps/user.guard.ts": "export {};\n",
+      "packages/db/src/roles.ts":
+        'export const ROLES = ["admin"] as const satisfies readonly string[];\n',
+      [path]: `import { Controller, Get } from "@nestjs/common";
+import { ordersTable } from "@repo/db";
+
+@Controller("orders")
+export class OrdersController {
+  @Get()
+  async list() {
+    return [];
+  }
+}
+`,
+    });
+    const result = await client.callTool({
+      name: "edit_route",
+      arguments: {
+        ...base,
+        path,
+        changes: [
+          { kind: "document", route: "GET /orders", summary: "List the orders" },
+          { kind: "document-response", route: "GET /orders", status: 404, description: "No order" },
+          {
+            kind: "add-block",
+            route: "GET /orders",
+            place: "last",
+            block: { does: "list", table: "ordersTable" },
+          },
+          {
+            kind: "new-route",
+            method: "DELETE",
+            path: "x",
+            table: "ordersTable",
+            does: "delete",
+            access: "public",
+            summary: "Remove",
+          },
+          {
+            kind: "new-route",
+            method: "POST",
+            path: "y",
+            table: "ordersTable",
+            does: "insert",
+            access: "user",
+            roles: ["admin"],
+            status: 202,
+          },
+        ],
+      },
+    });
+    expect(result.isError).toBeFalsy();
+    const written = puts[0]!.drafts[0]!.content;
+    expect(written).toContain('@ApiOperation({ summary: "List the orders" })');
+    expect(written).toContain('@ApiResponse({ status: 404, description: "No order" })');
+    expect(written).toContain("const rows = await this.db.select().from(ordersTable);");
+    expect(written).toContain("@Delete(");
+    expect(written).not.toContain("@ForKey()");
+    expect(written).toContain('@ForUser({ roles: ["admin"] })');
+    expect(written).toContain("@HttpCode(202)");
+    for (const bad of [
+      {
+        kind: "new-route",
+        method: "POST",
+        path: "z",
+        table: "ordersTable",
+        does: "insert",
+        roles: ["admin"],
+      },
+      {
+        kind: "new-route",
+        method: "POST",
+        path: "z",
+        table: "ordersTable",
+        does: "insert",
+        access: "key",
+        roles: ["admin"],
+      },
+      {
+        kind: "new-route",
+        method: "GET",
+        path: "z",
+        table: "ordersTable",
+        does: "list",
+        status: 202,
+      },
+      {
+        kind: "new-route",
+        method: "GET",
+        path: "z",
+        table: "ordersTable",
+        crud: true,
+        status: 202,
+      },
+    ]) {
+      const unclear = await client.callTool({
+        name: "edit_route",
+        arguments: { ...base, path, changes: [bad] },
+      });
+      expect(unclear.isError).toBe(true);
+      expect(puts).toHaveLength(1);
+    }
+    const bare = await connect({ [path]: "export class X {}\n" });
+    const user = { kind: "new-route", method: "GET", path: "z", access: "user" } as const;
+    const noGuard = await bare.client.callTool({
+      name: "edit_route",
+      arguments: { ...base, path, changes: [user] },
+    });
+    expect(noGuard.isError).toBe(true);
+    expect(JSON.stringify(noGuard.content)).toContain("user.guard.ts");
+    const unknownRole = await client.callTool({
+      name: "edit_route",
+      arguments: { ...base, path, changes: [{ ...user, roles: ["boss"] }] },
+    });
+    expect(unknownRole.isError).toBe(true);
+    expect(JSON.stringify(unknownRole.content)).toContain("boss");
+    // A table that holds secrets: public needs a yes, and no route reads or writes them.
+    const accounts = {
+      kind: "new-route",
+      method: "GET",
+      path: "accounts",
+      table: "accountsTable",
+      crud: true,
+    } as const;
+    const unasked = await client.callTool({
+      name: "edit_route",
+      arguments: { ...base, path, changes: [{ ...accounts, access: "public" }] },
+    });
+    expect(unasked.isError).toBe(true);
+    expect(JSON.stringify(unasked.content)).toContain("secret");
+    const before = puts.length;
+    const safe = await client.callTool({
+      name: "edit_route",
+      arguments: { ...base, path, changes: [{ ...accounts, access: "key" }] },
+    });
+    expect(safe.isError).toBeFalsy();
+    const accountsCode = puts[before]!.drafts[0]!.content;
+    expect(accountsCode).not.toContain("passwordHash");
+    expect(accountsCode).toContain("select({ id: accountsTable.id, email: accountsTable.email })");
+    expect(accountsCode).toContain('const accepted: string[] = ["email"];');
+    const nothing = await client.callTool({
+      name: "edit_route",
+      arguments: { ...base, path, changes: [{ ...accounts, table: "ghostTable" }] },
+    });
+    expect(nothing.isError).toBe(true);
+    const refused = await client.callTool({
+      name: "edit_route",
+      arguments: { ...base, path, changes: [{ kind: "remove-route", route: "GET /nothing" }] },
+    });
+    expect(refused.isError).toBe(true);
+    expect(puts).toHaveLength(2);
+  });
+
   it("create several workflows, saying which were made before one is refused", async () => {
     const { client, puts } = await connect();
     const route = (name: string, path: string) => ({
@@ -445,6 +612,36 @@ export const petsTable = snakeCase.table("pets", {
     });
     expect(unknown.isError).toBe(true);
     expect(textOf(unknown)).toContain("order.paid");
+  });
+
+  it("create a workflow on an event of an extension just added, drafts included (ADR 0097)", async () => {
+    const { client, puts } = await connect({
+      "packages/acme--stripe/src/paid.event.ts": `import { event } from "@repo/extension-sdk";
+import { z } from "zod";
+
+export default event("Paid", { orderId: z.string() });
+`,
+      "apps/api/src/extensions.ts": `import { engineEvent } from "@repo/extension-sdk/workflow";
+import acmeStripe0 from "@repo/acme--stripe/src/paid.event";
+
+export const stripePaidEvent = engineEvent("acme--stripe.paid", acmeStripe0);
+`,
+    });
+    const result = await client.callTool({
+      name: "create_workflow",
+      arguments: {
+        ...base,
+        folder: "apps/api/src/orders",
+        name: "Thank customer",
+        trigger: { type: "event", event: "acme--stripe.paid" },
+      },
+    });
+    expect(result.isError).toBeFalsy();
+    const { content } = puts[0]!.drafts.find((item) =>
+      item.path.endsWith("thank-customer.workflow.ts"),
+    )!;
+    expect(content).toContain('import { stripePaidEvent } from "#src/extensions";');
+    expect(content).toContain("event: stripePaidEvent.name");
   });
 
   const registry = {

@@ -10,7 +10,8 @@ import type {
 // it applies to, which API of the environment receives it, what is confirmed first, and what a
 // refusal says. The API of the tool relays them; this browser sends Local's itself.
 import { i18n } from "#src/i18n/i18n";
-import { isClientError, PROBLEM, problemOf, runStatus, statusOf } from "#src/lib/runs/runs";
+import { isClientError, statusOf, answeredMessage } from "#src/lib/api-error";
+import { PROBLEM, problemOf, runStatus } from "#src/lib/runs/runs";
 
 /** The revision of the admin API that serves the actions. */
 export const ACTIONS_REVISION = 10;
@@ -132,12 +133,6 @@ export function rereadAfterAction(
   });
 }
 
-/** What the project said of a refusal, as the tool or the browser's relay gave it. */
-function messageOf(error: unknown) {
-  const message = (error as { info?: { message?: unknown } } | null)?.info?.message;
-  return Array.isArray(message) ? message.join(" ; ") : typeof message === "string" ? message : "";
-}
-
 /** A status the engine names, as the console names it: « Terminé ». */
 const named = (status: string) => i18n.t("run:refused.status", { status: runStatus(status).label });
 
@@ -215,7 +210,7 @@ export function noLongerApplies(error: unknown) {
   return (
     statusOf(error) === 409 &&
     /^The run is \w+(?:: it cannot be (?:cancelled|paused)|, not paused|: only a failed run is retried)$/.test(
-      messageOf(error),
+      answeredMessage(error),
     )
   );
 }
@@ -228,7 +223,7 @@ export function wantsRelaunch(error: unknown) {
   return (
     statusOf(error) === 409 &&
     /^The run handled its failure|^This app no longer has the code of version /.test(
-      messageOf(error),
+      answeredMessage(error),
     )
   );
 }
@@ -240,7 +235,7 @@ export function actionFailure(
   environment: Pick<ProjectEnvironmentsItem, "name" | "readByBrowser">,
 ) {
   const status = statusOf(error);
-  const said = messageOf(error);
+  const said = answeredMessage(error);
   const { name } = app;
   if (status === 400) {
     return said === ""

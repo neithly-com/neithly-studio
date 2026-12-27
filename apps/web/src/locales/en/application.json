@@ -6,6 +6,7 @@
   "fromTheToolOnly": "Callable from the tool only",
   "revision": "Admin API v1, revision {{revision}}",
   "documentation": "Documentation",
+  "swagger": "Swagger",
   "newTab": "(new tab)",
   "notDeployedIn": "{{name}} is not deployed in {{environment}}.",
   "checking": "Checking the application…",

@@ -1,4 +1,7 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
+import { LOCK_FILE } from "@repo/extensions/apply";
+import { lockProblems } from "@repo/extensions/dependencies";
+import { readLock } from "@repo/extensions/lock";
 import {
   hasConflictMarks,
   type mergeMergeRequestSchema,
@@ -6,12 +9,13 @@ import {
 } from "@repo/schemas";
 import type { z } from "zod";
 
-import { bestEffort, inBackground } from "#src/projects/background";
+import { bestEffort, inBackground, messageOf } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
+import { lockFixes } from "#src/projects/branches/lock-fixes";
 import { DevService } from "#src/projects/dev/dev.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
-import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { ExecutorClient, ExecutorError, isMissing } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
 /** The pushes the server turned down or the branch it moved on: the tool takes its branches. */
@@ -70,7 +74,14 @@ export class BranchMergesService {
     );
     if (rewritten.length === 0) return comparison;
     // What Dev says is a help: when it cannot be read, the warning stays, as before.
-    const blocking = await this.drafts.blockingMigrations(projectId, target).catch(() => undefined);
+    const blocking = await this.drafts
+      .blockingMigrations(projectId, target)
+      .catch((error: unknown) => {
+        this.logger.warn(
+          `The migrations Dev holds are not read for ${projectId}: ${messageOf(error)}`,
+        );
+        return undefined;
+      });
     if (blocking === undefined) return comparison;
     if (blocking.heldBy !== null || blocking.migrations.length === 0) return comparison;
     const never = new Set(
@@ -172,6 +183,7 @@ export class BranchMergesService {
     // branch of a protected environment, as it cannot write there.
     if (viaKey) await this.branchCommits.refuseProtected(projectId, target);
     const comparison = await this.executor.compare(projectId, source, target);
+    this.branchCommits.refuseMarked(comparison);
     const unwritten = await this.branchCommits.refuseUnwritten(projectId, comparison);
     let merged;
     try {
@@ -206,6 +218,60 @@ export class BranchMergesService {
     );
     this.dev.inBackground(projectId, () => this.dev.redeploy(projectId, { branch: target }));
     return { commit: merged.commit, method: merged.method };
+  }
+
+  /**
+   * What the extensions of the two branches say against each other once merged (ADR 0091): the lock
+   * files are put together as git would, from their last commit in common, and judged as a whole,
+   * before anything is merged. A warning: the person may merge all the same.
+   */
+  async checkExtensions(projectId: string, source: string, target: string) {
+    await this.fresh(projectId);
+    const {
+      base,
+      source: from,
+      target: into,
+    } = await this.executor.compare(projectId, source, target);
+    if (into.head === null) return { problems: [], conflict: false, fixes: [] };
+    const lockAt = async (branch: string, commit: string | null) => {
+      if (commit === null) return "";
+      try {
+        return (await this.executor.file(projectId, branch, LOCK_FILE, commit)).content ?? "";
+      } catch (error) {
+        if (isMissing(error)) return "";
+        throw error;
+      }
+    };
+    const [theirs, ours, ancestor] = await Promise.all([
+      lockAt(source, from.head),
+      lockAt(target, into.head),
+      lockAt(target, base),
+    ]);
+    // Only one side moved, or both the same: no merge of texts to make.
+    let merged = ours;
+    if (ours === ancestor) merged = theirs;
+    else if (theirs !== ancestor && theirs !== ours) {
+      const result = await this.executor.mergeTexts(projectId, { ours, ancestor, theirs });
+      if (result.conflicts > 0) return { problems: [], conflict: true, fixes: [] };
+      merged = result.content;
+    }
+    if (merged === "") return { problems: [], conflict: false, fixes: [] };
+    try {
+      const lock = readLock(merged);
+      return {
+        problems: lockProblems(lock),
+        conflict: false,
+        fixes: lockFixes(lock, ancestor, theirs),
+      };
+    } catch (error) {
+      // A lock a person broke by hand, or one a newer tool wrote: said, not a failure of the dialog.
+      this.logger.warn(`Extensions of ${projectId} not checked: ${String(error)}`);
+      return {
+        problems: [`${LOCK_FILE} cannot be read once both branches are merged`],
+        conflict: false,
+        fixes: [],
+      };
+    }
   }
 
   private async refetchAfter(projectId: string, error: unknown) {

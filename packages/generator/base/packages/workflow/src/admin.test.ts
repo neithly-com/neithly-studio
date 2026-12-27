@@ -79,7 +79,7 @@ describe("the reads of the admin API", () => {
     expect(meta).toEqual({
       api: "admin",
       version: 1,
-      revision: 27,
+      revision: 28,
       features: [
         "meta",
         "workflows.counts",
@@ -129,7 +129,7 @@ describe("the reads of the admin API", () => {
       startedAt: expect.any(Date),
       instance: { id: expect.stringMatching(/^[0-9a-f-]{36}$/) },
     });
-    expect([ADMIN_REVISION, ADMIN_FEATURES.length]).toEqual([27, 38]);
+    expect([ADMIN_REVISION, ADMIN_FEATURES.length]).toEqual([28, 38]);
     // The access of a person, only in a project people sign in to.
     expect(
       (await adminOf(t.db, { app: { id: "shipping" }, people: true }).meta()).features,
@@ -388,6 +388,7 @@ describe("the reads of the admin API", () => {
       callback: "https://bob:letmein@example.com/hook?key=abc123#frag",
       mirror: 'https://bob:open"sesame@example.org/feed',
       secretsOfTheShop: { inner: "deep-value" },
+      message: "Open https://example.net/reset?code=xyz789\nor https://eve:pass1@example.net/help",
     };
     const id = await wf.trigger(ship.slug, given);
     const admin = createAdmin(t.db);
@@ -396,7 +397,9 @@ describe("the reads of the admin API", () => {
 
     expect(await found("example.com/hook")).toEqual([id]);
     expect(await found("example.org/feed")).toEqual([id]);
-    for (const hidden of ["424242", "sesame", "letmein", "abc123", "frag", "deep-value"]) {
+    expect(await found("Open https://example.net/reset")).toEqual([id]);
+    const secrets = ["424242", "sesame", "letmein", "abc123", "frag", "deep-value"];
+    for (const hidden of [...secrets, "xyz789", "pass1"]) {
       expect(await found(hidden)).toEqual([]);
     }
   });

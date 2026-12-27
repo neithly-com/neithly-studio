@@ -4,6 +4,7 @@ import { type HiddenStats, MAX_HIDDEN_STATS } from "@repo/schemas";
 import { and, asc, count, eq } from "drizzle-orm";
 
 import { DB } from "#src/database";
+import { lockProject } from "#src/projects/project-rows";
 import { refuse } from "#src/refusals";
 
 /**
@@ -34,14 +35,7 @@ export class HiddenStatsService {
   async hide(projectId: string, workflow: string): Promise<HiddenStats> {
     await this.db.transaction(async (tx) => {
       // The project, locked: two workflows hidden at once count each other.
-      const [project] = await tx
-        .select({ id: projectsTable.id })
-        .from(projectsTable)
-        .where(eq(projectsTable.id, projectId))
-        .for("update");
-      if (!project) {
-        throw refuse.notFound("no_such_project", "No such project");
-      }
+      await lockProject(tx, projectId);
       const [{ hidden } = { hidden: 0 }] = await tx
         .select({ hidden: count() })
         .from(hiddenStatsTable)

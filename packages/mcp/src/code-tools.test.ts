@@ -340,6 +340,63 @@ export class AppModule {}
     expect(body.rewrites[0]!.content).not.toContain("ShipWorkflow");
   });
 
+  it("names the files that read a deleted table through the database package", async () => {
+    const files: Record<string, string> = {
+      "packages/db/src/tables/notes.ts":
+        'import { pgTable, text } from "drizzle-orm/pg-core";\n\nexport const notesTable = pgTable("notes", { id: text() });\n',
+      "apps/api/src/notes/notes.service.ts":
+        'import { notesTable } from "@repo/db";\n\nexport const read = () => notesTable;\n',
+    };
+    const { client } = await connect({
+      [`GET ${REPO}/file`]: ({ query }) =>
+        query.path! in files
+          ? json({ content: files[query.path!], encoding: "utf-8", commit: HEAD, sha: SHA })
+          : json({ message: "Not found" }, 404),
+      [`POST ${REPO}/search`]: ({ body }) => {
+        const pattern = new RegExp((body as { query: string }).query);
+        const found = Object.keys(files).filter((path) => pattern.test(files[path]!));
+        return json({ files: found.map((path) => ({ path })) });
+      },
+      [`POST ${REPO}/drafts/delete`]: () => json({ file: null, rewritten: [], deleted: [] }),
+    });
+    const result = await client.callTool({
+      name: "delete_file",
+      arguments: { projectId: P, branch: "feature/x", path: "packages/db/src/tables/notes.ts" },
+    });
+    expect(textOf(result)).toContain("apps/api/src/notes/notes.service.ts");
+  });
+
+  it("numbers a line it names as the rewritten file has it", async () => {
+    const files: Record<string, string> = {
+      "packages/db/src/tables/notes.ts": "export const notesTable = 1;\n",
+      "packages/db/src/schema.ts":
+        'export * from "./tables/notes";\nimport { notesTable } from "@repo/db";\n\nexport const kept = notesTable;\n',
+    };
+    const { client, seen } = await connect({
+      [`GET ${REPO}/file`]: ({ query }) =>
+        query.path! in files
+          ? json({ content: files[query.path!], encoding: "utf-8", commit: HEAD, sha: SHA })
+          : json({ message: "Not found" }, 404),
+      [`POST ${REPO}/search`]: () => json({ files: [{ path: "packages/db/src/schema.ts" }] }),
+      [`POST ${REPO}/format`]: ({ body }) =>
+        json({ content: (body as { content: string }).content }),
+      [`POST ${REPO}/drafts/delete`]: () => json({ file: null, rewritten: [], deleted: [] }),
+    });
+    const result = await client.callTool({
+      name: "delete_file",
+      arguments: { projectId: P, branch: "feature/x", path: "packages/db/src/tables/notes.ts" },
+    });
+    const { mentions } = JSON.parse(textOf(result)) as {
+      mentions: { lines: { line: number; text: string }[] }[];
+    };
+    const { rewrites } = seen.find((call) => call.path.endsWith("/drafts/delete"))!.body as {
+      rewrites: { content: string }[];
+    };
+    const [named] = mentions[0]!.lines;
+    expect(named!.text).toBe("export const kept = notesTable;");
+    expect(rewrites[0]!.content.split("\n")[named!.line - 1]).toBe(named!.text);
+  });
+
   it("does not merge migrations that may fail on existing rows, unless told to", async () => {
     const warnings = [{ kind: "not_null_without_default", path: "m.sql", table: "t", column: "c" }];
     const { client, seen } = await connect({
@@ -495,6 +552,95 @@ ${guard}  async create() {
     expect(answer.isError).not.toBe(true);
     expect(textOf(answer)).toContain("route-public");
     expect(textOf(answer)).toContain("POST /customers");
+  });
+
+  describe("tables that may fail on rows or lose data, said before the merge (#1481)", () => {
+    const table = (extra: string) => `import { snakeCase, text, uuid } from "drizzle-orm/pg-core";
+
+export const clientsTable = snakeCase.table("clients", {
+  id: uuid().primaryKey(),
+  name: text().notNull(),
+${extra}});
+`;
+    const PATH = "packages/db/src/tables/clients.table.ts";
+    const routes = (draft: string) => ({
+      [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
+      [`GET ${REPO}`]: repository,
+      [`POST ${REPO}/format`]: (call: Seen) =>
+        json({ content: (call.body as { content: string }).content }),
+      [`PUT ${REPO}/drafts`]: () => json({ saved: true }),
+      [`GET ${REPO}/drafts/file`]: () =>
+        json({ content: draft, encoding: "utf-8", updatedAt: "t", base: SHA, baseSha: null }),
+      [`GET ${REPO}/file`]: () =>
+        json({ content: table(""), encoding: "utf-8", commit: HEAD, sha: "s" }),
+      [`POST ${REPO}/commits`]: () => json({ commit: HEAD }),
+    });
+
+    it("says it in the answer of write_file and of commit_changes, which commits it all the same", async () => {
+      const draft = table("  phone: text().notNull(),\n");
+      const { client, seen } = await connect(routes(draft));
+      const written = await client.callTool({
+        name: "write_file",
+        arguments: { projectId: P, branch: "feature/x", path: PATH, content: draft },
+      });
+      expect(written.isError).not.toBe(true);
+      expect(textOf(written)).toContain("not_null_without_default");
+      expect(textOf(written)).toContain("clients.phone is a new required column with no default");
+      const committed = await client.callTool({
+        name: "commit_changes",
+        arguments: {
+          projectId: P,
+          branch: "feature/x",
+          message: "feat: phone",
+          paths: [PATH],
+          skipChecks: true,
+        },
+      });
+      expect(committed.isError).not.toBe(true);
+      expect(textOf(committed)).toContain("clients.phone is a new required column with no default");
+      expect(textOf(committed)).toContain("migrationNote");
+      expect(seen.some((call) => call.path === `${REPO}/commits`)).toBe(true);
+    });
+
+    it("says nothing of a change that cannot fail on rows", async () => {
+      const draft = table("  phone: text(),\n");
+      const { client } = await connect(routes(draft));
+      const written = await client.callTool({
+        name: "write_file",
+        arguments: { projectId: P, branch: "feature/x", path: PATH, content: draft },
+      });
+      expect(textOf(written)).not.toContain("migrationWarnings");
+    });
+
+    it("says a column dropped", async () => {
+      const draft = table("").replace("  name: text().notNull(),\n", "");
+      const { client } = await connect(routes(draft));
+      const written = await client.callTool({
+        name: "write_file",
+        arguments: { projectId: P, branch: "feature/x", path: PATH, content: draft },
+      });
+      expect(textOf(written)).toContain("clients.name is dropped: its values are lost.");
+    });
+  });
+
+  it("refuses to merge a branch that still holds conflict marks, naming the files, and calls nothing more", async () => {
+    const { client, seen } = await connect({
+      [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
+      [`GET /projects/${P}/branch-merges/comparison`]: () =>
+        json({
+          source: { head: HEAD },
+          target: { head: SHA },
+          files: { total: 0, items: [] },
+          marked: ["packages/basic-auth/src/login.ts"],
+        }),
+    });
+    const result = await client.callTool({
+      name: "merge_branches",
+      arguments: { projectId: P, source: "ext/x", target: "dev" },
+    });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain("packages/basic-auth/src/login.ts");
+    expect(seen.some((call) => call.method === "POST")).toBe(false);
   });
 
   it("refuses to merge an error of the editor in a file the branch brings, not in the others", async () => {

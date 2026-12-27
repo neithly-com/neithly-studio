@@ -104,6 +104,21 @@ export const preferencesSchema = z.object({
       ),
     )
     .catch({}),
+  /**
+   * The kinds folded in the Elements panel of the editor (workflows, functions…), by project id:
+   * a way of reading kept in this browser. A list that does not read is dropped alone.
+   */
+  elementsFolded: z
+    .record(z.string(), z.unknown())
+    .transform((lists) =>
+      Object.fromEntries(
+        Object.entries(lists).filter(
+          (entry): entry is [string, string[]] =>
+            Array.isArray(entry[1]) && entry[1].every((key) => typeof key === "string"),
+        ),
+      ),
+    )
+    .catch({}),
   /** The groups of parameters folded in the drawer of a part, by their name (ST-8). */
   closedGroups: z.array(z.string()).catch([]),
   /** The project and the environment visited last: the sidebar of a page with none shows them. */
@@ -295,6 +310,14 @@ export function setFluxFolded(project: string, keys: string[]) {
   const others = Object.entries(current.fluxFolded).filter(([id]) => id !== project);
   setPreferences({
     fluxFolded: Object.fromEntries(keys.length === 0 ? others : [...others, [project, keys]]),
+  });
+}
+
+/** The kinds folded in the Elements panel of a project; none: its entry goes. */
+export function setElementsFolded(project: string, kinds: string[]) {
+  const others = Object.entries(current.elementsFolded).filter(([id]) => id !== project);
+  setPreferences({
+    elementsFolded: Object.fromEntries(kinds.length === 0 ? others : [...others, [project, kinds]]),
   });
 }
 

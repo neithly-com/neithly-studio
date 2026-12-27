@@ -168,7 +168,7 @@ export function ApplicationView({
     deployment === undefined || !servesAdmin(application)
       ? undefined
       : !environment.deployedByTool
-        ? `${deployment.url}/docs`
+        ? `${deployment.url}/swagger`
         : mine?.state === "unreachable"
           ? undefined
           : getReadApplicationDocumentationUrl(
@@ -225,7 +225,7 @@ export function ApplicationView({
               rel="noreferrer"
               className={cn("hit-area inline-flex items-center gap-1", sentenceLink)}
             >
-              {t("documentation")} <ExternalLink aria-hidden className="size-3.5" />
+              {t("swagger")} <ExternalLink aria-hidden className="size-3.5" />
               <span className="sr-only"> {t("newTab")}</span>
             </a>
           )}

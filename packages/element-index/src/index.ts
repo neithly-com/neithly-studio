@@ -62,11 +62,23 @@ export {
   type FileAfterDeletion,
 } from "./delete-file";
 export {
+  type DeletionSource,
+  type Mention,
+  planDeletion,
+  type PlannedDeletion,
+  type PlannedMention,
+  type ShownFile,
+} from "./delete-plan";
+export {
   checkNewWorkflow,
   type ControllerPlace,
   controllerOf,
+  controllerPlaceOf,
+  controllersOf,
+  createController,
   type Creation,
   createWorkflow,
+  routeToWorkflow,
   ENGINE_INDEX_PATH,
   ENGINE_REGISTRY_PATH,
   namesMissingFromEngine,
@@ -94,7 +106,7 @@ export {
   workflowsModulePathOf,
   type WrittenFile,
 } from "./create-workflow";
-export { isEngineModule } from "./edit-module";
+export { aliasOf, isEngineModule } from "./edit-module";
 export { editRoute } from "./edit-route";
 export { changeStart, type StartChange } from "./edit-start";
 export type { WorkflowRoute } from "./edit-route-setting";
@@ -105,6 +117,8 @@ export {
   withRouteAccess,
   withRouteRoles,
 } from "./route-access";
+export { PERMISSIONS_PATH, permissionsProblems, type RoleAsked } from "./permissions-problems";
+export { rolesOfRules, withRulesRoles } from "./rules-roles";
 export { cleanRole, ROLES_PATH, rolesOf, sameRole, withRoles } from "./roles";
 export { stepDocOf } from "./edit-doc";
 export {
@@ -123,6 +137,7 @@ export {
   type PartPlace,
   type TextChange,
   type ValueEdit,
+  type ValueImport,
   type ValueInput,
   type WhereLayout,
   type WorkflowEdit,
@@ -164,6 +179,7 @@ export {
   readRoutes,
   sameRoute,
 } from "./routes";
+export { moveRouteBefore } from "./move-route";
 export {
   columnsGoneForOldVersions,
   columnsOf,
@@ -178,12 +194,14 @@ export {
   type TableChangeKind,
   type TypeLoss,
 } from "./table-changes";
+export { placeOf } from "./places";
 export {
   combine,
   type DeclarationGap,
   declarationGaps,
   indexProject,
   resolveImport,
+  serviceProblemsOf,
   withDrafts,
 } from "./project";
 export {
@@ -195,8 +213,9 @@ export {
   namesFile,
   readsImports,
 } from "./move-imports";
+export { type EventOfApp, eventsOfApp } from "./events-of-app";
 export { extensionCalls, type ExtensionCall, withTypedNodeCalls } from "./node-calls";
-export { kindOfPath, readFile } from "./read-file";
+export { EXTENSIONS_FILE, kindOfPath, readFile } from "./read-file";
 export {
   keyBefore,
   keyChanges,
@@ -213,3 +232,6 @@ export type * from "./types";
 export { flatConditions, MAX_GROUP_DEPTH } from "./types";
 export { walkOutline } from "./workflow";
 export { inEnglish, say, type Said, type SayKey, type SayValues, speakWith } from "./say";
+export { type ControllerEdit, isControllerEdit } from "./edit-controller";
+export type { BlockPlace, RouteBlock } from "./edit-route-block";
+export type { RouteColumn } from "./route-table";

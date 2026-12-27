@@ -17,6 +17,11 @@ export type NodeProblem = Parameters<typeof saidText>[0] & {
 /** The problems of the file open, for the views to put on the part they are in (#509). */
 export const ProblemsContext = createContext<readonly NodeProblem[]>([]);
 
+/** The required columns the insert of a step does not give yet (see `missingRequired`). */
+export const MissingColumnsContext = createContext<(node: OutlineNode) => readonly string[]>(
+  () => [],
+);
+
 /** The parts a part holds, none for one that holds no other. */
 function partsIn(node: OutlineNode): OutlineNode[] | undefined {
   switch (node.kind) {
@@ -45,6 +50,7 @@ const CONDITIONED = new Set(["if", "switch", "for"]);
 export function ProblemMark({ node, className }: { node: OutlineNode; className?: string }) {
   const { t } = useTranslation("parts");
   const problems = use(ProblemsContext);
+  const lacking = use(MissingColumnsContext)(node);
   const within = (range: { from: number; to: number }, at: { from: number; to: number }) =>
     at.from >= range.from && at.from <= range.to;
   const method = node.kind === "step" ? node.method : undefined;
@@ -69,9 +75,25 @@ export function ProblemMark({ node, className }: { node: OutlineNode; className?
         <span
           role="img"
           aria-label={t("problem.warning", { text })}
-          className={cn("inline-flex size-4 flex-none text-amber-500", className)}
+          className={cn("inline-flex size-4 flex-none text-status-waiting", className)}
         >
           <TriangleAlert aria-hidden className="size-full" />
+        </span>
+      </Tooltip>
+    );
+  }
+  // Said on the step, with every column by name: TypeScript names the first one only.
+  // An error of the index comes before it, as for a row that may be missing.
+  if (lacking.length > 0 && worst?.severity !== "error") {
+    const text = t("missingColumns.mark", { count: lacking.length, columns: lacking.join(", ") });
+    return (
+      <Tooltip content={text}>
+        <span
+          role="img"
+          aria-label={t("problem.error", { text })}
+          className={cn("inline-flex size-4 flex-none text-status-failed", className)}
+        >
+          <CircleAlert aria-hidden className="size-full" />
         </span>
       </Tooltip>
     );
@@ -85,7 +107,7 @@ export function ProblemMark({ node, className }: { node: OutlineNode; className?
         aria-label={t(`problem.${worst.severity}`, { text: saidText(worst) })}
         className={cn(
           "inline-flex size-4 flex-none",
-          worst.severity === "error" ? "text-destructive" : "text-amber-500",
+          worst.severity === "error" ? "text-destructive" : "text-status-waiting",
           className,
         )}
       >

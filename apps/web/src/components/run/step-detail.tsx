@@ -11,6 +11,7 @@ import { Loading, QueryState } from "#src/components/load-state";
 import { StepRoleIcon, StepStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { TabList } from "#src/components/ui/page-tabs";
+import { statusOf } from "#src/lib/api-error";
 import { formatMs } from "#src/lib/format";
 import { usePreference } from "#src/lib/preferences";
 import { useStep } from "#src/lib/runs/run-queries";
@@ -19,7 +20,6 @@ import {
   isMoving,
   roleOf,
   STEP_ROLE,
-  statusOf,
   stepEnd,
   stepStatus,
   triesBefore,

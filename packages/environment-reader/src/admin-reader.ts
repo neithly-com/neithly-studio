@@ -23,6 +23,9 @@ export const ADMIN_TIMEOUT_MS = 5000;
  */
 export const TEST_TIMEOUT_MS = 35_000;
 
+/** The app gives up counting after 8 s; the platform waits a little longer than that. */
+export const SIMULATE_TIMEOUT_MS = 12_000;
+
 /** How long the platform trusts what an environment said of its revision: a deploy may change it. */
 export const META_TTL_MS = 60_000;
 
@@ -373,7 +376,7 @@ export class AdminReader {
   }
 
   /**
-   * The OpenAPI document an API serves at /docs-json, which documents its routes, through the same
+   * The OpenAPI document an API serves at /swagger-json (/docs-json before), which documents its routes, through the same
    * transport (the same addresses refused, the same 5 s). In production an API answers it only to
    * its admin key, or to anyone when its owner opened it (`API_DOCS`): the key, when the platform
    * keeps one, goes as the bearer header of the admin API and never in the address. An API
@@ -386,26 +389,31 @@ export class AdminReader {
     { dev = false, key = "" }: { dev?: boolean | undefined; key?: string | undefined } = {},
   ): Promise<OpenApiDocument> {
     const target: AdminTarget = { url, key, ...(dev ? { dev: true } : {}) };
-    const address = new URL(`${url}/docs-json`);
-    return this.shared(`${url} ${dev ? "dev" : "env"} docs-json`, async () => {
-      const response = await this.transport(target, address);
+    const address = new URL(`${url}/swagger-json`);
+    return this.shared(`${url} ${dev ? "dev" : "env"} swagger-json`, async () => {
+      let response = await this.transport(target, address);
+      if (response.status === 404) {
+        // An API generated before /swagger serves it at /docs-json.
+        await discard(response);
+        response = await this.transport(target, new URL(`${url}/docs-json`));
+      }
       if (response.status === 404) {
         await discard(response);
         throw new EnvironmentError(
           "outdated",
-          `${url} serves no /docs-json to this key: regenerate the project, or open the documentation of its API (API_DOCS=on)`,
+          `${url} serves no /swagger-json to this key: regenerate the project, or open the documentation of its API (API_DOCS=on)`,
         );
       }
       if (!response.ok) {
         await discard(response);
         throw problemOf(response.status, response.headers.get("location"), address);
       }
-      const text = await this.text(target, "docs-json", response, MAX_OPENAPI_BYTES);
+      const text = await this.text(target, "swagger-json", response, MAX_OPENAPI_BYTES);
       const parsed = openApiDocumentSchema.safeParse(parse(text));
       if (!parsed.success) {
         throw new EnvironmentError(
           "incompatible",
-          `What ${url} serves at /docs-json is no OpenAPI document`,
+          `What ${url} serves at /swagger-json is no OpenAPI document`,
         );
       }
       return parsed.data;
@@ -587,6 +595,49 @@ export class AdminReader {
       throw new EnvironmentError(
         "incompatible",
         `The answer of test/${path} does not follow version 1 of the admin API`,
+      );
+    }
+    return parsed.data;
+  }
+
+  /**
+   * Asks the simulator an extension registered in the app (revision 28, `simulate/<extension>`)
+   * what a role and some profiles could do, and gives its answer once `schema` reads it, or
+   * `"too-long"` when the app stopped counting. Sent once, with `timeoutMs`, and read only: what
+   * the app refuses is relayed (a 400, a 404 for an extension with no simulator, a 409).
+   */
+  async simulate<Schema extends z.ZodType>(
+    target: AdminTarget,
+    extension: string,
+    body: unknown,
+    schema: Schema,
+    timeoutMs = SIMULATE_TIMEOUT_MS,
+  ): Promise<z.output<Schema> | "too-long"> {
+    await this.require(target, "simulate");
+    const path = `simulate/${encodeURIComponent(extension)}`;
+    const url = new URL(`${target.url}/admin/v1/${path}`);
+    const response = await this.transport(target, url, {
+      method: "POST",
+      body: JSON.stringify(body),
+      timeoutMs,
+    });
+    if (response.status === 504) {
+      await discard(response);
+      return "too-long";
+    }
+    if (response.status === 400 || response.status === 404 || response.status === 409) {
+      const reason = reasonOf(parse(await this.text(target, path, response)));
+      throw new RelayRefusal(response.status, echo(reason));
+    }
+    if (!response.ok) {
+      await discard(response);
+      throw problemOf(response.status, response.headers.get("location"), url);
+    }
+    const parsed = schema.safeParse(parse(await this.text(target, path, response)));
+    if (!parsed.success) {
+      throw new EnvironmentError(
+        "incompatible",
+        `The answer of ${path} does not follow version 1 of the admin API`,
       );
     }
     return parsed.data;

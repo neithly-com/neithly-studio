@@ -10,7 +10,15 @@ import {
 } from "./edit-names";
 import { setOption } from "./edit-options";
 import { referencesTo } from "./edit-remove";
-import { checkKey, IDENTIFIER, quoted, refuse, type Writer } from "./edit-writer";
+import {
+  checkIdentifier,
+  checkKey,
+  IDENTIFIER,
+  quoted,
+  refuse,
+  statementOf,
+  type Writer,
+} from "./edit-writer";
 import type { WorkflowIn } from "./read-file";
 import { say } from "./say";
 import { argumentsOf, children, findAll, readsName } from "./syntax";
@@ -25,6 +33,15 @@ export function renamePart(writer: Writer, at: number, undo: boolean | undefined
   if (name === node.key) return;
   if (node.kind === "step" && node.calls) {
     refuse(say("rename.inFunction"));
+  }
+  if (node.kind === "step" && node.database && !node.method && !workflow.body) {
+    // A query written in a route: the name is the variable that keeps its rows.
+    checkIdentifier(name);
+    const statement = statementOf(writer, at, node);
+    const call = findAll(statement, (each) => each.name === "CallExpression")[0];
+    if (!call) refuse(say("rename.keyInCode"));
+    renameResults(writer, workflow, [call], node.key, name);
+    return;
   }
   if (node.kind === "step" && node.method) {
     writer.classOf(workflow);

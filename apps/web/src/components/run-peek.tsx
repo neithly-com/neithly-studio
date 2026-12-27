@@ -10,16 +10,10 @@ import { useRunVersion } from "#src/components/run/use-run-version";
 import { RunStatusPill, StepRoleIcon, StepStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { IconButton } from "#src/components/ui/icon-button";
+import { isClientError } from "#src/lib/api-error";
 import { type EnvironmentPlace, runLink } from "#src/lib/links";
 import { useRun } from "#src/lib/runs/run-queries";
-import {
-  isClientError,
-  isFinal,
-  noStepsYet,
-  noSuchRun,
-  staleRun,
-  stepEnd,
-} from "#src/lib/runs/runs";
+import { isFinal, noStepsYet, noSuchRun, staleRun, stepEnd } from "#src/lib/runs/runs";
 import { duration, useEngineNow } from "#src/lib/time";
 
 /** The steps the pane lists: the page of the run has them all. */

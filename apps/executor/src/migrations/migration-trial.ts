@@ -1,15 +1,13 @@
 import type pg from "pg";
 
 import type { Migration } from "#src/migrations/migration-replay";
+import { BREAKPOINT, quote, unquote } from "#src/migrations/sql";
 
 // Which columns of the tables of Dev would refuse the migrations it has not applied yet (ADR 0087).
 // The deploy of Dev applies them in one transaction on the rows that are there, and the first
 // column it refuses stops it: a person then fixes one, deploys, and meets the next. The trial
 // runs them the same way, in a transaction that is always rolled back, with a savepoint before
 // each statement, so that every column that blocks is found at once and nothing is kept.
-
-/** What drizzle-kit puts between two statements, and drizzle splits on. */
-const BREAKPOINT = "--> statement-breakpoint";
 
 /** How long a statement may wait for a lock, in milliseconds: Dev is in use, not to be held. */
 const LOCK_WAIT_MS = 3_000;
@@ -64,7 +62,6 @@ export type Trial =
   | { state: "blocked"; blockers: Blocker[] }
   | { state: "untried"; reason: Untried; migration: string };
 
-const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 const NAME = String.raw`"((?:[^"]|"")+)"`;
 const TABLE = String.raw`(?:"(?:[^"]|"")+"\.)?${NAME}`;
 
@@ -93,8 +90,6 @@ const BUSY = "55P03";
 const STOPPED = new Set(["57014", "25P03", "57P01"]);
 /** A statement that failed for want of what an earlier one, refused, was to make. */
 const FOLLOWING = new Set(["42703", "42P01", "42704", "42P07", "42710"]);
-
-const unquote = (name: string) => name.replaceAll('""', '"');
 
 /** The type a column added is given, up to the words that follow it. */
 function typeOf(rest: string) {

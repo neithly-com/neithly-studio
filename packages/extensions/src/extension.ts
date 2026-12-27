@@ -1,7 +1,10 @@
 import { z } from "zod";
 
+import { isCapability } from "./capabilities";
 import { APPLICATION_FAMILIES, type AppKind, CAPABILITIES } from "./index";
 import { HOOK_POINT } from "./plan";
+import { removalMessageSchema } from "./screens";
+import { parseRange } from "./versions";
 
 /**
  * An extension (ADR 0036, 0051): a folder whose `extension.json` says its kind, then what that kind
@@ -164,12 +167,80 @@ export function planCount(settings: Record<string, ExtensionSetting>) {
 
 const url = z.url({ protocol: /^https$/ });
 
+/**
+ * How extensions know each other (ADR 0091). Strict objects: a key the tool does not read, such as
+ * `optional`, is refused rather than dropped, since it would promise something nothing does.
+ */
+const CAPABILITY = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)+@[1-9]\d*$/;
+const range = z
+  .string()
+  .max(60)
+  .refine((text) => parseRange(text) !== undefined, {
+    message: "A version range: 1.2.0, ^1.2.0, ~1.2.0 or comparators (>=1.0.0 <2.0.0)",
+  });
+const capabilityName = z.string().regex(CAPABILITY).refine(isCapability, {
+  message: "Only the capabilities the tool names, for now",
+});
+/** An extension of the registry or of the project, by its owner and its name. */
+const extensionRef = z.string().regex(QUALIFIED_ID).max(81);
+
+const requirement = z.union([
+  z.strictObject({ extension: extensionRef, range: range.optional() }),
+  z.strictObject({ capability: capabilityName }),
+]);
+export type ExtensionRequirement = z.infer<typeof requirement>;
+
+/** An extension that this one adapts to when it is there, and never needs. */
+const integration = z.strictObject({ extension: extensionRef, range: range.optional() });
+
+const conflict = z.union([
+  z.strictObject({ extension: extensionRef, range: range.optional(), reason: label }),
+  z.strictObject({ capability: capabilityName, reason: label }),
+]);
+export type ExtensionConflict = z.infer<typeof conflict>;
+
+const relations = {
+  /** What it gives to the extensions that ask for it. */
+  provides: z.array(capabilityName).max(10).optional(),
+  /** What it cannot work without: an extension in a range of versions, or a capability. */
+  requires: z.array(requirement).max(10).optional(),
+  /** What it never lives with: a reason in both languages, shown to the person. */
+  conflicts: z.array(conflict).max(10).optional(),
+  /** What it adapts to when installed: never asked for, never an obstacle to removing it. */
+  integrates: z.array(integration).max(10).optional(),
+  /** What the person reads before removing it: what closes or stops working (ADR 0091). */
+  removal: removalMessageSchema.optional(),
+};
+
+/** The block an author or the registry writes: the registry repeats this shape in its entries. */
+const maintenanceBlock = z
+  .object({
+    status: z.literal("unmaintained"),
+    /** One sentence for the people who use it. */
+    message: z.string().min(1).max(300).optional(),
+    /** `owner/name` of the extension to use instead. */
+    replacedBy: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9-]{0,62}\/[a-z0-9][a-z0-9-]{0,62}$/)
+      .optional(),
+    since: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+  })
+  .strict();
+
 /** What every manifest 2 has, whatever its kind (ADR 0051). */
 const common = {
   manifest: z.literal(2),
   id: z.string().regex(QUALIFIED_ID).max(81),
   name: z.string().min(1).max(60),
   version: z.string().regex(SEMVER).max(40),
+  /** The language its code writes its texts in, English when not said (ADR 0099). */
+  language: z
+    .string()
+    .regex(/^[a-z]{2}$/)
+    .optional(),
   /** One sentence, shown on its card. */
   description: z.string().min(1).max(200).optional(),
   categories: z.array(z.string().regex(ID)).max(5).optional(),
@@ -200,6 +271,11 @@ const common = {
       "neithly-studio": engine.optional(),
       /** The key before the rename: still read, by `toolEngine`. */
       nocode: engine.optional(),
+      /** The version of the screen vocabulary (`ui@1`) its screens are written in (ADR 0090). */
+      ui: z
+        .string()
+        .regex(/^[1-9]\d*$/)
+        .optional(),
       /** The version of the plan format its plans follow. */
       plan: z
         .string()
@@ -207,6 +283,11 @@ const common = {
         .optional(),
     })
     .optional(),
+  /**
+   * Says that the author no longer looks after it, and what to use instead (ADR 0093). Read by
+   * the registry from the manifest of a release; the tool never guesses it.
+   */
+  maintenance: maintenanceBlock.optional(),
   /** The kinds of application it can be added to; the others are greyed out. */
   targets: z.array(z.string().regex(ID)).optional(),
   settings: z.record(z.string().regex(/^[a-z][A-Za-z0-9]*$/), settingSchema).optional(),
@@ -218,6 +299,7 @@ const common = {
   secretColumns: z
     .record(inside, z.array(z.string().regex(/^[a-z][A-Za-z0-9]*$/)).min(1))
     .optional(),
+  ...relations,
   /** What it touches, shown before it is installed. */
   permissions: z
     .object({
@@ -227,6 +309,21 @@ const common = {
       network: z.array(z.string().regex(/^[a-z0-9.-]+$/)).optional(),
       /** The hook points it plugs into, by name (ADR 0076). */
       hooks: z.array(z.string().regex(HOOK_POINT)).optional(),
+      /** The events it sends, by the name of their file (ADR 0097): `payment-received`. */
+      events: z.array(z.string().regex(ID)).optional(),
+      /** The services it asks of the project, by name (ADR 0104): `email`. */
+      asks: z.array(z.string().regex(ID)).optional(),
+      /** The services it can answer. */
+      answers: z.array(z.string().regex(ID)).optional(),
+      /** The workflows of the project it runs in the request, by slug (ADR 0097): `new-person`. */
+      workflows: z.array(z.string().regex(ID)).optional(),
+      /**
+       * Where its screens plug in, shown before it is installed: a page of the project
+       * (`ui.project-page@1`) or a slot another extension opens (`permissions#matrix.column@1`).
+       */
+      screens: z
+        .array(z.string().regex(/^[a-z0-9][a-z0-9.-]*(#[a-z0-9][a-z0-9.-]*)?@[1-9]\d*$/))
+        .optional(),
     })
     .optional(),
 };
@@ -252,6 +349,21 @@ const manifest2 = z
           message: `A variable of the extension starts with ${prefix}`,
         });
       }
+    }
+    for (const [name, entries] of [
+      ["requires", extension.requires ?? []],
+      ["integrates", extension.integrates ?? []],
+      ["conflicts", extension.conflicts ?? []],
+    ] as const) {
+      entries.forEach((entry, index) => {
+        if ("extension" in entry && entry.extension === extension.id) {
+          context.addIssue({
+            code: "custom",
+            path: [name, index, "extension"],
+            message: "An extension does not name itself",
+          });
+        }
+      });
     }
     if (planCount(extension.settings ?? {}) > MAX_PLANS) {
       context.addIssue({
@@ -281,11 +393,15 @@ export function keyOf(owner: string, id: string) {
 }
 
 /**
- * The extension, with its key from the owner of the repository it comes from: a manifest 1 does
- * not say its owner, a manifest 2 says it (and the import refuses one that says another).
+ * The extension, with its key from its owner: a manifest 2 says it in its id, fixed at the first
+ * publication (ADR 0101), even when the repository has moved to another account since; a manifest 1
+ * does not say it, so it takes the owner of the repository it comes from.
  */
 export function ownedBy(extension: Extension, repository: string): Extension {
-  return { ...extension, key: keyOf(repository.split("/")[0]!, extension.id) };
+  const owner = extension.id.includes("/")
+    ? extension.id.split("/")[0]!
+    : repository.split("/")[0]!;
+  return { ...extension, key: keyOf(owner, extension.id) };
 }
 
 /**
@@ -325,8 +441,9 @@ export const extensionSchema = z.unknown().transform((manifest, context) => {
     return z.NEVER;
   }
   // An unknown key of a manifest is left out when it is read: one that promises something the
-  // tool does not do would be dropped without a word (E8). Extensions do not depend on each other.
-  for (const key of ["dependencies", "requires"]) {
+  // tool does not do would be dropped without a word (E8). What an extension needs is `requires`
+  // (ADR 0091); `dependencies` was the word before it, which no version of the tool read.
+  for (const key of ["dependencies"]) {
     if (
       typeof manifest === "object" &&
       manifest !== null &&
@@ -336,8 +453,7 @@ export const extensionSchema = z.unknown().transform((manifest, context) => {
       context.addIssue({
         code: "custom",
         path: [key],
-        message:
-          "Extensions cannot depend on each other in this version: remove it, and have the extension carry what it needs",
+        message: "Say what the extension needs with `requires` (an extension, or a capability)",
       });
       return z.NEVER;
     }

@@ -27,6 +27,7 @@ import { useTranslation } from "react-i18next";
 import { useListProjects, useReadEnvironmentHealth } from "#src/api/generated/api";
 import type { Environment, EnvironmentHealth, Project } from "#src/api/generated/api.schemas";
 import { OUTAGE_LOOK, useDeploying } from "#src/components/environment-outage";
+import { ExtensionPages } from "#src/components/extension-screens/extension-pages";
 import { NewApplicationDialog } from "#src/components/new-application-dialog";
 import { ProjectMark } from "#src/components/place-mark";
 import { useWriteProject } from "#src/components/project-writes";
@@ -169,6 +170,7 @@ export function SidebarPlace({ rail }: { rail: boolean }) {
         label={t("common:nav.projectSettings")}
         rail={rail}
       />
+      <ExtensionPages project={project} rail={rail} />
       {environment && <EnvironmentGroup project={project} environment={environment} rail={rail} />}
     </div>
   );
@@ -184,6 +186,7 @@ export function PlaceLink({
   icon,
   label,
   name,
+  tag,
   rail,
 }: {
   link: LinkProps;
@@ -193,6 +196,8 @@ export function PlaceLink({
   label: string;
   /** Its name, when the label alone would be another place's: it starts with the label. */
   name?: string;
+  /** A small word after the label ("Extension"), left out in the rail. */
+  tag?: string;
   rail: boolean;
 }) {
   return (
@@ -205,6 +210,9 @@ export function PlaceLink({
     >
       {icon}
       <span className={cn(rail && "sr-only")}>{label}</span>
+      {tag && !rail && (
+        <span className="rounded-md border px-1.5 text-xs text-muted-foreground">{tag}</span>
+      )}
     </Link>
   );
 }

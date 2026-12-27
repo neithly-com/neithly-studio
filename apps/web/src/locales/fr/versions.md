@@ -15,7 +15,7 @@ Un workflow lancé par une requête HTTP n'a jamais de run en cours : il ne chan
 # Ce que fait l'outil
 
 - **Au commit**, la fenêtre des changements annonce les nouvelles versions et pourquoi. L'ancien code est gardé dans `<workflow>.v<N>.workflow.ts`, à côté du workflow, et le nouveau prend le numéro suivant.
-- **Pour le code écrit hors de l'outil**, un changement cassant sans nouvelle version est une erreur du panneau Problèmes, avec « Créer la version N ».
+- **Pour le code écrit hors de l'outil**, un changement cassant sans nouvelle version est une erreur de la liste Alertes et erreurs et du panneau Éléments. Elle nomme le workflow et les runs menacés, et « Créer la version N » sous le texte écrit les brouillons qui gardent l'ancien code.
 - **Sur la page d'un workflow**, « v4 · abc1234 » donne sa version courante et le commit qui l'a créée. L'onglet Versions dit, pour chacune, pourquoi elle existe, son commit, son état et ses runs pas finis.
 
 # Les états d'une version

@@ -7,14 +7,30 @@
     ".": "./src/index.ts",
     "./extension": "./src/extension.ts",
     "./store": "./src/store.ts",
+    "./project-runtime": "./src/project-runtime.ts",
     "./runtime-files": "./src/runtime-files.ts",
     "./fixtures": "./src/fixtures.ts",
     "./plan": "./src/plan.ts",
+    "./official-key": "./src/official-key.ts",
+    "./adopt-roles": "./src/adopt-roles.ts",
     "./apply": "./src/apply.ts",
+    "./dependencies": "./src/dependencies.ts",
+    "./tables": "./src/tables.ts",
+    "./versions": "./src/versions.ts",
+    "./capabilities": "./src/capabilities.ts",
+    "./lock": "./src/lock.ts",
     "./build": "./src/build.ts",
     "./check": "./src/check.ts",
+    "./images": "./src/images.ts",
+    "./manifest": "./src/manifest.ts",
     "./permissions": "./src/permissions.ts",
-    "./secret-columns": "./src/secret-columns.ts"
+    "./secret-columns": "./src/secret-columns.ts",
+    "./removal-list": "./src/removal-list.ts",
+    "./messages": "./src/messages.ts",
+    "./screens": "./src/screens.ts",
+    "./short-writing": "./src/short-writing.ts",
+    "./signature": "./src/signature.ts",
+    "./screens-of-branch": "./src/screens-of-branch.ts"
   },
   "scripts": {
     "lint": "oxlint",
@@ -22,6 +38,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@repo/words": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

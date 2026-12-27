@@ -609,6 +609,23 @@ describe("the completion of an expression in the drawer", () => {
     expect(formats).toHaveLength(1);
   });
 
+  it("writes the import of a picked name with the condition, once, in the same save (#1563)", async () => {
+    const screen = await open();
+    const { field } = await condition(screen);
+    await field.fill("rand");
+    await expect.poll(options, SOON).toContain("randomUUIDnode:crypto");
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await expect.element(field).toHaveValue("randomUUID");
+    await pause(300);
+    expect(formats).toEqual([]);
+
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => saves.at(-1), SOON).toContain("if (randomUUID) {");
+    const saved = saves.at(-1) ?? "";
+    expect(saved.match(/import \{ randomUUID \} from "node:crypto";/g)).toHaveLength(1);
+    expect(formats).toHaveLength(1);
+  });
+
   it("completes the fields of an emission and of a wait, and the address, headers and body of an HTTP step", async () => {
     const screen = await open();
     /** Types in a value as an expression, and checks the copy asked about. */
@@ -736,14 +753,16 @@ describe("the completion of an expression in the drawer", () => {
     expect(line).toBe("      url: ord,");
   });
 
-  it("offers no step, no name declared further down, no import to add, no snippet", async () => {
+  it("offers no step, no name declared further down, no snippet, and a name to import with its module", async () => {
     const screen = await open();
     const { field } = await condition(screen);
     await field.fill("");
     await invoke();
 
     // By TypeScript's rank, then by label: the names of the scope and the class, then the globals.
-    await expect.poll(options, SOON).toEqual(["delivered", "input", "ShipOrderWorkflow", "Math"]);
+    await expect
+      .poll(options, SOON)
+      .toEqual(["delivered", "input", "ShipOrderWorkflow", "Math", "randomUUIDnode:crypto"]);
     expect(questions().at(-1)?.params?.context).toEqual({ triggerKind: 1 });
   });
 

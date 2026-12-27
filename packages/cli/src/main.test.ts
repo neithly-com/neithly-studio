@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -436,6 +436,81 @@ describe("neithly-studio extension", () => {
     expect(checked.text).toBe("The extension passes the first level of the check.\n");
   });
 
+  it.each(["nodes", "sign-in"])(
+    "starts from the model %s, by the names of its author",
+    async (model) => {
+      const folder = join(root, "my-shop");
+      const args = ["extension", "init", folder, "--id", "bob/my-shop", "--model", model];
+      expect(await run(args, {}, output())).toBe(0);
+      const checked = output();
+      expect(await run(["extension", "check", folder], {}, checked)).toBe(0);
+
+      const read = (path: string) => readFile(join(folder, path), "utf8");
+      const sources = await readdir(folder, { recursive: true, withFileTypes: true });
+      for (const file of sources.filter((each) => each.isFile() && !each.name.endsWith(".png"))) {
+        const text = await readFile(join(file.parentPath, file.name), "utf8");
+        expect(text, file.name).not.toMatch(/my[-_ ]extension|ada\//i);
+      }
+      // What the author's folder has for itself never enters a project.
+      for (const plan of await readdir(join(folder, "plans"))) {
+        const { paths } = JSON.parse(await read(`plans/${plan}`)).operations[0];
+        expect(paths.every((path: string) => /^src\/(?!.*\.test\.)/.test(path))).toBe(true);
+      }
+      if (model === "sign-in") {
+        expect(JSON.parse(await read("extension.json")).permissions).toEqual({
+          tables: ["my_shop_users"],
+          routes: ["POST /auth/login", "GET /auth/me", "POST /auth/register"],
+          env: ["MY_SHOP_TOKEN_TTL", "MY_SHOP_SECRET"],
+        });
+      }
+    },
+  );
+
+  it("names a module whose name holds that of the model", async () => {
+    const folder = join(root, "pro");
+    const args = ["extension", "init", folder, "--id", "bob/my-extension-pro"];
+    expect(await run([...args, "--model", "sign-in"], {}, output())).toBe(0);
+    const { id, permissions } = JSON.parse(await readFile(join(folder, "extension.json"), "utf8"));
+    expect(id).toBe("bob/my-extension-pro");
+    expect(permissions.env).toContain("MY_EXTENSION_PRO_SECRET");
+    expect(await readFile(join(folder, "extension.ts"), "utf8")).toContain(`"${id}"`);
+    expect(await readFile(join(folder, "src/token.provider.ts"), "utf8")).toContain(
+      `"MY_EXTENSION_PRO_SECRET"`,
+    );
+  });
+
+  it("names the models it has when asked for another", async () => {
+    const io = output();
+    const args = ["extension", "init", join(root, "y"), "--id", "bob/y", "--model", "toString"];
+    expect(await run(args, {}, io)).toBe(2);
+    expect(io.errors).toBe("There is no model toString: screens, nodes, sign-in\n");
+  });
+
+  it("starts with a screen, a document and two languages that the check reads and the editor completes", async () => {
+    const folder = join(root, "shown");
+    await run(["extension", "init", folder, "--id", "alice/shown"], {}, output());
+    const screen = JSON.parse(await readFile(join(folder, "screens", "shown.screen.json"), "utf8"));
+    expect(screen.$schema).toBe("./screen.schema.json");
+    const schema = JSON.parse(
+      await readFile(join(folder, "screens", "screen.schema.json"), "utf8"),
+    );
+    expect(schema.type).toBe("object");
+    expect(
+      Object.keys(JSON.parse(await readFile(join(folder, "locales", "fr.json"), "utf8"))),
+    ).toEqual(Object.keys(JSON.parse(await readFile(join(folder, "locales", "en.json"), "utf8"))));
+    // The schema is for the editor: a project that installs the extension does not get it.
+    expect(await readFile(join(folder, "extension.ts"), "utf8")).toContain(
+      "screens/screen.schema.json",
+    );
+    const checked = output();
+    expect(await run(["extension", "check", folder], {}, checked)).toBe(0);
+    // A key the screen uses and the English file lacks is named, with the file to write it in.
+    await writeFile(join(folder, "locales", "en.json"), "{}\n");
+    const broken = output();
+    expect(await run(["extension", "check", folder], {}, broken)).toBe(1);
+    expect(broken.text).toContain("locales/en.json");
+  });
+
   it("says a folder is not an extension, and what to give, rather than read its whole tree", async () => {
     const folder = join(root, "repository");
     await mkdir(folder);
@@ -459,6 +534,52 @@ describe("neithly-studio extension", () => {
     expect(JSON.parse(plan).operations[0].paths).toEqual(
       expect.arrayContaining(["LICENSE", "COPYING", "NOTICE.md"]),
     );
+  });
+
+  it("builds the plans of an extension in short functions, and its settings with their variables", async () => {
+    const folder = join(root, "short");
+    await cp(join(import.meta.dirname, "../../extension-sdk/fixtures/author"), folder, {
+      recursive: true,
+    });
+    await writeFile(join(folder, "extension.json"), `{ "manifest": 2 }\n`);
+    await writeFile(
+      join(folder, "src", "register.route.ts"),
+      `export default route.post("/auth/register", { access: "public" }, () => 1);\n`,
+    );
+
+    const io = output();
+    expect(await run(["extension", "build", folder], {}, io)).toBe(0);
+    expect(io.text).not.toContain("✗");
+    const read = async (path: string) => JSON.parse(await readFile(join(folder, path), "utf8"));
+    const { operations } = await read("plans/hashing=scrypt,registration=true.json");
+    expect(operations.slice(1)).toEqual([
+      { op: "table", name: "basic_auth_users", file: "src/users.table.ts" },
+      { op: "env", name: "BASIC_AUTH_TOKEN_TTL", default: "3600" },
+      { op: "env", name: "BASIC_AUTH_SECRET", secret: true },
+      { op: "node", file: "src/hash-password.node.ts", category: "basic-auth" },
+      { op: "route", method: "POST", path: "/auth/login", file: "src/login.route.ts" },
+      { op: "route", method: "GET", path: "/auth/me", file: "src/me.route.ts" },
+      { op: "route", method: "POST", path: "/auth/register", file: "src/register.route.ts" },
+      { op: "route", method: "GET", path: "/auth/key", file: "src/secret-key.route.ts" },
+      { op: "route", method: "POST", path: "/webhook", file: "src/webhook.route.ts" },
+      { op: "event", file: "src/payment-received.event.ts", label: "Payment received" },
+    ]);
+    expect(operations[0].paths).not.toContain("neithly.d.ts");
+    expect((await read("extension.json")).settings.secret).toMatchObject({
+      env: "BASIC_AUTH_SECRET",
+      generate: 32,
+    });
+
+    // The text of an event is one of the code: its translation is not one too many.
+    await mkdir(join(folder, "locales"), { recursive: true });
+    await writeFile(
+      join(folder, "locales", "fr.json"),
+      JSON.stringify({ "Payment received": "Paiement reçu", "Payment lost": "Paiement perdu" }),
+    );
+    const checked = output();
+    await run(["extension", "check", folder], {}, checked);
+    expect(checked.text).toContain('nothing says "Payment lost" any more');
+    expect(checked.text).not.toContain('nothing says "Payment received"');
   });
 
   it("builds the plans from extension.ts, its conditions run, and the check sees them out of date", async () => {
@@ -506,9 +627,18 @@ export default defineExtension({
     expect(rebuilt.text).not.toContain("default.json");
     const plan = (key: string) =>
       readFile(join(folder, "plans", `${key}.json`), "utf8").then((text) => JSON.parse(text));
-    expect((await plan("loud=false")).operations[0].paths).toEqual(["src/hello.route.ts"]);
-    expect((await plan("loud=true")).operations[0].paths).toEqual([
+    // The example screen of `init` is part of the extension: its screen, document and texts travel.
+    const started = [
+      "documents/settings.document.json",
+      "locales/en.json",
+      "locales/fr.json",
+      "screens/greet.screen.json",
+      "screens/screen.schema.json",
       "src/hello.route.ts",
+    ];
+    expect((await plan("loud=false")).operations[0].paths).toEqual(started);
+    expect((await plan("loud=true")).operations[0].paths).toEqual([
+      ...started,
       "src/shout.route.ts",
     ]);
   });

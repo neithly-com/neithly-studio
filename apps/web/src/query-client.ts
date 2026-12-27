@@ -1,26 +1,13 @@
-import { FAILED_DEPENDENCY } from "@repo/schemas";
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 
 import { listenToRefusals } from "#src/api/fetch";
 import { getListProjectsQueryKey, getReadSessionQueryKey } from "#src/api/generated/api";
+import { isClientError, statusOf } from "#src/lib/api-error";
 import { followProjects } from "#src/lib/local/relay";
-
-/** The generated client throws an Error with the HTTP status for any response other than 2xx. */
-function isClientError(error: unknown) {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "status" in error &&
-    typeof error.status === "number" &&
-    error.status < 500 &&
-    // What the platform asked failed: an environment, a host. It may go through the next time.
-    error.status !== FAILED_DEPENDENCY
-  );
-}
 
 /** A 401: the session ended (signed out elsewhere, or after 30 days). */
 function isSignedOut(error: unknown) {
-  return typeof error === "object" && error !== null && "status" in error && error.status === 401;
+  return statusOf(error) === 401;
 }
 
 export function createQueryClient() {

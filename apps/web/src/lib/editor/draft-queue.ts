@@ -3,6 +3,8 @@
 // before a save sent earlier, which would bring the draft back once the discard is done. A save
 // the tool did not answer is tried again by itself, until it lands or a later write replaces it.
 
+import { statusOf, answeredProblem } from "#src/lib/api-error";
+
 /**
  * Where the writes of a file's draft stand, as the editor says it. A save the tool did not answer
  * is tried again at `retryAt` (a time of `Date.now()`); one it refused is not.
@@ -41,9 +43,9 @@ const RETRY_DELAYS_MS = [2000, 5000, 10_000, 30_000];
  * behind it, or the execution server down. Trying again may work; a refusal would only repeat.
  */
 function unanswered(error: unknown) {
-  const failed = error as { status?: number; info?: { problem?: string } } | null;
-  if (failed?.status === undefined) return true;
-  return [502, 503, 504].includes(failed.status) || failed.info?.problem === "executor_unavailable";
+  const status = statusOf(error);
+  if (status === undefined) return true;
+  return [502, 503, 504].includes(status) || answeredProblem(error) === "executor_unavailable";
 }
 
 /**

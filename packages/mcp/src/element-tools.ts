@@ -14,8 +14,11 @@ import {
   createTable,
   createWorkflow,
   decoratorPathOf,
+  type ControllerEdit,
   editWorkflow,
   ENGINE_REGISTRY_PATH,
+  eventsOfApp,
+  EXTENSIONS_FILE,
   guardPathOf,
   isEngineModule,
   kindOfPath,
@@ -30,6 +33,9 @@ import {
   type NewTable,
   type NewWorkflow,
   type TableEdit,
+  ROLES_PATH,
+  rolesOf,
+  sameRole,
   SCHEMA_PATH,
   servesKey,
   servesOperations,
@@ -37,6 +43,7 @@ import {
   slugOf,
   userGuardPathOf,
   tableReferenceOf,
+  withDrafts,
   type WrittenFile,
 } from "@repo/element-index";
 import { CronExpressionParser } from "cron-parser";
@@ -46,11 +53,13 @@ import { ApiError, type Api } from "#src/api";
 import {
   formatted,
   headOf,
+  migrationNote,
   orMissing,
   problemsOf,
   readShown,
   repository,
   type Shown,
+  tableChangesOf,
 } from "#src/files";
 import { respond } from "#src/respond";
 
@@ -179,7 +188,17 @@ interface IndexElement {
   path: string;
   name?: string;
   declaredAs?: string;
-  columns?: { name: string; type: string; array?: boolean }[];
+  /** An event of an extension, and the constant each application has for it. */
+  extension?: string;
+  constants?: { app: string; name: string }[];
+  kept?: true;
+  columns?: {
+    name: string;
+    type: string;
+    array?: boolean;
+    primaryKey?: boolean;
+    private?: true;
+  }[];
 }
 
 /**
@@ -266,17 +285,16 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
     ]);
     const changed = drafts
       .map((draft) => draft.path)
-      .filter((path) => ["table", "event"].includes(kindOfPath(path) ?? ""));
+      .filter(
+        (path) => ["table", "event"].includes(kindOfPath(path) ?? "") || EXTENSIONS_FILE.test(path),
+      );
     const drafted = await Promise.all(
       changed.map(async (path) => {
         const shown = await readShown(api, project, name, path);
-        return shown ? (readFile(path, shown.text).elements as IndexElement[]) : [];
+        return shown ? [readFile(path, shown.text)] : [];
       }),
     );
-    return [
-      ...index.elements.filter((element) => !changed.includes(element.path)),
-      ...drafted.flat(),
-    ];
+    return withDrafts(index.elements, drafted.flat(), changed) as IndexElement[];
   }
 
   /** Saves what a creation wrote, all or none, formatted: an added file from the head, a changed one from what was read. */
@@ -312,6 +330,15 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
       saved: written.map((file) => ({ path: file.path, added: file.added })),
       problems: written.flatMap((file) =>
         problemsOf(file.path, file.text).map((problem) => ({ path: file.path, ...problem })),
+      ),
+      // What the change of a table does to the rows there is said now, not at the merge (#1481).
+      ...migrationNote(
+        await tableChangesOf(
+          api,
+          project,
+          name,
+          written.map((file) => ({ path: file.path, next: file.text })),
+        ),
       ),
     };
   }
@@ -573,14 +600,8 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
       newTrigger = trigger;
     } else {
       const app = root.slice(0, -"/src".length);
-      const events = (await elements(project, name)).filter(
-        (element) =>
-          element.kind === "event" &&
-          element.path.startsWith(`${app}/`) &&
-          element.name !== undefined &&
-          element.declaredAs !== undefined,
-      );
-      const found = events.find((element) => element.name === trigger.event);
+      const events = eventsOfApp(await elements(project, name), root);
+      const found = events.find((event) => event.name === trigger.event);
       if (!found) {
         throw new ApiError(
           `No event named ${trigger.event} in ${app}: events are ${events.map((event) => event.name).join(", ") || "none yet"}; create it with create_event`,
@@ -588,7 +609,7 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
       }
       newTrigger = {
         type: "event",
-        event: { name: found.name!, variable: found.declaredAs!, path: found.path },
+        event: { name: found.name, variable: found.variable, path: found.path },
       };
     }
     const workflow: NewWorkflow = {
@@ -782,4 +803,253 @@ export function registerElementTools(server: McpServer, api: Api, { writes }: { 
       return save(project, name, [file], new Map([[found.path, shown]]));
     },
   );
+  define(
+    "edit_route",
+    'Changes the routes of a controller, as the organigram of a route does in the console: add a route (`new-route`: one that does one thing to a table with `does` list|read|insert|update|delete, the five with `crud`, or an empty one), document it for Swagger (`document` a summary and a description, `document-input` a query or a path parameter, `document-response` a status), add a block to its method (`add-block` first or last: a `list`, `read`, `insert`, `update` or `delete` of a table, written as a developer would), or remove it. `table` is the name the code gives it (`ordersTable`). The method of a route that does one thing is derived from it (list and read GET, insert POST, update PATCH, delete DELETE: give the same), and `read`, `update` and `delete` add `/:id` to the path. `access: "user"` needs the application to have a sign-in (the guard `#src/apps/user.guard`) and its `roles` to exist in `packages/db/src/roles.ts`: the console adds them, this tool refuses a route whose guard or roles are missing. A block can be added here but not changed: to change one, remove the route or write the file. A simple route answers with its own code: use a workflow instead for several steps, a pause, a retry or the history of runs. All the changes or none. Example: {projectId, branch, path: "apps/api/src/orders/orders.controller.ts", changes: [{kind: "new-route", method: "GET", path: "orders", table: "ordersTable", does: "list", summary: "List the orders"}, {kind: "document-response", route: "GET /orders", status: 404, description: "No order"}]}.',
+    {
+      projectId,
+      branch,
+      path: z
+        .string()
+        .min(1)
+        .max(500)
+        .describe("The controller file: apps/api/src/orders/orders.controller.ts"),
+      changes: z
+        .array(
+          z.discriminatedUnion("kind", [
+            z.object({
+              kind: z.literal("new-route"),
+              method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
+              path: z.string().min(1).max(200),
+              table: z.string().max(100).optional(),
+              does: z.enum(["list", "read", "insert", "update", "delete"]).optional(),
+              crud: z.boolean().optional(),
+              summary: z.string().max(200).optional(),
+              access: z
+                .enum(["public", "key", "user"])
+                .optional()
+                .describe(
+                  "Who may call it: public, key (the key of the API) or user (a signed-in user, of `roles` if given). Left out: the key of the API guards the route, reads included. With crud, it guards the five routes. Public on a table with secret columns is refused.",
+                ),
+              roles: z
+                .array(z.string().max(60))
+                .max(20)
+                .optional()
+                .describe(
+                  "Only with access user: the roles that may call it, any signed-in user without them.",
+                ),
+              status: z
+                .number()
+                .int()
+                .min(200)
+                .max(299)
+                .optional()
+                .describe(
+                  "The status of the answer when it is not Nest's (201 for POST, else 200).",
+                ),
+            }),
+            z.object({
+              kind: z.literal("document"),
+              route: z.string().describe("The route as the index names it: GET /orders/:id"),
+              summary: z.string().max(200).optional(),
+              description: z.string().max(2000).optional(),
+            }),
+            z.object({
+              kind: z.literal("document-input"),
+              route: z.string(),
+              name: z.string().max(100),
+              in: z.enum(["query", "path"]),
+              description: z.string().max(500).optional(),
+              remove: z.boolean().optional(),
+            }),
+            z.object({
+              kind: z.literal("document-response"),
+              route: z.string(),
+              status: z.number().int().min(100).max(599),
+              description: z.string().max(500).optional(),
+              remove: z.boolean().optional(),
+            }),
+            z.object({
+              kind: z.literal("add-block"),
+              route: z.string(),
+              place: z.enum(["first", "last"]),
+              block: z.object({
+                does: z.enum(["list", "read", "insert", "update", "delete"]),
+                table: z.string().max(100),
+                orderBy: z.string().max(100).optional(),
+              }),
+            }),
+            z.object({ kind: z.literal("remove-route"), route: z.string() }),
+          ]),
+        )
+        .min(1)
+        .max(50),
+    },
+    async ({
+      projectId: project,
+      branch: name,
+      path,
+      changes,
+    }: {
+      projectId: string;
+      branch: string;
+      path: string;
+      changes: RouteChange[];
+    }) => {
+      if (!path.endsWith(".controller.ts")) {
+        throw new ApiError(`${path} is not a controller file (*.controller.ts)`);
+      }
+      const shown = await readShown(api, project, name, path);
+      if (!shown) {
+        throw new ApiError(`${path} is not a controller file (*.controller.ts) the tool can read`);
+      }
+      const asked = changes.flatMap((change) =>
+        change.kind === "new-route" && change.access === "user" ? [change] : [],
+      );
+      if (asked.length > 0) {
+        // The console brings the guard and the roles with the route; here they must be there.
+        const folder = path.slice(0, path.lastIndexOf("/"));
+        if (!(await readShown(api, project, name, userGuardPathOf(folder)))) {
+          throw new ApiError(
+            `access "user" needs the sign-in of this application, whose guard ${userGuardPathOf(folder)} is missing: add a sign-in extension, or create the route in the console, which adds it`,
+          );
+        }
+        const known = rolesOf((await readShown(api, project, name, ROLES_PATH))?.text ?? "") ?? [];
+        const unknown = asked
+          .flatMap((change) => change.roles ?? [])
+          .filter((role) => !known.some((one) => sameRole(one, role)));
+        if (unknown.length > 0) {
+          throw new ApiError(
+            `The roles ${unknown.join(", ")} are not in ${ROLES_PATH}: add them there first, a route that names a role nobody has cannot be called`,
+          );
+        }
+      }
+      // What a route on a table needs to be safe: its key and its secret columns, as the editor has them.
+      const tables = changes.some((change) => "table" in change || "block" in change)
+        ? (await elements(project, name)).filter((element) => element.kind === "table")
+        : [];
+      const columnsOf = (table: string) => {
+        const found = tables.find((each) => each.declaredAs === table);
+        if (!found) throw new ApiError(`No table named ${table} in this branch`);
+        return (found.columns ?? []).map((column) => ({
+          name: column.name,
+          ...(column.primaryKey ? { primaryKey: true } : {}),
+          ...(column.private ? { secret: true } : {}),
+        }));
+      };
+      let text = shown.text;
+      for (const raw of changes) {
+        const change: RouteChange =
+          raw.kind === "new-route" && raw.table !== undefined
+            ? { ...raw, columns: columnsOf(raw.table) }
+            : raw.kind === "add-block" && raw.block.table !== undefined
+              ? { ...raw, block: { ...raw.block, columns: columnsOf(raw.block.table) } }
+              : raw;
+        const result = editWorkflow(path, text, routeEdit(change));
+        if ("refused" in result) throw new ApiError(result.refused);
+        text = applyChanges(text, result.changes);
+      }
+      return save(project, name, [{ path, text, added: false }], new Map([[path, shown]]));
+    },
+  );
+}
+
+type RouteChange =
+  | {
+      kind: "new-route";
+      method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+      path: string;
+      table?: string;
+      does?: "list" | "read" | "insert" | "update" | "delete";
+      crud?: boolean;
+      summary?: string;
+      access?: "public" | "key" | "user";
+      roles?: string[];
+      status?: number;
+      columns?: { name: string; primaryKey?: boolean; secret?: boolean }[];
+    }
+  | { kind: "document"; route: string; summary?: string; description?: string }
+  | {
+      kind: "document-input";
+      route: string;
+      name: string;
+      in: "query" | "path";
+      description?: string;
+      remove?: boolean;
+    }
+  | {
+      kind: "document-response";
+      route: string;
+      status: number;
+      description?: string;
+      remove?: boolean;
+    }
+  | {
+      kind: "add-block";
+      route: string;
+      place: "first" | "last";
+      block: {
+        does: "list" | "read" | "insert" | "update" | "delete";
+        table: string;
+        orderBy?: string;
+        columns?: { name: string; primaryKey?: boolean; secret?: boolean }[];
+      };
+    }
+  | { kind: "remove-route"; route: string };
+
+/** The edit of the editor that a change of `edit_route` is. */
+function routeEdit(change: RouteChange): ControllerEdit {
+  switch (change.kind) {
+    case "new-route": {
+      // What would be taken for a protection, or for an answer, and is neither: said, not ignored.
+      if (change.roles !== undefined && change.access !== "user") {
+        throw new ApiError(
+          `roles only apply with access "user": this route would not be protected by ${change.roles.join(", ")}`,
+        );
+      }
+      const reads = change.does === "list" || change.does === "read";
+      if (
+        change.status !== undefined &&
+        (reads || change.crud === true || change.method === "GET")
+      ) {
+        throw new ApiError(
+          "status is the answer of a write: not for a read (GET, list, read) nor for the five routes of crud",
+        );
+      }
+      const { kind: _kind, ...rest } = change;
+      return { kind: "route-new", ...rest };
+    }
+    case "document":
+      return {
+        kind: "route-doc",
+        route: change.route,
+        summary: change.summary,
+        description: change.description,
+      };
+    case "document-input":
+      return {
+        kind: "route-doc-item",
+        route: change.route,
+        input: { name: change.name, in: change.in },
+        ...(change.description === undefined ? {} : { description: change.description }),
+        ...(change.remove ? { remove: true as const } : {}),
+      };
+    case "document-response":
+      return {
+        kind: "route-doc-item",
+        route: change.route,
+        response: change.status,
+        ...(change.description === undefined ? {} : { description: change.description }),
+        ...(change.remove ? { remove: true as const } : {}),
+      };
+    case "add-block":
+      return {
+        kind: "route-block-add",
+        route: change.route,
+        place: change.place,
+        block: change.block,
+      };
+    case "remove-route":
+      return { kind: "route-remove", route: change.route };
+  }
 }

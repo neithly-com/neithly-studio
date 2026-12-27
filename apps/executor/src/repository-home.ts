@@ -20,8 +20,13 @@ export async function repositoriesFolder(root: string) {
   await mkdir(join(root, REPOSITORIES), { recursive: true, mode: 0o711 });
 }
 
-async function entryAt(path: string) {
-  return lstat(path).catch(() => undefined);
+/** What is at a path, a link itself and not what it leads to; undefined when nothing is. */
+export async function entryAt(path: string) {
+  try {
+    return await lstat(path);
+  } catch {
+    return undefined;
+  }
 }
 
 /**

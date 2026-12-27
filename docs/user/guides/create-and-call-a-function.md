@@ -12,7 +12,7 @@ The file opens in the view you used last: choose **Code** at the top, and fill i
 
 ## 3. Call it
 
-In the flowchart of a workflow, choose **Add a node**, then `send-invoice.run` under **Functions of the project**. The node is named after the method, `run`, with `send-invoice` under it. Give its inputs in the drawer: until then, the node is in error.
+In the flowchart of a workflow, choose **Add a block**, then `send-invoice.run` under **Functions of the project**. The node is named after the method, `run`, with `send-invoice` under it. Give its inputs in the drawer: until then, the node is in error.
 
 ## Next
 

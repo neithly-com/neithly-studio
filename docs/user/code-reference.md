@@ -67,7 +67,7 @@ A protected route answers only a caller that sends the key of the API (`API_KEY`
 A route written by hand in a workflow also needs its method in the application's controller: without
 it, the application answers 404, and the Problems panel warns of it.
 
-`/docs` cannot read from such a method what it answers: declare it there. Here `Order` is a schema
+`/swagger` cannot read from such a method what it answers: declare it there. Here `Order` is a schema
 of yours, and the answer is checked against it, its other fields left out:
 
 ```ts

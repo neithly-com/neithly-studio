@@ -1,5 +1,6 @@
 import type { Application } from "#src/api/generated/api.schemas";
 import { i18n } from "#src/i18n/i18n";
+import { fold } from "#src/lib/fold";
 
 import { eventKey, type FluxBox, type FluxEvent, type FluxGraph, type FluxRow } from "./graph";
 
@@ -225,12 +226,4 @@ export function matchOf(chain: Chain, words: string): ChainMatch | undefined {
     named.filter((event) => has(event.name) || has(event.label)).map((event) => event.name),
   );
   return rows.size + events.size > 0 ? { rows, events } : undefined;
-}
-
-/** Lower case, without accents: « Expédier » is found by « expedier ». */
-function fold(value: string) {
-  return value
-    .normalize("NFD")
-    .replaceAll(/\p{Diacritic}/gu, "")
-    .toLocaleLowerCase("fr");
 }

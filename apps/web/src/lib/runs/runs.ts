@@ -9,6 +9,7 @@ import {
 
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
+import { isClientError, statusOf, answeredProblem } from "#src/lib/api-error";
 import { causeWords } from "#src/lib/error-causes";
 import { shortId } from "#src/lib/format";
 import { absolute, ago, fromNow } from "#src/lib/time";
@@ -126,33 +127,15 @@ export const noStepsYet = () => i18n.t("runs:noStepsYet");
 
 /** The problem of an environment, when the platform answered 424 for it. */
 export function problemOf(error: unknown): EnvironmentProblem | undefined {
-  const failure = error as { status?: number; info?: { problem?: EnvironmentProblem } } | null;
-  return failure?.status === FAILED_DEPENDENCY ? failure.info?.problem : undefined;
+  return statusOf(error) === FAILED_DEPENDENCY
+    ? (answeredProblem(error) as EnvironmentProblem | undefined)
+    : undefined;
 }
 
 /** What a failed read of an environment shows: its problem, or the failure of the platform. */
 export function failureOf(error: unknown) {
   const problem = problemOf(error);
   return problem ? PROBLEM[problem] : i18n.t("runs:environmentUnread");
-}
-
-/**
- * The HTTP status of a failed read. The generated hooks type their error as unknown here: the
- * `retry` of these queries takes any error, and the hooks infer their error type from it.
- */
-export function statusOf(error: unknown) {
-  return (error as { status?: number } | null)?.status;
-}
-
-/**
- * A 4xx: the platform refused the request itself (a run it does not have, a malformed id). Not the
- * one about what it asked and that failed: the same request may go through a moment later.
- */
-export function isClientError(error: unknown) {
-  const status = statusOf(error);
-  return (
-    typeof status === "number" && status >= 400 && status < 500 && status !== FAILED_DEPENDENCY
-  );
 }
 
 /**

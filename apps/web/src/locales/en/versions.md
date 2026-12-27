@@ -15,7 +15,7 @@ A workflow started by an HTTP request never has a run in progress: its version d
 # What the tool does
 
 - **At the commit**, the window of the changes announces the new versions and why. The old code is kept in `<workflow>.v<N>.workflow.ts`, beside the workflow, and the new one takes the next number.
-- **For code written outside the tool**, a breaking change without a new version is an error of the Problems panel, with “Create version N”.
+- **For code written outside the tool**, a breaking change without a new version is an error of the Alerts and errors list and of the Elements panel. It names the workflow and the runs at risk, and “Create version N” under it writes the drafts that keep the old code.
 - **On the page of a workflow**, “v4 · abc1234” gives its current version and the commit that created it. The Versions tab says, for each one, why it exists, its commit, its state and its unfinished runs.
 
 # The states of a version

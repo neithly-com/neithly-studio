@@ -17,6 +17,8 @@ export interface CompletionItem {
   label: string;
   kind?: number;
   detail?: string;
+  /** Where an import comes from, as TypeScript 7 says it. */
+  labelDetails?: { detail?: string; description?: string };
   sortText?: string;
   filterText?: string;
   insertText?: string;

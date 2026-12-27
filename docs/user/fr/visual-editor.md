@@ -8,7 +8,7 @@ Un workflow s'ouvre dans son organigramme, jusqu'à ce que vous choisissiez une 
 
 ![L'organigramme d'un workflow avec une condition et une attente](../images/fr/visual-editor-flowchart.webp)
 
-Les fonctions et les contrôleurs ont les mêmes vues, en lecture seule : choisissez une étape ou une route par son nom au-dessus du schéma. Une partie ouvre sa ligne dans la [vue Code](code-view.md).
+Les fonctions ont les mêmes vues, en lecture seule : choisissez une étape par son nom dans la colonne de gauche. Une partie ouvre sa ligne dans la [vue Code](code-view.md). Les contrôleurs s'y modifient aussi : voir [Routes](routes.md).
 
 ## Modifier un nœud
 
@@ -42,6 +42,8 @@ Une valeur d'un pas est de trois sortes :
 
 Dans la liste des références, les noms d'un autre type que celui attendu viennent en dernier, grisés. Un champ de l'entrée qui ne peut pas aller dans le champ demandé (un texte simple pour une colonne date, l'entrée entière pour un texte) est refusé par une phrase, qu'il soit choisi ou tapé ; un jour ou une date et heure va dans une colonne date tel quel.
 
+Dans une **Expression**, la liste propose aussi les noms d'un paquet installé dans le projet (avec son nom à côté) et de ses propres fichiers. En choisir un écrit le nom dans l'expression et sa ligne `import` en tête du fichier, avec la valeur.
+
 ## Les conditions
 
 La condition d'un **Si** a deux côtés, **Formulaire** et **En code**.
@@ -57,6 +59,7 @@ La condition d'un **Si** a deux côtés, **Formulaire** et **En code**.
 Le tiroir commence par la **Table**.
 
 - **Où** : _et_ ou _ou_ se choisit une fois par niveau, dans **Reliées par**. Les groupes s'imbriquent sur trois niveaux.
+- **Insérer une ligne** : un bloc rouge liste les colonnes obligatoires que la ligne ne donne pas encore, car la base refuse la ligne sans elles, et l'étape porte une marque rouge qui les nomme toutes. **Ajouter ces valeurs** ouvre dans le formulaire une ligne vide pour chacune, marquée **Obligatoire** ; choisissez d'où vient sa valeur. Rien n'est écrit dans le code avant.
 - **Agréger une colonne** donne la **Somme**, la **Moyenne**, le **Minimum** ou le **Maximum** d'une colonne de nombres.
 - **Ajouter une colonne calculée** : **Avancé** prend une expression (`prenom || ' ' || nom`, `total_cents * 2`) avec `+ - * / %`, `||`, `lower`, `upper`, `concat`, `coalesce`, `length`, `abs`, `round`, `year`, `month`, `day`, `days_between` et `add_days`.
 

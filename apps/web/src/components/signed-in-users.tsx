@@ -1,12 +1,15 @@
 import {
   cleanRole,
   NEW_ROUTE_ACCESSES,
+  PERMISSIONS_PATH,
   ROLES_PATH,
   rolesOf,
+  rolesOfRules,
   sameRole,
   servesCaller,
   userGuardPathOf,
   withRoles,
+  withRulesRoles,
   workflowsModulePathOf,
   type WrittenFile,
 } from "@repo/element-index";
@@ -92,6 +95,20 @@ export async function missingRoles(
   roles: readonly string[],
 ): Promise<{ failure: string } | { files: WrittenFile[]; read: [string, Shown][] }> {
   if (roles.length === 0) return { files: [], read: [] };
+  // With the Permissions extension the roles are those of its rules file (ADR 0092): the same
+  // field, another source, and a role typed there is added to that file.
+  const rules = await settledFile(projectId, branch, PERMISSIONS_PATH);
+  // A failed read is not "no file": the roles would be written where the core does not look.
+  if ("failure" in rules) return rules;
+  if (rules.shown) {
+    const added = withRulesRoles(rules.shown.text, roles);
+    if ("refused" in added) return { failure: added.refused };
+    if (added.text === rules.shown.text) return { files: [], read: [] };
+    return {
+      files: [{ path: PERMISSIONS_PATH, text: added.text, added: false }],
+      read: [[PERMISSIONS_PATH, rules.shown]],
+    };
+  }
   const settled = await settledFile(projectId, branch, ROLES_PATH);
   if ("failure" in settled) return settled;
   if (!settled.shown) return { failure: i18n.t("creating:gone", { path: ROLES_PATH }) };
@@ -130,10 +147,18 @@ export function RolesField({
   const read = useQuery({
     queryKey: rolesKey(projectId, branch),
     // No file yet: the first route that asks for a user brings it.
-    queryFn: () =>
-      readShown(projectId, branch, ROLES_PATH).then((shown) =>
-        shown === null ? [] : (rolesOf(shown.text) ?? []),
-      ),
+    queryFn: async () => {
+      // The rules file of Permissions first, when the project has it; else the list of the code.
+      const rules = await readShown(projectId, branch, PERMISSIONS_PATH);
+      if (rules !== null) {
+        const named = rolesOfRules(rules.text);
+        // A rules file that cannot be read offers none, and the field says so (the query fails).
+        if (!named) throw new Error(`${PERMISSIONS_PATH} cannot be read`);
+        return named;
+      }
+      const shown = await readShown(projectId, branch, ROLES_PATH);
+      return shown === null ? [] : (rolesOf(shown.text) ?? []);
+    },
   });
   const roles = [...new Set([...(read.data ?? []), ...value])];
   return (

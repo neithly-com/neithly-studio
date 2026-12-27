@@ -261,3 +261,16 @@ export function useEnvironmentSlugs(): EnvironmentSlugs | undefined {
  */
 export const isId = (value: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+
+/** A screen an extension brings (ADR 0090): by the folder of its package and its id, on a branch. */
+export const extensionScreenLink = (
+  project: string,
+  extension: string,
+  screen: string,
+  branch?: string,
+) =>
+  linkOptions({
+    to: "/projects/$project/screens/$extension/$screen",
+    params: { project, extension, screen },
+    search: branch ? { branch } : {},
+  });

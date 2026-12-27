@@ -7,6 +7,7 @@ import type { Application, ApplicationsRead, Project } from "#src/api/generated/
 import { ConfirmDeletion } from "#src/components/confirm-deletion";
 import type { WriteProject } from "#src/components/project-writes";
 import { RemoveApplication } from "#src/components/remove-application";
+import { statusOf } from "#src/lib/api-error";
 import { useIsAdmin } from "#src/lib/rights";
 
 /**
@@ -128,7 +129,7 @@ export function ApplicationRemoval({
       again={keys.length > 0 ? t("applications.again") : undefined}
       onDelete={async () => {
         await deleteApplication(project.id, application.id).catch((failed: unknown) => {
-          if ((failed as { status?: number }).status !== 404) {
+          if (statusOf(failed) !== 404) {
             throw failed;
           }
         });

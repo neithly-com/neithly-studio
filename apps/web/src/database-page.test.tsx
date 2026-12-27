@@ -1166,6 +1166,27 @@ describe("the fields of a row, each by the type of its column", () => {
     ]);
   });
 
+  it("keeps the fields of a filter at the left edge of its grip, the trash on the line of the grip", async () => {
+    worker.use(getListEnvironmentRowsMockHandler(() => ({ rows: [delivery], total: 1 })));
+    const screen = await renderApp(`${base}?table=deliveries`);
+    await screen.getByRole("button", { name: /^Filtrer/ }).click();
+    const filters = screen.getByRole("dialog", { name: "Filtres de deliveries" });
+    await filters.getByRole("button", { name: "Ajouter une condition" }).click();
+    const row = filters.getByRole("group", { name: "Filtre 1" });
+    const grip = row.getByLabelText("Glisser pour déplacer").element().getBoundingClientRect();
+    const column = row.getByRole("combobox", { name: "Colonne" }).element().getBoundingClientRect();
+    const trash = row
+      .getByRole("button", { name: /^Retirer/ })
+      .element()
+      .getBoundingClientRect();
+    expect(Math.abs(column.left - grip.left)).toBeLessThanOrEqual(1);
+    // The trash shares the line of the grip, above the fields.
+    expect(trash.bottom).toBeLessThanOrEqual(column.top);
+    expect(
+      Math.abs(trash.top + trash.height / 2 - (grip.top + grip.height / 2)),
+    ).toBeLessThanOrEqual(4);
+  });
+
   it("groups the filters as the condition of an If is, all of them or any of them", async () => {
     worker.use(
       getListEnvironmentRowsMockHandler(({ request, params }) => {
@@ -1187,6 +1208,10 @@ describe("the fields of a row, each by the type of its column", () => {
     await filters.getByRole("button", { name: "Ajouter un groupe" }).click();
     const group = filters.getByRole("group", { name: "Groupe" });
     await expect.element(group.getByRole("combobox", { name: "Reliées par" })).toHaveValue("or");
+    // Set in a line of text, its list is as high as the text: 24 px, not the 32 px of a field.
+    expect(
+      group.getByRole("combobox", { name: "Reliées par" }).element().getBoundingClientRect().height,
+    ).toBe(24);
     await expect.element(group.getByRole("group", { name: "Filtre 1" })).toBeVisible();
     await group
       .getByRole("group", { name: "Filtre 1" })

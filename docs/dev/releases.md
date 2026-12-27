@@ -62,14 +62,18 @@ which the CI of `dev` posts when it is green.
 
 Merging a promotion into `main` makes a release by itself (`.github/workflows/release.yml`): a tag
 named by the day (`v2026.12.19`, then `v2026.12.19.2`), a GitHub Release whose notes list the
-features, fixes, performance and documentation commits it brings. The subject of each commit is a line
-of the notes: write it for the people who use the tool. The scope gives the area it is listed under
+features, fixes and performance changes it brings. The title of each pull request is a line of the
+notes, and its type decides the section: write it for the people who use the tool. Its commits are left
+out, except those that break something. The scope gives the area it is listed under
 (`AREAS` in `scripts/release.ts`), and a long section folds its areas.
 
-The notes open with the section `## Summary` of the pull request of the promotion. Whoever prepares
-that pull request writes it for the people who use the tool, in English: a sentence or two, then about
-five points on what matters most, and what to do before updating. Without that section, the notes are
-made all the same.
+The notes are the section `## Summary` of the pull request of the promotion, followed by a link to
+the commits, which are not listed. Whoever prepares that pull request writes it for the people who
+use the tool, in English: a sentence on what the release is, a screenshot (with its full address, at
+the tag or on `main`), `### What's new` with five to eight things in plain sentences, and
+`### Before you update` with what changes for them. No package, script or pull request names. Its
+headings are `###`: a `##` one would end it. Without "Before you update", the breaking changes of
+the commits follow the summary. Without a summary, the notes list every change.
 
 [ROADMAP.md](../../ROADMAP.md) is brought up to date at the same time, before the owner is asked to
 approve: visitors read it on `main`, so a release is the only moment it can change for them. What
@@ -102,6 +106,26 @@ branch `task/release-changelog`, with the notes of every release that
 - **A workflow that calls another** must give each of its jobs at least the `permissions` that the
   called ones ask for, even a job that is skipped: `scripts/workflow-permissions.test.ts` checks it,
   as no pull request runs `release.yml`.
+
+## The packages of npm
+
+`@neithly-com/sdk` (`packages/extension-sdk`) and `neithly-studio` (`packages/cli`) are what an author of an
+extension installs ([ADR 0098](../decisions/0098-packages-for-extension-authors.md)). Their `build`
+writes each in its `dist`, and the CI packs them, tries them outside of the repository
+(`node scripts/npm-packages.ts`) and keeps the two files with its run.
+
+Each has a version of its own, in its `package.json`: raise it in the pull request that changes what
+an author sees, with `VERSIONS` of `packages/cli/src/versions.ts` (a test compares them). Once that
+version is on `main`, `.github/workflows/publish-npm.yml` packs and tries both again, then publishes
+each one whose version npm lacks. A version published cannot be taken back: the next one replaces it.
+
+- **No token exists**: npm recognises the workflow by its file name ("trusted publisher"). Do not
+  rename it, and give the right to publish (`id-token: write`) to no job that installs a dependency.
+- **The first version of a package is published by hand**, by its owner: npm lets no workflow create
+  one. The steps are in [#1942](https://github.com/neithly-com/neithly-studio/issues/1942). Until then the
+  workflow leaves the package aside with a warning, and authors use the files of the CI.
+- **If it fails**, run it again (Actions > Publish on npm > Run workflow, on `main`): what is
+  published already is left alone.
 
 ## The image
 

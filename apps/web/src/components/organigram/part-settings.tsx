@@ -3,6 +3,7 @@ import { Minus, Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
+import { FormError } from "#src/components/form";
 import { ParameterGroup } from "#src/components/organigram/group-heading";
 import { renamable } from "#src/components/organigram/outline-words";
 import { useReadAfterEdit } from "#src/components/organigram/use-read-after-edit";
@@ -366,12 +367,15 @@ export function ChoiceSelect({
   className,
   rootClassName,
   hideLabel = false,
+  compact = false,
   title,
   tone,
   labelOf,
   searchable = false,
   onChoose,
 }: {
+  /** Set in a line of text: see `Select`. */
+  compact?: boolean;
   label: string;
   /**
    * The list grows with the project (events, tables, columns, workflows): the field is a search
@@ -440,6 +444,7 @@ export function ChoiceSelect({
           value={browsed ?? choice}
           disabled={disabled}
           title={title}
+          compact={compact}
           className={tone?.(browsed ?? choice)}
           wrapperClassName={className}
           aria-describedby={error ? `${id}-error` : undefined}
@@ -814,12 +819,15 @@ export function PartSettings({
   disabled,
   naming = false,
   documentation,
+  inRoute = false,
   onEdit,
 }: {
   node: OutlineNode;
   /** How its edits name it. */
   part: PartAt;
   disabled: boolean;
+  /** A block of a route: it has no retries, delays or failures of a run to set. */
+  inRoute?: boolean;
   /** Its name takes the focus: the drawer was opened to rename it. */
   naming?: boolean;
   /** The field of its documentation, a step's: in the group of its name. */
@@ -830,7 +838,9 @@ export function PartSettings({
   const named = renamable(node);
   return (
     <>
-      <Settings node={node} part={part} disabled={disabled} onEdit={onEdit} />
+      {!(inRoute && node.kind === "step") && (
+        <Settings node={node} part={part} disabled={disabled} onEdit={onEdit} />
+      )}
       {(named || documentation) && (
         // Held open when the drawer was opened to rename it: its field takes the focus.
         <ParameterGroup group="naming" title={t("groups.naming")} open={naming}>
@@ -870,7 +880,7 @@ function SwitchCases({
   const { t } = useTranslation("parts");
   const [error, setError] = useState<string>();
   // The cases are named by their place: not touched again before the code is read with the last edit.
-  const { waiting, send } = useReadAfterEdit(node.cases, onEdit);
+  const { waiting, moving, send } = useReadAfterEdit(node.cases, onEdit);
   return (
     <ParameterGroup group="cases" title={t("groups.cases")}>
       <ul className="flex flex-col gap-3">
@@ -887,7 +897,7 @@ function SwitchCases({
                   }
                   value={label}
                   mono
-                  disabled={disabled || waiting}
+                  disabled={disabled || moving}
                   onCommit={(text) =>
                     send({ kind: "case-label", ...part, case: index, label: at, text })
                   }
@@ -913,7 +923,7 @@ function SwitchCases({
           </li>
         ))}
       </ul>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      <FormError message={error} size="xs" />
       <WritersOnly>
         {/* Mounted again after each case: its field starts empty, the code says nothing there. */}
         <SettingField
@@ -922,7 +932,7 @@ function SwitchCases({
           value=""
           mono
           hint={t("cases.addHint")}
-          disabled={disabled || waiting}
+          disabled={disabled || moving}
           onCommit={(label) =>
             label.trim() === ""
               ? Promise.resolve(undefined)

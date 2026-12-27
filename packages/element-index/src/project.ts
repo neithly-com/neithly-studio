@@ -1,10 +1,14 @@
 import { callerless } from "./caller-checks";
+import { translatorOf } from "./extension-texts";
 import { KEPT_VERSION } from "./keep-version";
 import { columnsGoneForOldVersions } from "./old-versions";
 import { turnProblems } from "./one-at-a-time";
-import { placeOf, withoutExtension } from "./places";
-import { readFile } from "./read-file";
+import { PERMISSIONS_PATH, permissionsProblems, type RoleAsked } from "./permissions-problems";
+import { placeOf, placesOf, withoutExtension } from "./places";
+import { EXTENSIONS_FILE, readFile } from "./read-file";
 import { type KnownElement, resolveWorkflow } from "./resolve";
+import { rolesOf, ROLES_PATH } from "./roles";
+import { routeRolesOf } from "./route-access";
 import { capturedRoutes, unservedRoutes } from "./routes";
 import { said, type Said } from "./say";
 import type {
@@ -35,7 +39,41 @@ const nameOfFile = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
 /** Reads a whole branch: each element file and module, then what only the project can say. */
 export function indexProject(files: { path: string; text: string }[]): ProjectIndex {
-  return combine(files.map((file) => readFile(file.path, file.text)));
+  const index = combine(files.map((file) => readFile(file.path, file.text)));
+  // The rules of the Permissions extension (ADR 0092), when the project has them: the roles its
+  // routes ask for are judged against them.
+  const rules = files.find((file) => file.path === PERMISSIONS_PATH);
+  if (!rules) return index;
+  const asked: RoleAsked[] = [];
+  for (const file of files) {
+    for (const route of readFile(file.path, file.text).routes ?? []) {
+      if (route.access !== "user" || route.runs === undefined) continue;
+      const roles = routeRolesOf(file, route.runs);
+      if (roles && roles.length > 0) {
+        asked.push({ path: file.path, route: `${route.method} ${route.route}`, roles });
+      }
+    }
+  }
+  const codeRoles = rolesOf(files.find((file) => file.path === ROLES_PATH)?.text ?? "");
+  index.problems.push(
+    ...permissionsProblems({
+      file: rules.text,
+      asked,
+      codeRoles,
+      scopeInstalled: scopeInstalledIn(files),
+    }),
+  );
+  return index;
+}
+
+/**
+ * Whether Scope is installed, from the list of the extensions the tool wrote for each application
+ * (`src/extensions.ts`): the lock is the truth, not a file of Scope. Undefined when no list was read.
+ */
+function scopeInstalledIn(files: { path: string; text: string }[]): boolean | undefined {
+  const lists = files.filter((file) => EXTENSIONS_FILE.test(file.path));
+  if (lists.length === 0) return undefined;
+  return lists.some((file) => file.text.includes('slug: "neithly-com--scope"'));
 }
 
 /** What the decorator of a workflow says it does, against what its code does. */
@@ -127,6 +165,41 @@ function blockProblems(workflow: IndexedWorkflow, elements: readonly IndexedElem
   });
 }
 
+/**
+ * A transaction of a route that calls a method of a service which calls over HTTP in its own code
+ * (`httpMethods`): the same warning as for a call written in the route. A call the index cannot
+ * follow (a method that calls another, a class it does not read) says nothing.
+ */
+function serviceProblems(read: readonly IndexedFile[]): Problem[] {
+  return read.flatMap((file) => serviceProblemsOf(file, read));
+}
+
+/**
+ * The warnings for the calls one controller makes, among the files `services` read. The console
+ * asks it for the file it shows with the services as the drafts have them: the index of the branch
+ * does not know a service that is only a draft, and says nothing until it is committed.
+ */
+export function serviceProblemsOf(file: IndexedFile, services: readonly IndexedFile[]): Problem[] {
+  const http = new Map(
+    services.flatMap((each) => each.httpMethods ?? []).map((each) => [each.place, each.methods]),
+  );
+  return (file.serviceCalls ?? []).flatMap((call): Problem[] =>
+    http.get(placeOf(file.path, call.reference))?.includes(call.method)
+      ? [
+          {
+            severity: "warning",
+            code: "http-in-transaction",
+            ...said("problem.httpInBlock", {
+              step: `${call.step}: ${call.reference.local}.${call.method}`,
+            }),
+            path: file.path,
+            at: call.at,
+          },
+        ]
+      : [],
+  );
+}
+
 /** The files of elements that clash, as a sentence lists them. */
 const filesOf = (group: readonly { path: string }[]) =>
   group.map((each) => nameOfFile(each.path)).join(", ");
@@ -155,8 +228,18 @@ export function combine(read: IndexedFile[]): ProjectIndex {
   };
   // What only the project knows in an outline: events given by their definition, function slugs.
   const nodeFunctions = read.flatMap((file) => file.nodeFunctions ?? []);
-  const known = found.map((element) => {
-    if (element.kind !== "node") return element;
+  const translated = translatorOf(read);
+  const eventConstants = read.flatMap((file) => file.eventConstants ?? []);
+  const known = found.map((each) => {
+    if (each.kind === "event" && each.extension !== undefined) {
+      const event = translated(each);
+      const constants = eventConstants
+        .filter((constant) => constant.event === each.name)
+        .map(({ app, constant }) => ({ app, name: constant }));
+      return constants.length > 0 ? { ...event, constants } : event;
+    }
+    if (each.kind !== "node") return each;
+    const element = translated(each);
     const calledAs = nodeFunctions
       .filter((each) => each.extension === element.extension && each.node === element.slug)
       .map(({ app, object, function: name }) => ({ app, object, function: name }));
@@ -188,9 +271,7 @@ export function combine(read: IndexedFile[]): ProjectIndex {
 
   // Triggers: `orderCreatedEvent.name` becomes the name of that event.
   const eventsByPlace = new Map(
-    events.flatMap((event) =>
-      event.declaredAs ? [[`${withoutExtension(event.path)}#${event.declaredAs}`, event]] : [],
-    ),
+    events.flatMap((event) => placesOf(event).map((place) => [place, event] as const)),
   );
   for (const workflow of workflows) {
     const { trigger } = workflow;
@@ -277,6 +358,7 @@ export function combine(read: IndexedFile[]): ProjectIndex {
   );
 
   problems.push(...workflows.flatMap((workflow) => blockProblems(workflow, elements)));
+  problems.push(...serviceProblems(read));
   problems.push(...callerless(workflows));
   problems.push(...columnsGoneForOldVersions(elements));
   const routes = read.flatMap((file) => file.routes ?? []);
@@ -310,7 +392,7 @@ const placeOfElement = (element: { path: string; declaredAs?: string }) =>
  */
 export function withDrafts<Element extends KnownElement & { modules?: string[] }>(
   elements: readonly Element[],
-  /** Each draft of an element file or a module, read. */
+  /** Each draft of an element file, a module or a list of extensions, read. */
   drafts: readonly IndexedFile[],
   /** The files drafts delete. */
   deleted: readonly string[] = [],
@@ -350,20 +432,39 @@ export function withDrafts<Element extends KnownElement & { modules?: string[] }
     ];
     return modules.length > 0 ? { modules } : {};
   };
-  const kept = elements.filter((element) => !touched.has(element.path));
   // A node read again from its draft is called as on the branch: another file says it.
   const calledAs = new Map(elements.map((element) => [element.path, element.calledAs]));
+  // An event of an extension has a constant in each application that has it: as the draft of its
+  // list says, which adding the extension writes, or else as on the branch.
+  const onBranch = new Map(elements.map((element) => [element.path, element.constants]));
+  const written = drafts.flatMap((file) => file.eventConstants ?? []);
+  const withConstants = <Known extends KnownElement>(element: Known): Known => {
+    if (element.kind !== "event" || element.extension === undefined) return element;
+    const { constants: _was, ...rest } = element;
+    const constants = [
+      ...(onBranch.get(element.path) ?? []).filter(
+        ({ app }) => !touched.has(`apps/${app}/src/extensions.ts`),
+      ),
+      ...written
+        .filter((each) => each.event === element.name)
+        .map(({ app, constant }) => ({ app, name: constant })),
+    ];
+    return (constants.length > 0 ? { ...rest, constants } : rest) as Known;
+  };
+  const kept = elements.filter((element) => !touched.has(element.path)).map(withConstants);
   const read = drafts
     .flatMap((file) => file.elements)
     .map((element) => {
+      if (element.kind === "event") return withConstants(element);
       const names = element.kind === "node" ? calledAs.get(element.path) : undefined;
       return names ? { ...element, calledAs: [...names] } : element;
     });
   const found: readonly KnownElement[] = [...kept, ...read];
   const events = new Map(
     found.flatMap((element) => {
-      const place = placeOfElement(element);
-      return element.kind === "event" && place !== undefined ? [[place, element.name]] : [];
+      return element.kind === "event"
+        ? placesOf(element).map((place) => [place, element.name] as const)
+        : [];
     }),
   );
   return [

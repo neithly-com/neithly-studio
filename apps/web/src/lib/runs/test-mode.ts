@@ -6,10 +6,11 @@ import type { Project, ProjectEnvironmentsItem } from "#src/api/generated/api.sc
 // of the tool relays them for Dev; this browser answers them for Local (`lib/local/relay.ts`), with
 // the key it keeps.
 import { i18n } from "#src/i18n/i18n";
+import { statusOf, answeredMessage } from "#src/lib/api-error";
 import { connectedDeployments, defaultEnvironmentOf } from "#src/lib/environment";
 import { type EnvironmentPlace, placeOf } from "#src/lib/links";
 import { getPreferences, type Preferences, setPreferences } from "#src/lib/preferences";
-import { PROBLEM, problemOf, statusOf } from "#src/lib/runs/runs";
+import { PROBLEM, problemOf } from "#src/lib/runs/runs";
 
 /** An API of the environment tested: where it answers, and how the console names it. */
 export interface TestedApi {
@@ -132,15 +133,9 @@ export function testedApis(project: Project, environment: ProjectEnvironmentsIte
   });
 }
 
-/** What the project said of a refusal, as the tool or the browser's relay gave it. */
-function messageOf(error: unknown) {
-  const message = (error as { info?: { message?: unknown } } | null)?.info?.message;
-  return Array.isArray(message) ? message.join(" ; ") : typeof message === "string" ? message : "";
-}
-
 /** The 409 of an environment whose test mode is not open: Dev not deployed again since. */
 export function testModeClosed(error: unknown) {
-  return statusOf(error) === 409 && messageOf(error).startsWith("The test mode is not open");
+  return statusOf(error) === 409 && answeredMessage(error).startsWith("The test mode is not open");
 }
 
 /**
@@ -165,7 +160,7 @@ export function testFailure(
   fallback: string,
 ) {
   const status = statusOf(error);
-  const said = messageOf(error);
+  const said = answeredMessage(error);
   const name = api?.name ?? environment.name;
   if (status === 400) {
     return said === ""

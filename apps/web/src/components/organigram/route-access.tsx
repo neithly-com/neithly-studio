@@ -242,7 +242,7 @@ export function RouteAccess({
         </div>
       )}
       {access === "user" && <NoSignInNotice project={project} branch={branch} folder={folder} />}
-      {failure && <FormError message={failure} />}
+      <FormError message={failure} />
     </div>
   );
 }

@@ -20,6 +20,7 @@ import {
   Consequence,
   Consequences,
 } from "#src/components/confirmation";
+import { FormError } from "#src/components/form";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { TypeAllHint } from "#src/components/type-all-hint";
 import { Button } from "#src/components/ui/button";
@@ -338,11 +339,7 @@ function ActionDialog({
             <FieldDescription id={`${id}-hint`}>{typeHint(environment.name)}</FieldDescription>
           </Field>
         )}
-        {failure !== undefined && (
-          <p role="alert" className="text-sm text-destructive">
-            {failure}
-          </p>
-        )}
+        {failure !== undefined && <FormError message={failure} />}
         <ConfirmActions>
           {moot ? (
             // Its page shows the run as it is now, read again: nothing is left to do here.

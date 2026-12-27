@@ -115,6 +115,23 @@ export class ChargeOrderWorkflow {
     );
   });
 
+  // The grip was a column of its own, which pushed everything under the first line to its right
+  // (24 Dec): it sits on the first line, and the value keeps the left edge of the row.
+  it("keeps the value of a condition at the left edge of its grip", async () => {
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const where = drawer.getByRole("region", { name: "Où" });
+    const value = where.getByRole("group", { name: "id =", exact: true });
+    await expect.element(value).toBeVisible();
+    const grip = where.getByLabelText("Glisser pour déplacer").first().element();
+    const row = grip.closest("[data-condition]")!.getBoundingClientRect();
+    const box = value.element().getBoundingClientRect();
+    expect(Math.abs(box.left - grip.getBoundingClientRect().left)).toBeLessThanOrEqual(1);
+    // The whole inner width of the row, 8 px of padding and 1 of border each side.
+    expect(row.right - box.right).toBeLessThanOrEqual(10);
+  });
+
   it("shows a read's table and conditions, and writes a condition added and taken off, with its operators", async () => {
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^order Lire une ligne/ }).click();
@@ -467,9 +484,21 @@ type Input = z.output<typeof chargeInput>;
     const values = drawer.getByRole("region", { name: "Valeurs" });
     await expect
       .element(values)
-      .toMatchTextContent(
-        "Obligatoires, sans valeur : client, total_cents.Les autres colonnes prennent leur valeur par défaut, ou null.",
-      );
+      .toMatchTextContent("Les autres colonnes prennent leur valeur par défaut, ou null.");
+    // The step wears a mark that names each of them, since TypeScript names the first one only.
+    await expect
+      .element(
+        screen.getByRole("img", {
+          name: "Erreur : Colonnes obligatoires sans valeur : client, total_cents. Ouvrez l'étape pour les remplir.",
+        }),
+      )
+      .toBeVisible();
+    // The columns it must give and does not are said in a block of their own, as loud as a dialog's.
+    const missing = drawer.getByRole("alert");
+    await expect.element(missing).toMatchTextContent(/2 colonnes obligatoires sans valeur/);
+    await expect
+      .element(missing.getByRole("list", { name: "Les colonnes obligatoires" }))
+      .toMatchTextContent("clienttotal_cents");
 
     // Those it must give first, then the others; those the database fills apart, last.
     await values.getByRole("button", { name: "Ajouter une valeur" }).click();
@@ -493,8 +522,57 @@ type Input = z.output<typeof chargeInput>;
       .poll(() => formats.at(-1), SOON)
       .toContain('.values({ status: "paid", client: "Ada" })');
     await expect
-      .element(values, SOON)
-      .toMatchTextContent("Obligatoire, sans valeur : total_cents.Les autres colonnes");
+      .element(drawer.getByRole("alert"), SOON)
+      .toMatchTextContent(/1 colonne obligatoire sans valeur.*total_cents/);
+  });
+
+  it("adds every required column the row lacks to the form with one button", async () => {
+    served.chargeOrder = STOCK.replace(
+      'await this.db.update(ordersTable).set({ status: "paid" }).where(eq(ordersTable.id, orderId));',
+      'await this.db.insert(ordersTable).values({ status: "paid" });',
+    );
+    const column = (name: string, more: object = {}) => ({ name, type: "text", at: AT, ...more });
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([
+          ...INDEXED,
+          {
+            ...ORDERS,
+            columns: [
+              column("id", { filled: true }),
+              column("client", { required: true }),
+              column("total_cents", { required: true }),
+            ],
+          },
+        ]),
+      ),
+    );
+    const screen = await open(CHARGE_ORDER);
+    await screen.getByRole("button", { name: /^mark Insérer une ligne/ }).click();
+    const drawer = screen.getByRole("complementary", { name: "mark · Insérer une ligne" });
+    await drawer.getByRole("button", { name: "Ajouter ces 2 valeurs" }).click();
+    // Each column gets an empty row, marked as required, with its message; nothing is written, since
+    // a column with no value cannot be (an `undefined` hid what was left to fill).
+    const values = drawer.getByRole("region", { name: "Valeurs" });
+    const client = values.getByRole("group", { name: "client Obligatoire", exact: true });
+    await expect.element(client).toBeVisible();
+    await expect.element(client).toMatchTextContent(/Obligatoire.*Pas encore de valeur/);
+    await expect
+      .element(values.getByRole("group", { name: "total_cents Obligatoire", exact: true }))
+      .toBeVisible();
+    expect(formats).toHaveLength(0);
+    // The block stays, and says to fill the rows instead of offering the button again.
+    await expect.element(drawer.getByRole("alert")).toMatchTextContent(/Choisissez la valeur/);
+    expect(drawer.getByRole("button", { name: /^Ajouter ces/ }).query()).toBeNull();
+    // A value chosen writes that column only; the block then lists the other.
+    await client.getByRole("button", { name: "Valeur fixe" }).click();
+    await client.getByRole("textbox").fill("Ada");
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => formats.at(-1), SOON).toContain('client: "Ada"');
+    expect(formats.at(-1)).not.toContain("undefined");
+    await expect
+      .element(drawer.getByRole("alert"), SOON)
+      .toMatchTextContent(/1 colonne obligatoire sans valeur.*total_cents/);
   });
 
   it("gives a value of a column its own control, as its table types it: a value of its list, yes or no, a Date, a number (P15)", async () => {
@@ -1164,6 +1242,65 @@ type Input = z.output<typeof chargeInput>;
       .toContain("inArray(ordersTable.total_cents, [100, 2.5])");
   });
 
+  // Held until the code was read again, the field was disabled on each value picked: its list
+  // closed, the focus went to the page, and an Échap then closed the whole drawer.
+  it("keeps the list of « est dans » open, with the focus, while a picked value is written and read (K14)", async () => {
+    served.chargeOrder = STOCK.replace(
+      ".where(eq(ordersTable.id, orderId))\n      .limit(1);",
+      '.where(and(eq(ordersTable.id, orderId), inArray(ordersTable.status, ["new"])))\n      .limit(1);',
+    ).replace(
+      'import { eq } from "drizzle-orm";',
+      'import { and, eq, inArray } from "drizzle-orm";',
+    );
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        indexOf([
+          ...INDEXED,
+          {
+            ...ORDERS,
+            columns: [
+              { name: "id", type: "uuid", at: AT },
+              { name: "status", type: "text", values: ["new", "paid", "shipped"], at: AT },
+            ],
+          },
+        ]),
+      ),
+    );
+    const screen = await open(CHARGE_ORDER);
+    const card = screen.getByRole("button", { name: /^order Lire une ligne/ });
+    await card.click();
+    const drawer = screen.getByRole("complementary", { name: "order · Lire une ligne" });
+    const group = drawer.getByRole("group", { name: "status est dans", exact: true });
+    const field = group.getByRole("combobox");
+    // Taken before: the open list hides the rest of the page from role queries.
+    const step = card.element();
+    await field.click();
+    const input = field.element();
+    // Every time, not only at the end: it was disabled for the moment of a read, then given back.
+    let disabled = false;
+    const seen = new MutationObserver(() => {
+      disabled ||= input.matches(":disabled");
+    });
+    seen.observe(input, { attributes: true });
+    onTestFinished(() => seen.disconnect());
+    for (const [picked, list] of [
+      ["paid", '["new", "paid"]'],
+      ["shipped", '["new", "paid", "shipped"]'],
+    ] as const) {
+      await screen.getByRole("option", { name: picked, exact: true }).click();
+      await expect
+        .poll(() => formats.at(-1), SOON)
+        .toContain(`inArray(ordersTable.status, ${list})`);
+      // Read again: the card says the new list.
+      await expect.poll(() => step.textContent, SOON).toContain(`est dans ${list}`);
+      expect(disabled).toBe(false);
+      expect(document.activeElement).toBe(input);
+    }
+    await userEvent.keyboard("{Escape}");
+    await expect.element(screen.getByRole("listbox")).not.toBeInTheDocument();
+    await expect.element(drawer).toBeVisible();
+  });
+
   it("shows a step as its form or as its code, and writes the code of its method", async () => {
     const screen = await open(CHARGE_ORDER);
     await screen.getByRole("button", { name: /^mark Mettre à jour/ }).click();
@@ -1709,7 +1846,7 @@ return orderRow;`);
     await screen.getByRole("button", { name: /^mark Mettre à jour/ }).click();
     await screen.getByRole("button", { name: "Ajouter après" }).click();
     const menu = screen.getByRole("dialog", { name: "Ajouter après mark" });
-    const field = menu.getByRole("combobox", { name: "Filtrer les nœuds" });
+    const field = menu.getByRole("combobox", { name: "Filtrer les blocs" });
     const offered = () => menu.getByRole("option").elements().map(label);
 
     // By a part of its name: what sends it. Charge-order is an HTTP workflow, which runs in the
@@ -2025,7 +2162,7 @@ return orderRow;`);
       "Mettre à jour",
       "Supprimer des lignes",
     ]);
-    await menu.getByRole("combobox", { name: "Filtrer les nœuds" }).fill("Mettre à jour");
+    await menu.getByRole("combobox", { name: "Filtrer les blocs" }).fill("Mettre à jour");
     // The upsert matches the filter too, and comes first: point at the update itself.
     await menu.getByRole("option", { name: "Mettre à jour", exact: true }).hover();
     await expect

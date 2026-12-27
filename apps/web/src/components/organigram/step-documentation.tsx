@@ -74,7 +74,7 @@ function DocumentationField({
       <FieldDescription id={`${id}-hint`} className="text-xs">
         {t("settings.documentationHint")}
       </FieldDescription>
-      {failure && <FormError message={failure} />}
+      <FormError message={failure} />
     </Field>
   );
 }

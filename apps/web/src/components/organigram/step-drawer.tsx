@@ -126,6 +126,7 @@ export function StepDrawer({
   path,
   action,
   openFor,
+  inRoute = false,
 }: {
   node: OutlineNode;
   /** It is the step that undoes another: it takes no part after it, and goes only in the code. */
@@ -167,6 +168,8 @@ export function StepDrawer({
   action?: number | undefined;
   /** Opened from the menu of a right click: on its name. */
   openFor?: OpenFor | undefined;
+  /** The part is a block of a route: no key in the journal, no retries, no documentation of a step. */
+  inRoute?: boolean;
 }) {
   const { t } = useTranslation(["parts", "common"]);
   const { icon: Icon, type, title, detail } = useDescribed(node);
@@ -336,7 +339,9 @@ export function StepDrawer({
                   part={part}
                   disabled={disabled}
                   naming={openFor === "rename"}
+                  inRoute={inRoute}
                   documentation={
+                    !inRoute &&
                     node.kind === "step" &&
                     text !== undefined &&
                     path !== undefined && (
@@ -356,7 +361,7 @@ export function StepDrawer({
           )}
         {acted && <ActionList rows={acted} chosen={action} text={text} onShowCode={onShowCode} />}
         <dl className="flex flex-col gap-4">
-          {"fullKey" in node && (
+          {"fullKey" in node && !inRoute && (
             <Row term={t("drawer.key")} mono>
               {node.fullKey}
             </Row>

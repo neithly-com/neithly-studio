@@ -6,19 +6,8 @@ import type { z } from "zod";
 
 import { accountOf } from "#src/accounts/account-row";
 import { DB } from "#src/database";
+import { imageTypeOf } from "#src/image-type";
 import { refuse } from "#src/refusals";
-
-/** The first bytes of each kind of image: the declared type must be the real one. */
-function looksLike(contentType: string, bytes: Buffer) {
-  if (contentType === "image/png")
-    return bytes.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
-  if (contentType === "image/jpeg")
-    return bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
-  return (
-    bytes.subarray(0, 4).toString("latin1") === "RIFF" &&
-    bytes.subarray(8, 12).toString("latin1") === "WEBP"
-  );
-}
 
 /** What an avatar is answered with: the bytes of an upload, or where GitHub keeps its own. */
 export type AvatarAnswer =
@@ -36,7 +25,11 @@ export class AvatarsService {
 
   async set(accountId: string, body: z.output<typeof avatarSchema>) {
     const data = Buffer.from(body.data, "base64");
-    if (data.length === 0 || data.length > AVATAR_MAX_BYTES || !looksLike(body.contentType, data)) {
+    if (
+      data.length === 0 ||
+      data.length > AVATAR_MAX_BYTES ||
+      imageTypeOf(data) !== body.contentType
+    ) {
       throw refuse.badRequest(
         "avatar_invalid",
         "This is not an image of 256 KB or less (PNG, JPEG or WebP)",

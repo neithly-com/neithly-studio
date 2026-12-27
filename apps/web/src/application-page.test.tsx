@@ -159,8 +159,8 @@ describe("the page of an application", () => {
     await expect.element(screen.getByText("API d'administration v1, révision 2")).toBeVisible();
     await expect.element(screen.getByText("Sert la racine et orders · port 3000")).toBeVisible();
     await expect
-      .element(screen.getByRole("link", { name: "Documentation (nouvel onglet)" }))
-      .toHaveAttribute("href", "http://localhost:3000/docs");
+      .element(screen.getByRole("link", { name: "Swagger (nouvel onglet)" }))
+      .toHaveAttribute("href", "http://localhost:3000/swagger");
   });
 
   it("gives no address for an API of Dev, and its documentation as a page of the tool", async () => {
@@ -169,7 +169,7 @@ describe("the page of an application", () => {
 
     await expect.element(screen.getByText("Appelable depuis l'outil seulement")).toBeVisible();
     await expect
-      .element(screen.getByRole("link", { name: "Documentation (nouvel onglet)" }))
+      .element(screen.getByRole("link", { name: "Swagger (nouvel onglet)" }))
       .toHaveAttribute(
         "href",
         `/api/projects/${boutique.id}/environments/${LOCAL}/applications/${MAIN_API}/documentation`,
@@ -203,7 +203,7 @@ describe("the page of an application", () => {
     await expect.element(screen.getByText("Appelable depuis l'outil seulement")).toBeVisible();
     await expect.element(screen.getByRole("main").getByText("Hors ligne").first()).toBeVisible();
     await expect
-      .element(screen.getByRole("link", { name: "Documentation (nouvel onglet)" }))
+      .element(screen.getByRole("link", { name: "Swagger (nouvel onglet)" }))
       .not.toBeInTheDocument();
   });
 
@@ -878,7 +878,7 @@ describe("the page of an application", () => {
         "*/projects/:projectId/environments/:environmentId/applications/:applicationId/routes",
         () =>
           HttpResponse.json(
-            { statusCode: 424, problem: "outdated", message: "serves no /docs-json" },
+            { statusCode: 424, problem: "outdated", message: "serves no /swagger-json" },
             { status: 424 },
           ),
       ),
@@ -888,7 +888,7 @@ describe("the page of an application", () => {
     await expect
       .element(
         screen.getByText(
-          "Cette API ne sert pas la documentation de ses routes (/docs-json) : mettez à jour le code de l'outil, dans les réglages du projet.",
+          "Cette API ne sert pas la documentation de ses routes (/swagger-json) : mettez à jour le code de l'outil, dans les réglages du projet.",
         ),
       )
       .toBeVisible();

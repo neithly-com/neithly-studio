@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useListProjects } from "#src/api/generated/api";
 import { errorMessage } from "#src/components/form";
 import { i18n } from "#src/i18n/i18n";
+import { answeredProblem } from "#src/lib/api-error";
 
 /**
  * Why the name typed for a project cannot be taken: another project of the list has it, or the
@@ -25,13 +26,11 @@ export function useTakenName(name: string, own?: { id: string; name: string }) {
       ? answer.message
       : undefined;
   const refused = (error: unknown) => {
-    const failed = error as Error & { status?: number; info?: { problem?: string } };
+    const problem = answeredProblem(error);
     // Without its name when the viewer does not reach it.
-    const taken =
-      failed.info?.problem === "project_name_taken" ||
-      failed.info?.problem === "project_name_unavailable";
+    const taken = problem === "project_name_taken" || problem === "project_name_unavailable";
     if (taken) {
-      setAnswer({ name, message: errorMessage(failed) });
+      setAnswer({ name, message: errorMessage(error as Error) });
     }
     return taken;
   };

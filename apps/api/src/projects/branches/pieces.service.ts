@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { applicationsTable, type Db, draftsTable, projectsTable } from "@repo/db";
 import { SDK_FOLDER } from "@repo/extensions/apply";
+import { projectRuntime } from "@repo/extensions/project-runtime";
 import { type Piece, projectName } from "@repo/generator";
 import type { addPieceSchema } from "@repo/schemas";
 import { and, asc, eq } from "drizzle-orm";
@@ -12,7 +13,7 @@ import { withImports, withoutAddedImports } from "#src/projects/branches/added-i
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { type ReadShown, shownFiles } from "#src/projects/branches/shown-files";
-import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { ExecutorClient, ExecutorError, isMissing } from "#src/projects/repository/executor-client";
 import { PIECE_MARKS, RepositoryService } from "#src/projects/repository/repository.service";
 
 const SCHEMA = "packages/db/src/schema.ts";
@@ -20,9 +21,6 @@ const ENGINE_EXPORT = 'export * from "@repo/workflow/tables";';
 const USERS_EXPORT = 'export * from "./tables/auth-users.table";';
 const DEFAULT_PORT = 3000;
 const WORKFLOW_FILE = /^apps\/([^/]+)\/src\/.+\.workflow\.ts$/;
-
-const isMissing = (error: unknown) =>
-  error instanceof ExecutorError && error.problem === "not_found";
 
 /**
  * The schema of the database when the engine comes and the project has tables: the export of the
@@ -175,16 +173,17 @@ export class PiecesService {
       if (merged !== now.content) drafts.push({ ...now, path, content: merged });
     }
     // What only a project without the piece holds, such as the admin API with no engine.
-    const givenUp: string[] = [];
+    const givenUp: { path: string; previous: string | null }[] = [];
     for (const [path, then] of before) {
       if (after.has(path)) continue;
       const now = await read(path);
       if (now?.content !== then) continue;
       // One only a draft adds is given up: the branch has no file to delete.
-      if (now.baseSha === null) givenUp.push(path);
+      if (now.baseSha === null) givenUp.push({ path, previous: now.previous });
       else drafts.push({ ...now, path, content: null });
     }
-    if (piece === "users") drafts.push(...(await this.runtime(projectId, branch, head, read)));
+    if (piece === "users")
+      drafts.push(...(await this.runtime(projectId, branch, head, read, givenUp)));
     await this.drafts.saveMany(projectId, { branch, drafts, remove: givenUp });
     await this.record(projectId, branch, title, apps, present, added);
     return { files: drafts.map((draft) => draft.path).toSorted() };
@@ -218,11 +217,25 @@ export class PiecesService {
    * The runtime of the extensions as the tool has it today, where the project has one: the guard of
    * the signed-in users asks it who calls, which one made before it cannot say (ADR 0069).
    */
-  private async runtime(projectId: string, branch: string, head: string, read: ReadShown) {
+  private async runtime(
+    projectId: string,
+    branch: string,
+    head: string,
+    read: ReadShown,
+    givenUp: { path: string; previous: string | null }[],
+  ) {
     if (!(await read(`${SDK_FOLDER}/package.json`))) return [];
+    // The signed-in users come with the database they are kept in.
     const files = await Promise.all(
-      sdkFiles().map(async (file) => {
+      projectRuntime(sdkFiles(), { database: true }).map(async (file) => {
         const path = `${SDK_FOLDER}/${file.path}`;
+        if (file.content === null) {
+          const former = await read(path);
+          if (!former) return [];
+          // One only a draft adds is given up, as above: the branch has no file to delete.
+          if (former.baseSha === null) givenUp.push({ path, previous: former.previous });
+          return former.baseSha === null ? [] : [{ ...former, path, content: null }];
+        }
         const { content } = await this.repositories.format(projectId, {
           branch,
           path,

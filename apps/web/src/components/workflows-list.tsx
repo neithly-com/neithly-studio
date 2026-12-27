@@ -23,7 +23,7 @@ import { CutText } from "#src/components/ui/cut-text";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { filedBy } from "#src/lib/application-groups";
-import { barWords, plain } from "#src/lib/data/query-words";
+import { barWords } from "#src/lib/data/query-words";
 import {
   connectedDeployments,
   lastUpOf,
@@ -31,6 +31,7 @@ import {
   unverified,
   upOf,
 } from "#src/lib/environment";
+import { fold } from "#src/lib/fold";
 import { countOf, formatCount } from "#src/lib/format";
 import { type EnvironmentPlace, projectEditorLink, runsLink, workflowLink } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
@@ -74,7 +75,7 @@ function workflowBar(applications: { slug: string; name: string }[]): BarLanguag
       },
     ],
     values: (key) =>
-      workflowKeyOf().get(plain(key)) === "app"
+      workflowKeyOf().get(fold(key)) === "app"
         ? applications.map((application) => ({ word: application.slug, hint: application.name }))
         : FILTERS.filter((filter) => filter !== "all").map((filter) => ({
             word: barWords("workflowStates")[filter],

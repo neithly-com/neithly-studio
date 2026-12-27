@@ -196,7 +196,9 @@ describe("a workflow whose runs go one at a time", () => {
     expect(screen.getByRole("combobox", { name: "Un seul à la fois" }).query()).toBeNull();
 
     const list = await openProblems(screen);
-    await expect.element(list.getByText("Deux demandes de book", { exact: false })).toBeVisible();
+    await expect
+      .element(list.getByText("Deux demandes simultanées de book", { exact: false }))
+      .toBeVisible();
   });
 
   it("mends the warning in one click: its parts in a block that waits for its turn on the field", async () => {
@@ -214,7 +216,10 @@ describe("a workflow whose runs go one at a time", () => {
     );
     // The warning goes with the wait it asked for.
     await expect
-      .poll(() => screen.getByText("Deux demandes de book", { exact: false }).query(), SOON)
+      .poll(
+        () => screen.getByText("Deux demandes simultanées de book", { exact: false }).query(),
+        SOON,
+      )
       .toBeNull();
   });
 

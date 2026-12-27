@@ -14,7 +14,7 @@ What the tool adds to the code of an API, to say who may call a route and to cal
 | `@ForUser({ roles: ["admin"] })` | a route, a controller | A signed-in user with one of the roles | 401, or 403            | `#src/apps/user.guard`        |
 | `@ForApps()`                     | a route, a controller | The other applications of the project  | 401                    | `#src/apps/apps-secret.guard` |
 
-`@Caller()`, on a parameter of a `@ForUser()` route, gives the user: `id`, `name` and `role`. The name and the role can be `null`.
+`@Caller()`, on a parameter of a `@ForUser()` route, gives the user: `id`, `name` and `role`. The name and the role can be `null`. The roles a route may name are those of `ROLES`, or of the rules file of the Permissions extension when it is installed.
 
 The first route for a signed-in user that you create in the editor adds the guard and the table `auth_users`.
 

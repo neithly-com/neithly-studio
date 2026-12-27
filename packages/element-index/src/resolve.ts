@@ -1,4 +1,4 @@
-import { placeOf, withoutExtension } from "./places";
+import { placeOf, placesOf, withoutExtension } from "./places";
 import type {
   IndexedWorkflow,
   NodeCall,
@@ -19,9 +19,13 @@ export interface KnownElement {
   slug?: string;
   /** A function's steps: the parameters of each name what a call gives it. */
   steps?: readonly { method: string; parameters?: readonly StepParameter[] }[];
+  /** A table's columns, the secret ones marked: a route uses none of them. */
+  columns?: readonly { name: string; private?: true | undefined }[];
   /** A node's: its extension, and the function each application calls it by. */
   extension?: string;
   calledAs?: readonly { app: string; object: string; function: string }[];
+  /** An event of an extension: the constant each application has for it. */
+  constants?: readonly { app: string; name: string }[];
 }
 
 /** The node a typed call runs in the application of the file at `path`; the others say it. */
@@ -89,9 +93,7 @@ export function tableOf<Element extends KnownElement>(
 const byPlace = (elements: readonly KnownElement[], kind: string) =>
   new Map<string, KnownElement>(
     elements.flatMap((element) =>
-      element.kind === kind && element.declaredAs
-        ? [[`${withoutExtension(element.path)}#${element.declaredAs}`, element] as const]
-        : [],
+      element.kind === kind ? placesOf(element).map((place) => [place, element] as const) : [],
     ),
   );
 

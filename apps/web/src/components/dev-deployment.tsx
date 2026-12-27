@@ -16,6 +16,7 @@ import {
 import type { DevStateApplicationsItem as DevApplication } from "#src/api/generated/api.schemas";
 import { AnsiText } from "#src/components/ansi-text";
 import { JobDialog, running, STEP_NAMES } from "#src/components/checks-status";
+import { FormError } from "#src/components/form";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { JobStatusIcon } from "#src/components/status";
@@ -429,7 +430,7 @@ export function DevDeployment({
           )}
         </>
       )}
-      {failure !== undefined && <p className="text-destructive">{failure}</p>}
+      <FormError message={failure} size="inherit" />
     </section>
   );
 }

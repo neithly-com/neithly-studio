@@ -18,6 +18,7 @@ import {
   deletionPlan,
   MAX_DELETED,
 } from "#src/components/deletion-plan";
+import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { RunsLeftSaid, useEnvironmentReadings } from "#src/components/runs-left";
 import { Button } from "#src/components/ui/button";
@@ -314,11 +315,7 @@ export function DeleteFileDialog({
           <PlanSaid plan={plan.data} folder={folder} onShow={onShow} />
         )}
       </Consequences>
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
       <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={sending}>
           {needed.length > 0 && !folder ? t("deletion.keep") : t("common:actions.cancel")}

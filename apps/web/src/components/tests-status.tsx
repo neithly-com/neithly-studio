@@ -7,6 +7,7 @@ import { getListJobsQueryKey, startTests, useListJobs } from "#src/api/generated
 import type { Job } from "#src/api/generated/api.schemas";
 import { BadgeSummary } from "#src/components/activity-menu";
 import { currentStep, JobBadge, JobDialog, running } from "#src/components/checks-status";
+import { FormError } from "#src/components/form";
 import { Loading } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { JobStatusIcon } from "#src/components/status";
@@ -153,9 +154,14 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
             <Loading>{t("tests.loading")}</Loading>
           ) : (
             <>
-              <p className="text-destructive">
-                {t("tests.loadFailed")} {repositoryRefusal(jobs.error)}
-              </p>
+              <FormError
+                size="inherit"
+                message={
+                  <>
+                    {t("tests.loadFailed")} {repositoryRefusal(jobs.error)}
+                  </>
+                }
+              />
               <div className="flex gap-1">
                 <Button
                   variant="ghost"
@@ -223,7 +229,7 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
                 </Button>
               </WritersOnly>
             </div>
-            {failure !== undefined && <p className="text-destructive">{failure}</p>}
+            <FormError message={failure} size="inherit" />
           </>
         )}
       </JobBadge>

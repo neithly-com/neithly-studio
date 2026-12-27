@@ -2,9 +2,10 @@ import { accountsTable, type Db, passwordResetsTable } from "@repo/db";
 import { PASSWORD_RESET_MINUTES } from "@repo/schemas";
 import { eq } from "drizzle-orm";
 
-import { invitationHashOf, newInvitationToken } from "#src/accounts/invitations";
+import { invitationHashOf } from "#src/accounts/invitations";
 import { NO_PASSWORD } from "#src/accounts/passwords";
 import { SecurityLog } from "#src/accounts/security-log";
+import { newToken } from "#src/accounts/token-hash";
 import { refuse } from "#src/refusals";
 
 /**
@@ -18,7 +19,7 @@ export async function makeResetLink(
   { by, force = false }: { by?: string; force?: boolean } = {},
 ) {
   const log = new SecurityLog(db);
-  const token = newInvitationToken();
+  const token = newToken();
   const expiresAt = new Date(Date.now() + PASSWORD_RESET_MINUTES * 60 * 1000);
   await db.transaction(async (tx) => {
     const [row] = await tx.select().from(accountsTable).where(eq(accountsTable.id, accountId));

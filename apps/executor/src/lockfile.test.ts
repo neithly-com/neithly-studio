@@ -16,6 +16,7 @@ import { AppModule } from "#src/app.module";
 import { configureApp } from "#src/app.setup";
 import { appEnv, ENV } from "#src/env";
 import type { Job } from "#src/jobs";
+import { repositoryPnpm } from "#src/test-pnpm";
 
 const SECRET = "ef".repeat(32);
 const author = { name: "Ada", email: "ada@example.com" };
@@ -165,7 +166,7 @@ describe("the lockfile of a project", { timeout: 60_000 }, () => {
           ISOLATE: "off",
           EXECUTOR_SECRET: SECRET,
           WORKSPACES_DIR: root,
-          PNPM: process.env.npm_execpath ?? "pnpm",
+          PNPM: repositoryPnpm(),
           CHECK_ARGS: "run check",
         }),
       )

@@ -1724,7 +1724,7 @@ ${shape}
     await expect.element(drawer.getByRole("button", { name: "Ajouter après" })).toBeDisabled();
     // In its place, as the drawer's: no dialog opens to refuse what it adds.
     const addAtEnd = screen.getByRole("button", {
-      name: "Ajouter un nœud à la fin du workflow",
+      name: "Ajouter un bloc à la fin du workflow",
       includeHidden: true,
     });
     await expect.element(addAtEnd).toBeVisible();

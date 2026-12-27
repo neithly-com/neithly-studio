@@ -47,6 +47,8 @@ describe("the plan of an extension", () => {
       withOperation({ op: "files", paths: ["/etc/passwd"] }),
       withOperation({ op: "files", paths: ["src\\..\\x.ts"] }),
       withOperation({ op: "files", paths: ["./src/x.ts"] }),
+      withOperation({ op: "dependency", catalog: { zod: ">=4.0.0 <5.0.0" } }),
+      withOperation({ op: "dependency", catalog: { zod: "^4.0.0\nother: 1" } }),
       withOperation({ op: "hook", at: "anywhere", file: "src/guard.hook.ts" }),
       withOperation({ op: "hook", at: "nestjs.imports@1", file: "../guard.hook.ts" }),
       // As ADR 0051 wrote it, which nothing ever applied.
@@ -71,6 +73,27 @@ describe("the plan of an extension", () => {
     const missing = planSchema.parse(withOperation({ op: "workflow", file: "src/x.workflow.ts" }));
     expect(problemsOfPlan(missing, "basic-auth")).toEqual([
       "operations.8.file: src/x.workflow.ts is not among the files the plan copies",
+    ]);
+  });
+
+  it("reads a check, and says one in a file that is not a *.check.ts", () => {
+    const plain = planSchema.parse({
+      ...basicAuth,
+      operations: [
+        { op: "files", paths: ["src/rules.check.ts", "src/password.ts"] },
+        { op: "check", file: "src/rules.check.ts" },
+      ],
+    });
+    expect(problemsOfPlan(plain, "basic-auth")).toEqual([]);
+    const other = planSchema.parse({
+      ...basicAuth,
+      operations: [
+        { op: "files", paths: ["src/password.ts"] },
+        { op: "check", file: "src/password.ts" },
+      ],
+    });
+    expect(problemsOfPlan(other, "basic-auth")).toEqual([
+      "operations.1.file: a check is in a file ending .check.ts",
     ]);
   });
 
@@ -104,5 +127,71 @@ describe("the key of a plan", () => {
       "registration=true,session=token",
     );
     expect(planKey({})).toBe("default");
+  });
+});
+
+describe("the events of a plan", () => {
+  const sending = (...files: string[]) =>
+    problemsOfPlan(
+      planSchema.parse({
+        plan: 1,
+        settings: {},
+        operations: [
+          { op: "files", paths: files },
+          ...files.map((file) => ({ op: "event", file, label: "Paid" })),
+        ],
+      }),
+      "stripe",
+    );
+
+  it("are each named by a file of its own", () => {
+    expect(sending("src/paid.event.ts", "src/refunded.event.ts")).toEqual([]);
+    expect(sending("src/a/paid.event.ts", "src/b/paid.event.ts")).toEqual([
+      "The event paid is there twice",
+    ]);
+    expect(sending("src/paid.ts")).toEqual(
+      expect.arrayContaining([expect.stringContaining("an event is in a file ending .event.ts")]),
+    );
+  });
+
+  it("have a name the engine and the code can hold", () => {
+    for (const file of ["src/orderPaid.event.ts", "src/order_paid.event.ts", "src/.event.ts"]) {
+      expect(sending(file)).toEqual([expect.stringContaining("in lowercase words")]);
+    }
+  });
+
+  it("stay out of the folder where the tool keeps those a release dropped", () => {
+    expect(sending("kept/paid.event.ts")).toEqual([expect.stringContaining("folder of the tool")]);
+  });
+});
+
+describe("the services of a plan", () => {
+  const problems = (...operations: object[]) =>
+    problemsOfPlan(
+      planSchema.parse({
+        plan: 1,
+        settings: {},
+        operations: [
+          { op: "files", paths: ["src/a.answer.ts", "src/b.answer.ts", "src/c.ts"] },
+          ...operations,
+        ],
+      }),
+      "stripe",
+    );
+  const answer = (service: string, file: string) => ({ op: "answer", service, file });
+
+  it("are those of the tool, each answered once, in the file of an answer", () => {
+    expect(problems({ op: "ask", service: "email" }, answer("email", "src/a.answer.ts"))).toEqual(
+      [],
+    );
+    expect(problems({ op: "ask", service: "pigeon" })).toEqual([
+      "operations.1.service: this version of the tool has no service pigeon",
+    ]);
+    expect(
+      problems(answer("email", "src/a.answer.ts"), answer("email", "src/b.answer.ts")),
+    ).toEqual(["The answer to email is there twice"]);
+    expect(problems(answer("email", "src/c.ts"))).toEqual([
+      "operations.1.file: an answer is in a file ending .answer.ts",
+    ]);
   });
 });

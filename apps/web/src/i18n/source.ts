@@ -17,13 +17,16 @@ import fields from "../locales/en/fields.json";
 import fixMigration from "../locales/en/fixMigration.json";
 import flow from "../locales/en/flow.json";
 import monitoring from "../locales/en/monitoring.json";
+import packages from "../locales/en/packages.json";
 import parts from "../locales/en/parts.json";
+import preview from "../locales/en/preview.json";
 import projects from "../locales/en/projects.json";
 import repository from "../locales/en/repository.json";
 import requests from "../locales/en/requests.json";
 import routes from "../locales/en/routes.json";
 import run from "../locales/en/run.json";
 import runs from "../locales/en/runs.json";
+import screens from "../locales/en/screens.json";
 import search from "../locales/en/search.json";
 import settings from "../locales/en/settings.json";
 import shell from "../locales/en/shell.json";
@@ -52,6 +55,7 @@ export const SOURCE_WORDS = {
   flow,
   forms,
   monitoring,
+  packages,
   parts,
   projects,
   repository,
@@ -59,6 +63,8 @@ export const SOURCE_WORDS = {
   routes,
   run,
   runs,
+  preview,
+  screens,
   search,
   settings,
   shell,

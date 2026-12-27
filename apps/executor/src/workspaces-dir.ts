@@ -2,15 +2,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-/**
- * The folder of the tool in a home: `.neithly-studio`, or the one before the rename where only
- * that one exists, so that a developer's projects stay where they are.
- */
-function toolHome(home: string) {
-  const current = join(home, ".neithly-studio");
-  const OLD_home = join(home, ".nocode-platform");
-  return !existsSync(current) && existsSync(OLD_home) ? OLD_home : current;
-}
+import { toolHome } from "@repo/env/tool-home";
 
 /**
  * Where the projects live when WORKSPACES_DIR says nothing: `~/.neithly-studio/workspaces`, out
@@ -31,11 +23,6 @@ export function defaultWorkspacesDir(home: string = homedir()) {
  */
 export function defaultToolchainsDir(home: string = homedir()) {
   return join(toolHome(home), "toolchains");
-}
-
-/** Where the API imports the extensions when EXTENSIONS_DIR says nothing: as the API's default. */
-export function defaultExtensionsDir(home: string = homedir()) {
-  return join(toolHome(home), "extensions");
 }
 
 /** The repository a folder is in: the nearest folder up that holds a `.git`, if any. */

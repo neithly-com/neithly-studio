@@ -15,7 +15,7 @@ The variables an API reads, from its `.env`. `pnpm bootstrap` writes the ones yo
 | `ADMIN_API_KEY`               | The key of the admin API the tool reads                    | the admin API is closed             |
 | `ADMIN_DATA_WRITES`           | `on` or `off`: the admin API writes rows                   | on in development only              |
 | `ADMIN_TEST_MODE`             | `on` or `off`: the test mode, which can reset the database | on in development only              |
-| `API_DOCS`                    | `on` or `off`: `/docs` answers anyone                      | on in development only              |
+| `API_DOCS`                    | `on` or `off`: `/swagger` answers anyone                   | on in development only              |
 | `RUN_RETENTION_DAYS`          | How many days finished runs are kept; `0` keeps everything | 90                                  |
 | `APP_COMMIT`                  | The commit that runs                                       | read with git in development        |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Where traces and logs are sent                             | nowhere                             |

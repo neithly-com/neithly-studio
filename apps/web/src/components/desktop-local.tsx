@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AnsiText } from "#src/components/ansi-text";
+import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { type DesktopLocal, type DesktopLocalStatus } from "#src/lib/desktop";
 
@@ -79,9 +80,7 @@ export function DesktopLocalControl({
         </p>
       )}
       {status?.problem && (
-        <p role="alert" className="text-destructive">
-          {t(`local.desktop.problems.${status.problem}`)}
-        </p>
+        <FormError size="inherit" message={t(`local.desktop.problems.${status.problem}`)} />
       )}
       {status && status.log.length > 0 && (
         <details>

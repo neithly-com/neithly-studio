@@ -2,8 +2,10 @@ import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 
 import {
+  HttpException,
   Inject,
   Injectable,
+  Logger,
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from "@nestjs/common";
@@ -14,6 +16,8 @@ import { ProjectAccess } from "#src/accounts/project-access";
 import { SessionReader } from "#src/accounts/signed-in.guard";
 import { type ApiEnv, ENV } from "#src/env";
 import { isAllowedHost } from "#src/host-check";
+import { messageOf } from "#src/projects/background";
+import { ExecutorError } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
 /**
@@ -75,6 +79,7 @@ function refuse(socket: Duplex, status: number, title: string) {
  */
 @Injectable()
 export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicationShutdown {
+  private readonly logger = new Logger(LanguageServerRelay.name);
   private readonly sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE });
 
   constructor(
@@ -120,6 +125,7 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
               url.searchParams.get("app") ?? undefined,
               url.searchParams.get("server") === "lint",
               installAsked(url.searchParams.get("install"), who),
+              url.searchParams.get("drafts") === "packages",
             ),
           );
         },
@@ -145,6 +151,7 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
     app: string | undefined,
     lint: boolean,
     install: "1" | "retry" | undefined,
+    packageDrafts: boolean,
   ) {
     // What the console sends while the executor is being reached waits for it.
     const waiting: string[] = [];
@@ -165,7 +172,15 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
     void (async () => {
       try {
         await this.repositories.existing(projectId);
-      } catch {
+      } catch (error) {
+        // A project that does not exist, or has no repository yet, is a client's ask, not a failure:
+        // a caller can make it at will, so only the rest is logged.
+        const missing =
+          (error instanceof HttpException && error.getStatus() === 404) ||
+          (error instanceof ExecutorError && error.statusCode === 404);
+        if (!missing) {
+          this.logger.warn(`The repository of ${projectId} is not read: ${messageOf(error)}`);
+        }
         close(RELAY_CLOSE.noRepository, "no_repository");
         return;
       }
@@ -183,6 +198,8 @@ export class LanguageServerRelay implements OnApplicationBootstrap, OnApplicatio
       if (lint) target.searchParams.set("server", "lint");
       // Installing the branch when it has no dependencies yet (C14).
       if (install !== undefined) target.searchParams.set("install", install);
+      // A package added and not committed is installed in the folder of the drafts (ADR 0089).
+      if (packageDrafts) target.searchParams.set("drafts", "packages");
       const executor = new WebSocket(target, {
         headers: { authorization: `Bearer ${this.env.EXECUTOR_SECRET}` },
         maxPayload: MAX_MESSAGE,

@@ -59,6 +59,7 @@ import { textLink } from "#src/components/ui/text-link";
 import { Textarea } from "#src/components/ui/textarea";
 import { LANGUAGE_IDS } from "#src/components/use-language-server";
 import { i18n } from "#src/i18n/i18n";
+import { statusOf, answeredProblem, answeredPaths } from "#src/lib/api-error";
 import { readApplicationsAgain } from "#src/lib/applications-read";
 import { fieldErrors } from "#src/lib/data/field-errors";
 import { changeGroups } from "#src/lib/editor/change-groups";
@@ -116,11 +117,9 @@ type Changes =
   | { state: "binary"; size: number }
   | ({ state: "diff" } & Compared);
 
-const statusOf = (error: unknown) => (error as { status?: number } | null)?.status;
-
 /** Why the server refused the commit, in the words of the dialog. */
 function commitRefusal(error: unknown) {
-  const problem = (error as { info?: { problem?: string } }).info?.problem;
+  const problem = answeredProblem(error);
   if (problem === "draft_stale") {
     return i18n.t("editor:commit.refused.stale");
   }
@@ -134,7 +133,7 @@ function commitRefusal(error: unknown) {
     return i18n.t("editor:commit.refused.secrets");
   }
   if (problem === "draft_ignored") {
-    const paths = (error as { info?: { paths?: string[] } }).info?.paths ?? [];
+    const paths = answeredPaths(error);
     return i18n.t("editor:commit.refused.ignored", { count: paths.length, files: listOf(paths) });
   }
   return repositoryRefusal(error);
@@ -156,6 +155,7 @@ export function ChangesDialog({
   giveUpNew,
   languageServer,
   typeStatus,
+  onRetryTypeChecks,
   moduleDue = false,
 }: {
   project: Project;
@@ -178,6 +178,8 @@ export function ChangesDialog({
    * row would assure a clean commit before TypeScript has looked.
    */
   typeStatus?: LanguageServerStatus | undefined;
+  /** Connects the language server again; `true` for the install that failed. */
+  onRetryTypeChecks?: (again: boolean) => void;
   /**
    * An install is still due for what TypeScript reads (H1): « Cannot find module » for a package is
    * then no error of the code, and is neither counted nor said to fail the checks.
@@ -585,7 +587,7 @@ export function ChangesDialog({
       onOpenChange={(next) => {
         if (!sending) onOpenChange(next);
       }}
-      className="flex max-h-[min(calc(100dvh-2rem),52rem)] w-[min(calc(100vw-2rem),72rem)] max-w-none flex-col gap-4 p-5"
+      className="flex h-[min(calc(100dvh-2rem),52rem)] w-[min(calc(100vw-2rem),72rem)] max-w-none flex-col gap-4 p-5"
     >
       <div className="flex flex-col gap-1">
         <Dialog.Title className="text-base font-semibold">
@@ -739,11 +741,7 @@ export function ChangesDialog({
           )}
           {errors.message !== undefined && <FieldError errors={[{ message: errors.message }]} />}
         </Field>
-        {errors.paths !== undefined && (
-          <p role="alert" className="text-sm text-destructive">
-            {errors.paths}
-          </p>
-        )}
+        {errors.paths !== undefined && <FormError message={errors.paths} />}
         {raises.length > 0 && (
           <div className="flex flex-col gap-1 text-sm">
             <ul aria-label={t("commit.versions")} className="flex flex-col gap-1">
@@ -784,7 +782,12 @@ export function ChangesDialog({
             </p>
           </div>
         )}
-        <CommitChecksPanel checks={checks} total={checked.length} onOpenFile={onOpenFile} />
+        <CommitChecksPanel
+          checks={checks}
+          total={checked.length}
+          onOpenFile={onOpenFile}
+          onRetry={onRetryTypeChecks}
+        />
         <StrandedRuns
           project={project}
           branch={branch}

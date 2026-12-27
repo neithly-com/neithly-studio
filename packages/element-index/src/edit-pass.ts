@@ -2,6 +2,7 @@ import type { SyntaxNode } from "@lezer/common";
 
 import { CALLER, CALLER_TYPE } from "./caller-type";
 import type { ValueInput } from "./edit";
+import { ensureImport } from "./edit-imports";
 import { codeOf } from "./edit-values";
 import { refuse, type Writer } from "./edit-writer";
 import { say } from "./say";
@@ -35,6 +36,13 @@ export function valuesAt(writer: Writer, at: number, call?: number) {
     code(value: ValueInput, what: string) {
       const code = codeOf(value, known, what);
       pass(writer, code, at, call, what);
+      // What the person picked in the list of the field: imported with the value, if it reads it.
+      if ("expression" in value && value.imports) {
+        const read = freeNames(code);
+        for (const { name, module } of value.imports) {
+          if (read.has(name)) ensureImport(writer, name, module);
+        }
+      }
       return code;
     },
   };

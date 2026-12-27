@@ -1,0 +1,12 @@
+{
+  "extends": "@repo/tsconfig/library.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "rootDir": "../..",
+    "paths": {
+      "@neithly-com/sdk": ["../../src/index.ts"],
+      "@neithly-com/sdk/table": ["../../src/table/index.ts"]
+    }
+  },
+  "include": ["."]
+}

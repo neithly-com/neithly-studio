@@ -195,6 +195,20 @@ export class AdminClient implements OnApplicationShutdown {
     }
   }
 
+  /** The simulation of an extension in an app (AdminReader.simulate): read only, sent once. */
+  async simulate<Schema extends z.ZodType>(
+    target: AdminTarget,
+    extension: string,
+    body: unknown,
+    schema: Schema,
+  ): Promise<z.output<Schema> | "too-long"> {
+    try {
+      return await this.reader.simulate(target, extension, body, schema);
+    } catch (error) {
+      throw httpErrorOf(error);
+    }
+  }
+
   /**
    * Sends a write under /admin/v1, once (AdminReader.send): no table or row there is a 404, values
    * the project refuses a 400, writing closed there a 403.

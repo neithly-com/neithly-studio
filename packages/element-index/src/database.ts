@@ -1,6 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 
-import { argumentsOf, children, findAll, ifBranches, type Source } from "./syntax";
+import { argumentsOf, awaited, children, findAll, ifBranches, type Source } from "./syntax";
 import {
   type DbCondition,
   type DbConditionGroup,
@@ -15,7 +15,14 @@ import {
 } from "./types";
 import { fieldsOf, fieldsOrCode, valueOf } from "./values";
 import { isVirtualExpression, virtualExpression } from "./virtual-column";
-import { asCodeOf, type ClassInfo, calleeOf, primitiveCall, thisMember } from "./workflow";
+import {
+  asCodeOf,
+  type ClassInfo,
+  calleeOf,
+  functionParts,
+  primitiveCall,
+  thisMember,
+} from "./workflow";
 
 // The steps that read or write the database (ADR 0023: plain Drizzle). The editor reads a known
 // subset of it, the forms the generator writes (owner, 2026-12-06): a method whose body is one
@@ -82,6 +89,8 @@ export interface DbSyntax {
   statement: SyntaxNode;
   /** The name the statement gives what comes back: `[row]` its first row, `rows` all of them. */
   binding?: { name: string; first: boolean };
+  /** The statement is `return query;` or `return await query;`: no name holds the rows. */
+  returned?: true;
   /** The query, awaited: `this.db.select()…limit(1)`. */
   query: SyntaxNode;
   /** The table it names, in `from`, `insert` or `update`. */
@@ -109,8 +118,60 @@ function chainOf(query: SyntaxNode, source: Source, klass: ClassInfo) {
     node = callee.firstChild;
   }
   const field = thisMember(node, source);
+  if (field !== undefined && klass.fields.get(field)?.local === DATABASE_TYPE) return calls;
+  // Inside `this.db.transaction(async (tx) => …)` of a route, `tx` is the same database.
+  const root = node?.name === "VariableName" ? source.of(node) : undefined;
+  return root !== undefined && transactionNamesAt(query, source, klass).includes(root)
+    ? calls
+    : undefined;
+}
+
+/** The field of the class that holds the database (`db` in `private readonly db: Db`), if it has one. */
+export function databaseFieldOf(fields: ReadonlyMap<string, { local?: string } | undefined>) {
+  for (const [name, reference] of fields) if (reference?.local === DATABASE_TYPE) return name;
+  return undefined;
+}
+
+/**
+ * The call `this.db.transaction(fn)` a statement of a route is (`await` allowed), with its
+ * function: the container its blocks are in. The function is the first argument, where the
+ * engine's `transaction(name, fn)` has it second.
+ */
+export function transactionOf(
+  statement: SyntaxNode,
+  source: Source,
+  klass: ClassInfo,
+): { call: SyntaxNode; fn: NonNullable<ReturnType<typeof functionParts>> } | undefined {
+  if (statement.name !== "ExpressionStatement") return undefined;
+  const call = awaited(statement.firstChild);
+  const callee = call?.name === "CallExpression" ? calleeOf(call) : undefined;
+  if (!call || callee?.name !== "MemberExpression") return undefined;
+  if (source.of(callee.lastChild as SyntaxNode) !== "transaction") return undefined;
+  const field = thisMember(callee.firstChild, source);
   if (field === undefined || klass.fields.get(field)?.local !== DATABASE_TYPE) return undefined;
-  return calls;
+  const fn = functionParts(argumentsOf(call)[0], source);
+  return fn?.body.name === "Block" ? { call, fn } : undefined;
+}
+
+/**
+ * The names that the transactions around `node` give their connection: `tx` for a statement in
+ * `await this.db.transaction(async (tx) => { … })`. Read from the syntax around it, so that every
+ * reader and writer of a query sees a query of a transaction as it sees one of the method.
+ */
+export function transactionNamesAt(node: SyntaxNode, source: Source, klass: ClassInfo): string[] {
+  const names: string[] = [];
+  for (let up = node.parent; up; up = up.parent) {
+    if (up.name !== "ArrowFunction" && up.name !== "FunctionExpression") continue;
+    const call = up.parent?.name === "ArgList" ? up.parent.parent : undefined;
+    const callee = call?.name === "CallExpression" ? calleeOf(call) : undefined;
+    if (callee?.name !== "MemberExpression" || callee.lastChild?.name !== "PropertyName") continue;
+    if (source.of(callee.lastChild) !== "transaction") continue;
+    const field = thisMember(callee.firstChild, source);
+    if (field === undefined || klass.fields.get(field)?.local !== DATABASE_TYPE) continue;
+    const [name] = functionParts(up, source)?.names ?? [];
+    if (name !== undefined) names.push(name);
+  }
+  return names;
 }
 
 /** Whether calls are those of a chain, in its order, each one at most once. */
@@ -245,10 +306,23 @@ function aggregateOf(
 }
 
 /**
- * The statement of a query: `await q;`, or `const [row] = await q;` (`const rows = await q;`).
- * Undefined for any other: `let`, a type, several names, no `await`.
+ * The statement of a query: `await q;`, `const [row] = await q;` (`const rows = await q;`), or
+ * `return q;` (`return await q;`). Undefined for any other: `let`, a type, several names, no `await`.
  */
-function queryStatement(statement: SyntaxNode, source: Source) {
+function queryStatement(
+  statement: SyntaxNode,
+  source: Source,
+  returns: boolean,
+):
+  | { query: SyntaxNode | null; binding?: { name: string; first: boolean }; returned?: true }
+  | undefined {
+  // A return gives the rows of the query as they are, no name holds them.
+  if (returns && statement.name === "ReturnStatement") {
+    // `return q;` hands the promise to the caller, `return await q;` its rows: the same read.
+    const [, value, ...rest] = children(statement).filter((part) => part.name !== ";");
+    if (!value || rest.length > 0) return undefined;
+    return { query: value.name === "AwaitExpression" ? value.lastChild : value, returned: true };
+  }
   if (statement.name === "ExpressionStatement") {
     const awaiting = statement.firstChild;
     if (awaiting?.name !== "AwaitExpression") return undefined;
@@ -341,8 +415,10 @@ export function dbSyntaxOf(
 ): DbSyntax | undefined {
   const [statement, ...after] = statementsOf(body);
   if (!statement) return undefined;
-  const syntax = dbQueryOf(statement, after[0], source, klass, imports);
+  const syntax = dbQueryOf(statement, after[0], source, klass, imports, true);
   if (!syntax) return undefined;
+  // Nothing runs after a return.
+  if (syntax.returned && after.length > 0) return undefined;
   // After the query and its check: its emissions, then what it returns.
   const tail = syntax.guard ? after.slice(1) : after;
   const sent = tail.findIndex((other) => !emits(other, source, imports));
@@ -361,19 +437,25 @@ export function dbQueryOf(
   source: Source,
   klass: ClassInfo,
   imports: Record<string, string>,
+  returns = false,
 ): DbSyntax | undefined {
-  const written = queryStatement(statement, source);
+  const written = queryStatement(statement, source, returns);
   if (!written?.query) return undefined;
   const chain = chainOf(written.query, source, klass);
   if (!chain) return undefined;
   const calls = new Map(chain.map(({ name, call }) => [name, call]));
-  const { binding } = written;
+  const { binding, returned } = written;
   const from = calls.get("from");
   const aggregate = aggregateOf(calls.get("select"), from && argumentsOf(from)[0], source, imports);
   // What comes back: a read takes its first row, a read of rows keeps them all under a name, a
   // count or a total the one row of its number; a write gives rows only with `returning`, an
   // insert its one row.
   const operation = operationsOf(chain).find((candidate) => {
+    // A return gives rows, whatever their number: a read of rows, or a write that gives them back.
+    if (returned) {
+      const gives = calls.has("returning") && candidate !== "insert" && candidate !== "read";
+      return candidate === "list" || (gives && !isAggregate(candidate));
+    }
     if (candidate === "read") return binding?.first === true;
     if (isAggregate(candidate))
       return binding?.first === true && aggregate?.operation === candidate;
@@ -393,6 +475,7 @@ export function dbQueryOf(
     operation,
     statement,
     ...(binding ? { binding } : {}),
+    ...(returned ? { returned } : {}),
     query: written.query,
     table,
     calls,

@@ -16,6 +16,8 @@ import { Trans, useTranslation } from "react-i18next";
 import { withKnownTrigger } from "#src/components/element-heading";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { errorsOf, type FileError } from "#src/components/language-server";
+import { Button } from "#src/components/ui/button";
+import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
 import { LANGUAGE_IDS } from "#src/components/use-language-server";
 import { fileName, languageOf } from "#src/lib/editor/files";
@@ -148,6 +150,8 @@ export function useCommitChecks({
   );
   return {
     errors,
+    /** What the language server says of itself: the panel names why a commit is unchecked. */
+    status,
     /** The files with errors that are not in the commit: what it breaks without touching. */
     outsideErrors,
     /** More elements than asked: « no error » must not claim the rest. */
@@ -178,6 +182,23 @@ export function useCommitChecks({
 /** Past this many other elements, the rest is not asked: the window would wait on a large project. */
 const OUTSIDE_LIMIT = 60;
 
+/** What the window says when the language server is not there, by its status. */
+const UNCHECKED_KEYS: Partial<
+  Record<
+    LanguageServerStatus,
+    | "commit.unchecked.busy"
+    | "commit.unchecked.notInstalled"
+    | "commit.unchecked.installFailed"
+    | "commit.unchecked.unreachable"
+  >
+> = {
+  busy: "commit.unchecked.busy",
+  "not-installed": "commit.unchecked.notInstalled",
+  "install-failed": "commit.unchecked.installFailed",
+  closed: "commit.unchecked.unreachable",
+  unavailable: "commit.unchecked.unreachable",
+};
+
 export type CommitChecks = ReturnType<typeof useCommitChecks>;
 
 /** The errors, each with its file and line, the warnings by file, and what was looked at. */
@@ -185,14 +206,22 @@ export function CommitChecksPanel({
   checks,
   total,
   onOpenFile,
+  onRetry,
 }: {
   checks: CommitChecks;
+  /** Connects the language server again (`true`: the install that failed is tried once more). */
+  onRetry?: (again: boolean) => void;
   /** The files of the commit. */
   total: number;
   onOpenFile: (path: string, at?: { line: number; character: number }) => void;
 }) {
   const { t } = useTranslation("editor");
-  const { errors, outsideErrors, capped, warnings, references, state } = checks;
+  const { errors, outsideErrors, capped, warnings, references, state, status } = checks;
+  // Why the commit is not checked, when the server says: a closed one is connected again by the
+  // window itself (`useRetryTypeChecks`), the others wait for « Retry ».
+  const why =
+    state === "unchecked" ? (status === undefined ? undefined : UNCHECKED_KEYS[status]) : undefined;
+  const notChecked = why ?? "commit.notChecked";
   const countIn = (paths: readonly string[]) =>
     paths.reduce((sum, path) => sum + (errors.get(path)?.length ?? 0), 0);
   const insidePaths = [...errors.keys()].filter((path) => !outsideErrors.has(path));
@@ -317,28 +346,56 @@ export function CommitChecksPanel({
                     ? "commit.noCode"
                     : state === "checking"
                       ? "commit.checking"
-                      : "commit.notChecked"
+                      : notChecked
             }
             count={total}
           />
+          {why !== undefined && onRetry && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="ml-2 align-middle"
+              onClick={() => onRetry(status === "install-failed")}
+            >
+              {t(status === "install-failed" ? "commit.retryInstall" : "commit.retry")}
+            </Button>
+          )}
         </p>
       ) : (
-        <p className="truncate">
-          {total === 0
-            ? t("commit.noneChecked")
-            : state === "checked"
-              ? t(capped ? "commit.noErrorsCapped" : "commit.noErrors", {
-                  count: total,
-                  limit: OUTSIDE_LIMIT,
-                })
-              : state === "installDue"
-                ? t("commit.installDue")
-                : state === "noCode"
-                  ? t("commit.noCode")
-                  : state === "checking"
-                    ? t("commit.checking")
-                    : t("commit.notChecked")}
-        </p>
+        <div className="flex items-center gap-2">
+          <CutText
+            as="p"
+            className="min-w-0 flex-1 truncate"
+            title={why === undefined ? undefined : t(notChecked)}
+          >
+            {total === 0
+              ? t("commit.noneChecked")
+              : state === "checked"
+                ? t(capped ? "commit.noErrorsCapped" : "commit.noErrors", {
+                    count: total,
+                    limit: OUTSIDE_LIMIT,
+                  })
+                : state === "installDue"
+                  ? t("commit.installDue")
+                  : state === "noCode"
+                    ? t("commit.noCode")
+                    : state === "checking"
+                      ? t("commit.checking")
+                      : t(notChecked)}
+          </CutText>
+          {why !== undefined && onRetry && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="-my-0.5 shrink-0"
+              onClick={() => onRetry(status === "install-failed")}
+            >
+              {t(status === "install-failed" ? "commit.retryInstall" : "commit.retry")}
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );

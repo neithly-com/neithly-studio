@@ -1,12 +1,22 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { gunzipSync } from "node:zlib";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 
 import { backupName, clearPartial, lacksRoom, saveBackup } from "#src/backups";
+
+/** A real tar: the backup reads the stream as one, to leave the packages out of it. */
+const folder = mkdtempSync(join(tmpdir(), "backup-volume-"));
+mkdirSync(join(folder, "p1/node_modules"), { recursive: true });
+writeFileSync(join(folder, "p1/package.json"), "{}");
+writeFileSync(join(folder, "p1/node_modules/left-out.js"), "left out");
+const volume = () => execFileSync("tar", ["-c", "-C", folder, "p1"]);
+afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
 const directories: string[] = [];
 const made = async () => {
@@ -27,7 +37,12 @@ describe("the backups", () => {
   it("keeps the latest ones, and only those", async () => {
     const directory = await made();
     for (const day of ["18", "19", "20", "21"]) {
-      await saveBackup(directory, Readable.from(["tar"]), new Date(`2026-12-${day}T10:00:00Z`), 3);
+      await saveBackup(
+        directory,
+        Readable.from([volume()]),
+        new Date(`2026-12-${day}T10:00:00Z`),
+        3,
+      );
     }
 
     expect(await readdir(directory)).toEqual([
@@ -43,7 +58,7 @@ describe("the backups", () => {
     for (const day of ["18", "19", "20"]) {
       await saveBackup(
         directory,
-        Readable.from(["the volume"]),
+        Readable.from([volume()]),
         new Date(`2026-12-${day}T10:00:00Z`),
         1,
         "2026-12-18T10-00-00Z.tar.gz",
@@ -55,7 +70,10 @@ describe("the backups", () => {
       "2026-12-20T10-00-00Z.tar.gz",
     ]);
     const written = await readFile(join(directory, "2026-12-20T10-00-00Z.tar.gz"));
-    expect(gunzipSync(written).toString()).toBe("the volume");
+    const names = execFileSync("tar", ["-t"], { input: gunzipSync(written) }).toString();
+    // The packages of the projects stay out of it.
+    expect(names).toContain("p1/package.json");
+    expect(names).not.toContain("node_modules");
   });
 
   it("removes what a cut backup left, and nothing else", async () => {

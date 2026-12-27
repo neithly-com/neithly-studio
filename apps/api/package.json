@@ -45,6 +45,7 @@
     "rxjs": "catalog:",
     "undici": "catalog:",
     "ws": "catalog:",
+    "yaml": "catalog:",
     "zod": "catalog:",
     "zod-openapi": "catalog:"
   },

@@ -9,7 +9,7 @@ import type { MigrationWarning } from "#src/migrations/migration-warnings";
  * the project, its migrations, then the start of its applications. The migrations: the same folder
  * and install, drizzle-kit, then a commit of what it wrote. The lockfile: the folder, the versions
  * pnpm resolves, then a commit of `pnpm-lock.yaml`. The install: the folder and its install, nothing
- * else, which the editor starts for a branch that has none, so that TypeScript can read it.
+ * else, which the editor starts for a branch that has none, so that TypeScript can read it. The
  */
 export type StepName =
   | "checkout"
@@ -61,6 +61,11 @@ export interface Job {
    * was saved, as the API gave them. None: the commit alone.
    */
   drafts?: { count: number; savedAt: string };
+  /**
+   * A checks job: the problems the checks of the extensions of the project found (ADR 0092), each
+   * with the file it speaks of; absent when they found none or the job did not run them.
+   */
+  problems?: { file: string; path?: string; message: string }[];
   /** A migrations job: the answers drizzle-kit was given, when it was given some. */
   hints?: MigrationHint[];
   /** A migrations job drizzle-kit stopped on a rename it could not tell: what it asked. */

@@ -7,7 +7,7 @@ import { and, eq } from "drizzle-orm";
 
 import { DB } from "#src/database";
 import { DEV_BRANCH } from "#src/projects/dev/dev.service";
-import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { ExecutorClient, textIfAny } from "#src/projects/repository/executor-client";
 import { refuse } from "#src/refusals";
 
 /**
@@ -45,7 +45,7 @@ export class SecretColumnsService {
     if (branch === null) return result;
     let lockText: string | null = null;
     for (const path of LOCK_FILES.slice(0, 2)) {
-      lockText = await this.text(params.projectId, branch, path);
+      lockText = await textIfAny(this.executor, params.projectId, branch, path);
       if (lockText !== null) break;
     }
     if (lockText === null) return result;
@@ -63,20 +63,11 @@ export class SecretColumnsService {
       throw unreadable();
     }
     for (const { path, keys } of tables) {
-      const content = await this.text(params.projectId, branch, path);
+      const content = await textIfAny(this.executor, params.projectId, branch, path);
       const secret = content === null ? undefined : secretColumnsOf(content, keys);
       if (secret === undefined || secret.columns.length < new Set(keys).size) throw unreadable();
       result.set(secret.table, new Set(secret.columns));
     }
     return result;
-  }
-
-  private async text(projectId: string, branch: string, path: string) {
-    try {
-      return (await this.executor.file(projectId, branch, path)).content ?? "";
-    } catch (error) {
-      if (error instanceof ExecutorError && error.statusCode === 404) return null;
-      throw error;
-    }
   }
 }

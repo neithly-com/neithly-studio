@@ -5,7 +5,8 @@ import { z } from "zod";
 import type { ListEnvironmentRunsParams } from "#src/api/generated/api.schemas";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
-import { barWords, plain, quoted, tokensOf, wordIndex } from "#src/lib/data/query-words";
+import { barWords, quoted, tokensOf, wordIndex } from "#src/lib/data/query-words";
+import { fold } from "#src/lib/fold";
 
 // The query of the list of runs (ADR 0018): what the address keeps, a parameter per condition, and
 // the words the query bar shows and reads, `statut:échoué workflow:ship-order depuis:24h dupont`
@@ -152,7 +153,7 @@ export function parseQuery(text: string): ParsedQuery {
   const problems: string[] = [];
   const words: string[] = [];
   for (const token of tokensOf(text)) {
-    const key = token.key === undefined ? undefined : runKeyOf().get(plain(token.key));
+    const key = token.key === undefined ? undefined : runKeyOf().get(fold(token.key));
     if (token.key !== undefined && key === undefined) {
       problems.push(
         i18n.t("query.notAFilter", {
@@ -173,7 +174,7 @@ export function parseQuery(text: string): ParsedQuery {
     }
     switch (key) {
       case "status": {
-        const statuses = value.split(",").map((part) => statusOf().get(plain(part)));
+        const statuses = value.split(",").map((part) => statusOf().get(fold(part)));
         if (statuses.some((status) => status === undefined)) {
           problems.push(
             i18n.t("query.notAStatus", {
@@ -219,7 +220,7 @@ export function parseQuery(text: string): ParsedQuery {
         }
         break;
       case "sort": {
-        const order = orderOf().get(plain(value));
+        const order = orderOf().get(fold(value));
         if (order === undefined) {
           problems.push(
             i18n.t("query.notAnOrder", {

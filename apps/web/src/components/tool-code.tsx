@@ -29,6 +29,7 @@ import {
   settledCount,
   withChoice,
 } from "#src/components/conflict-files";
+import { FormError } from "#src/components/form";
 import { LoadError, QueryState } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Time } from "#src/components/time";
@@ -37,6 +38,7 @@ import { Summary } from "#src/components/ui/disclosure";
 import { Field, FieldLabel } from "#src/components/ui/field";
 import { textLink } from "#src/components/ui/text-link";
 import { WritersOnly } from "#src/components/writers-only";
+import { answeredProblem } from "#src/lib/api-error";
 import { impactsOf } from "#src/lib/data/tool-code-impact";
 import { projectEditorLink } from "#src/lib/links";
 import { useCanWrite } from "#src/lib/rights";
@@ -253,7 +255,7 @@ function Compared({
       void queryClient.invalidateQueries({ queryKey: getGetRepositoryQueryKey(project.id) });
       onMade(made);
     } catch (error) {
-      const problem = (error as { info?: { problem?: string } }).info?.problem;
+      const problem = answeredProblem(error);
       if (problem === "branch_moved") {
         setFailure(t("toolCode.moved", { branch }));
         void queryClient.invalidateQueries({
@@ -325,11 +327,7 @@ function Compared({
           />
         </section>
       )}
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
       <WritersOnly>
         <div className="flex flex-wrap items-center justify-end gap-2 max-[30rem]:flex-col-reverse max-[30rem]:items-stretch">
           <Button type="submit" disabled={!ready || busy}>
@@ -377,7 +375,7 @@ function Stakes({ code }: { code: ToolCode }) {
         </div>
       )}
       <h4 className="sr-only">{t("toolCode.stakes.title")}</h4>
-      <div className="grid gap-2 @xl/page:grid-cols-2">
+      <div className="flex flex-col gap-2">
         {impacts.map(({ impact, count }) => (
           <div key={impact} className="min-w-0 rounded-lg border bg-muted/20 text-sm">
             <details className="group">

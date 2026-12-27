@@ -27,6 +27,7 @@ import {
   FolderOpen,
   FolderPlus,
   GitBranch,
+  Globe,
   Image,
   KeyRound,
   LayoutGrid,
@@ -73,6 +74,7 @@ import { Separator } from "#src/components/ui/separator";
 import type { CodeTarget } from "#src/components/use-code-commands";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
+import { statusOf } from "#src/lib/api-error";
 import { fileName, folderOf, isSecondary, readOnlyReason } from "#src/lib/editor/files";
 import { usePreference } from "#src/lib/preferences";
 import { useCanWrite } from "#src/lib/rights";
@@ -451,6 +453,7 @@ export function FileExplorer({
   onCreateFile,
   onCreateFolder,
   onNewWorkflow,
+  onNewRoute,
   onNewFunction,
   onNewEvent,
   onNewTable,
@@ -486,6 +489,8 @@ export function FileExplorer({
   onCreateFolder?: (path: string) => Promise<void>;
   /** Opens the dialog of a new workflow, in a folder. */
   onNewWorkflow?: (folder: string) => void;
+  /** Opens the dialog of a new route, in a folder. */
+  onNewRoute?: (folder: string) => void;
   /** Opens the dialog of a new function, in a folder. */
   onNewFunction?: (folder: string) => void;
   /** Opens the dialog of a new event, in a folder. */
@@ -550,7 +555,7 @@ export function FileExplorer({
     // A folder only drafts make is not on the branch (404): what they add shows in it all the same.
     const draftsOnly =
       query?.data === undefined &&
-      (query?.error as { status?: number } | null | undefined)?.status === 404 &&
+      statusOf(query?.error) === 404 &&
       [...marks].some(([path, mark]) => mark.kind === "added" && path.startsWith(prefix));
     if (!query?.data && !draftsOnly) {
       rows.push({ kind: query?.isError ? "failed" : "loading", folder, level });
@@ -680,8 +685,7 @@ export function FileExplorer({
       { query: { enabled: menuOn?.type === "folder", staleTime: 30_000 } },
     ),
   );
-  const menuFolderRead =
-    menuTree.data !== undefined || (menuTree.error as { status?: number } | null)?.status === 404;
+  const menuFolderRead = menuTree.data !== undefined || statusOf(menuTree.error) === 404;
   // A folder that is a module already: the menu does not offer to make it one.
   const isModule =
     menuOn?.type === "folder" &&
@@ -1135,6 +1139,15 @@ export function FileExplorer({
                     onClick={() => {
                       opened.current = "dialog";
                       onNewWorkflow?.(menuFolder);
+                    }}
+                  />
+                  <MenuItem
+                    icon={<Globe aria-hidden />}
+                    label={t("explorer.newRoute")}
+                    disabled={readOnly || !onNewRoute}
+                    onClick={() => {
+                      opened.current = "dialog";
+                      onNewRoute?.(menuFolder);
                     }}
                   />
                   <MenuItem

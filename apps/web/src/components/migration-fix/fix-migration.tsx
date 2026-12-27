@@ -17,6 +17,7 @@ import {
   Consequence,
   Consequences,
 } from "#src/components/confirmation";
+import { FormError } from "#src/components/form";
 import { LoadError, Loading } from "#src/components/load-state";
 import {
   actionsOf,
@@ -298,17 +299,13 @@ export function FixMigration({
           )}
           {writesSql && <p className="text-sm text-muted-foreground">{t("elsewhere")}</p>}
           {problems.length > 0 && (
-            <p role="alert" className="text-sm text-destructive">
-              {t("invalid", { why: problems.map((one) => one.column).join(", ") })}
-            </p>
+            <FormError
+              message={t("invalid", { why: problems.map((one) => one.column).join(", ") })}
+            />
           )}
         </>
       )}
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
       <div className="sticky bottom-0 -mx-1 mt-auto flex flex-wrap items-center gap-3 border-t bg-background px-1 py-3">
         {state.state === "blocked" && columns.length > 0 && (
           <p className="mr-auto text-sm text-muted-foreground">

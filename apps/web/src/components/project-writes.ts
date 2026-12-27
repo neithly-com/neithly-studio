@@ -4,6 +4,7 @@ import { getListProjectsQueryKey } from "#src/api/generated/api";
 import type { Project, Projects } from "#src/api/generated/api.schemas";
 import { errorMessage } from "#src/components/form";
 import { i18n } from "#src/i18n/i18n";
+import { answeredProblem } from "#src/lib/api-error";
 
 /** The project in the list of the projects, changed: its pages read it from there. */
 export function useWriteProject() {
@@ -30,7 +31,7 @@ export type WriteProject = ReturnType<typeof useWriteProject>;
 
 /** Why the server refused, in the words of the settings. */
 export function refusalOf(error: Error & { status?: number }) {
-  const problem = (error as { info?: { problem?: string } }).info?.problem;
+  const problem = answeredProblem(error);
   if (problem === "application_name_taken") {
     return i18n.t("projects:newApplication.nameTaken");
   }

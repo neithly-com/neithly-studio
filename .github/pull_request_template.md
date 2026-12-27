@@ -28,6 +28,11 @@ then the diagram as a Mermaid block. Remove the section otherwise. -->
 
 <!-- By workspace: `apps/web`, `apps/api`, `packages/...`. -->
 
+## Reused, and new
+
+<!-- What existing components, hooks and functions this uses. For anything new that looks like
+something already there: why it was needed. -->
+
 ## Decided alone, and unsure
 
 <!-- Names, structure, wording you chose; what you are not sure of. -->

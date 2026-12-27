@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   appRegistry,
   catalogOf,
+  type Change,
   type InstallInput,
   LOCK_FILE,
   OLD_LOCK_FILE,
@@ -15,6 +16,7 @@ import {
 } from "./apply";
 import { extensionSchema } from "./extension";
 import { APP_KINDS } from "./index";
+import { messageText } from "./messages";
 import { nodeFunction, nodesObject } from "./node-names";
 import { planSchema } from "./plan";
 import { SOCKETS } from "./sockets";
@@ -158,7 +160,7 @@ describe("installing a module", () => {
     );
     expect(after["packages/db/src/schema.ts"]).toContain(`export * from "./extensions";`);
     expect(after["packages/db/src/extensions.ts"]).toContain(
-      `export * from "@repo/neithly-com--basic-auth/src/users.table";`,
+      `export { users as basicAuthUsers } from "@repo/neithly-com--basic-auth/src/users.table";`,
     );
     expect(after["apps/api/src/extensions.ts"]).toContain(
       `import neithlyComBasicAuth0 from "@repo/neithly-com--basic-auth/src/login.route";`,
@@ -260,8 +262,8 @@ describe("installing a module", () => {
         original: "basic_auth_users",
         name: "members",
         columns: [
-          { key: "id", name: "id" },
-          { key: "email", name: "mail" },
+          { key: "id", name: "id", type: "uuid" },
+          { key: "email", name: "mail", type: "text" },
         ],
       },
     ]);
@@ -292,6 +294,41 @@ describe("installing a module", () => {
       "basic_auth_users: The table has no column nope",
     ]);
   });
+
+  it("keeps a base address in the lock and writes it for the application, at lock version 7", () => {
+    const result = install(PROJECT, { baseAddress: "/billing" });
+    expect(result.problems).toEqual([]);
+    const after = applied(PROJECT, result.changes);
+    expect(readLock(after[LOCK_FILE]).extensions["neithly-com--basic-auth"]?.baseAddress).toBe(
+      "/billing",
+    );
+    expect(JSON.parse(after[LOCK_FILE]!).version).toBe(7);
+    expect(after["apps/api/src/extensions.ts"]).toContain(`baseAddress: "/billing"`);
+  });
+
+  it("keeps the base address through an update that gives none, and takes it away with an empty one", () => {
+    const once = applied(PROJECT, install(PROJECT, { baseAddress: "/billing" }).changes);
+    const kept = applied(
+      once,
+      install(once, { extension: { ...basicAuth, version: "1.1.0" } }).changes,
+    );
+    expect(readLock(kept[LOCK_FILE]).extensions["neithly-com--basic-auth"]?.baseAddress).toBe(
+      "/billing",
+    );
+    const cleared = applied(kept, install(kept, { baseAddress: "" }).changes);
+    expect(
+      readLock(cleared[LOCK_FILE]).extensions["neithly-com--basic-auth"]?.baseAddress,
+    ).toBeUndefined();
+    expect(cleared["apps/api/src/extensions.ts"]).not.toContain("baseAddress");
+  });
+
+  it.each(["billing", "/billing/", "/:id", "/a b", "//"])(
+    "refuses %s as a base address, and writes nothing",
+    (base) => {
+      const result = install(PROJECT, { baseAddress: base });
+      expect(result.problems).toEqual([expect.stringContaining("is not valid")]);
+    },
+  );
 
   it("writes nothing twice when installed again with the same settings", () => {
     const once = applied(PROJECT, install(PROJECT).changes);
@@ -340,6 +377,8 @@ describe("installing a module", () => {
         ancestor: "export const hash = 1;\n",
         ours: "export const hash = 1; // mine\n",
         theirs: "export const hash = 2;\n",
+        // The conflict marks of the merge name the update, not "someone else" (#1462).
+        labels: { ours: "Today", theirs: "Update of Basic Auth 1.1.0" },
       },
     ]);
     expect(readLock(after[LOCK_FILE]).extensions["neithly-com--basic-auth"]?.version).toBe("1.1.0");
@@ -403,6 +442,158 @@ describe("installing a module", () => {
       "@node-rs/argon2: the project's ^2.0.0 is kept, the extension asks ^2.0.2",
     ]);
   });
+
+  describe("the packages an update asks for (#1958)", () => {
+    const asking = (range: string) => ({
+      ...plan(true),
+      operations: plan(true).operations.map((each) =>
+        each.op === "dependency" ? { ...each, catalog: { "@node-rs/argon2": range } } : each,
+      ),
+    });
+    const installed = () => applied(PROJECT, install(PROJECT).changes);
+    const update = (project: Record<string, string>, more: Partial<InstallInput> = {}) =>
+      install(project, {
+        extension: { ...basicAuth, version: "2.0.0" },
+        plan: asking("^3.0.0"),
+        baseFile: (path) =>
+          path.startsWith("plans/") ? JSON.stringify(plan(true)) : EXTENSION_FILES[path],
+        usedInProject: () => false,
+        ...more,
+      });
+    const rangeAfter = (project: Record<string, string>, result: { changes: Change[] }) =>
+      catalogOf(applied(project, result.changes)["pnpm-workspace.yaml"]!).get("@node-rs/argon2");
+
+    it("raises a package only the extension uses, in place in the catalog", () => {
+      const project = installed();
+      const result = update(project);
+      expect(result.problems).toEqual([]);
+      expect(result.warnings).toEqual([]);
+      expect(rangeAfter(project, result)).toBe("^3.0.0");
+      const lines = applied(project, result.changes)["pnpm-workspace.yaml"]!.split("\n");
+      expect(lines.filter((line) => line.includes("argon2"))).toHaveLength(1);
+      expect(lines).toHaveLength(project["pnpm-workspace.yaml"]!.split("\n").length);
+    });
+
+    const refusal =
+      "@node-rs/argon2: the project uses ^2.0.2 and Basic Auth needs ^3.0.0, another major version: change the project's version first";
+
+    it("refuses another major when the project uses the package, or when that is not known", () => {
+      expect(update(installed(), { usedInProject: () => true }).problems).toEqual([refusal]);
+      expect(install(installed(), { plan: asking("^3.0.0") }).problems).toEqual([refusal]);
+    });
+
+    it("refuses another major at a first install too, unless nothing uses what the catalog has", () => {
+      const older = {
+        ...PROJECT,
+        "pnpm-workspace.yaml": `${PROJECT["pnpm-workspace.yaml"]}  "@node-rs/argon2": ^1.0.0\n`,
+      };
+      expect(install(older, { usedInProject: () => true }).problems).toEqual([
+        "@node-rs/argon2: the project uses ^1.0.0 and Basic Auth needs ^2.0.2, another major version: change the project's version first",
+      ]);
+      // What the removal of an extension leaves in the catalog does not stop the next one.
+      const left = install(older, { usedInProject: () => false });
+      expect([left.problems, left.warnings]).toEqual([[], []]);
+      expect(rangeAfter(older, left)).toBe("^2.0.2");
+    });
+
+    it("keeps a version of the same major the project uses, and says so", () => {
+      const project = installed();
+      const result = update(project, { plan: asking("^2.1.0"), usedInProject: () => true });
+      expect(result.problems).toEqual([]);
+      expect(result.warnings).toEqual([
+        "@node-rs/argon2: the project's ^2.0.2 is kept, the extension asks ^2.1.0",
+      ]);
+      expect(rangeAfter(project, result)).toBe("^2.0.2");
+    });
+
+    it("never touches a range the person changed, even when only the extension uses it", () => {
+      const project = installed();
+      project["pnpm-workspace.yaml"] = project["pnpm-workspace.yaml"]!.replace("^2.0.2", "^2.4.0");
+      expect(update(project).problems).toEqual([refusal.replace("^2.0.2", "^2.4.0")]);
+    });
+
+    it("refuses while another extension still asks for the old major, not when both move together", () => {
+      const project = installed();
+      const lock = readLock(project[LOCK_FILE]);
+      lock.extensions["acme--hash"] = {
+        ...lock.extensions["neithly-com--basic-auth"]!,
+        id: "acme/hash",
+        tables: [],
+        nodes: [],
+        routes: [],
+        apps: [],
+      };
+      project[LOCK_FILE] = JSON.stringify(lock);
+      project["packages/acme--hash/package.json"] = JSON.stringify({
+        dependencies: { "@node-rs/argon2": "catalog:" },
+      });
+      expect(update(project).problems).toEqual([refusal]);
+      const together = new Map([["acme--hash", { "@node-rs/argon2": "^3.0.0" }]]);
+      const both = update(project, { together });
+      expect(both.problems).toEqual([]);
+      expect(rangeAfter(project, both)).toBe("^3.0.0");
+    });
+  });
+
+  it("follows in the lock a table the author renamed, and keeps the name a person gave (#1959)", () => {
+    const table = (name: string) =>
+      `export const users = defineTable(\n  snakeCase.table("${name}", {\n    id: uuid().primaryKey(),\n  }),\n);\n`;
+    const old = { ...EXTENSION_FILES, "src/users.table.ts": table("basic_auth_users") };
+    const next = { ...EXTENSION_FILES, "src/users.table.ts": table("basic_auth_people") };
+    const from = (files: Record<string, string>) => (path: string) => files[path];
+    const newer = plan(true);
+    const update = (project: Record<string, string>) => {
+      const result = install(project, {
+        extension: { ...basicAuth, version: "1.1.0" },
+        plan: {
+          ...newer,
+          operations: newer.operations.map((each) =>
+            each.op === "table" ? { ...each, name: "basic_auth_people" } : each,
+          ),
+        },
+        extensionFile: from(next),
+        baseFile: from(old),
+      });
+      expect(result.problems).toEqual([]);
+      const lock = readLock(applied(project, result.changes)[LOCK_FILE]);
+      return [result.tables[0]?.name, lock.extensions["neithly-com--basic-auth"]?.tables[0]?.name];
+    };
+    const first = applied(PROJECT, install(PROJECT, { extensionFile: from(old) }).changes);
+    expect(update(first)).toEqual(["basic_auth_people", "basic_auth_people"]);
+
+    // Another change of the person in the file is merged with the new name.
+    const file = "packages/neithly-com--basic-auth/src/users.table.ts";
+    const touched = { ...first, [file]: `${first[file]}// mine\n` };
+    expect(update(touched)).toEqual(["basic_auth_people", "basic_auth_people"]);
+
+    const named = applied(
+      PROJECT,
+      install(PROJECT, {
+        extensionFile: from(old),
+        renames: { basic_auth_users: { name: "members" } },
+      }).changes,
+    );
+    expect(update(named)).toEqual(["members", "members"]);
+  });
+
+  it("says a setting that changes in an application the person did not choose (#1960)", () => {
+    const once = applied(PROJECT, install(PROJECT).changes);
+    const project = {
+      ...once,
+      "apps/admin/package.json": PROJECT["apps/api/package.json"]!,
+      "apps/admin/src/app.module.ts": APP_MODULE,
+      "apps/admin/.env.example": "",
+    };
+    const off = { plan: plan(false), settings: { registration: false } };
+    const admin = { folder: "admin", kind: "nestjs" };
+    const api = { folder: "api", kind: "nestjs" };
+    expect(install(project, { ...off, apps: [admin] }).warnings).toEqual([
+      "The setting registration goes from true to false in apps/api too: an extension has the same settings in the whole project",
+    ]);
+    // Chosen with the other, or with the same setting: nothing to say.
+    expect(install(project, { ...off, apps: [api, admin] }).warnings).toEqual([]);
+    expect(install(project, { apps: [admin] }).warnings).toEqual([]);
+  });
 });
 
 describe("the hook points of an application (ADR 0076)", () => {
@@ -443,6 +634,45 @@ describe("the hook points of an application (ADR 0076)", () => {
     expect(Object.keys(SOCKETS)).toEqual(
       APP_KINDS.filter((kind) => kind.hookPoints).map((kind) => kind.id),
     );
+  });
+});
+
+describe("an extension that brings a check of its own rules (ADR 0092)", () => {
+  const checked = (on: Record<string, string>) =>
+    install(on, {
+      extension: extensionSchema.parse({
+        manifest: 2,
+        kind: "module",
+        id: "alice/rules",
+        name: "Rules",
+        version: "1.0.0",
+        targets: ["nestjs"],
+      }),
+      plan: planSchema.parse({
+        plan: 1,
+        settings: {},
+        operations: [
+          { op: "files", paths: ["src/rules.check.ts"] },
+          { op: "check", file: "src/rules.check.ts" },
+        ],
+      }),
+      settings: {},
+      apps: [{ folder: "api", kind: "nestjs" }],
+      extensionFile: () => "export default 1;\n",
+    });
+
+  it("keeps its checks in the lock, which an older tool then refuses, and wires nothing", () => {
+    const result = checked(PROJECT);
+    expect(result.problems).toEqual([]);
+    const after = applied(PROJECT, result.changes);
+    expect(after["packages/alice--rules/src/rules.check.ts"]).toBe("export default 1;\n");
+    const lock = JSON.parse(after[LOCK_FILE]!);
+    expect(lock.version).toBe(4);
+    expect(readLock(after[LOCK_FILE]).extensions["alice--rules"]!.checks).toEqual([
+      { file: "src/rules.check.ts" },
+    ]);
+    // The tool never imports a check into the application: the executor runs it.
+    expect(after["apps/api/src/extensions.ts"] ?? "").not.toContain("rules.check");
   });
 });
 
@@ -507,7 +737,7 @@ describe("an extension that hooks into its application (ADR 0076)", () => {
       { at: "nestjs.imports@1", file: "src/audit.hook.ts" },
     ]);
     expect(hooked(PROJECT, "audit").problems).toEqual([
-      "The catalog of pnpm-workspace.yaml has no @nestjs/core, which the extension needs",
+      "The catalog of pnpm-workspace.yaml has no @nestjs/core, which audit needs",
     ]);
   });
 
@@ -630,6 +860,20 @@ describe("two extensions that answer the same route", () => {
     expect(back.changes).toEqual([]);
   });
 
+  it("answer under their base address: the same route of two extensions is no clash under two bases", () => {
+    const based = applied(PROJECT, install(PROJECT, { baseAddress: "/one" }).changes);
+    const added = install(based, {
+      ...second,
+      plan: otherPlan("/auth/login"),
+      baseAddress: "/two",
+    });
+    expect(added.problems).toEqual([]);
+    const same = install(based, { ...second, plan: otherPlan("/auth/login"), baseAddress: "/one" });
+    expect(same.problems).toEqual([
+      expect.stringContaining("would both answer POST /one/auth/login"),
+    ]);
+  });
+
   it("may each be in an application of its own", () => {
     const two = {
       ...once,
@@ -655,6 +899,124 @@ describe("the files the tool writes for the extensions", () => {
     const text = appRegistry({ version: 1, extensions: {} }, "api", false);
     expect(text).toContain("export const EXTENSIONS: InstalledExtension[] = [\n];");
     expect(text).not.toContain("#src/database");
+  });
+});
+
+describe("the extensions an extension may ask a service of (ADR 0091)", () => {
+  const entry = (id: string, extra: object = {}) => ({
+    id,
+    version: "1.0.0",
+    settings: {},
+    plan: "",
+    apps: ["api"],
+    source: { repository: id, folder: "", commit: "abc" },
+    files: [],
+    tables: [],
+    env: [],
+    routes: [],
+    providers: [],
+    nodes: [],
+    overrides: {},
+    ...extra,
+  });
+  const registry = (...entries: ReturnType<typeof entry>[]) =>
+    appRegistry(
+      {
+        version: 3,
+        extensions: Object.fromEntries(entries.map((each) => [each.id.replace("/", "--"), each])),
+      },
+      "api",
+      false,
+    );
+
+  it("lists what an extension requires or integrates with, when it is on the application", () => {
+    const text = registry(
+      entry("neithly-com/basic-auth", { provides: ["auth.user@1"] }),
+      entry("neithly-com/profiles"),
+      entry("neithly-com/permissions", {
+        requires: [{ capability: "auth.user@1" }, { extension: "neithly-com/profiles" }],
+        integrates: [{ extension: "neithly-com/scope" }],
+      }),
+    );
+    expect(text).toContain(`    uses: ["neithly-com--basic-auth","neithly-com--profiles"],`);
+  });
+
+  it("leaves out what is not installed on this application, and writes nothing without any", () => {
+    const text = registry(
+      entry("neithly-com/permissions", {
+        requires: [{ extension: "neithly-com/profiles" }],
+        integrates: [{ extension: "neithly-com/scope" }],
+      }),
+      entry("neithly-com/profiles", { apps: ["shop"] }),
+    );
+    expect(text).not.toContain("uses:");
+  });
+});
+
+describe("the removal message of an extension (ADR 0091)", () => {
+  const lockedRemoval = (extension: unknown, files: Record<string, string> = {}) => {
+    const { changes } = install(PROJECT, {
+      extension: extensionSchema.parse(extension),
+      extensionFile: (path) => EXTENSION_FILES[path] ?? files[path],
+    });
+    const lock = changes.find((change) => change.path === LOCK_FILE)!;
+    return Object.values(readLock(lock.content!).extensions)[0]!.removal;
+  };
+  const base = { ...basicAuth, manifest: 2 };
+
+  it("copies a direct text to the lock, the same in each language", () => {
+    expect(
+      lockedRemoval({ ...base, removal: { title: "Rights close", text: "Nothing opens." } }),
+    ).toEqual({
+      title: { en: "Rights close", fr: "Rights close" },
+      text: { en: "Nothing opens.", fr: "Nothing opens." },
+    });
+  });
+
+  it("reads a key in the language files of the extension, English where the console's language lacks it", () => {
+    expect(
+      lockedRemoval(
+        { ...base, removal: { title: { key: "removal.title" }, text: { en: "E", fr: "F" } } },
+        {
+          "locales/en.json": JSON.stringify({ removal: { title: "Rights close" } }),
+          "locales/fr.json": JSON.stringify({ other: "x" }),
+        },
+      ),
+    ).toEqual({
+      title: { en: "Rights close", fr: "Rights close" },
+      text: { en: "E", fr: "F" },
+    });
+  });
+
+  it("copies the table of what closes, its titles read in each language", () => {
+    const removal = lockedRemoval({
+      ...base,
+      removal: {
+        title: "Rights close",
+        text: "Nothing opens.",
+        list: {
+          document: "permissions.json",
+          path: "rules.*.*.*",
+          when: [{ path: "$", equals: "granted" }],
+          columns: [
+            { title: { en: "Table", fr: "Table" }, capture: 1 },
+            { title: "Effect", text: "closed" },
+          ],
+        },
+      },
+    });
+    expect(removal?.list).toMatchObject({
+      document: "permissions.json",
+      path: "rules.*.*.*",
+      columns: [
+        { title: { en: "Table", fr: "Table" }, capture: 1 },
+        { title: { en: "Effect", fr: "Effect" }, text: { en: "closed", fr: "closed" } },
+      ],
+    });
+  });
+
+  it("writes nothing when the extension says none", () => {
+    expect(lockedRemoval(base)).toBeUndefined();
   });
 });
 
@@ -767,7 +1129,7 @@ describe("removing a module", () => {
       EXTENSION_FILES["src/users.table.ts"],
     );
     expect(after["packages/db/src/extensions.ts"]).toContain(
-      `export * from "./kept/neithly-com--basic-auth/users.table";`,
+      `export { users as basicAuthUsers } from "./kept/neithly-com--basic-auth/users.table";`,
     );
     expect(after["packages/db/src/extensions.ts"]).not.toContain("@repo/neithly-com--basic-auth");
     expect(JSON.parse(after["packages/db/package.json"]!).dependencies).toEqual({
@@ -803,6 +1165,71 @@ describe("removing a module", () => {
     expect(again["packages/db/src/kept/neithly-com--basic-auth/users.table.ts"]).toBeUndefined();
     expect(again["packages/db/src/extensions.ts"]).toBe(once["packages/db/src/extensions.ts"]);
     expect(readLock(again[LOCK_FILE]).kept).toBeUndefined();
+  });
+
+  it("declares its kept tables under the names they had when added again (#1712)", () => {
+    const table = `export const users = defineTable(\n  snakeCase.table("basic_auth_users", {\n    id: uuid().primaryKey(),\n    email: text().notNull(),\n  }),\n);\n`;
+    const files: Record<string, string> = { ...EXTENSION_FILES, "src/users.table.ts": table };
+    const extensionFile = (path: string) => files[path];
+    const once = applied(
+      PROJECT,
+      install(PROJECT, {
+        extensionFile,
+        renames: { basic_auth_users: { name: "members", columns: { email: "mail" } } },
+      }).changes,
+    );
+    const removed = applied(
+      once,
+      planRemove({
+        slug: "neithly-com--basic-auth",
+        deleteTables: false,
+        projectFile: (path) => once[path],
+        sdkFiles: SDK_FILES,
+      }).changes,
+    );
+
+    const result = install(removed, { extensionFile });
+    expect(result.problems).toEqual([]);
+    expect(result.tables).toEqual([
+      expect.objectContaining({
+        name: "members",
+        columns: [
+          { key: "id", name: "id", type: "uuid" },
+          { key: "email", name: "mail", type: "text" },
+        ],
+      }),
+    ]);
+  });
+
+  it("keeps the other names when one column is typed again (#1712)", () => {
+    const table = `export const users = defineTable(\n  snakeCase.table("basic_auth_users", {\n    id: uuid().primaryKey(),\n    email: text().notNull(),\n  }),\n);\n`;
+    const files: Record<string, string> = { ...EXTENSION_FILES, "src/users.table.ts": table };
+    const extensionFile = (path: string) => files[path];
+    const once = applied(
+      PROJECT,
+      install(PROJECT, {
+        extensionFile,
+        renames: { basic_auth_users: { columns: { email: "mail" } } },
+      }).changes,
+    );
+    const removed = applied(
+      once,
+      planRemove({
+        slug: "neithly-com--basic-auth",
+        deleteTables: false,
+        projectFile: (path) => once[path],
+        sdkFiles: SDK_FILES,
+      }).changes,
+    );
+
+    const result = install(removed, {
+      extensionFile,
+      renames: { basic_auth_users: { columns: { id: "key" } } },
+    });
+    expect(result.tables[0]?.columns).toEqual([
+      { key: "id", name: "key", type: "uuid" },
+      { key: "email", name: "mail", type: "text" },
+    ]);
   });
 
   it("drops its tables with it when asked", () => {
@@ -945,5 +1372,160 @@ describe("a project made before the rename to Neithly Studio", () => {
     expect(after.get(OLD_LOCK_FILE)).toBeNull();
     expect(readLock(after.get(LOCK_FILE)!).extensions).toEqual({});
     expect(after.has("scripts/bootstrap.ts")).toBe(false);
+  });
+});
+
+describe("the install of Permissions and of Scope", () => {
+  const core = extensionSchema.parse({
+    manifest: 2,
+    kind: "module",
+    id: "neithly-com/permissions",
+    name: "Permissions",
+    version: "1.0.0",
+    targets: ["nestjs"],
+  });
+  const scope = extensionSchema.parse({ ...core, id: "neithly-com/scope", name: "Scope" });
+  const filesPlan = planSchema.parse({
+    plan: 1,
+    settings: {},
+    operations: [{ op: "files", paths: ["data/permissions.json"] }],
+  });
+  const SHIPPED = `${JSON.stringify({
+    version: 1,
+    adminBypass: true,
+    scoped: false,
+    defaultRole: "r_user",
+    tables: [],
+    roles: [
+      { id: "r_admin", name: "Admin", system: true },
+      { id: "r_user", name: "User" },
+    ],
+    rules: {},
+  })}\n`;
+  const RULES = "packages/neithly-com--permissions/data/permissions.json";
+  const installWith = (
+    extension: typeof core,
+    project: Record<string, string>,
+    shipped: Record<string, string>,
+  ) =>
+    install(project, {
+      extension,
+      plan: filesPlan,
+      settings: {},
+      extensionFile: (path) => shipped[path],
+    });
+
+  it("keeps the roles the project had at the first install of Permissions", () => {
+    const project = {
+      ...PROJECT,
+      "packages/db/src/roles.ts": `export const ROLES = ["admin", "Shop Manager"] as const;\n`,
+    };
+    const result = installWith(core, project, { "data/permissions.json": SHIPPED });
+    expect(result.problems).toEqual([]);
+    const written = result.changes.find((change) => change.path === RULES)?.content;
+    const roles = JSON.parse(written ?? "{}").roles;
+    expect(roles.map((role: { name: string }) => role.name)).toEqual([
+      "admin",
+      "User",
+      "Shop Manager",
+    ]);
+  });
+
+  it("says which spelling of a role the first install does not keep (#1748)", () => {
+    const project = {
+      ...PROJECT,
+      "packages/db/src/roles.ts": `export const ROLES = ["admin", "Admin"] as const;\n`,
+    };
+    const result = installWith(core, project, { "data/permissions.json": SHIPPED });
+    expect(result.warnings).toContain(
+      messageText({ code: "spellingDropped", kept: "admin", dropped: "Admin" }),
+    );
+  });
+
+  it("does not adopt again on an update: the file the project holds is kept", () => {
+    const project = {
+      ...PROJECT,
+      "packages/db/src/roles.ts": `export const ROLES = ["Shop Manager"] as const;\n`,
+      [RULES]: SHIPPED,
+    };
+    const first = installWith(core, project, { "data/permissions.json": SHIPPED });
+    const lock = first.changes.find((change) => change.path === LOCK_FILE)?.content;
+    const updated = installWith(
+      core,
+      { ...project, ...(lock ? { [LOCK_FILE]: lock } : {}) },
+      { "data/permissions.json": SHIPPED },
+    );
+    expect(updated.changes.find((change) => change.path === RULES)).toBeUndefined();
+  });
+
+  it("writes the file as shipped when the project had no role", () => {
+    const result = installWith(core, PROJECT, { "data/permissions.json": SHIPPED });
+    expect(result.changes.find((change) => change.path === RULES)?.content).toBe(SHIPPED);
+  });
+
+  it("marks the rules as narrowed by Scope when Scope is installed", () => {
+    const project = { ...PROJECT, [RULES]: SHIPPED };
+    const result = installWith(scope, project, { "data/permissions.json": "{}\n" });
+    const marked = result.changes.find((change) => change.path === RULES)?.content;
+    expect(JSON.parse(marked ?? "{}").scoped).toBe(true);
+  });
+
+  describe("removing Scope", () => {
+    const scopeInstalled = (rules: string) => {
+      const project = { ...PROJECT, [RULES]: SHIPPED };
+      const result = installWith(scope, project, { "data/permissions.json": "{}\n" });
+      return { ...applied(project, result.changes), [RULES]: rules };
+    };
+    const removeScope = (project: Record<string, string>) =>
+      planRemove({
+        slug: "neithly-com--scope",
+        deleteTables: true,
+        projectFile: (path) => project[path],
+        sdkFiles: SDK_FILES,
+      });
+
+    it("writes the mark when the rules lack it, so that the rights close", () => {
+      const removed = removeScope(scopeInstalled(SHIPPED));
+      expect(removed.problems).toEqual([]);
+      const written = removed.changes.find((change) => change.path === RULES)?.content;
+      expect(JSON.parse(written ?? "{}").scoped).toBe(true);
+    });
+
+    it("leaves the rules as they are when they are marked", () => {
+      const marked = `${JSON.stringify({ ...JSON.parse(SHIPPED), scoped: true })}\n`;
+      const removed = removeScope(scopeInstalled(marked));
+      expect(removed.changes.find((change) => change.path === RULES)).toBeUndefined();
+    });
+
+    it("refuses when Permissions is installed and its rules are not there to read", () => {
+      const withCore = installWith(core, PROJECT, { "data/permissions.json": SHIPPED });
+      const base = applied(PROJECT, withCore.changes);
+      const both = applied(
+        base,
+        installWith(scope, base, { "data/permissions.json": "{}\n" }).changes,
+      );
+      const withoutRules = Object.fromEntries(
+        Object.entries(both).filter(([path]) => path !== RULES),
+      );
+      const removed = removeScope(withoutRules);
+      expect(removed.problems.join("\n")).toContain("would open the rights");
+    });
+
+    it("refuses when the rules cannot be read: it could not close the rights", () => {
+      const removed = removeScope(scopeInstalled("{ nope"));
+      expect(removed.problems.join("\n")).toContain("would open the rights");
+    });
+  });
+
+  it("says so when Scope is installed and Permissions is not", () => {
+    const result = installWith(scope, PROJECT, { "data/permissions.json": "{}\n" });
+    expect(result.warnings.join("\n")).toContain("Permissions is not installed");
+  });
+
+  it("says so when the rules cannot be read, and does not touch them", () => {
+    const project = { ...PROJECT, [RULES]: "{ nope" };
+    const result = installWith(scope, project, { "data/permissions.json": "{}\n" });
+    expect(result.warnings.join("\n")).toContain("without its mark");
+    expect(result.changes.find((change) => change.path === RULES)).toBeUndefined();
   });
 });

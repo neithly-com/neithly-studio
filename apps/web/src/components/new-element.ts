@@ -16,8 +16,10 @@ import {
 import type { Drafts } from "#src/api/generated/api.schemas";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { i18n } from "#src/i18n/i18n";
+import { statusOf } from "#src/lib/api-error";
 import { draftQueue } from "#src/lib/editor/draft-queue";
 import { fileName, folderOf } from "#src/lib/editor/files";
+import { logFailure } from "#src/lib/log-failure";
 
 // What the dialogs of a new element share (V3-nouvel-element): the module nearest the folder
 // chosen, read as the editor shows it, and the files written saved as drafts, all or none.
@@ -43,7 +45,7 @@ export async function readShown(projectId: string, branch: string, path: string)
           previous: draft.updatedAt as string | null,
         };
   } catch (error) {
-    if ((error as { status?: number }).status !== 404) throw error;
+    if (statusOf(error) !== 404) throw error;
   }
   try {
     const file = await readRepositoryFile(projectId, { branch, path });
@@ -56,7 +58,7 @@ export async function readShown(projectId: string, branch: string, path: string)
         }
       : null;
   } catch (error) {
-    if ((error as { status?: number }).status === 404) return null;
+    if (statusOf(error) === 404) return null;
     throw error;
   }
 }
@@ -82,7 +84,7 @@ export function elementTreeOptions(
     queryKey: [...getReadRepositoryTreeQueryKey(projectId, { branch, path }), "element"],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       readRepositoryTree(projectId, { branch, path }, { signal }).catch((error: unknown) => {
-        if ((error as { status?: number }).status === 404) return null;
+        if (statusOf(error) === 404) return null;
         throw error;
       }),
     enabled: options.enabled,
@@ -189,7 +191,7 @@ export function useNearestModule({
   const read = trees.map((tree, at) =>
     tree.data !== undefined
       ? tree.data.entries
-      : (tree.error as { status?: number } | null)?.status === 404 &&
+      : statusOf(tree.error) === 404 &&
           added.some((draft) => draft.path.startsWith(`${folders[at]}/`))
         ? []
         : undefined,
@@ -262,6 +264,22 @@ export async function settledFile(
     return { failure: i18n.t("creating:unsaved", { path }) };
   }
   return { shown: await readShown(projectId, branch, path) };
+}
+
+/**
+ * The text formatted as the project formats its files, for a file written again: a module named
+ * again may now be too long for its line. One the formatter refuses keeps its text as it is.
+ */
+export async function formatted(projectId: string, branch: string, path: string, text: string) {
+  // The formatter takes TypeScript files only (`formatFileSchema`).
+  if (!path.endsWith(".ts")) return text;
+  try {
+    return (await formatRepositoryFile(projectId, { branch, path, content: text })).content;
+  } catch (error) {
+    // The file is written as it is: a formatter that is down must not stop the creation.
+    logFailure("The formatter did not answer", error);
+    return text;
+  }
 }
 
 /**

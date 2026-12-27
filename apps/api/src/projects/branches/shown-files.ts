@@ -1,7 +1,7 @@
 import { type Db, draftsTable } from "@repo/db";
 import { and, eq } from "drizzle-orm";
 
-import { type ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+import { type ExecutorClient, ifMissing } from "#src/projects/repository/executor-client";
 
 /** What the editor shows of a file: its draft, or the file of the branch. */
 export interface Shown {
@@ -36,14 +36,9 @@ export async function shownFiles(
         previous: draft.updatedAt.toISOString(),
       };
     }
-    try {
-      const file = await executor.file(projectId, branch, path, head);
-      return file.content === null
-        ? undefined
-        : { content: file.content, base: head, baseSha: file.sha, previous: null };
-    } catch (error) {
-      if (error instanceof ExecutorError && error.problem === "not_found") return undefined;
-      throw error;
-    }
+    const file = await executor.file(projectId, branch, path, head).catch(ifMissing);
+    return !file || file.content === null
+      ? undefined
+      : { content: file.content, base: head, baseSha: file.sha, previous: null };
   };
 }

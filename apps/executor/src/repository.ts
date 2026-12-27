@@ -11,7 +11,7 @@ import { branchName, InvalidRequest, objectId, repoPath } from "#src/names";
 export class NotFound extends Error {
   constructor(
     message: string,
-    readonly code?: "no_workspace" | "no_dev",
+    readonly code?: "no_workspace" | "no_dev" | "no_package" | "no_version",
   ) {
     super(message);
   }
@@ -472,29 +472,26 @@ export class Repository {
     if (type !== "tree") throw new InvalidRequest(`${folder} is not a folder`);
     const spec = folder === "" ? head : `${head}:${folder}`;
     const { stdout } = await this.git(["ls-tree", "-z", "--long", spec]);
-    const entries: TreeEntry[] = stdout
-      .toString()
-      .split("\0")
-      .filter(Boolean)
-      .map((record) => {
-        const tab = record.indexOf("\t");
-        const [mode, kind, , size] = record.slice(0, tab).split(/\s+/);
-        const name = record.slice(tab + 1);
-        const entryType: TreeEntry["type"] =
-          kind === "tree"
-            ? "folder"
-            : kind === "commit"
-              ? "submodule"
-              : mode === "120000"
-                ? "symlink"
-                : "file";
-        return {
-          name,
-          path: folder === "" ? name : `${folder}/${name}`,
-          type: entryType,
-          size: entryType === "file" ? Number(size) : null,
-        };
-      });
+    const entries: TreeEntry[] = recordsOf(stdout).map((record) => {
+      const {
+        fields: [mode, kind, , size],
+        path: name,
+      } = entryOf(record);
+      const entryType: TreeEntry["type"] =
+        kind === "tree"
+          ? "folder"
+          : kind === "commit"
+            ? "submodule"
+            : mode === "120000"
+              ? "symlink"
+              : "file";
+      return {
+        name,
+        path: folder === "" ? name : `${folder}/${name}`,
+        type: entryType,
+        size: entryType === "file" ? Number(size) : null,
+      };
+    });
     return entries.toSorted(
       (a, b) =>
         Number(b.type === "folder") - Number(a.type === "folder") || a.name.localeCompare(b.name),
@@ -510,16 +507,13 @@ export class Repository {
     const { stdout } = await this.git(["ls-tree", "-r", "-z", head], {
       maxOutput: 64 * 1024 * 1024,
     });
-    const paths = stdout
-      .toString()
-      .split("\0")
-      .filter(Boolean)
-      .flatMap((record) => {
-        const tab = record.indexOf("\t");
-        const kind = record.slice(0, tab).split(/\s+/)[1];
-        const path = record.slice(tab + 1);
-        return kind === "blob" && !path.includes("node_modules/") ? [path] : [];
-      });
+    const paths = recordsOf(stdout).flatMap((record) => {
+      const {
+        fields: [, kind],
+        path,
+      } = entryOf(record);
+      return kind === "blob" && !path.includes("node_modules/") ? [path] : [];
+    });
     return { head, paths: paths.slice(0, limit), truncated: paths.length > limit };
   }
 
@@ -544,18 +538,15 @@ export class Repository {
     const { stdout } = await this.git(["ls-tree", "-r", "-z", "--long", objectId(commit)], {
       maxOutput: 64 * 1024 * 1024,
     });
-    const listed = stdout
-      .toString()
-      .split("\0")
-      .filter(Boolean)
-      .flatMap((record) => {
-        const tab = record.indexOf("\t");
-        const [mode, kind, sha, size] = record.slice(0, tab).split(/\s+/);
-        const path = record.slice(tab + 1);
-        if (kind !== "blob" || mode === "120000" || path.includes("node_modules/") || !keep(path))
-          return [];
-        return [{ path, sha: objectId(sha!), size: Number(size) }];
-      });
+    const listed = recordsOf(stdout).flatMap((record) => {
+      const {
+        fields: [mode, kind, sha, size],
+        path,
+      } = entryOf(record);
+      if (kind !== "blob" || mode === "120000" || path.includes("node_modules/") || !keep(path))
+        return [];
+      return [{ path, sha: objectId(sha!), size: Number(size) }];
+    });
     const kept: typeof listed = [];
     let bytes = 0;
     for (const file of listed) {
@@ -1010,7 +1001,7 @@ export class Repository {
       base,
       tree,
     ]);
-    const touched = stdout.toString().split("\0").filter(Boolean);
+    const touched = recordsOf(stdout);
     if (touched.length === 0) throw new InvalidRequest("Nothing to commit: no file changes");
     const lost = touched.find((path) => !named.has(path));
     if (lost !== undefined) {
@@ -1022,11 +1013,9 @@ export class Repository {
     if (written.length === 0) return;
     const listed = await this.git(["ls-tree", "-z", tree, "--", ...written]);
     const files = new Set(
-      listed.stdout
-        .toString()
-        .split("\0")
-        .filter((record) => record.includes(" blob "))
-        .map((record) => record.slice(record.indexOf("\t") + 1)),
+      recordsOf(listed.stdout)
+        .map(entryOf)
+        .flatMap(({ fields: [, kind], path }) => (kind === "blob" ? [path] : [])),
     );
     const missing = written.find((path) => !files.has(path));
     if (missing !== undefined) {
@@ -1038,10 +1027,12 @@ export class Repository {
   private async modes(commit: string, paths: string[]) {
     const { stdout } = await this.git(["ls-tree", "-z", commit, "--", ...paths]);
     const modes = new Map<string, string>();
-    for (const record of stdout.toString().split("\0").filter(Boolean)) {
-      const tab = record.indexOf("\t");
-      const mode = record.slice(0, tab).split(" ")[0]!;
-      if (mode === "100755" || mode === "100644") modes.set(record.slice(tab + 1), mode);
+    for (const record of recordsOf(stdout)) {
+      const {
+        fields: [mode],
+        path,
+      } = entryOf(record);
+      if (mode === "100755" || mode === "100644") modes.set(path, mode);
     }
     return modes;
   }
@@ -1129,9 +1120,10 @@ export class Repository {
   async changedFiles(
     workTree: string,
     index: string,
-    folder: string,
+    folder: string | string[],
     limits: { files: number; bytes: number },
   ) {
+    const folders = Array.isArray(folder) ? folder : [folder];
     const tree = `--work-tree=${workTree}`;
     const listed = await this.git(
       [
@@ -1145,15 +1137,15 @@ export class Repository {
         "--modified",
         "--deleted",
         "--",
-        repoPath(folder),
+        ...folders.map((entry) => repoPath(entry)),
       ],
       { env: { GIT_INDEX_FILE: index } },
     );
-    const records = listed.stdout.toString().split("\0").filter(Boolean);
-    if (records.length === 0) return null;
+    const tagged = recordsOf(listed.stdout);
+    if (tagged.length === 0) return null;
     const deleted = new Set<string>();
     const changed = new Set<string>();
-    for (const record of records) {
+    for (const record of tagged) {
       // A tag, a space, the path: `?` not committed, `C` changed, `R` deleted.
       const [tag, path] = [record.slice(0, 1), record.slice(2)];
       if (tag === "R") deleted.add(path);
@@ -1161,7 +1153,7 @@ export class Repository {
     }
     const paths = [...changed].filter((path) => !deleted.has(path));
     if (paths.length > limits.files) {
-      throw new InvalidRequest(`More than ${limits.files} files changed in ${folder}`);
+      throw new InvalidRequest(`More than ${limits.files} files changed in ${folders.join(", ")}`);
     }
     if (paths.length === 0) return [];
     for (const path of paths) repoPath(path);
@@ -1174,9 +1166,11 @@ export class Repository {
         input: `${paths.join("\0")}\0`,
       });
       const staged = await this.git(["ls-files", "-z", "-s"], { env: { GIT_INDEX_FILE: probe } });
-      for (const record of staged.stdout.toString().split("\0").filter(Boolean)) {
-        const mode = record.slice(0, record.indexOf(" "));
-        const path = record.slice(record.indexOf("\t") + 1);
+      for (const record of recordsOf(staged.stdout)) {
+        const {
+          fields: [mode],
+          path,
+        } = entryOf(record);
         if (mode !== "100644" && mode !== "100755") {
           throw new InvalidRequest(
             mode === "120000" ? `${path} is a symbolic link` : `${path} is not a plain file`,
@@ -1227,10 +1221,12 @@ export class Repository {
     const blobs = new Map<string, string>();
     if (files.length > 0) {
       const { stdout } = await this.git(["ls-tree", "-z", head, "--", ...files]);
-      for (const record of stdout.toString().split("\0").filter(Boolean)) {
-        const tab = record.indexOf("\t");
-        const [, kind, sha] = record.slice(0, tab).split(" ");
-        if (kind === "blob") blobs.set(record.slice(tab + 1), sha!);
+      for (const record of recordsOf(stdout)) {
+        const {
+          fields: [, kind, sha],
+          path,
+        } = entryOf(record);
+        if (kind === "blob") blobs.set(path, sha!);
       }
     }
     return { head, files: files.map((path) => ({ path, sha: blobs.get(path) ?? null })) };
@@ -1284,7 +1280,13 @@ export class Repository {
    * Merges two texts typed over the same one, as `git merge-file` does (ADR 0034): the changes of
    * both, and conflict markers where both changed the same lines.
    */
-  async mergeTexts(input: { ours: string; ancestor: string; theirs: string }) {
+  async mergeTexts(input: {
+    ours: string;
+    ancestor: string;
+    theirs: string;
+    /** Names for the two sides in the marks; by default those the console reads. */
+    labels?: { ours: string; theirs: string } | undefined;
+  }) {
     const [ours, ancestor, theirs] = await Promise.all([
       this.writeText(input.ours),
       this.writeText(input.ancestor),
@@ -1296,12 +1298,13 @@ export class Repository {
         "-p",
         "--object-id",
         "-L",
-        // The label the console reads as a conflict still to settle (`CONFLICT_MARKER`).
-        "Your draft",
+        // The label the console reads as a conflict still to settle (`CONFLICT_MARKER`); an update
+        // of an extension names its two sides, and the console reads any mark (`draftConflicts`).
+        input.labels?.ours ?? "Your draft",
         "-L",
         "Base",
         "-L",
-        "Saved by someone else",
+        input.labels?.theirs ?? "Saved by someone else",
         ours,
         ancestor,
         theirs,
@@ -1569,6 +1572,7 @@ export class Repository {
       base,
       state,
       conflicts,
+      marked: await this.markedBetween(base ?? targetHead ?? (await this.emptyTree()), sourceHead),
       commits: await this.commitsBetween(sourceHead, targetHead, limits.commits),
       files: await this.filesBetween(
         base ?? targetHead ?? (await this.emptyTree()),
@@ -1603,9 +1607,7 @@ export class Repository {
       "--",
       repoPath(limits.folder),
     ]);
-    return stdout
-      .toString()
-      .split("\0")
+    return recordsOf(stdout)
       .filter((path) => path.endsWith("/migration.sql"))
       .slice(0, limits.files);
   }
@@ -1982,10 +1984,7 @@ export class Repository {
     if (tip === null) return [];
     const { stdout } = await this.git(["diff-tree", "-r", "-z", "--name-only", last, tip]);
     const written = new Set(files.map((file) => file.path));
-    const paths = stdout
-      .toString()
-      .split("\0")
-      .filter((path) => written.has(path));
+    const paths = recordsOf(stdout).filter((path) => written.has(path));
     const texts = await this.readTexts(
       paths.map((path) => `${tip}:${path}`),
       maxBytes,
@@ -1999,11 +1998,7 @@ export class Repository {
   /** The folders of `apps/` in a commit. */
   private async appsOf(commit: string) {
     const { stdout } = await this.git(["ls-tree", "-d", "-z", "--name-only", commit, "apps/"]);
-    return stdout
-      .toString()
-      .split("\0")
-      .filter(Boolean)
-      .map((path) => path.slice("apps/".length));
+    return recordsOf(stdout).map((path) => path.slice("apps/".length));
   }
 
   /**
@@ -2128,7 +2123,7 @@ export class Repository {
       "--",
       `${repoPath(folder)}/`,
     ]);
-    return stdout.toString().split("\0").filter(Boolean);
+    return recordsOf(stdout);
   }
 
   /** The tree of a commit. */
@@ -2282,7 +2277,7 @@ export class Repository {
       objectId(from),
       objectId(to),
     ]);
-    return stdout.toString().split("\0").filter(Boolean);
+    return recordsOf(stdout);
   }
 
   /** The files a folder has in a commit and had not in another, those only moved left out. */
@@ -2299,7 +2294,7 @@ export class Repository {
       "--",
       repoPath(folder),
     ]);
-    return stdout.toString().split("\0").filter(Boolean);
+    return recordsOf(stdout);
   }
 
   /** The best commit two commits share, or null when their histories have none. */
@@ -2370,6 +2365,41 @@ export class Repository {
     return { total, items };
   }
 
+  /**
+   * The files the source changed or added that still hold the marks git puts where two changes
+   * touch the same lines (an update of an extension that met a hand edit): both ends of a mark must
+   * be there, so a line of a document that only looks like one does not count. Merged into the
+   * target they would break its code (#1462). Binary files are skipped.
+   */
+  private async markedBetween(from: string, to: string) {
+    const changed = await this.git([
+      "diff-tree",
+      "-r",
+      "-z",
+      "--name-only",
+      "--diff-filter=AMRC",
+      "--no-commit-id",
+      from,
+      to,
+      "--",
+    ]);
+    const paths = new Set(changed.stdout.toString().split("\0").filter(Boolean));
+    if (paths.size === 0) return [];
+    // Exit 1 is "nothing found".
+    const found = await this.git(
+      ["grep", "-I", "-l", "-z", "--all-match", "-e", "^<<<<<<< ", "-e", "^>>>>>>> ", to, "--"],
+      { accept: (code) => code === 1 },
+    );
+    const prefix = `${to}:`;
+    return found.stdout
+      .toString()
+      .split("\0")
+      .filter((entry) => entry.startsWith(prefix))
+      .map((entry) => entry.slice(prefix.length))
+      .filter((path) => paths.has(path))
+      .sort();
+  }
+
   /** The files `to` changed from `from`, renames found: the first `limit`, and how many. */
   private async filesBetween(from: string, to: string, limit: number) {
     const { stdout } = await this.git([
@@ -2424,7 +2454,7 @@ export class Repository {
       "--",
       folder,
     ]);
-    return this.readMigrations(source, stdout, limits);
+    return this.readMigrations(source, recordsOf(stdout), limits);
   }
 
   /**
@@ -2433,13 +2463,8 @@ export class Repository {
    */
   async snapshots(branch: string, limits: CompareLimits["migrations"]) {
     const head = await this.requireHead(branch);
-    const folder = repoPath(limits.folder);
-    const { stdout } = await this.git(["ls-tree", "-r", "-z", "--name-only", head, "--", folder]);
-    const files = await this.readMigrationFiles(head, stdout, "snapshot.json", limits);
-    const paths = stdout
-      .toString()
-      .split("\0")
-      .filter((path) => path !== "");
+    const paths = await this.pathsUnder(head, limits.folder);
+    const files = await this.readMigrationFiles(head, paths, "snapshot.json", limits);
     return { head, paths, files };
   }
 
@@ -2451,15 +2476,13 @@ export class Repository {
 
   /** The `migration.sql` files a commit or a tree has, read as `migrationsBetween` reads them. */
   private async migrationsOf(tree: string, limits: CompareLimits["migrations"]) {
-    const folder = repoPath(limits.folder);
-    const { stdout } = await this.git(["ls-tree", "-r", "-z", "--name-only", tree, "--", folder]);
-    return this.readMigrations(tree, stdout, limits);
+    return this.readMigrations(tree, await this.pathsUnder(tree, limits.folder), limits);
   }
 
   /** The text of the migrations among the paths git listed, in a commit or a tree. */
   private async readMigrations(
     tree: string,
-    listed: Buffer,
+    listed: string[],
     limits: CompareLimits["migrations"],
   ): Promise<ComparedMigration[]> {
     const files = await this.readMigrationFiles(tree, listed, "migration.sql", limits);
@@ -2469,14 +2492,12 @@ export class Repository {
   /** The text of one file of each migration, `name`, among the paths git listed. */
   private async readMigrationFiles(
     tree: string,
-    listed: Buffer,
+    listed: string[],
     name: "migration.sql" | "snapshot.json",
     limits: CompareLimits["migrations"],
   ) {
     const folder = repoPath(limits.folder);
     const paths = listed
-      .toString()
-      .split("\0")
       .filter((path) => {
         if (!path.startsWith(`${folder}/`)) return false;
         const [migration, file, ...deeper] = path.slice(folder.length + 1).split("/");
@@ -2490,6 +2511,15 @@ export class Repository {
     );
     return paths.map((path, index) => ({ path, text: texts[index] ?? null }));
   }
+}
+
+/** The records git lists, each ended by a NUL. */
+const recordsOf = (output: Buffer) => output.toString().split("\0").filter(Boolean);
+
+/** A record of `ls-tree` or `ls-files -s`: what git says of an entry, a tab, its path. */
+function entryOf(record: string) {
+  const tab = record.indexOf("\t");
+  return { fields: record.slice(0, tab).split(/\s+/), path: record.slice(tab + 1) };
 }
 
 /** How many files in conflict have their texts read at a time. */

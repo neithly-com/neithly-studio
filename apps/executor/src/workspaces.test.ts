@@ -516,6 +516,7 @@ export class OrdersModule {}
         // Its key, its values and why, for the console to say it in the language it shows.
         key: "problem.breaking",
         values: {
+          name: expect.any(String),
           reasons: "step label removed",
           commit: first.body.commit.slice(0, 7),
           kept: 1,
@@ -529,7 +530,11 @@ export class OrdersModule {}
             message: "step label removed",
           },
         ],
-        message: `Breaking change without a new version: step label removed since commit ${first.body.commit.slice(0, 7)}, where version 1 started. The runs started before would no longer find their steps: keep the old code in ship-order.v1.workflow.ts and move to version 2.`,
+        message: expect.stringMatching(
+          new RegExp(
+            `can no longer resume its runs under way: step label removed since commit ${first.body.commit.slice(0, 7)}, where version 1 started. Create version 2: the old code stays in ship-order.v1.workflow.ts for them.$`,
+          ),
+        ),
         path,
         at: expect.objectContaining({ line: 2 }),
         // The newest code of the version still compatible: runs started after « notify » was
@@ -1136,6 +1141,21 @@ describe("the drafts of a branch", () => {
     expect(both.body.content).toContain(
       "<<<<<<< Your draft\nDeux\n=======\nTWO\n>>>>>>> Saved by someone else",
     );
+    // An update of an extension names its two sides in the marks (#1462).
+    const named = await api("post", `/v1/projects/${id}/merges/texts`)
+      .send({
+        ours: "one\nDeux\nthree\nfour\nfive\n",
+        ancestor,
+        theirs: "one\nTWO\nthree\nfour\nfive\n",
+        labels: { ours: "Today", theirs: "Update of Basic Auth 1.2.0" },
+      })
+      .expect(200);
+    expect(named.body.content).toContain(
+      "<<<<<<< Today\nDeux\n=======\nTWO\n>>>>>>> Update of Basic Auth 1.2.0",
+    );
+    await api("post", `/v1/projects/${id}/merges/texts`)
+      .send({ ours: "a", ancestor: "b", theirs: "c", labels: { ours: "x\ny", theirs: "z" } })
+      .expect(400);
     await api("post", `/v1/projects/${id}/merges/texts`)
       .send({ ours: "a", ancestor: "b" })
       .expect(400);

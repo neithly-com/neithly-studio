@@ -193,6 +193,7 @@ export function breakingWithoutVersion(
     severity: "error",
     code: "breaking-without-version",
     ...said("problem.breaking", {
+      name: now.name ?? now.slug ?? now.declaredAs ?? path,
       reasons: raise.reasons.map((reason) => reason.message).join(", "),
       commit: started.commit.slice(0, 7),
       kept: raise.kept,

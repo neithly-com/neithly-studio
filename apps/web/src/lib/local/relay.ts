@@ -241,7 +241,7 @@ async function transport(
   url: URL,
   sent?: Sent,
 ): Promise<Answer> {
-  const page = target.key === "" && !url.pathname.endsWith("/docs-json");
+  const page = target.key === "" && !/\/(swagger|docs)-json$/.test(url.pathname);
   const { method, headers, body, signal, redirect } = requestOf(target, undefined, sent);
   let response: Response;
   try {

@@ -408,6 +408,8 @@ export const REPOSITORY_PROBLEMS = [
   "has_remote",
   "no_remote",
   "workspace_exists",
+  /** The npm registry of the installation does not answer (ADR 0089). */
+  "registry_unavailable",
   "branch_exists",
   /** The branch moved since the change was made. */
   "branch_moved",
@@ -459,6 +461,8 @@ export const REPOSITORY_PROBLEMS = [
   "migration_writing",
   /** It could not be written, and the target is the branch of a protected environment. */
   "migration_unwritten",
+  /** The source still holds conflict marks (an update of an extension): settle them first. */
+  "conflict_marks_left",
   /** The formatter cannot read the code: `said` is why, in its own words. */
   "unformatted",
   /** Code nested too deep for the formatter. */
@@ -863,7 +867,9 @@ const CONFLICT_MARKERS = [CONFLICT_MARKER, "<<<<<<< Votre brouillon"];
 
 /** Whether a draft still has conflicts to settle. */
 export const draftConflicts = (text: string) =>
-  CONFLICT_MARKERS.some((marker) => text.includes(marker));
+  CONFLICT_MARKERS.some((marker) => text.includes(marker)) ||
+  // The labels a merge of an extension's update gives its two sides are its own (#1462).
+  (/^<<<<<<< .+$/m.test(text) && /^>>>>>>> .+$/m.test(text));
 
 export const commitDraftsSchema = z.object({
   branch: branchNameSchema,
@@ -1078,6 +1084,13 @@ export const jobSchema = z.object({
    * was saved. None: the commit alone.
    */
   drafts: z.object({ count: z.int(), savedAt: datetime }).optional(),
+  /**
+   * A checks job: what the checks the extensions bring found (ADR 0092), each with the file of the
+   * project it speaks of. Absent when they found nothing, or did not run.
+   */
+  problems: z
+    .array(z.object({ file: z.string(), path: z.string().optional(), message: z.string() }))
+    .optional(),
   /** A migrations job: the answers drizzle-kit was given, when it was given some. */
   hints: z.array(migrationHintSchema).optional(),
   /** A migrations job drizzle-kit stopped on a rename it could not tell: what it asked. */
@@ -1135,6 +1148,7 @@ export const jobsSchema = z.object({ jobs: z.array(jobSchema) });
 
 /** The tests of a branch, as they are committed (ADR 0042). */
 export const startTestsSchema = z.object({ branch: branchNameSchema });
+export type StartTests = z.output<typeof startTestsSchema>;
 
 export const startChecksSchema = z.object({
   branch: branchNameSchema,
@@ -1144,6 +1158,7 @@ export const startChecksSchema = z.object({
    */
   drafts: z.boolean().default(false),
 });
+export type StartChecks = z.output<typeof startChecksSchema>;
 
 /**
  * What a person decides for a column Dev would refuse (ADR 0087). `value` fills the rows there
@@ -1268,6 +1283,7 @@ export const jobsQuerySchema = z.object({
   /** The jobs of a kind: the checks when none is asked. */
   kind: jobSchema.shape.kind.optional(),
 });
+export type JobsQuery = z.output<typeof jobsQuerySchema>;
 
 export type Job = z.infer<typeof jobSchema>;
 export type MigrationHint = z.infer<typeof migrationHintSchema>;
@@ -1335,7 +1351,42 @@ export const branchComparisonSchema = z.object({
    * read what the database of the target does not have (test of 2026-12-16, N1).
    */
   unwritten: z.enum(["writing", "failed"]).optional(),
+  /**
+   * The files the source changed that still hold conflict marks, as an update of an extension
+   * leaves them where it met a hand edit. The merge is refused while there are some (#1462).
+   */
+  marked: z.array(z.string()).optional(),
 });
+
+/**
+ * What the extensions of the two branches would contradict once merged (ADR 0091): two branches
+ * right each on its own can need what the other removed or updated. A warning, which refuses no
+ * merge; `conflict` when git cannot put the two lock files together (the merge asks to settle it).
+ */
+export const extensionCheckSchema = z.object({
+  problems: z.array(z.string()),
+  conflict: z.boolean(),
+  /**
+   * What the merge dialog offers to settle a missing extension (mockup 7): the extension that
+   * cannot work, what it lacks, and the extension the source branch removed that would give it back
+   * (`keep`, with the applications it was in), when there is one.
+   */
+  fixes: z.array(
+    z.object({
+      broken: z.object({ key: z.string(), name: z.string() }),
+      lacks: z.string(),
+      keep: z
+        .object({
+          id: z.string(),
+          slug: z.string(),
+          name: z.string(),
+          apps: z.array(z.string()),
+        })
+        .nullable(),
+    }),
+  ),
+});
+export type ExtensionCheck = z.infer<typeof extensionCheckSchema>;
 
 /**
  * Whether the migrations apply once the request is merged, replayed on an empty database (K29):

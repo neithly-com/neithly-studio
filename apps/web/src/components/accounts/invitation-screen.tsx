@@ -18,6 +18,7 @@ import {
 import { Screen } from "#src/components/accounts/session-gate";
 import { useAppForm } from "#src/components/app-form";
 import { PageLoadError } from "#src/components/load-state";
+import { statusOf } from "#src/lib/api-error";
 import { homeLink } from "#src/lib/links";
 
 /**
@@ -39,7 +40,7 @@ export function InvitationScreen({ token }: { token: string }) {
       try {
         await acceptInvitation({ ...value, token });
       } catch (error) {
-        if ((error as { status?: number }).status === 409) {
+        if (statusOf(error) === 409) {
           throw Object.assign(new Error(t("accounts:accept.taken")), { status: 409 });
         }
         throw error;
@@ -49,7 +50,7 @@ export function InvitationScreen({ token }: { token: string }) {
       await navigate(homeLink());
     },
   });
-  if (invitation.isError && (invitation.error as unknown as { status?: number }).status === 404) {
+  if (invitation.isError && statusOf(invitation.error) === 404) {
     return (
       <Screen
         icon={<UserRoundPlus />}

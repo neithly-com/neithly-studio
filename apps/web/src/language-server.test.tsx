@@ -857,14 +857,42 @@ export class OutsideWorkflow {
         .toBeVisible();
     });
 
-    it("never says there is no error when TypeScript does not start", async () => {
+    it("never says there is no error when TypeScript does not start, and says why", async () => {
       closeWith = 4500;
       commitOf("apps/api/src/main.ts", "const count = 3;\n");
       const dialog = await opened();
-      await expect
-        .element(dialog.getByText("TypeScript n'a pas pu vérifier les fichiers du commit."))
-        .toBeVisible();
+      await expect.element(dialog.getByText(/Le serveur TypeScript ne répond pas/)).toBeVisible();
       await expect.element(dialog.getByText(/Aucune erreur/)).not.toBeInTheDocument();
+    });
+
+    // The executor closes a server idle for 30 minutes (4408); the client never connected again by
+    // itself, so a window opened after a pause said « could not check » for good.
+    it("connects again by itself when the server was closed for being idle", async () => {
+      closeWith = 4408;
+      commitOf("apps/api/src/main.ts", "const count = 3;\n");
+      const dialog = await opened();
+      await expect.poll(() => urls.length).toBeGreaterThanOrEqual(1);
+      closeWith = undefined;
+      await expect
+        .element(dialog.getByText(/Aucune erreur TypeScript/), { timeout: 8000 })
+        .toBeVisible();
+      expect(urls.length).toBeGreaterThanOrEqual(2);
+    });
+
+    it("says when the project holds its three sessions, tries twice, then leaves « Réessayer »", async () => {
+      closeWith = 4429;
+      commitOf("apps/api/src/main.ts", "const count = 3;\n");
+      const dialog = await opened();
+      await expect
+        .element(dialog.getByText(/déjà trois vérifications TypeScript ouvertes/))
+        .toBeVisible();
+      // The first connection and its two retries, no more.
+      await expect.poll(() => urls.length, { timeout: 8000 }).toBe(3);
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      expect(urls).toHaveLength(3);
+      closeWith = undefined;
+      await dialog.getByRole("button", { name: "Réessayer" }).click();
+      await expect.element(dialog.getByText(/Aucune erreur TypeScript/)).toBeVisible();
     });
   });
 

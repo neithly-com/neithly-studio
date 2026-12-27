@@ -1,6 +1,7 @@
 import { guidePage } from "#src/components/guide/guide";
 import { GUIDE_PAGES, type GuidePage } from "#src/components/guide/guide-pages";
 import { blocksOf } from "#src/components/markdown";
+import { fold } from "#src/lib/fold";
 
 // The search of the guide (R13): read in the browser, over the pages it bundles, section by
 // section, so that a result leads to the place that says what was typed.
@@ -20,12 +21,6 @@ export const plain = (line: string) =>
   line
     .replaceAll(/\[([^[\]]+)\]\([^)\s]+\)/g, "$1")
     .replaceAll(/\*\*|`|(?<![\p{L}\p{N}])[*_]|[*_](?![\p{L}\p{N}])/gu, "");
-
-/**
- * Without case nor accents, so that « evenement » finds « Événement ». Each letter keeps its
- * place, which is where the words found are marked.
- */
-export const fold = (text: string) => text.normalize("NFD").replaceAll(/\p{M}/gu, "").toLowerCase();
 
 function sectionsOfPage(page: GuidePage, language: string): Section[] {
   const { title, body, ids } = guidePage(page, language);

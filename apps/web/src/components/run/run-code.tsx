@@ -16,7 +16,7 @@ import { nodeId } from "#src/components/organigram/outline-words";
 import { Pile } from "#src/components/organigram/pile";
 import { runMarks } from "#src/components/run/run-marks";
 import { InlineCode } from "#src/components/ui/inline-code";
-import { statusOf } from "#src/lib/runs/runs";
+import { statusOf } from "#src/lib/api-error";
 
 type Environment = Project["environments"][number];
 

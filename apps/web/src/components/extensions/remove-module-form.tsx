@@ -11,7 +11,9 @@ import {
   Consequence,
   Consequences,
 } from "#src/components/confirmation";
-import { errorMessage } from "#src/components/form";
+import { useServerMessages } from "#src/components/extensions/server-messages";
+import { FormError } from "#src/components/form";
+import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { Input } from "#src/components/ui/input";
@@ -34,16 +36,23 @@ export function RemoveModuleForm({
   onRemoved: (result: AddedExtension) => void;
   onBack: () => void;
 }) {
-  const { t } = useTranslation(["extensions", "common"]);
+  const { t, i18n } = useTranslation(["extensions", "common"]);
   const typed = useId();
+  const { say, refusal } = useServerMessages();
   const [deleteTables, setDeleteTables] = useState(false);
   const [confirm, setConfirm] = useState("");
+  // The extensions that need it go with it when the person says so (ADR 0091).
+  const [withDependants, setWithDependants] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const preview = useQuery({
-    queryKey: ["extension-removal", project.id, extension.id, branch, deleteTables],
+    queryKey: ["extension-removal", project.id, extension.id, branch, deleteTables, withDependants],
     queryFn: () =>
-      previewProjectExtensionRemoval(project.id, extension.id, { branch, deleteTables }),
+      previewProjectExtensionRemoval(project.id, extension.id, {
+        branch,
+        deleteTables,
+        withDependants,
+      }),
     retry: false,
   });
   const shown = preview.data;
@@ -61,11 +70,13 @@ export function RemoveModuleForm({
         await removeProjectExtension(project.id, extension.id, {
           branch,
           deleteTables,
+          withDependants,
           ...(deleteTables ? { confirm } : {}),
         }),
       );
     } catch (error) {
-      setFailure(t("remove.failed", { reason: errorMessage(error as Error) }));
+      const reason = refusal(error, extension.name) ?? repositoryRefusal(error as Error);
+      setFailure(t("remove.failed", { reason }));
     } finally {
       setBusy(false);
     }
@@ -92,15 +103,61 @@ export function RemoveModuleForm({
             role={preview.isError ? "alert" : undefined}
           >
             {preview.isError
-              ? t("add.previewFailed", { reason: errorMessage(preview.error as Error) })
+              ? t("add.previewFailed", { reason: repositoryRefusal(preview.error as Error) })
               : t("add.previewing")}
           </p>
         ) : shown.problems.length > 0 ? (
           <Consequence tone="lost" alert label={t("remove.problems")}>
-            {shown.problems}
+            {shown.problems.map((problem) => say(shown.said, problem))}
           </Consequence>
         ) : (
           <>
+            {/* What the extension says of its own removal (ADR 0091), in the language of the console. */}
+            {shown.notices.map((notice) => (
+              <Consequence
+                key={notice.key}
+                tone="warning"
+                title={notice.title[i18n.language] ?? notice.title.en ?? ""}
+              >
+                {notice.text[i18n.language] ?? notice.text.en ?? ""}
+              </Consequence>
+            ))}
+            {shown.notices.map(
+              (notice) =>
+                notice.list !== undefined &&
+                notice.list.rows.length > 0 && (
+                  <div key={`${notice.key}-list`} className="overflow-hidden rounded-lg border">
+                    <table
+                      className="w-full text-sm"
+                      aria-label={notice.title[i18n.language] ?? notice.title.en ?? notice.name}
+                    >
+                      <thead className="sr-only">
+                        <tr>
+                          {notice.list.columns.map((title, index) => (
+                            <th key={index}>{title[i18n.language] ?? title.en ?? ""}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {notice.list.rows.map((row, line) => (
+                          <tr key={line} className="border-b last:border-b-0">
+                            {row.map((cell, index) => (
+                              <td
+                                key={index}
+                                className={index === 0 ? "px-3 py-1.5 font-mono" : "px-3 py-1.5"}
+                              >
+                                {typeof cell === "string"
+                                  ? cell
+                                  : (cell[i18n.language] ?? cell.en ?? "")}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ),
+            )}
             <Consequence tone="lost" title={t("remove.leaves")}>
               {[
                 t("remove.files", { count: removed, branch }),
@@ -116,12 +173,31 @@ export function RemoveModuleForm({
             )}
             {shown.warnings.length > 0 && (
               <Consequence tone="note" label={t("remove.warnings")}>
-                {shown.warnings}
+                {shown.warnings.map((warning) => say(shown.said, warning))}
               </Consequence>
             )}
           </>
         )}
       </Consequences>
+      {shown !== undefined && shown.neededBy.length > 0 && (
+        <div className="flex flex-col gap-1.5 text-sm">
+          <p>
+            <span className="text-muted-foreground">{t("remove.neededBy")} </span>
+            {shown.neededBy.map((each) => each.name).join(", ")}
+          </p>
+          <p className="text-xs text-muted-foreground">{t("remove.neededByHint")}</p>
+          <label className="flex items-center gap-2">
+            <Checkbox
+              checked={withDependants}
+              disabled={busy}
+              onChange={(event) => setWithDependants(event.target.checked)}
+            />
+            {t("remove.withDependants", {
+              names: shown.neededBy.map((each) => each.name).join(", "),
+            })}
+          </label>
+        </div>
+      )}
       {(shown?.tables.length ?? 0) > 0 && (
         <label className="flex items-center gap-2 text-sm">
           <Checkbox
@@ -151,11 +227,7 @@ export function RemoveModuleForm({
           />
         </div>
       )}
-      {failure !== undefined && (
-        <p role="alert" className="text-sm text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure !== undefined && <FormError message={failure} />}
       <ConfirmActions>
         <Button type="button" variant="ghost" disabled={busy} onClick={onBack}>
           {t("remove.back")}

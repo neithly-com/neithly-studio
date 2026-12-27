@@ -24,6 +24,7 @@
     "@repo/env": "workspace:*",
     "@repo/extensions": "workspace:*",
     "@repo/logger": "workspace:*",
+    "@repo/schemas": "workspace:*",
     "@t3-oss/env-core": "catalog:",
     "ioredis": "catalog:",
     "nestjs-pino": "catalog:",
@@ -33,6 +34,7 @@
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",
     "ws": "catalog:",
+    "yaml": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

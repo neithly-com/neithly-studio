@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+import { eventName, KEPT_IN_PACKAGE } from "./event-files";
+import { SERVICES } from "./services";
+import { tablePrefix } from "./short-writing";
+import { parseRange } from "./versions";
+
 /**
  * The plan of an extension (ADR 0051): what installing it does to a project, for one combination
  * of its plan settings. A closed list of operations, each one the tool knows how to show, apply and
@@ -32,7 +37,17 @@ const packagePath = z
   );
 
 /** An npm package name, scoped or not. */
-const npmName = z.string().regex(/^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/);
+export const npmName = z.string().regex(/^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/);
+
+/**
+ * The versions an extension asks of a package, in one word: `^1.2.0`, `~1.2.0` or `1.2.0`. It is
+ * written as it is in the catalog of the project, where `>=1.0.0 <2.0.0` would not be read.
+ */
+export const npmRange = z
+  .string()
+  .max(100)
+  .regex(/^[\^~]?\d[\w.+-]*$/)
+  .refine((text) => parseRange(text) !== undefined);
 
 const operationSchema = z.discriminatedUnion("op", [
   z.object({
@@ -44,7 +59,7 @@ const operationSchema = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("dependency"),
     /** Added to the catalog of the project, by name and range. */
-    catalog: z.record(npmName, z.string().min(1).max(100)),
+    catalog: z.record(npmName, npmRange),
   }),
   z.object({
     op: z.literal("table"),
@@ -65,6 +80,25 @@ const operationSchema = z.discriminatedUnion("op", [
   }),
   z.object({ op: z.literal("node"), file: packagePath, category: z.string().regex(ID) }),
   z.object({ op: z.literal("workflow"), file: packagePath }),
+  /** An event of the extension, which the workflows of the project may start on (ADR 0097). */
+  z.object({
+    op: z.literal("event"),
+    file: packagePath,
+    /** The text it is shown by: its file is what names it. */
+    label: z.string().min(1).max(200),
+  }),
+  /**
+   * A workflow of the project the extension runs in the request, in its own transaction, and waits
+   * for (`engine.callWorkflow`): the application needs the workflow engine, and the project the
+   * workflow. By its slug.
+   */
+  z.object({ op: z.literal("call"), workflow: z.string().regex(ID) }),
+  /** A service of the project it asks for (ADR 0104), whoever answers it. */
+  z.object({ op: z.literal("ask"), service: z.string().regex(ID) }),
+  /** A service it can answer, if the project chooses it. */
+  z.object({ op: z.literal("answer"), service: z.string().regex(ID), file: packagePath }),
+  /** A check of its own rules, run in the executor with the checks of the project (ADR 0092). */
+  z.object({ op: z.literal("check"), file: packagePath }),
   z.object({
     op: z.literal("env"),
     name: z.string().regex(ENV_NAME),
@@ -101,18 +135,21 @@ const SUFFIXES: Partial<Record<PlanOperation["op"], readonly string[]>> = {
   route: [".route.ts"],
   provider: [".provider.ts"],
   node: [".node.ts"],
-  workflow: [".workflow.ts", ".function.ts", ".event.ts"],
+  workflow: [".workflow.ts"],
+  event: [".event.ts"],
+  answer: [".answer.ts"],
   hook: [".hook.ts"],
+  check: [".check.ts"],
 };
 
 /**
  * What is wrong with a plan for the extension of `slug` (its name), one line each, beyond its shape:
  * a name without the prefix of the extension, a file the plan does not copy or of the wrong suffix,
- * the same table, route or variable twice.
+ * the same table, route, variable, event or service twice.
  */
 export function problemsOfPlan(plan: Plan, slug: string): string[] {
   const problems: string[] = [];
-  const tablePrefix = `${slug.replaceAll("-", "_")}_`;
+  const prefix = tablePrefix(slug);
   const envPrefix = `${slug.toUpperCase().replaceAll("-", "_")}_`;
   const copied = new Set(
     plan.operations.flatMap((each) => (each.op === "files" ? each.paths : [])),
@@ -130,13 +167,15 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
       }
       const suffixes = SUFFIXES[operation.op] ?? [];
       if (!suffixes.some((suffix) => operation.file.endsWith(suffix))) {
-        problems.push(`${at}.file: a ${operation.op} is in a file ending ${suffixes.join(" or ")}`);
+        problems.push(
+          `${at}.file: ${/^[aeiou]/.test(operation.op) ? "an" : "a"} ${operation.op} is in a file ending ${suffixes.join(" or ")}`,
+        );
       }
     }
     switch (operation.op) {
       case "table":
-        if (!operation.name.startsWith(tablePrefix)) {
-          problems.push(`${at}.name: a table of the extension starts with ${tablePrefix}`);
+        if (!operation.name.startsWith(prefix)) {
+          problems.push(`${at}.name: a table of the extension starts with ${prefix}`);
         }
         once(`table ${operation.name}`, `The table ${operation.name}`);
         break;
@@ -151,6 +190,37 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
           `route ${operation.method} ${operation.path}`,
           `The route ${operation.method} ${operation.path}`,
         );
+        break;
+      case "event": {
+        const name = eventName(operation.file);
+        if (!ID.test(name)) {
+          problems.push(
+            `${at}.file: ${operation.file} names an event, in lowercase words joined by dashes: payment-received.event.ts`,
+          );
+        }
+        // Where the tool keeps those a later release drops.
+        if (operation.file.startsWith(KEPT_IN_PACKAGE)) {
+          problems.push(`${at}.file: ${KEPT_IN_PACKAGE} is the folder of the tool`);
+        }
+        once(`event ${name}`, `The event ${name}`);
+        break;
+      }
+      case "ask":
+      case "answer":
+        if (!(SERVICES as readonly string[]).includes(operation.service)) {
+          problems.push(
+            `${at}.service: this version of the tool has no service ${operation.service}`,
+          );
+        }
+        once(
+          `${operation.op} ${operation.service}`,
+          operation.op === "ask"
+            ? `The request for ${operation.service}`
+            : `The answer to ${operation.service}`,
+        );
+        break;
+      case "call":
+        once(`call ${operation.workflow}`, `The call of ${operation.workflow}`);
         break;
       case "provider":
         once(

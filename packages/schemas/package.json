@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./builds": "./src/builds.ts",
     "./say": "./src/say.ts",
     "./words.json": "./src/words.json"
   },
@@ -16,6 +17,7 @@
   "dependencies": {
     "@repo/extensions": "workspace:*",
     "@repo/words": "workspace:*",
+    "yaml": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

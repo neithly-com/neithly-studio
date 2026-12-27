@@ -10,6 +10,7 @@
         "TOOLCHAINS_DIR",
         "EXTENSIONS_DIR",
         "ISOLATE",
+        "SHARED_PACKAGES",
         "COMMAND_TIMEOUT_MS",
         "ALLOW_FILE_REMOTES",
         "PNPM",

@@ -1,14 +1,18 @@
 import { Tabs } from "@base-ui/react/tabs";
 import {
+  aliasOf,
   type ColumnRename,
   constraintsOf,
   declarationGaps,
   editWorkflow,
+  eventsOfApp,
   fieldKindOf,
+  type IndexedEvent,
   type IndexedTable,
   type IndexedWorkflow,
   KEPT_VERSION,
   keyBefore,
+  moveRouteBefore,
   kindOfPath,
   namesAt,
   rowNames,
@@ -19,6 +23,7 @@ import {
   toolNames,
   turnProblems,
   type Problem,
+  walkOutline,
 } from "@repo/element-index";
 import { draftConflicts } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
@@ -45,7 +50,6 @@ import {
   Workflow,
 } from "lucide-react";
 import {
-  Activity,
   lazy,
   type ReactNode,
   Suspense,
@@ -69,6 +73,7 @@ import {
   saveDraft,
   useReadDraft,
   useReadRepositoryFile,
+  getReadApplicationDocumentationUrl,
 } from "#src/api/generated/api";
 import type { DraftsDraftsItem, Project } from "#src/api/generated/api.schemas";
 import { BinaryFile, DownloadFile } from "#src/components/binary-file";
@@ -96,28 +101,26 @@ import {
   type KnownFunctionStep,
   type KnownWorkflow,
 } from "#src/components/organigram/add-part-menu";
-import { ConstantsContext, useConstants } from "#src/components/organigram/constants";
+import { ChartPane } from "#src/components/organigram/chart-pane";
+import { useConstants } from "#src/components/organigram/constants";
 import {
   completerIn,
   diagnoserIn,
-  positionAt,
   useExpressionDocument,
   valueStart,
 } from "#src/components/organigram/expression-completion";
 import { routesOf } from "#src/components/organigram/http-routes";
-import { MovableParts } from "#src/components/organigram/moving/movable-parts";
+import { missingRequired } from "#src/components/organigram/missing-columns";
 import { useChosenParts } from "#src/components/organigram/moving/use-chosen-parts";
 import { useUndoKeys } from "#src/components/organigram/moving/use-undo-keys";
-import { NodeMenu, type OpenFor } from "#src/components/organigram/node-menu";
-import { Organigram } from "#src/components/organigram/organigram";
+import { type OpenFor } from "#src/components/organigram/node-menu";
 import { nodeId, undoesStep } from "#src/components/organigram/outline-words";
 import type {
   KnownApplication,
   KnownTable,
   ValuesContext,
 } from "#src/components/organigram/part-values";
-import { Pile } from "#src/components/organigram/pile";
-import { partHolding, partName, ProblemsContext } from "#src/components/organigram/problem-mark";
+import { partHolding, partName } from "#src/components/organigram/problem-mark";
 import { RouteAccess } from "#src/components/organigram/route-access";
 import { RouteField } from "#src/components/organigram/route-field";
 import { StartField } from "#src/components/organigram/start-field";
@@ -133,9 +136,11 @@ import {
   WorkflowSettings,
 } from "#src/components/organigram/workflow-settings";
 import { type CodeError, type OpenProblems, problemKey } from "#src/components/problems/listed";
+import { riskOf } from "#src/components/problems/runs-at-risk";
 import { ReferencesPanel } from "#src/components/references-panel";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { SavedElsewhere } from "#src/components/saved-elsewhere";
+import { useServiceProblems } from "#src/components/service-problems";
 import { keyOffset, TableForm, type TableFormEdits } from "#src/components/table-form";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
@@ -158,10 +163,11 @@ import {
   type useLanguageServer,
 } from "#src/components/use-language-server";
 import { WritersOnly } from "#src/components/writers-only";
+import { answeredProblem } from "#src/lib/api-error";
 import { useFrameworkOf } from "#src/lib/applications-read";
 import { parseCsv } from "#src/lib/data/csv";
 import { wordsOf } from "#src/lib/data/type-words";
-import { isIdentifier } from "#src/lib/editor/code-locations";
+import { isIdentifier, positionIn } from "#src/lib/editor/code-locations";
 import { draftQueue } from "#src/lib/editor/draft-queue";
 import {
   type FileLanguage,
@@ -189,7 +195,7 @@ import { hideToast, showToast, useToast } from "#src/lib/toasts";
 import { copyText } from "#src/lib/ui/clipboard";
 import { handOffFocus } from "#src/lib/ui/focus";
 import { KEYMAP, useShortcut } from "#src/lib/ui/keymap";
-import { saidText } from "#src/lib/ui/said";
+import { partsOf, saidText } from "#src/lib/ui/said";
 import { TAB_ID } from "#src/lib/ui/tab-id";
 import { cn } from "#src/lib/utils";
 
@@ -289,6 +295,7 @@ export function FilePane({
   at,
   onArrived,
   onOpen,
+  onNewWorkflow,
   onErrors,
   installDue = false,
   silent = false,
@@ -316,6 +323,8 @@ export function FilePane({
   onArrived?: (() => void) | undefined;
   /** Opens another file of the branch: the event that starts a workflow, a definition. */
   onOpen?: ((path: string, at?: CodeTarget) => void) | undefined;
+  /** Opens the creation of a workflow, for the route that needs one. */
+  onNewWorkflow?: (() => void) | undefined;
   /** How many errors TypeScript finds in the file, each time it says them again (J35). */
   onErrors?: ((path: string, errors: CodeError[]) => void) | undefined;
   /** An install is due: a module not found is not counted in the status bar (H1). */
@@ -443,14 +452,21 @@ export function FilePane({
   // Drafts included: what a creation just saved is known before its commit.
   const index = useIndexWithDrafts(project.id, branch);
   const read = useElementFile(path, shown);
+  const serviceProblems = useServiceProblems(project.id, branch, read, index.drafts?.drafts ?? []);
   // Once per reading: what reads the outline reads it again only when it changes.
   const elementFile = useMemo(
     () =>
       read && {
         ...read,
         elements: read.elements.map((element) => withKnownTrigger(element, index.data)),
+        problems: [
+          ...read.problems,
+          ...serviceProblems.filter(
+            (problem) => !read.problems.some((own) => own.message === problem.message),
+          ),
+        ],
       },
-    [read, index.data],
+    [read, index.data, serviceProblems],
   );
   const workflow = elementFile?.elements.find((element) => element.kind === "workflow");
   const hidden = useHiddenEffects(
@@ -492,7 +508,11 @@ export function FilePane({
   // An event file with no workflow opens on its form (V3-evenement-table), or on its code.
   const event = workflow
     ? undefined
-    : elementFile?.elements.find((element) => element.kind === "event");
+    : elementFile?.elements.find(
+        // That of an extension is written another way than the form does: it shows its code.
+        (element): element is IndexedEvent =>
+          element.kind === "event" && element.extension === undefined,
+      );
   // A table file opens on the form of its tables (J3), or on its code.
   const tablesHere = useMemo(
     () =>
@@ -536,6 +556,22 @@ export function FilePane({
       ),
     [index.data],
   );
+  const allTables = useMemo(
+    () =>
+      (index.data?.elements ?? []).filter(
+        (element): element is IndexedTable => element.kind === "table",
+      ),
+    [index.data],
+  );
+  // The Swagger page of the application of this controller, as Dev serves it.
+  const swaggerUrl = useMemo(() => {
+    const slug = /^apps\/([^/]+)\//.exec(path)?.[1];
+    const application = project.applications.find((each) => each.slug === slug);
+    const dev = project.environments.find((environment) => environment.slug === "dev");
+    return application && dev
+      ? getReadApplicationDocumentationUrl(project.id, dev.id, application.id)
+      : undefined;
+  }, [path, project]);
   const flowView =
     flows.length > 0 && (view === "organigram" || view === "pile") ? view : undefined;
   const eventView = usePreference((preferences) => preferences.eventView);
@@ -562,10 +598,15 @@ export function FilePane({
   // The part whose drawer is open, the part being added, and the edits they write (ADR 0019).
   // An event file has no outline: the constraints of its fields are written in the text it was
   // read in, as the edits of a workflow are.
-  const formed = event !== undefined || tablesHere.length > 0;
+  const formed = event !== undefined || tablesHere.length > 0 || flows.length > 0;
+  // The route shown: its parts are the ones the drawer and the moves read, as those of a workflow.
+  const [flowAt, setFlowAt] = useState(0);
+  const flow = flowView ? flows[Math.min(flowAt, flows.length - 1)] : undefined;
   const edited = useMemo(
-    () => outline ?? (elementFile && formed ? { text: elementFile.text, nodes: [] } : undefined),
-    [outline, elementFile, formed],
+    () =>
+      outline ??
+      (elementFile && formed ? { text: elementFile.text, nodes: flow?.outline ?? [] } : undefined),
+    [outline, elementFile, formed, flow],
   );
   const visual = useVisualEdits({
     projectId: project.id,
@@ -650,15 +691,20 @@ export function FilePane({
       : { text: commands.notice, closeLabel: closeNotice, onClose: commands.clearNotice },
   );
   const moves = useChosenParts({
-    outline: outline?.nodes,
+    outline: outline?.nodes ?? flow?.outline,
     chosen,
     onClose: visual.close,
     onEdit: visual.edit,
     onCheck: visual.check,
     closeNotice,
+    route: flow?.trigger.type === "http" ? flow.at.from : undefined,
   });
   useUndoKeys(
-    codeHidden && !stepsHidden && workflow !== undefined && readOnly === undefined && !mergeLocked,
+    codeHidden &&
+      !stepsHidden &&
+      (workflow !== undefined || flow?.trigger.type === "http") &&
+      readOnly === undefined &&
+      !mergeLocked,
     () => handle.current?.undo(),
     () => handle.current?.redo(),
   );
@@ -861,11 +907,62 @@ export function FilePane({
   useEffect(() => {
     showCodeNow.current = showCode;
   });
+  const refusedToast = (refused: string) => {
+    const key = `fix:${path}`;
+    showToast(key, {
+      text: refused,
+      tone: "error",
+      closeLabel: t("problems.close"),
+      onClose: () => hideToast(key),
+    });
+  };
+  // A write that a restart would do twice: the step in a Transaction, which is done whole or not at
+  // all. Only for a step the outline knows by its name.
+  const wrapStep = (problem: Problem) => {
+    if (problem.code !== "db-write-not-transactional" || workflow?.kind !== "workflow") {
+      return undefined;
+    }
+    let at: number | undefined;
+    walkOutline(workflow.outline, (node) => {
+      if (node.kind === "step" && node.key === problem.values?.step) at ??= node.at.from;
+    });
+    if (at === undefined) return undefined;
+    const part = at;
+    return {
+      label: t("file.wrapStep"),
+      hint: undefined as string | undefined,
+      run: () =>
+        void visual
+          .edit({
+            kind: "wrap",
+            at: part,
+            in: "transaction",
+            key: `${String(problem.values?.step)}-transaction`,
+          })
+          .then((refused) => refused !== undefined && refusedToast(refused)),
+    };
+  };
+  // A route that another takes the requests of: declared before it, since Express takes the first.
+  const routeBefore = (problem: { key: string; values?: Record<string, string | number> }) => {
+    if (problem.key !== "problem.routeCaptured") return undefined;
+    const [route, other] = [String(problem.values?.route), String(problem.values?.other)];
+    return {
+      label: t("file.routeBefore", { route }),
+      hint: undefined as string | undefined,
+      run: () => {
+        const text = handle.current?.text();
+        if (text === undefined) return;
+        const moved = moveRouteBefore({ path, text, route, before: other });
+        if ("refused" in moved) refusedToast(moved.refused);
+        else handle.current?.replace(moved.text);
+      },
+    };
+  };
   // The problems of the file go to the list of the top bar, with what the pane does for each.
   const found = [
     ...[...(elementFile?.problems ?? []), ...hidden].map((problem) => ({
       problem,
-      action: undefined,
+      action: wrapStep(problem),
     })),
     ...gaps.map(({ problem, missing }) => ({
       problem,
@@ -919,7 +1016,7 @@ export function FilePane({
             : undefined,
       };
     }),
-    ...ofProject.map((problem) => ({ problem: problem as Problem, action: undefined })),
+    ...ofProject.map((problem) => ({ problem: problem as Problem, action: routeBefore(problem) })),
   ].map(({ problem, action }) => {
     const part = outline && partHolding(outline.nodes, problem.at);
     return {
@@ -930,6 +1027,8 @@ export function FilePane({
         key: problemKey(problem),
         severity: problem.severity,
         said: saidText(problem),
+        parts: partsOf(problem),
+        risk: riskOf(problem),
         where: part && partName(part),
         line: problem.at?.line,
         ...(action
@@ -1051,27 +1150,16 @@ export function FilePane({
   // The events of its application it can wait for or emit, as the file would import them: once
   // per index, not at each keystroke.
   const events = useMemo(() => {
-    return (index.data?.elements ?? [])
-      .flatMap((element): KnownEvent[] =>
-        element.kind === "event" &&
-        element.name !== undefined &&
-        element.declaredAs !== undefined &&
-        appSource !== undefined &&
-        element.path.startsWith(appSource)
-          ? [
-              {
-                name: element.name,
-                local: element.declaredAs,
-                from: "#src/" + element.path.slice(appSource.length).replace(/\.ts$/, ""),
-                fields: element.fields,
-                schema: element.schema,
-                path: element.path,
-              },
-            ]
-          : [],
-      )
-      .toSorted((a, b) => a.name.localeCompare(b.name));
-  }, [index.data, appSource]);
+    const events = (index.data?.elements ?? []).filter((element) => element.kind === "event");
+    return eventsOfApp(events, path).map(({ name, variable, path: from, element }): KnownEvent => ({
+      name,
+      local: variable,
+      from: aliasOf(from)!,
+      fields: element.fields,
+      schema: element.schema,
+      path: from,
+    }));
+  }, [index.data, path]);
 
   // The workflows a part can launch from here (V3-ajouter-etape, ST-13): the others of the
   // application, however they start, launched directly by their slug. Not one that leads back to
@@ -1213,8 +1301,15 @@ export function FilePane({
   // What the values of a part can refer to: the names of the file where it is, the fields of the
   // input and of the event it emits or waits for (V3-valeur); what TypeScript proposes in an
   // expression, for the text the outline was read in, and where a value is in it.
+  // The parts the drawer reads values of: those of the workflow, or of the route shown.
+  const valued = useMemo(
+    () =>
+      outline ??
+      (elementFile && flow ? { text: elementFile.text, nodes: flow.outline } : undefined),
+    [outline, elementFile, flow],
+  );
   const values = useMemo<ValuesContext | undefined>(() => {
-    if (!outline) return undefined;
+    if (!valued) return undefined;
     // By its name, as the index resolved it from its import: two events of the application
     // exported under the same local name are told apart.
     const eventOf = (event?: string) => events.find((known) => known.name === event);
@@ -1259,7 +1354,7 @@ export function FilePane({
     // The signed-in user of the route, as the guard of the project gives it (ADR 0069).
     const text = wordsOf("text");
     const userFields = { id: text, name: text, role: "Role" };
-    const tools = toolNames(outline.text);
+    const tools = toolNames(valued.text);
     // An event, a table or a function the file imports has no type written: the selector said
     // nothing of it (TB-10, #462). It says what it is.
     const kinds = new Map(
@@ -1272,7 +1367,7 @@ export function FilePane({
       return kind ? { ...name, type: t(`file.elementOf.${kind}`) } : name;
     };
     // A row read has the columns of its table, without TypeScript to say so.
-    const rows = rowNames(workflow?.kind === "workflow" ? workflow.outline : [], outline.text);
+    const rows = rowNames(valued.nodes, valued.text);
     const withColumns = (name: ScopeName) => {
       // A parameter given that row: its type names the step it comes from.
       const method = /^Awaited<ReturnType<\w+\["(\w+)"\]>>$/.exec(name.type ?? "")?.[1];
@@ -1305,7 +1400,7 @@ export function FilePane({
     };
     return {
       namesAt: (offset, call) =>
-        namesAt(outline.text, offset, call)
+        namesAt(valued.text, offset, call)
           .filter((name) => name.origin !== "module" || !tools.has(name.name))
           .map((name) =>
             name.origin === "user"
@@ -1379,6 +1474,19 @@ export function FilePane({
             )
           : {};
       },
+      missingColumns: (node) => {
+        if (node.kind !== "step" || !node.database) return [];
+        const table = tableOf(path, node.database.table, elements);
+        if (table?.kind !== "table") return [];
+        const facts = Object.fromEntries(
+          table.columns.map((column) => [column.name, { required: column.required }]),
+        );
+        return missingRequired(
+          node.database,
+          table.columns.map((column) => column.name),
+          facts,
+        );
+      },
       // What a value of one of them is: a yes or no, one of its values, a moment (P15).
       columnType: (node, name) => {
         const table =
@@ -1389,21 +1497,21 @@ export function FilePane({
           table?.kind === "table" ? table.columns.find((each) => each.name === name) : undefined;
         return column && columnValueType(column);
       },
-      completeAt: expressions ? completerIn(expressions, path, outline.text) : undefined,
-      diagnoseAt: diagnoserIn(expressions, path, outline.text),
+      completeAt: expressions ? completerIn(expressions, path, valued.text) : undefined,
+      diagnoseAt: diagnoserIn(expressions, path, valued.text),
       // Found when it is asked for: the writer runs on the file once per click, not per render.
       showAt:
         (...places) =>
         () => {
-          const { line, character } = positionAt(
-            outline.text,
-            valueStart(path, outline.text, places),
+          const { line, character } = positionIn(
+            valued.text,
+            valueStart(path, valued.text, places),
           );
           showCodeNow.current(line + 1, character);
         },
     };
   }, [
-    outline,
+    valued,
     events,
     workflows,
     started,
@@ -1554,8 +1662,7 @@ export function FilePane({
     (basedOn === null || Date.parse(summary.updatedAt) > Date.parse(basedOn));
   // A save refused for it: the same notice, which says nothing was saved.
   const refusedElsewhere =
-    save.state === "failed" &&
-    (save.error as { info?: { problem?: string } } | null)?.info?.problem === "draft_changed";
+    save.state === "failed" && answeredProblem(save.error) === "draft_changed";
   // The soft lock (ADR 0019): the draft was typed in another tab, or by someone else, a moment
   // ago. Said before anything is typed here, as a save would then go over their text; nothing is
   // refused. Once that notice above says more, it alone is shown.
@@ -1857,6 +1964,74 @@ export function FilePane({
           <ElementHeading key={`${element.kind}:${element.at.from}`} element={element} />
         ))}
       </div>
+      {/* The live region says the state once; the countdown beside it is not read out each
+          second (F-editeur-etats). */}
+      <CutText
+        as="p"
+        role="status"
+        className={cn(
+          // Empty, it is a live region and nothing else: `-mr-2` takes back its gap of the row, so
+          // that the names and the tabs beside it do not have a hole between them.
+          "flex shrink-0 items-center gap-1 text-xs whitespace-nowrap empty:-mr-2",
+          retryAt === undefined ? "text-muted-foreground" : "text-status-waiting",
+        )}
+        title={
+          retryAt !== undefined
+            ? t("save.keptHere")
+            : hasDraft || save.state === "saving"
+              ? t("save.automatic")
+              : undefined
+        }
+      >
+        {save.state === "saving" ? (
+          <>
+            <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> {t("common:saving")}
+          </>
+        ) : retryAt !== undefined ? (
+          <>
+            <CloudOff aria-hidden className="size-3.5" /> {t("save.unsaved")}
+          </>
+        ) : hasDraft ? (
+          save.state === "saved" ? (
+            <>
+              <CloudCheck aria-hidden className="size-3.5" /> {t("save.saved")}
+            </>
+          ) : (
+            t("save.draft")
+          )
+        ) : (
+          ""
+        )}
+      </CutText>
+      {retryAt !== undefined && save.state !== "saving" && (
+        <>
+          <RetryCountdown key={retryAt} at={retryAt} />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="shrink-0"
+            title={t("save.now")}
+            onClick={() => queue.retryNow()}
+          >
+            {t("common:actions.retry")}
+          </Button>
+        </>
+      )}
+      {hasDraft && !readOnly && (
+        // Before the tabs, in the room the name leaves, and not after them: a draft appearing
+        // pushes nothing, so a click meant for « Code » never falls on it (test of 2026-12-26;
+        // before, with it last in the row, the tabs moved left under the pointer when it came, and
+        // a draft was nearly lost, test of 2026-12-13). Asked once. Its icon alone in a narrow
+        // pane, its name kept for a screen reader and on hover: the names beside it get the room.
+        <Button
+          variant="ghost"
+          size="sm"
+          title={t("drafts.discardOne")}
+          onClick={() => setAskGiveUp(true)}
+        >
+          <Undo2 aria-hidden /> <span className="@max-3xl:sr-only">{t("drafts.discardOne")}</span>
+        </Button>
+      )}
       {/*
         Kept in the row off the steps, hidden and with no width (`-ml-2` takes back the gap): the
         row keeps its height, so the tabs under it do not move, and the names get its room.
@@ -1973,57 +2148,6 @@ export function FilePane({
           onChange={(next) => setPreferences({ markdownView: next })}
         />
       )}
-      {/* The live region says the state once; the countdown beside it is not read out each
-          second (F-editeur-etats). */}
-      <CutText
-        as="p"
-        role="status"
-        className={cn(
-          "flex shrink-0 items-center gap-1 text-xs whitespace-nowrap",
-          retryAt === undefined ? "text-muted-foreground" : "text-status-waiting",
-        )}
-        title={
-          retryAt !== undefined
-            ? t("save.keptHere")
-            : hasDraft || save.state === "saving"
-              ? t("save.automatic")
-              : undefined
-        }
-      >
-        {save.state === "saving" ? (
-          <>
-            <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> {t("common:saving")}
-          </>
-        ) : retryAt !== undefined ? (
-          <>
-            <CloudOff aria-hidden className="size-3.5" /> {t("save.unsaved")}
-          </>
-        ) : hasDraft ? (
-          save.state === "saved" ? (
-            <>
-              <CloudCheck aria-hidden className="size-3.5" /> {t("save.saved")}
-            </>
-          ) : (
-            t("save.draft")
-          )
-        ) : (
-          ""
-        )}
-      </CutText>
-      {retryAt !== undefined && save.state !== "saving" && (
-        <>
-          <RetryCountdown key={retryAt} at={retryAt} />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="shrink-0"
-            title={t("save.now")}
-            onClick={() => queue.retryNow()}
-          >
-            {t("common:actions.retry")}
-          </Button>
-        </>
-      )}
       {shown !== undefined && shown !== null && !codeHidden && !stepsHidden && (
         // The main commands of the code, their keys in their tooltips (F-raccourcis).
         <div className="flex shrink-0 items-center gap-1">
@@ -2048,20 +2172,6 @@ export function FilePane({
             </IconButton>
           )}
         </div>
-      )}
-      {hasDraft && !readOnly && (
-        // Last in the row, away from the tabs of the views, and asked once: a click meant for
-        // « Code » fell on it as the row moved, and lost a draft (test of 2026-12-13). Its icon
-        // alone in a narrow pane, its name kept for a screen reader and on hover: the names beside
-        // it get the room.
-        <Button
-          variant="ghost"
-          size="sm"
-          title={t("drafts.discardOne")}
-          onClick={() => setAskGiveUp(true)}
-        >
-          <Undo2 aria-hidden /> <span className="@max-3xl:sr-only">{t("drafts.discardOne")}</span>
-        </Button>
       )}
       <GiveUpDraftDialog
         file={fileName(path)}
@@ -2250,67 +2360,66 @@ export function FilePane({
               flows={flows}
               view={flowView}
               workflows={allWorkflows}
+              tables={allTables}
+              known={tables}
+              {...(readOnly === undefined && !mergeLocked ? { onEdit: visual.edit } : {})}
+              {...(onNewWorkflow && { onNewWorkflow })}
+              swaggerUrl={swaggerUrl}
+              {...(index.drafts && {
+                users: {
+                  project: { id: project.id, slug: project.slug },
+                  branch,
+                  folder: folderOf(path),
+                  drafts: index.drafts,
+                },
+              })}
               onShowCode={showCode}
               onOpen={(other) => onOpen?.(other)}
+              at={flowAt}
+              onAt={setFlowAt}
+              visual={visual}
+              moves={moves}
+              nodes={nodes}
+              problems={elementFile?.problems ?? []}
+              constants={named}
+              mergeLocked={mergeLocked}
+              values={values}
             />
           </KnownNodes>
         </div>
       )}
-      {codeHidden && chart && (
-        <KnownNodes nodes={nodes}>
-          <div className="relative min-h-0 flex-1">
-            {/* Behind another tab, the chart waits: each write of a setting or of the documentation
-              moves the whole outline, which it would draw again for nobody to see. */}
-            <Activity mode={stepsHidden ? "hidden" : "visible"}>
-              <ProblemsContext value={elementFile?.problems ?? []}>
-                <ConstantsContext value={named}>
-                  <NodeMenu
-                    outline={chart.workflow.outline}
-                    writes={readOnly === undefined}
-                    locked={mergeLocked}
-                    moves={moves}
-                    isUndo={(node) => undoesStep(chart.workflow.outline, node)}
-                    onOpen={(node, why) => {
-                      const serial = visual.open(node);
-                      setOpenFor(why && { serial, why });
-                    }}
-                    onRemove={(node) => void visual.remove(node)}
-                    onShowCode={showCode}
-                  >
-                    <div className="h-full">
-                      <MovableParts
-                        outline={chart.workflow.outline}
-                        moves={moves}
-                        disabled={readOnly !== undefined || mergeLocked}
-                      >
-                        {organigram ? (
-                          <Organigram
-                            {...chart}
-                            {...(visual.addInRun && {
-                              adds: { near: visual.add, inRun: visual.addInRun },
-                              onGiveBack: giveBack,
-                            })}
-                            locked={mergeLocked}
-                          />
-                        ) : (
-                          <Pile
-                            {...chart}
-                            {...(visual.addInRun && {
-                              adds: { near: visual.add, inRun: visual.addInRun },
-                              onGiveBack: giveBack,
-                              onRename: (node: OutlineNode, name: string) =>
-                                visual.edit({ kind: "rename", at: node.at.from, name }),
-                            })}
-                            locked={mergeLocked}
-                          />
-                        )}
-                      </MovableParts>
-                    </div>
-                  </NodeMenu>
-                </ConstantsContext>
-              </ProblemsContext>
-            </Activity>
-            {visual.adding && (
+      {codeHidden && chart && workflow && (
+        <ChartPane
+          workflow={workflow}
+          view={organigram ? "organigram" : "pile"}
+          nodes={nodes}
+          problems={elementFile?.problems ?? []}
+          missingColumns={values?.missingColumns}
+          constants={named}
+          moves={moves}
+          writes={readOnly === undefined}
+          locked={mergeLocked}
+          hidden={stepsHidden}
+          chart={{
+            ...chart,
+            ...(visual.addInRun && {
+              adds: { near: visual.add, inRun: visual.addInRun },
+              onGiveBack: giveBack,
+            }),
+          }}
+          onOpen={(node, why) => {
+            const serial = visual.open(node);
+            setOpenFor(why && { serial, why });
+          }}
+          onRemove={(node) => void visual.remove(node)}
+          onShowCode={showCode}
+          {...(visual.addInRun &&
+            !organigram && {
+              onRename: (node: OutlineNode, name: string) =>
+                visual.edit({ kind: "rename", at: node.at.from, name }),
+            })}
+          menu={
+            visual.adding && (
               <AddPartMenu
                 open={visual.adding.open}
                 onOpenChange={(open) => {
@@ -2332,8 +2441,10 @@ export function FilePane({
                 preview={visual.previewAdd}
                 onAdd={visual.submitAdd}
               />
-            )}
-            {chosen && workflow && (
+            )
+          }
+          drawer={
+            chosen && (
               <StepDrawer
                 key={visual.serial}
                 node={chosen}
@@ -2352,9 +2463,9 @@ export function FilePane({
                 action={visual.action}
                 openFor={openFor && openFor.serial === visual.serial ? openFor.why : undefined}
               />
-            )}
-          </div>
-        </KnownNodes>
+            )
+          }
+        />
       )}
       <div
         className={cn(

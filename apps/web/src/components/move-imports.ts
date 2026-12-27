@@ -10,10 +10,11 @@ import {
 } from "@repo/element-index";
 import { MAX_REWRITES } from "@repo/schemas";
 
-import { formatRepositoryFile, searchRepository } from "#src/api/generated/api";
-import { readShown, settledFile, sourceOf } from "#src/components/new-element";
+import { searchRepository } from "#src/api/generated/api";
+import { formatted, readShown, settledFile, sourceOf } from "#src/components/new-element";
 import { i18n } from "#src/i18n/i18n";
 import { folderOf } from "#src/lib/editor/files";
+import { logFailure } from "#src/lib/log-failure";
 
 // The imports a file moved from the explorer breaks, named again at its new place (F-deplacer):
 // the files that import it, found by a search of the branch, and its own imports, seen from its
@@ -53,22 +54,9 @@ export async function importersOf(projectId: string, branch: string, move: FileM
         .filter((path) => readsImports(path) && path !== move.from && path !== move.to),
       complete: !found.truncated && !found.partial && !found.timedOut,
     };
-  } catch {
+  } catch (error) {
+    logFailure("The search for the files that import it did not answer", error);
     return { paths: [], complete: false };
-  }
-}
-
-/**
- * The text formatted as the project formats its files, as a new element is: a module named again
- * may now be too long for its line. One the formatter refuses keeps its text as it is.
- */
-async function formatted(projectId: string, branch: string, path: string, text: string) {
-  // The formatter takes TypeScript files only (`formatFileSchema`).
-  if (!path.endsWith(".ts")) return text;
-  try {
-    return (await formatRepositoryFile(projectId, { branch, path, content: text })).content;
-  } catch {
-    return text;
   }
 }
 

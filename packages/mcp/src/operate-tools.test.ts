@@ -143,3 +143,47 @@ describe("the tools that create, check and try", () => {
     },
   );
 });
+
+describe("the tools that add an extension to a branch (ADR 0091)", () => {
+  const add = {
+    projectId: P,
+    extensionId: "permissions",
+    branch: "dev",
+    apps: ["api"],
+    use: { "auth.user@1": "neithly-com/basic-auth" },
+  };
+
+  it("preview reads, and add writes drafts with the choices, never allowing a declared conflict", async () => {
+    const { client, calls } = await connect();
+    await client.callTool({ name: "preview_extension", arguments: add });
+    await client.callTool({ name: "add_extension", arguments: add });
+    const sent = calls.filter(({ route }) => route.includes("/extensions/"));
+    expect(sent.map(({ route }) => route)).toEqual([
+      `POST /projects/${P}/extensions/permissions/preview`,
+      `POST /projects/${P}/extensions/permissions`,
+    ]);
+    for (const { body } of sent) {
+      expect(body).toEqual({
+        branch: "dev",
+        apps: ["api"],
+        use: { "auth.user@1": "neithly-com/basic-auth" },
+      });
+    }
+  });
+
+  it("does not offer add_extension without writes, and keeps the readings", async () => {
+    const { client } = await connect(false);
+    const names = (await client.listTools()).tools.map(({ name }) => name);
+    expect(names).not.toContain("add_extension");
+    expect(names).toEqual(expect.arrayContaining(["list_extensions", "preview_extension"]));
+    const added = await client.callTool({ name: "add_extension", arguments: add });
+    expect(added.isError).toBe(true);
+  });
+
+  it("cannot be told to allow a declared conflict", async () => {
+    const { client, calls } = await connect();
+    await client.callTool({ name: "add_extension", arguments: { ...add, allowDeclared: true } });
+    const sent = calls.find(({ route }) => route === `POST /projects/${P}/extensions/permissions`);
+    expect(sent?.body).not.toHaveProperty("allowDeclared");
+  });
+});

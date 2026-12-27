@@ -4,7 +4,7 @@ Date: 20 December 2026. Status: accepted (#764, epic #762). Builds on ADR 0036 (
 ADR 0032 (kinds of application); supersedes the idea of #659. How a workflow calls a node, and
 how the runtime of the extensions reaches a project, are replaced by ADR 0068 (built in part). ADR 0069
 checks the user and the role of a route against the table of the people of the project. ADR 0076
-names the points where an extension plugs in, and replaces the shape of the `hook` operation.
+names the points where an extension plugs in, and replaces the shape of the `hook` operation. ADR 0091 replaces "no dependencies between extensions in v1": an extension may now need, exclude or adapt to others.
 
 ## Context
 
@@ -53,13 +53,16 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
 
 - **Fields**: `description` (one sentence), `categories`, `keywords`, `author`, `license` (an SPDX
   id), `repository`, `homepage`.
-- **Files**, named in the manifest and relative to its folder: `icon` (square SVG or PNG, 256
-  pixels), `banner` (1280 × 320, optional), `screenshots` (optional), `docs.readme`,
+- **Files**, named in the manifest and relative to its folder: `icon` (a square SVG, or a PNG of 256
+  pixels, at most 100 KB), `banner` (PNG, JPEG or WebP of 1280 × 320, at most 500 KB, optional), `screenshots` (optional), `docs.readme`,
   `docs.changelog` and `docs.locales` (`README.fr.md`…, shown in the language of the console).
 - The marketplace shows a card (icon, name, description, author, badge, installs) and a page
   (banner, the README rendered, screenshots, changelog, and what the plan does).
 - `check` refuses an extension without a description, an icon, a README or a license, and images
-  of the wrong size.
+  of the wrong format, size or weight. The author is not known, so a SVG is refused when it holds a
+  script, an embedded document, an event handler, an animated link or an address outside the file
+  (`packages/extensions/src/images.ts`); the API serves an installed extension's images itself,
+  from the first bytes, with `nosniff` and a sandbox policy, and only if they pass the same rules.
 
 ### Settings
 
@@ -84,7 +87,11 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   (`ExtensionsModule.forRoot`); `packages/db/src/extensions.ts` for the tables; the runtime of
   the routes copied into `packages/extension-sdk` (`@repo/extension-sdk`) on first need.
 - Table names and environment variables carry the prefix of the extension (`basic_auth_users`,
-  `BASIC_AUTH_SECRET`).
+  `BASIC_AUTH_SECRET`), and so do its enums and its indexes, which every table of the schema shares.
+- `packages/db/src/extensions.ts` names each export of a table file (#1969), `users as basicAuthUsers`:
+  with `export *`, two extensions with `users` stopped the migrations, and a default export was left
+  out. The names are read in the files, not kept in the lock. An extension already in a project keeps
+  the names its enums and indexes have in the database.
 
 ### Installing, updating, removing
 
@@ -100,7 +107,7 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
 - **Removing keeps the tables and their rows** by default: their declaration moves to
   `packages/db/src/kept/<name>/`, so drizzle-kit generates no `DROP`. "Delete everything" removes
   them, after the person types the name of the extension.
-- **No dependencies between extensions in v1.** Two modules meet through a contract of the base
+- **No dependencies between extensions in v1 (replaced by ADR 0091).** Two modules meet through a contract of the base
   (a provider kind), never through each other.
 
 ### The SDK

@@ -1,6 +1,9 @@
+import type { SyntaxNode } from "@lezer/common";
+
 import type { NewTrigger } from "./create-workflow";
 import { editCase } from "./edit-case";
 import { replaceCode, replaceMethod } from "./edit-code";
+import { type ControllerEdit, editController, isControllerEdit } from "./edit-controller";
 import { editDatabase, setColumn } from "./edit-database";
 import { syncDeclared } from "./edit-declared";
 import { setStepDoc } from "./edit-doc";
@@ -19,6 +22,8 @@ import { editValue } from "./edit-values";
 import { editWorkflowSetting } from "./edit-workflow";
 import { Refusal, Writer } from "./edit-writer";
 import type { KnownElement } from "./resolve";
+import { checkSecrets } from "./route-secrets";
+import { CONTROLLER_FILE, routeWorkflowsIn } from "./routes";
 import { say } from "./say";
 import { parseErrors, sourceOf } from "./syntax";
 import type { DbConnective, DbOperator, Reference, SchemaField } from "./types";
@@ -131,8 +136,10 @@ export type NewPart =
  */
 export type PartPlace =
   | { after: number; undo?: true }
-  | { first: "run" }
-  | { last: "run" }
+  // In a controller, `route` is where the route starts (`at.from` of its flow): the `run` of a
+  // route is its method. Left out, the first `run` of the file.
+  | { first: "run"; route?: number }
+  | { last: "run"; route?: number }
   | {
       first: number;
       /** `case:2` is the third case of a switch. */
@@ -152,6 +159,7 @@ export interface PartAt {
 
 /** An edit of a part of a workflow: its settings, its name, its removal, or a new part. */
 export type Edit =
+  | ControllerEdit
   | ({ kind: "attempts"; attempts: number | undefined } & PartAt)
   | ({ kind: "backoff"; backoff: string | undefined } & PartAt)
   /**
@@ -283,7 +291,15 @@ export type WorkflowEdit =
 export type ValueInput =
   | { reference: string }
   | { fixed: string | number | boolean | null }
-  | { expression: string };
+  /**
+   * `imports`: what the expression reads that the file does not import yet, picked in the list of
+   * the field (a package, or a file of the project). Each is written with the value, in the same
+   * edit, when the expression reads its name.
+   */
+  | { expression: string; imports?: ValueImport[] };
+
+/** A name a value reads, and the module it comes from. */
+export type ValueImport = { name: string; module: string };
 
 /**
  * What a field belongs to: what an emission sends, what a wait matches, an HTTP request, the
@@ -618,12 +634,143 @@ export function editWorkflow(
   edit: Edit,
   elements: readonly KnownElement[] = [],
 ): EditResult {
+  // A route of a controller has its own writer: no workflow in the file.
+  if (isControllerEdit(edit)) {
+    const done = editController(path, text, edit);
+    // Whatever the caller says of the columns, a block never gives a route a secret one.
+    if ("changes" in done) {
+      try {
+        checkSecrets(path, text, applyChanges(text, done.changes), elements);
+      } catch (error) {
+        if (error instanceof Refusal) return { refused: error.message };
+        throw error;
+      }
+    }
+    return done;
+  }
+  // A block of a route taken off from a drawer or a menu of the parts: the writer of the routes
+  // does it, which also gives back what the route returned of it; what is not a block is a part.
+  if (edit.kind === "remove" && !edit.undo && CONTROLLER_FILE.test(path)) {
+    const route = routeWorkflowsIn(path, sourceOf(text)).find((each) =>
+      each.indexed.outline.some((node) => node.at.from === edit.at),
+    );
+    const trigger = route?.indexed.trigger;
+    if (trigger?.type === "http" && trigger.method) {
+      const done = editController(path, text, {
+        kind: "route-block-remove",
+        route: `${trigger.method} ${trigger.path}`,
+        at: edit.at,
+      });
+      if (!("refused" in done)) return done;
+    }
+  }
+  const first = editWorkflowOnce(path, text, edit, elements);
+  if ("changes" in first || !CONTROLLER_FILE.test(path) || !RETURN_REFUSALS.has(first.refused)) {
+    return first;
+  }
+  // A part that is the value of a `return` (`return await this.workflows.run(…)`) is put in a
+  // variable first, and the edit is made on that: a route's normal shape (#1920).
+  return retryAfterSplittingReturn(path, text, edit, elements) ?? first;
+}
+
+const RETURN_REFUSALS = new Set([say("part.inExpression"), say("part.groupExpression")]);
+
+/** The offsets `edit` holds, moved by `map`: where the parts are in the text it is made on. */
+function mapOffsets(edit: Edit, map: (offset: number) => number): Edit {
+  const out = { ...edit } as Record<string, unknown>;
+  for (const key of ["at", "last"]) {
+    if (typeof out[key] === "number") out[key] = map(out[key]);
+  }
+  const place = out.place as Record<string, unknown> | undefined;
+  if (place) {
+    out.place = {
+      ...place,
+      ...(typeof place.after === "number" ? { after: map(place.after) } : {}),
+      ...(typeof place.first === "number" ? { first: map(place.first) } : {}),
+    };
+  }
+  return out as Edit;
+}
+
+function retryAfterSplittingReturn(
+  path: string,
+  text: string,
+  edit: Edit,
+  elements: readonly KnownElement[],
+): EditResult | undefined {
+  if (!("at" in edit) || typeof edit.at !== "number") return undefined;
+  const source = sourceOf(text);
+  let statement: SyntaxNode | null = source.top.resolveInner(edit.at, 1);
+  while (statement && statement.name !== "ReturnStatement" && statement.name !== "Block") {
+    statement = statement.parent;
+  }
+  if (statement?.name !== "ReturnStatement") return undefined;
+  const value = statement.firstChild?.nextSibling;
+  if (!value) return undefined;
+  const taken = new Set(text.match(/\b[A-Za-z_$][\w$]*\b/g));
+  let name = "result";
+  for (let number = 2; taken.has(name); number++) name = `result${number}`;
+  const line = text.slice(text.lastIndexOf("\n", statement.from) + 1, statement.from);
+  const indent = line.match(/^\s*/)![0];
+  const lead = `const ${name} = `;
+  const rest = text.slice(value.from, statement.to).replace(/;?$/, "");
+  const split = `${lead}${rest};\n${indent}return ${name};`;
+  const text2 = text.slice(0, statement.from) + split + text.slice(statement.to);
+  // The part is now the declaration: where the reader puts it, not where the call was.
+  const moved = routeWorkflowsIn(path, sourceOf(text2))
+    .flatMap((route) => route.indexed.outline)
+    .find(
+      (node) =>
+        node.kind !== "return" &&
+        node.at.from >= statement.from &&
+        node.at.from < statement.from + split.length,
+    );
+  if (!moved) return undefined;
+  const grown = split.length - (statement.to - statement.from);
+  const done = editWorkflowOnce(
+    path,
+    text2,
+    mapOffsets(edit, (offset) =>
+      offset < statement.from ? offset : offset < statement.to ? moved.at.from : offset + grown,
+    ),
+    elements,
+  );
+  if ("refused" in done) return undefined;
+  const final = applyChanges(text2, done.changes);
+  // One change from the text given, whatever the two steps wrote: the caller applies it to that.
+  let head = 0;
+  while (head < text.length && head < final.length && text[head] === final[head]) head++;
+  let tail = 0;
+  while (
+    tail < text.length - head &&
+    tail < final.length - head &&
+    text[text.length - 1 - tail] === final[final.length - 1 - tail]
+  ) {
+    tail++;
+  }
+  return {
+    changes: [
+      { from: head, to: text.length - tail, insert: final.slice(head, final.length - tail) },
+    ],
+  };
+}
+
+function editWorkflowOnce(
+  path: string,
+  text: string,
+  edit: Edit,
+  elements: readonly KnownElement[],
+): EditResult {
   try {
     const writer = new Writer(path, text);
+    writer.elements = elements;
     make(writer, edit);
     writePasses(writer);
     const made = guarded(text, writer.changes, writer.source);
-    if ("refused" in made || !CHANGES_STEPS.has(edit.kind)) return made;
+    if ("refused" in made) return made;
+    if (CONTROLLER_FILE.test(path))
+      checkSecrets(path, text, applyChanges(text, made.changes), elements);
+    if (!CHANGES_STEPS.has(edit.kind)) return made;
     const own = writer.changes.length;
     try {
       syncDeclared(writer, applyChanges(text, made.changes), elements);

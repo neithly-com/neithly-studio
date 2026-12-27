@@ -14,7 +14,8 @@ import {
 import type { BarKey, BarLanguage, BarValue } from "#src/components/query-bar";
 import { RunStatusIcon } from "#src/components/status";
 import { i18n } from "#src/i18n/i18n";
-import { barWords, plain } from "#src/lib/data/query-words";
+import { barWords } from "#src/lib/data/query-words";
+import { fold } from "#src/lib/fold";
 import {
   durations,
   FILTERED_STATUSES,
@@ -51,7 +52,7 @@ const barKeys = (): BarKey[] =>
 
 /** What the bar proposes after a key: its values, or examples of them. */
 function valuesOf(key: string, workflows: string[]): BarValue[] {
-  switch (runKeyOf().get(plain(key))) {
+  switch (runKeyOf().get(fold(key))) {
     case "status":
       return FILTERED_STATUSES.map((status) => ({
         word: barWords("runStatuses")[status],

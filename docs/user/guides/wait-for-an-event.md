@@ -4,7 +4,7 @@ A workflow can stop until something happens, such as a payment, without using a 
 
 ## 1. Add the wait
 
-In the flowchart, choose **Add a node**, then **Wait for an event**: the card it adds is named **Wait**. In the drawer, choose the event, and set **Time limit**: left empty, the workflow waits without end.
+In the flowchart, choose **Add a block**, then **Wait for an event**: the card it adds is named **Wait**. In the drawer, choose the event, and set **Time limit**: left empty, the workflow waits without end.
 
 ![The menu of nodes on Wait for an event, with the code it writes](../images/en/wait-for-an-event-add.webp)
 

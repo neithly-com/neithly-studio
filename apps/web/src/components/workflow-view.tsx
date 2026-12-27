@@ -25,6 +25,7 @@ import { MiniBars } from "#src/components/charts/mini-bars";
 import { CodeTokens } from "#src/components/code-text";
 import { KnownNodes, useNodesOf } from "#src/components/extension-nodes/known-nodes";
 import { type FluxRow, fluxGraph } from "#src/components/flux/graph";
+import { FormError } from "#src/components/form";
 import { LoadError, Loading, PageState, StaleNotice } from "#src/components/load-state";
 import { Markdown } from "#src/components/markdown";
 import { Organigram } from "#src/components/organigram/organigram";
@@ -923,11 +924,7 @@ function StatisticsSetting({ projectId, slug }: { projectId: string; slug: strin
       <p id={`${label}-help`} className="text-sm text-muted-foreground">
         {t("statistics.hint")}
       </p>
-      {toggle.failed && (
-        <p role="alert" className="text-sm text-destructive">
-          {t("statistics.failed")}
-        </p>
-      )}
+      {toggle.failed && <FormError message={t("statistics.failed")} />}
     </section>
   );
 }

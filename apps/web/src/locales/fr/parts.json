@@ -1,10 +1,10 @@
 {
   "place": {
     "start": "au début du workflow",
-    "add": "Ajouter un nœud {{where}}",
+    "add": "Ajouter un bloc {{where}}",
     "end": "à la fin du workflow",
     "after": "après {{name}}",
-    "addOne": "Ajouter un nœud",
+    "addOne": "Ajouter un bloc",
     "addIn": "Ajouter {{where}}",
     "inBlock": "{{place}} {{name, of}}"
   },
@@ -13,15 +13,15 @@
     "previewOf": "Aperçu : {{part}}",
     "preview": "Aperçu",
     "whenToUse": "Quand l'utiliser :",
-    "draft": "En brouillon jusqu'au commit, comme le nœud ajouté.",
+    "draft": "En brouillon jusqu'au commit, comme le bloc ajouté.",
     "code": "Le code qu'il écrit",
     "functionNotProvided": "{{file}} est créé, mais aucun module de ce workflow ne fournit sa fonction : il ne peut pas l'appeler.",
     "notUsable": "{{file}} est créé, mais ne peut pas servir ici.",
     "notReadYet": "{{file}} est créé en brouillon, mais l'éditeur ne le lit pas encore : choisissez-le ici dans un instant.",
-    "filter": "Filtrer les nœuds",
+    "filter": "Filtrer les blocs",
     "filterHint": "Filtrer : un nom, ou ce qu'il fait",
-    "parts": "Nœuds",
-    "none": "Aucun nœud ne répond à « {{query}} ».",
+    "parts": "Blocs",
+    "none": "Aucun bloc ne répond à « {{query}} ».",
     "enterCreates": "Entrée : créer",
     "enter": "Entrée",
     "waiting": "Une modification s'écrit : l'ajout attend qu'elle finisse.",
@@ -199,7 +199,8 @@
       "event": "Nouvel événement…",
       "function": "Nouvelle fonction…"
     },
-    "nameGiven": "Nom donné <part>{{name}}</part> <hint>· à changer dans son tiroir, ou d'un double-clic sur sa ligne</hint>"
+    "nameGiven": "Nom donné <part>{{name}}</part> <hint>· à changer dans son tiroir, ou d'un double-clic sur sa ligne</hint>",
+    "noRoute": "Une route ne contient pas cette partie : elle demande un run durable."
   },
   "choice": {
     "event": "Événement",
@@ -503,10 +504,27 @@
   "insert": {
     "filled": "Remplies par la base",
     "required": "obligatoire",
-    "missing_one": "Obligatoire, sans valeur : <fields>{{fields}}</fields>.",
-    "missing_many": "Obligatoires, sans valeur : <fields>{{fields}}</fields>.",
-    "missing_other": "Obligatoires, sans valeur : <fields>{{fields}}</fields>.",
     "others": "Les autres colonnes prennent leur valeur par défaut, ou null."
+  },
+  "missingColumns": {
+    "title_one": "{{count}} colonne obligatoire sans valeur",
+    "title_many": "{{count}} colonnes obligatoires sans valeur",
+    "title_other": "{{count}} colonnes obligatoires sans valeur",
+    "text_one": "La table <code>{{table}}</code> refuse la ligne tant qu'elle est vide :",
+    "text_many": "La table <code>{{table}}</code> refuse la ligne tant qu'elles sont vides :",
+    "text_other": "La table <code>{{table}}</code> refuse la ligne tant qu'elles sont vides :",
+    "add_one": "Ajouter cette valeur",
+    "add_many": "Ajouter ces {{count}} valeurs",
+    "add_other": "Ajouter ces {{count}} valeurs",
+    "mark_one": "Colonne obligatoire sans valeur : {{columns}}. Ouvrez l'étape pour la remplir.",
+    "mark_many": "Colonnes obligatoires sans valeur : {{columns}}. Ouvrez l'étape pour les remplir.",
+    "mark_other": "Colonnes obligatoires sans valeur : {{columns}}. Ouvrez l'étape pour les remplir.",
+    "fill": "Choisissez la valeur de chacune ci-dessous.",
+    "list": "Les colonnes obligatoires"
+  },
+  "pending": {
+    "required": "Obligatoire",
+    "hint": "Pas encore de valeur : la base refuse la ligne sans elle. Choisissez d'où elle vient."
   },
   "request": {
     "method": "Méthode",

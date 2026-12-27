@@ -1,3 +1,5 @@
+import { BREAKPOINT } from "#src/migrations/sql";
+
 /**
  * What a migration drizzle-kit wrote may do to the rows already there: statements that fail on a
  * table that has rows, or that lose data. drizzle-kit warns of them when it pushes to a database
@@ -82,7 +84,7 @@ function needsValues(definition: string) {
 /** The statements of a migration, without its comments: drizzle-kit breaks between two. */
 function statementsOf(sql: string) {
   return sql
-    .split("--> statement-breakpoint")
+    .split(BREAKPOINT)
     .flatMap((part) => part.split(/;[ \t]*(?:\r?\n|$)/))
     .map((part) =>
       part

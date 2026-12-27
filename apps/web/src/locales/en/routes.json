@@ -25,7 +25,7 @@
   "responseOf": "Response {{status}} of {{route}}",
   "copyCall": "Copy the call of {{route}}",
   "callOf": "Call of {{route}} with curl",
-  "outdated": "This API does not serve the documentation of its routes (<code>/docs-json</code>): update the code of the tool, in the settings of the project.",
+  "outdated": "This API does not serve the documentation of its routes (<code>/swagger-json</code>): update the code of the tool, in the settings of the project.",
   "root": "root",
   "type": {
     "text": "text",

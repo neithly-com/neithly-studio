@@ -63,6 +63,42 @@ describe("the values the writer writes", () => {
     expect(apply({ kind: "condition", at, value: { fixed: true } })).toContain("if (true) {");
   });
 
+  it("writes the import a picked name needs with the value, once, only when the value reads it", () => {
+    const at = atOf(FULFILL, firstIf);
+    const imports = [{ name: "Client", module: "discord.js" }];
+    const written = apply({
+      kind: "condition",
+      at,
+      value: { expression: "Client.name === slot.status", imports },
+    }) as string;
+    expect(written).toContain("if (Client.name === slot.status) {");
+    expect(written.match(/import \{ Client \} from "discord\.js";/g)).toHaveLength(1);
+    // The value no longer reads it: nothing is imported.
+    expect(
+      apply({ kind: "condition", at, value: { expression: "slot.status >= 400", imports } }),
+    ).not.toContain("discord.js");
+    // Already imported from that module: no second line.
+    const again = apply(
+      {
+        kind: "condition",
+        at: atOf(written, firstIf),
+        value: { expression: "Client.id", imports },
+      },
+      written,
+    ) as string;
+    expect(again.match(/discord\.js/g)).toHaveLength(1);
+  });
+
+  it("refuses a picked name the file binds to something else, with its reason", () => {
+    const at = atOf(FULFILL, firstIf);
+    const taken = apply({
+      kind: "condition",
+      at,
+      value: { expression: "emit.length > 1", imports: [{ name: "emit", module: "discord.js" }] },
+    });
+    expect(taken).toMatchObject({ refused: expect.any(String) });
+  });
+
   it("refuses a reference to a name the code does not have there, and code that is no expression", () => {
     const at = atOf(FULFILL, firstIf);
     // `label` is declared after the loop.

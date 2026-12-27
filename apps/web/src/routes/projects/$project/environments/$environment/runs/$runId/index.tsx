@@ -4,15 +4,9 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { LongValue } from "#src/components/copy-button";
-import { usePlace } from "#src/components/environment-state";
-import {
-  Loading,
-  MissingEnvironment,
-  PageLoadError,
-  PageState,
-  StaleNotice,
-  missingPlace,
-} from "#src/components/load-state";
+import { EnvironmentUnread, useEnvironmentPage } from "#src/components/environment-page";
+import type { usePlace } from "#src/components/environment-state";
+import { Loading, PageLoadError, PageState, StaleNotice } from "#src/components/load-state";
 import { LocalGated } from "#src/components/local-gated";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import {
@@ -42,10 +36,11 @@ import { buttonVariants } from "#src/components/ui/button";
 import { Segmented } from "#src/components/ui/segmented";
 import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
+import { statusOf } from "#src/lib/api-error";
 import { shortId } from "#src/lib/format";
 import { type EnvironmentPlace, runLink, runsLink, workflowLink } from "#src/lib/links";
 import { useRun } from "#src/lib/runs/run-queries";
-import { failureOf, isFinal, noSuchRun, runStatus, staleRun, statusOf } from "#src/lib/runs/runs";
+import { failureOf, isFinal, noSuchRun, runStatus, staleRun } from "#src/lib/runs/runs";
 import { useEngineNow } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
 
@@ -79,41 +74,27 @@ type Place = ReturnType<typeof usePlace>;
 function RunPage() {
   const { t } = useTranslation(["run", "common"]);
   const { runId, ...params } = Route.useParams();
-  const { projects, project, environment, missing, place } = usePlace(
-    params.project,
-    params.environment,
-  );
+  const page = useEnvironmentPage(params, (ids) => [
+    runsCrumb(ids),
+    { label: <code className="font-mono text-xs">{shortId(runId)}</code> },
+  ]);
+  const { project, environment, place } = page;
 
   if (!project || !environment || !place) {
-    const ids: EnvironmentPlace = { ...params, projectId: "", environmentId: "" };
-    const crumbs = environmentCrumbs(
-      ids,
-      { project: project?.name, environment: environment?.name, missing },
-      runsCrumb(ids),
-      { label: <code className="font-mono text-xs">{shortId(runId)}</code> },
-    );
     return (
-      <>
-        <PageTitle
-          parts={[
-            missing ? missingPlace(project) : t("page.title", { id: shortId(runId) }),
-            project?.name,
-          ]}
-        />
-        <PageHeader crumbs={crumbs} />
-        <MissingEnvironment
-          query={projects}
-          heading={
-            <>
-              {t("peek.run")} <span className="text-muted-foreground">{shortId(runId)}</span>
-            </>
-          }
-          // In the font of the heading to come while the projects load: nothing jumps.
-          headingClassName="font-mono"
-          loading={t("peek.loading")}
-          error={t("page.loadFailed")}
-        />
-      </>
+      <EnvironmentUnread
+        page={page}
+        name={t("page.title", { id: shortId(runId) })}
+        heading={
+          <>
+            {t("peek.run")} <span className="text-muted-foreground">{shortId(runId)}</span>
+          </>
+        }
+        // In the font of the heading to come while the projects load: nothing jumps.
+        headingClassName="font-mono"
+        loading={t("peek.loading")}
+        error={t("page.loadFailed")}
+      />
     );
   }
 

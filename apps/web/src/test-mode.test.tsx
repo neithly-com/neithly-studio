@@ -306,7 +306,7 @@ const worker = mockApi(
     if (path === `runs/${sleeping.id}`) return HttpResponse.json(sleeping);
     return HttpResponse.json({ statusCode: 404 }, { status: 404 });
   }),
-  http.get("http://localhost:3000/docs-json", () =>
+  http.get("http://localhost:3000/swagger-json", () =>
     HttpResponse.json({
       openapi: "3.1.0",
       paths: {
@@ -775,7 +775,7 @@ describe("the test mode of the editor", () => {
     /** The route of create-order asks for a signed-in user; these people signed in to Local. */
     const signedIn = (rows: () => Response) =>
       worker.use(
-        http.get("http://localhost:3000/docs-json", () =>
+        http.get("http://localhost:3000/swagger-json", () =>
           HttpResponse.json({
             openapi: "3.1.0",
             paths: { "/orders": { post: { security: [{ bearer: [] }], responses: {} } } },
@@ -898,7 +898,7 @@ describe("the test mode of the editor", () => {
       ],
     };
     worker.use(
-      http.get("http://localhost:3000/docs-json", () =>
+      http.get("http://localhost:3000/swagger-json", () =>
         HttpResponse.json({
           openapi: "3.1.0",
           paths: {

@@ -84,7 +84,14 @@ const IMAGE_BUILDS = ["@repo/api#build", "@repo/web#build", "@repo/executor#buil
  * apps it copies as they are, and the files of the root it names. A new `COPY` belongs here.
  */
 const isImageFile = (file: string) =>
-  ["Dockerfile", ".dockerignore", "turbo.json", "LICENSE"].includes(file) ||
+  [
+    "Dockerfile",
+    ".dockerignore",
+    "turbo.json",
+    "LICENSE",
+    "scripts/image-shared-store.sh",
+    "scripts/image-generated-project.sh",
+  ].includes(file) ||
   /^apps\/(supervisor|updater)\//.test(file) ||
   file.startsWith("docker/licenses/") ||
   isGuide(file);

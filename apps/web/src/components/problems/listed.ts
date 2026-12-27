@@ -1,15 +1,25 @@
+import type { Problem } from "@repo/element-index";
 import type { SaidSummary } from "@repo/schemas";
+
+import type { Risk } from "#src/components/problems/runs-at-risk";
+import type { SaidParts } from "#src/lib/ui/said";
 
 /** A problem of a file, as the list of the top bar shows it. */
 export interface ListedProblem {
   key: string;
   severity: "error" | "warning";
   said: string;
+  /** The message in parts, for those written so (`partsOf`). */
+  parts?: SaidParts | undefined;
   /** The node of the workflow it is in, as its card names it; else its line. */
   where?: string | undefined;
   line?: number | undefined;
   /** What mends it from the list. */
   action?: { label: string; hint?: string | undefined; disabled: boolean } | undefined;
+  /** The version whose unfinished runs it puts at risk: the count is said under its text. */
+  risk?: Risk | undefined;
+  /** A version broken without a new one: the problem, said apart with what mends it (ADR 0022). */
+  breaking?: Problem | undefined;
 }
 
 /** An error the code editor or the language server finds in a file. */

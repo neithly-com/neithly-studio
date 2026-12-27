@@ -228,3 +228,113 @@ export class PlaceOrderWorkflow {
     expect(routesOf(indexProject([{ path: WORKFLOW, text: workflow }]).problems)).toEqual([]);
   });
 });
+
+describe("a query written in the method of a route", () => {
+  const read = (body: string) =>
+    readFile(
+      ORDERS,
+      `import { Controller, Get } from "@nestjs/common";
+import { type Db, clientsTable } from "@repo/db";
+
+@Controller("clients")
+export class OrdersController {
+  constructor(private readonly db: Db) {}
+
+  @Get()
+  async list() {
+${body}
+  }
+}
+`,
+    ).flows?.[0]?.outline;
+
+  it("is read as the step that lists the rows, returned or not", () => {
+    for (const body of [
+      "    return this.db.select().from(clientsTable).orderBy(clientsTable.name);",
+      "    return await this.db.select().from(clientsTable).orderBy(clientsTable.name);",
+      "    const clients = await this.db.select().from(clientsTable);\n    return clients;",
+    ]) {
+      expect(read(body)?.[0]).toMatchObject({ kind: "step", database: { operation: "list" } });
+    }
+  });
+
+  it("stays code when the query is not of the subset", () => {
+    expect(read("    return this.db.execute(sql`select 1`);")).not.toMatchObject([
+      { database: expect.anything() },
+    ]);
+  });
+});
+
+describe("the workflow a route runs", () => {
+  const outline = (body: string) =>
+    readFile(
+      ORDERS,
+      `import { Body, Controller, Post } from "@nestjs/common";
+import { Workflows } from "#src/workflows/workflows";
+import { CreateOrderWorkflow } from "./workflows/create-order.workflow";
+
+@Controller("orders")
+export class OrdersController {
+  constructor(private readonly workflows: Workflows) {}
+
+  @Post()
+  async create(@Body() body: unknown) {
+${body}
+  }
+}
+`,
+    ).flows?.[0]?.outline;
+
+  it("is read as a launch of that workflow, its answer a block of its own only when it shapes it", () => {
+    expect(
+      outline("    return await this.workflows.run(CreateOrderWorkflow, body);"),
+    ).toMatchObject([{ kind: "launch" }]);
+    expect(outline("    return await this.workflows.run(CreateOrderWorkflow, body);")).toHaveLength(
+      1,
+    );
+    expect(outline("    await this.workflows.run(CreateOrderWorkflow, body);")).toMatchObject([
+      { kind: "launch", workflow: "CreateOrderWorkflow" },
+    ]);
+    expect(
+      outline("    return toResponse(await this.workflows.run(CreateOrderWorkflow, body));"),
+    ).toMatchObject([{ kind: "launch", workflow: "CreateOrderWorkflow" }, { kind: "return" }]);
+  });
+});
+
+describe("the documentation a route writes for Swagger", () => {
+  it("is read from its decorators, as far as they are literals", () => {
+    const flow = readFile(
+      ORDERS,
+      `import { Controller, Get } from "@nestjs/common";
+import { ApiOperation, ApiOkResponse, ApiQuery, ApiResponse } from "@nestjs/swagger";
+
+@Controller("clients")
+export class OrdersController {
+  @Get()
+  @ApiOperation({ summary: "Lister les clients", description: "Renvoie les clients." })
+  @ApiQuery({ name: "limit", description: "Nombre par page", required: false })
+  @ApiOkResponse({ description: "La liste", schema: { example: [{ id: "a1", name: "Atelier" }] } })
+  @ApiResponse({ status: 400, description: "Entrée invalide" })
+  async list() {
+    return [];
+  }
+
+  @Get("plain")
+  async plain() {
+    return [];
+  }
+}
+`,
+    ).flows;
+    expect(flow?.[0]?.doc).toEqual({
+      summary: "Lister les clients",
+      description: "Renvoie les clients.",
+      inputs: [{ name: "limit", in: "query", description: "Nombre par page", required: false }],
+      responses: [
+        { status: 200, description: "La liste", example: [{ id: "a1", name: "Atelier" }] },
+        { status: 400, description: "Entrée invalide" },
+      ],
+    });
+    expect(flow?.[1]?.doc).toBeUndefined();
+  });
+});

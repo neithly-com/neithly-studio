@@ -8,7 +8,7 @@ A workflow opens in its flowchart, until you choose another view. Code with no v
 
 ![The flowchart of a workflow with a condition and a wait](images/en/visual-editor-flowchart.webp)
 
-Functions and controllers have the same views, to read only: pick a step or a route by its name above the chart. A part opens its line in the [Code view](code-view.md).
+Functions have the same views, to read only: pick a step by its name in the column on the left. A part opens its line in the [Code view](code-view.md). Controllers can also be changed there: see [Routes](routes.md).
 
 ## Edit a node
 
@@ -42,6 +42,8 @@ A value of a step is one of three:
 
 In the list of references, names of another type than expected come last, greyed. A field of the input that cannot go to the field asked (a plain text for a date column, the whole input for a text) is refused with a sentence, picked or typed; a day or a date and time goes to a date column as it is.
 
+In an **Expression**, the list also offers the names of a package installed in the project (with its name beside them) and of its own files. Picking one writes the name in the expression and its `import` line at the top of the file, with the value.
+
 ## Conditions
 
 The condition of an **If** has two sides, **Form** and **As code**.
@@ -57,6 +59,7 @@ The condition of an **If** has two sides, **Form** and **As code**.
 The drawer starts with the **Table**.
 
 - **Where**: _and_ or _or_ is chosen once per level, in **Joined by**. Groups nest three deep.
+- **Insert a row**: a red block lists the required columns the row does not give yet, since the database refuses the row without them, and the step wears a red mark that names each of them. **Add these values** opens an empty row for each in the form, marked **Required**; choose where its value comes from. Nothing is written to the code until you do.
 - **Aggregate a column** gives the **Sum**, **Average**, **Minimum** or **Maximum** of a column of numbers.
 - **Add a computed column**: **Advanced** takes an expression (`first_name || ' ' || last_name`, `total_cents * 2`) with `+ - * / %`, `||`, `lower`, `upper`, `concat`, `coalesce`, `length`, `abs`, `round`, `year`, `month`, `day`, `days_between` and `add_days`.
 

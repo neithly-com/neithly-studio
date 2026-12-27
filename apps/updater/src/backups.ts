@@ -1,9 +1,11 @@
 import { createWriteStream } from "node:fs";
 import { mkdir, readdir, rename, rm, stat, statfs } from "node:fs/promises";
 import { join } from "node:path";
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
+
+import { withoutCaches } from "#src/tar-filter";
 
 /** `2026-12-20T11-30-00Z.tar.gz`: sorted by name, they sort by date. `.tar`: an older updater's. */
 const BACKUP = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z\.tar(\.gz)?$/;
@@ -12,7 +14,8 @@ export const backupName = (date: Date) =>
   `${date.toISOString().slice(0, 19).replaceAll(":", "-")}Z.tar.gz`;
 
 /**
- * Writes `tar` compressed as a backup of `directory`, then keeps only the `keep` latest and
+ * Writes `tar` compressed as a backup of `directory` (without the packages of the projects, which
+ * a reinstall rebuilds: `withoutCaches`), then keeps only the `keep` latest and
  * `protect`. It is written under another name and moved when whole: a backup that stopped halfway
  * is never counted as one.
  */
@@ -28,7 +31,11 @@ export async function saveBackup(
   const partial = join(directory, `${name}.part`);
   try {
     // The fastest level: the tool is stopped meanwhile.
-    await pipeline(tar, createGzip({ level: 1 }), createWriteStream(partial, { mode: 0o600 }));
+    await pipeline(
+      Readable.from(withoutCaches(tar)),
+      createGzip({ level: 1 }),
+      createWriteStream(partial, { mode: 0o600 }),
+    );
   } catch (error) {
     await rm(partial, { force: true });
     throw error;

@@ -81,23 +81,33 @@ export function editsByPath(edit: WorkspaceEdit | null | undefined) {
   return byPath;
 }
 
-/** The offset of a position in a text whose lines end with \n, as the editor holds it. */
-export function offsetIn(text: string, { line, character }: Position) {
-  let offset = 0;
-  for (let at = 0; at < line; at += 1) {
-    const end = text.indexOf("\n", offset);
-    if (end === -1) return text.length;
-    offset = end + 1;
+/** The line breaks of the protocol: CRLF, CR and LF. Characters are UTF-16 units, as in JS. */
+const BREAK = /\r\n|\r|\n/g;
+
+/** The position of an offset of a text, as the language server counts it. */
+export function positionIn(text: string, offset: number): Position {
+  const end = Math.max(0, Math.min(offset, text.length));
+  let line = 0;
+  let start = 0;
+  for (const match of text.matchAll(BREAK)) {
+    const next = match.index + match[0].length;
+    if (next > end) break;
+    line += 1;
+    start = next;
   }
-  const end = text.indexOf("\n", offset);
-  return Math.min(offset + character, end === -1 ? text.length : end);
+  return { line, character: end - start };
 }
 
-/** The position of an offset in a text whose lines end with \n, as the language server counts. */
-export function positionIn(text: string, offset: number): Position {
-  const before = text.slice(0, offset);
-  const line = before.split("\n").length - 1;
-  return { line, character: offset - (before.lastIndexOf("\n") + 1) };
+/** The offset of a position: past the end of its line, that end; past the text, its end. */
+export function offsetIn(text: string, position: Position): number {
+  let line = 0;
+  let start = 0;
+  for (const match of text.matchAll(BREAK)) {
+    if (line === position.line) return Math.min(start + position.character, match.index);
+    line += 1;
+    start = match.index + match[0].length;
+  }
+  return line === position.line ? Math.min(start + position.character, text.length) : text.length;
 }
 
 /** The text of a range of a text. */

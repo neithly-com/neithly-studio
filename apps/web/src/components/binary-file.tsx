@@ -4,9 +4,11 @@ import { type ChangeEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getReadRepositoryRawUrl } from "#src/api/generated/api";
+import { FormError } from "#src/components/form";
 import { StateBlock } from "#src/components/load-state";
 import { Button, buttonVariants } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
+import { toBase64 } from "#src/lib/base64";
 import { fileName, formatOf, imageTypeOf } from "#src/lib/editor/files";
 import { sizeOf } from "#src/lib/format";
 
@@ -21,15 +23,6 @@ const CHECKERBOARD = {
   backgroundSize: "16px 16px",
   backgroundPosition: "0 0, 8px 8px",
 };
-
-/** Bytes in base64, as a draft holds them: in pieces, as one call takes only so many arguments. */
-function base64Of(bytes: Uint8Array) {
-  let text = "";
-  for (let at = 0; at < bytes.length; at += 0x8000) {
-    text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-  }
-  return btoa(text);
-}
 
 /**
  * « Télécharger »: the bytes of a file, saved under its name: those of the branch, which the API
@@ -140,11 +133,7 @@ export function BinaryFile({
     </Button>
   );
   const said = failure ?? refusal;
-  const why = said !== undefined && (
-    <p role="alert" className="text-sm text-status-failed">
-      {said}
-    </p>
-  );
+  const why = said !== undefined && <FormError message={said} />;
 
   if (type === undefined || broken) {
     return (
@@ -175,7 +164,7 @@ export function BinaryFile({
     } else if (chosen.size > MAX_DRAFT_LENGTH) {
       setRefusal(t("binary.tooLarge", { size: sizeOf(chosen.size) }));
     } else {
-      onReplace(base64Of(new Uint8Array(await chosen.arrayBuffer())));
+      onReplace(toBase64(new Uint8Array(await chosen.arrayBuffer())));
     }
   };
 

@@ -4,7 +4,15 @@ import { render } from "vitest-browser-react";
 
 import { Time } from "#src/components/time";
 import { DEFAULT_PREFERENCES } from "#src/lib/preferences";
-import { absolute, ago, describe as describeDate, duration, fromNow, useNow } from "#src/lib/time";
+import {
+  absolute,
+  ago,
+  day,
+  describe as describeDate,
+  duration,
+  fromNow,
+  useNow,
+} from "#src/lib/time";
 
 const now = Date.parse("2026-11-10T12:00:00.000Z");
 const before = (ms: number) => new Date(now - ms).toISOString();
@@ -112,4 +120,10 @@ describe("the clock of the page", () => {
     // One catch-up, and the render it causes: never a chain of them until React gives up.
     expect(renders).toBeLessThanOrEqual(3);
   });
+});
+
+it("says the day of a date in the zone asked, whatever the hour", () => {
+  expect(day("2026-11-02T23:30:00Z", "utc")).toContain("2026");
+  expect(day("2026-11-02T23:30:00Z", "utc")).toMatch(/(02\/11|Nov 2)/);
+  expect(day("2026-11-02T12:00:00Z", "utc", { long: true })).toMatch(/(2 novembre|November 2)/);
 });

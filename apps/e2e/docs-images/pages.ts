@@ -21,7 +21,7 @@ const source = (path: string, branch = "dev") =>
 
 const WORDS = {
   en: {
-    addAfter: "Add a node after remind",
+    addAfter: "Add a block after remind",
     settings: "Settings",
     chains: "Chains",
     invite: "Invite someone",
@@ -29,7 +29,7 @@ const WORDS = {
     addModule: /Add to the applications of/,
   },
   fr: {
-    addAfter: "Ajouter un nœud après remind",
+    addAfter: "Ajouter un bloc après remind",
     settings: "Réglages",
     chains: "Chaînes",
     invite: "Inviter quelqu'un",

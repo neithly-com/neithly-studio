@@ -21,6 +21,7 @@ import {
 } from "#src/components/database/column-kinds";
 import { RelationField } from "#src/components/database/relation-field";
 import { type Relation, relationOf } from "#src/components/database/relations";
+import { FormError } from "#src/components/form";
 import { JsonPreview } from "#src/components/json-preview";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
@@ -607,11 +608,7 @@ export function RowPanel({
       {!writable && footer}
       {writable && (
         <div className="flex flex-col gap-2 border-t p-3">
-          {failure !== undefined && (
-            <p role="alert" className="text-sm text-destructive">
-              {failure}
-            </p>
-          )}
+          {failure !== undefined && <FormError message={failure} />}
           <p role="status" className="text-sm text-muted-foreground empty:hidden">
             {done !== undefined && done.row === rowKey ? done.said : undefined}
           </p>

@@ -1,15 +1,11 @@
 import { AVATAR_MAX_BYTES, AVATAR_TYPES } from "@repo/schemas";
 
+import { toBase64 } from "#src/lib/base64";
+
 /** The side of the square an image is shrunk to: sharp at the largest size shown, and small. */
 const SIDE = 256;
 
 export type ShrunkImage = { contentType: (typeof AVATAR_TYPES)[number]; data: string };
-
-function toBase64(bytes: Uint8Array) {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
-}
 
 /**
  * The image a person chose, cropped to a square at its centre and shrunk to 256 px, as WebP (JPEG

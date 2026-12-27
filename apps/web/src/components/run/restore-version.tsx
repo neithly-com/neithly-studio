@@ -17,6 +17,7 @@ import { repositoryRefusal } from "#src/components/repository-settings";
 import { Button } from "#src/components/ui/button";
 import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
+import { statusOf } from "#src/lib/api-error";
 import { fileName } from "#src/lib/editor/files";
 import { projectEditorLink } from "#src/lib/links";
 import { useCanWrite } from "#src/lib/rights";
@@ -74,7 +75,7 @@ export function RestoreVersion({
       try {
         source = await readVersionSource(project.id, { branch, slug: workflow, version });
       } catch (error) {
-        if ((error as { status?: number }).status !== 404) throw error;
+        if (statusOf(error) !== 404) throw error;
         setSaid({
           text: i18n.t("run:restore.none", { branch, version, workflow, count: runs }),
           failed: true,

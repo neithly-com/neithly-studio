@@ -28,6 +28,7 @@ import {
   branchComparisonSchema,
   branchMergeSchema,
   branchPairSchema,
+  extensionCheckSchema,
   mergeConflictSchema,
   mergeConflictsSchema,
   mergeMergeRequestSchema,
@@ -108,6 +109,18 @@ export class BranchMergesController {
     @Query({ schema: branchPairSchema }) { source, target }: z.output<typeof branchPairSchema>,
   ) {
     return this.merges.checkMigrations(projectId, source, target);
+  }
+
+  /** Whether the extensions of both branches agree once merged: a warning, which refuses no merge. */
+  @Get("extension-check")
+  @OnTheMerges()
+  @SerializeOptions({ schema: extensionCheckSchema })
+  @ApiOkResponse({ standardSchema: extensionCheckSchema.meta({ id: "ExtensionCheck" }) })
+  checkBranchExtensions(
+    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
+    @Query({ schema: branchPairSchema }) { source, target }: z.output<typeof branchPairSchema>,
+  ) {
+    return this.merges.checkExtensions(projectId, source, target);
   }
 
   /** The files both branches changed, which git does not merge: none when they merge. */

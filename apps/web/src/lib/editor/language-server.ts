@@ -20,6 +20,8 @@ export function languageServerUrl(
   tool?: "lint",
   /** The type checker of the branch only: `retry` after an install that failed. */
   install?: "auto" | "retry",
+  /** The branch holds a package change not committed: its packages are in the drafts' folder. */
+  packageDrafts = false,
 ) {
   const base = new URL(env.VITE_API_URL.replace(/\/*$/, "/"), window.location.href);
   base.protocol = base.protocol === "https:" ? "wss:" : "ws:";
@@ -32,6 +34,9 @@ export function languageServerUrl(
   // for a reader).
   if (install !== undefined && tool === undefined && app === undefined) {
     url.searchParams.set("install", install === "retry" ? "retry" : "1");
+  }
+  if (packageDrafts && tool === undefined && app === undefined) {
+    url.searchParams.set("drafts", "packages");
   }
   return url.toString();
 }

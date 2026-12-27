@@ -21,6 +21,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { AdminKeyGuard } from "#src/admin/admin.guard";
+import { People } from "#src/apps/user.guard";
 import { DB } from "#src/database";
 
 /** Strict: a column this route does not write is refused, not left out in silence. */
@@ -51,7 +52,10 @@ const isRole = (role: string): role is never => (ROLES as readonly string[]).inc
 @UseGuards(AdminKeyGuard)
 @Controller("admin/v1/people")
 export class AdminPeopleController {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(People) private readonly people: People,
+  ) {}
 
   /** What is left out stays as it is. */
   @Patch()
@@ -64,19 +68,53 @@ export class AdminPeopleController {
     if (role === undefined && blocked === undefined) {
       throw new BadRequestException("Nothing to change: give role or blocked");
     }
-    if (typeof role === "string" && !isRole(role)) {
+    const [known] = await this.db
+      .select({ id: authUsersTable.id })
+      .from(authUsersTable)
+      .where(eq(authUsersTable.id, id));
+    if (!known) throw new NotFoundException("No such person");
+    // Without the core, the roles are those of the code: refuse an unknown one before any write.
+    if (typeof role === "string" && !(await this.people.usesCore(id)) && !isRole(role)) {
       throw new BadRequestException(`No role ${role} in the code of the project`);
     }
-    const [person] = await this.db
-      .update(authUsersTable)
-      .set({ role, blocked })
-      .where(eq(authUsersTable.id, id))
-      .returning({
-        id: authUsersTable.id,
-        role: authUsersTable.role,
-        blocked: authUsersTable.blocked,
-      });
+    // Blocking comes first when both change, unblocking last (the final update below): the core
+    // and the table cannot be written in one transaction, and a failed role must leave the person
+    // blocked, never unblocked with the old role.
+    if (blocked === true && role !== undefined) {
+      await this.db.update(authUsersTable).set({ blocked }).where(eq(authUsersTable.id, id));
+    }
+    // With the Permissions core, the roles are its own (ADR 0092): the column is no longer read.
+    let viaCore = false;
+    if (role !== undefined) {
+      try {
+        viaCore = await this.people.giveRole(id, role);
+      } catch (error) {
+        throw new BadRequestException(error instanceof Error ? error.message : "No such role");
+      }
+    }
+    const [person] =
+      viaCore && blocked === undefined
+        ? await this.db
+            .select({
+              id: authUsersTable.id,
+              role: authUsersTable.role,
+              blocked: authUsersTable.blocked,
+            })
+            .from(authUsersTable)
+            .where(eq(authUsersTable.id, id))
+        : await this.db
+            .update(authUsersTable)
+            .set({ role: (viaCore ? undefined : role) as never, blocked })
+            .where(eq(authUsersTable.id, id))
+            .returning({
+              id: authUsersTable.id,
+              role: authUsersTable.role,
+              blocked: authUsersTable.blocked,
+            });
     if (!person) throw new NotFoundException("No such person");
-    return person;
+    // The role of the core is the one that counts once it is installed.
+    return viaCore || (await this.people.usesCore(id))
+      ? { ...person, role: await this.people.roleNow(id) }
+      : person;
   }
 }

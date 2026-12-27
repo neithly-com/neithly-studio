@@ -54,6 +54,7 @@ import { Switch } from "#src/components/ui/switch";
 import { textLink } from "#src/components/ui/text-link";
 import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
+import { answeredProblem } from "#src/lib/api-error";
 import { fieldErrors } from "#src/lib/data/field-errors";
 import { overviewLink } from "#src/lib/links";
 import { useCanWrite, useIsAdmin } from "#src/lib/rights";
@@ -109,7 +110,7 @@ function refusalOf(error: Error & { status?: number; info?: unknown }) {
   // The generated client keeps the body of the answer in `info`: what the server said. Two
   // refusals have words of the form; another problem is the executor's, which deploys Dev as it
   // is saved, or any refusal of the API: said as the repository says it.
-  const problem = (error.info as { problem?: unknown } | undefined)?.problem;
+  const problem = answeredProblem(error);
   if (problem === "environment_name_taken") {
     return i18n.t("environments:form.nameTaken");
   }
