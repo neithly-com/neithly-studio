@@ -145,7 +145,7 @@ function FoldRow({ item }: { item: FoldItem }) {
               )}
             </span>
             {item.note !== undefined && (
-              <span className="text-xs wrap-anywhere text-muted-foreground">{item.note}</span>
+              <span className="text-xs text-muted-foreground">{item.note}</span>
             )}
           </div>
           {item.end?.(name)}
