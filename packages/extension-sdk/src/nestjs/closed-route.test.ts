@@ -35,7 +35,10 @@ beforeEach(async () => {
   app = module.createNestApplication();
   await app.init();
 });
-afterEach(() => app.close());
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await app.close();
+});
 
 describe("a route the project closed", () => {
   it("answers nobody, neither the key nor someone signed in, and its handler does not run", async () => {
@@ -44,7 +47,6 @@ describe("a route the project closed", () => {
       .get("/moved")
       .set("x-api-key", "the-key")
       .set("authorization", "Bearer 1");
-    vi.unstubAllEnvs();
     expect(answer.status).toBe(403);
     expect(answer.body).toMatchObject({ code: "route_closed" });
     expect(handle).not.toHaveBeenCalled();
