@@ -114,6 +114,32 @@ describe("checkExtensionCommit", () => {
     ).rejects.toThrow(`also take ${CODE}`);
   });
 
+  it("takes away the file that answered a service no longer brought", async () => {
+    const PAY = "acme--payment.payment";
+    const ANSWER = `apps/api/src/${PAY}.answer.ts`;
+    const brings = [{ service: PAY, file: "src/payment.service.ts", label: "Payment" }];
+    const subject = checks(
+      lockWith({}, { brings }, { [PAY]: "project" }),
+      { [LOCK]: lockWith({}, { version: "2.0.0" }), [ANSWER]: null },
+      [ANSWER],
+    );
+    await expect(subject.checkExtensionCommit("p", "dev", [LOCK])).rejects.toThrow(
+      `also take ${ANSWER}`,
+    );
+  });
+
+  it("asks for the data an extension comes with, which is the person's after that", async () => {
+    const DATA = "packages/alice--hello/data/rules.json";
+    const none = JSON.stringify({ version: 1, extensions: {} });
+    const added = checks(none, { [LOCK]: lockWith({}), [DATA]: null });
+    await expect(added.checkExtensionCommit("p", "dev", [LOCK])).rejects.toThrow(
+      `also take ${DATA}`,
+    );
+    const next = lockWith({}, { version: "1.1.0" });
+    const updated = checks(lockWith({}), { [LOCK]: next, [DATA]: null });
+    await expect(updated.checkExtensionCommit("p", "dev", [LOCK])).resolves.toBeUndefined();
+  });
+
   it("takes along what another extension writes again: its links, the rules Scope marks", async () => {
     const LINKS = "packages/bob--shop/extension-links.ts";
     const RULES = "packages/neithly-com--permissions/data/permissions.json";

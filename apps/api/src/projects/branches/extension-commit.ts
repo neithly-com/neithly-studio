@@ -35,6 +35,11 @@ export function filesOfChange(before: Lock, after: Lock) {
   const byProject = Object.entries({ ...after.services }).flatMap(([service, who]) =>
     who === PROJECT_ANSWERS ? [service] : [],
   );
+  const broughtBy = (lock: Lock) =>
+    Object.values(lock.extensions).flatMap(({ brings = [] }) => brings.map((it) => it.service));
+  const stillBrought = new Set(broughtBy(after));
+  // The project's answer to a service no longer brought goes with it, when it was never filled in.
+  const dropped = broughtBy(before).filter((service) => !stillBrought.has(service));
   const prefixes = [
     ...written.flatMap((slug) => [`packages/${slug}/`, `packages/db/src/kept/${slug}/`]),
     // The runtime the extensions run on is written with them.
@@ -55,6 +60,7 @@ export function filesOfChange(before: Lock, after: Lock) {
     ...(written.some((slug) => (before.extensions[slug] ?? after.extensions[slug])?.id === SCOPE_ID)
       ? [PERMISSIONS_FILE]
       : []),
+    ...[...apps].flatMap((app) => dropped.map((service) => answerFile(app, service))),
     ...[...apps].flatMap((app) =>
       [
         "package.json",
@@ -72,7 +78,9 @@ export function filesOfChange(before: Lock, after: Lock) {
   return (path: string, isNew: boolean) =>
     files.has(path) ||
     (isNew && answers.has(path)) ||
-    // Its `data/` folder is the person's, committed when they like.
+    // Once there, its `data/` folder is the person's, committed when they like.
     (prefixes.some((prefix) => path.startsWith(prefix)) &&
-      !written.some((slug) => path.startsWith(`packages/${slug}/data/`)));
+      !written.some(
+        (slug) => slug in before.extensions && path.startsWith(`packages/${slug}/data/`),
+      ));
 }
