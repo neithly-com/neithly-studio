@@ -983,7 +983,7 @@ export class AppModule {}
     await menu.getByRole("menuitem", { name: "Supprimer…" }).click();
     const dialog = screen.getByRole("alertdialog", { name: "Supprimer label-order.ts ?" });
     await expect
-      .element(dialog.getByText("Vos modifications de ce fichier seront perdues."))
+      .element(dialog.getByText("Changements pas commités", { exact: true }))
       .toBeVisible();
     await dialog.getByRole("button", { name: "Annuler" }).click();
     await expect.element(dialog).not.toBeInTheDocument();
@@ -1073,14 +1073,15 @@ export class AppModule {}
         .element(dialog.getByText(/^Ses 3 fichiers seront supprimés de main/), SOON)
         .toBeVisible();
       await expect
-        .element(dialog.getByText(/^1 fichier a des changements pas commités/))
+        .element(dialog.getByText("Changements pas commités", { exact: true }))
         .toBeVisible();
+      const changed = dialog.getByText("Modifiés avec lui", { exact: true });
+      await expect.element(changed, SOON).toBeVisible();
+      await changed.click();
+      await expect.element(dialog.getByText(MODULE, { exact: true })).toBeVisible();
       await expect
-        .element(
-          dialog.getByRole("region", { name: "Retiré avec lui" }).getByRole("listitem"),
-          SOON,
-        )
-        .toHaveTextContent(`${MODULE} : LabelOrder de ses providers, LabelPrint de ses providers`);
+        .element(dialog.getByText("LabelOrder de ses providers, LabelPrint de ses providers"))
+        .toBeVisible();
       // One search for the three, not one each.
       expect(searches).toHaveLength(1);
       expect(deletions).toEqual([]);
@@ -1230,14 +1231,13 @@ export class AppModule {}
       texts.set(ORDER, order);
       const screen = await renderApp(editor);
       const dialog = await deleteDialog(screen);
+      const changed = dialog.getByText("Modifiés avec lui", { exact: true });
+      await expect.element(changed, SOON).toBeVisible();
+      await changed.click();
+      await expect.element(dialog.getByText(MODULE, { exact: true })).toBeVisible();
+      await expect.element(dialog.getByText("LabelOrder de ses providers")).toBeVisible();
       await expect
-        .element(
-          dialog.getByRole("region", { name: "Retiré avec lui" }).getByRole("listitem"),
-          SOON,
-        )
-        .toHaveTextContent(`${MODULE} : LabelOrder de ses providers`);
-      await expect
-        .element(dialog.getByRole("region", { name: "Encore nommé" }))
+        .element(dialog.getByText("Fichiers qui l'utilisent encore"))
         .not.toBeInTheDocument();
       await expect.element(dialog.getByText(/n'ont pas pu être cherchés/)).not.toBeInTheDocument();
       // Found by its name in quotes, the case counting; formatted as the project formats it.
@@ -1307,17 +1307,16 @@ export class BillingController {
       });
       const screen = await renderApp(editor);
       const dialog = await deleteDialog(screen);
+      await expect.element(dialog.getByText(CONTROLLER, { exact: true }), SOON).toBeVisible();
+      await expect.element(dialog.getByText("la route labelOrder")).toBeVisible();
+      await dialog.getByText("Modifiés avec lui", { exact: true }).click();
       await expect
         .element(
-          dialog.getByRole("region", { name: "Supprimé avec lui" }).getByRole("listitem"),
-          SOON,
+          dialog.getByText(
+            "LabelOrderWorkflow de ses providers, BillingController de ses controllers",
+          ),
         )
-        .toHaveTextContent(`${CONTROLLER} : la route labelOrder`);
-      await expect
-        .element(dialog.getByRole("region", { name: "Retiré avec lui" }).getByRole("listitem"))
-        .toHaveTextContent(
-          `${MODULE} : LabelOrderWorkflow de ses providers, BillingController de ses controllers`,
-        );
+        .toBeVisible();
 
       await dialog.getByRole("button", { name: "Supprimer" }).click();
       await expect.element(dialog).not.toBeInTheDocument();
@@ -1340,9 +1339,9 @@ export class BillingController {
       texts.set(ORDER, order);
       const screen = await renderApp(editor);
       const dialog = await deleteDialog(screen);
-      const line = dialog
-        .getByRole("region", { name: "Encore nommé" })
-        .getByRole("button", { name: "Ligne 14 export const order = new LabelOrder();" });
+      const line = dialog.getByRole("button", {
+        name: "Ligne 14 export const order = new LabelOrder();",
+      });
       await expect.element(line, SOON).toBeVisible();
 
       await line.click();
@@ -1361,12 +1360,9 @@ export const order = new LabelOrder();
       texts.set(ORDER, order);
       const screen = await renderApp(editor);
       let dialog = await deleteDialog(screen);
-      const named = dialog.getByRole("region", { name: "Encore nommé" });
-      await expect.element(named, SOON).toBeVisible();
-      await expect
-        .element(dialog.getByRole("region", { name: "Retiré avec lui" }))
-        .not.toBeInTheDocument();
-      await named
+      await expect.element(dialog.getByText("Fichiers qui l'utilisent encore"), SOON).toBeVisible();
+      await expect.element(dialog.getByText("Modifiés avec lui")).not.toBeInTheDocument();
+      await dialog
         .getByRole("button", { name: "Ligne 3 export const order = new LabelOrder();" })
         .click();
       await expect.element(dialog).not.toBeInTheDocument();
@@ -1385,9 +1381,7 @@ export const order = new LabelOrder();
 
       // Deleted all the same, the file that names it as it is.
       dialog = await deleteDialog(screen);
-      await expect
-        .element(dialog.getByRole("region", { name: "Encore nommé" }), SOON)
-        .toBeVisible();
+      await expect.element(dialog.getByText("Fichiers qui l'utilisent encore"), SOON).toBeVisible();
       await dialog.getByRole("button", { name: "Supprimer" }).click();
       await expect.element(dialog).not.toBeInTheDocument();
       expect(deletions).toEqual([{ branch: "main", path: ORDER, rewrites: [] }]);
@@ -1414,12 +1408,13 @@ export const shipped = db.select().from(shipmentsTable);
         "src",
         "tables",
       ]);
+      const changed = dialog.getByText("Modifiés avec lui", { exact: true });
+      await expect.element(changed, SOON).toBeVisible();
+      await changed.click();
+      await expect.element(dialog.getByText(SCHEMA, { exact: true })).toBeVisible();
       await expect
-        .element(
-          dialog.getByRole("region", { name: "Retiré avec lui" }).getByRole("listitem"),
-          SOON,
-        )
-        .toHaveTextContent(`${SCHEMA} : son export de ./tables/shipments.table`);
+        .element(dialog.getByText("son export de ./tables/shipments.table"))
+        .toBeVisible();
       await expect
         .element(
           dialog.getByText(
@@ -1429,7 +1424,7 @@ export const shipped = db.select().from(shipmentsTable);
         .toBeVisible();
       await expect
         .element(
-          dialog.getByRole("region", { name: "Encore nommé" }).getByRole("button", {
+          dialog.getByRole("button", {
             name: "Ligne 3 export const shipped = db.select().from(shipmentsTable);",
           }),
         )
@@ -1469,7 +1464,7 @@ export const shipped = db.select().from(shipmentsTable);
           SOON,
         )
         .toBeVisible();
-      await expect.element(dialog.getByRole("region", { name: "Retiré avec lui" })).toBeVisible();
+      await expect.element(dialog.getByText("Modifiés avec lui")).toBeVisible();
       await dialog.getByRole("button", { name: "Supprimer" }).click();
       await expect.element(dialog).not.toBeInTheDocument();
       expect(deletions[0]!.rewrites.map((rewrite) => rewrite.path)).toEqual([MODULE]);
@@ -1503,9 +1498,7 @@ export const shipped = db.select().from(shipmentsTable);
       await userEvent.keyboard("{Control>}{End}{/Control}// typed");
 
       const dialog = await deleteDialog(screen);
-      await expect
-        .element(dialog.getByRole("region", { name: "Retiré avec lui" }), SOON)
-        .toBeVisible();
+      await expect.element(dialog.getByText("Modifiés avec lui"), SOON).toBeVisible();
       await dialog.getByRole("button", { name: "Supprimer" }).click();
       await expect.element(dialog).not.toBeInTheDocument();
       expect(deletions[0]!.rewrites).toEqual([
