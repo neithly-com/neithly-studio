@@ -49,6 +49,8 @@ describe("the API keys of the account", () => {
     await expect
       .element(screen.getByText(/ouvre toute l'API de l'outil, pas seulement le serveur MCP/))
       .toBeVisible();
+    // The name is required: its tag is at the right of its label.
+    await expect.element(screen.getByText("Obligatoire")).toBeVisible();
     await screen.getByLabelText("Nom de la clé d'API").fill("Robot");
     await screen.getByRole("button", { name: "Faire une clé d'API" }).click();
     await expect.poll(() => sent).toEqual([{ name: "Robot", readOnly: false }]);

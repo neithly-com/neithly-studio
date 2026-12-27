@@ -159,7 +159,9 @@ function NameForm({ name, close }: { name: string; close: () => void }) {
     <form.AppForm>
       <form.Form>
         <form.AppField name="name">
-          {(field) => <field.TextField label={t("profile.name.label")} autoComplete="name" />}
+          {(field) => (
+            <field.TextField required label={t("profile.name.label")} autoComplete="name" />
+          )}
         </form.AppField>
         <RowActions
           close={close}

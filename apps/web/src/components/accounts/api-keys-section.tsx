@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import {
@@ -14,8 +14,10 @@ import { SecretOnce } from "#src/components/secret-once";
 import { Section } from "#src/components/settings-rows";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
+import { Field } from "#src/components/ui/field";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
+import { RequiredLabel } from "#src/components/ui/required-label";
 import { Select } from "#src/components/ui/select";
 import { usePreference } from "#src/lib/preferences";
 import { announce } from "#src/lib/ui/announce";
@@ -35,6 +37,7 @@ export function ApiKeysSection() {
   const create = useCreateApiKey();
   const revoke = useRevokeApiKey();
   const dates = usePreference((preferences) => preferences.dates);
+  const nameId = useId();
   const [name, setName] = useState("");
   const [access, setAccess] = useState<Access>("write");
   const [made, setMade] = useState<{ name: string; key: string }>();
@@ -122,7 +125,7 @@ export function ApiKeysSection() {
       )}
       <div className="flex flex-col gap-2 border-t px-4 py-3">
         <form
-          className="flex flex-wrap items-center gap-2"
+          className="flex flex-wrap items-end gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             setProblem(undefined);
@@ -143,14 +146,17 @@ export function ApiKeysSection() {
           }}
         >
           {/* The name takes what the row leaves; the access and the button keep their size. */}
-          <Input
-            aria-label={t("apiKeys.name")}
-            placeholder={t("apiKeys.namePlaceholder")}
-            value={name}
-            maxLength={100}
-            onChange={(event) => setName(event.target.value)}
-            className="min-w-48 flex-1 basis-56"
-          />
+          <Field className="min-w-48 flex-1 basis-56">
+            <RequiredLabel htmlFor={nameId}>{t("apiKeys.name")}</RequiredLabel>
+            <Input
+              id={nameId}
+              placeholder={t("apiKeys.namePlaceholder")}
+              value={name}
+              required
+              maxLength={100}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </Field>
           <Select
             aria-label={t("apiKeys.access")}
             value={access}

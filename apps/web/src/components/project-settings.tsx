@@ -29,6 +29,7 @@ import { Combobox } from "#src/components/ui/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { type PageTab, PageTabs } from "#src/components/ui/page-tabs";
+import { RequiredLabel } from "#src/components/ui/required-label";
 import { TagField } from "#src/components/ui/tag-field";
 import { Textarea } from "#src/components/ui/textarea";
 import { UnrecognisedFolders } from "#src/components/unrecognised-folders";
@@ -266,11 +267,12 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
           </h2>
           <div className="flex flex-col gap-3">
             <Field data-invalid={nameError !== undefined}>
-              <FieldLabel htmlFor={`${id}-name`}>{t("common:fields.name")}</FieldLabel>
+              <RequiredLabel htmlFor={`${id}-name`}>{t("common:fields.name")}</RequiredLabel>
               <Input
                 ref={field}
                 id={`${id}-name`}
                 value={name}
+                required
                 autoComplete="off"
                 aria-invalid={nameError !== undefined}
                 onChange={(event) => typed(setName)(event.target.value)}
