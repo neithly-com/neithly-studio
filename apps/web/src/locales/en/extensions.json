@@ -125,8 +125,6 @@
     }
   },
   "settingsTab": {
-    "bringsHere": "What it brings to this project",
-    "tablesLocked": "A table that exists keeps its data: it cannot be turned off yet.",
     "protectedTag": "protected",
     "installedOn": "Installed on {{branch}}",
     "read": "Version {{version}} · settings read from the branch",
@@ -245,15 +243,6 @@
     "ofExtension": "{{label}} ({{name}})",
     "onEvent": "On each “{{event}}”",
     "startsAlone": "Starts by itself",
-    "counter": "{{on}} of {{total}}",
-    "lock": {
-      "required": "Needed: the extension cannot work without it, so it cannot be turned off.",
-      "called": "Needed: a workflow of the extension runs this one, so it cannot be turned off.",
-      "event": "Needed: an extension that sends events cannot have them turned off yet."
-    },
-    "followedBy": "Only served {{names}}",
-    "followedByRoutes_one": "Only served the route {{names}}",
-    "followedByRoutes_other": "Only served the routes {{names}}",
     "brings": {
       "files": "Files",
       "workflows": "Workflows",
@@ -262,7 +251,6 @@
       "tables": "Tables",
       "routes": "Routes",
       "env": "Variables",
-      "otherFiles": "Other files",
       "packages": "Packages"
     },
     "updateTitle": "Update {{name}} from {{from}} to {{to}}",

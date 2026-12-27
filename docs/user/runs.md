@@ -111,4 +111,4 @@ About imports:
 - A text in a number column is marked in the preview, and nothing is imported until corrected.
 - A zero in front of a number does not stay: `0612…` is added as `612…`.
 
-> A protected environment is read-only here, except for [the access of a person](access.md#give-a-role-or-block-someone). Elsewhere, an API running in production only accepts writes with `ADMIN_DATA_WRITES=on`.
+> A protected environment is read-only here, except for [the access of a person](access.md#give-a-role-or-block-someone) and [the actions of extensions](access.md#what-the-extensions-know-of-a-person). Elsewhere, an API running in production only accepts writes with `ADMIN_DATA_WRITES=on`.

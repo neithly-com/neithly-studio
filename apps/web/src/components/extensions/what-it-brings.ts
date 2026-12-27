@@ -13,7 +13,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import type { ExtensionPreview } from "#src/api/generated/api.schemas";
-import type { BringsItem, BringsKind } from "#src/components/extensions/extension-brings";
+import type { BringsKind } from "#src/components/extensions/extension-brings";
 import { cronSaid } from "#src/lib/schedule-said";
 
 /**
@@ -46,59 +46,11 @@ const FILE_TONE = {
 
 type Brought = { label: string; extension: string | null };
 
-/**
- * What the person turns off, to put switches on the lines (ADR 0097): the ids they chose, and what
- * to do when one changes. Without it the lines have no switch.
- */
-export type ElementChoice = {
-  off: ReadonlySet<string>;
-  onToggle: (id: string, on: boolean) => void;
-  /** Why a table cannot be turned off, where the tables already exist and have data to keep. */
-  tablesLocked?: string;
-};
-
-/** What the person has turned off: not what is off only because the elements it served are. */
-export const chosenOff = (
-  elements: ExtensionPreview["elements"] | undefined,
-): ReadonlySet<string> =>
-  new Set(elements?.filter((each) => each.off && each.followedBy.length === 0).map(({ id }) => id));
-
 function bringsOf(
   preview: ExtensionPreview,
   t: TFunction<"extensions">,
   saidTime: (schedule: { cron: string; timezone: string }) => string,
-  choice?: ElementChoice,
-  list: (names: string[]) => string = (names) => names.join(", "),
 ): BringsKind[] {
-  // Absent from an API older than this console.
-  const elements = new Map((preview.elements ?? []).map((element) => [element.id, element]));
-  /** The switch of a line, when the extension has the element and the person may choose. */
-  const toggleOf = (id: string): Pick<BringsItem, "toggle"> => {
-    const element = elements.get(id);
-    if (choice === undefined || element === undefined) return {};
-    const followed = element.off && element.followedBy.length > 0;
-    const served = element.followedBy.map((each) => elements.get(each)?.name ?? each);
-    const routes = element.followedBy.every((each) => each.startsWith("route:"));
-    return {
-      toggle: {
-        on: !choice.off.has(id) && !followed,
-        onChange: (on) => choice.onToggle(id, on),
-        ...(element.lock !== null
-          ? { locked: t(`add.lock.${element.lock}`) }
-          : id.startsWith("table:") && choice.tablesLocked !== undefined
-            ? { locked: choice.tablesLocked }
-            : {}),
-        ...(followed
-          ? {
-              because: t(routes ? "add.followedByRoutes" : "add.followedBy", {
-                names: list(served),
-                count: served.length,
-              }),
-            }
-          : {}),
-      },
-    };
-  };
   // One of an extension that comes along says which.
   const named = ({ label, extension }: Brought) =>
     extension === null ? label : t("add.ofExtension", { label, name: extension });
@@ -112,7 +64,6 @@ function bringsOf(
         key: `${each.extension ?? ""}/${file}`,
         name: named(each),
         origin: t("add.definedIn", { file }),
-        ...(each.extension === null ? toggleOf(`workflow:${file}`) : {}),
         ...(event === null ? {} : { note: t("add.onEvent", { event }) }),
         ...(schedule === null ? {} : { note: saidTime(schedule), tag: t("add.startsAlone") }),
       })),
@@ -126,7 +77,6 @@ function bringsOf(
         key: `${each.extension ?? ""}/${file}`,
         name: named(each),
         origin: t("add.definedIn", { file }),
-        ...(each.extension === null ? toggleOf(`event:${file}`) : {}),
       })),
     },
     {
@@ -155,13 +105,11 @@ function bringsOf(
       icon: Table2,
       color: "green",
       items: preview.tables.map((name) => {
-        const table = preview.renamable.find((each) => each.name === name);
-        const columns = table?.columns.length;
+        const columns = preview.renamable.find((table) => table.name === name)?.columns.length;
         return {
           key: name,
           name,
           code: true,
-          ...toggleOf(`table:${table?.original ?? name}`),
           ...(columns === undefined ? {} : { note: t("add.columns", { count: columns }) }),
         };
       }),
@@ -183,7 +131,6 @@ function bringsOf(
           ...(preview.globalPrefix === null ? {} : { prefix: normalRoute(preview.globalPrefix) }),
           method,
           code: true,
-          ...toggleOf(`route:${method} ${path}`),
           ...(taker === undefined
             ? {}
             : {
@@ -199,27 +146,7 @@ function bringsOf(
       label: t("add.brings.env"),
       icon: KeyRound,
       color: "slate",
-      items: preview.env.map(({ name }) => ({
-        key: name,
-        name,
-        code: true,
-        ...toggleOf(`env:${name}`),
-      })),
-    },
-    {
-      id: "otherFiles",
-      label: t("add.brings.otherFiles"),
-      icon: FileText,
-      color: "slate",
-      // Only where there are switches: elsewhere the files stay in the folded group below.
-      items: (choice === undefined ? [] : (preview.elements ?? []))
-        .filter((element) => element.kind === "file")
-        .map((element) => ({
-          key: element.id,
-          name: element.name,
-          code: true,
-          ...toggleOf(element.id),
-        })),
+      items: preview.env.map(({ name }) => ({ key: name, name, code: true })),
     },
     {
       id: "files",
@@ -248,8 +175,6 @@ function bringsOf(
 export function useBringsOf() {
   const { t, i18n } = useTranslation("extensions");
   const { t: creating } = useTranslation("creating");
-  const list = (names: string[]) =>
-    new Intl.ListFormat(i18n.language, { style: "long", type: "conjunction" }).format(names);
-  return (preview: ExtensionPreview, choice?: ElementChoice) =>
-    bringsOf(preview, t, (schedule) => cronSaid(schedule, creating, i18n.language), choice, list);
+  return (preview: ExtensionPreview) =>
+    bringsOf(preview, t, (schedule) => cronSaid(schedule, creating, i18n.language));
 }

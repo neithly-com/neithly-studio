@@ -75,7 +75,6 @@ function instance() {
       targets: ["nestjs"],
       settings: { loud: { type: "boolean" } },
       permissions: { routes: ["GET /hello", "GET /shout"] },
-      optional: ["route:GET /shout"],
     }),
   );
   writeFileSync(
@@ -437,33 +436,6 @@ describe("adding a module to a project", () => {
       change: "added",
     });
     expect(commits).toEqual([]);
-  });
-
-  it("lists the elements the person may turn off, and leaves out what is turned off (#2069)", async () => {
-    const { extensions } = service();
-    const body = { branch: "main", apps: ["api"], settings: { loud: true } };
-    const all = await extensions.preview("p", "alice--hello", body);
-    expect(all.elements).toEqual([
-      expect.objectContaining({ id: "route:GET /hello", lock: "required", off: false }),
-      expect.objectContaining({ id: "route:GET /shout", lock: null, off: false }),
-    ]);
-    const off = await extensions.preview("p", "alice--hello", {
-      ...body,
-      off: ["route:GET /shout"],
-    });
-    expect(off.problems).toEqual([]);
-    expect(off.routes).toEqual([
-      { method: "GET", path: "/hello" },
-      { method: "GET", path: "/shout" },
-    ]);
-    expect(off.files.map(({ path }) => path)).not.toContain(
-      "packages/alice--hello/src/shout.route.ts",
-    );
-    const locked = await extensions.preview("p", "alice--hello", {
-      ...body,
-      off: ["route:GET /hello"],
-    });
-    expect(locked.problems).toEqual(["route:GET /hello cannot be turned off: Hello needs it"]);
   });
 
   it("still shows the preview, without the taken routes, when the executor cannot search (#1993)", async () => {

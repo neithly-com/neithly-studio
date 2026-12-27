@@ -10,7 +10,6 @@ import {
 import { askedBefore, askedBy, catalogEntries, catalogOf, withCatalog } from "./catalog";
 import { type Change, Changes, lockSource, saveLock } from "./changes";
 import { dependantsOf, lockProblems } from "./dependencies";
-import { followLinks } from "./element-links";
 import { elementsOff, withoutElements } from "./elements";
 import { brokenEvent, eventFileProblem, eventName } from "./event-files";
 import type { Extension } from "./extension";
@@ -451,8 +450,7 @@ export function planInstall(input: InstallInput): InstallResult {
   });
   problems.push(...chosen.problems);
   const off = chosen.off;
-  const linked = followLinks(input.plan, input.extensionFile, off);
-  const plan = withoutElements(input.plan, new Set([...off, ...linked.keys()]));
+  const plan = withoutElements(input.plan, off);
   for (const app of apps) {
     if (!(extension.targets ?? []).includes(app.kind)) {
       problems.push(

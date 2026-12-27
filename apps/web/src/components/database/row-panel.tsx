@@ -1,4 +1,4 @@
-import { Braces, ListTree, X } from "lucide-react";
+import { Braces, ListTree, Puzzle, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -39,8 +39,8 @@ import { listOf } from "#src/lib/format";
 import type { EnvironmentPlace } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
-/** A side of the panel of a row: its columns one by one, or the whole row in JSON. */
-export type RowSide = "form" | "json";
+/** A side of the panel: its columns one by one, the row in JSON, what the extensions say of a person. */
+export type RowSide = "form" | "json" | "extensions";
 
 /** What the panel shows: a row of the page, or a new one. */
 export type RowOpened =
@@ -51,6 +51,11 @@ const sides = (): { value: RowSide; label: string; icon: React.ReactNode }[] => 
   { value: "form", label: i18n.t("database:row.form"), icon: <ListTree aria-hidden /> },
   { value: "json", label: "JSON", icon: <Braces aria-hidden /> },
 ];
+const ofExtensions = (): ReturnType<typeof sides>[number] => ({
+  value: "extensions",
+  label: i18n.t("database:row.extensions"),
+  icon: <Puzzle aria-hidden />,
+});
 
 /** The values of the primary key of a row, which name it to the admin API. */
 export function keyOf(table: AdminTablesTablesItem, row: AdminRowsRowsItem) {
@@ -429,6 +434,7 @@ export function RowPanel({
   onSave,
   onDelete,
   onClose,
+  extensions,
   footer,
 }: {
   ids: EnvironmentPlace;
@@ -444,6 +450,8 @@ export function RowPanel({
   onSave: (values: Record<string, unknown>) => Promise<AdminRowsRowsItem>;
   onDelete: () => void;
   onClose: () => void;
+  /** The side of the extensions, for the row of a person: none for another. */
+  extensions?: React.ReactNode;
   /** What a row that is read only still lets do, under its values. */
   footer?: React.ReactNode;
 }) {
@@ -452,6 +460,8 @@ export function RowPanel({
   const size = useDrawerWidth("data-row");
   const row = opened.mode === "row" ? opened.row : undefined;
   const creating = opened.mode === "new";
+  // Left on that side, a new row or one of another table has none: its form.
+  const side = opened.side === "extensions" && !extensions ? "form" : opened.side;
   const [draft, setDraft] = useState<Record<string, unknown>>(() => ({ ...row }));
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -473,6 +483,10 @@ export function RowPanel({
 
   // Another row, or a new one: the focus on its title, from which Tab reaches its fields.
   const rowKey = row === undefined ? undefined : keyText(table, row);
+  // The extensions are asked of a row once that side is opened on it, then kept under the others: a
+  // link one gave to copy is given once.
+  const [askedOf, setAskedOf] = useState<string>();
+  if (side === "extensions" && askedOf !== rowKey) setAskedOf(rowKey);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, [creating, rowKey]);
@@ -565,13 +579,16 @@ export function RowPanel({
           fill
           size="sm"
           label={t("row.view")}
-          value={opened.side}
-          options={sides()}
+          value={side}
+          options={extensions ? [...sides(), ofExtensions()] : sides()}
           onChange={onSide}
         />
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3" data-scroll="">
-        {opened.side === "form" ? (
+        {askedOf !== undefined && askedOf === rowKey && (
+          <div className={side === "extensions" ? "contents" : "hidden"}>{extensions}</div>
+        )}
+        {side === "extensions" ? null : side === "form" ? (
           table.columns.map((column) => (
             <ColumnField
               key={column.name}
@@ -605,8 +622,8 @@ export function RowPanel({
           />
         )}
       </div>
-      {!writable && footer}
-      {writable && (
+      {!writable && side !== "extensions" && footer}
+      {writable && side !== "extensions" && (
         <div className="flex flex-col gap-2 border-t p-3">
           {failure !== undefined && <FormError message={failure} />}
           <p role="status" className="text-sm text-muted-foreground empty:hidden">

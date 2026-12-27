@@ -48,6 +48,23 @@ describe("what an environment may answer", () => {
     ).rejects.toMatchObject({ problem: "incompatible" });
   });
 
+  it("says how long it waited for the body of an action, in the time that action has", async () => {
+    const reader = new AdminReader({
+      transport: async (_, url) =>
+        url.pathname.endsWith("/meta")
+          ? Response.json({ ...meta, revision: 31, features: ["explicit", "actions"] })
+          : new Response(
+              new ReadableStream({
+                pull: (controller) => controller.error(new DOMException("", "TimeoutError")),
+              }),
+            ),
+    });
+
+    await expect(
+      reader.act(target, "people/actions", { schema: adminMetaSchema, timeoutMs: 30_000 }),
+    ).rejects.toThrow("did not answer within 30 s");
+  });
+
   it("refuses by its length alone an answer that says it is too large", async () => {
     const reader = new AdminReader({
       transport: async () => new Response(body(300), { headers: { "content-length": "101" } }),

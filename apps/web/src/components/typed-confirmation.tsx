@@ -17,7 +17,7 @@ import { Input } from "#src/components/ui/input";
 
 /**
  * A confirmation that waits for the name of what it touches, in one step: what changes, what
- * stays, then the name. For a deletion of the tool itself, in two steps, `ConfirmDeletion`.
+ * stays, then the name, where the place is a protected one (`asksName`). For a deletion of the tool itself, in two steps, `ConfirmDeletion`.
  */
 export function TypedConfirmation({
   open,
@@ -25,10 +25,14 @@ export function TypedConfirmation({
   title,
   name,
   risk,
+  tone = "lost",
   lostTitle,
   lost,
   kept,
+  asksName = true,
   action,
+  failureSaid = errorMessage,
+  finalFocus,
   onConfirm,
 }: {
   open: boolean;
@@ -37,18 +41,27 @@ export function TypedConfirmation({
   /** What is typed, with its capitals. */
   name: string;
   risk: "lost" | "warning";
+  /** Whether something is lost, in red with a red button, or opened, in amber. */
+  tone?: "lost" | "warning";
   lostTitle: string;
   lost: ReactNode | ReactNode[];
-  kept: ReactNode;
+  /** What stays; nothing when it is not known. */
+  kept?: ReactNode | ReactNode[];
+  asksName?: boolean;
   action: ReactNode;
   /** A refusal keeps the dialog open and says why. */
   onConfirm: () => Promise<void> | void;
+  /** What a refusal says, when it is more than the words of the API. */
+  failureSaid?: (error: unknown) => string;
+  /** What takes the focus once closed, when what opened it may be gone. */
+  finalFocus?: Parameters<typeof DialogShell>[0]["finalFocus"];
 }) {
   const { t } = useTranslation(["environments", "common", "shell"]);
   const id = useId();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const ready = !busy && (!asksName || typed === name);
   const close = () => {
     setTyped("");
     setFailure(undefined);
@@ -61,7 +74,7 @@ export function TypedConfirmation({
       await onConfirm();
       close();
     } catch (error) {
-      setFailure(errorMessage(error));
+      setFailure(failureSaid(error));
     } finally {
       setBusy(false);
     }
@@ -70,6 +83,7 @@ export function TypedConfirmation({
     <DialogShell
       alert
       open={open}
+      finalFocus={finalFocus}
       onOpenChange={(next) => {
         if (!next && !busy) {
           close();
@@ -84,46 +98,52 @@ export function TypedConfirmation({
           event.preventDefault();
           // In a portal, but React bubbles it through the tree: not to the form of the page.
           event.stopPropagation();
-          if (typed === name && !busy) {
-            void confirm();
-          }
+          if (ready) void confirm();
         }}
       >
         <ConfirmHeading title={title} target={name} risk={risk} />
         <Consequences>
-          <Consequence tone="lost" title={lostTitle}>
+          <Consequence tone={tone} title={lostTitle}>
             {lost}
           </Consequence>
-          <Consequence tone="kept" title={t("shell:confirmation.kept")}>
-            {kept}
-          </Consequence>
+          {kept !== undefined && (
+            <Consequence tone="kept" title={t("shell:confirmation.kept")}>
+              {kept}
+            </Consequence>
+          )}
         </Consequences>
-        <Field>
-          <FieldLabel htmlFor={`${id}-name`}>
-            <span>
-              <Trans
-                t={t}
-                i18nKey="typed.label"
-                values={{ name }}
-                components={{ code: <InlineCode /> }}
-              />
-            </span>
-          </FieldLabel>
-          <Input
-            id={`${id}-name`}
-            value={typed}
-            placeholder={name}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(event) => setTyped(event.target.value)}
-          />
-        </Field>
+        {asksName && (
+          <Field>
+            <FieldLabel htmlFor={`${id}-name`}>
+              <span>
+                <Trans
+                  t={t}
+                  i18nKey="typed.label"
+                  values={{ name }}
+                  components={{ code: <InlineCode /> }}
+                />
+              </span>
+            </FieldLabel>
+            <Input
+              id={`${id}-name`}
+              value={typed}
+              placeholder={name}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => setTyped(event.target.value)}
+            />
+          </Field>
+        )}
         {failure !== undefined && <FormError message={failure} />}
         <ConfirmActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
             {t("common:actions.cancel")}
           </Dialog.Close>
-          <Button type="submit" variant="destructive" disabled={typed !== name || busy}>
+          <Button
+            type="submit"
+            variant={tone === "lost" ? "destructive" : "default"}
+            disabled={!ready}
+          >
             {action}
           </Button>
         </ConfirmActions>

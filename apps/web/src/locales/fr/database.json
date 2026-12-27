@@ -70,7 +70,8 @@
     "missing_other": "Il manque {{names}}, obligatoires.",
     "notNumbers_one": "{{names}} : pas un nombre.",
     "notNumbers_many": "{{names}} : pas des nombres.",
-    "notNumbers_other": "{{names}} : pas des nombres."
+    "notNumbers_other": "{{names}} : pas des nombres.",
+    "extensions": "Extensions"
   },
   "yes": "Oui",
   "no": "Non",
@@ -341,5 +342,29 @@
   "noTableState": {
     "heading": "Aucune table dans {{name}}",
     "open": "Ouvrir l'éditeur"
+  },
+  "person": {
+    "reading": "Question aux extensions…",
+    "none": "Aucune extension ne dit rien de cette personne.",
+    "gone": "Cette personne n'est plus dans l'application.",
+    "actionGone": "La personne ou cette action n'est plus dans l'application.",
+    "unanswered_one": "Pas de réponse de {{names}} : ses extensions manquent dans cette liste.",
+    "unanswered_many": "Pas de réponse de {{names}} : leurs extensions manquent dans cette liste.",
+    "unanswered_other": "Pas de réponse de {{names}} : leurs extensions manquent dans cette liste.",
+    "failed": "Pas de réponse",
+    "failedDetail": "L'extension n'a pas pu dire ce qu'elle sait de cette personne. Le journal de l'application dit pourquoi.",
+    "act": "{{action}} pour {{person}} ?",
+    "allows": "Ce que permet cette action de {{extension}}",
+    "unsaidTitle": "Une action de {{extension}}",
+    "unsaid": "Elle agit sur le compte de {{person}}. Son auteur n'a pas dit ce qu'elle permet.",
+    "noted": "C'est noté à votre nom dans l'activité de l'outil.",
+    "adminOnly": "En {{environment}}, seul un administrateur de l'outil peut le faire : cette action touche au compte de {{person}}.",
+    "ask": "Demandez à {{names}}.",
+    "protectedLocal": "{{environment}} est protégé : les extensions n'y agissent sur personne.",
+    "done": "C'est fait",
+    "copyLabel": "Ce que « {{action}} » a donné à copier",
+    "notedLink": "Noté dans <to>l'activité de l'outil</to>",
+    "notedPlain": "Noté dans l'activité de l'outil",
+    "maybe": "{{why}}. L'action a peut-être été faite : regardez l'état avant de recommencer."
   }
 }
