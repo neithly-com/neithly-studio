@@ -1,0 +1,241 @@
+// A table with about 20 roles keeps its frame: the page never scrolls sideways, the name of the row
+// and the titles of the columns stay in view (the common table, issue #2397).
+import "./styles.css";
+import { HttpResponse, http } from "msw";
+import { afterEach, describe, expect, it } from "vitest";
+import { page } from "vitest/browser";
+
+import type { Project, Repository } from "#src/api/generated/api.schemas";
+import { linkedRepository, project as fixture } from "#src/test-fixtures";
+import { mockApi, renderApp } from "#src/testing";
+
+const HEAD = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b";
+const repository: Repository = {
+  ...linkedRepository,
+  workspace: { defaultBranch: "main", branches: [{ name: "main", head: HEAD }] },
+};
+const project: Project = { ...fixture };
+
+const role = {
+  type: "column",
+  each: {
+    document: "rights.json",
+    path: "roles",
+    key: "id",
+    title: "name",
+    bypass: { when: "system", text: "Passes every rule" },
+  },
+  cells: [
+    {
+      type: "field",
+      document: "rights.json",
+      path: "roles.{column}.{row}",
+      label: "Rule",
+      control: "choice",
+      options: [
+        { value: "none", label: "No rule", state: "none" },
+        { value: "all", label: "Every row" },
+      ],
+    },
+  ],
+};
+
+const screens = {
+  branch: "main",
+  screens: [
+    {
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "named",
+        title: "Named",
+        at: "ui.project-page@1",
+        width: "wide",
+        rank: 76,
+        body: [
+          {
+            type: "table",
+            rows: {
+              document: "rights.json",
+              path: "permissions",
+              key: "id",
+              title: "name",
+              fields: [
+                {
+                  type: "field",
+                  document: "rights.json",
+                  path: "table",
+                  label: "Table",
+                  control: "text",
+                },
+                {
+                  type: "field",
+                  document: "rights.json",
+                  path: "description",
+                  label: "What it allows",
+                  control: "text",
+                },
+              ],
+            },
+            rowTitle: "Permission",
+            columns: [role],
+          },
+        ],
+      },
+    },
+    {
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "heat",
+        title: "Heat",
+        at: "ui.project-page@1",
+        width: "wide",
+        rank: 90,
+        body: [
+          {
+            type: "table",
+            rows: { tool: "tables" },
+            rowTitle: "Table",
+            heat: { scale: [{ max: 0, tone: "neutral", label: "Nothing" }] },
+            columns: [role],
+          },
+        ],
+      },
+    },
+  ],
+  hidden: [],
+  problems: [],
+  documents: [
+    {
+      extension: "hello",
+      declarations: [{ id: "rights", file: "rights.json", maxBytes: 100000, default: {} }],
+    },
+  ],
+  locales: [],
+  stale: false,
+};
+
+const names = ["Admin", "Manager", "Support", "User", "Accountant", "Logistics", "Seller"];
+const roles = Array.from({ length: 20 }, (_, at) => ({
+  id: `r${at}`,
+  name: at < names.length ? (names[at] as string) : `Role number ${at + 1}`,
+  ...(at === 0 ? { system: true } : {}),
+}));
+const permissions = (count: number) =>
+  Array.from({ length: count }, (_, at) => ({
+    id: `p${at}`,
+    name:
+      at === 3 ? "customer-accounts.merge-duplicate-profiles-and-history" : `orders.cancel-${at}`,
+    table: "orders",
+    description: "Cancel an order and give the money back to the customer",
+  }));
+
+let document = "{}";
+let tables: string[] = [];
+mockApi(
+  http.get("*/projects", () => HttpResponse.json({ projects: [project] })),
+  http.get("*/projects/:projectId/repository", () => HttpResponse.json(repository)),
+  http.get("*/projects/:projectId/extension-screens", () => HttpResponse.json(screens)),
+  http.get("*/projects/:projectId/repository/drafts/file", () =>
+    HttpResponse.json({ statusCode: 404, problem: "not_found" }, { status: 404 }),
+  ),
+  http.get("*/projects/:projectId/repository/drafts", () =>
+    HttpResponse.json({ branch: "main", head: HEAD, drafts: [] }),
+  ),
+  http.get("*/projects/:projectId/repository/file", ({ request }) =>
+    HttpResponse.json({
+      branch: "main",
+      path: new URL(request.url).searchParams.get("path"),
+      sha: "a".repeat(40),
+      commit: HEAD,
+      size: document.length,
+      encoding: "utf-8",
+      content: document,
+    }),
+  ),
+  http.get("*/projects/:projectId/repository/index", () =>
+    HttpResponse.json({
+      branch: "main",
+      head: HEAD,
+      oldVersionColumns: [],
+      permissionUses: [],
+      truncated: false,
+      problems: [],
+      elements: tables.map((name) => ({
+        kind: "table",
+        path: `packages/db/src/tables/${name}.table.ts`,
+        at: { line: 1, column: 1 },
+        declaredAs: name,
+        name,
+        columns: [],
+      })),
+    }),
+  ),
+);
+
+afterEach(() => page.viewport(1280, 800));
+
+/** The screen at 1366 px with `count` permissions and 20 roles. */
+async function open(screen: "named" | "heat", count: number, width = 1366) {
+  document = JSON.stringify({ roles, permissions: permissions(count) });
+  tables = Array.from({ length: count }, (_, at) => `orders-${at}`);
+  await page.viewport(width, 800);
+  return renderApp(`/projects/boutique/screens/hello/${screen}?branch=main`);
+}
+
+const frameOf = (table: Element) => table.closest("[class*='overflow-']") as HTMLElement;
+const left = (element: Element) => element.getBoundingClientRect().left;
+
+describe("a grid of fields with 20 roles", () => {
+  it("scrolls inside its frame, keeping the name of the row in view", async () => {
+    const screen = await open("named", 6);
+    await expect.element(screen.getByRole("rowheader", { name: /orders.cancel-0/ })).toBeVisible();
+    const frame = frameOf(screen.getByRole("table").element());
+    expect(frame.scrollWidth).toBeGreaterThan(frame.clientWidth);
+    expect(globalThis.document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    const name = screen.getByRole("rowheader", { name: /orders.cancel-0/ }).element();
+    const before = left(name);
+    frame.scrollLeft = 600;
+    await new Promise((done) => requestAnimationFrame(done));
+    expect(left(name)).toBe(before);
+  });
+
+  it("keeps the titles of the columns in view too, once it is windowed", async () => {
+    const screen = await open("named", 30);
+    await expect.element(screen.getByRole("rowheader", { name: /orders.cancel-0/ })).toBeVisible();
+    const frame = frameOf(screen.getByRole("table").element());
+    const head = screen.getByRole("columnheader", { name: "Permission" }).element();
+    const table = screen.getByRole("columnheader", { name: "Table" }).element();
+    frame.scrollTop = 300;
+    frame.scrollLeft = 500;
+    await new Promise((done) => setTimeout(done, 200));
+    const top = frame.getBoundingClientRect().top;
+    expect(Math.abs(head.getBoundingClientRect().top - top)).toBeLessThan(3);
+    expect(Math.abs(table.getBoundingClientRect().top - top)).toBeLessThan(3);
+  });
+
+  it("says how many rows and columns the table has when it draws only a window", async () => {
+    const screen = await open("named", 30);
+    await expect.element(screen.getByRole("rowheader", { name: /orders.cancel-0/ })).toBeVisible();
+    const table = screen.getByRole("table").element();
+    // 30 rows and the header; the title, 2 fields and 20 roles.
+    expect(table.getAttribute("aria-rowcount")).toBe("31");
+    expect(table.getAttribute("aria-colcount")).toBe("23");
+  });
+});
+
+describe("the permissions overview with 20 roles", () => {
+  it("scrolls inside its frame, keeping names and titles in view", async () => {
+    const screen = await open("heat", 12);
+    await expect.element(screen.getByRole("rowheader", { name: /orders-0/ })).toBeVisible();
+    const frame = frameOf(screen.getByRole("table").element());
+    expect(frame.scrollWidth).toBeGreaterThan(frame.clientWidth);
+    expect(globalThis.document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    const name = screen.getByRole("rowheader", { name: /orders-0/ }).element();
+    const before = left(name);
+    frame.scrollLeft = 300;
+    await new Promise((done) => requestAnimationFrame(done));
+    expect(left(name)).toBe(before);
+  });
+});

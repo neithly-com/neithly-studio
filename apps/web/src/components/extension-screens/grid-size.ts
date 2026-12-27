@@ -1,7 +1,4 @@
-/** A grid of at least this many cells (rows times columns) is drawn by window. */
-export const VIRTUAL_FROM = 400;
-export const ROW_HEIGHT = 64;
-/** A role column is as wide as in the unwindowed grid: its name wraps over lines. */
+/** A role column: its name wraps over lines, then is cut at three. */
 export const COLUMN_WIDTH = 136;
 export const USED_BY_WIDTH = 240;
 export const FIRST_COLUMN = 176;
@@ -11,7 +8,7 @@ export const TITLE_WIDTH = 256;
 export const LEADING_WIDTH = 176;
 export const ACTIONS_WIDTH = 96;
 
-/** The width of a windowed table: the title, the fields beside it, the columns, and what ends the row. */
+/** The width of a table: the title, the fields beside it, the columns, and what ends the row. */
 export const tableWidth = (parts: {
   first: number;
   leading: number;

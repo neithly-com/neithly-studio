@@ -1,4 +1,4 @@
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { useTranslation } from "react-i18next";
 
 import {
   DocumentField,
@@ -9,10 +9,8 @@ import { GridHead } from "#src/components/extension-screens/grid-head";
 import {
   COLUMN_WIDTH,
   FIRST_COLUMN,
-  ROW_HEIGHT,
   TITLE_WIDTH,
   tableWidth,
-  VIRTUAL_FROM,
 } from "#src/components/extension-screens/grid-size";
 import {
   FieldCell,
@@ -23,7 +21,9 @@ import {
 } from "#src/components/extension-screens/row-fields";
 import type { TableComponent, useTableData } from "#src/components/extension-screens/table-data";
 import { UsedBy } from "#src/components/permission-uses/used-by";
-import { useFrameRoom } from "#src/components/table/frame-room";
+import { Cell, RowHead } from "#src/components/table/cells";
+import { TableFrame } from "#src/components/table/table-frame";
+import { useTableWindow } from "#src/components/table/use-table-window";
 import { readAt } from "#src/lib/extension-screens";
 import { cn } from "#src/lib/utils";
 
@@ -33,7 +33,8 @@ const SAFE_KEY = /^[A-Za-z0-9_-]+$/;
 /**
  * The grid of fields. A big one draws only the rows and columns in view: each icon is a menu, a
  * tooltip and a few readers of its documents, so thousands of them took minutes to show (#2073).
- * It then scrolls inside its frame, with the row names and column names kept in view.
+ * It then scrolls inside its frame, with the column titles kept in view; the name of the row is kept
+ * in view in any size (`TableFrame`).
  */
 export function FieldGrid({
   component,
@@ -46,211 +47,185 @@ export function FieldGrid({
   edit: RowFields;
   where: Where;
 }) {
+  const { t } = useTranslation("screens");
   const rule = edit.rule;
   const leading = rule?.fields ?? [];
   const actions = rule !== undefined && (rule.editable || rule.removable);
   const { say, rows, columns } = data;
   const first = rule ? TITLE_WIDTH : FIRST_COLUMN;
-  const virtual = rows.length * columns.length >= VIRTUAL_FROM;
-  const { frame, style } = useFrameRoom(virtual);
-  // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual hands out functions by design; this component re-renders with the list it measures.
-  const rowsInView = useVirtualizer({
-    count: virtual ? rows.length : 0,
-    getScrollElement: () => frame.current,
-    estimateSize: () => ROW_HEIGHT,
-    overscan: 6,
+  const view = useTableWindow({
+    rows: rows.length,
+    columns: columns.length,
+    columnWidth: COLUMN_WIDTH,
   });
-  // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual hands out functions by design; this component re-renders with the list it measures.
-  const columnsInView = useVirtualizer({
-    horizontal: true,
-    count: virtual ? columns.length : 0,
-    getScrollElement: () => frame.current,
-    estimateSize: () => COLUMN_WIDTH,
-    overscan: 2,
+  const { windowed } = view;
+  const before = view.columns.before;
+  const after = view.columns.after;
+  const usedBy = component.usedBy !== undefined;
+  // The columns after the roles, as a reader counts them: the title, the fields, the roles, what ends the row.
+  const wholeColumns = 1 + leading.length + columns.length + (usedBy ? 1 : 0) + (actions ? 1 : 0);
+  const rest = tableWidth({
+    first: 0,
+    leading: leading.length,
+    columns: view.columns.total,
+    usedBy,
+    actions,
   });
-  const rowItems = rowsInView.getVirtualItems();
-  const columnItems = columnsInView.getVirtualItems();
-  const rowWindow = virtual ? rowItems.map((item) => item.index) : rows.map((_, index) => index);
-  const columnWindow = virtual
-    ? columnItems.map((item) => item.index)
-    : columns.map((_, index) => index);
-  // What the rows and columns out of view would take, kept as empty space so the bars stay true.
-  const rowAbove = virtual ? (rowItems[0]?.start ?? 0) : 0;
-  const rowBelow = virtual ? rowsInView.getTotalSize() - (rowItems.at(-1)?.end ?? 0) : 0;
-  const columnBefore = virtual ? (columnItems[0]?.start ?? 0) : 0;
-  const columnAfter = virtual ? columnsInView.getTotalSize() - (columnItems.at(-1)?.end ?? 0) : 0;
   return (
-    <div
-      ref={frame}
-      style={style}
-      className={cn("rounded-md border", virtual ? "overflow-auto" : "overflow-x-auto")}
+    <TableFrame
+      label={
+        component.rowTitle ? t("grid.label", { rows: say(component.rowTitle) }) : t("grid.unnamed")
+      }
+      room={windowed ? "window" : "content"}
+      view={view}
+      firstWidth={`${first}px`}
+      minWidth={windowed ? `calc(var(--first) + ${rest}px)` : undefined}
+      size={windowed ? { rows: rows.length, columns: wholeColumns } : undefined}
     >
-      <table
-        style={
-          virtual
-            ? {
-                width: tableWidth({
-                  first,
-                  leading: leading.length,
-                  columns: columnsInView.getTotalSize(),
-                  usedBy: component.usedBy !== undefined,
-                  actions,
-                }),
-              }
-            : undefined
-        }
-        className={cn(
-          "text-sm",
-          virtual ? "table-fixed border-separate border-spacing-0" : "w-full border-collapse",
+      <GridHead
+        component={component}
+        leading={leading}
+        say={say}
+        columns={columns}
+        window={view.columns.indexes}
+        before={before}
+        after={after}
+        actions={actions}
+        windowed={windowed}
+      />
+      <tbody>
+        {edit.editing === NEW_ROW && rule && (
+          <NewRow
+            edit={edit}
+            where={where}
+            title={component.rowTitle ? say(component.rowTitle) : ""}
+            span={Math.max(columns.length, 1)}
+            usedBy={usedBy}
+          />
         )}
-      >
-        <GridHead
-          component={component}
-          first={first}
-          leading={leading}
-          say={say}
-          columns={columns}
-          window={columnWindow}
-          before={columnBefore}
-          after={columnAfter}
-          actions={actions}
-          virtual={virtual}
-        />
-        <tbody>
-          {edit.editing === NEW_ROW && rule && (
-            <NewRow
-              edit={edit}
-              where={where}
-              title={component.rowTitle ? say(component.rowTitle) : ""}
-              span={Math.max(columns.length, 1)}
-              usedBy={component.usedBy !== undefined}
-            />
-          )}
-          {rowAbove > 0 && (
-            <tr aria-hidden style={{ height: rowAbove }}>
-              <td />
-            </tr>
-          )}
-          {rowWindow.map((index) => {
-            const row = rows[index];
-            return row ? (
-              <tr
-                key={row.key}
-                data-index={index}
-                ref={virtual ? rowsInView.measureElement : undefined}
-                className={cn(!virtual && "border-b last:border-b-0")}
-              >
-                <th
-                  scope="row"
-                  className={cn(
-                    "px-3 py-2 text-left font-mono font-normal [overflow-wrap:anywhere]",
-                    !virtual && (rule ? "min-w-64" : "min-w-44"),
-                    virtual && "sticky left-0 z-10 border-b bg-background",
-                  )}
-                >
-                  {edit.editing === row.key && rule ? (
-                    <FieldCell
-                      title={component.rowTitle ? say(component.rowTitle) : ""}
-                      path={rule.title}
-                      value={undefined}
-                      field={undefined}
-                      edit={edit}
-                      where={where}
-                      mono
-                    />
-                  ) : (
-                    row.title
-                  )}
-                  {row.subtitle && (
-                    <span className="block font-sans text-xs text-muted-foreground">
-                      {row.subtitle}
-                    </span>
-                  )}
-                </th>
-                {leading.map((field) => (
-                  <td
+        {view.rows.above > 0 && (
+          <tr aria-hidden style={{ height: view.rows.above }}>
+            <td />
+          </tr>
+        )}
+        {view.rows.indexes.map((index) => {
+          const row = rows[index];
+          return row ? (
+            <tr
+              key={row.key}
+              data-index={index}
+              ref={view.rows.measure}
+              aria-rowindex={windowed ? index + 2 : undefined}
+            >
+              <RowHead className="font-mono" aria-colindex={windowed ? 1 : undefined}>
+                {edit.editing === row.key && rule ? (
+                  <FieldCell
+                    title={component.rowTitle ? say(component.rowTitle) : ""}
+                    path={rule.title}
+                    value={undefined}
+                    field={undefined}
+                    edit={edit}
+                    where={where}
+                    mono
+                  />
+                ) : (
+                  row.title
+                )}
+                {row.subtitle && (
+                  <span className="block font-sans text-xs text-muted-foreground">
+                    {row.subtitle}
+                  </span>
+                )}
+              </RowHead>
+              {leading.map((field, at) => {
+                const value = readAt(row.value, field.path);
+                const editing = edit.editing === row.key;
+                return (
+                  <Cell
                     key={field.path}
-                    className={cn(
-                      "px-3 py-2",
-                      virtual && "border-b",
-                      edit.editing !== row.key && "text-xs text-muted-foreground",
-                    )}
+                    cut={!editing && typeof value === "string" ? value : undefined}
+                    aria-colindex={windowed ? 2 + at : undefined}
+                    className={cn(!editing && "text-xs text-muted-foreground")}
                   >
                     <FieldCell
                       field={field}
                       path={field.path}
-                      value={readAt(row.value, field.path)}
-                      edit={edit.editing === row.key ? edit : undefined}
+                      value={value}
+                      edit={editing ? edit : undefined}
                       where={where}
                     />
-                  </td>
-                ))}
-                {columnBefore > 0 && <td aria-hidden />}
-                {columnWindow.map((at) => {
-                  const column = columns[at];
-                  return column ? (
-                    <td
-                      key={`${column.where.extension}/${column.key}`}
-                      className={cn(
-                        "px-3 py-2",
-                        column.startsGroup && "border-l",
-                        virtual && "border-b",
-                      )}
-                    >
-                      {column.bypass ? (
-                        <span className="text-xs text-muted-foreground">{column.bypass}</span>
-                      ) : (
-                        <div className="flex items-center gap-1">
-                          {column.extend && SAFE_KEY.test(row.key) && SAFE_KEY.test(column.key) && (
-                            <RowExtension
-                              at={column.extend}
-                              where={column.where}
-                              vars={{ row: row.key, column: column.key }}
-                              context={`${row.title}, ${column.title}`}
-                            />
-                          )}
-                          {SAFE_KEY.test(row.key) && SAFE_KEY.test(column.key)
-                            ? column.cells.map((cell) => (
-                                <DocumentField
-                                  key={`${cell.key ?? ""}${cell.path}`}
-                                  where={column.where}
-                                  component={cell}
-                                  vars={{ row: row.key, column: column.key }}
-                                  context={`${row.title}, ${column.title}`}
-                                />
-                              ))
-                            : null}
-                        </div>
-                      )}
-                    </td>
-                  ) : null;
-                })}
-                {columnAfter > 0 && <td aria-hidden />}
-                {component.usedBy && (
-                  <td className={cn("border-l px-3 py-2", virtual && "border-b")}>
-                    <UsedBy
-                      name={row.title}
-                      uses={data.uses.filter((use) => use.name === row.title)}
-                      apps={data.apps}
-                      branch={where.branch}
-                    />
-                  </td>
-                )}
-                {actions && (
-                  <td className={cn("px-3 py-2", virtual && "border-b")}>
-                    <RowActions edit={edit} row={row} />
-                  </td>
-                )}
-              </tr>
-            ) : null;
-          })}
-          {rowBelow > 0 && (
-            <tr aria-hidden style={{ height: rowBelow }}>
-              <td />
+                  </Cell>
+                );
+              })}
+              {before > 0 && <td aria-hidden />}
+              {view.columns.indexes.map((at) => {
+                const column = columns[at];
+                return column ? (
+                  <Cell
+                    key={`${column.where.extension}/${column.key}`}
+                    aria-colindex={windowed ? 2 + leading.length + at : undefined}
+                    className={cn(column.startsGroup && "border-l")}
+                  >
+                    {column.bypass ? (
+                      <span className="text-xs text-muted-foreground">{column.bypass}</span>
+                    ) : (
+                      <div className="flex items-center gap-1">
+                        {column.extend && SAFE_KEY.test(row.key) && SAFE_KEY.test(column.key) && (
+                          <RowExtension
+                            at={column.extend}
+                            where={column.where}
+                            vars={{ row: row.key, column: column.key }}
+                            context={`${row.title}, ${column.title}`}
+                          />
+                        )}
+                        {SAFE_KEY.test(row.key) && SAFE_KEY.test(column.key)
+                          ? column.cells.map((cell) => (
+                              <DocumentField
+                                key={`${cell.key ?? ""}${cell.path}`}
+                                where={column.where}
+                                component={cell}
+                                vars={{ row: row.key, column: column.key }}
+                                context={`${row.title}, ${column.title}`}
+                              />
+                            ))
+                          : null}
+                      </div>
+                    )}
+                  </Cell>
+                ) : null;
+              })}
+              {after > 0 && <td aria-hidden />}
+              {component.usedBy && (
+                <Cell
+                  className="border-l"
+                  aria-colindex={windowed ? 2 + leading.length + columns.length : undefined}
+                >
+                  <UsedBy
+                    name={row.title}
+                    uses={data.uses.filter((use) => use.name === row.title)}
+                    apps={data.apps}
+                    branch={where.branch}
+                  />
+                </Cell>
+              )}
+              {actions && (
+                <Cell
+                  aria-colindex={
+                    windowed ? 2 + leading.length + columns.length + (usedBy ? 1 : 0) : undefined
+                  }
+                >
+                  <RowActions edit={edit} row={row} />
+                </Cell>
+              )}
             </tr>
-          )}
-        </tbody>
-      </table>
-    </div>
+          ) : null;
+        })}
+        {view.rows.below > 0 && (
+          <tr aria-hidden style={{ height: view.rows.below }}>
+            <td />
+          </tr>
+        )}
+      </tbody>
+    </TableFrame>
   );
 }

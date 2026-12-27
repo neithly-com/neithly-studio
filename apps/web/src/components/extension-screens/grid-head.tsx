@@ -8,6 +8,7 @@ import {
 } from "#src/components/extension-screens/grid-size";
 import type { RowFields } from "#src/components/extension-screens/row-fields";
 import type { TableComponent, useTableData } from "#src/components/extension-screens/table-data";
+import { HeadCell } from "#src/components/table/cells";
 import { cn } from "#src/lib/utils";
 
 type LeadingFields = NonNullable<NonNullable<RowFields["rule"]>["fields"]>;
@@ -15,7 +16,6 @@ type LeadingFields = NonNullable<NonNullable<RowFields["rule"]>["fields"]>;
 /** The header row of the grid of fields: the title, the fields beside it, the columns, what ends the row. */
 export function GridHead({
   component,
-  first,
   leading,
   say,
   columns,
@@ -23,11 +23,9 @@ export function GridHead({
   before,
   after,
   actions,
-  virtual,
+  windowed,
 }: {
   component: TableComponent;
-  /** The width of the first column in the windowed grid. */
-  first: number;
   leading: LeadingFields;
   say: ReturnType<typeof useTableData>["say"];
   columns: ReturnType<typeof useTableData>["columns"];
@@ -36,43 +34,33 @@ export function GridHead({
   before: number;
   after: number;
   actions: boolean;
-  virtual: boolean;
+  /** Drawn by window: each cell says its place, as a reader cannot count what is not drawn. */
+  windowed: boolean;
 }) {
   const { t } = useTranslation("screens");
+  const place = (at: number) => (windowed ? at : undefined);
+  const usedAt = 2 + leading.length + columns.length;
   return (
     <thead>
-      <tr className={cn("text-left text-muted-foreground", !virtual && "border-b")}>
-        <th
-          className={cn(
-            "px-3 py-2 font-normal",
-            virtual && "sticky top-0 left-0 z-30 bg-background",
-          )}
-          style={virtual ? { width: first } : undefined}
-        >
+      <tr aria-rowindex={windowed ? 1 : undefined}>
+        <HeadCell frozen aria-colindex={place(1)}>
           {component.rowTitle ? say(component.rowTitle) : null}
-        </th>
-        {leading.map((field) => (
-          <th
-            key={field.path}
-            className={cn("px-3 py-2 font-normal", !virtual && "min-w-36")}
-            style={virtual ? { width: LEADING_WIDTH } : undefined}
-          >
+        </HeadCell>
+        {leading.map((field, at) => (
+          <HeadCell key={field.path} width={LEADING_WIDTH} aria-colindex={place(2 + at)}>
             {say(field.label)}
-          </th>
+          </HeadCell>
         ))}
         {before > 0 && <th style={{ width: before }} aria-hidden />}
         {window.map((at) => {
           const column = columns[at];
           return column ? (
-            <th
+            <HeadCell
               key={`${column.where.extension}/${column.key}`}
-              style={virtual ? { width: COLUMN_WIDTH } : undefined}
-              className={cn(
-                "px-3 py-2 font-normal",
-                !virtual && "min-w-32",
-                virtual && "sticky top-0 z-20 bg-background",
-                column.startsGroup && "border-l",
-              )}
+              width={COLUMN_WIDTH}
+              title={column.title}
+              aria-colindex={place(2 + leading.length + at)}
+              className={cn(column.startsGroup && "border-l")}
             >
               <span>{column.title}</span>
               {[column.badge, ...(column.badges ?? [])]
@@ -82,23 +70,22 @@ export function GridHead({
                     {badge}
                   </span>
                 ))}
-            </th>
+            </HeadCell>
           ) : null;
         })}
         {after > 0 && <th style={{ width: after }} aria-hidden />}
         {component.usedBy && (
-          <th
-            className="border-l px-3 py-2 font-normal"
-            style={virtual ? { width: USED_BY_WIDTH } : undefined}
-          >
+          <HeadCell width={USED_BY_WIDTH} className="border-l" aria-colindex={place(usedAt)}>
             {say(component.usedBy.title)}
-          </th>
+          </HeadCell>
         )}
         {actions && (
-          // Relative: the hidden label, absolute alone, made the page scroll sideways.
-          <th className="relative px-3 py-2" style={virtual ? { width: ACTIONS_WIDTH } : undefined}>
+          <HeadCell
+            width={ACTIONS_WIDTH}
+            aria-colindex={place(usedAt + (component.usedBy ? 1 : 0))}
+          >
             <span className="sr-only">{t("row.actions")}</span>
-          </th>
+          </HeadCell>
         )}
       </tr>
     </thead>

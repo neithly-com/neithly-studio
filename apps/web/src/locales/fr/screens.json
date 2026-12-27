@@ -137,6 +137,10 @@
     "hint": "Tout ce qui la demande dans le code de {{branch}}.",
     "close": "Fermer"
   },
+  "grid": {
+    "label": "Tableau : {{rows}}",
+    "unnamed": "Tableau"
+  },
   "row": {
     "save": "Enregistrer",
     "cancel": "Annuler",
