@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  type InitialValues,
-  initialOperations,
-  type SetValues,
-  setValues,
-  startedWith,
-} from "./set-values";
+import { type InitialValues, initialOperations, setValues, startedWith } from "./set-values";
 
 const FILE = `${JSON.stringify({ version: 1, groups: { source: "none", hierarchical: false } }, null, 2)}\n`;
 

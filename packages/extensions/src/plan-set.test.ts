@@ -11,6 +11,11 @@ const plan = (...operations: object[]) =>
     settings: {},
     operations: [{ op: "files", paths: ["data/scope.json", "src/a.ts"] }, ...operations],
   });
+const withSet = (values: object) => ({
+  plan: 1,
+  settings: {},
+  operations: [{ op: "files", paths: ["data/scope.json"] }, set("data/scope.json", values)],
+});
 const set = (file: string, values: object) => ({ op: "set", file, values });
 
 describe("the set operation of a plan", () => {
@@ -27,8 +32,8 @@ describe("the set operation of a plan", () => {
   it("is refused twice for one file, and with a path or a count that is not allowed", () => {
     const twice = plan(set("data/scope.json", { a: 1 }), set("data/scope.json", { b: 2 }));
     expect(problemsOfPlan(twice, "scope")).toHaveLength(1);
-    expect(() => plan(set("data/scope.json", { "a..b": 1 }))).toThrow();
-    expect(() => plan(set("data/scope.json", {}))).toThrow();
+    expect(planSchema.safeParse(withSet({ "a..b": 1 })).success).toBe(false);
+    expect(planSchema.safeParse(withSet({})).success).toBe(false);
   });
 });
 
