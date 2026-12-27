@@ -434,7 +434,7 @@ changed in the branch and not deployed yet.
 
 The screen has two columns, as its accepted mockup: who (role, profiles, person) and a note that Dev
 is read only on the left, the table on the right ("12 of 340", and yes / no / depends in words).
-Give the screen `"width": "wide"`, or the two columns share the 720 px of a form. The cost of each
+Give the screen `"width": "wide"`, or the two columns share the 675 px of a form (45rem at the console's 15 px root font). The cost of each
 table of that mockup is drawn as soon as a row of the result has a `cost`.
 
 **One person.** With `personFrom` (or with `choose`, for the user the switch picks, never for a group, whose role and profiles are picked; profiles are read only where a list of profiles is given), `"roleFrom": { "table", "user", "value" }` and

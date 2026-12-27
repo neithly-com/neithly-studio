@@ -506,7 +506,8 @@ function EnvironmentGroup({
       <PlaceLink
         link={environmentSettingsLink(place)}
         icon={<SlidersHorizontal aria-hidden />}
-        label={t("common:nav.environmentSettings")}
+        label={t("common:nav.settings")}
+        name={t("common:nav.environmentSettings")}
         rail={rail}
       />
       {shown.length > 0 && (

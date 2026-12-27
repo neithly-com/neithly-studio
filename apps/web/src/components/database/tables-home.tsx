@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { AdminTablesTablesItem } from "#src/api/generated/api.schemas";
+import { breakable } from "#src/components/database/breakable";
 import { shortType } from "#src/components/database/column-kinds";
 import { ExtensionTag } from "#src/components/extensions/extension-tag";
 import { SearchField } from "#src/components/list-head";
@@ -79,7 +80,7 @@ const SHOWN_COLUMNS = 8;
  * code colours, each column with its type, its key and the table it points to. Same height for all,
  * so the grid reads in rows; the rest of a long table is counted, and opens with the card.
  */
-function TableCard({
+export function TableCard({
   table,
   extension,
   type,
@@ -108,7 +109,7 @@ function TableCard({
         <Table2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         {/* The tags go under a name that does not fit beside them, rather than cutting it mid-word. */}
         <span className="min-w-[40%] flex-1 font-mono text-sm font-medium break-words">
-          {table.name}
+          {breakable(table.name)}
         </span>
         {type && <TypeTag type={type} />}
         {extension !== undefined && <ExtensionTag id={extension} />}
@@ -118,7 +119,7 @@ function TableCard({
       </span>
       <span className="flex flex-1 flex-col border-t bg-muted/40 px-3 py-2 font-mono text-xs leading-5">
         <span className="text-code-punctuation">{"{"}</span>
-        {/* A long name wraps rather than being cut: a card has no room to tell it whole elsewhere. */}
+        {/* A long name wraps, after an underscore, rather than being cut: a card has no room to tell it whole elsewhere. */}
         {shown.map((column) => {
           const target = pointsTo.get(column.name);
           return (
@@ -126,8 +127,8 @@ function TableCard({
               key={column.name}
               className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 pl-3"
             >
-              <span className="min-w-0 break-all text-code-key">
-                {column.name}
+              <span className="min-w-0 break-words text-code-key">
+                {breakable(column.name)}
                 {!column.notNull && <span className="text-code-punctuation">?</span>}
                 <span className="text-code-punctuation">:</span>
               </span>
@@ -140,7 +141,7 @@ function TableCard({
               {target !== undefined && (
                 <span className="flex min-w-0 items-baseline gap-0.5 text-muted-foreground">
                   <ArrowRight aria-hidden className="size-3 shrink-0 self-center" />
-                  <span className="break-all">{target}</span>
+                  <span className="break-words">{breakable(target)}</span>
                 </span>
               )}
             </span>

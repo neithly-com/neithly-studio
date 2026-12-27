@@ -29,6 +29,7 @@ import {
 } from "#src/components/overview/run-charts";
 import type { UpState } from "#src/components/overview/tiles";
 import { Panel, PanelQuery } from "#src/components/panel";
+import { ReaderSaidLine } from "#src/components/reader-said-line";
 import { lookOf, StateDisc, type useEnvironmentHealth } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { Combobox } from "#src/components/ui/combobox";
@@ -243,9 +244,7 @@ export function Applications({
                           (state.state !== "up" ? (
                             <>
                               {PROBLEM[state.state]}
-                              {state.message && (
-                                <span className="block text-xs wrap-anywhere">{state.message}</span>
-                              )}
+                              {state.message && <ReaderSaidLine message={state.message} />}
                             </>
                           ) : !servesAdmin(application) ? (
                             state.http ? (

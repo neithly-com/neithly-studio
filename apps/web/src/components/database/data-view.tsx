@@ -10,7 +10,7 @@ import {
   Upload,
   Trash2,
 } from "lucide-react";
-import { Fragment, useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -27,6 +27,7 @@ import type {
   AdminTablesTablesItem,
   AdminTablesTablesItemColumnsItem,
 } from "#src/api/generated/api.schemas";
+import { breakable } from "#src/components/database/breakable";
 import { BulkRowsDialog } from "#src/components/database/bulk-rows-dialog";
 import { cellText, instantOf } from "#src/components/database/column-kinds";
 import { ColumnMenu } from "#src/components/database/column-menu";
@@ -120,16 +121,6 @@ function widthOf(column: AdminTablesTablesItemColumnsItem, phone: boolean) {
     MAX_WIDTH,
     Math.max(typeWidth(column.type, phone), Math.ceil(column.name.length * 7.3) + 64),
   );
-}
-
-/** A name of the code that breaks after its underscores, where it reads in words. */
-function breakable(name: string) {
-  return name.split(/(?<=_)/).map((part, index) => (
-    <Fragment key={index}>
-      {index > 0 && <wbr />}
-      {part}
-    </Fragment>
-  ));
 }
 
 /** The way a column is sorted, said under its name: a date, recent first; else up or down. */

@@ -11,7 +11,7 @@ forms; this guide says how they look and respond.
 ## Pages
 
 - The user guide is read as a documentation site: its contents and search at the left (a drawer on a
-  phone), the page in the 720 px column, its sections at the right, previous and next under it
+  phone), the page in the 45rem column (675 px), its sections at the right, previous and next under it
   (`components/guide/`).
 - The contents of the guide have a tab per part (Documentation, Guides, Reference) above the search.
   A part is cut into groups with an icon, folded but the one of the page read; their pages hang from
@@ -55,8 +55,11 @@ forms; this guide says how they look and respond.
 - An environment that answers but whose code declares no workflow is not an outage: the Workflows,
   Flow, Events and Runs pages say in their middle what the page needs and where the first workflow is
   made (`NoWorkflowState`, `components/no-workflow-state.tsx`).
-- Every page that is not a list or a dashboard has one width, `PageBody width="form"` (720 px), and
-  is centred beside the sidebar. A form in a tab of a wide page (an application's settings, an
+- Every page that is not a list or a dashboard has one width, `PageBody width="form"` (a column of 45rem,
+  675 px; its cards, `formContent`, 42rem, 630 px, about the column less the two 24 px gutters of the body), and
+  is centred beside the sidebar. Sizes in `rem` are read at the console's root font, 15 px at the
+  default text size (14 px small and 16 px large with a mouse, 15, 16 and 17 px on a touch screen): a figure in pixels in a
+  mockup or a report is the `rem` times 15, never 16. A form in a tab of a wide page (an application's settings, an
   extension's tabs) takes the same column (`pageColumn.form`): a form is never stuck to the left. The exception is the settings tab of an installed extension, which the owner approved aligned to the left under the tabs (mockups R1 to R3): its form shares the left edge of the tabs and the title.
 - A settings page is cut into cards, one per subject (identity, appearance, branch…), each with its
   title; a toggle with its explanation is a bordered row, the switch on the right. A text that only

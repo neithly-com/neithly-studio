@@ -377,5 +377,10 @@
     "unchanged": "Inchangés",
     "runs": "Runs et événements",
     "kept": "Tables, code, Staging et Production"
+  },
+  "reader": {
+    "slow": "pas de réponse en {{seconds}} s",
+    "redirect": "redirection {{status}} vers {{to}} : l'outil ne la suit pas, donnez l'adresse vers laquelle elle mène",
+    "answered": "réponse {{status}}"
   }
 }

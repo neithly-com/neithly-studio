@@ -14,6 +14,8 @@
         // The executor and the fake npm registry it reads (fixtures/servers.ts).
         "E2E_EXECUTOR_PORT",
         "E2E_REGISTRY_PORT",
+        // The fake GitHub the API imports extensions from (fixtures/servers.ts).
+        "E2E_GITHUB_PORT",
         // Only the tests that need the network (`e2e-network` of the CI).
         "E2E_NETWORK",
       ],
