@@ -16,9 +16,9 @@ import {
 } from "@repo/schemas";
 import { z } from "zod";
 
-import { AdminOnly, type SignedInRequest } from "#src/accounts/signed-in.guard";
+import { AdminOnly, type SignedInRequest, signedInAccount } from "#src/accounts/signed-in.guard";
 import { EnvironmentErrorFilter } from "#src/projects/environments/admin-client";
-import { PeopleAccessService } from "#src/projects/environments/people-access.service";
+import { PeopleAccessService } from "#src/projects/environments/people/people-access.service";
 
 const environmentParams = z.object({ projectId: z.uuid(), environmentId: z.uuid() });
 
@@ -51,6 +51,9 @@ export class PeopleAccessController {
     @Body({ schema: changePersonAccessSchema }) body: z.output<typeof changePersonAccessSchema>,
     @Req() request: SignedInRequest,
   ) {
-    return this.people.change(params, body, request.account!, request.headers["user-agent"]);
+    return this.people.change(params, body, {
+      by: signedInAccount(request),
+      userAgent: request.headers["user-agent"],
+    });
   }
 }

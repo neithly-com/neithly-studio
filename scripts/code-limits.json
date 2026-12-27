@@ -423,8 +423,6 @@
     "apps/api/src/projects/dev/dev.service.ts": 3,
     "apps/api/src/projects/environments/addresses.ts": 9,
     "apps/api/src/projects/environments/admin-client.ts": 5,
-    "apps/api/src/projects/environments/people-access.controller.ts": 3,
-    "apps/api/src/projects/environments/people-access.service.ts": 4,
     "apps/api/src/projects/projects.service.ts": 14,
     "apps/api/src/projects/repository/application-folders.ts": 3,
     "apps/api/src/projects/repository/executor-client.ts": 5,
