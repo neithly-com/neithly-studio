@@ -302,6 +302,7 @@ describe("a new event", () => {
       .toHaveValue("apps/api/src/orders/");
     await expect.element(dialog.getByRole("textbox", { name: "Nom", exact: true })).toHaveFocus();
 
+    await dialog.getByRole("button", { name: "Modifier" }).click();
     await dialog.getByRole("textbox", { name: "Slug" }).fill("order.shipped");
     const payload = dialog.getByRole("group", { name: "Charge utile" });
     // Each field added takes the focus, its name to type.
@@ -348,6 +349,7 @@ describe("a new event", () => {
     const screen = await renderApp(editor);
     await fromMenu(screen, "Nouvel événement…");
     const dialog = screen.getByRole("dialog", { name: "Nouvel événement" });
+    await dialog.getByRole("button", { name: "Modifier" }).click();
     await dialog.getByRole("textbox", { name: "Slug" }).fill("order.shipped");
     const payload = dialog.getByRole("group", { name: "Charge utile" });
     await payload.getByRole("button", { name: "Ajouter un champ" }).click();
@@ -388,6 +390,7 @@ describe("a new event", () => {
     const screen = await renderApp(editor);
     await fromMenu(screen, "Nouvel événement…");
     const dialog = screen.getByRole("dialog", { name: "Nouvel événement" });
+    await dialog.getByRole("button", { name: "Modifier" }).click();
     const name = dialog.getByRole("textbox", { name: "Slug" });
     const create = dialog.getByRole("button", { name: "Créer" });
 
@@ -424,6 +427,7 @@ describe("a new event", () => {
     const screen = await renderApp(editor);
     await fromMenu(screen, "Nouvel événement…");
     const dialog = screen.getByRole("dialog", { name: "Nouvel événement" });
+    await dialog.getByRole("button", { name: "Modifier" }).click();
     const name = dialog.getByRole("textbox", { name: "Slug" });
 
     await dialog.getByRole("textbox", { name: "Nom", exact: true }).fill("Commande expédiée");
@@ -1012,6 +1016,7 @@ describe("the module of a new element", () => {
       .getByRole("menuitem", { name: "Nouvel événement…" })
       .click();
     const dialog = screen.getByRole("dialog", { name: "Nouvel événement" });
+    await dialog.getByRole("button", { name: "Modifier" }).click();
     await dialog.getByRole("textbox", { name: "Slug" }).fill("parcel.sent");
     await expect.element(dialog.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
 

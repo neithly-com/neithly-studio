@@ -474,9 +474,7 @@ describe("a new workflow", () => {
       .toHaveValue("apps/api/src/orders/workflows/");
 
     await dialog.getByRole("textbox", { name: "Nom" }).fill("Prévenir le transporteur");
-    await expect
-      .element(dialog.getByRole("textbox", { name: "Slug" }))
-      .toHaveValue("prevenir-le-transporteur");
+    await expect.element(dialog.getByText("Identifiant : prevenir-le-transporteur")).toBeVisible();
     await expect.element(dialog.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
     await expect
       .element(dialog.getByRole("textbox", { name: "Chemin" }))

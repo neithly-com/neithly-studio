@@ -33,6 +33,7 @@ import {
   useListProjects,
 } from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
+import { DerivedSlugField } from "#src/components/derived-slug-field";
 import { ElementFolderField, useElementFolder } from "#src/components/element-folder";
 import { FolderElementDialog } from "#src/components/folder-element-dialog";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
@@ -497,21 +498,12 @@ export function NewWorkflowDialog({
             onChange={(changed) => setName(changed.target.value)}
           />
         </Field>
-        <Field>
-          <FieldLabel htmlFor={ids.slug}>{t("slug")}</FieldLabel>
-          <Input
-            id={ids.slug}
-            value={slug}
-            className="font-mono"
-            autoComplete="off"
-            spellCheck={false}
-            aria-invalid={takenBy !== undefined}
-            onChange={(changed) => setTypedSlug(changed.target.value)}
-          />
-          {takenBy && (
-            <FieldError>{t("workflow.slugOf", { file: fileName(takenBy.path) })}</FieldError>
-          )}
-        </Field>
+        <DerivedSlugField
+          value={slug}
+          onChange={setTypedSlug}
+          invalid={takenBy !== undefined}
+          error={takenBy ? t("workflow.slugOf", { file: fileName(takenBy.path) }) : undefined}
+        />
       </div>
       {route && !bringsApi && <ElementFolderField folder={elementFolder} disabled={sending} />}
       {!route && (

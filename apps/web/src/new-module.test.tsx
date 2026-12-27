@@ -354,6 +354,7 @@ export class AppController {
     menu = await menuOf(screen, [], "invoices");
     await menu.getByRole("menuitem", { name: "Nouvel événement…" }).click();
     const event = screen.getByRole("dialog", { name: "Nouvel événement" });
+    await event.getByRole("button", { name: "Modifier" }).click();
     await event.getByRole("textbox", { name: "Slug" }).fill("invoice.sent");
     await expect.element(event.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
     // Created before any commit: the draft of the module is written again, not made a second
