@@ -2182,7 +2182,6 @@ describe("the projects of the platform and their environments", () => {
       const environment = stagingOf(created);
       const site = idOf(created, "site");
       expect(created).toMatchObject({ icon: "store", color: "teal" });
-      // Whatever was asked, an environment looks as its kind does (Staging: amber flask).
       expect(created.environments[2]).toMatchObject({ icon: "flask-conical", color: "amber" });
 
       // Left out, they stay; null, they go.
@@ -2211,9 +2210,8 @@ describe("the projects of the platform and their environments", () => {
 
       expect(renamed).toMatchObject({ icon: "store", color: "teal" });
       expect(cleared).toMatchObject({ icon: null, color: "violet" });
-      for (const body of [kept, changed]) {
-        expect(body).toMatchObject({ icon: "flask-conical", color: "amber" });
-      }
+      expect(kept).toMatchObject({ icon: "flask-conical", color: "amber" });
+      expect(changed).toMatchObject({ icon: "flask-conical", color: "amber" });
       expect(added).toMatchObject({ icon: "rocket", color: "pink" });
     });
 
