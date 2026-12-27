@@ -28,6 +28,14 @@
 | N     | An extension with tables has its tables made on a database and its migration made, and the database is stopped after. | covered: `cli/check-extension.test.ts`           |
 | E     | Levels 2 and 3 without `pnpm` or the network say which command failed.                                                | not covered: the commands are faked in the tests |
 
+## Guide to write an extension (#1863)
+
+| Cond. | Expected                                                                                                                             | Status and tests                                    |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| N     | Each code example of the guide, in English and in French, is the file of `fixtures/guide` that `typecheck` compiles against the SDK. | covered: `extension-sdk/src/guide-examples.test.ts` |
+| I     | An example edited in a page alone, without its file, fails.                                                                          | covered: `extension-sdk/src/guide-examples.test.ts` |
+| E     | The first steps of the guide (`init`, then `check`, for each model) run in the CI.                                                   | covered: `scripts/npm-packages.ts`                  |
+
 ## Publishing an extension in one command (ADR 0108)
 
 | Cond. | Expected                                                                                                                                                                                                 | Status                                                             |
