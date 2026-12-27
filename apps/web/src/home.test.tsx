@@ -134,8 +134,8 @@ describe("the card of a project", () => {
 
     const environments = screen.getByRole("list", { name: "Environnements de Boutique" });
     // Local, each person's own, is left out: those the project deploys, in their order, each
-    // named and titled with its whole state, three at most; then « +1 », Recette, to the page
-    // that shows them all.
+    // named with its whole state (in its label, and in its tooltip, never a native `title`), three
+    // at most; then « +1 », Recette, to the page that shows them all.
     const said = [
       "Production : 3 échoués en 24 h, 2 en cours, 1 en attente d'un événement",
       "Dev : 3 échoués en 24 h, 2 en cours, 1 en attente d'un événement",
@@ -146,9 +146,12 @@ describe("the card of a project", () => {
         environments
           .getByRole("link")
           .elements()
-          .flatMap((pill) => pill.getAttribute("title") ?? []),
+          .flatMap((pill) => pill.getAttribute("aria-label") ?? []),
       )
-      .toEqual(said);
+      .toEqual([...said, "Tous les environnements de Boutique : 1 de plus"]);
+    for (const pill of environments.getByRole("link").elements()) {
+      expect(pill.hasAttribute("title")).toBe(false);
+    }
     for (const name of said) {
       await expect.element(environments.getByRole("link", { name, exact: true })).toBeVisible();
     }
@@ -163,10 +166,17 @@ describe("the card of a project", () => {
       ["Éditeur de Boutique", "Éditeur", "/projects/boutique/editor"],
       ["Runs de Dev de Boutique", "Runs de Dev", "/projects/boutique/environments/dev/runs"],
       ["Réglages de Boutique", "Réglages", "/projects/boutique/settings"],
-    ];
+    ] as const;
     for (const [label, title, href] of ways) {
       const link = screen.getByRole("link", { name: label, exact: true });
-      await expect.element(link).toHaveAttribute("title", title);
+      // A tooltip of the console, not a native `title`.
+      expect(link.element().hasAttribute("title"), label).toBe(false);
+      await userEvent.hover(link);
+      // A tooltip shows after a moment.
+      await expect
+        .element(screen.getByText(title, { exact: true }).last(), { timeout: 5000 })
+        .toBeVisible();
+      await userEvent.unhover(link);
       await expect.element(link).toHaveAttribute("href", href);
       expect(card.contains(link.element()), label).toBe(true);
     }

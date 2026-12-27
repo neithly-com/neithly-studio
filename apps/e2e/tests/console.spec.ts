@@ -168,8 +168,8 @@ for (const [name, onCard, problem] of PROBLEMS) {
     await expect(page.getByRole("link", { name: "Tous les runs" })).toHaveCount(0);
 
     await openConsole(paths.home);
-    // The pill of the environment, on the card of its project: its problem in its name and its
-    // tooltip.
+    // The pill of the environment, on the card of its project: its problem in its name, which is
+    // its label (its tooltip says it too, and no native `title`).
     const said = `${SHOP.environments[name].name} : ${problem}`;
     const pill = page
       .getByRole("list", {
@@ -177,7 +177,7 @@ for (const [name, onCard, problem] of PROBLEMS) {
       })
       .getByRole("link", { name: said, exact: true });
     await expect(pill).toBeVisible();
-    await expect(pill).toHaveAttribute("title", said);
+    await expect(pill).toHaveAttribute("aria-label", said);
   });
 }
 

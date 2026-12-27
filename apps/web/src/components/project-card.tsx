@@ -13,6 +13,7 @@ import { Spinner } from "#src/components/ui/busy";
 import { buttonVariants } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
+import { Tooltip } from "#src/components/ui/tooltip";
 import { defaultEnvironmentOf, outageOf } from "#src/lib/environment";
 import { formatCount } from "#src/lib/format";
 import {
@@ -173,14 +174,18 @@ export function QuickLink({
 }) {
   const { t } = useTranslation("projects");
   return (
-    <Link
-      {...link}
-      aria-label={t("card.linkOf", { link: label, project })}
-      title={label}
-      className={cn(buttonVariants({ variant: "ghost", size: "icon-xs" }), "text-muted-foreground")}
-    >
-      {icon}
-    </Link>
+    <Tooltip content={label}>
+      <Link
+        {...link}
+        aria-label={t("card.linkOf", { link: label, project })}
+        className={cn(
+          buttonVariants({ variant: "ghost", size: "icon-xs" }),
+          "text-muted-foreground",
+        )}
+      >
+        {icon}
+      </Link>
+    </Tooltip>
   );
 }
 
@@ -248,29 +253,29 @@ function EnvironmentPill({ project, environment }: { project: Project; environme
     // Grown from nothing, each to its own width at most: the room is shared out evenly, so a long
     // name gives way before a short one, and never past its dot and its mark.
     <li className="max-w-fit min-w-16 grow basis-0">
-      <Link
-        {...overviewLink(ids)}
-        ref={watch}
-        title={label}
-        className="inline-flex min-h-[max(1.5rem,24px)] max-w-full items-center gap-1.5 rounded-full border px-2 text-xs font-medium transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 active:transition-none pointer-coarse:min-h-11"
-      >
-        <span
-          aria-hidden
-          className={cn(
-            "size-2 shrink-0 rounded-full",
-            accentOf(environment)?.swatch ?? "bg-muted-foreground",
+      {/* Its name can be cut: its whole state is its label and its tooltip, no native `title`. */}
+      <Tooltip content={label}>
+        <Link
+          {...overviewLink(ids)}
+          ref={watch}
+          aria-label={label}
+          className="inline-flex min-h-[max(1.5rem,24px)] max-w-full items-center gap-1.5 rounded-full border px-2 text-xs font-medium transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 active:transition-none pointer-coarse:min-h-11"
+        >
+          <span
+            aria-hidden
+            className={cn(
+              "size-2 shrink-0 rounded-full",
+              accentOf(environment)?.swatch ?? "bg-muted-foreground",
+            )}
+          />
+          <span className="truncate">{environment.name}</span>
+          {unasked ? (
+            <span aria-hidden className="size-3.5 shrink-0" />
+          ) : (
+            <SummaryMark summary={summary} />
           )}
-        />
-        <span className="truncate">{environment.name}</span>
-        {unasked ? (
-          <span aria-hidden className="size-3.5 shrink-0" />
-        ) : (
-          <SummaryMark summary={summary} />
-        )}
-        {!unasked && (
-          <span className="sr-only">{t("common:afterLabel", { text: summary.text })}</span>
-        )}
-      </Link>
+        </Link>
+      </Tooltip>
     </li>
   );
 }

@@ -1059,9 +1059,11 @@ describe("the home page", () => {
     const sentence = "Production : 3 échoués en 24 h, 2 en cours, 1 en attente d'un événement";
     const production = main.getByRole("link", { name: sentence });
     await expect.element(production).toBeVisible();
-    // Its failures as a count on it, the whole in its tooltip; to its dashboard.
+    // Its failures as a count on it, the whole in its label and its tooltip, no native `title`; to
+    // its dashboard.
     await expect.poll(() => shown(production.element())).toBe("Production3");
-    await expect.element(production).toHaveAttribute("title", sentence);
+    await expect.element(production).toHaveAttribute("aria-label", sentence);
+    expect(production.element().hasAttribute("title")).toBe(false);
     await expect
       .element(production)
       .toHaveAttribute("href", "/projects/boutique/environments/production");
