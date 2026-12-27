@@ -36,6 +36,7 @@ import { AdminDataController, DATA } from "#src/admin/data/data.controller";
 // end piece:database
 // piece:users
 import { AdminPeopleController } from "#src/admin/data/people.controller";
+import { AdminPersonExtensionsController } from "#src/admin/data/person-extensions.controller";
 // end piece:users
 // piece:!engine
 import { createLeanAdmin } from "#src/admin/process/lean-admin";
@@ -130,6 +131,7 @@ const PEOPLE = { people: true } as const;
     // end piece:database
     // piece:users
     AdminPeopleController,
+    AdminPersonExtensionsController,
     // end piece:users
     AdminProcessController,
     // piece:engine

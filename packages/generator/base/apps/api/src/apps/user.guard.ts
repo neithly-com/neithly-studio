@@ -62,7 +62,7 @@ export class People implements OnModuleInit {
 
   constructor(
     @Inject(DB) private readonly db: Db,
-    @Optional() @Inject(EXTENSION_USERS) private readonly extensions?: ExtensionUsers,
+    @Optional() @Inject(EXTENSION_USERS) readonly extensions?: ExtensionUsers,
   ) {}
 
   /** The routes of the extensions that ask for a user follow the same table. */
