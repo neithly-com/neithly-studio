@@ -84,7 +84,19 @@ export function TypedTableView({ component, where }: { component: Typed; where: 
               {column === undefined ? (
                 <span className={quiet}>{t("typedTable.noColumn")}</span>
               ) : (
-                <span className="font-mono">{column}</span>
+                <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+                  <span className="font-mono">{column}</span>
+                  {database && (
+                    <Link
+                      to="/projects/$project/environments/$environment/database"
+                      params={database}
+                      search={{ table: table.table }}
+                      className={cn("text-muted-foreground", linkClass)}
+                    >
+                      {t("typedTable.editColumn")}
+                    </Link>
+                  )}
+                </span>
               )}
             </SettingsRow>
           );

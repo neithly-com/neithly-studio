@@ -192,6 +192,17 @@ describe("a table read by its type", () => {
     expect(row?.textContent).toContain("Changer dans la liste des tables");
   });
 
+  it("links each need that has a column to its table, and none that has no column", async () => {
+    const screen = await open();
+    const edit = screen.getByRole("link", { name: "Modifier dans la table" });
+    // Only the matched need has one: the other says it has no column yet.
+    await expect.element(edit).toBeVisible();
+    await expect
+      .element(edit)
+      .toHaveAttribute("href", expect.stringContaining("/database?table=equipes"));
+    expect(edit.elements()).toHaveLength(1);
+  });
+
   it("says what each need is called in the language of the console, as the extension translates it (#2410)", async () => {
     const [column] = typedGroups.asked[0]!.columns;
     types = [
