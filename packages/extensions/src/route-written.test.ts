@@ -33,6 +33,11 @@ it.each([
   ['route.get("/a", shared, () => ({ access: "public" }))', null, null],
   ['route.get("/a", withDefaults({ access: "public" }), () => 1)', null, null],
   ['defineRoute(config); const other = { access: "public" };', null, null],
+  [
+    'defineRoute({ access: "user", run: () => route.get("/x", { access: "public" }) })',
+    "user",
+    null,
+  ],
   ["export const a = 1;", null, null],
 ])("reads who may call a route and its limit: %s", (text, access, rateLimit) => {
   expect(routeWritten(text)).toEqual({ access, rateLimit });
