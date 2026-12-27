@@ -62,9 +62,15 @@ describe("a table written by hand", () => {
 });
 
 describe("the console", () => {
-  it("writes no table by hand outside components/table/ but the listed files", () => {
-    expect(findProblems(readTables(), readExceptions())).toEqual([]);
-  });
+  // It reads the whole console (about 0.3 s alone) but took 5.2 s in the merge queue, where the
+  // runners are shared: the default 5 s was too close, so the limit is explicit.
+  it(
+    "writes no table by hand outside components/table/ but the listed files",
+    { timeout: 30_000 },
+    () => {
+      expect(findProblems(readTables(), readExceptions())).toEqual([]);
+    },
+  );
 
   it("gives every exception a reason", () => {
     for (const [file, reason] of Object.entries(readExceptions())) {
