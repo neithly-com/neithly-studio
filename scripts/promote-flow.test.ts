@@ -147,7 +147,9 @@ const calls = () =>
     : "";
 const commentBody = () => JSON.parse(readFileSync(join(setup.dir, "comment.json"), "utf8")).body;
 
-describe("promote, end to end", () => {
+// Each case starts node and a dozen git commands: 4 s on a loaded runner, over the 5 s of a test
+// that is not given more, which the case that runs the command twice passed.
+describe("promote, end to end", { timeout: 30_000 }, () => {
   it("fast-forwards staging to a green commit, with the checklist on the commit first", () => {
     const { base, head } = start({});
     const done = promote();
