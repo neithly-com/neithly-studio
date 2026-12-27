@@ -52,9 +52,6 @@
   },
   "invite": {
     "title": "Invite someone",
-    "hint": "The person will see these projects only. No email is sent: you give the link yourself.",
-    "hintNoProject": "With no project chosen, the person will see none. No email is sent: you give the link yourself.",
-    "hintAdmin": "No email is sent: you give the link yourself.",
     "create": "Create the link",
     "failed": "The link could not be created: {{reason}}",
     "ready": "The link is ready",

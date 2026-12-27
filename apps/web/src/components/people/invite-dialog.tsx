@@ -88,17 +88,8 @@ export function InviteButton() {
         ) : (
           <>
             <AccessFields value={access} disabled={create.isPending} onChange={setAccess} />
-            <Dialog.Description className="text-sm text-muted-foreground">
-              {t(
-                access.role === "admin"
-                  ? "accounts:invite.hintAdmin"
-                  : access.projectIds.length === 0
-                    ? "accounts:invite.hintNoProject"
-                    : "accounts:invite.hint",
-              )}
-            </Dialog.Description>
             <FormError message={failure} />
-            <DialogActions>
+            <DialogActions className="mt-2">
               <Dialog.Close render={<Button variant="ghost" />} disabled={create.isPending}>
                 {t("common:actions.cancel")}
               </Dialog.Close>

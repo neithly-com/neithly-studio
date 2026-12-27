@@ -260,7 +260,9 @@ describe("the people page", () => {
 
     await screen.getByRole("button", { name: "Inviter quelqu'un" }).click();
     const dialog = screen.getByRole("dialog", { name: "Inviter quelqu'un" });
-    await expect.element(dialog.getByText(/^Sans projet choisi/)).toBeVisible();
+    // The role is required, and no sentence under the fields says what a link is.
+    await expect.element(dialog.getByText("Obligatoire")).toBeVisible();
+    await expect.element(dialog.getByText(/Aucun e-mail n'est envoyé/)).not.toBeInTheDocument();
     await dialog.getByRole("searchbox", { name: "Rechercher un projet" }).fill("ecole");
     await expect.poll(() => dialog.getByRole("checkbox").elements().length).toBe(1);
     await dialog.getByRole("checkbox", { name: "École" }).click();
