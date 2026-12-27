@@ -1,3 +1,4 @@
+import { keptAs } from "./brought-type";
 import { takenOtherwise } from "./source-tokens";
 import { callsOf, type filesRead, targetOf, type targetsIn } from "./table-needs";
 
@@ -35,8 +36,27 @@ const lostTargets = ({ file, names, rest }: Read, targets: ReturnType<typeof tar
     )
     .map(([name]) => name);
 
+/** The types of a project that may have no table that a file points a link at. */
+function linkedOptional(
+  { file, names, rest, sdk }: Read,
+  targets: ReturnType<typeof targetsIn>,
+  optional: ReadonlySet<string>,
+) {
+  const local = callsOf(rest, sdk.tableType).flatMap(({ at }) => keptAs(rest, at) ?? []);
+  return [...names.keys(), ...local].flatMap((name) => {
+    const key = targetOf(file, name, names.get(name));
+    return optional.has(key) && callsOf(rest, name, "link").length > 0
+      ? [targets.get(key) ?? name]
+      : [];
+  });
+}
+
 /** What could not be read of a file, one line each. */
-export function unreadAsks(read: Read, targets: ReturnType<typeof targetsIn>): string[] {
+export function unreadAsks(
+  read: Read,
+  targets: ReturnType<typeof targetsIn>,
+  optional: ReadonlySet<string>,
+): string[] {
   const { file, tokens, rest, sdk } = read;
   const problems: string[] = [];
   if (takenOtherwise(tokens, TABLE_SDK, ["users", "tableType"])) {
@@ -48,6 +68,9 @@ export function unreadAsks(read: Read, targets: ReturnType<typeof targetsIn>): s
     problems.push(
       `${file}: users and tableType are only called where they are imported, as users.with({ … }) and tableType("Groups", { … }), with no type between < and >`,
     );
+  }
+  for (const type of linkedOptional(read, targets, optional)) {
+    problems.push(`${file}: nothing points at ${type}: a project may have no table of that type`);
   }
   if (file.endsWith(".table.ts")) {
     for (const name of lostTargets(read, targets)) {

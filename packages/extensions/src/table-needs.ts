@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { typeOptionsAt } from "./brought-type";
+import { keptAs, optionalTargets, typeOptionsAt } from "./brought-type";
 import { fieldsOf, importedFile, importsOf, partsIn, stringOf, tokensOf } from "./source-tokens";
 import { unreadAsks } from "./unread-asks";
 
@@ -60,6 +60,8 @@ export const typeFields = {
   label: z.string().min(1).max(200),
   /** For one table of the project, or for as many as it wants. */
   unique: z.boolean(),
+  /** A project may have no table of this type: adding the extension does not ask for one. */
+  optional: z.literal(true).optional(),
   columns: z.array(needSchema),
 };
 
@@ -103,12 +105,8 @@ const asksElsewhere = (tokens: readonly string[], { users, column }: ReturnType<
       partsIn(tokens, at + 1)?.parts[0]?.includes(column) === true,
   );
 
-/** `export const people = …`: the name a call is kept under. */
-const keptAs = (tokens: readonly string[], at: number) =>
-  tokens[at - 1] === "=" ? tokens[at - 2] : undefined;
-
 export type AskedColumns = { file: string; columns: TableNeed[] };
-export type BroughtType = AskedColumns & { label: string; unique: boolean };
+export type BroughtType = AskedColumns & { label: string; unique: boolean; optional?: true };
 
 /** The files of an extension that may ask, each with the names it imports. */
 export const filesRead = (files: Readonly<Record<string, string>>) =>
@@ -143,12 +141,13 @@ export function tableNeedsOf(files: Readonly<Record<string, string>>): {
   const problems: string[] = [];
   const read = filesRead(files);
   const targets = targetsIn(read);
+  const optional = optionalTargets(read);
 
   const types: BroughtType[] = [];
   const users: AskedColumns[] = [];
   for (const each of read) {
     const { file, names, rest, sdk } = each;
-    problems.push(...unreadAsks(each, targets));
+    problems.push(...unreadAsks(each, targets, optional));
     const columnsOf = (object: readonly string[] | undefined) => {
       const fields = object && fieldsOf(object);
       if (!fields) {
@@ -188,10 +187,17 @@ export function tableNeedsOf(files: Readonly<Record<string, string>>): {
       );
       continue;
     }
+    if (said.optional !== undefined && (said.optional !== "true" || !said.unique)) {
+      problems.push(
+        `${file}: optional is true or left out, and only beside unique: true: a type for several tables may have none already`,
+      );
+      continue;
+    }
     types.push({
       file,
       label: said.label,
       unique: said.unique,
+      ...(said.optional ? { optional: true as const } : {}),
       columns: columnsOf(said.columns),
     });
   }

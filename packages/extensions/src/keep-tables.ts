@@ -23,7 +23,16 @@ export const asksTables = ({ types, people }: Pick<LockedExtension, "types" | "p
 export function lockedNeeds(plan: Plan): Pick<LockedExtension, "types" | "people"> {
   const types = plan.operations.flatMap((each) =>
     each.op === "type"
-      ? [{ file: each.file, label: each.label, unique: each.unique, columns: each.columns }]
+      ? [
+          {
+            file: each.file,
+            label: each.label,
+            unique: each.unique,
+            // Written only when true, so that the lock of a required type does not change.
+            ...(each.optional ? { optional: true as const } : {}),
+            columns: each.columns,
+          },
+        ]
       : [],
   );
   const asked = plan.operations.flatMap((each) => (each.op === "people" ? [each.columns] : []));
