@@ -301,12 +301,6 @@ const common = {
     .record(inside, z.array(z.string().regex(/^[a-z][A-Za-z0-9]*$/)).min(1))
     .optional(),
   ...relations,
-  /**
-   * The elements of its plans the developer may turn off one by one (ADR 0097): `table:<name>`,
-   * `route:<METHOD> <path>`, `workflow:<file>`, `env:<NAME>`, `file:<path>`. Every other element is
-   * locked, since the tool cannot tell what the code of the extension needs.
-   */
-  optional: z.array(z.string().min(1).max(200)).optional(),
   /** What it touches, shown before it is installed. */
   permissions: z
     .object({

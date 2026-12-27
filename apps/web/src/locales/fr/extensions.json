@@ -610,8 +610,6 @@
     "sameRoute": "{{key}} et {{other}} répondraient toutes les deux à {{route}} : donnez-leur des chemins différents.",
     "noRoute": "{{key}} n'a pas de route {{route}}.",
     "baseInvalid": "L'adresse de base {{base}} n'est pas valide : commencez par une barre oblique et n'utilisez que des lettres, des chiffres, - et _, comme /facturation.",
-    "notElement": "{{id}} ne fait pas partie de {{extension}}.",
-    "elementLocked": "{{id}} ne peut pas être désactivé : {{name}} en a besoin.",
     "columnTwice": "{{table}} : deux colonnes s'appellent {{name}}.",
     "newPersonField": "{{table}} n'a pas de colonne pour {{field}}, que toute façon de se connecter envoie : choisissez-en une, ou ajoutez-la.",
     "newPersonSent": "{{file}} envoie {{field}} au workflow « Nouvelle personne », qui ne le prend pas : ajoutez-le à l'entrée du workflow, ou cessez de l'envoyer.",

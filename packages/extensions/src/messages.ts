@@ -157,8 +157,6 @@ export const TEMPLATES = {
   callsCut: "some calls may not be listed: the search of the project was cut short",
   baseInvalid:
     "The base address {{base}} is not valid: start with a slash and use letters, digits, - and _ only, like /billing",
-  notElement: "{{id}} is not an element of {{extension}}",
-  elementLocked: "{{id}} cannot be turned off: {{name}} needs it",
   newPersonField:
     "{{table}} has no column for {{field}}, which every way to sign in sends: choose one, or add it",
   newPersonSent:

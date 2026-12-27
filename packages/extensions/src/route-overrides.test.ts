@@ -155,33 +155,3 @@ describe("an update of an extension", () => {
     expect(droppedRoutes).toEqual(expected);
   });
 });
-
-describe("the settings of the elements of an extension", () => {
-  const extension = (optional: string[], version = "2.0.0") =>
-    extensionSchema.parse({
-      manifest: 2,
-      kind: "module",
-      id: "acme/stripe",
-      name: "Stripe",
-      version,
-      targets: ["nestjs"],
-      optional,
-    });
-  const before = install(file("/orders/:id"), undefined, {
-    extension: extension(["route:GET /orders/:id"], "1.0.0"),
-    off: ["route:GET /orders/:id"],
-  });
-  const offIn = (files: Record<string, string>, optional: string[]) =>
-    install(files, before.after, { extension: extension(optional) }).lock.extensions[KEY]?.off;
-
-  it("follow a route under its new parameter names", () => {
-    expect(before.lock.extensions[KEY]?.off).toEqual(["route:GET /orders/:id"]);
-    const files = file("/orders/:orderId");
-    expect(offIn(files, ["route:GET /orders/:orderId"])).toEqual(["route:GET /orders/:orderId"]);
-  });
-
-  it("go with an element the version has no more, or needs", () => {
-    expect(offIn(file("/purchases/:id"), ["route:GET /purchases/:id"])).toBeUndefined();
-    expect(offIn(file("/orders/:orderId"), [])).toBeUndefined();
-  });
-});
