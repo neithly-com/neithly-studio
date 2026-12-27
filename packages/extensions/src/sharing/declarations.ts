@@ -14,7 +14,7 @@ const STARTS = new Set(
 );
 /** After these a line goes on, whatever it starts with. */
 const GOES_ON =
-  /^(?:[=|&,:?(<[{.+\-*/!]|=>|[=!]==?|[<>]=|extends|keyof|typeof|await|new|export|default|async|declare|abstract)$/;
+  /^(?:[=|&,:?(<[{.+\-*/]|=>|[=!]==?|[<>]=|extends|keyof|typeof|await|new|export|default|async|declare|abstract)$/;
 /** After these a `{` opens a type: after anything else, the body of the function. */
 const BEFORE_TYPE = new Set([":", "|", "&", "=>", "<", ",", "?", "extends", "is", "keyof", "("]);
 
@@ -39,9 +39,11 @@ export function declarationsOf(text: string): Declaration[] {
     }
     return tokens.length;
   };
+  // `mail.default` is a name, not the start of `default function`.
+  const goesOn = (index: number) =>
+    GOES_ON.test(tokenAt(index)) && !/^\??\.$/.test(tokenAt(index - 1));
   const isEnd = (index: number) =>
-    tokens[index] === ";" ||
-    (first.has(index) && STARTS.has(tokenAt(index)) && !GOES_ON.test(tokenAt(index - 1)));
+    tokens[index] === ";" || (first.has(index) && STARTS.has(tokenAt(index)) && !goesOn(index - 1));
   /** The names `{ a, b: c, ...rest }` or `[a, b]` gives, between two brackets. */
   const taken = (from: number, to: number): string[] => {
     const names: string[] = [];

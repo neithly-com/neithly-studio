@@ -139,6 +139,8 @@ export const relativeImports = (text: string) => [
 
 /** What a file shares again whole, `export * from "…"`: no name of it can be read there. */
 export const sharedWhole = (text: string) =>
-  [...withoutTexts(text).matchAll(/(?<![.\w$])export\s*\*\s*from\s*["']([^."'][^"']*)["']/g)].map(
-    (each) => each[1] ?? "",
-  );
+  [
+    ...withoutTexts(text).matchAll(
+      /(?<![.\w$])export\s*(?:type\s*)?\*\s*from\s*["']([^."'][^"']*)["']/g,
+    ),
+  ].map((each) => each[1] ?? "");

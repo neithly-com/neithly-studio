@@ -158,6 +158,8 @@ export const send = async (to: string) => {
   const inside = 1
   return to
 }
+export const sure = made()!
+export const given = made.default
 export const generic = <A, B = A>(one: A, two: B) => one
 export const curried =
   async (to: string) => to
@@ -175,7 +177,7 @@ export default { a: 1 }
 `,
     })!;
     expect([...shared.keys()].toSorted()).toEqual(
-      "Kind Level a c curried deep default each first generic head old quoted renamed rest second send"
+      "Kind Level a c curried deep default each first generic given head old quoted renamed rest second send sure"
         .split(" ")
         .toSorted((one, two) => (one < two ? -1 : 1)),
     );

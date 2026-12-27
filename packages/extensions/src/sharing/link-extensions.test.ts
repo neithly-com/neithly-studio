@@ -164,6 +164,9 @@ describe("the build of an extension that imports others", () => {
     expect(star("#extensions/ada/mail")).toEqual([
       expect.stringMatching(/^public.ts: export \* from .* does not say what is shared/),
     ]);
+    expect(problemsOf({ "public.ts": `export type * from "#extensions/ada/mail";` })).toHaveLength(
+      1,
+    );
     expect(star("./src/a")).toEqual([]);
   });
 });
