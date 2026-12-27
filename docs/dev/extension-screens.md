@@ -113,7 +113,9 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
 - A table of 400 cells or more (rows times columns) is drawn by window: only the rows and columns in
   view, plus a few around them, are in the page, the rest is empty space so the bars stay true; its
   frame takes the height the window leaves and scrolls inside, with the row names and the column
-  names kept in view. A smaller one is drawn whole.
+  names kept in view. The fields beside a row title and the actions take a width of their own in it. A smaller
+  one is drawn whole, with a minimum width for the title and for each field, and scrolls sideways inside
+  its frame, never the page.
 - `search: true` on a table adds a search over the titles of its rows. `heat: { "scale": [{ "max",
   "tone", "label",
   "icon"? }] }` draws the table as a grid of tinted blocks of the same width instead of its fields: the strongest

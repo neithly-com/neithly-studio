@@ -1,5 +1,4 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useTranslation } from "react-i18next";
 
 import {
   DocumentField,
@@ -7,6 +6,15 @@ import {
   type Where,
 } from "#src/components/extension-screens/document-field";
 import { useFrameRoom } from "#src/components/extension-screens/frame-room";
+import { GridHead } from "#src/components/extension-screens/grid-head";
+import {
+  COLUMN_WIDTH,
+  FIRST_COLUMN,
+  ROW_HEIGHT,
+  TITLE_WIDTH,
+  tableWidth,
+  VIRTUAL_FROM,
+} from "#src/components/extension-screens/grid-size";
 import {
   FieldCell,
   NEW_ROW,
@@ -21,12 +29,6 @@ import { cn } from "#src/lib/utils";
 
 /** A key that may stand in a path of a document: letters, digits, `_` and `-`. */
 const SAFE_KEY = /^[A-Za-z0-9_-]+$/;
-
-/** A grid of at least this many cells (rows times columns) is drawn by window. */
-const VIRTUAL_FROM = 400;
-const ROW_HEIGHT = 64;
-const COLUMN_WIDTH = 240;
-const FIRST_COLUMN = 176;
 
 /**
  * The grid of fields. A big one draws only the rows and columns in view: each icon is a menu, a
@@ -47,8 +49,8 @@ export function FieldGrid({
   const rule = edit.rule;
   const leading = rule?.fields ?? [];
   const actions = rule !== undefined && (rule.editable || rule.removable);
-  const { t } = useTranslation("screens");
   const { say, rows, columns } = data;
+  const first = rule ? TITLE_WIDTH : FIRST_COLUMN;
   const virtual = rows.length * columns.length >= VIRTUAL_FROM;
   const { frame, style } = useFrameRoom(virtual);
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual hands out functions by design; this component re-renders with the list it measures.
@@ -87,10 +89,13 @@ export function FieldGrid({
         style={
           virtual
             ? {
-                width:
-                  FIRST_COLUMN +
-                  columnsInView.getTotalSize() +
-                  (component.usedBy ? COLUMN_WIDTH : 0),
+                width: tableWidth({
+                  first,
+                  leading: leading.length,
+                  columns: columnsInView.getTotalSize(),
+                  usedBy: component.usedBy !== undefined,
+                  actions,
+                }),
               }
             : undefined
         }
@@ -99,62 +104,18 @@ export function FieldGrid({
           virtual ? "table-fixed border-separate border-spacing-0" : "w-full border-collapse",
         )}
       >
-        <thead>
-          <tr className={cn("text-muted-foreground", !virtual && "border-b text-left")}>
-            <th
-              className={cn(
-                "px-3 py-2 font-normal",
-                virtual && "sticky top-0 left-0 z-30 bg-background",
-              )}
-              style={virtual ? { width: FIRST_COLUMN } : undefined}
-            >
-              {component.rowTitle ? say(component.rowTitle) : null}
-            </th>
-            {leading.map((field) => (
-              <th key={field.path} className="px-3 py-2 font-normal">
-                {say(field.label)}
-              </th>
-            ))}
-            {columnBefore > 0 && <th style={{ width: columnBefore }} aria-hidden />}
-            {columnWindow.map((at) => {
-              const column = columns[at];
-              return column ? (
-                <th
-                  key={`${column.where.extension}/${column.key}`}
-                  style={virtual ? { width: COLUMN_WIDTH } : undefined}
-                  className={cn(
-                    "px-3 py-2 font-normal",
-                    virtual && "sticky top-0 z-20 bg-background",
-                    column.startsGroup && "border-l",
-                  )}
-                >
-                  <span>{column.title}</span>
-                  {[column.badge, ...(column.badges ?? [])]
-                    .flatMap((badge) => (badge ? [badge] : []))
-                    .map((badge) => (
-                      <span key={badge} className="ml-1.5 rounded-md border px-1.5 text-xs">
-                        {badge}
-                      </span>
-                    ))}
-                </th>
-              ) : null;
-            })}
-            {columnAfter > 0 && <th style={{ width: columnAfter }} aria-hidden />}
-            {component.usedBy && (
-              <th
-                className="border-l px-3 py-2 font-normal"
-                style={virtual ? { width: COLUMN_WIDTH } : undefined}
-              >
-                {say(component.usedBy.title)}
-              </th>
-            )}
-            {actions && (
-              <th className="px-3 py-2">
-                <span className="sr-only">{t("row.actions")}</span>
-              </th>
-            )}
-          </tr>
-        </thead>
+        <GridHead
+          component={component}
+          first={first}
+          leading={leading}
+          say={say}
+          columns={columns}
+          window={columnWindow}
+          before={columnBefore}
+          after={columnAfter}
+          actions={actions}
+          virtual={virtual}
+        />
         <tbody>
           {edit.editing === NEW_ROW && rule && (
             <NewRow
@@ -182,7 +143,8 @@ export function FieldGrid({
                 <th
                   scope="row"
                   className={cn(
-                    "px-3 py-2 text-left font-mono font-normal",
+                    "px-3 py-2 text-left font-mono font-normal [overflow-wrap:anywhere]",
+                    !virtual && (rule ? "min-w-64" : "min-w-44"),
                     virtual && "sticky left-0 z-10 border-b bg-background",
                   )}
                 >
@@ -210,6 +172,7 @@ export function FieldGrid({
                     key={field.path}
                     className={cn(
                       "px-3 py-2",
+                      virtual && "border-b",
                       edit.editing !== row.key && "text-xs text-muted-foreground",
                     )}
                   >
