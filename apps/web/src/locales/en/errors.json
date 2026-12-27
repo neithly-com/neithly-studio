@@ -146,6 +146,12 @@
     "wrong_credentials": "Wrong email or password.",
     "wrong_current_password": "The current password is wrong.",
     "project_name_taken": "A project is already called “{{name}}” (identifier {{slug}}).",
-    "project_name_unavailable": "Another project already has this name."
+    "project_name_unavailable": "Another project already has this name.",
+    "extension_not_added": "This extension cannot be added to the project as it is. Open it again to see why.",
+    "extension_not_removed": "This extension cannot be removed from the project as it is. Open it again to see why.",
+    "routes_not_changed": "These routes cannot be changed so. Open the settings again to see why.",
+    "services_not_changed": "These services cannot be chosen so. Open the settings again to see why.",
+    "no_image": "This extension has no image.",
+    "marketplace_unavailable": "The marketplace does not answer. Try again in a moment."
   }
 }

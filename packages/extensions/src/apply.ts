@@ -417,9 +417,7 @@ function variablesOf(extension: Extension): NonNullable<LockedExtension["variabl
 function baseOf(base: string | undefined, problems: string[]) {
   if (base === undefined || base === "") return {};
   if (!BASE_ADDRESS.test(base)) {
-    problems.push(
-      `The base address ${base} is not valid: start with a slash and use letters, digits, - and _ only, like /billing`,
-    );
+    problems.push(messageText({ code: "baseInvalid", base }));
     return {};
   }
   return { baseAddress: base };

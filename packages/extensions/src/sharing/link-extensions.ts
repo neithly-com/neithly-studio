@@ -1,5 +1,6 @@
 import type { Changes } from "../changes";
 import { KEPT_IN_PACKAGE } from "../event-files";
+import { keyOfId } from "../extension-id";
 import type { Lock } from "../lock";
 import { goneServices, unreadServices } from "../lock-services";
 import { messageText } from "../messages";
@@ -16,7 +17,6 @@ import { sharedBy } from "./shared-by";
  */
 export function linkExtensions(changes: Changes, lock: Lock): string[] {
   const problems: string[] = [];
-  const keyOf = (id: string) => id.replace("/", "--");
   const codeOf = (key: string) =>
     Object.fromEntries(
       (lock.extensions[key]?.files ?? [])
@@ -31,18 +31,18 @@ export function linkExtensions(changes: Changes, lock: Lock): string[] {
   for (const [key, locked] of Object.entries(lock.extensions)) {
     const imports = Object.values(codeOf(key)).flatMap(sharedImports);
     const there = [
-      ...new Set(imports.map(({ id }) => keyOf(id)).filter((other) => other in lock.extensions)),
+      ...new Set(imports.map(({ id }) => keyOfId(id)).filter((other) => other in lock.extensions)),
     ];
     links.set(key, there);
     for (const { id, optional, names } of imports) {
-      const other = lock.extensions[keyOf(id)];
+      const other = lock.extensions[keyOfId(id)];
       if (other === undefined) {
         if (!optional) {
           problems.push(messageText({ code: "missingExtension", name: locked.id, needed: id }));
         }
         continue;
       }
-      if (!shared.has(id)) shared.set(id, sharedBy(codeOf(keyOf(id))));
+      if (!shared.has(id)) shared.set(id, sharedBy(codeOf(keyOfId(id))));
       const given = shared.get(id);
       if (given === undefined) {
         problems.push(messageText({ code: "sharesNothing", name: locked.id, needed: id }));
@@ -62,7 +62,7 @@ export function linkExtensions(changes: Changes, lock: Lock): string[] {
     }
 
     const linksPath = `packages/${key}/${LINKS_FILE}`;
-    const text = linksText(optionalOf(codeOf(key), (id) => keyOf(id) in lock.extensions));
+    const text = linksText(optionalOf(codeOf(key), (id) => keyOfId(id) in lock.extensions));
     if (text !== null || changes.get(linksPath) !== undefined) changes.set(linksPath, text);
     linkPackage(changes, key, there);
   }

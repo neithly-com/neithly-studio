@@ -36,7 +36,10 @@ const relationsOf = (list: unknown) => (Array.isArray(list) ? list.filter(isRela
  */
 function rangeFor(written: string | undefined, version: string | undefined) {
   if (version === undefined) return written;
-  if (written === undefined || !versionInRange(version, written)) return `^${version}`;
+  if (written === undefined || !versionInRange(version, written)) {
+    // Only the range that names a preview takes it.
+    return parseVersion(version)?.pre ? version : `^${version}`;
+  }
   const from = written.startsWith("^") ? parseVersion(written.slice(1)) : undefined;
   const to = parseVersion(version);
   const isLater = from !== undefined && to !== undefined && compareVersions(to, from) > 0;

@@ -22,10 +22,11 @@
 
 `--root <folder>` points at your project.
 
-| Command                                                           | Does                                                                                    |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `pnpm neithly-studio check`                                       | Lists the problems of the code                                                          |
-| `pnpm neithly-studio check --env <name>`                          | Compares the code with a running environment                                            |
-| `pnpm neithly-studio extension init <folder> --id <owner>/<name>` | Starts an extension; `--model screens`, `nodes` or `sign-in` chooses what to start from |
-| `pnpm neithly-studio extension build <folder>`                    | Writes the plans of an extension                                                        |
-| `pnpm neithly-studio extension check <folder>`                    | Says what is missing before publishing it                                               |
+| Command                                                            | Does                                                                                    |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `pnpm neithly-studio check`                                        | Lists the problems of the code                                                          |
+| `pnpm neithly-studio check --env <name>`                           | Compares the code with a running environment                                            |
+| `pnpm neithly-studio extension init <folder> --id <owner>/<name>`  | Starts an extension; `--model screens`, `nodes` or `sign-in` chooses what to start from |
+| `pnpm neithly-studio extension build <folder>`                     | Writes the plans of an extension                                                        |
+| `pnpm neithly-studio extension check <folder>`                     | Says what is missing before publishing it                                               |
+| `pnpm neithly-studio extension add <owner>/<name> --root <folder>` | Brings what another extension shares; without a name, all those the code imports        |

@@ -535,7 +535,6 @@
     "noColumn": "{{table}} : la table n'a pas de colonne {{column}}.",
     "badColumnName": "{{table}} : {{name}} n'est pas un nom de colonne. Utilisez des minuscules, des chiffres et _.",
     "columnNotRenamable": "{{table}} : la colonne {{column}} ne peut pas être renommée, car elle n'est pas écrite comme celles des extensions.",
-    "columnTwice": "{{table}} : deux colonnes s'appellent {{name}}.",
     "plugs": "L'extension se branche maintenant sur {{point}}.",
     "unplugs": "L'extension ne se branche plus sur {{point}}.",
     "overrideGone": "La route {{route}} n'existe plus dans cette version : votre réglage sur elle est supprimé aussi.",
@@ -614,7 +613,11 @@
     "callsCut": "Des appels peuvent manquer à cette liste : la recherche dans le projet a été interrompue.",
     "spellingDropped": "Le projet écrit le même rôle de deux façons : « {{kept}} » est gardée, « {{dropped}} » ne l'est pas. Les personnes qui ont « {{dropped}} » n'auront aucun rôle.",
     "sameRoute": "{{key}} et {{other}} répondraient toutes les deux à {{route}} : donnez-leur des chemins différents.",
-    "noRoute": "{{key}} n'a pas de route {{route}}."
+    "noRoute": "{{key}} n'a pas de route {{route}}.",
+    "baseInvalid": "L'adresse de base {{base}} n'est pas valide : commencez par une barre oblique et n'utilisez que des lettres, des chiffres, - et _, comme /facturation.",
+    "notElement": "{{id}} ne fait pas partie de {{extension}}.",
+    "elementLocked": "{{id}} ne peut pas être désactivé : {{name}} en a besoin.",
+    "columnTwice": "{{table}} : deux colonnes s'appellent {{name}}."
   },
   "services": {
     "title": "Services",

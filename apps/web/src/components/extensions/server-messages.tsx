@@ -8,7 +8,7 @@ import { useExtensionName } from "#src/components/extensions/extension-names";
 type Said = ExtensionPreview["said"];
 
 /** The values that name an extension, by its key or by its `owner/name`. */
-const KEYS = new Set(["needed", "key", "other", "name", "broken"]);
+const KEYS = new Set(["needed", "key", "other", "name", "broken", "extension"]);
 const keyOf = (value: string) =>
   /^[\w.-]+\/[\w.-]+$/.test(value) ? value.replace("/", "--") : value;
 
