@@ -126,6 +126,58 @@ export const people = users.with({
 - `tableType("Groups", { unique: true, columns: { … } })`, seul dans `groups.type.ts`, apporte un type à vous. `unique: false` permet à plusieurs tables de l'avoir.
 - Les réponses sont dans `packages/db/src/table-types.ts` du projet. Retirer l'extension les enlève et laisse les colonnes.
 
+### Supprimer les fichiers d'une personne supprimée
+
+Un fichier que votre extension a enregistré pour une personne reste quand la personne est supprimée. Gardez une ligne par fichier, et supprimez les fichiers dont la ligne a perdu sa personne :
+
+```ts
+// receipts.table.ts
+import { table } from "@neithly-com/sdk/table";
+import { text } from "drizzle-orm/pg-core";
+
+import { people } from "./people";
+
+export const receipts = table("receipts", {
+  path: text().primaryKey(),
+  person: people.link({ onDelete: "set null" }),
+});
+```
+
+```ts
+// remove-left.workflow.ts
+import { files, workflow } from "@neithly-com/sdk";
+import { eq, isNull } from "drizzle-orm";
+
+import { receipts } from "./receipts.table";
+
+export default workflow(
+  "Remove the files of deleted people",
+  { every: "hour" },
+  async ({ db, step }) => {
+    await step("Remove the files left behind", async () => {
+      const left = await db.select().from(receipts).where(isNull(receipts.person));
+      let failure: unknown;
+      for (const { path } of left) {
+        try {
+          await files.remove(path);
+          await db.delete(receipts).where(eq(receipts.path, path));
+        } catch (error) {
+          failure = error;
+        }
+      }
+      if (failure) throw failure;
+    });
+  },
+);
+```
+
+- Avec `onDelete: "set null"`, supprimer la personne, de quelque façon que ce soit, garde la ligne avec `person` vide. Sans cela, la ligne partirait avec la personne, et plus rien ne dirait quel fichier supprimer.
+- Écrivez la ligne avant `files.save`, pour qu'aucun fichier n'existe sans ligne.
+- Donnez à chaque fichier son propre chemin, jamais réutilisé, avec par exemple un identifiant aléatoire : `path` est la clé de la ligne, et `files.save` remplace un fichier du même nom.
+- Le fichier ne part pas tout de suite : le workflow le supprime à son passage suivant, ici dans l'heure.
+- Quand la suppression échoue, la ligne reste et un passage suivant réessaie. Les autres fichiers sont quand même supprimés, et l'exécution échoue, pour que la panne se voie.
+- L'extension demande le service `files` et apporte un workflow : voir [Services du projet](extensions.md#services-du-projet) et [Workflows](extensions.md#workflows).
+
 ## Événements
 
 Une extension envoie des événements, et les workflows du projet démarrent dessus ou les attendent.
