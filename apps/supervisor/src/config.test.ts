@@ -201,6 +201,13 @@ describe("services", () => {
     expect(service("caddy", env).env.LOG_LEVEL).toBeUndefined();
   });
 
+  it("let the container give each project a store of its own again (ADR 0095)", () => {
+    const env = { SHARED_PACKAGES: "off" };
+    expect(service("executor", env).env.SHARED_PACKAGES).toBe("off");
+    expect(service("api", env).env.SHARED_PACKAGES).toBeUndefined();
+    expect(service("executor").env.SHARED_PACKAGES).toBeUndefined();
+  });
+
   it("serve plain http on port 80 without SITE_ADDRESS, and answer under the names it is given", () => {
     expect(siteAddress({})).toBe(":80");
     expect(siteAddress({ SITE_ADDRESS: "  " })).toBe(":80");

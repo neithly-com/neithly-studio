@@ -248,7 +248,8 @@ export function services({ secrets, env, users }: Context): Service[] {
         // The executor's own role and user, which make those of each project's Dev.
         DEV_DATABASE_URL: `postgres://${EXECUTOR.role}:${secrets.executorDatabasePassword}@127.0.0.1:${PORTS.postgres}/postgres`,
         DEV_VALKEY_URL: `redis://${EXECUTOR.valkeyUser}:${secrets.executorValkeyPassword}@127.0.0.1:${PORTS.valkey}`,
-        ...optional(env, "LOG_LEVEL", "TZ"),
+        // SHARED_PACKAGES=off goes back to a store per project (ADR 0095).
+        ...optional(env, "LOG_LEVEL", "SHARED_PACKAGES", "TZ"),
       },
     },
     {
