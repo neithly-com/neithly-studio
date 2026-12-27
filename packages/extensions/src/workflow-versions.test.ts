@@ -248,6 +248,18 @@ describe("the files a workflow runs with", () => {
         [`src/f${count * 4}.ts`]: `export const text = "${"a".repeat(count * 50)}";\n`,
       };
     };
+    // Counted, since a time says as much of a busy machine: a chain followed again for each name asks
+    // for its files that many times more, 24 million times for 1,000 names.
+    const readingsOf = (count: number) => {
+      let readings = 0;
+      const counted = (files: Record<string, string>) => (path: string) => {
+        readings += 1;
+        return files[path];
+      };
+      sameRun(FILE, counted(filesOf(count)), counted(filesOf(count)));
+      return readings;
+    };
+    expect(readingsOf(400)).toBeLessThan(readingsOf(50) * 9);
     const changedAt = (count: number, text: string) => ({
       ...filesOf(count),
       [`src/f${count * 4}.ts`]: text,
@@ -255,9 +267,11 @@ describe("the files a workflow runs with", () => {
     const long = reader(filesOf(4000));
     expect(sameRun(FILE, long, reader(filesOf(4000)))).toBe(true);
     expect(sameRun(FILE, long, reader(changedAt(4000, "const a = 1;\n")))).toBe(false);
-    expectLinear(4000, String, (count) => {
+    // What is done with what is read follows its size too. Small enough to stay under what
+    // `expectLinear` looks at, unless it follows the square.
+    expectLinear(1000, String, (count) => {
       const files = filesOf(Number(count));
       sameRun(FILE, reader(files), reader({ ...files }));
     });
-  }, 30_000);
+  });
 });
