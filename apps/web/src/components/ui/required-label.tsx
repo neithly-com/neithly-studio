@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 
 import { FieldLabel } from "#src/components/ui/field";
-import { Tag } from "#src/components/ui/tag";
 
 /**
  * The label of a field the viewer must fill, and the tag that says so at its right. The tag is for
@@ -19,5 +18,12 @@ export function RequiredLabel(props: React.ComponentProps<typeof FieldLabel>) {
 /** The tag alone, for a field whose name is not a `<label>` (a group of cards, a list of choices). */
 export function RequiredTag() {
   const { t } = useTranslation("common");
-  return <Tag aria-hidden>{t("fields.required")}</Tag>;
+  return (
+    <span
+      aria-hidden
+      className="rounded border px-1.5 text-[11px] leading-4 font-normal text-muted-foreground"
+    >
+      {t("fields.required")}
+    </span>
+  );
 }
