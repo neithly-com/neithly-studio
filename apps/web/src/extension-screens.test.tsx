@@ -1305,6 +1305,10 @@ describe("the screens of extensions", () => {
     expect(some.querySelector("svg")).toBeNull();
     const all = screen.getByRole("img", { name: "clients, Manager: All" }).element();
     expect(all.querySelector("svg")).toBeNull();
+    // The level is read without the colour: as many small dots as the step is above the first (#1724).
+    const dots = (block: Element) => block.querySelectorAll("[data-level] > span").length;
+    expect([dots(some), dots(all)]).toEqual([1, 2]);
+    expect(some.querySelector("[data-level]")?.getAttribute("aria-hidden")).toBe("true");
     // A role that goes beyond every rule is the strongest step, like the others.
     await expect.element(screen.getByRole("img", { name: "clients, Admin: All" })).toBeVisible();
     // Two columns: the grid keeps a minimum width of 5 rem for each, and scrolls inside its frame.

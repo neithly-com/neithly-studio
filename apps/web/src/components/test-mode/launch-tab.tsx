@@ -29,7 +29,7 @@ import { TypeBadge } from "#src/components/ui/type-badge";
 import { i18n } from "#src/i18n/i18n";
 import { exampleOf, exampleOfFields, type JsonSchema, typeOf } from "#src/lib/data/json-schema";
 import {
-  PEOPLE_SAID_REVISION,
+  findsPeople,
   peopleTableOf,
   personSaid,
   TOOL_PEOPLE_TABLE,
@@ -445,11 +445,7 @@ function CallerField({
     query: { retry: false },
   });
   const health = useEnvironmentHealth(tested);
-  // An older project has its people in `auth_users`; another one says where, which could not be read.
-  const known =
-    tables.data !== undefined ||
-    (tables.isError &&
-      health.data?.applications.every(({ revision }) => (revision ?? 0) < PEOPLE_SAID_REVISION));
+  const found = findsPeople(tables, health);
   const { name, columns, table } = peopleTableOf(tables.data?.tables ?? []);
   // A table of the project may not say when a row was made.
   const dated = !table || table.columns.some((column) => column.name === "created_at");
@@ -458,7 +454,7 @@ function CallerField({
     tested.environmentId,
     name,
     { limit: LISTED, sort: dated ? "created_at" : columns.id, order: "desc" },
-    { query: { retry: false, enabled: known === true } },
+    { query: { retry: false, enabled: found === "found" } },
   );
   const rows = people.data?.rows ?? [];
   return (
@@ -477,7 +473,7 @@ function CallerField({
         ]}
         onValueChange={onChange}
       />
-      {((people.isError && !people.data) || (tables.isError && !known)) && (
+      {((people.isError && !people.data) || found === "unread") && (
         <FieldError errors={[{ message: t("request.asFailed") }]} />
       )}
     </Field>
