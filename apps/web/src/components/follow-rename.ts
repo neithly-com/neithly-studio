@@ -12,6 +12,7 @@ import { changesOf, editsByPath, offsetIn, textAt } from "#src/lib/editor/code-l
 import type { Position, Range } from "#src/lib/editor/completion-items";
 import { languageOf } from "#src/lib/editor/files";
 import { type LanguageServerClient, ROOT } from "#src/lib/editor/language-server";
+import { logFailure } from "#src/lib/log-failure";
 
 // A name renamed in all the code that reads it (gardening test of 2026-12-15, L3 and L12).
 // TypeScript looks for a name in the projects it has loaded, those of the files open: opened in
@@ -80,7 +81,8 @@ export async function filesWith(projectId: string, branch: string, path: string,
       complete:
         paths.length <= MAX_READERS && !found.truncated && !found.partial && !found.timedOut,
     };
-  } catch {
+  } catch (error) {
+    logFailure(`The search for ${name} did not answer`, error);
     return { paths: [], complete: false };
   }
 }

@@ -2,10 +2,11 @@ import { CALL_POINT, EVENTS_POINT, eventName } from "./event-files";
 import { engineVersion, type Extension, toolEngine } from "./extension";
 import { hookPoint } from "./index";
 import type { Plan, PlanOperation } from "./plan";
+import { ANSWERS_POINT } from "./services";
 
 type Announced = {
   /** The list of `permissions` that names it. */
-  list?: "tables" | "routes" | "env" | "hooks" | "events" | "workflows";
+  list?: "tables" | "routes" | "env" | "hooks" | "events" | "workflows" | "asks" | "answers";
   name: string;
   /** The point of the project it plugs into, which an older tool may not have. */
   point?: string;
@@ -26,6 +27,10 @@ export function announcedBy(operation: PlanOperation): Announced {
       return { list: "events", name: eventName(operation.file), point: EVENTS_POINT };
     case "call":
       return { list: "workflows", name: operation.workflow, point: CALL_POINT };
+    case "ask":
+      return { list: "asks", name: operation.service, point: ANSWERS_POINT };
+    case "answer":
+      return { list: "answers", name: operation.service, point: ANSWERS_POINT };
     default:
       return { name: "" };
   }
@@ -45,6 +50,8 @@ export function permissionProblems(plan: Plan, extension: Extension, path: strin
       env?: string[];
       hooks?: string[];
       events?: string[];
+      asks?: string[];
+      answers?: string[];
       workflows?: string[];
     };
     engines?: Parameters<typeof toolEngine>[0];

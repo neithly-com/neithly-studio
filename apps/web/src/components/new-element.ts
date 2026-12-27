@@ -19,6 +19,7 @@ import { i18n } from "#src/i18n/i18n";
 import { statusOf } from "#src/lib/api-error";
 import { draftQueue } from "#src/lib/editor/draft-queue";
 import { fileName, folderOf } from "#src/lib/editor/files";
+import { logFailure } from "#src/lib/log-failure";
 
 // What the dialogs of a new element share (V3-nouvel-element): the module nearest the folder
 // chosen, read as the editor shows it, and the files written saved as drafts, all or none.
@@ -274,7 +275,9 @@ export async function formatted(projectId: string, branch: string, path: string,
   if (!path.endsWith(".ts")) return text;
   try {
     return (await formatRepositoryFile(projectId, { branch, path, content: text })).content;
-  } catch {
+  } catch (error) {
+    // The file is written as it is: a formatter that is down must not stop the creation.
+    logFailure("The formatter did not answer", error);
     return text;
   }
 }

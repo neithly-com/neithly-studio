@@ -20,12 +20,10 @@ import {
 } from "@nestjs/common";
 import {
   ApiFailedDependencyResponse,
-  ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNoContentResponse,
-  ApiNotFoundResponse,
   ApiOkResponse,
   ApiParam,
   ApiProduces,
@@ -77,8 +75,6 @@ import {
   filtersUseIn,
   insertRowSchema,
   insertRowsSchema,
-  hiddenStatsSchema,
-  newSavedViewSchema,
   PROJECT_IMAGE_KINDS,
   projectImageSchema,
   projectSchema,
@@ -99,10 +95,6 @@ import {
   statsQuerySchema,
   stepStatsQuerySchema,
   saveEnvironmentSchema,
-  savedViewSchema,
-  savedViewsSchema,
-  saveViewSchema,
-  workflowSlugSchema,
   tableNameSchema,
   updateRowSchema,
   servesAdmin,
@@ -112,13 +104,12 @@ import { z } from "zod";
 import { ProjectAccess } from "#src/accounts/project-access";
 import { AdminRole, ForReaders, type SignedInRequest } from "#src/accounts/signed-in.guard";
 import { ApplicationsService } from "#src/projects/applications.service";
-import { ViewsService } from "#src/projects/branches/views.service";
 import { AdminClient, EnvironmentErrorFilter } from "#src/projects/environments/admin-client";
 import { documentationPage } from "#src/projects/environments/documentation-page";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
 import { EnvironmentVariablesService } from "#src/projects/environments/environment-variables.service";
-import { HiddenStatsService } from "#src/projects/environments/hidden-stats.service";
 import { SecretColumnsService } from "#src/projects/environments/secret-columns.service";
+import { invalid, OnAProject } from "#src/projects/on-a-project";
 import { ProjectsService } from "#src/projects/projects.service";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
@@ -143,8 +134,6 @@ const environmentParams = projectParams.extend({ environmentId: z.uuid() });
 const applicationParams = projectParams.extend({ applicationId: z.uuid() });
 const runParams = environmentParams.extend({ runId: z.uuid() });
 const deploymentParams = environmentParams.extend({ applicationId: z.uuid() });
-const viewParams = projectParams.extend({ viewId: z.uuid() });
-const hiddenParams = projectParams.extend({ workflow: workflowSlugSchema });
 const stepParams = runParams.extend({ key: z.string().min(1) });
 const tableParams = environmentParams.extend({ table: tableNameSchema });
 const runsQuery = runConditionsSchema.extend({
@@ -250,16 +239,6 @@ const LOG_QUERY = [
   }),
 ];
 
-const ids = (...names: string[]) =>
-  names.map((name) =>
-    ApiParam({ name, required: true, schema: { type: "string", format: "uuid" } }),
-  );
-const invalid = ApiBadRequestResponse({ description: "An id, a query or a body that is invalid" });
-
-/** A route on a project or one of its environments: 404 when it is not there. */
-const OnAProject = (description: string, ...names: string[]) =>
-  applyDecorators(...ids(...names), invalid, ApiNotFoundResponse({ description }));
-
 /** Local (ADR 0020): the browser reads it on the machine of its developer, never the platform. */
 const readByBrowser = ApiConflictResponse({
   description: "The environment is read by the browser (Local): the platform never calls it",
@@ -323,8 +302,6 @@ export class ProjectsController {
     @Inject(ProjectsService) private readonly projects: ProjectsService,
     @Inject(AdminClient) private readonly admin: AdminClient,
     @Inject(EnvironmentHealthService) private readonly health: EnvironmentHealthService,
-    @Inject(ViewsService) private readonly views: ViewsService,
-    @Inject(HiddenStatsService) private readonly hiddenStats: HiddenStatsService,
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
     @Inject(ApplicationsService) private readonly applications: ApplicationsService,
     @Inject(EnvironmentVariablesService)
@@ -1044,79 +1021,6 @@ export class ProjectsController {
     @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
   ) {
     return this.variables.read(params);
-  }
-
-  /** The views of the runs of a project, in the order they were saved (ADR 0018). */
-  @Get(":projectId/views")
-  @OnAProject("No such project", "projectId")
-  @SerializeOptions({ schema: savedViewsSchema })
-  @ApiOkResponse({ standardSchema: savedViewsSchema.meta({ id: "SavedViews" }) })
-  listSavedViews(@Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>) {
-    return this.views.list(projectId);
-  }
-
-  /** A view: a name and the conditions of the runs page. Fifty at most by project. */
-  @Post(":projectId/views")
-  @OnAProject("No such project", "projectId")
-  @SerializeOptions({ schema: savedViewSchema })
-  @ApiCreatedResponse({ standardSchema: savedViewSchema.meta({ id: "SavedView" }) })
-  @ApiConflictResponse({ description: "The project has a view of that name" })
-  createSavedView(
-    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
-    @Body({ schema: newSavedViewSchema }) body: z.output<typeof newSavedViewSchema>,
-  ) {
-    return this.views.add(projectId, body);
-  }
-
-  /** Its name, its conditions, or both. */
-  @Patch(":projectId/views/:viewId")
-  @OnAProject("No such view in this project", "projectId", "viewId")
-  @SerializeOptions({ schema: savedViewSchema })
-  @ApiOkResponse({ standardSchema: savedViewSchema })
-  @ApiConflictResponse({ description: "The project has a view of that name" })
-  saveView(
-    @Param({ schema: viewParams }) params: z.output<typeof viewParams>,
-    @Body({ schema: saveViewSchema }) body: z.output<typeof saveViewSchema>,
-  ) {
-    return this.views.save(params.projectId, params.viewId, body);
-  }
-
-  @Delete(":projectId/views/:viewId")
-  @HttpCode(204)
-  @OnAProject("No such view in this project", "projectId", "viewId")
-  @ApiNoContentResponse({ description: "Removed" })
-  async deleteSavedView(@Param({ schema: viewParams }) params: z.output<typeof viewParams>) {
-    await this.views.remove(params.projectId, params.viewId);
-  }
-
-  /**
-   * The workflows the statistics of the console leave out (ADR 0022, « Masquer des
-   * statistiques »), in every environment of the project.
-   */
-  @Get(":projectId/hidden-stats")
-  @OnAProject("No such project", "projectId")
-  @SerializeOptions({ schema: hiddenStatsSchema })
-  @ApiOkResponse({ standardSchema: hiddenStatsSchema.meta({ id: "HiddenStats" }) })
-  listHiddenStats(@Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>) {
-    return this.hiddenStats.list(projectId);
-  }
-
-  /** Leaves a workflow out of the statistics; again, nothing changes. */
-  @Put(":projectId/hidden-stats/:workflow")
-  @OnAProject("No such project", "projectId")
-  @SerializeOptions({ schema: hiddenStatsSchema })
-  @ApiOkResponse({ standardSchema: hiddenStatsSchema })
-  hideStats(@Param({ schema: hiddenParams }) params: z.output<typeof hiddenParams>) {
-    return this.hiddenStats.hide(params.projectId, params.workflow);
-  }
-
-  /** Counts a workflow in the statistics again. */
-  @Delete(":projectId/hidden-stats/:workflow")
-  @OnAProject("No such project", "projectId")
-  @SerializeOptions({ schema: hiddenStatsSchema })
-  @ApiOkResponse({ standardSchema: hiddenStatsSchema })
-  showStats(@Param({ schema: hiddenParams }) params: z.output<typeof hiddenParams>) {
-    return this.hiddenStats.show(params.projectId, params.workflow);
   }
 
   /** A write of the rows of a table: refused in a protected environment, then sent once. */
