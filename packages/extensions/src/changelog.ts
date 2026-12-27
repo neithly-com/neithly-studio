@@ -90,18 +90,46 @@ export function silentVersions(
 }
 
 const snake = (word: string) => word.replace(/(?<=[a-z0-9])[A-Z]/g, "_$&").toLowerCase();
+/** What a note writes as code. */
+const codeIn = (note: string) => note.match(/`[^`]+`/g) ?? [];
 const wordsOf = (text: string) => text.match(/\w+/g) ?? [];
 
 /**
  * Whether a note names what is gone: by the name the author gave it, or without the name of the
  * extension it starts with. In a sentence, `users` may be a mere word: a name of one word counts
- * only written as code.
+ * only written as code. A route is named by its path, with its method or none: `POST /orders` says
+ * nothing of `GET /orders`.
  */
-export function mentions(note: string, gone: Pick<GoneName, "original">, slug: string) {
+export function mentions(
+  note: string,
+  gone: Pick<GoneName, "original"> & { kind?: GoneName["kind"] },
+  slug: string,
+) {
+  if (gone.kind === "route") return mentionsRoute(note, gone.original);
   const full = snake(gone.original);
   const prefix = `${snake(slug).replaceAll("-", "_")}_`;
   const names = [full, ...(full.startsWith(prefix) ? [full.slice(prefix.length)] : [])];
-  const code = new Set((note.match(/`[^`]+`/g) ?? []).flatMap((span) => wordsOf(span).map(snake)));
+  const code = new Set(codeIn(note).flatMap((span) => wordsOf(span).map(snake)));
   const said = new Set(wordsOf(note).map(snake));
   return names.some((name) => code.has(name) || (name.includes("_") && said.has(name)));
+}
+
+const METHOD_BEFORE = /\b(GET|POST|PUT|PATCH|DELETE)\s+$/;
+/** What carries a path on: `/orders` is not named by `/orders/:id`, nor by `/shop/orders`. */
+const PATH_CHARACTER = /[A-Za-z0-9/:_-]/;
+
+function mentionsRoute(note: string, route: string) {
+  const [method = "", path = ""] = route.split(" ");
+  const texts = path === "/" ? codeIn(note) : [note];
+  return texts.some((text) => {
+    for (let at = text.indexOf(path); at !== -1; at = text.indexOf(path, at + 1)) {
+      const before = text.slice(Math.max(0, at - 10), at);
+      const after = text.slice(at + path.length);
+      const whole =
+        !PATH_CHARACTER.test(before.at(-1) ?? "") && !/^(\.?[\w-]|\/?:\w|\/\w)/.test(after);
+      const said = METHOD_BEFORE.exec(before)?.[1];
+      if (whole && (said === undefined || said === method)) return true;
+    }
+    return false;
+  });
 }

@@ -658,15 +658,18 @@
       "table": "Table",
       "column": "Column",
       "variable": "Variable",
-      "setting": "Setting"
+      "setting": "Setting",
+      "route": "Route"
     },
     "loss": {
       "table": "The table and all its rows, in every environment",
       "column": "Its values, in every environment",
       "variable": "Its value: it is no longer read",
-      "setting": "Your choice: it is no longer read"
+      "setting": "Your choice: it is no longer read",
+      "route": "The applications that call it get a 404"
     },
     "rename": "If it is a rename, choose “Rename of…” when the tool writes the migration, and copy the value of the variables. The tool renames nothing for you.",
+    "moved": "If the path of a route changed, change it too in the applications that call it. The tool changes nothing in them.",
     "notes": "Notes from the author",
     "speaksOf": "speaks of",
     "more": "Show more",

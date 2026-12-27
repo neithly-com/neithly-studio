@@ -81,14 +81,14 @@ The nodes a module brings are called from the code of a workflow as typed functi
 
 ## Names an update no longer has
 
-A new version may remove or rename a table, a column, a variable or a setting. The update then has the step **Names that disappear**:
+A new version may remove or rename a table, a column, a variable, a setting or a route. The update then has the step **Names that disappear**:
 
 - **What the tool finds**: each name of your project that the new version no longer has, and what is lost if you do nothing. A name you gave yourself stays, so it is not listed.
 - **Notes from the author**: their changelog for each version between yours and the new one. The newest is open; a closed one that speaks of a listed name says which. When they wrote nothing, a link leads to their repository.
 
-The tool renames nothing for you. For a table or a column that was renamed, choose **Rename of…** when the tool writes the migration: the rows are kept. For a variable, copy its value under the new name in each environment.
+The tool renames nothing for you. For a table or a column that was renamed, choose **Rename of…** when the tool writes the migration: the rows are kept. For a variable, copy its value under the new name in each environment. For a route whose path changed, change it too in the applications that call it: the old path answers a 404.
 
-A change of settings can take names out too, in the same version: turning off a part of an extension may remove its table. The list **What this change takes out** is then under the settings, in the window and in the **Settings** tab, before anything is written. Put the settings back as they were to keep them.
+A change of settings can take names out too, in the same version: turning off a part of an extension may remove its table or its routes. The list **What this change takes out** is then under the settings, in the window and in the **Settings** tab, before anything is written. Put the settings back as they were to keep them.
 
 ## Services an extension asks for
 

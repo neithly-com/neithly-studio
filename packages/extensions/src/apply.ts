@@ -46,6 +46,7 @@ import { eventConstant, nodeFunction, nodesObject } from "./node-names";
 import { packageManifest } from "./package-manifest";
 import { type Plan, planKey } from "./plan";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
+import { addressOf, lockedRoutes, shapeOf } from "./route-address";
 import { withExtensionsExport } from "./schema-export";
 import { readLocales, sayIn, type Words } from "./screens";
 import { answerFile, answerTemplate, PROJECT_ANSWERS, SERVICES, unanswered } from "./services";
@@ -326,20 +327,6 @@ function sameNames(lock: Lock, folders: readonly string[]) {
   }
   return [...problems];
 }
-
-/** Where a route of `locked` answers, under its base address (the global prefix is the project's). */
-const addressOf = (locked: LockedExtension, path: string) =>
-  `${locked.baseAddress ?? ""}${path === "/" && locked.baseAddress ? "" : path}`;
-
-/**
- * A path as the requests that match it see it: neither the names of its parameters, nor its case,
- * nor a slash at its end make a difference to Express.
- */
-const shapeOf = (path: string) =>
-  path
-    .toLowerCase()
-    .replace(/(.)\/$/, "$1")
-    .replace(/:[a-z0-9_]+/g, ":");
 
 /**
  * The routes of `key` another extension of the same application answers already, the paths the person
@@ -826,6 +813,9 @@ export function planInstall(input: InstallInput): InstallResult {
     }
     seen.add(now);
   }
+  const routes = plan.operations.flatMap((each) =>
+    each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
+  );
   const names =
     // The same version loses a name only with other settings (#2021).
     previous === undefined ||
@@ -855,12 +845,15 @@ export function planInstall(input: InstallInput): InstallResult {
             }),
             env: variables.map(({ name }) => name),
             settings: Object.keys(settings),
+            // The path a person gave a route is lost with the name it was given under.
+            routes: lockedRoutes({
+              overrides: previous.overrides,
+              ...baseOf(input.baseAddress ?? previous.baseAddress, []),
+              routes,
+            }).map(({ name }) => name),
           },
         );
   const appFolders = [...new Set([...(previous?.apps ?? []), ...apps.map((app) => app.folder)])];
-  const routes = plan.operations.flatMap((each) =>
-    each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
-  );
   const asks = plan.operations.flatMap((each) => (each.op === "ask" ? [each.service] : []));
   const answers = plan.operations.flatMap((each) =>
     each.op === "answer" ? [{ service: each.service, file: each.file }] : [],
@@ -976,6 +969,7 @@ function namesBefore(
     }),
     env: previous.env.map(({ name }) => name),
     settings: Object.keys(previous.settings),
+    routes: lockedRoutes(previous),
   };
 }
 
