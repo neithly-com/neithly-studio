@@ -798,6 +798,34 @@ import { OrdersController } from "#src/orders/orders.controller";
     expect(controller).toMatch(/import \{[^}]*\bInject\b[^}]*\} from "@nestjs\/common"/);
   });
 
+  it.each([
+    [
+      "an empty constructor",
+      "constructor()",
+      "constructor(@Inject(Workflows) private readonly workflows: Workflows)",
+    ],
+    [
+      "a constructor with a trailing comma over several lines",
+      "constructor(\n    @Inject(DB) private readonly db: Db,\n  )",
+      "constructor(\n    @Inject(DB) private readonly db: Db, @Inject(Workflows) private readonly workflows: Workflows\n  )",
+    ],
+  ])("adds Workflows to %s (#2118)", (_name, before, after) => {
+    const place = { path: CONTROLLER, className: "OrdersController", listed: true };
+    const bare = ordersController
+      .replace(
+        "constructor(@Inject(Workflows) private readonly workflows: Workflows) {}",
+        `${before} {}`,
+      )
+      .replace(/import \{ Workflows \}[^\n]*\n/, "");
+    const files = written(
+      notify(POST),
+      { path: ORDERS, text: ordersModule },
+      { ...place, text: bare },
+    );
+    const controller = files.find((file) => file.path === CONTROLLER)!.text;
+    expect(controller).toContain(`${after} {}`);
+  });
+
   it("writes the prefix of a controller made with a new workflow", () => {
     const place = controllerPlaceOf("apps/api/src/orders", "Refunds", "/refunds/")!;
     expect(place.prefix).toBe("refunds");

@@ -678,17 +678,21 @@ function routeIn(
     const list = constructor.getChild("ParamList");
     if (typed) {
       field = writer.source.of(typed);
-    } else if (!list?.lastChild || /\bworkflows\s*:/.test(writer.source.of(list))) {
+    } else if (!list || /\bworkflows\s*:/.test(writer.source.of(list))) {
       // Another thing under the name `workflows`: a second one would shadow it.
       refuse(say("create.controllerConstructor", { name: place.className }));
     } else {
       // A controller that does not receive `Workflows` yet gets it, last, as the database is.
-      const end = list.lastChild;
-      const empty = children(list).length === 0;
+      // After the last parameter, not before the parenthesis: a constructor Prettier wrote over
+      // several lines ends with a comma and a line break.
+      const inner = writer.source.of(list).slice(1, -1).trimEnd();
+      const at = list.from + 1 + inner.length;
+      const separator = inner === "" || inner.endsWith(",") ? "" : ",";
+      const space = inner === "" ? "" : " ";
       writer.change(
-        end.from,
-        end.from,
-        `${empty ? "" : ", "}@Inject(Workflows) private readonly workflows: Workflows`,
+        at,
+        at,
+        `${separator}${space}@Inject(Workflows) private readonly workflows: Workflows`,
       );
       received = true;
     }
