@@ -100,7 +100,7 @@ function TypeBlock({
           onValueChange={(name) => asked.pick(each, name === NEW ? undefined : name)}
         />
       )}
-      {!typed && !matching?.created && type.extension && (
+      {!matching && type.extension && (
         <p className="text-xs text-muted-foreground">
           {t("noTableHint", {
             type: typeLabel(type).toLocaleLowerCase(i18n.language),

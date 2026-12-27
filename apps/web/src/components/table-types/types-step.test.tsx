@@ -246,10 +246,10 @@ describe("the tables of the project an extension works on, as it is added", () =
     await expect.element(dialog.getByRole("heading", { name: "Table Équipes" })).toBeVisible();
     await expect.element(dialog.getByRole("combobox", { name: "Table Équipes" })).toBeVisible();
     // A type no table has says how to get one, with the words of the type and of its columns.
-    const hint = dialog.getByText(/^Pas de table de équipes/);
+    const hint = dialog.getByText(/^Pas de table du type/);
     await expect.element(hint).toBeVisible();
     expect(hint.element().textContent.replaceAll("\u00a0", " ")).toBe(
-      "Pas de table de équipes ? Choisissez « Créer une table » : Portée la crée avec « Libellé » et « Parent group ».",
+      "Pas de table du type « équipes » ? Choisissez « Créer une table » : Portée la crée avec « Libellé » et « Parent group ».",
     );
     await choose("Table des utilisateurs", /^clients/);
     await choose("Table Équipes", /^equipes/);
