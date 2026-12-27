@@ -16,6 +16,7 @@ import { Select } from "#src/components/ui/select";
 import { WritersOnly } from "#src/components/writers-only";
 import { readAt, writeAt } from "#src/lib/extension-screens";
 import { useCanWrite } from "#src/lib/rights";
+import { cn } from "#src/lib/utils";
 
 /** What a table says of its rows when they are rows of a document it may change. */
 type RowsRule = Extract<TableComponent["rows"], { document: string }>;
@@ -128,7 +129,11 @@ export function FieldCell({
   return field?.control === "select" ? (
     <Select
       aria-label={label}
-      className="w-full min-w-32"
+      // The names of the project (a table) are code in the list too, as they are at rest. A list of fixed choices is words.
+      className={cn(
+        "w-full min-w-32",
+        field.from !== undefined && "font-mono [&>option]:font-mono",
+      )}
       value={draft}
       onChange={(event) => set(event.target.value)}
     >
