@@ -2,8 +2,8 @@
  * The SDK of an extension (ADR 0051). An extension is a TypeScript package laid out as its author
  * likes: `extension.ts` at its root says what it is, and each contribution lives in a file found by
  * its suffix (`*.route.ts`, `*.provider.ts`, `*.node.ts`, `*.table.ts`, `*.hook.ts`, `*.event.ts`,
- * `*.workflow.ts`, `*.answer.ts`), exporting by default what one of the functions below returns: `route.post(…)`,
- * `node(…)`, `event(…)`, `workflow(…)`, `email.answer(…)`, or the `define…()` they are made on. Every other file is
+ * `*.workflow.ts`, `*.answer.ts`, `*.action.ts`), exporting by default what one of the functions below returns:
+ * `route.post(…)`, `node(…)`, `event(…)`, `workflow(…)`, `email.answer(…)`, `action(…)`, or the `define…()` they are made on. Every other file is
  * free code. The functions only give their argument a type and a mark: the tool never runs them to install, it reads the plan that
  * `neithly-studio extension build` writes from them; the application runs them once installed.
  *
@@ -23,6 +23,8 @@ export * from "./hook/define-hook";
 export * from "./hook/hook";
 export * from "./node/define-node";
 export * from "./node/node";
+export * from "./person/action";
+export type { Text } from "./person/texts";
 export * from "./provider/define-provider";
 export * from "./provider/provider";
 export * from "./route/define-route";
