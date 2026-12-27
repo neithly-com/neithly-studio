@@ -98,7 +98,8 @@ forms; this guide says how they look and respond.
   offers **Undo** for 8 seconds (a step deleted from a workflow).
 - What cannot be undone (deleting, discarding a change) asks for confirmation first
   (`confirm-deletion.tsx` to delete, in two steps with its name; `typed-confirmation.tsx` for another
-  action on a protected place, one dialog with its name to type). Every such dialog is built on
+  action on a protected place, one dialog with its name to type; `asksName={false}` where the place is
+  not protected). Every such dialog is built on
   `components/confirmation.tsx`: a heading with the icon of its risk and what it concerns in a chip
   (`ConfirmHeading`), then its consequences in coloured blocks (`Consequence`: red what is lost,
   amber what to check, green what stays, grey a note), then its buttons (`ConfirmActions`): never a
@@ -125,6 +126,9 @@ forms; this guide says how they look and respond.
   written.
 - A field that must be given, in a form built from what an extension declares, wears the word "Required"
   at the right of its name (`tag` of `ValueEditor`); no sentence under it says the same.
+- What the extensions add to one object (what they know of a person, their actions) is a side of its
+  panel, "Extensions", with one folded card per extension, the first one open
+  (`components/database/person-extensions.tsx`), never a button of each in the panel or the table.
 - A segmented switch between two views (form / code) takes the full width of its panel, and so
   does the choice of a setting in the drawer of a step ("If the step fails again", "No row");
   any other switch keeps its own size.

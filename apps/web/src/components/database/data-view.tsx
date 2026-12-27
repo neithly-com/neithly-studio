@@ -40,6 +40,7 @@ import {
 import { InstantValue } from "#src/components/database/instant-value";
 import { NoTableState } from "#src/components/database/no-table-state";
 import { holdsPeople, PersonAccess } from "#src/components/database/person-access";
+import { PersonExtensions, saysExtensions } from "#src/components/database/person-extensions";
 import { type Pointing, usePointingRows } from "#src/components/database/pointing-rows";
 import { type RelatedRow, RelatedRowPanel } from "#src/components/database/related-row-panel";
 import { usePointedLabels } from "#src/components/database/relation-field";
@@ -847,6 +848,17 @@ function TableRows({
             if (opened.mode === "row") askDelete([opened.row]);
           }}
           onClose={close}
+          extensions={
+            opened.mode === "row" &&
+            saysExtensions(table, revision) && (
+              <PersonExtensions
+                key={`${ids.environmentId} ${keyText(table, opened.row)}`}
+                ids={ids}
+                table={table}
+                row={opened.row}
+              />
+            )
+          }
           footer={
             changesAccess &&
             opened.mode === "row" && (

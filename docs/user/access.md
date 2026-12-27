@@ -48,3 +48,17 @@ A person has a row in `auth_users` from their first call. Open it in the [Databa
 A role taken away, or a person blocked, counts from their next call.
 
 > Block someone rather than delete their row: a deleted row comes back at their next call, no longer blocked.
+
+### What the extensions know of a person
+
+The row of a person has a third tab beside **Form** and **JSON**: **Extensions**. Each extension that knows something of them has a card there, with a few words such as "Password set" or "Role: Customer", and its actions, such as creating an access link.
+
+An action asks you to confirm first, under what it allows and what stays, as its author wrote them. What it gives to copy is shown once: copy it before you close the row.
+
+| Where you are                               | Who may run an action                                                      |
+| ------------------------------------------- | -------------------------------------------------------------------------- |
+| Local                                       | You, on your machine. A protected Local runs none                          |
+| An environment that is not protected        | Whoever may change the project                                             |
+| A protected environment, such as Production | An admin of the tool only, who types its name; the others read whom to ask |
+
+Outside Local, the **Activity** tab of **Administration** keeps who ran it, for whom and when, never what it gave to copy.
