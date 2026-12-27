@@ -27,6 +27,9 @@
     "switchEnvironment": "Changer d'environnement",
     "currentEnvironment": "Environnement courant",
     "console": "Console",
+    "applicationsCount_one": "{{count}} application",
+    "applicationsCount_many": "{{count}} applications",
+    "applicationsCount_other": "{{count}} applications",
     "applicationsIn": "Applications dans {{environment}}",
     "groupIn": "{{group}} dans {{environment}}"
   },
@@ -61,6 +64,7 @@
     },
     "hints": {
       "action": "Action",
+      "application": "Application {{kind}}",
       "file": "Fichier",
       "page": "Page",
       "project": "Projet",
@@ -68,8 +72,10 @@
       "noEnvironment": "Ouvrez d'abord un environnement"
     },
     "placeholderWithRun": "Projet, action, id de run…",
+    "applicationOf": "{{project}} › {{application}}",
     "pageOf": "{{project}} › {{environment}} › {{page}}",
     "groups": {
+      "applications": "Applications",
       "run": "Run",
       "elements": "Éléments",
       "files": "Fichiers",

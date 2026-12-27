@@ -50,7 +50,7 @@ The home page lists the projects as **Cards** or as a **List**; the choice is ke
 
 ![The list of projects](images/en/projects-list.webp)
 
-The **project menu** of the sidebar lists the five projects opened last, and opens each on the environment you last used.
+The **project menu** of the sidebar lists the five projects opened last, and opens each on the environment you last used. When a project has more applications than the sidebar can show, a count appears beside **Applications** and the list fades at its bottom edge until you reach its end.
 
 ## Tags and groups
 

@@ -116,3 +116,16 @@ jobs:
     expect(missingPermissions(none, "desktop", callee)).toEqual([]);
   });
 });
+
+describe("the PDF manuals of a release", () => {
+  type Release = { jobs: Record<string, { needs?: string | string[] }> };
+  const release = parse(readFileSync(join(workflows, "release.yml"), "utf8")) as Release;
+
+  // A manual that fails to build must hold the release back from no one: no job waits for it.
+  it("are waited for by no job", () => {
+    const waiting = Object.entries(release.jobs).filter(([, job]) =>
+      [job.needs ?? []].flat().includes("manuals"),
+    );
+    expect(waiting.map(([name]) => name)).toEqual([]);
+  });
+});

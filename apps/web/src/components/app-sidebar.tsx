@@ -24,6 +24,7 @@ import {
   SidebarPlace,
   useSidebarPlace,
 } from "#src/components/sidebar-place";
+import { SidebarScroll } from "#src/components/sidebar-scroll";
 import { NewerVersionLink } from "#src/components/tool-version/newer-version-link";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Kbd } from "#src/components/ui/kbd";
@@ -243,21 +244,9 @@ function SidebarContent({
         </div>
       </div>
 
-      {/* Alone to scroll, in its own place: the search and the settings stay in sight. */}
-      <div
-        data-scroll=""
-        className={cn(
-          "min-h-0 flex-1 overflow-y-auto overscroll-contain p-2",
-          // The rail keeps no gutter for a scroll bar: a gutter on its right put its icons a few
-          // pixels left of those above and below it (Windows draws one). It still scrolls, by the
-          // wheel or a swipe, with no bar.
-          rail
-            ? "[scrollbar-width:none] [scrollbar-gutter:auto]"
-            : "[scrollbar-width:thin] [scrollbar-gutter:stable]",
-        )}
-      >
+      <SidebarScroll rail={rail}>
         <SidebarPlace rail={rail} />
-      </div>
+      </SidebarScroll>
 
       <div className={cn("flex shrink-0 flex-col gap-0.5 border-t p-2", rail && "items-center")}>
         <PlaceLink

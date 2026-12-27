@@ -1,0 +1,71 @@
+name: Manuals
+
+# The PDF manuals (`pnpm pdf`, docs/dev/pdf-manuals.md). Called by release.yml, which attaches them
+# to the GitHub Release of its tag; on a pull request that touches the pages or the build, or run by
+# hand, it builds them and keeps them as artifacts of the run, with no release made. A broken page
+# or build therefore shows before the release, not in it.
+on:
+  pull_request:
+    paths:
+      - docs/pdf/**
+      # The screenshots that the pages reuse.
+      - docs/user/images/**
+      - scripts/pdf/**
+      - .github/workflows/manuals.yml
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: The tag of the release to attach the manuals to.
+        required: true
+        type: string
+
+concurrency:
+  group: manuals-${{ inputs.tag || github.ref }}
+  # A release is never cancelled; a newer push to a pull request replaces the build in progress.
+  cancel-in-progress: ${{ inputs.tag == '' }}
+
+jobs:
+  manuals:
+    # A repository made from the template does not publish this one.
+    if: github.repository == 'neithly-com/neithly-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      # To attach the manuals to the release.
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A call from the release reads the pages at its tag.
+          ref: ${{ inputs.tag || github.sha }}
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: Install Chromium
+        uses: ./.github/actions/install-browsers
+        with:
+          workspace: "."
+          cli: node_modules/@playwright/test/cli.js
+          browsers: chromium
+
+      # The cover names the release: the tag without its `v`, or the build of the branch.
+      - name: Build the manuals
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [ -n "$TAG" ]; then export PDF_VERSION="Release ${TAG#v}"; fi
+          pnpm pdf
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: manuals
+          path: dist/pdf/*.pdf
+          if-no-files-found: error
+
+      - name: Attach them to the release
+        if: inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh release upload "$TAG" dist/pdf/*.pdf --clobber
