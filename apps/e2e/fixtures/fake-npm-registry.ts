@@ -8,28 +8,15 @@
 // the port.
 import { createHash } from "node:crypto";
 import { createServer, type ServerResponse } from "node:http";
-import { gzipSync } from "node:zlib";
 
 import { REGISTRY_PORT } from "#fixtures/servers";
+import { tarball as tarballOf } from "#fixtures/tarball";
 
 /** The package.json of a package, packed as a registry serves it (a tarball of one file). */
 function packed(manifest: object) {
-  const content = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`);
-  const header = Buffer.alloc(512);
-  header.write("package/package.json", 0);
-  header.write("0000644\0", 100);
-  header.write("0000000\0", 108);
-  header.write("0000000\0", 116);
-  header.write(`${content.length.toString(8).padStart(11, "0")}\0`, 124);
-  header.write("00000000000\0", 136);
-  // The checksum is that of the header with spaces in its own place.
-  header.write("        ", 148);
-  header.write("0", 156);
-  header.write("ustar\u000000", 257);
-  const sum = header.reduce((total, byte) => total + byte, 0);
-  header.write(`${sum.toString(8).padStart(6, "0")}\0 `, 148);
-  const padding = Buffer.alloc((512 - (content.length % 512)) % 512);
-  return gzipSync(Buffer.concat([header, content, padding, Buffer.alloc(1024)]));
+  return tarballOf([
+    { path: "package/package.json", content: `${JSON.stringify(manifest, null, 2)}\n` },
+  ]);
 }
 
 const PACKAGES = Object.fromEntries(

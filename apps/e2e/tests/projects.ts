@@ -8,6 +8,7 @@ const DESKTOP_SPECS = [
   "**/keyboard.spec.ts",
   "**/accounts.spec.ts",
   "**/packages.spec.ts",
+  "**/extension-update.spec.ts",
 ];
 
 /**
