@@ -78,6 +78,7 @@ import { type MigrationCheck, replayMigrations } from "#src/migrations/migration
 import { type Blocker, type Trial, tryMigrations } from "#src/migrations/migration-trial";
 import { migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
 import { branchName, InvalidRequest, projectId as validProjectId, PROJECT_ID } from "#src/names";
+import { nodeEnvironment } from "#src/packages/hoisted-packages";
 import {
   blockedPackages,
   decidedPackages,
@@ -1040,13 +1041,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const linux = process.platform === "linux";
     const pnpm = pnpmCommand(this.env.PNPM);
     const tools = await this.toolEnv(work, live);
-    // A project installed through the shared store has links to its view, which a reinstall made
-    // before a script (pnpm's `verifyDepsBeforeRun`) would replace by its own copy of every
-    // package, fetched again into a store that nothing cleans. The tool installs on its own.
-    const viewed = await stat(join(home, ".store-view")).then(
-      () => true,
-      () => false,
-    );
+    const node = await nodeEnvironment(home, "--max-old-space-size=2048");
     const { stdout, stderr, exitCode } = await runCommand(
       linux ? "nice" : pnpm.bin,
       linux ? ["-n", "10", pnpm.bin, ...pnpm.args, ...args] : [...pnpm.args, ...args],
@@ -1062,8 +1057,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           HOME: home,
           CI: "true",
           TURBO_TELEMETRY_DISABLED: "1",
-          NODE_OPTIONS: "--max-old-space-size=2048",
-          ...(viewed ? { pnpm_config_verify_deps_before_run: "false" } : {}),
+          ...node,
           ...tools,
           ...extra,
         },
@@ -2734,7 +2728,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           projectUser(projectId),
           config.databasePassword,
         ),
-        NODE_OPTIONS: "--max-old-space-size=512 --enable-source-maps",
+        ...(await nodeEnvironment(home, "--max-old-space-size=512 --enable-source-maps")),
       },
     });
     return {
@@ -2802,7 +2796,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         ADMIN_SIMULATION: "on",
         // The commit it runs, that its admin API says (ADR 0022).
         ...(config.commit === null ? {} : { APP_COMMIT: config.commit }),
-        NODE_OPTIONS: "--max-old-space-size=512 --enable-source-maps",
+        ...(await nodeEnvironment(home, "--max-old-space-size=512 --enable-source-maps")),
       };
       const cwd = join(folder, "apps", app.id);
       const run = await runOf(cwd, this.extensions.read().kinds);
