@@ -31,6 +31,15 @@ describe("the tag of a type", () => {
     await expect.element(page.getByText("Type apporté par l'extension Portée"), SOON).toBeVisible();
   });
 
+  it("says the type in the language of the console when its extension translates it (#2410)", async () => {
+    const translated = { ...groups, label: "Groups", labels: { fr: "Groupes" } };
+    worker.use(...typedProject([people, translated]).handlers);
+    const screen = await renderApp(`/projects/boutique/editor?path=${encodeURIComponent(CLIENTS)}`);
+    const tables = screen.getByRole("region", { name: "Tables" });
+    await expect.element(tables.getByText("Groupes"), SOON).toBeVisible();
+    expect(tables.getByText("Groups", { exact: true }).query()).toBeNull();
+  });
+
   it("is on the card of the table in the database, before its columns", async () => {
     const { handlers } = typedProject([people, groups]);
     const id = { name: "id", type: "uuid", notNull: true, hasDefault: false, primaryKey: true };

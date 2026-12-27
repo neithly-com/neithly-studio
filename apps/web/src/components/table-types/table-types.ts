@@ -12,8 +12,9 @@ import { TYPE_NAMES } from "#src/components/column-type";
 import type { IndexWithDrafts } from "#src/components/index-with-drafts";
 import { i18n } from "#src/i18n/i18n";
 import { useApplicationsRead } from "#src/lib/applications-read";
-import type { MatchedTable, TargetOf } from "#src/lib/data/table-matching";
+import type { MatchedTable, Need, TargetOf } from "#src/lib/data/table-matching";
 import { wordsOf } from "#src/lib/data/type-words";
+import { inLanguage } from "#src/lib/in-language";
 
 // What the tables of a project are for (ADR 0100), as every screen that shows it reads it.
 
@@ -21,11 +22,15 @@ import { wordsOf } from "#src/lib/data/type-words";
 export const extensionIdOf = (key: string) => key.replace("--", "/");
 
 /** What a type is called, and who brings it. */
-export type NamedType = Pick<TableTypesTypesItem, "type" | "label" | "extension">;
+export type NamedType = Pick<TableTypesTypesItem, "type" | "label" | "labels" | "extension">;
 
-/** What a type is called: that of the tool by the console, another as its author wrote it. */
-export const typeLabel = ({ type, label }: Pick<NamedType, "type" | "label">) =>
-  type === USERS_TYPE ? i18n.t("tableTypes:users") : label;
+/** What a type is called: that of the tool by the console, another by its extension, in the language shown. */
+export const typeLabel = ({ type, label, labels }: Pick<NamedType, "type" | "label" | "labels">) =>
+  type === USERS_TYPE ? i18n.t("tableTypes:users") : inLanguage(label, labels);
+
+/** What a column asked for is called, in the language shown. */
+export const needLabel = ({ label, labels }: Pick<Need, "label" | "labels">) =>
+  inLanguage(label, labels);
 
 /** The types of a branch, its drafts included. An environment with no branch reads the default one. */
 export function useTableTypes(

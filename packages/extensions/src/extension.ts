@@ -6,6 +6,7 @@ import { APPLICATION_FAMILIES, type AppKind, CAPABILITIES } from "./index";
 import { HOOK_POINT } from "./plan";
 import { removalMessageSchema } from "./screens";
 import { BROUGHT_NAME } from "./service-files";
+import { descriptionsSchema } from "./type-texts";
 import { parseRange } from "./versions";
 
 /**
@@ -244,6 +245,8 @@ const common = {
     .optional(),
   /** One sentence, shown on its card. */
   description: z.string().min(1).max(200).optional(),
+  /** Its description in the other languages of its `locales/`, written by `build` (ADR 0099). */
+  descriptions: descriptionsSchema.optional(),
   categories: z.array(z.string().regex(ID)).max(5).optional(),
   keywords: z.array(z.string().min(1).max(30)).max(20).optional(),
   author: z.string().min(1).max(100).optional(),

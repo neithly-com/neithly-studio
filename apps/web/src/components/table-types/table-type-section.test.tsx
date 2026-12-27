@@ -76,6 +76,25 @@ describe("the type of a table, in its form", () => {
     await expect.element(match.getByText("nom", { exact: true })).toBeVisible();
   });
 
+  it("says the columns and the types in the language of the console, as the extensions translate them (#2410)", async () => {
+    const [basic, github] = people.asked;
+    const named = (asked: typeof basic) => ({
+      ...asked!,
+      columns: asked!.columns.map((column) =>
+        column.name === "email" ? { ...column, labels: { fr: "Adresse" } } : column,
+      ),
+    });
+    const translated = { ...groups, label: "Groups", labels: { fr: "Équipes" }, tables: [] };
+    const { screen, type } = await open(
+      { ...people, asked: [named(basic), named(github)] },
+      translated,
+    );
+    await expect.element(screen.getByRole("combobox", { name: "Adresse" })).toBeVisible();
+    expect(screen.getByRole("combobox", { name: "E-mail" }).query()).toBeNull();
+    await type.click(SOON);
+    await expect.element(page.getByRole("option", { name: /Équipes/ })).toBeVisible();
+  });
+
   it("saves another column for all the extensions that ask the same", async () => {
     const { state, choose } = await open(people);
     await choose("Compte bloqué", /^Aucune/);

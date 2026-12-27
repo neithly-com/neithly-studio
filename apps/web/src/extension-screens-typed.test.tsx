@@ -192,6 +192,29 @@ describe("a table read by its type", () => {
     expect(row?.textContent).toContain("Toutes les tables");
   });
 
+  it("says what each need is called in the language of the console, as the extension translates it (#2410)", async () => {
+    const [column] = typedGroups.asked[0]!.columns;
+    types = [
+      {
+        ...typedGroups,
+        asked: [
+          {
+            extension: SCOPE,
+            columns: [
+              { ...column!, labels: { fr: "Nom" } },
+              { ...typedGroups.asked[0]!.columns[1]!, labels: { en: "Parent" } },
+            ],
+          },
+        ],
+      },
+    ];
+    const screen = await open();
+    await expect.element(screen.getByText("Nom", { exact: true })).toBeVisible();
+    expect(screen.getByText("Name", { exact: true }).query()).toBeNull();
+    // No French for the second: the text of the code, not that of English.
+    await expect.element(screen.getByText("Parent group", { exact: true })).toBeVisible();
+  });
+
   it("says so when the project has not marked a table with the type", async () => {
     types = [{ ...typedGroups, tables: [] }];
     const screen = await open();

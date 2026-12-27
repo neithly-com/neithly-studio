@@ -15,6 +15,7 @@ import { type listingOf, withListedIcon } from "#src/components/extensions/listi
 import { MaintenanceChips } from "#src/components/extensions/maintenance";
 import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
+import { describedIn } from "#src/lib/in-language";
 import { cn } from "#src/lib/utils";
 
 /**
@@ -84,9 +85,9 @@ export function ExtensionCard({
         <CutText
           as="p"
           className="line-clamp-2 min-h-[2lh] text-sm text-muted-foreground"
-          title={extension.description ?? undefined}
+          title={describedIn(extension) ?? undefined}
         >
-          {extension.description}
+          {describedIn(extension)}
         </CutText>
         <ExtensionTags
           type={extension.type}

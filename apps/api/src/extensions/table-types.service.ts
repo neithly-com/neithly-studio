@@ -11,6 +11,7 @@ import { ExecutorClient } from "#src/projects/repository/executor-client";
 
 import { BranchChanges } from "./branch-changes";
 import { retyped, tableFiles, typesOf } from "./table-matches";
+import { branchLocales, withLabels } from "./type-labels";
 
 /** Refused with its reasons, and their codes for the console to say them. */
 const refused = (problem: string, message: string, problems: string[]) =>
@@ -34,8 +35,9 @@ export class TableTypesService {
   ) {}
 
   async read(projectId: string, branch: string): Promise<TableTypes> {
-    const { lock, files } = await this.branch(projectId, branch);
-    const types = typesOf(lock, files, (key) => this.nameOf(key));
+    const { lock, files, reader } = await this.branch(projectId, branch);
+    const shown = typesOf(lock, files, (key) => this.nameOf(key));
+    const types = shown && withLabels(shown, await branchLocales(lock, reader));
     // Never as tables with no type: a column an extension uses would look free.
     if (!types) {
       const problem = messageText({ code: "typesUnread", path: TABLE_TYPES_PATH });

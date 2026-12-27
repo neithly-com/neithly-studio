@@ -28,6 +28,7 @@ import { ToggleChip } from "#src/components/ui/toggle-chip";
 import { AdminsOnly } from "#src/components/writers-only";
 import { installKey, useInstalling } from "#src/lib/extensions/installing";
 import { fold } from "#src/lib/fold";
+import { describedIn } from "#src/lib/in-language";
 import { extensionLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
 
@@ -114,7 +115,7 @@ function Shelves({
   const shown = data.extensions
     .filter((item) => {
       const haystack = fold(
-        [item.name, item.id, item.description ?? "", item.author ?? "", ...item.categories].join(
+        [item.name, item.id, describedIn(item) ?? "", item.author ?? "", ...item.categories].join(
           " ",
         ),
       );
@@ -240,6 +241,7 @@ function MarketplaceCard({ item, link }: { item: MarketplaceItem; link: LinkProp
   const { t } = useTranslation("extensions");
   const color = colorOf({ type: typeOf(item) });
   const unmaintained = isUnmaintained(item);
+  const description = describedIn(item);
   // What it is made in is told by the version the tool would install, else the newest.
   const shownVersion =
     item.versions.find((each) => each.version === item.offered) ??
@@ -282,13 +284,13 @@ function MarketplaceCard({ item, link }: { item: MarketplaceItem; link: LinkProp
           </div>
           <ListedBadges item={item} />
         </div>
-        {item.description !== null && (
+        {description !== null && (
           <CutText
             as="p"
             className="line-clamp-2 text-sm text-muted-foreground"
-            title={item.description}
+            title={description}
           >
-            {item.description}
+            {description}
           </CutText>
         )}
         <ExtensionTags

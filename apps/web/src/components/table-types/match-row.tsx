@@ -5,7 +5,12 @@ import { Trans, useTranslation } from "react-i18next";
 import type { TableTypesTypesItem } from "#src/api/generated/api.schemas";
 import { ExtensionTag } from "#src/components/extensions/extension-tag";
 import { ColumnPick, NewName } from "#src/components/table-types/column-fields";
-import { extensionIdOf, kindWords, typeLabel } from "#src/components/table-types/table-types";
+import {
+  extensionIdOf,
+  kindWords,
+  needLabel,
+  typeLabel,
+} from "#src/components/table-types/table-types";
 import { familyOf, TypeBadge } from "#src/components/ui/type-badge";
 import {
   type Answer,
@@ -28,7 +33,7 @@ import {
  */
 export type MatchPlace = "form" | "step" | "known";
 
-export type Asked = Pick<TableTypesTypesItem, "type" | "label">;
+export type Asked = Pick<TableTypesTypesItem, "type" | "label" | "labels">;
 
 /** A line of the table: what is asked, its kind, the field that answers, and who asks. */
 export function Line({
@@ -112,7 +117,7 @@ export function NeedRow({
   const code = { code: <code className="font-mono" /> };
   return (
     <Line
-      name={need.label}
+      name={needLabel(need)}
       needed={!need.optional}
       kinds={<NeedKind need={need} types={types} target={targetOf(need.to ?? "")} />}
       by={
@@ -148,7 +153,7 @@ export function NeedRow({
     >
       {table === undefined ? (
         <NewName
-          label={need.label}
+          label={needLabel(need)}
           value={created ?? ""}
           optional={need.optional}
           disabled={disabled}
@@ -156,7 +161,7 @@ export function NeedRow({
         />
       ) : (
         <ColumnPick
-          label={need.label}
+          label={needLabel(need)}
           columns={table.columns}
           able={(column) => fits(column, need, targetOf)}
           value={answer === null ? "" : answer && "column" in answer ? answer.column : created}

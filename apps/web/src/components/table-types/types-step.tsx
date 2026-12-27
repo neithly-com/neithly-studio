@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useServerMessages } from "#src/components/extensions/server-messages";
 import { Loading, LoadError } from "#src/components/load-state";
 import { MatchTable } from "#src/components/table-types/match-table";
-import { typeLabel } from "#src/components/table-types/table-types";
+import { type NamedType, typeLabel } from "#src/components/table-types/table-types";
 import { TypeTag } from "#src/components/table-types/type-tag";
 import type { AskedType, useAskedTypes } from "#src/components/table-types/use-asked-types";
 import { Combobox } from "#src/components/ui/combobox";
@@ -146,9 +146,9 @@ function TypeBlock({
 }
 
 /** What the step is called: by the type it asks a table for, when there is only one. */
-export function useStepLabel(types: readonly { type: string; label: string }[]) {
+export function useStepLabel(types: readonly Pick<NamedType, "type" | "label" | "labels">[]) {
   const { t } = useTranslation("tableTypes");
   const [only] = types;
   if (only === undefined || types.length > 1) return t("step.many");
-  return only.type === USERS_TYPE ? t("step.users") : t("step.one", { type: only.label });
+  return only.type === USERS_TYPE ? t("step.users") : t("step.one", { type: typeLabel(only) });
 }

@@ -1,5 +1,5 @@
 import type { Where } from "#src/components/extension-screens/document-field";
-import { useTableTypes } from "#src/components/table-types/table-types";
+import { needLabel, useTableTypes } from "#src/components/table-types/table-types";
 
 /**
  * What the project made of a type of the extension: its table, and the column of each need. With
@@ -20,7 +20,9 @@ export function useTypedTable(where: Where, name: string | undefined, extension?
     owner,
     /** What the author calls each need asked of it, by the name it gave it. */
     labels: new Map(
-      (type?.asked ?? []).flatMap(({ columns }) => columns.map((one) => [one.name, one.label])),
+      (type?.asked ?? []).flatMap(({ columns }) =>
+        columns.map((one) => [one.name, needLabel(one)]),
+      ),
     ),
   };
 }
