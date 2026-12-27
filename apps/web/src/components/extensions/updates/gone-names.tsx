@@ -1,5 +1,5 @@
 import { goneLabel } from "@repo/extensions/gone-names";
-import { KeyRound, SlidersHorizontal, Table2 } from "lucide-react";
+import { KeyRound, Route, SlidersHorizontal, Table2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { ExtensionPreview } from "#src/api/generated/api.schemas";
@@ -10,7 +10,13 @@ import { textLink } from "#src/components/ui/text-link";
 
 type Update = ExtensionPreview["updates"][number];
 
-const ICONS = { table: Table2, column: Table2, variable: KeyRound, setting: SlidersHorizontal };
+const ICONS = {
+  table: Table2,
+  column: Table2,
+  variable: KeyRound,
+  setting: SlidersHorizontal,
+  route: Route,
+};
 
 /**
  * The step of an update that loses names of the project (#1970), in two blocks: what the tool finds
@@ -48,7 +54,10 @@ function Found({ update: { to, gone } }: { update: Update }) {
       title={t("updates.found")}
       gone={gone}
       labels={{ name: t("updates.gone", { version: to }), lost: t("updates.lost") }}
-      hint={t("updates.rename")}
+      hint={[
+        ...(gone.some(({ kind }) => kind !== "route") ? [t("updates.rename")] : []),
+        ...(gone.some(({ kind }) => kind === "route") ? [t("updates.moved")] : []),
+      ]}
     />
   );
 }
@@ -66,7 +75,7 @@ export function SettingsLoss({ updates }: { updates: readonly Update[] | undefin
       title={t("updates.settings.title")}
       gone={gone}
       labels={{ name: t("updates.settings.gone"), lost: t("updates.settings.lost") }}
-      hint={t("updates.settings.keep")}
+      hint={[t("updates.settings.keep")]}
     />
   );
 }
@@ -81,7 +90,8 @@ function GoneNames({
   title: string;
   gone: Update["gone"];
   labels: { name: string; lost: string };
-  hint: string;
+  /** What to do of them, a sentence or two each. */
+  hint: readonly string[];
 }) {
   const { t } = useTranslation("extensions");
   return (
@@ -115,7 +125,11 @@ function GoneNames({
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-muted-foreground">{hint}</p>
+      {hint.map((each) => (
+        <p key={each} className="text-xs text-muted-foreground">
+          {each}
+        </p>
+      ))}
     </section>
   );
 }

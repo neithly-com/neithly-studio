@@ -143,6 +143,7 @@ export function TableForm({
   table,
   place,
   tables,
+  type,
   edits,
   locked = false,
   oldVersionColumns = [],
@@ -152,6 +153,8 @@ export function TableForm({
   place: number;
   /** The tables a relation can point at. */
   tables: readonly TableReference[];
+  /** What the table is for: the part of the form under its documentation. */
+  type?: ReactNode;
   edits?: TableFormEdits | undefined;
   /** Nothing is written now: the file is read only, or a merge is on its way. */
   locked?: boolean;
@@ -247,6 +250,7 @@ export function TableForm({
           }
         />
       )}
+      {type}
       <div className="overflow-x-auto rounded-lg border">
         <table
           aria-label={

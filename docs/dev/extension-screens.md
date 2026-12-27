@@ -117,7 +117,7 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   "icon"? }] }` draws the table as a grid of tinted blocks of the same width instead of its fields: the strongest
   `weight` (0 to 100, on the options of its fields) picks the first step whose `max` is not below it,
   and the scale is the legend. A step may have an `icon` (`eye`, `plus`, `pencil`, `trash`, `check`,
-  `circle`, `minus`), drawn in its legend only: a cell is a block of colour with no icon, and says
+  `circle`, `minus`), drawn in its legend only: a cell is a block of colour with no icon (one to four small dots in its corner, as many as its step is above the first, give the level without the colour), and says
   its step in its name and in its tooltip (the rights it holds, one per line). Columns need a
   minimum width of 5 rem, so a wide map scrolls inside its frame, never the page, with the row names
   and the column names kept in view; the frame takes the height the window leaves. Roles are named
@@ -460,4 +460,5 @@ private key means a new pair, a new public key in the tool and a new release.
 `.neithly-studio/dev-project`, installs the extension with `planInstallSet` and watches the folder.
 The base of the generator and the runtime files are carried by the bundle (`dev-assets-embedded.ts`,
 swapped by `build.ts`); from the sources they are read from the repository. To run it from the
-repository, the tests call `startDev` with a fake `Command`; `src/bin.ts` needs the bundle.
+repository, the tests call `startDev` with a fake `Command`; `src/bin.ts` needs the bundle. What the project
+holds besides an API (a database, the workflow engine) comes from the plans (`dev-pieces.ts`).

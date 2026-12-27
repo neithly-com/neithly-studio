@@ -1,5 +1,6 @@
 import { type Texts, translate, type Translations } from "@repo/words";
 
+import type { IndexedExtensionWorkflow } from "./extension-elements";
 import type { IndexedEvent, IndexedFile, IndexedNode } from "./types";
 
 /** Where an extension of the project says its language, and translates the texts of its code. */
@@ -32,10 +33,10 @@ export function readTexts(path: string, text: string): IndexedFile["texts"] {
   return { extension, translations: { [language]: Object.fromEntries(translated) } };
 }
 
-/** Gives a node or an event its texts in each language of the console, from the `locales/` of its extension. */
+/** Gives a node, an event or a workflow its texts in each language of the console, from the `locales/` of its extension. */
 export function translatorOf(read: IndexedFile[]) {
   const said = read.flatMap((file) => file.texts ?? []);
-  return <T extends IndexedNode | IndexedEvent>(element: T): T => {
+  return <T extends IndexedNode | IndexedEvent | IndexedExtensionWorkflow>(element: T): T => {
     const own = said.filter((each) => each.extension === element.extension);
     if (own.length === 0) return element;
     const base = own.find((each) => each.base !== undefined)?.base;

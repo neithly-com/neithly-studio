@@ -289,12 +289,12 @@ describe("the admin API", () => {
 
     // These apart: listed only where someone signs in to the APIs.
     const features = body.features.filter(
-      (name: string) => name !== "people" && name !== "test.as",
+      (name: string) => !["people", "test.as", "tables.people"].includes(name),
     );
     expect({ ...body, features }).toEqual({
       api: "admin",
       version: 1,
-      revision: 29,
+      revision: 30,
       features: [
         "meta",
         "workflows.counts",

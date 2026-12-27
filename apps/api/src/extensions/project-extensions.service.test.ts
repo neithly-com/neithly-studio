@@ -7,14 +7,17 @@ import { ExtensionStore } from "@repo/extensions/store";
 import type { TableMatch } from "@repo/schemas";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { BranchChanges } from "#src/extensions/branch-changes";
 import type { GitHub } from "#src/extensions/github";
 import type { MarketplaceService } from "#src/extensions/marketplace.service";
 import {
+  badgeModule,
   hashModule,
   hookModule,
   officialModule,
   relatedModule,
   servicesModule,
+  sharingModules,
   tableModule,
   teamsModule,
 } from "#src/extensions/modules.fixture";
@@ -72,6 +75,7 @@ function instance() {
       targets: ["nestjs"],
       settings: { loud: { type: "boolean" } },
       permissions: { routes: ["GET /hello", "GET /shout"] },
+      optional: ["route:GET /shout"],
     }),
   );
   writeFileSync(
@@ -107,6 +111,7 @@ function instance() {
   hookModule(join(dir, "guard"), "guard", "Guard");
   bellModule(join(dir, "bell"));
   teamsModule(join(dir, "teams"));
+  badgeModule(join(dir, "badge"));
   servicesModule(join(dir, "invoices"), "invoices", { asks: ["email", "files"] });
   servicesModule(join(dir, "smtp"), "smtp", { answers: "email" });
   chimeModule(join(dir, "chime"));
@@ -119,6 +124,7 @@ function instance() {
     join(dir, "pay/CHANGELOG.md"),
     "## 2.0.0 - 2026-12-20\n\n- PAY_MODE is gone.\n\n## 1.0.0\n\n- First, with PAY_KEY.\n",
   );
+  sharingModules(dir);
   tableModule(join(dir, "shelf"));
   officialModule(join(dir, "scope"), "scope");
   officialModule(join(dir, "permissions"), "permissions", ["data/permissions.json"]);
@@ -350,7 +356,6 @@ function service(
       instance(),
       applications as unknown as ApplicationsService,
       executor as unknown as ExecutorClient,
-      repositories as unknown as RepositoryService,
       github(downloads, down) as unknown as GitHub,
       drafts as unknown as DraftsService,
       {
@@ -361,6 +366,10 @@ function service(
         },
       } as unknown as BranchCommits,
       marketplace as unknown as MarketplaceService,
+      new BranchChanges(
+        repositories as unknown as RepositoryService,
+        drafts as unknown as DraftsService,
+      ),
       { TOOL_VERSION: "2026.12.28" },
     ),
   };
@@ -428,6 +437,33 @@ describe("adding a module to a project", () => {
       change: "added",
     });
     expect(commits).toEqual([]);
+  });
+
+  it("lists the elements the person may turn off, and leaves out what is turned off (#2069)", async () => {
+    const { extensions } = service();
+    const body = { branch: "main", apps: ["api"], settings: { loud: true } };
+    const all = await extensions.preview("p", "alice--hello", body);
+    expect(all.elements).toEqual([
+      expect.objectContaining({ id: "route:GET /hello", lock: "required", off: false }),
+      expect.objectContaining({ id: "route:GET /shout", lock: null, off: false }),
+    ]);
+    const off = await extensions.preview("p", "alice--hello", {
+      ...body,
+      off: ["route:GET /shout"],
+    });
+    expect(off.problems).toEqual([]);
+    expect(off.routes).toEqual([
+      { method: "GET", path: "/hello" },
+      { method: "GET", path: "/shout" },
+    ]);
+    expect(off.files.map(({ path }) => path)).not.toContain(
+      "packages/alice--hello/src/shout.route.ts",
+    );
+    const locked = await extensions.preview("p", "alice--hello", {
+      ...body,
+      off: ["route:GET /hello"],
+    });
+    expect(locked.problems).toEqual(["route:GET /hello cannot be turned off: Hello needs it"]);
   });
 
   it("still shows the preview, without the taken routes, when the executor cannot search (#1993)", async () => {
@@ -596,8 +632,8 @@ describe("adding a module to a project", () => {
       [503, "executor_unavailable", true],
     ] as const) {
       const { extensions, commits } = service();
-      const warn = vi.spyOn(extensions["logger"], "warn").mockImplementation(() => {});
-      vi.spyOn(extensions["repositories"], "format").mockRejectedValue(
+      const warn = vi.spyOn(extensions["changes"]["logger"], "warn").mockImplementation(() => {});
+      vi.spyOn(extensions["changes"]["repositories"], "format").mockRejectedValue(
         new ExecutorError(status, problem, "No format"),
       );
       await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
@@ -1235,6 +1271,21 @@ export class AWorkflow {
 });
 
 describe("overriding the routes of a module", () => {
+  it("lists the modules as the drafts of the branch leave them, as the preview does (#2194)", async () => {
+    const { extensions, commits } = service();
+    await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
+    const lock = commits[0]!.changes.find((change) => change.path === LOCK_FILE)!.content!;
+    // Removed as drafts, nothing committed: it is no longer there to update.
+    const removed = JSON.stringify({ ...JSON.parse(lock), extensions: {} });
+    const left = service({ ...PROJECT, [LOCK_FILE]: lock }, { drafted: { [LOCK_FILE]: removed } });
+    expect((await left.extensions.list("p", "main")).extensions).toEqual([]);
+    // Added as drafts: there already.
+    const drafted = service(PROJECT, { drafted: { [LOCK_FILE]: lock } });
+    expect((await drafted.extensions.list("p", "main")).extensions).toMatchObject([
+      { slug: "alice--hello" },
+    ]);
+  });
+
   it("writes the overrides as drafts of the branch, and lists them", async () => {
     const { extensions, commits } = service();
     await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
@@ -1396,6 +1447,36 @@ describe("extensions that need or exclude each other (ADR 0091)", () => {
       response: { problem: "extension_not_added" },
     });
     expect(commits).toEqual([]);
+  });
+
+  it("links a module to one it does without, as that one comes and goes (ADR 0109)", async () => {
+    const links = "packages/alice--greeter/extension-links.ts";
+    const project: Record<string, string> = { ...PROJECT };
+    const apply = async (act: (extensions: ProjectExtensionsService) => Promise<unknown>) => {
+      const { extensions, commits } = service({ ...project });
+      await act(extensions);
+      for (const { path, content } of commits[0]!.changes) {
+        if (content === null) delete project[path];
+        else project[path] = content!;
+      }
+      return commits[0]!.changes.map(({ path }) => path);
+    };
+    await apply((extensions) => extensions.add("p", "alice--greeter", body));
+    expect(project[links]).toContain("undefined as");
+
+    // The files of the module that is there already are read to link it.
+    expect(await apply((extensions) => extensions.add("p", "alice--sharer", body))).toContain(
+      links,
+    );
+    expect(project[links]).toContain("@repo/alice--sharer/public");
+    await apply((extensions) =>
+      extensions.remove("p", "alice--sharer", {
+        branch: "main",
+        deleteTables: false,
+        withDependants: false,
+      }),
+    );
+    expect(project[links]).toContain("undefined as");
   });
 
   it("refuses to remove a module another needs, and removes both when asked", async () => {
@@ -1743,6 +1824,36 @@ export const clientsTable = snakeCase.table("clients", {
     expect(preview.files).toEqual([]);
   });
 
+  it("warns, whichever comes first, that a sign-in with its own accounts lets no one in any more", async () => {
+    const warned = async (files: Record<string, string>, key: string, more = {}) => {
+      const { said } = await service(files).extensions.preview("p", key, { ...body, ...more });
+      return said.map(({ message }) => message).filter(({ code }) => code === "signInLeftOut");
+    };
+    const leftOut = { code: "signInLeftOut", table: "clients", name: "badge" };
+    expect(await warned(await added(), "alice--badge")).toEqual([leftOut]);
+
+    const { extensions, commits } = service(project);
+    await extensions.add("p", "alice--badge", body);
+    const changes = commits[0]!.changes.map(({ path, content }) => [path, content!]);
+    const signed = { ...project, ...Object.fromEntries(changes) };
+    expect(await warned(signed, "alice--teams", { tableTypes })).toEqual([leftOut]);
+    // Another extension has nothing to do with it, and neither has a project with no such table.
+    expect(await warned(await added(), "alice--hello")).toEqual([]);
+    expect(await warned(project, "alice--badge")).toEqual([]);
+  });
+
+  it("no longer uses the people once the version or the settings installed ask nothing of them", async () => {
+    const files = await added();
+    const path = "packages/db/src/table-types.ts";
+    const asking = files[path]!.replace('"alice--teams": { email', '"alice--badge": {}, $&');
+    expect(asking).not.toBe(files[path]);
+    const { extensions, commits } = service({ ...files, [path]: asking });
+    await extensions.add("p", "alice--badge", body);
+    const written = commits[0]!.changes.find((each) => each.path === path)?.content;
+    expect(written).not.toContain("alice--badge");
+    expect(written).toContain('"alice--teams": { email');
+  });
+
   it("goes with its matches, leaves the columns, and keeps its table on those of the project", async () => {
     const files = await added();
     const { extensions, commits } = service(files);
@@ -1758,6 +1869,26 @@ export const clientsTable = snakeCase.table("clients", {
     const kept = of("packages/db/src/kept/alice--teams/members.table.ts");
     expect(kept).toContain("references(() => clientsTable.id");
     expect(kept).toContain("references(() => groupsTable.id");
+  });
+
+  it("goes with what it asked before a change of its settings, which its lock no longer says", async () => {
+    const files = await added();
+    const lock = JSON.parse(files[LOCK_FILE]!) as { extensions: Record<string, object> };
+    const {
+      types: _,
+      people: __,
+      ...asksNothing
+    } = lock.extensions["alice--teams"] as {
+      types?: unknown;
+      people?: unknown;
+    };
+    files[LOCK_FILE] = JSON.stringify({ ...lock, extensions: { "alice--teams": asksNothing } });
+    const { extensions, commits } = service(files);
+    const removal = { branch: "main", deleteTables: true, withDependants: false };
+    await extensions.remove("p", "alice--teams", { ...removal, confirm: "alice--teams" });
+    const types = commits[0]!.changes.find(({ path }) => path === TYPES)?.content;
+    expect(types).toContain("clientsTable");
+    expect(types).not.toContain("alice--teams");
   });
 });
 

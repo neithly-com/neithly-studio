@@ -285,6 +285,9 @@
     },
     "baseExample": "Example: {{route}}"
   },
+  "update": {
+    "done": "{{name}} is updated as drafts on {{branch}}. Nothing is committed: read the changes in the editor, then commit them. A change of its tables is made by the migration the tool writes when you merge."
+  },
   "remove": {
     "open": "Remove from {{project}}",
     "title": "Remove {{name}} from {{project}}",
@@ -506,7 +509,6 @@
     "noColumn": "{{table}}: The table has no column {{column}}.",
     "badColumnName": "{{table}}: {{name}} is not a column name: lower-case letters, digits and _.",
     "columnNotRenamable": "{{table}}: The column {{column}} is not written the way modules do, so it cannot be renamed.",
-    "columnTwice": "{{table}}: Two columns are named {{name}}.",
     "plugs": "It now plugs into {{point}}.",
     "unplugs": "It no longer plugs into {{point}}.",
     "overrideGone": "{{route}} is gone from this version: its override goes too.",
@@ -517,6 +519,7 @@
     "noAppModule": "apps/{{folder}} has no src/app.module.ts, which lists its extensions.",
     "noModuleImports": "{{path}} has no @Module({ imports: [...] }): add ExtensionsModule.forRoot(EXTENSIONS) to it by hand.",
     "tableNotThere": "{{path}} is not there: the table {{table}} cannot be kept.",
+    "signInLeftOut": "{{table}} holds the people who sign in, and {{name}} keeps accounts of its own: whoever signs in through it is refused.",
     "typeUnmatched": "{{name}} works on a table of the project: choose the one of the type {{type}}.",
     "typeUnknown": "{{name}} does not ask for the type {{type}}.",
     "needUnknown": "{{key}} asks for no column {{asked}} in the type {{type}}.",
@@ -548,6 +551,8 @@
     "exclusive": "{{names}} give {{capability}}, which one extension at most may give.",
     "missingExtension": "{{name}} needs {{needed}}, which is not in the project.",
     "wrongRange": "{{name}} needs {{needed}} {{range}}, and the project has {{version}}.",
+    "notShared": "{{name}} uses {{function}} of {{needed}}, which version {{version}} does not share. Choose versions of the two that go together.",
+    "sharesNothing": "{{name}} uses functions of {{needed}}, which shares none.",
     "noGiver": "{{name}} needs {{capability}}, which no extension of the project gives.",
     "chooseGiver": "Choose what gives {{capability}}.",
     "importFirst": "Import {{id}} {{version}} first.",
@@ -574,7 +579,11 @@
     "callsCut": "Some calls may not be listed: the search of the project was cut short.",
     "spellingDropped": "The roles of the project spell one name twice: \"{{kept}}\" is kept and \"{{dropped}}\" is not. People who have \"{{dropped}}\" will get no role.",
     "sameRoute": "{{key}} and {{other}} would both answer {{route}}.",
-    "noRoute": "{{key}} has no route {{route}}."
+    "noRoute": "{{key}} has no route {{route}}.",
+    "baseInvalid": "The base address {{base}} is not valid: start with a slash and use letters, digits, - and _ only, like /billing.",
+    "notElement": "{{id}} is not a part of {{extension}}.",
+    "elementLocked": "{{id}} cannot be turned off: {{name}} needs it.",
+    "columnTwice": "{{table}}: Two columns are named {{name}}."
   },
   "services": {
     "title": "Services",
@@ -657,15 +666,18 @@
       "table": "Table",
       "column": "Column",
       "variable": "Variable",
-      "setting": "Setting"
+      "setting": "Setting",
+      "route": "Route"
     },
     "loss": {
       "table": "The table and all its rows, in every environment",
       "column": "Its values, in every environment",
       "variable": "Its value: it is no longer read",
-      "setting": "Your choice: it is no longer read"
+      "setting": "Your choice: it is no longer read",
+      "route": "The applications that call it get a 404"
     },
     "rename": "If it is a rename, choose “Rename of…” when the tool writes the migration, and copy the value of the variables. The tool renames nothing for you.",
+    "moved": "If the path of a route changed, change it too in the applications that call it. The tool changes nothing in them.",
     "notes": "Notes from the author",
     "speaksOf": "speaks of",
     "more": "Show more",

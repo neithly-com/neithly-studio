@@ -10,6 +10,7 @@ import {
 import { askedBefore, askedBy, catalogEntries, catalogOf, withCatalog } from "./catalog";
 import { type Change, Changes, lockSource, saveLock } from "./changes";
 import { dependantsOf, lockProblems } from "./dependencies";
+import { followLinks } from "./element-links";
 import { elementsOff, withoutElements } from "./elements";
 import { brokenEvent, eventFileProblem, eventName } from "./event-files";
 import type { Extension } from "./extension";
@@ -44,9 +45,20 @@ import { messageText } from "./messages";
 import { eventConstant, nodeFunction, nodesObject } from "./node-names";
 import { packageManifest } from "./package-manifest";
 import { type Plan, planKey } from "./plan";
+import {
+  dependenciesOf,
+  json,
+  overlay,
+  withDependencies,
+  withoutDependencies,
+} from "./project-changes";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
+import { addressOf, lockedRoutes, shapeOf } from "./route-address";
+import { withExtensionsExport } from "./schema-export";
 import { readLocales, sayIn, type Words } from "./screens";
 import { answerFile, answerTemplate, PROJECT_ANSWERS, SERVICES, unanswered } from "./services";
+import { linkExtensions } from "./sharing/link-extensions";
+import { LINKS_FILE } from "./sharing/links";
 import { asInstalled, databaseNames, isShortWriting } from "./short-writing";
 import { LOCKED_KIND, SOCKETS } from "./sockets";
 import {
@@ -203,7 +215,6 @@ export type InstallResult = {
   gone: { key: string; names: GoneName[] }[];
 };
 
-const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 /** The names `declared` gives the table and the columns that `content` declares too. */
 function namesOf(declared: string, content: string): TableRename {
   const names = new Map(columnsOf(declared).map((column) => [column.key, column.name]));
@@ -213,17 +224,6 @@ function namesOf(declared: string, content: string): TableRename {
   });
   const name = tableNameOf(declared);
   return { ...(name === undefined ? {} : { name }), columns: Object.fromEntries(columns) };
-}
-
-/** A `package.json` with `dependencies` added, as `workspace:*` or `catalog:`. */
-function withDependencies(text: string, dependencies: Record<string, string>) {
-  const manifest = JSON.parse(text) as { dependencies?: Record<string, string> };
-  const merged = { ...manifest.dependencies };
-  for (const [name, range] of Object.entries(dependencies)) merged[name] ??= range;
-  manifest.dependencies = Object.fromEntries(
-    Object.entries(merged).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
-  );
-  return json(manifest);
 }
 
 /**
@@ -324,20 +324,6 @@ function sameNames(lock: Lock, folders: readonly string[]) {
   }
   return [...problems];
 }
-
-/** Where a route of `locked` answers, under its base address (the global prefix is the project's). */
-const addressOf = (locked: LockedExtension, path: string) =>
-  `${locked.baseAddress ?? ""}${path === "/" && locked.baseAddress ? "" : path}`;
-
-/**
- * A path as the requests that match it see it: neither the names of its parameters, nor its case,
- * nor a slash at its end make a difference to Express.
- */
-const shapeOf = (path: string) =>
-  path
-    .toLowerCase()
-    .replace(/(.)\/$/, "$1")
-    .replace(/:[a-z0-9_]+/g, ":");
 
 /**
  * The routes of `key` another extension of the same application answers already, the paths the person
@@ -445,9 +431,7 @@ function variablesOf(extension: Extension): NonNullable<LockedExtension["variabl
 function baseOf(base: string | undefined, problems: string[]) {
   if (base === undefined || base === "") return {};
   if (!BASE_ADDRESS.test(base)) {
-    problems.push(
-      `The base address ${base} is not valid: start with a slash and use letters, digits, - and _ only, like /billing`,
-    );
+    problems.push(messageText({ code: "baseInvalid", base }));
     return {};
   }
   return { baseAddress: base };
@@ -487,7 +471,8 @@ export function planInstall(input: InstallInput): InstallResult {
   });
   problems.push(...chosen.problems);
   const off = chosen.off;
-  const plan = withoutElements(input.plan, off);
+  const linked = followLinks(input.plan, input.extensionFile, off);
+  const plan = withoutElements(input.plan, new Set([...off, ...linked.keys()]));
   for (const app of apps) {
     if (!(extension.targets ?? []).includes(app.kind)) {
       problems.push(
@@ -783,8 +768,7 @@ export function planInstall(input: InstallInput): InstallResult {
       problems.push(messageText({ code: "noDatabase" }));
     } else {
       if (tables.length > 0 && !schema.includes(`from "./extensions"`)) {
-        const separator = schema === "" || schema.endsWith("\n") ? "" : "\n";
-        changes.set(schemaPath, `${schema}${separator}export * from "./extensions";\n`);
+        changes.set(schemaPath, withExtensionsExport(schema));
       }
       const dbManifest = changes.get("packages/db/package.json");
       if (dbManifest !== undefined) {
@@ -824,6 +808,9 @@ export function planInstall(input: InstallInput): InstallResult {
     }
     seen.add(now);
   }
+  const routes = plan.operations.flatMap((each) =>
+    each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
+  );
   const names =
     // The same version loses a name only with other settings (#2021).
     previous === undefined ||
@@ -853,12 +840,15 @@ export function planInstall(input: InstallInput): InstallResult {
             }),
             env: variables.map(({ name }) => name),
             settings: Object.keys(settings),
+            // The path a person gave a route is lost with the name it was given under.
+            routes: lockedRoutes({
+              overrides: previous.overrides,
+              ...baseOf(input.baseAddress ?? previous.baseAddress, []),
+              routes,
+            }).map(({ name }) => name),
           },
         );
   const appFolders = [...new Set([...(previous?.apps ?? []), ...apps.map((app) => app.folder)])];
-  const routes = plan.operations.flatMap((each) =>
-    each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
-  );
   const asks = plan.operations.flatMap((each) => (each.op === "ask" ? [each.service] : []));
   const answers = plan.operations.flatMap((each) =>
     each.op === "answer" ? [{ service: each.service, file: each.file }] : [],
@@ -930,7 +920,10 @@ export function planInstall(input: InstallInput): InstallResult {
   if (previous) warnings.push(...changedElsewhere(previous, settings, apps));
   if (previous) warnings.push(...changedPoints(previous, lock.extensions[slug]));
   problems.push(...sameNames(lock, appFolders), ...takenRoutes(lock, slug));
-  if (input.checkRelations !== false) problems.push(...lockProblems(lock));
+  const unlinked = linkExtensions(changes, lock);
+  if (input.checkRelations !== false) {
+    problems.push(...new Set([...lockProblems(lock), ...unlinked]));
+  }
   saveLock(changes, input.projectFile, lock);
   writeRegistries(changes, lock, appFolders, input.sdkFiles, problems, merges);
 
@@ -974,6 +967,7 @@ function namesBefore(
     }),
     env: previous.env.map(({ name }) => name),
     settings: Object.keys(previous.settings),
+    routes: lockedRoutes(previous),
   };
 }
 
@@ -1151,16 +1145,6 @@ export function planServices({ services = {}, allows = {}, projectFile, sdkFiles
 const appsOf = (lock: Lock) =>
   new Set(Object.values(lock.extensions).flatMap((locked) => locked.apps));
 
-/** A `package.json` without `dependencies` named. */
-function withoutDependencies(text: string, names: readonly string[]) {
-  const manifest = JSON.parse(text) as { dependencies?: Record<string, string> };
-  if (!manifest.dependencies || !names.some((name) => name in manifest.dependencies!)) return text;
-  manifest.dependencies = Object.fromEntries(
-    Object.entries(manifest.dependencies).filter(([name]) => !names.includes(name)),
-  );
-  return json(manifest);
-}
-
 /** `.env.example` without the variables of the extension `id` and the line the install wrote above them. */
 function withoutVariables(text: string, names: readonly string[], id: string) {
   return text
@@ -1244,6 +1228,9 @@ export function planRemove({
 
   // Its package.
   for (const file of [...locked.files, "package.json"]) changes.set(`${folder}/${file}`, null);
+  if (projectFile(`${folder}/${LINKS_FILE}`) !== undefined) {
+    changes.set(`${folder}/${LINKS_FILE}`, null);
+  }
   if (projectFile(`${folder}/tsconfig.json`) !== undefined) {
     changes.set(`${folder}/tsconfig.json`, null);
   }
@@ -1278,6 +1265,13 @@ export function planRemove({
   setGone(lock, slug, lastNumbers(locked, lock.workflowVersions?.[slug]));
   forgetAnswers(lock);
   if (checkServices) warnings.push(...nowUnanswered(lacking, lock));
+  // One whose code imports it, though its lock does not say so (a file changed by hand).
+  const missing = new Set(
+    Object.values(lock.extensions).map((each) =>
+      messageText({ code: "missingExtension", name: each.id, needed: locked.id }),
+    ),
+  );
+  problems.push(...linkExtensions(changes, lock).filter((problem) => missing.has(problem)));
   const dependency = `@repo/${slug}`;
   for (const app of locked.apps) {
     const manifestPath = `apps/${app}/package.json`;
@@ -1351,26 +1345,6 @@ export function importsPackage(line: string, name: string) {
   return way.test(line);
 }
 
-/** The dependencies of the package of an extension in the project: none when it has no manifest. */
-function dependenciesOf(projectFile: (path: string) => string | undefined, slug: string) {
-  const text = projectFile(`packages/${slug}/package.json`);
-  if (text === undefined) return {};
-  try {
-    return (JSON.parse(text) as { dependencies?: Record<string, string> }).dependencies ?? {};
-  } catch {
-    return {};
-  }
-}
-
-/** A project file as the changes so far leave it: a null change is a file that is gone. */
-function overlay(
-  projectFile: (path: string) => string | undefined,
-  changes: ReadonlyMap<string, string | null>,
-) {
-  return (path: string) =>
-    changes.has(path) ? (changes.get(path) ?? undefined) : projectFile(path);
-}
-
 /**
  * What installing several extensions together writes (ADR 0091): one plan, one set of changes, all
  * or nothing. Each is applied over what the one before wrote, dependencies first, and the lock as
@@ -1409,7 +1383,13 @@ export function planInstallSet(
     lock = result.lock;
   }
   if (problems.length === 0) {
-    problems.push(...lockProblems(lock, { conflicts: options.allowDeclared !== true }));
+    const project = inputs[0]?.projectFile ?? (() => undefined);
+    problems.push(
+      ...new Set([
+        ...lockProblems(lock, { conflicts: options.allowDeclared !== true }),
+        ...linkExtensions(new Changes(overlay(project, done)), lock),
+      ]),
+    );
   }
   // Chosen with the install, and written once all are there: one of them may be who answers.
   const { services, allows } = options;

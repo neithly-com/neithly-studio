@@ -2,12 +2,9 @@ import {
   applyDecorators,
   Body,
   Controller,
-  Get,
-  HttpCode,
   Inject,
   Param,
   Post,
-  Put,
   Query,
   Req,
   SerializeOptions,
@@ -23,17 +20,22 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import {
+  type ExtensionDocument,
   extensionDocumentSchema,
+  type ExtensionScreensQuery,
   extensionScreensQuerySchema,
   extensionScreensSchema,
+  type ProjectParams,
+  projectParamsSchema,
   repositoryErrorSchema,
+  type RestoreExtension,
   restoredExtensionSchema,
   restoreExtensionSchema,
+  type SimulateExtension,
   simulatedExtensionSchema,
   simulateExtensionSchema,
   writtenExtensionDocumentSchema,
 } from "@repo/schemas";
-import { z } from "zod";
 
 import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { ExtensionDocumentsService } from "#src/projects/branches/extension-documents.service";
@@ -41,8 +43,7 @@ import { ExtensionRestoreService } from "#src/projects/branches/extension-restor
 import { ExtensionScreensService } from "#src/projects/branches/extension-screens.service";
 import { ExtensionSimulationService } from "#src/projects/branches/extension-simulation.service";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
-
-const projectParams = z.object({ projectId: z.uuid() });
+import { Route } from "#src/routes/route";
 
 /** What the executor may answer too, since the service reads the repository through it. */
 const OnTheScreens = () =>
@@ -74,32 +75,27 @@ export class ExtensionScreensController {
     @Inject(ExtensionSimulationService) private readonly simulation: ExtensionSimulationService,
   ) {}
 
-  @Get()
+  @Route.get(undefined, { returns: { schema: extensionScreensSchema, id: "ExtensionScreens" } })
   @OnTheScreens()
-  @SerializeOptions({ schema: extensionScreensSchema })
-  @ApiOkResponse({ standardSchema: extensionScreensSchema.meta({ id: "ExtensionScreens" }) })
   readExtensionScreens(
-    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
-    @Query({ schema: extensionScreensQuerySchema })
-    query: z.output<typeof extensionScreensQuerySchema>,
+    @Param({ schema: projectParamsSchema }) { projectId }: ProjectParams,
+    @Query({ schema: extensionScreensQuerySchema }) query: ExtensionScreensQuery,
   ) {
     return this.screens.of(projectId, query.branch);
   }
 
   /** A value a screen writes into a document of its extension, kept as a draft of the branch. */
-  @Put("documents")
-  @OnTheScreens()
-  @SerializeOptions({ schema: writtenExtensionDocumentSchema })
-  @ApiOkResponse({
-    standardSchema: writtenExtensionDocumentSchema.meta({ id: "WrittenExtensionDocument" }),
+  @Route.put("documents", {
+    returns: { schema: writtenExtensionDocumentSchema, id: "WrittenExtensionDocument" },
   })
+  @OnTheScreens()
   @ApiConflictResponse({
     description: "The branch is protected, or the document was saved since it was read",
     standardSchema: repositoryErrorSchema,
   })
   writeExtensionDocument(
-    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
-    @Body({ schema: extensionDocumentSchema }) body: z.output<typeof extensionDocumentSchema>,
+    @Param({ schema: projectParamsSchema }) { projectId }: ProjectParams,
+    @Body({ schema: extensionDocumentSchema }) body: ExtensionDocument,
     @Req() request: SignedInRequest,
   ) {
     return this.documents.write(projectId, body, request.account?.id);
@@ -109,6 +105,8 @@ export class ExtensionScreensController {
    * Puts the official files of an extension the tool hides for having been changed back into the
    * changes of the branch, never a commit.
    */
+  // Not on `Route`: it answers 201 (the default of a POST) but its OpenAPI says 200, and moving it
+  // would change the generated document. `Route.post` once the document may say 201.
   @Post("restore")
   @OnTheScreens()
   @SerializeOptions({ schema: restoredExtensionSchema })
@@ -118,8 +116,8 @@ export class ExtensionScreensController {
     standardSchema: repositoryErrorSchema,
   })
   restoreExtensionScreens(
-    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
-    @Body({ schema: restoreExtensionSchema }) body: z.output<typeof restoreExtensionSchema>,
+    @Param({ schema: projectParamsSchema }) { projectId }: ProjectParams,
+    @Body({ schema: restoreExtensionSchema }) body: RestoreExtension,
     @Req() request: SignedInRequest,
   ) {
     return this.restoring.restore(projectId, body, request.account?.id);
@@ -129,18 +127,17 @@ export class ExtensionScreensController {
    * What a role and some profiles could do on Dev, counted by the code of the extension that runs
    * there. Reads only: the rules counted are those running on Dev, never the branch's drafts.
    */
-  @Post("simulate")
-  @HttpCode(200)
+  @Route.post("simulate", {
+    returns: { schema: simulatedExtensionSchema, id: "SimulatedExtension", status: 200 },
+  })
   @OnTheScreens()
-  @SerializeOptions({ schema: simulatedExtensionSchema })
-  @ApiOkResponse({ standardSchema: simulatedExtensionSchema.meta({ id: "SimulatedExtension" }) })
   @ApiConflictResponse({
     description: "No app of Dev can simulate yet",
     standardSchema: repositoryErrorSchema,
   })
   simulateExtension(
-    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
-    @Body({ schema: simulateExtensionSchema }) body: z.output<typeof simulateExtensionSchema>,
+    @Param({ schema: projectParamsSchema }) { projectId }: ProjectParams,
+    @Body({ schema: simulateExtensionSchema }) body: SimulateExtension,
   ) {
     return this.simulation.simulate(projectId, body);
   }

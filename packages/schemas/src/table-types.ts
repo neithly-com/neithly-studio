@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { branchNameSchema } from "./repository";
+
 /**
  * A table of the project given a type (ADR 0100), and the columns that answer what the extensions
  * ask of it. What is matched already stays, and need not be said again.
@@ -74,3 +76,21 @@ export const askedTypesSchema = z.array(
     ),
   }),
 );
+export type AskedTypes = z.infer<typeof askedTypesSchema>;
+
+/** The types the tables of a branch may have, drafts included: that of the people is always there. */
+export const tableTypesSchema = z.object({ branch: z.string(), types: askedTypesSchema });
+export type TableTypes = z.infer<typeof tableTypesSchema>;
+
+/** Changing what a table is for: the type it leaves, the one it takes, or its columns matched again. */
+export const setTableTypeSchema = z.object({
+  branch: branchNameSchema,
+  leaves: z.object({ type: z.string().max(200), table: z.string().max(100) }).optional(),
+  match: tableMatchSchema.optional(),
+});
+export type SetTableType = z.infer<typeof setTableTypeSchema>;
+export const changedTableTypeSchema = z.object({
+  branch: z.string(),
+  /** The files saved as drafts. */
+  files: z.array(z.string()),
+});

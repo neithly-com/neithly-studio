@@ -43,7 +43,9 @@ const isRole = (role: string): role is never => (ROLES as readonly string[]).inc
 /**
  * The access of a person who signs in to the APIs (revision 26): their role, and whether they are
  * blocked. ADMIN_DATA_WRITES does not close it, unlike the rows of the tables: a role is given in
- * production without opening every table. Whoever has the admin key may give any role.
+ * production without opening every table. The people are those of the table of type Users (ADR 0100):
+ * one of the project has no role but those of the Permissions core, and is blocked by the columns linked
+ * to that. Whoever has the admin key may give any role.
  */
 @ApiTags("admin")
 @ApiBearerAuth()
@@ -68,11 +70,14 @@ export class AdminPeopleController {
     if (role === undefined && blocked === undefined) {
       throw new BadRequestException("Nothing to change: give role or blocked");
     }
-    const [known] = await this.db
-      .select({ id: authUsersTable.id })
-      .from(authUsersTable)
-      .where(eq(authUsersTable.id, id));
+    const known = await this.people.find(id);
     if (!known) throw new NotFoundException("No such person");
+    if (blocked !== undefined && this.people.table().blocked.length === 0) {
+      throw new BadRequestException("No column of the people says who is blocked");
+    }
+    if (role !== undefined && this.people.inOwnTable() && !(await this.people.usesCore(id))) {
+      throw new BadRequestException("Roles need the extension Permissions: the people have none");
+    }
     // Without the core, the roles are those of the code: refuse an unknown one before any write.
     if (typeof role === "string" && !(await this.people.usesCore(id)) && !isRole(role)) {
       throw new BadRequestException(`No role ${role} in the code of the project`);
@@ -81,7 +86,7 @@ export class AdminPeopleController {
     // and the table cannot be written in one transaction, and a failed role must leave the person
     // blocked, never unblocked with the old role.
     if (blocked === true && role !== undefined) {
-      await this.db.update(authUsersTable).set({ blocked }).where(eq(authUsersTable.id, id));
+      await this.people.block(id, blocked);
     }
     // With the Permissions core, the roles are its own (ADR 0092): the column is no longer read.
     let viaCore = false;
@@ -92,29 +97,21 @@ export class AdminPeopleController {
         throw new BadRequestException(error instanceof Error ? error.message : "No such role");
       }
     }
-    const [person] =
-      viaCore && blocked === undefined
-        ? await this.db
-            .select({
-              id: authUsersTable.id,
-              role: authUsersTable.role,
-              blocked: authUsersTable.blocked,
-            })
-            .from(authUsersTable)
-            .where(eq(authUsersTable.id, id))
-        : await this.db
-            .update(authUsersTable)
-            .set({ role: (viaCore ? undefined : role) as never, blocked })
-            .where(eq(authUsersTable.id, id))
-            .returning({
-              id: authUsersTable.id,
-              role: authUsersTable.role,
-              blocked: authUsersTable.blocked,
-            });
+    if (role !== undefined && !viaCore) {
+      await this.db
+        .update(authUsersTable)
+        .set({ role: role as never })
+        .where(eq(authUsersTable.id, id));
+    }
+    const person =
+      blocked === undefined ? await this.people.find(id) : await this.people.block(id, blocked);
     if (!person) throw new NotFoundException("No such person");
     // The role of the core is the one that counts once it is installed.
-    return viaCore || (await this.people.usesCore(id))
-      ? { ...person, role: await this.people.roleNow(id) }
-      : person;
+    const usesCore = viaCore || (await this.people.usesCore(id));
+    return {
+      id: person.id,
+      role: usesCore ? await this.people.roleNow(id) : person.role,
+      blocked: person.blocked,
+    };
   }
 }

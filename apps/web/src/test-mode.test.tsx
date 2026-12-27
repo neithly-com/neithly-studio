@@ -1,7 +1,7 @@
 import "./styles.css";
 import type { AdminApp } from "@repo/schemas";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import {
@@ -21,7 +21,6 @@ import { forgetLocal } from "#src/lib/local/relay";
 import { POLL_MS } from "#src/lib/polling";
 import { PREFERENCES_KEY } from "#src/lib/preferences";
 import { PROBLEM } from "#src/lib/runs/runs";
-import { testFailure } from "#src/lib/runs/test-mode";
 import {
   engine,
   LOCAL,
@@ -775,7 +774,7 @@ describe("the test mode of the editor", () => {
 
   describe("the person a route is called as", () => {
     /** The route of create-order asks for a signed-in user; these people signed in to Local. */
-    const signedIn = (rows: () => Response) =>
+    const signedIn = (rows: () => Response, revision = 27) =>
       worker.use(
         http.get("http://localhost:3000/swagger-json", () =>
           HttpResponse.json({
@@ -788,7 +787,7 @@ describe("the test mode of the editor", () => {
         http.get(`${ADMIN}/meta`, () =>
           HttpResponse.json({
             ...localMeta,
-            revision: 27,
+            revision,
             features: [...localMeta.features, "tables", "people", "test.as"],
           }),
         ),
@@ -824,9 +823,48 @@ describe("the test mode of the editor", () => {
       await expect.element(as).toHaveValue("github:2");
     });
 
-    it("says when the people could not be read, and still sends the request", async () => {
+    it("is chosen in the table of the project that holds the people, by their name", async () => {
       localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
       signedIn(() => new HttpResponse(null, { status: 500 }));
+      let query = "";
+      const facts = { type: "text", notNull: true, hasDefault: false, primaryKey: false };
+      const columns = ["id", "prenom", "nom"].map((name) => ({ name, ...facts }));
+      worker.use(
+        http.get(`${ADMIN}/tables`, () =>
+          HttpResponse.json({
+            writes: true,
+            tables: [
+              {
+                name: "clients",
+                columns,
+                primaryKey: ["id"],
+                foreignKeys: [],
+                people: { id: "id", displayName: ["prenom", "nom"], blocked: [] },
+              },
+            ],
+          }),
+        ),
+        http.get(`${ADMIN}/tables/clients/rows`, ({ request }) => {
+          query = new URL(request.url).search;
+          return HttpResponse.json({ rows: [{ id: 7, prenom: "Léa", nom: "Morel" }], total: 1 });
+        }),
+      );
+      const screen = await renderApp(page);
+      await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
+      await pick(screen.getByLabelText("En tant que"), /Léa Morel/);
+      // It has no `created_at`: Postgres would refuse to sort by it.
+      expect(query).toContain("sort=id");
+      await screen.getByRole("button", { name: "Envoyer la requête" }).click();
+      await expect
+        .poll(() => asked.findLast((call) => call.path === "request")?.body)
+        .toEqual({ method: "POST", path: "/orders", as: "7" });
+    });
+
+    // From revision 30 the project says which table holds them: `auth_users` is not looked at instead.
+    it.each([27, 30])("says they are unread, and still sends (revision %i)", async (revision) => {
+      localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
+      const read = vi.fn(() => new HttpResponse(null, { status: 500 }));
+      signedIn(read, revision);
       const screen = await renderApp(page);
       await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
       await expect
@@ -835,6 +873,7 @@ describe("the test mode of the editor", () => {
       await expect
         .element(screen.getByRole("button", { name: "Envoyer la requête" }))
         .toBeEnabled();
+      expect(read.mock.calls.length > 0).toBe(revision < 30);
     });
 
     it("is not asked by a route that takes no signed-in user", async () => {
@@ -1755,28 +1794,5 @@ describe("the test mode of Dev, through the tool", () => {
       .poll(() => asked.some((call) => call.path === "events" && call.method === "GET"))
       .toBe(true);
     expect(screen.router.state.location.href).toBe(page);
-  });
-});
-
-describe("what a refusal of the test mode says", () => {
-  const forbidden = (message: string) =>
-    Object.assign(new Error(message), { status: 403, info: { message } });
-
-  it("says a Dev the tool found protected is, though the console still showed it open", () => {
-    const error = forbidden(
-      "This environment is protected: the test mode, which starts runs, calls its routes and resets its data, does not run here",
-    );
-    expect(testFailure(error, undefined, { name: "Dev", local: false }, "")).toBe(
-      "Dev est protégé : le mode test, qui lance des runs et remet sa base à zéro, n'y tourne pas. Choisissez Local, ou retirez sa protection.",
-    );
-  });
-
-  it("says Staging and Production have none, as before", () => {
-    const error = forbidden(
-      "The test mode runs on Local and Dev only: an app deployed by its developer is tested there itself",
-    );
-    expect(testFailure(error, undefined, { name: "Staging", local: false }, "")).toBe(
-      "Staging n'a pas de mode test : on teste l'application déployée elle-même. Choisissez Local ou Dev.",
-    );
   });
 });

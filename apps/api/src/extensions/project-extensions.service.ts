@@ -42,6 +42,7 @@ import {
   type Resolution,
   resolveInstall,
 } from "@repo/extensions/dependencies";
+import { elementViews } from "@repo/extensions/element-view";
 import { extensionSchema } from "@repo/extensions/extension";
 import { goneLabel } from "@repo/extensions/gone-names";
 import { messageText, saidOf } from "@repo/extensions/messages";
@@ -57,6 +58,7 @@ import {
   servicesAskedBy,
   unansweredIn,
 } from "@repo/extensions/services";
+import { sharingFiles } from "@repo/extensions/sharing";
 import { startProblems, startsOf } from "@repo/extensions/starts";
 import {
   ExtensionStore,
@@ -89,12 +91,11 @@ import { ApplicationsService } from "#src/projects/applications.service";
 import { messageOf } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
-import type { ReadShown } from "#src/projects/branches/shown-files";
-import { ExecutorClient, ExecutorError, ifMissing } from "#src/projects/repository/executor-client";
-import { RepositoryService } from "#src/projects/repository/repository.service";
+import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-client";
 import { refuse } from "#src/refusals";
 
 import { addressChanges, runtimeRewritten } from "./address-changes";
+import { BranchChanges } from "./branch-changes";
 import { globalPrefixOf } from "./global-prefix";
 import {
   asksOfProject,
@@ -103,6 +104,7 @@ import {
   tableFiles,
   withoutMatches,
 } from "./table-matches";
+import { dropPeople, mayLeaveOut, warnOfSignIns } from "./table-people";
 import { type ProjectRoute, takenByProject } from "./taken-routes";
 
 export { planDefaultOf, planSettingsOf };
@@ -162,9 +164,6 @@ export class ServicesNotChanged extends ConflictException {
   }
 }
 
-/** A branch as the editor showed it at one moment. */
-type Shown = { head: string; read: ReadShown };
-
 /**
  * The modules of the projects (ADR 0051): what adding one to applications writes, shown first,
  * then written as drafts of the branch the developer indicates (ADR 0091): the tool commits
@@ -178,11 +177,11 @@ export class ProjectExtensionsService {
     @Inject(ExtensionStore) private readonly store: ExtensionStore,
     @Inject(ApplicationsService) private readonly applications: ApplicationsService,
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
-    @Inject(RepositoryService) private readonly repositories: RepositoryService,
     @Inject(GitHub) private readonly github: GitHub,
     @Inject(DraftsService) private readonly drafts: DraftsService,
     @Inject(BranchCommits) private readonly branchCommits: BranchCommits,
     @Inject(MarketplaceService) private readonly marketplace: MarketplaceService,
+    @Inject(BranchChanges) private readonly changes: BranchChanges,
     @Inject(ENV) private readonly env: Pick<ApiEnv, "TOOL_VERSION">,
   ) {}
 
@@ -191,7 +190,7 @@ export class ProjectExtensionsService {
 
   /** The modules installed on a branch of a project, from its lock file. */
   async list(projectId: string, branch: string): Promise<ProjectExtensions> {
-    const lock = await this.lockOf(projectId, branch);
+    const lock = await this.shownLock(projectId, branch);
     return {
       branch,
       extensions: Object.entries(lock.extensions).map(([slug, locked]) => ({
@@ -279,6 +278,7 @@ export class ProjectExtensionsService {
         files: [],
         tables: [],
         renamable: [],
+        elements: [],
         tableTypes: [],
         routes: plan.operations.flatMap((each) =>
           each.op === "route" ? [{ method: each.method, path: each.path }] : [],
@@ -345,6 +345,12 @@ export class ProjectExtensionsService {
           ? result.tables.map((table) => table.name)
           : plan.operations.flatMap((each) => (each.op === "table" ? [each.name] : [])),
       renamable: result.tables,
+      elements: elementViews({
+        plan,
+        optional: installed.extension.optional ?? [],
+        off: locked?.off ?? [],
+        read: (path) => readExtensionFile(installed, path),
+      }),
       tableTypes: work.tableTypes,
       routes: plan.operations.flatMap((each) =>
         each.op === "route" ? [{ method: each.method, path: each.path }] : [],
@@ -445,8 +451,7 @@ export class ProjectExtensionsService {
 
   /** The services the extensions of a branch ask for, who answers and who may use them (ADR 0104). */
   async services(projectId: string, branch: string): Promise<ProjectServices> {
-    const { read } = await this.drafts.shown(projectId, branch);
-    const lock = await this.lockOf(projectId, branch, async (path) => (await read(path))?.content);
+    const lock = await this.shownLock(projectId, branch);
     const services = SERVICES.flatMap((service) => {
       const askedBy = Object.entries(lock.extensions).flatMap(([key, locked]) =>
         servicesAskedBy(lock, key).includes(service)
@@ -490,8 +495,8 @@ export class ProjectExtensionsService {
     if (result.problems.length > 0) {
       throw new ServicesNotChanged("The services cannot change so", result.problems);
     }
-    const changes = await this.changed(projectId, branch, result.changes, reader);
-    const files = await this.toDrafts(projectId, branch, shown, changes);
+    const changes = await this.changes.changed(projectId, branch, result.changes, reader);
+    const files = await this.changes.toDrafts(projectId, branch, shown, changes);
     return { branch, files, extensions: Object.keys(allow ?? {}) };
   }
 
@@ -627,48 +632,12 @@ export class ProjectExtensionsService {
         ["The branch has this version with these settings already"],
       );
     }
-    const files = await this.toDrafts(projectId, body.branch, work.read!, result.changes);
+    const files = await this.changes.toDrafts(projectId, body.branch, work.read!, result.changes);
     return {
       branch: body.branch,
       files,
       extensions: resolution.steps.filter((step) => step.action !== "keep").map((step) => step.key),
     };
-  }
-
-  /**
-   * Writes changes as the drafts of a branch, all or none. `read` is the branch as the changes were
-   * worked out from, never a later one: a draft saved since refuses them all (#1709). A file only a
-   * draft has is given up when the change deletes it.
-   */
-  private async toDrafts(
-    projectId: string,
-    branch: string,
-    { head, read }: Shown,
-    formatted: { path: string; content: string | null }[],
-  ) {
-    const drafts: {
-      path: string;
-      content: string | null;
-      base: string;
-      baseSha: string | null;
-      previous?: string | null;
-    }[] = [];
-    const givenUp: { path: string; previous: string | null }[] = [];
-    for (const change of formatted) {
-      const now = await read(change.path);
-      if (change.content === null) {
-        if (now === undefined) continue;
-        if (now.baseSha === null) givenUp.push({ path: change.path, previous: now.previous });
-        else drafts.push({ ...now, path: change.path, content: null });
-      } else if (now === undefined) {
-        drafts.push({ path: change.path, content: change.content, base: head, baseSha: null });
-      } else if (now.content !== change.content) {
-        drafts.push({ ...now, path: change.path, content: change.content });
-      }
-    }
-    if (drafts.length === 0 && givenUp.length === 0) return [];
-    await this.drafts.saveMany(projectId, { branch, drafts, remove: givenUp });
-    return [...drafts, ...givenUp].map((draft) => draft.path).toSorted();
   }
 
   /** What removing the module of `slug` from a branch would write. */
@@ -737,13 +706,13 @@ export class ProjectExtensionsService {
     if (result.problems.length > 0) {
       throw new ExtensionNotRemoved(`${slug} cannot be removed`, result.problems);
     }
-    const changes = await this.changed(
+    const changes = await this.changes.changed(
       projectId,
       body.branch,
       result.changes,
       async (path) => (await shown.read(path))?.content,
     );
-    const files = await this.toDrafts(projectId, body.branch, shown, changes);
+    const files = await this.changes.toDrafts(projectId, body.branch, shown, changes);
     return { branch: body.branch, files, extensions: removes };
   }
 
@@ -757,8 +726,8 @@ export class ProjectExtensionsService {
     if (result.problems.length > 0) {
       throw new RoutesNotChanged(`The routes of ${slug} cannot change so`, result.problems);
     }
-    const changes = await this.changed(projectId, body.branch, result.changes, reader);
-    const files = await this.toDrafts(projectId, body.branch, shown, changes);
+    const changes = await this.changes.changed(projectId, body.branch, result.changes, reader);
+    const files = await this.changes.toDrafts(projectId, body.branch, shown, changes);
     return { branch: body.branch, files, extensions: [slug] };
   }
 
@@ -1088,8 +1057,8 @@ export class ProjectExtensionsService {
         ...(files ? { realLinks: realLinksIn(files) } : {}),
       })),
     );
-    if (files && result.problems.length === 0) {
-      result.changes.push(...withoutMatches(files, removes));
+    if (result.problems.length === 0) {
+      result.changes.push(...(await withoutMatches(reader, removes)));
     }
     return { result, removes, shown, lock };
   }
@@ -1102,37 +1071,6 @@ export class ProjectExtensionsService {
   ) {
     const { paths } = await this.executor.fileList(projectId, branch);
     return tableFiles(paths, reader);
-  }
-
-  /**
-   * The changes as the project's formatter leaves them: the tool writes its files in one line where
-   * it can, and the project's `format:check` must pass on the branch as it is merged. A file oxfmt
-   * refuses is written as it is.
-   */
-  private async formatted(
-    projectId: string,
-    branch: string,
-    changes: { path: string; content: string | null }[],
-  ) {
-    return Promise.all(
-      changes.map(async (change) => {
-        if (change.content === null || !/\.(ts|json)$/.test(change.path)) return change;
-        try {
-          const { content } = await this.repositories.format(projectId, {
-            branch,
-            path: change.path,
-            content: change.content,
-          });
-          return { ...change, content };
-        } catch (error) {
-          // Refused, the code cannot be formatted; else the executor failed.
-          if (!(error instanceof ExecutorError && error.statusCode < 500)) {
-            this.logger.warn(`${change.path} is not formatted: ${messageOf(error)}`);
-          }
-          return change;
-        }
-      }),
-    );
   }
 
   /**
@@ -1237,6 +1175,7 @@ export class ProjectExtensionsService {
         ...(here ? { renames: body.tables } : {}),
         eventUsers,
         ...(here && body.baseAddress !== undefined ? { baseAddress: body.baseAddress } : {}),
+        ...(here && body.off !== undefined ? { off: body.off } : {}),
         reason: step.reason,
       });
     }
@@ -1265,10 +1204,14 @@ export class ProjectExtensionsService {
       merge: (texts) => this.executor.mergeTexts(projectId, texts),
     });
     let tableTypes = none.tableTypes;
-    if (result.problems.length === 0 && asksOfProject(result.lock, slugs)) {
+    if (result.problems.length === 0) await dropPeople(result, slugs, reader);
+    const asksTables = asksOfProject(result.lock, slugs);
+    if (result.problems.length === 0 && (asksTables || mayLeaveOut(result.lock, slugs))) {
       const files = await this.tableFiles(projectId, body.branch, reader);
       const chosen = body.tableTypes ?? [];
-      tableTypes = matchInstalled(result, slugs, chosen, files, (each) => this.nameOf(each));
+      const nameOf = (each: string) => this.nameOf(each);
+      if (asksTables) tableTypes = matchInstalled(result, slugs, chosen, files, nameOf);
+      warnOfSignIns(result, slugs, files, nameOf);
     }
     if (unread.length > 0) {
       result.problems.push(
@@ -1290,7 +1233,7 @@ export class ProjectExtensionsService {
     if (result.problems.length === 0) {
       // What the install writes that the branch has already: listed as a change and written as an
       // empty change otherwise (E4).
-      result.changes = await this.changed(projectId, body.branch, result.changes, reader);
+      result.changes = await this.changes.changed(projectId, body.branch, result.changes, reader);
     }
     return { ...none, written, conflicts, tableTypes, pending, result, read: shown };
   }
@@ -1417,18 +1360,6 @@ export class ProjectExtensionsService {
       isVerified: (id) => verifiedIds.has(id),
     };
     return { catalog, sources, versions };
-  }
-
-  /** The changes that make a difference to `branch`: the content as the editor formats it. */
-  private async changed(
-    projectId: string,
-    branch: string,
-    changes: { path: string; content: string | null }[],
-    reader: (path: string) => Promise<string | undefined>,
-  ) {
-    const formatted = await this.formatted(projectId, branch, changes);
-    const current = await Promise.all(formatted.map((change) => reader(change.path)));
-    return formatted.filter((change, index) => (change.content ?? undefined) !== current[index]);
   }
 
   /**
@@ -1575,8 +1506,7 @@ export class ProjectExtensionsService {
       // Permissions, and the rules Scope marks.
       ROLES_FILE,
       PERMISSIONS_FILE,
-      // Those of the others too: a package one of them needs stays in the application.
-      ...Object.keys(lock.extensions).map((slug) => `packages/${slug}/package.json`),
+      ...sharingFiles(lock),
       ...slugs.flatMap((slug) => [
         `packages/${slug}/package.json`,
         `packages/${slug}/tsconfig.json`,
@@ -1644,6 +1574,12 @@ export class ProjectExtensionsService {
           }
         : {}),
     };
+  }
+
+  /** The lock as the editor shows it, its drafts over the branch: what the next change starts from. */
+  private async shownLock(projectId: string, branch: string) {
+    const { read } = await this.drafts.shown(projectId, branch);
+    return this.lockOf(projectId, branch, async (path) => (await read(path))?.content);
   }
 
   private async lockOf(

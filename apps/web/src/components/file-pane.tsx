@@ -5,20 +5,13 @@ import {
   constraintsOf,
   declarationGaps,
   eventsOfApp,
-  fieldKindOf,
   type IndexedEvent,
   type IndexedTable,
   type IndexedWorkflow,
   KEPT_VERSION,
   moveRouteBefore,
   kindOfPath,
-  namesAt,
-  rowNames,
   type OutlineNode,
-  type ScopeName,
-  tableOf,
-  tableReferenceOf,
-  toolNames,
   turnProblems,
   type Problem,
   walkOutline,
@@ -28,8 +21,6 @@ import { draftConflicts } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import {
-  CloudCheck,
-  CloudOff,
   Code,
   Columns2,
   Eye,
@@ -38,7 +29,6 @@ import {
   FileX,
   GitMerge,
   List,
-  LoaderCircle,
   Search,
   Table,
   Trash2,
@@ -86,7 +76,8 @@ import type { Constrain } from "#src/components/field-constraints";
 import { fieldEditOf } from "#src/components/field-edit";
 import type { AddField } from "#src/components/field-table";
 import type { Cursor, FileEditorHandle } from "#src/components/file-editor";
-import { Notice, RetryCountdown } from "#src/components/file-notices";
+import { SaveStatus, ViewSwitch } from "#src/components/file-header-parts";
+import { Notice } from "#src/components/file-notices";
 import { FileStatusBar, type LanguageServer } from "#src/components/file-status-bar";
 import { FlowCharts } from "#src/components/flow-charts";
 import { GiveUpDraftDialog } from "#src/components/give-up-draft-dialog";
@@ -102,14 +93,8 @@ import {
 } from "#src/components/organigram/add-part-menu";
 import { ChartPane } from "#src/components/organigram/chart-pane";
 import { useConstants } from "#src/components/organigram/constants";
-import {
-  completerIn,
-  diagnoserIn,
-  useExpressionDocument,
-  valueStart,
-} from "#src/components/organigram/expression-completion";
+import { useExpressionDocument } from "#src/components/organigram/expression-completion";
 import { routesOf } from "#src/components/organigram/http-routes";
-import { missingRequired } from "#src/components/organigram/missing-columns";
 import { useChosenParts } from "#src/components/organigram/moving/use-chosen-parts";
 import { useUndoKeys } from "#src/components/organigram/moving/use-undo-keys";
 import { type OpenFor } from "#src/components/organigram/node-menu";
@@ -122,7 +107,7 @@ import type {
 import { partHolding, partName } from "#src/components/organigram/problem-mark";
 import { StepDrawer } from "#src/components/organigram/step-drawer";
 import { useVisualEdits } from "#src/components/organigram/use-visual-edits";
-import { columnValueType, summable } from "#src/components/organigram/value-types";
+import { summable } from "#src/components/organigram/value-types";
 import {
   showsSource,
   WorkflowDocumentation,
@@ -135,26 +120,22 @@ import { ReferencesPanel } from "#src/components/references-panel";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { SavedElsewhere } from "#src/components/saved-elsewhere";
 import { useServiceProblems } from "#src/components/service-problems";
-import { tableEditsOf } from "#src/components/table-edits";
-import { TableForm } from "#src/components/table-form";
+import { TableForms } from "#src/components/table-forms";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { TabList } from "#src/components/ui/page-tabs";
-import { Segmented } from "#src/components/ui/segmented";
 import { SplitPane } from "#src/components/ui/split-pane";
 import { Status } from "#src/components/ui/status";
 import { textLink } from "#src/components/ui/text-link";
 import { type CodeTarget, useCodeCommands } from "#src/components/use-code-commands";
 import { GUEST_LANGUAGE_IDS, LANGUAGE_IDS } from "#src/components/use-language-server";
 import { useWaitingSave } from "#src/components/use-waiting-save";
-import { WritersOnly } from "#src/components/writers-only";
+import { valuesContextOf } from "#src/components/values-context";
 import { answeredProblem } from "#src/lib/api-error";
 import { useFrameworkOf } from "#src/lib/applications-read";
-import { wordsOf } from "#src/lib/data/type-words";
-import { positionIn } from "#src/lib/editor/code-locations";
 import { draftQueue } from "#src/lib/editor/draft-queue";
 import {
   fileName,
@@ -720,35 +701,6 @@ export function FilePane({
     commands,
     languageReady: languageServer?.status === "ready",
   });
-  // The tables a column added here can point at: those of the other files of the branch, its
-  // drafts read; one of this file would point at itself, which Drizzle types only by hand.
-  const relationTargets = useMemo(
-    () =>
-      (index.data?.elements ?? [])
-        .flatMap((element) =>
-          element.kind === "table" && element.path !== path ? [tableReferenceOf(element)] : [],
-        )
-        .filter((reference) => reference !== undefined)
-        .toSorted((a, b) => a.name.localeCompare(b.name)),
-    [index.data, path],
-  );
-  // A column of a table of the file added, made optional, taken off, or renamed by TypeScript at
-  // its name, which renames the code that reads it too.
-  const tableEdits = tableEditsOf({
-    words: {
-      columnInCode: t("file.columnInCode"),
-      typedMeanwhile: (name) => t("code.typedMeanwhile", { name }),
-      notFollowed: (name, next) => t("code.fieldNotFollowed", { name, next }),
-    },
-    inTurn,
-    shownSettled,
-    fieldEdit: (edit) => fieldNow.current.edit(edit),
-    shown: () => fieldNow.current.shown,
-    visual,
-    commands,
-    text: elementFile?.text ?? "",
-    languageReady: languageServer?.status === "ready",
-  });
   const onAddField: AddField = (name) =>
     inTurn(async () => {
       await shownSettled();
@@ -1203,221 +1155,40 @@ export function FilePane({
       (elementFile && flow ? { text: elementFile.text, nodes: flow.outline } : undefined),
     [outline, elementFile, flow],
   );
-  const values = useMemo<ValuesContext | undefined>(() => {
-    if (!valued) return undefined;
-    // By its name, as the index resolved it from its import: two events of the application
-    // exported under the same local name are told apart.
-    const eventOf = (event?: string) => events.find((known) => known.name === event);
-    const fieldsOf = (event?: string) => eventOf(event)?.fields ?? [];
-    const elements = index.data?.elements ?? [];
-    // What a launched workflow takes: the schema of the event that starts it, else its own.
-    const launchedSchema = (slug?: string) => {
-      const launched = elements.find(
-        (element): element is IndexedWorkflow =>
-          element.kind === "workflow" && element.slug === slug,
-      );
-      if (launched?.trigger.type === "event") return eventOf(launched.trigger.event)?.schema;
-      return launched?.input;
-    };
-    const launchedFields = (slug?: string) =>
-      (launchedSchema(slug)?.fields ?? []).filter((field) => field.parent === undefined);
-    // Those of the event that starts it, else of the schema of its own a route's workflow has.
-    const own = workflow?.kind === "workflow" ? workflow.input : undefined;
-    const input = ((started ? started.schema : own)?.fields ?? []).filter(
-      (field) => field.parent === undefined,
-    );
-    const fieldTypes = Object.fromEntries(
-      input.flatMap((field) => {
-        const kind = fieldKindOf(field);
-        return kind
-          ? [[field.name, field.array ? t("file.listOf", { type: wordsOf(kind) }) : wordsOf(kind)]]
-          : [];
+  const values = useMemo<ValuesContext | undefined>(
+    () =>
+      valued &&
+      valuesContextOf({
+        path,
+        valued,
+        elements: index.data?.elements ?? [],
+        events,
+        workflows,
+        tables,
+        applications: JSON.parse(otherApis) as KnownApplication[],
+        workflow,
+        started,
+        expressions,
+        words: {
+          listOf: (type) => t("file.listOf", { type }),
+          elementOf: (kind) => t(`file.elementOf.${kind}`),
+        },
+        showCode: (line, character) => showCodeNow.current(line, character),
       }),
-    );
-    const fieldValueTypes = Object.fromEntries(
-      input.map((field) => [
-        field.name,
-        {
-          type: field.type,
-          array: field.array,
-          values: field.values,
-          format: field.format,
-          optional: field.optional,
-        },
-      ]),
-    );
-    // The signed-in user of the route, as the guard of the project gives it (ADR 0069).
-    const text = wordsOf("text");
-    const userFields = { id: text, name: text, role: "Role" };
-    const tools = toolNames(valued.text);
-    // An event, a table or a function the file imports has no type written: the selector said
-    // nothing of it (TB-10, #462). It says what it is.
-    const kinds = new Map(
-      elements.flatMap((element) =>
-        element.declaredAs === undefined ? [] : [[element.declaredAs, element.kind] as const],
-      ),
-    );
-    const typed = (name: ScopeName): ScopeName => {
-      const kind = name.origin === "module" && !name.type ? kinds.get(name.name) : undefined;
-      return kind ? { ...name, type: t(`file.elementOf.${kind}`) } : name;
-    };
-    // A row read has the columns of its table, without TypeScript to say so.
-    const rows = rowNames(valued.nodes, valued.text);
-    const withColumns = (name: ScopeName) => {
-      // A parameter given that row: its type names the step it comes from.
-      const method = /^Awaited<ReturnType<\w+\["(\w+)"\]>>$/.exec(name.type ?? "")?.[1];
-      // By name among what a step or a loop declares: a variable of a step's method may bear it too.
-      const declared = name.origin === "step" || name.origin === "loop";
-      const row = method
-        ? rows.steps.get(method)
-        : declared
-          ? rows.names.get(name.name)
-          : undefined;
-      if (!row || row.many || name.origin === "module") return typed(name);
-      const table = tableOf(path, row.database.table, elements);
-      if (table?.kind !== "table") return typed(name);
-      return {
-        ...name,
-        row: {
-          table: row.database.tableName ?? table.name,
-          fields: table.columns.map((column) => column.name),
-        },
-        fieldTypes: Object.fromEntries(table.columns.map((column) => [column.name, column.type])),
-        // What each column holds as Drizzle gives it: a column read by a step is as certain as a
-        // field of the input, so one that cannot be given to the field asked is refused (H2).
-        fieldValueTypes: Object.fromEntries(
-          table.columns.flatMap((column) => {
-            const held = columnValueType(column);
-            return held ? [[column.name, held]] : [];
-          }),
-        ),
-      };
-    };
-    return {
-      namesAt: (offset, call) =>
-        namesAt(valued.text, offset, call)
-          .filter((name) => name.origin !== "module" || !tools.has(name.name))
-          .map((name) =>
-            name.origin === "user"
-              ? { ...name, fieldTypes: userFields }
-              : // The input as the run takes it, or as a step it was given to takes it (`input: Input`):
-                // the same schema, whichever name says it (H2). Only that parameter bears the type `Input`:
-                // « New workflow » declares it, and no step or row is typed so.
-                name.whole || name.type === "Input"
-                ? { ...name, fieldTypes, fieldValueTypes }
-                : withColumns(name),
-          ),
-      inputFields: started ? started.fields : input.map((field) => field.name),
-      eventFields: (node) =>
-        node.kind === "launch"
-          ? launchedFields(node.workflow).map((field) => field.name)
-          : node.kind === "emit" || node.kind === "wait"
-            ? fieldsOf(node.event)
-            : [],
-      // A field of its own, not one of an object in it: the drawer gives only those.
-      eventField: (node, name) =>
-        node.kind === "launch"
-          ? launchedFields(node.workflow).find((field) => field.name === name)
-          : node.kind === "emit" || node.kind === "wait"
-            ? eventOf(node.event)?.schema?.fields.find(
-                (field) => field.parent === undefined && field.name === name,
-              )
-            : undefined,
-      workflows,
+    [
+      valued,
       events,
-      applications: JSON.parse(otherApis) as KnownApplication[],
-      // By the import of the file, as the index names the table: none when it does not know it.
+      workflows,
+      started,
+      workflow,
+      expressions,
+      path,
+      index.data,
       tables,
-      tableColumns: (node) => {
-        const table =
-          node.kind === "step" && node.database
-            ? tableOf(path, node.database.table, elements)
-            : undefined;
-        return table?.kind === "table" ? table.columns.map((column) => column.name) : [];
-      },
-      tableTypes: (node) => {
-        const table =
-          node.kind === "step" && node.database
-            ? tableOf(path, node.database.table, elements)
-            : undefined;
-        return table?.kind === "table"
-          ? Object.fromEntries(table.columns.map((column) => [column.name, column.type]))
-          : {};
-      },
-      tableFacts: (node) => {
-        const table =
-          node.kind === "step" && node.database
-            ? tableOf(path, node.database.table, elements)
-            : undefined;
-        return table?.kind === "table"
-          ? Object.fromEntries(
-              table.columns.map((column) => [
-                column.name,
-                {
-                  required: column.required,
-                  filled: column.filled,
-                  // No two rows share it: what an insert that updates can find the row by.
-                  key:
-                    column.unique === true ||
-                    column.primaryKey === true ||
-                    (table.indexes ?? []).some(
-                      ({ kind, columns }) =>
-                        kind === "unique" && columns.length === 1 && columns[0] === column.name,
-                    ),
-                },
-              ]),
-            )
-          : {};
-      },
-      missingColumns: (node) => {
-        if (node.kind !== "step" || !node.database) return [];
-        const table = tableOf(path, node.database.table, elements);
-        if (table?.kind !== "table") return [];
-        const facts = Object.fromEntries(
-          table.columns.map((column) => [column.name, { required: column.required }]),
-        );
-        return missingRequired(
-          node.database,
-          table.columns.map((column) => column.name),
-          facts,
-        );
-      },
-      // What a value of one of them is: a yes or no, one of its values, a moment (P15).
-      columnType: (node, name) => {
-        const table =
-          node.kind === "step" && node.database
-            ? tableOf(path, node.database.table, elements)
-            : undefined;
-        const column =
-          table?.kind === "table" ? table.columns.find((each) => each.name === name) : undefined;
-        return column && columnValueType(column);
-      },
-      completeAt: expressions ? completerIn(expressions, path, valued.text) : undefined,
-      diagnoseAt: diagnoserIn(expressions, path, valued.text),
-      // Found when it is asked for: the writer runs on the file once per click, not per render.
-      showAt:
-        (...places) =>
-        () => {
-          const { line, character } = positionIn(
-            valued.text,
-            valueStart(path, valued.text, places),
-          );
-          showCodeNow.current(line + 1, character);
-        },
-    };
-  }, [
-    valued,
-    events,
-    workflows,
-    started,
-    workflow,
-    expressions,
-    path,
-    index.data,
-    tables,
-    t,
-    otherApis,
-  ]);
+      t,
+      otherApis,
+    ],
+  );
 
   // What a link of the documentation can name: the workflows, routes and events of the branch.
   const targets = useMemo(() => linkTargets(index.data?.elements ?? []), [index.data]);
@@ -1823,59 +1594,12 @@ export function FilePane({
           <ElementHeading key={`${element.kind}:${element.at.from}`} element={element} />
         ))}
       </div>
-      {/* The live region says the state once; the countdown beside it is not read out each
-          second (F-editeur-etats). */}
-      <CutText
-        as="p"
-        role="status"
-        className={cn(
-          // Empty, it is a live region and nothing else: `-mr-2` takes back its gap of the row, so
-          // that the names and the tabs beside it do not have a hole between them.
-          "flex shrink-0 items-center gap-1 text-xs whitespace-nowrap empty:-mr-2",
-          retryAt === undefined ? "text-muted-foreground" : "text-status-waiting",
-        )}
-        title={
-          retryAt !== undefined
-            ? t("save.keptHere")
-            : hasDraft || save.state === "saving"
-              ? t("save.automatic")
-              : undefined
-        }
-      >
-        {save.state === "saving" ? (
-          <>
-            <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> {t("common:saving")}
-          </>
-        ) : retryAt !== undefined ? (
-          <>
-            <CloudOff aria-hidden className="size-3.5" /> {t("save.unsaved")}
-          </>
-        ) : hasDraft ? (
-          save.state === "saved" ? (
-            <>
-              <CloudCheck aria-hidden className="size-3.5" /> {t("save.saved")}
-            </>
-          ) : (
-            t("save.draft")
-          )
-        ) : (
-          ""
-        )}
-      </CutText>
-      {retryAt !== undefined && save.state !== "saving" && (
-        <>
-          <RetryCountdown key={retryAt} at={retryAt} />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="shrink-0"
-            title={t("save.now")}
-            onClick={() => queue.retryNow()}
-          >
-            {t("common:actions.retry")}
-          </Button>
-        </>
-      )}
+      <SaveStatus
+        state={save.state}
+        retryAt={retryAt}
+        hasDraft={hasDraft}
+        onRetry={() => queue.retryNow()}
+      />
       {hasDraft && !readOnly && (
         // Before the tabs, in the room the name leaves, and not after them: a draft appearing
         // pushes nothing, so a click meant for « Code » never falls on it (test of 2026-12-26;
@@ -1896,113 +1620,59 @@ export function FilePane({
         row keeps its height, so the tabs under it do not move, and the names get its room.
       */}
       {(workflow !== undefined || flows.length > 0) && (
-        <Segmented
+        <ViewSwitch
           className={stepsHidden ? "invisible -ml-2 max-w-0 overflow-hidden" : undefined}
           label={t("views.workflow")}
-          size="sm"
           value={view}
-          // Their icons only in a wide pane: in a narrow one, the names beside them get the room.
           options={[
-            {
-              value: "organigram",
-              label: t("views.flowchart"),
-              icon: <Workflow aria-hidden className="@max-5xl:hidden" />,
-            },
-            {
-              value: "pile",
-              label: t("views.stack"),
-              icon: <List aria-hidden className="@max-5xl:hidden" />,
-            },
-            {
-              value: "code",
-              label: t("views.code"),
-              icon: <Code aria-hidden className="@max-5xl:hidden" />,
-            },
+            { value: "organigram", label: t("views.flowchart"), icon: Workflow },
+            { value: "pile", label: t("views.stack"), icon: List },
+            { value: "code", label: t("views.code"), icon: Code },
           ]}
           onChange={(next) => setPreferences({ editorView: next })}
         />
       )}
       {event !== undefined && (
-        <Segmented
+        <ViewSwitch
           label={t("views.event")}
-          size="sm"
           value={eventView}
           options={[
-            {
-              value: "form",
-              label: t("views.form"),
-              icon: <List aria-hidden className="@max-5xl:hidden" />,
-            },
-            {
-              value: "code",
-              label: t("views.code"),
-              icon: <Code aria-hidden className="@max-5xl:hidden" />,
-            },
+            { value: "form", label: t("views.form"), icon: List },
+            { value: "code", label: t("views.code"), icon: Code },
           ]}
           onChange={(next) => setPreferences({ eventView: next })}
         />
       )}
       {tablesHere.length > 0 && (
-        <Segmented
+        <ViewSwitch
           label={t("views.table")}
-          size="sm"
           value={tableView}
           options={[
-            {
-              value: "form",
-              label: t("views.form"),
-              icon: <List aria-hidden className="@max-5xl:hidden" />,
-            },
-            {
-              value: "code",
-              label: t("views.code"),
-              icon: <Code aria-hidden className="@max-5xl:hidden" />,
-            },
+            { value: "form", label: t("views.form"), icon: List },
+            { value: "code", label: t("views.code"), icon: Code },
           ]}
           onChange={(next) => setPreferences({ tableView: next })}
         />
       )}
       {language === "csv" && (
-        <Segmented
+        <ViewSwitch
           label={t("views.csv")}
-          size="sm"
           value={csvView}
           options={[
-            {
-              value: "table",
-              label: t("views.rows"),
-              icon: <Table aria-hidden className="@max-5xl:hidden" />,
-            },
-            {
-              value: "source",
-              label: t("views.source"),
-              icon: <Code aria-hidden className="@max-5xl:hidden" />,
-            },
+            { value: "table", label: t("views.rows"), icon: Table },
+            { value: "source", label: t("views.source"), icon: Code },
           ]}
           onChange={(next) => setPreferences({ csvView: next })}
         />
       )}
       {markdown && (
-        <Segmented
+        <ViewSwitch
           label={t("views.markdown")}
-          size="sm"
           value={markdownView}
           options={[
-            {
-              value: "source",
-              label: t("views.source"),
-              icon: <Code aria-hidden className="@max-5xl:hidden" />,
-            },
-            {
-              value: "split",
-              label: t("views.split"),
-              icon: <Columns2 aria-hidden className="@max-5xl:hidden" />,
-            },
-            {
-              value: "preview",
-              label: t("views.preview"),
-              icon: <Eye aria-hidden className="@max-5xl:hidden" />,
-            },
+            { value: "source", label: t("views.source"), icon: Code },
+            { value: "split", label: t("views.split"), icon: Columns2 },
+            { value: "preview", label: t("views.preview"), icon: Eye },
           ]}
           onChange={(next) => setPreferences({ markdownView: next })}
         />
@@ -2177,26 +1847,30 @@ export function FilePane({
         </div>
       )}
       {tableForm && (
-        <div className="min-h-0 flex-1 overflow-auto" data-scroll="">
-          {/* Wider than a form of one column: the constraints and their buttons at the end of a row
-              were out of sight, in a page with room for them. */}
-          <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4">
-            {tablesHere.map((table, place) => (
-              <TableForm
-                key={table.declaredAs ?? place}
-                table={table}
-                place={place}
-                tables={relationTargets}
-                edits={tableEdits}
-                locked={locked}
-                oldVersionColumns={index.data?.oldVersionColumns}
-              />
-            ))}
-            <WritersOnly>
-              <p className="text-xs text-muted-foreground">{t("file.renameHint")}</p>
-            </WritersOnly>
-          </div>
-        </div>
+        <TableForms
+          projectId={project.id}
+          branch={branch}
+          path={path}
+          text={elementFile?.text ?? ""}
+          tables={tablesHere}
+          index={index.data}
+          writes={{
+            inTurn,
+            shownSettled,
+            fieldEdit: (edit) => fieldNow.current.edit(edit),
+            shown: () => fieldNow.current.shown,
+            visual,
+            commands,
+            languageReady: languageServer?.status === "ready",
+          }}
+          locked={locked}
+          settle={async () => {
+            await visual.settled();
+            saveNow();
+            await queue.idle();
+          }}
+          onWritten={(files) => (files.includes(path) ? takeSaved() : refreshList())}
+        />
       )}
       {csvTable && (
         <div className="min-h-0 flex-1 overflow-auto" data-scroll="">

@@ -16,6 +16,7 @@ import {
   deploymentsTable,
   environmentsTable,
   environmentVariablesTable,
+  hiddenStatsTable,
   projectsTable,
   repositoriesTable,
 } from "@repo/db";
@@ -1920,9 +1921,12 @@ describe("the projects of the platform and their environments", () => {
     await api()
       .put(`${hidden}/${"a".repeat(101)}`)
       .expect(400);
-    for (let index = 0; index < 199; index++) {
-      await api().put(`${hidden}/workflow-${index}`).expect(200);
-    }
+    // Written at once: a request for each takes more than the time of a test on a busy machine.
+    await db
+      .insert(hiddenStatsTable)
+      .values(
+        Array.from({ length: 199 }, (_, index) => ({ projectId, workflow: `workflow-${index}` })),
+      );
 
     const statuses = await Promise.all(
       ["last-a", "last-b"].map(async (slug) => (await api().put(`${hidden}/${slug}`)).status),

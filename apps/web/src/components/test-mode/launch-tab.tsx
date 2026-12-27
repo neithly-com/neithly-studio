@@ -10,11 +10,13 @@ import {
   startTestRun,
   useListEnvironmentRows,
   useReadApplicationRoutes,
+  useReadEnvironmentTables,
 } from "#src/api/generated/api";
 import type { TestAnswer } from "#src/api/generated/api.schemas";
 import { CodeTokens } from "#src/components/code-text";
 import { FormError } from "#src/components/form";
 import { routeOf } from "#src/components/routes";
+import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { useTestAction } from "#src/components/test-mode/use-test-action";
 import { Button } from "#src/components/ui/button";
 import { Combobox } from "#src/components/ui/combobox";
@@ -26,6 +28,12 @@ import { Textarea } from "#src/components/ui/textarea";
 import { TypeBadge } from "#src/components/ui/type-badge";
 import { i18n } from "#src/i18n/i18n";
 import { exampleOf, exampleOfFields, type JsonSchema, typeOf } from "#src/lib/data/json-schema";
+import {
+  findsPeople,
+  peopleTableOf,
+  personSaid,
+  TOOL_PEOPLE_TABLE,
+} from "#src/lib/data/people-table";
 import { rememberSent, type TestedApi, type TestedEnvironment } from "#src/lib/runs/test-mode";
 import { cn } from "#src/lib/utils";
 
@@ -415,8 +423,6 @@ function RequestHeaders({
   );
 }
 
-/** The table of the people who sign in to the applications of a project (ADR 0069). */
-const PEOPLE_TABLE = "auth_users";
 /** As many people as the list offers: a page of rows, those who came last. */
 const LISTED = 100;
 
@@ -435,12 +441,20 @@ function CallerField({
 }) {
   const { t } = useTranslation("testMode");
   const id = useId();
+  const tables = useReadEnvironmentTables(tested.projectId, tested.environmentId, {
+    query: { retry: false },
+  });
+  const health = useEnvironmentHealth(tested);
+  const found = findsPeople(tables, health);
+  const { name, columns, table } = peopleTableOf(tables.data?.tables ?? []);
+  // A table of the project may not say when a row was made.
+  const dated = !table || table.columns.some((column) => column.name === "created_at");
   const people = useListEnvironmentRows(
     tested.projectId,
     tested.environmentId,
-    PEOPLE_TABLE,
-    { limit: LISTED, sort: "created_at", order: "desc" },
-    { query: { retry: false } },
+    name,
+    { limit: LISTED, sort: dated ? "created_at" : columns.id, order: "desc" },
+    { query: { retry: false, enabled: found === "found" } },
   );
   const rows = people.data?.rows ?? [];
   return (
@@ -452,14 +466,14 @@ function CallerField({
         options={[
           { value: "", label: t("request.asNoOne") },
           ...rows.map((row) => ({
-            value: String(row.id),
-            label: String(row.name ?? row.id),
-            ...(typeof row.role === "string" && { hint: row.role }),
+            value: String(row[columns.id]),
+            label: personSaid(columns, row),
+            ...(name === TOOL_PEOPLE_TABLE && typeof row.role === "string" && { hint: row.role }),
           })),
         ]}
         onValueChange={onChange}
       />
-      {people.isError && !people.data && (
+      {((people.isError && !people.data) || found === "unread") && (
         <FieldError errors={[{ message: t("request.asFailed") }]} />
       )}
     </Field>

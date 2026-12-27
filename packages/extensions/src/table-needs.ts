@@ -54,6 +54,14 @@ export const needSchema = z.object({
 });
 export type TableNeed = z.infer<typeof needSchema>;
 
+/** What a type an extension brings says of itself, in its plan as in the lock. */
+export const typeFields = {
+  label: z.string().min(1).max(200),
+  /** For one table of the project, or for as many as it wants. */
+  unique: z.boolean(),
+  columns: z.array(needSchema),
+};
+
 /** The name of a type, that of its file: `groups` for `src/groups.type.ts`. */
 export const typeName = (file: string) =>
   file.slice(file.lastIndexOf("/") + 1).replace(/\.type\.ts$/, "");

@@ -48,6 +48,9 @@ export interface TypeMatch {
   }[];
 }
 
+/** A column of the display name of a person, in a table created for them. */
+const nameColumn = (name: string) => ({ name, type: "string" as const, optional: true });
+
 /** The table given the type, made when that is asked. */
 function tableFor(project: Project, match: TypeMatch) {
   if ("create" in match.table) {
@@ -56,7 +59,7 @@ function tableFor(project: Project, match: TypeMatch) {
     const taken = project.byName(name) ?? project.text(tablePathOf(name));
     const made: Creation =
       taken === undefined
-        ? createTable({ name, columns: [] }, schema)
+        ? createTable({ name, columns: (match.name ?? []).map(nameColumn) }, schema)
         : { refused: `The project has a table ${name}` };
     if ("refused" in made) {
       throw new Unmatched({ code: "tableNotCreated", table: name, reason: made.refused });
@@ -169,7 +172,7 @@ function match(
     table: table.declaredAs,
     from: tableImport(table.path),
     id: id.name,
-    name: [...(asked.name ?? [])],
+    name: [...(asked.name ?? before?.name ?? [])],
     columns,
     unanswered,
   });
