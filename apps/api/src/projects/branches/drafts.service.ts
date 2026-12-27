@@ -6,7 +6,6 @@ import {
   commitTitleProblem,
   type Draft,
   draftConflicts,
-  findSecrets,
   type deleteFileSchema,
   type RepositorySearch,
   type saveDraftSchema,
@@ -20,7 +19,10 @@ import { DB } from "#src/database";
 import { messageOf } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { composeRenames } from "#src/projects/branches/column-renames";
-import { DraftCommitChecks } from "#src/projects/branches/draft-commit-checks.service";
+import {
+  type Committer,
+  DraftCommitChecks,
+} from "#src/projects/branches/draft-commit-checks.service";
 import { DraftMovesService } from "#src/projects/branches/draft-moves.service";
 import { type Row, type Tx, draftOf, draftWhere, kindOf } from "#src/projects/branches/draft-rows";
 import { keptRuns } from "#src/projects/branches/kept-runs";
@@ -892,8 +894,7 @@ export class DraftsService {
     projectId: string,
     body: z.output<typeof commitDraftsSchema>,
     author: CommitAuthor,
-    /** An admin may allow an install script; whoever else commits may not (ADR 0089). */
-    admin: boolean,
+    by: Committer,
   ) {
     await this.repositories.existing(projectId);
     await this.branchCommits.refuseProtected(projectId, body.branch);
@@ -943,26 +944,10 @@ export class DraftsService {
       );
     }
     await this.checks.refuseIgnored(projectId, body.branch, rows, current);
-    await this.checks.refuseScriptAllowance(projectId, body.branch, rows, admin);
+    await this.checks.refuseScriptAllowance(projectId, body.branch, rows, by.admin);
     await this.checks.checkExtensionCommit(projectId, body.branch, paths, rows);
     const lockfileChecked = await this.checks.checkPackageCommit(projectId, body.branch, paths);
-    const found = findSecrets(
-      rows.flatMap((row) =>
-        row.encoding === "utf-8" && row.content !== null
-          ? [{ path: row.path, text: row.content }]
-          : [],
-      ),
-    );
-    if (found.length > 0 && body.acceptSecrets !== true) {
-      throw new ExecutorError(
-        409,
-        "secrets_found",
-        `May hold a secret, which a commit keeps in the history for good: ${found.map((finding) => `${finding.path} line ${finding.line} (${finding.kind})`).join(", ")}. Untick or discard the file and use a variable of the environment; to commit anyway, send acceptSecrets`,
-        undefined,
-        undefined,
-        found,
-      );
-    }
+    await this.checks.refuseWarnings(projectId, body, rows, { commit: status.head, by });
     // The empty `.gitkeep` that « Nouveau dossier » writes holds a folder git would not keep: once
     // the commit adds another file under that folder, it holds nothing, and it went in all the
     // same (test of 2026-12-13, J41). Left out, its draft is given up with the others.

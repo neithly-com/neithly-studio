@@ -3,7 +3,9 @@ import { LOCK_FILE } from "@repo/extensions/apply";
 import { lockProblems } from "@repo/extensions/dependencies";
 import { readLock } from "@repo/extensions/lock";
 import {
+  type BranchComparison,
   hasConflictMarks,
+  type HeldWarning,
   type mergeMergeRequestSchema,
   type resolveConflictsSchema,
 } from "@repo/schemas";
@@ -13,6 +15,7 @@ import { bestEffort, inBackground, messageOf } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftMigrationsService } from "#src/projects/branches/draft-migrations.service";
 import { lockFixes } from "#src/projects/branches/lock-fixes";
+import { KeyWarnings } from "#src/projects/confirmations/key-warnings.service";
 import { DevService } from "#src/projects/dev/dev.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
 import { ExecutorClient, ExecutorError, isMissing } from "#src/projects/repository/executor-client";
@@ -37,6 +40,7 @@ export class BranchMergesService {
     @Inject(BranchCommits) private readonly branchCommits: BranchCommits,
     @Inject(DevService) private readonly dev: DevService,
     @Inject(DraftMigrationsService) private readonly migrations: DraftMigrationsService,
+    @Inject(KeyWarnings) private readonly keyWarnings: KeyWarnings,
   ) {}
 
   /** The branches as the remote has them now, when there is one: a project without it is local. */
@@ -99,6 +103,26 @@ export class BranchMergesService {
     };
   }
 
+  /**
+   * What the migrations a merge brings may do to the rows of the target, for an API key. Read on the
+   * heads it expects, which the merge itself holds to: what is judged here is what is merged.
+   */
+  private async migrationWarnings(
+    projectId: string,
+    source: string,
+    target: string,
+    expected: { source: string; target: string | null },
+    compared?: BranchComparison,
+  ): Promise<HeldWarning[]> {
+    const comparison = compared ?? (await this.executor.compare(projectId, source, target));
+    if (comparison.source.head !== expected.source || comparison.target.head !== expected.target) {
+      throw new ExecutorError(409, "branch_moved", "A branch moved since: compare them again");
+    }
+    const { migrations } = await this.neverApplied(projectId, target, comparison);
+    const warnings = migrations.flatMap((one) => one.warnings);
+    return warnings.length > 0 ? [{ kind: "migrations", warnings }] : [];
+  }
+
   /** Whether the migrations apply once merged: a warning, which refuses nothing. */
   async checkMigrations(projectId: string, source: string, target: string) {
     await this.fresh(projectId);
@@ -126,9 +150,19 @@ export class BranchMergesService {
     target: string,
     body: z.output<typeof resolveConflictsSchema>,
     author: CommitAuthor,
+    viaKey = false,
   ) {
     await this.repositories.existing(projectId);
     await this.branchCommits.refuseProtected(projectId, source);
+    // It merges the target into the source: what the target brings there is held as any merge is.
+    if (viaKey) {
+      const { expected } = body;
+      const heads = { source: expected.target, target: expected.source };
+      this.keyWarnings.refuse(
+        "Conflicts not settled",
+        await this.migrationWarnings(projectId, target, source, heads),
+      );
+    }
     const marked = body.files.filter(
       (file) => "content" in file && hasConflictMarks(file.content, source, target),
     );
@@ -185,6 +219,13 @@ export class BranchMergesService {
     const comparison = await this.executor.compare(projectId, source, target);
     this.branchCommits.refuseMarked(comparison);
     const unwritten = await this.branchCommits.refuseUnwritten(projectId, comparison);
+    if (viaKey) {
+      const { expected } = body;
+      this.keyWarnings.refuse("Not merged", [
+        ...(await this.migrationWarnings(projectId, source, target, expected, comparison)),
+        ...(await this.keyWarnings.ofCommit(projectId, source, expected.source)),
+      ]);
+    }
     let merged;
     try {
       merged = await this.repositories.mergeBranches(projectId, {

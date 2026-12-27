@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { migrationWarningSchema } from "./repository";
 import { secretFindingSchema } from "./secrets";
 
 /** What failed with the repository, for the page to say it. */
@@ -80,9 +81,35 @@ export const REPOSITORY_PROBLEMS = [
   "too_nested",
   /** The formatter did not start, or did not answer in time. */
   "formatter_unavailable",
+  /**
+   * Asked with an API key, and held by warnings only a person may go past: `warnings` say which
+   * (ADR 0111).
+   */
+  "confirmation_required",
+  /**
+   * Asked with an API key before the checks of the code ended: they are run first, or waited for
+   * when `jobId` gives the ones that run.
+   */
+  "checks_needed",
 ] as const;
 
 export const repositoryProblemSchema = z.enum(REPOSITORY_PROBLEMS);
+
+/**
+ * What holds an action asked with an API key until a person looks at it (ADR 0111): the API reads
+ * it itself, whatever the caller says it checked.
+ */
+export const heldWarningSchema = z.discriminatedUnion("kind", [
+  /** The migrations a merge brings may fail on the rows already there, or lose data. */
+  z.object({ kind: z.literal("migrations"), warnings: z.array(migrationWarningSchema).min(1) }),
+  /** The checks of the code did not pass: the job that says why, and the step it stopped on. */
+  z.object({ kind: z.literal("checks_failed"), jobId: z.uuid(), step: z.string().optional() }),
+  /** The drafts look like they hold a secret. */
+  z.object({ kind: z.literal("secrets"), findings: z.array(secretFindingSchema).min(1) }),
+  /** Dev is held: the migration of its branch could not be written. */
+  z.object({ kind: z.literal("migration_unwritten") }),
+]);
+export type HeldWarning = z.infer<typeof heldWarningSchema>;
 
 export const repositoryErrorSchema = z.object({
   statusCode: z.int(),
@@ -98,6 +125,10 @@ export const repositoryErrorSchema = z.object({
   said: z.string().optional(),
   /** Where a commit looks like it holds a secret (`secrets_found`). */
   findings: z.array(secretFindingSchema).optional(),
+  /** What only a person may go past (`confirmation_required`). */
+  warnings: z.array(heldWarningSchema).optional(),
+  /** The checks that run already (`checks_needed`). */
+  jobId: z.uuid().optional(),
 });
 
 export type RepositoryProblem = z.infer<typeof repositoryProblemSchema>;

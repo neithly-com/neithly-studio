@@ -16,6 +16,7 @@ import { and, eq, TransactionRollbackError } from "drizzle-orm";
 import { DB } from "#src/database";
 import { type ApiEnv, ENV } from "#src/env";
 import { bestEffort, inBackground, messageOf } from "#src/projects/background";
+import { KeyWarnings } from "#src/projects/confirmations/key-warnings.service";
 import type { DevEnvironment, DevPlan } from "#src/projects/dev/dev-plan";
 import { storedVariables } from "#src/projects/dev/stored-variables";
 import {
@@ -59,6 +60,7 @@ export class DevService {
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
     @Inject(ExtensionStore) private readonly extensions: ExtensionStore,
+    @Inject(KeyWarnings) private readonly keyWarnings: KeyWarnings,
     @Inject(ENV) env: ApiEnv,
   ) {
     this.host = new URL(env.EXECUTOR_URL).hostname;
@@ -372,12 +374,20 @@ export class DevService {
   /**
    * « Redéployer »: Dev deployed again from the head of its branch, its job to follow. Held as a
    * commit is when the migration of the branch could not be written: whoever was told so may have
-   * no other way to bring a fix to Dev, and asks for it `anyway`, « Déployer quand même ».
+   * no other way to bring a fix to Dev, and asks for it `anyway`, « Déployer quand même ». An API
+   * key does not go past it: its deploy is held like any other, and says so.
    */
-  async deployNow(projectId: string, environmentId: string, { anyway }: { anyway: boolean }) {
+  async deployNow(
+    projectId: string,
+    environmentId: string,
+    { anyway, viaKey }: { anyway: boolean; viaKey: boolean },
+  ) {
     await devEnvironmentOf(this.db, projectId, environmentId);
-    const job = await this.redeploy(projectId, { anyway });
+    const job = await this.redeploy(projectId, { anyway: anyway && !viaKey });
     if (!job) throw missing("notDeployedByTool");
+    if (viaKey && anyway && job.held !== undefined) {
+      this.keyWarnings.refuse("Not deployed", [{ kind: "migration_unwritten" }]);
+    }
     return job;
   }
 

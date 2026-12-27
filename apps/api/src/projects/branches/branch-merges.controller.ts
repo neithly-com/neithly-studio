@@ -154,7 +154,14 @@ export class BranchMergesController {
     @Body({ schema: resolveConflictsSchema }) body: ResolveConflicts,
     @Req() request: SignedInRequest,
   ) {
-    return this.merges.resolve(projectId, source, target, body, commitAuthorOf(request));
+    return this.merges.resolve(
+      projectId,
+      source,
+      target,
+      body,
+      commitAuthorOf(request),
+      request.viaKey === true,
+    );
   }
 
   /** A fast-forward, else a merge commit; then the target pushed when there is a remote. */
