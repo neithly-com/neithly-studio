@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { rm } from "node:fs/promises";
+import { rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import { isIndexSource } from "@repo/element-index";
 
 import { CommandError, type CommandResult, type Conversation, GIT_DEV_NULL } from "#src/command";
 import { branchName, InvalidRequest, objectId, repoPath } from "#src/names";
+import { CommitMemory, readBranches, readDefaultBranch, readHead } from "#src/repository-refs";
 
 /** What the API asked for does not exist: a 404, `no_workspace` when the project has none. */
 export class NotFound extends Error {
@@ -284,6 +285,19 @@ function remoteFailure(error: unknown): never {
 }
 
 /**
+ * What a commit holds does not change: the entries of one of its folders, and the paths of its
+ * files, are kept by commit (and by repository: two repositories can hold one commit). A branch
+ * that moves is another commit, so a read after a write, a branch change or a push from outside
+ * never finds the old state; nothing here is ever invalidated.
+ */
+const treeMemory = new CommitMemory<readonly TreeEntry[]>(400);
+const filesMemory = new CommitMemory<readonly string[]>(24);
+/** The remote of a repository and the mark of its `config` when it was read. */
+const remotes = new Map<string, { mark: string; url: string | null }>();
+/** Not kept past this many paths: a very large repository would hold the memory. */
+const FILES_KEPT_UP_TO = 20_000;
+
+/**
  * The git repository of a project: bare, so that every branch is read and committed without a
  * checkout, and two actions on two branches never step on each other's files.
  */
@@ -296,7 +310,11 @@ export class Repository {
   ) {}
 
   async defaultBranch() {
-    return (await this.git(["symbolic-ref", "--short", "HEAD"])).stdout.toString().trim();
+    // Read from `HEAD`, which git writes; git itself when it is anything but a plain branch.
+    return (
+      (await readDefaultBranch(this.dir)) ??
+      (await this.git(["symbolic-ref", "--short", "HEAD"])).stdout.toString().trim()
+    );
   }
 
   async setDefaultBranch(name: string) {
@@ -304,6 +322,8 @@ export class Repository {
   }
 
   async branches() {
+    const read = await readBranches(this.dir);
+    if (read !== undefined) return read;
     const { stdout } = await this.git([
       "for-each-ref",
       "--format=%(refname:short)%00%(objectname)",
@@ -321,6 +341,8 @@ export class Repository {
 
   /** The commit a branch points to, or null when the branch does not exist. */
   async head(branch: string) {
+    const read = await readHead(this.dir, branchName(branch));
+    if (read !== undefined) return read;
     try {
       const { stdout } = await this.git([
         "rev-parse",
@@ -467,6 +489,9 @@ export class Repository {
   async tree(branch: string, path: string) {
     const folder = repoPath(path, { allowRoot: true });
     const head = await this.requireHead(branch);
+    const key = `${this.dir}\0${head}\0${folder}`;
+    const kept = treeMemory.get(key);
+    if (kept !== undefined) return [...kept];
     const type = await this.typeOf(head, folder);
     if (type === null) throw new NotFound(`No folder ${folder} on ${branch}`);
     if (type !== "tree") throw new InvalidRequest(`${folder} is not a folder`);
@@ -492,10 +517,12 @@ export class Repository {
         size: entryType === "file" ? Number(size) : null,
       };
     });
-    return entries.toSorted(
+    const sorted = entries.toSorted(
       (a, b) =>
         Number(b.type === "folder") - Number(a.type === "folder") || a.name.localeCompare(b.name),
     );
+    treeMemory.set(key, sorted);
+    return [...sorted];
   }
 
   /**
@@ -504,16 +531,21 @@ export class Repository {
    */
   async files(branch: string, limit: number) {
     const head = await this.requireHead(branch);
-    const { stdout } = await this.git(["ls-tree", "-r", "-z", head], {
-      maxOutput: 64 * 1024 * 1024,
-    });
-    const paths = recordsOf(stdout).flatMap((record) => {
-      const {
-        fields: [, kind],
-        path,
-      } = entryOf(record);
-      return kind === "blob" && !path.includes("node_modules/") ? [path] : [];
-    });
+    const key = `${this.dir}\0${head}`;
+    let paths = filesMemory.get(key);
+    if (paths === undefined) {
+      const { stdout } = await this.git(["ls-tree", "-r", "-z", head], {
+        maxOutput: 64 * 1024 * 1024,
+      });
+      paths = recordsOf(stdout).flatMap((record) => {
+        const {
+          fields: [, kind],
+          path,
+        } = entryOf(record);
+        return kind === "blob" && !path.includes("node_modules/") ? [path] : [];
+      });
+      if (paths.length <= FILES_KEPT_UP_TO) filesMemory.set(key, paths);
+    }
     return { head, paths: paths.slice(0, limit), truncated: paths.length > limit };
   }
 
@@ -1062,10 +1094,27 @@ export class Repository {
   }
 
   async remoteUrl() {
+    // Kept while the file `config` is the very file it was read from: git writes it through a
+    // lock and a rename, so a changed remote is another inode, another change time.
+    const config = await stat(join(this.dir, "config"), { bigint: true }).catch(() => undefined);
+    const mark =
+      config === undefined
+        ? undefined
+        : `${config.ino}:${config.size}:${config.mtimeNs}:${config.ctimeNs}`;
+    const kept = mark === undefined ? undefined : remotes.get(this.dir);
+    if (kept !== undefined && kept.mark === mark) return kept.url;
     try {
-      return (await this.git(["config", "--get", "remote.origin.url"])).stdout.toString().trim();
+      const url = (await this.git(["config", "--get", "remote.origin.url"])).stdout
+        .toString()
+        .trim();
+      // Read again after the stat: a change between the two leaves another mark behind.
+      if (mark !== undefined) remotes.set(this.dir, { mark, url });
+      return url;
     } catch (error) {
-      if (error instanceof CommandError && error.reason === "exit") return null;
+      if (error instanceof CommandError && error.reason === "exit") {
+        if (mark !== undefined) remotes.set(this.dir, { mark, url: null });
+        return null;
+      }
       throw error;
     }
   }

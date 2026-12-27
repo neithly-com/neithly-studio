@@ -16,8 +16,7 @@ import {
 } from "./source-tokens";
 
 /**
- * The point of an application that takes the workflows of an extension. No kind declares it yet: an
- * update would lose the runs under way, whose code it replaces, until it keeps the old one (#1940).
+ * The point of an application that takes the workflows of an extension.
  */
 export const WORKFLOWS_POINT = "workflow.definitions@1";
 

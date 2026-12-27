@@ -9,6 +9,7 @@ import {
   getListProjectsQueryKey,
   getReadDevVariablesQueryKey,
   getReadEnvironmentHealthQueryKey,
+  getReadEnvironmentVariablesQueryKey,
   saveEnvironment,
   useGetRepository,
 } from "#src/api/generated/api";
@@ -281,6 +282,10 @@ export function EnvironmentForm({
       // The bar said what the old settings answered until the next read.
       void queryClient.invalidateQueries({
         queryKey: getReadEnvironmentHealthQueryKey(project.id, environment.id),
+      });
+      // The pages that name a variable with no value read it again when they are opened.
+      void queryClient.invalidateQueries({
+        queryKey: getReadEnvironmentVariablesQueryKey(project.id, environment.id),
       });
       if (!stays(from)) {
         // Left meanwhile: saved all the same, and the viewer stays where they went.

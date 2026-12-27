@@ -60,6 +60,7 @@ import {
 import { Formatter } from "#src/projects/repository/formatter";
 import { ignorePatternsOf, isIgnored } from "#src/projects/repository/ignored-paths";
 import { KeyVault, repositoryBinding } from "#src/projects/repository/key-vault";
+import { RemoteAddresses } from "#src/projects/repository/remote-addresses";
 import { HostClient, recognizeHost } from "#src/projects/repository/repository-hosts";
 import { conventionOf, hostOf, type Row } from "#src/projects/repository/repository-row";
 import { found, missing } from "#src/refusals";
@@ -167,6 +168,7 @@ export class RepositoryService {
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
     @Inject(Formatter) private readonly formatter: Formatter,
     @Inject(HostClient) private readonly hosts: HostClient,
+    @Inject(RemoteAddresses) private readonly addresses: RemoteAddresses,
     @Inject(ExtensionStore) private readonly extensions: ExtensionStore,
   ) {}
 
@@ -481,6 +483,8 @@ export class RepositoryService {
     if (await this.row(projectId)) {
       throw new ExecutorError(409, "workspace_exists", "The project has a repository already");
     }
+    // Whether it is cloned (`start: remote`) or linked to a repository made from scratch.
+    if (body.remote) await this.addresses.allow(body.remote.url);
     let workspace: ExecutorWorkspace;
     // A core with no database has no migration to write.
     let coreOnly = false;
@@ -624,6 +628,7 @@ export class RepositoryService {
     if (row.remoteUrl !== null) {
       throw new ExecutorError(409, "has_remote", "The project has a remote repository already");
     }
+    await this.addresses.allow(remote.url);
     const { ci, ...address } = remote;
     const workspace = await this.executor.linkRemote(projectId, {
       ...address,

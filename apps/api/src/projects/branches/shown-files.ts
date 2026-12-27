@@ -1,6 +1,8 @@
 import { type Db, draftsTable } from "@repo/db";
+import type { RepositoryFile } from "@repo/schemas";
 import { and, eq } from "drizzle-orm";
 
+import { Kept } from "#src/projects/kept";
 import { type ExecutorClient, ifMissing } from "#src/projects/repository/executor-client";
 
 /** What the editor shows of a file: its draft, or the file of the branch. */
@@ -36,9 +38,26 @@ export async function shownFiles(
         previous: draft.updatedAt.toISOString(),
       };
     }
-    const file = await executor.file(projectId, branch, path, head).catch(ifMissing);
+    const file = await fileAt(executor, { projectId, branch, head, path });
     return !file || file.content === null
       ? undefined
       : { content: file.content, base: head, baseSha: file.sha, previous: null };
   };
+}
+
+/** The files read at a commit, or known to be absent there: a commit never changes. */
+const read = new WeakMap<ExecutorClient, Kept<RepositoryFile | undefined>>();
+
+async function fileAt(
+  executor: ExecutorClient,
+  { projectId, branch, head, path }: Record<"projectId" | "branch" | "head" | "path", string>,
+) {
+  const kept = read.get(executor) ?? new Kept();
+  read.set(executor, kept);
+  const key = `${projectId} ${head} ${path}`;
+  const known = kept.get(key);
+  if (known) return known.value;
+  const file = await executor.file(projectId, branch, path, head).catch(ifMissing);
+  kept.keep(key, file, file?.content?.length ?? 0);
+  return file;
 }
