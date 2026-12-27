@@ -2,10 +2,10 @@ import { useLayoutEffect, useSyncExternalStore } from "react";
 
 import { shownLanguage } from "#src/i18n/i18n";
 import { formatMs, perLanguage } from "#src/lib/format";
+import type { Preferences } from "#src/lib/preferences";
 
 /** How an absolute date is written: in the time of this browser, or in UTC. */
 export type TimeZone = "local" | "utc";
-import type { Preferences } from "#src/lib/preferences";
 
 // Dates and durations as a viewer chose to read them: relative or absolute, local or UTC. Every
 // relative date of the page is moved on by one clock, not one timer each.
