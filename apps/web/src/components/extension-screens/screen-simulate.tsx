@@ -135,12 +135,25 @@ export function SimulateView({
   const simulate = useSimulateExtension();
   // A replay has its own mutation: starting one on `simulate` would clear the result on screen.
   const replayer = useSimulateExtension();
-  // With `roleFrom` / `profilesFrom`, the role and profiles are the person's own, read on Dev.
-  const ownRole = usePersonRows(where, component.roleFrom, person);
-  const ownProfiles = usePersonRows(where, component.profilesFrom, person);
-  const ofPerson = component.roleFrom !== undefined || component.profilesFrom !== undefined;
-  const chosen = component.roleFrom ? (ownRole.values[0] ?? "") : role || roles[0]?.value || "";
-  const profilesNow = component.profilesFrom ? ownProfiles.values : picked;
+  // With `roleFrom` / `profilesFrom`, the role and profiles are the person's own, read on Dev: for
+  // a user chosen with the switch, never for a group (its role and profiles are picked), and the
+  // profiles, with the switch, only where their extension is there to name them (a `personFrom` screen
+  // keeps reading them, and says when it cannot).
+  const ownMode = !choose || by === "person";
+  const readsRole = component.roleFrom !== undefined && ownMode;
+  const readsProfiles =
+    component.profilesFrom !== undefined &&
+    ownMode &&
+    (component.personFrom !== undefined || profiles.length > 0);
+  const ownRole = usePersonRows(where, readsRole ? component.roleFrom : undefined, person);
+  const ownProfiles = usePersonRows(
+    where,
+    readsProfiles ? component.profilesFrom : undefined,
+    person,
+  );
+  const ofPerson = readsRole || readsProfiles;
+  const chosen = readsRole ? (ownRole.values[0] ?? "") : role || roles[0]?.value || "";
+  const profilesNow = readsProfiles ? ownProfiles.values : picked;
   const result = simulate.data;
   // Likewise « Comes from »: only where the simulator says what gives each answer.
   const sourced = result?.rows.some((row) => row.from || row.refused?.length) ?? false;
@@ -215,12 +228,12 @@ export function SimulateView({
                 ? t("simulate.readFailed")
                 : ownRole.loading || ownProfiles.loading
                   ? t("simulate.reading")
-                  : component.roleFrom && chosen === ""
+                  : readsRole && chosen === ""
                     ? t("simulate.noRole")
                     : t("simulate.ofPerson")}
           </p>
         )}
-        {!component.roleFrom && (
+        {!readsRole && (
           <label className="flex flex-col gap-1 text-sm text-muted-foreground">
             {t("simulate.role")}
             <Select value={chosen} onChange={(event) => setRole(event.target.value)}>
@@ -232,7 +245,7 @@ export function SimulateView({
             </Select>
           </label>
         )}
-        {profiles.length > 0 && !component.profilesFrom && (
+        {profiles.length > 0 && !readsProfiles && (
           <div className="flex flex-col gap-1 text-sm text-muted-foreground">
             {t("simulate.profiles")}
             <div
