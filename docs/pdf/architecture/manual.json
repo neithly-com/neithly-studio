@@ -1,0 +1,21 @@
+{
+  "title": "Architecture and how it works",
+  "subtitle": "How Neithly Studio is built and how it runs, explained from the start",
+  "footer": "Neithly Studio · Architecture",
+  "contentsTitle": "What this manual covers",
+  "contentsLead": "From the single image to the decisions behind it, in the order the pieces meet.",
+  "output": "neithly-studio-architecture.pdf",
+  "chapters": [
+    "01-overview.md",
+    "02-the-single-image.md",
+    "03-console-api-and-execution-server.md",
+    "04-projects-applications-environments.md",
+    "05-the-generated-project.md",
+    "06-workflows-and-runs.md",
+    "07-extensions.md",
+    "08-security.md",
+    "09-backup-and-updates.md",
+    "10-glossary.md",
+    "11-going-further.md"
+  ]
+}

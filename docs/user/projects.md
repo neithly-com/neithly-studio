@@ -19,7 +19,7 @@ Each folder of `apps/` is an application.
 
 > A FastAPI application has its health, its admin API and its logs, and reads the tables of the project through SQLAlchemy. Workflows and events stay in the NestJS APIs.
 
-Committed on the branch of Dev, it runs there at once, before any merge. Deleted on that branch, it stops there, and stays in the project as long as the default branch has it.
+An API committed on the branch of Dev runs there at once, before any merge. Deleted on that branch, it stops there, and stays in the project as long as the default branch has it. Dev does not run a website yet: the tool lists it on the project page, and in Staging and Production it checks the address you give.
 
 The tool also finds the applications you add to the repository yourself, on the default branch and on the branch of Dev. When it does not recognise a folder, the project settings say why.
 

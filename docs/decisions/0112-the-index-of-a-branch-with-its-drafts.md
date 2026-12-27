@@ -1,4 +1,4 @@
-# 0107. The index of a branch with its drafts
+# 0112. The index of a branch with its drafts
 
 Date: 27 December 2026. Status: accepted (the diagram below approved by the owner on 26 December 2026), built. Completes 0020
 
