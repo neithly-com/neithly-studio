@@ -1,7 +1,7 @@
 import "./styles.css";
 import type { AdminApp } from "@repo/schemas";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import {
@@ -774,7 +774,7 @@ describe("the test mode of the editor", () => {
 
   describe("the person a route is called as", () => {
     /** The route of create-order asks for a signed-in user; these people signed in to Local. */
-    const signedIn = (rows: () => Response) =>
+    const signedIn = (rows: () => Response, revision = 27) =>
       worker.use(
         http.get("http://localhost:3000/swagger-json", () =>
           HttpResponse.json({
@@ -787,7 +787,7 @@ describe("the test mode of the editor", () => {
         http.get(`${ADMIN}/meta`, () =>
           HttpResponse.json({
             ...localMeta,
-            revision: 27,
+            revision,
             features: [...localMeta.features, "tables", "people", "test.as"],
           }),
         ),
@@ -827,13 +827,8 @@ describe("the test mode of the editor", () => {
       localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
       signedIn(() => new HttpResponse(null, { status: 500 }));
       let query = "";
-      const column = (name: string, type: string) => ({
-        name,
-        type,
-        notNull: true,
-        hasDefault: false,
-        primaryKey: name === "id",
-      });
+      const facts = { type: "text", notNull: true, hasDefault: false, primaryKey: false };
+      const columns = ["id", "prenom", "nom"].map((name) => ({ name, ...facts }));
       worker.use(
         http.get(`${ADMIN}/tables`, () =>
           HttpResponse.json({
@@ -841,7 +836,7 @@ describe("the test mode of the editor", () => {
             tables: [
               {
                 name: "clients",
-                columns: [column("id", "integer"), column("prenom", "text"), column("nom", "text")],
+                columns,
                 primaryKey: ["id"],
                 foreignKeys: [],
                 people: { id: "id", displayName: ["prenom", "nom"], blocked: [] },
@@ -865,9 +860,11 @@ describe("the test mode of the editor", () => {
         .toEqual({ method: "POST", path: "/orders", as: "7" });
     });
 
-    it("says when the people could not be read, and still sends the request", async () => {
+    // From revision 30 the project says which table holds them: `auth_users` is not looked at instead.
+    it.each([27, 30])("says they are unread, and still sends (revision %i)", async (revision) => {
       localStorage.setItem(`neithly-studio.local-key.${PROJECT}.${LOCAL}`, KEY);
-      signedIn(() => new HttpResponse(null, { status: 500 }));
+      const read = vi.fn(() => new HttpResponse(null, { status: 500 }));
+      signedIn(read, revision);
       const screen = await renderApp(page);
       await pick(screen.getByLabelText("Workflow"), /^Créer une commande/);
       await expect
@@ -876,6 +873,7 @@ describe("the test mode of the editor", () => {
       await expect
         .element(screen.getByRole("button", { name: "Envoyer la requête" }))
         .toBeEnabled();
+      expect(read.mock.calls.length > 0).toBe(revision < 30);
     });
 
     it("is not asked by a route that takes no signed-in user", async () => {

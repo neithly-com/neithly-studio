@@ -16,6 +16,7 @@ import type { TestAnswer } from "#src/api/generated/api.schemas";
 import { CodeTokens } from "#src/components/code-text";
 import { FormError } from "#src/components/form";
 import { routeOf } from "#src/components/routes";
+import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { useTestAction } from "#src/components/test-mode/use-test-action";
 import { Button } from "#src/components/ui/button";
 import { Combobox } from "#src/components/ui/combobox";
@@ -27,7 +28,12 @@ import { Textarea } from "#src/components/ui/textarea";
 import { TypeBadge } from "#src/components/ui/type-badge";
 import { i18n } from "#src/i18n/i18n";
 import { exampleOf, exampleOfFields, type JsonSchema, typeOf } from "#src/lib/data/json-schema";
-import { peopleTableOf, personSaid, TOOL_PEOPLE_TABLE } from "#src/lib/data/people-table";
+import {
+  PEOPLE_SAID_REVISION,
+  peopleTableOf,
+  personSaid,
+  TOOL_PEOPLE_TABLE,
+} from "#src/lib/data/people-table";
 import { rememberSent, type TestedApi, type TestedEnvironment } from "#src/lib/runs/test-mode";
 import { cn } from "#src/lib/utils";
 
@@ -438,6 +444,12 @@ function CallerField({
   const tables = useReadEnvironmentTables(tested.projectId, tested.environmentId, {
     query: { retry: false },
   });
+  const health = useEnvironmentHealth(tested);
+  // An older project has its people in `auth_users`; another one says where, which could not be read.
+  const known =
+    tables.data !== undefined ||
+    (tables.isError &&
+      health.data?.applications.every(({ revision }) => (revision ?? 0) < PEOPLE_SAID_REVISION));
   const { name, columns, table } = peopleTableOf(tables.data?.tables ?? []);
   // A table of the project may not say when a row was made.
   const dated = !table || table.columns.some((column) => column.name === "created_at");
@@ -446,7 +458,7 @@ function CallerField({
     tested.environmentId,
     name,
     { limit: LISTED, sort: dated ? "created_at" : columns.id, order: "desc" },
-    { query: { retry: false, enabled: !tables.isPending } },
+    { query: { retry: false, enabled: known === true } },
   );
   const rows = people.data?.rows ?? [];
   return (
@@ -465,7 +477,7 @@ function CallerField({
         ]}
         onValueChange={onChange}
       />
-      {people.isError && !people.data && (
+      {((people.isError && !people.data) || (tables.isError && !known)) && (
         <FieldError errors={[{ message: t("request.asFailed") }]} />
       )}
     </Field>

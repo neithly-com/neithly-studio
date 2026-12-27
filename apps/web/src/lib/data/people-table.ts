@@ -3,6 +3,12 @@ import type { AdminRowsRowsItem, AdminTablesTablesItem } from "#src/api/generate
 /** The table the tool gives a project whose people sign in (ADR 0069), which alone has their role. */
 export const TOOL_PEOPLE_TABLE = "auth_users";
 
+/**
+ * The first revision whose admin API says which table holds the people: from this one on any other has
+ * none, `auth_users` included.
+ */
+export const PEOPLE_SAID_REVISION = 30;
+
 type PeopleColumns = NonNullable<AdminTablesTablesItem["people"]>;
 /** What a project older than revision 30 has: it says nothing, and its people are in that table. */
 const TOOL_COLUMNS: PeopleColumns = { id: "id", displayName: ["name"], blocked: ["blocked"] };
