@@ -1,0 +1,103 @@
+import { z } from "zod";
+
+import { secretFindingSchema } from "./secrets";
+
+/** What failed with the repository, for the page to say it. */
+export const REPOSITORY_PROBLEMS = [
+  /**
+   * The executor does not answer, or refuses the platform (its secret); or the API's formatter
+   * does not answer.
+   */
+  "executor_unavailable",
+  /** The remote refused the token. */
+  "remote_auth",
+  "remote_unreachable",
+  "remote_failed",
+  /** The remote moved since the last fetch. */
+  "remote_moved",
+  "remote_not_empty",
+  "has_remote",
+  "no_remote",
+  "workspace_exists",
+  /** The npm registry of the installation does not answer (ADR 0089). */
+  "registry_unavailable",
+  "branch_exists",
+  /** The branch moved since the change was made. */
+  "branch_moved",
+  "not_found",
+  "invalid",
+  "too_large",
+  /** The branch changed a draft's file since it started: merge it first. */
+  "draft_stale",
+  /** A draft still holds conflict markers. */
+  "draft_conflicts",
+  /** A draft is a file the `.gitignore` of the project leaves out, and the branch does not track. */
+  "draft_ignored",
+  /** A draft looks like it holds a secret: `findings` say where; sent again with `acceptSecrets`. */
+  "secrets_found",
+  /** The branch is the one of a protected environment: read only in the tool. */
+  "branch_protected",
+  /** The default branch is never deleted: the repository starts from it. */
+  "default_branch",
+  /** An environment runs the branch: it changes branch first. */
+  "branch_of_environment",
+  /** The branch has commits no other branch has: deleted only when told so. */
+  "branch_not_merged",
+  /** The history of the migrations is not as the tool knows it: it repairs none of it. */
+  "migrations_unreadable",
+  /** The migrations that block Dev are not those asked to go, or a deploy may be applying them. */
+  "migrations_changed",
+  "fix_refused",
+  /** An environment the tool does not deploy may have applied a migration asked to go. */
+  "migrations_elsewhere",
+  /** The title of a commit does not follow the convention of the project. */
+  "commit_convention",
+  /** A file a draft would create is on the branch already, or has a draft. */
+  "file_exists",
+  /** The draft a text was typed over was saved since, elsewhere: another tab, or someone else. */
+  "draft_changed",
+  /** The executor has no Postgres or no Valkey to make the bases of Dev in. */
+  "dev_unavailable",
+  /** Merging conflicts, in the files of `paths` (ADR 0029). */
+  "merge_conflict",
+  /** Two branches with no commit in common: never merged. */
+  "unrelated_histories",
+  /** The target has every commit of the source: nothing to merge. */
+  "up_to_date",
+  /** The remote refused a push: a protected branch, a hook. */
+  "remote_refused",
+  /** The token may not write the workflow files of GitHub Actions. */
+  "remote_workflows",
+  /** The migration of the last change of the tables of the source is being written: wait for it. */
+  "migration_writing",
+  /** It could not be written, and the target is the branch of a protected environment. */
+  "migration_unwritten",
+  /** The source still holds conflict marks (an update of an extension): settle them first. */
+  "conflict_marks_left",
+  /** The formatter cannot read the code: `said` is why, in its own words. */
+  "unformatted",
+  /** Code nested too deep for the formatter. */
+  "too_nested",
+  /** The formatter did not start, or did not answer in time. */
+  "formatter_unavailable",
+] as const;
+
+export const repositoryProblemSchema = z.enum(REPOSITORY_PROBLEMS);
+
+export const repositoryErrorSchema = z.object({
+  statusCode: z.int(),
+  problem: repositoryProblemSchema,
+  message: z.string(),
+  /** The files a merge conflicts in (`merge_conflict`). */
+  paths: z.array(z.string()).optional(),
+  /**
+   * The words of another, shown as they are: of the host that refused (`host_forbidden`,
+   * `host_refused`, ADR 0029), or of the formatter (`unformatted`). Of `commit_convention`, the
+   * regular expression of the project, when it has one.
+   */
+  said: z.string().optional(),
+  /** Where a commit looks like it holds a secret (`secrets_found`). */
+  findings: z.array(secretFindingSchema).optional(),
+});
+
+export type RepositoryProblem = z.infer<typeof repositoryProblemSchema>;
