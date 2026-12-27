@@ -42,6 +42,7 @@ import {
   type Resolution,
   resolveInstall,
 } from "@repo/extensions/dependencies";
+import { elementViews } from "@repo/extensions/element-view";
 import { extensionSchema } from "@repo/extensions/extension";
 import { goneLabel } from "@repo/extensions/gone-names";
 import { messageText, saidOf } from "@repo/extensions/messages";
@@ -282,6 +283,7 @@ export class ProjectExtensionsService {
         files: [],
         tables: [],
         renamable: [],
+        elements: [],
         tableTypes: [],
         routes: plan.operations.flatMap((each) =>
           each.op === "route" ? [{ method: each.method, path: each.path }] : [],
@@ -348,6 +350,12 @@ export class ProjectExtensionsService {
           ? result.tables.map((table) => table.name)
           : plan.operations.flatMap((each) => (each.op === "table" ? [each.name] : [])),
       renamable: result.tables,
+      elements: elementViews({
+        plan,
+        optional: installed.extension.optional ?? [],
+        off: locked?.off ?? [],
+        read: (path) => readExtensionFile(installed, path),
+      }),
       tableTypes: work.tableTypes,
       routes: plan.operations.flatMap((each) =>
         each.op === "route" ? [{ method: each.method, path: each.path }] : [],
@@ -1240,6 +1248,7 @@ export class ProjectExtensionsService {
         ...(here ? { renames: body.tables } : {}),
         eventUsers,
         ...(here && body.baseAddress !== undefined ? { baseAddress: body.baseAddress } : {}),
+        ...(here && body.off !== undefined ? { off: body.off } : {}),
         reason: step.reason,
       });
     }
