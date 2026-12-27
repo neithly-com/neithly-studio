@@ -282,7 +282,7 @@ export function FixMigration({
         onOpenChange={(next) => {
           if (sending === undefined) setConfirming(next);
         }}
-        className="flex w-[min(calc(100vw-2rem),32rem)] flex-col gap-4 p-5"
+        className="flex flex-col gap-4 p-5"
       >
         <ConfirmHeading plain title={t("undoAll.title")} />
         <Consequences>

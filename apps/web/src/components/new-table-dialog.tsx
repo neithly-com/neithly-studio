@@ -143,7 +143,8 @@ export function NewTableDialog({
         onOpenChange(next);
       }}
       // As high as the screen leaves it under its place: its columns scroll, its buttons stay.
-      className="flex max-h-[calc(88svh-1rem)] w-[min(calc(100vw-2rem),40rem)] max-w-none flex-col gap-4 p-5"
+      size="large"
+      className="flex max-h-[calc(88svh-1rem)] flex-col gap-4 p-5"
       formClassName="flex min-h-0 flex-col gap-4"
       sending={sending}
       error={shown}

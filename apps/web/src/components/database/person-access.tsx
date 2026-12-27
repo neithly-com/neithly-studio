@@ -150,7 +150,7 @@ function AccessDialog({
       onOpenChange={(wanted) => {
         if (!change.isPending) onOpenChange(wanted);
       }}
-      className="max-w-[27.5rem] p-5"
+      className="p-5"
     >
       <form
         noValidate

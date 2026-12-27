@@ -107,6 +107,12 @@ forms; this guide says how they look and respond.
 - A dialog is never taller than the screen: its content scrolls inside it, and its buttons
   (`DialogActions`, `components/ui/dialog.tsx`) stay stuck to its bottom edge, so "Create" is never out
   of reach on a laptop screen. Every dialog is a `DialogShell` with `p-5`.
+- A dialog has one of two widths, set by the `size` of `DialogShell`, never by a `max-w-` or `w-[` of
+  its own: `standard` (the default) is 32rem, 480 px at the console's 15 px root font, for a
+  confirmation or a short form; `large` is 48rem, 720 px, for steps, tables, trees, previews and cards
+  (adding an extension, a new table or route, the actions on rows). Both stop 2rem short of a
+  phone screen. A working window (jobs, changes, conflicts, problems, the palette) is not a form: it
+  keeps its own width and is listed in `components/dialog-widths.test.ts`.
 - Deleting or removing is a red trash icon button (`IconButton`), never a cross, and never with a
   "Cancel" beside it.
 - What can be undone from the page happens at once, with no question: a toast says what was done and

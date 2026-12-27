@@ -63,7 +63,7 @@ export function AccessDialog({
       onOpenChange={(open) => {
         if (!open && !save.isPending) onClose();
       }}
-      className="flex max-w-xl flex-col gap-4 p-5"
+      className="flex flex-col gap-4 p-5"
     >
       <div className="flex items-center justify-between gap-2">
         <Dialog.Title className="min-w-0 text-base font-semibold wrap-anywhere">

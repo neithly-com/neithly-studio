@@ -78,7 +78,7 @@ export function DeleteAccountSection() {
             setProblem(undefined);
           }
         }}
-        className="flex w-[min(calc(100vw-2rem),28rem)] max-w-none flex-col gap-4 p-5"
+        className="flex flex-col gap-4 p-5"
       >
         <ConfirmHeading plain title={t("accounts:danger.dialogTitle")} target={account?.email} />
         <Consequences>

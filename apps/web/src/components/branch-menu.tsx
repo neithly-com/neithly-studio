@@ -293,7 +293,7 @@ function NewBranchDialog({
         if (!sending) onOpenChange(next);
       }}
       finalFocus={finalFocus}
-      className="flex w-[min(calc(100vw-2rem),28rem)] max-w-none flex-col gap-4 p-5"
+      className="flex flex-col gap-4 p-5"
     >
       <div className="flex items-center gap-3">
         <GitBranchPlus aria-hidden className="size-5 shrink-0 text-muted-foreground" />

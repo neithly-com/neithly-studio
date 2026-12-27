@@ -435,7 +435,7 @@ function TokenDialog({
       onOpenChange={(next) => {
         if (!sending) onOpenChange(next);
       }}
-      className="max-w-[32rem] p-5"
+      className="p-5"
     >
       <form
         noValidate
@@ -1039,7 +1039,7 @@ function UnlinkDialog({
         setFailure(undefined);
         onOpenChange(next);
       }}
-      className="flex w-[min(calc(100vw-2rem),28rem)] flex-col gap-4 p-5"
+      className="flex flex-col gap-4 p-5"
     >
       <ConfirmHeading plain title={t("remote.unlinkTitle")} target={address} />
       <Consequences>

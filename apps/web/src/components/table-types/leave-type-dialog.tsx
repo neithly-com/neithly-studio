@@ -31,12 +31,7 @@ export function LeaveTypeDialog({
   const { t } = useTranslation(["tableTypes", "common"]);
   const extensions = listOf(type.asked.map(({ extension }) => extension.name));
   return (
-    <DialogShell
-      alert
-      open={open}
-      onOpenChange={onOpenChange}
-      className="flex w-[min(calc(100vw-2rem),30rem)] flex-col gap-4 p-5"
-    >
+    <DialogShell alert open={open} onOpenChange={onOpenChange} className="flex flex-col gap-4 p-5">
       <ConfirmHeading
         plain
         title={t(changes ? "leave.titleChange" : "leave.title", { type: typeLabel(type) })}

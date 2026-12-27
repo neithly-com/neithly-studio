@@ -14,6 +14,19 @@ function byPointer(details: Dialog.Root.ChangeEventDetails) {
   );
 }
 
+export type DialogSize = "standard" | "large";
+
+/**
+ * The two widths of a dialog (`docs/dev/interface.md`): 32rem and 48rem, which are 480 and 720 px
+ * at the console's 15 px root font, and 2rem less than the screen on a phone. A working window
+ * (jobs, changes, conflicts, problems) is not a form: it sets its own width with `className`, which
+ * wins over this one.
+ */
+export const dialogWidth: Record<DialogSize, string> = {
+  standard: "max-w-[min(calc(100vw-2rem),32rem)]",
+  large: "max-w-[min(calc(100vw-2rem),48rem)]",
+};
+
 /**
  * A modal dialog of the app: its backdrop, its surface and its motion, in one place. It comes in
  * with a short fade and scale (a fade alone when the viewer asks for less motion). Closed from the
@@ -28,6 +41,7 @@ export function DialogShell({
   alert = false,
   label,
   placement = "center",
+  size = "standard",
   className,
   viewportClassName,
   initialFocus,
@@ -42,6 +56,8 @@ export function DialogShell({
   label?: string;
   /** In the middle of the screen, or high, for a palette whose height follows what it finds. */
   placement?: "center" | "top";
+  /** `standard` for a confirmation or a short form, `large` for steps, tables, trees or previews. */
+  size?: DialogSize;
   className?: string;
   viewportClassName?: string;
   /** What takes the focus as it opens: by default, its first control. */
@@ -100,6 +116,7 @@ export function DialogShell({
             placement === "top"
               ? "max-h-[calc(100svh-12svh-1rem)] origin-top overflow-y-auto"
               : "my-auto max-h-[calc(100svh-2rem)] origin-center overflow-y-auto",
+            dialogWidth[size],
             className,
           )}
         >
