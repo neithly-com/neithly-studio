@@ -8,6 +8,7 @@
     "./extension": "./src/extension.ts",
     "./store": "./src/store.ts",
     "./project-runtime": "./src/project-runtime.ts",
+    "./route-overrides": "./src/route-overrides.ts",
     "./runtime-files": "./src/runtime-files.ts",
     "./fixtures": "./src/fixtures.ts",
     "./plan": "./src/plan.ts",
