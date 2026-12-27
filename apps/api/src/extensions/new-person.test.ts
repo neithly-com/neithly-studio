@@ -110,6 +110,16 @@ describe("writing the workflow New person at the first add (#2002)", () => {
     expect(result.changes).toEqual([{ path: LOCK_FILE, content: "{}" }]);
   });
 
+  it("writes nothing, and needs no e-mail column, for an extension that asks for no e-mail (#2303)", async () => {
+    const result = resultOf({
+      extensions: { "acme--roles": { apps: ["api"], people: [] } },
+    });
+    await writeNewPerson(result, ["acme--roles"], branch(`{}`), read);
+    expect(result.problems).toEqual([]);
+    expect(result.changes).toEqual([{ path: LOCK_FILE, content: "{}" }]);
+    expect(result.lock.newPerson).toBeUndefined();
+  });
+
   it("writes nothing when no extension asks for the people", async () => {
     const result = resultOf({ extensions: { other: { apps: ["api"] } } });
     await writeNewPerson(result, ["other"], branch(`{ email: "courriel", name: "pseudo" }`), read);
