@@ -21,7 +21,8 @@ export {
   type ContractProblem,
 } from "./contract";
 export { type Deployed, type EnvironmentParams, EnvironmentReader } from "./environment-reader";
-export { EnvironmentError, RelayRefusal } from "./errors";
+export { EnvironmentError, maybeMade, RelayRefusal } from "./errors";
+export { actOnPerson, readPersonExtensions } from "./person-extensions";
 export { type OpenApiDocument, routesOf } from "./routes";
 export { asQuery, needsRevision3 } from "./runs-query";
 export {

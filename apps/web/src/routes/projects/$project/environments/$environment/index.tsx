@@ -32,7 +32,7 @@ import {
   unverified,
 } from "#src/lib/environment";
 import { environmentSettingsLink, runsLink } from "#src/lib/links";
-import { lastLocalHealth } from "#src/lib/local/relay";
+import { lastLocalHealth } from "#src/lib/local/kept";
 import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 

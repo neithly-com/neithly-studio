@@ -9,9 +9,9 @@ import {
   environmentParamsSchema,
 } from "@repo/schemas";
 
-import type { SignedInRequest } from "#src/accounts/signed-in.guard";
+import { type SignedInRequest, signedInAccount } from "#src/accounts/signed-in.guard";
 import { EnvironmentErrorFilter } from "#src/projects/environments/admin-client";
-import { PeopleAccessService } from "#src/projects/environments/people-access.service";
+import { PeopleAccessService } from "#src/projects/environments/people/people-access.service";
 import { Route } from "#src/routes/route";
 
 @ApiTags("projects")
@@ -46,6 +46,9 @@ export class PeopleAccessController {
     @Body({ schema: changePersonAccessSchema }) body: ChangePersonAccess,
     @Req() request: SignedInRequest,
   ) {
-    return this.people.change(params, body, request.account!, request.headers["user-agent"]);
+    return this.people.change(params, body, {
+      by: signedInAccount(request),
+      userAgent: request.headers["user-agent"],
+    });
   }
 }

@@ -209,7 +209,7 @@ export default action(
 
 - **The author writes** the name of the action, what it allows and what stays: only they know what their code does.
 - **The tool writes and imposes** the rest: the name of the extension, the environment, the name to type to
-  confirm, that only an Admin of the tool may do it in Production, and that it is noted under their name in the
+  confirm, that only an Admin of the tool may do it where the environment is protected, and that it is noted under their name in the
   activity. An author can neither change nor remove any of it.
 - An author who writes nothing gets a general warning: the action comes from this extension and acts on the
   account of this person. An action is never shown without a warning.
@@ -245,6 +245,18 @@ sequenceDiagram
 - **The texts come from the application that runs**, not from the branch: what is shown is what the code deployed there
   does. They are written as a string or `{ en, fr }`; `locales/` does not translate them.
 - The name in English makes the address of an action, so two actions of an extension have two names: `build` says it.
+- **Every API of the environment is asked**, where a read of the data asks one: each runs its own extensions. An action
+  goes to the API that said it. An extension of two APIs is shown once, and an API that does not answer is named.
+- **Protected, not named "Production"**: the server asks for an Admin, signed in without an API key, wherever the
+  environment is protected. Elsewhere it takes whoever may write the rows. The line of the activity has the action, the
+  extension, the id of the person and the place, never what the action gave to copy; it goes when the extension refuses, and
+  stays when the answer is lost.
+- A developer reads the names of the admins there, and nothing else of them: the console says whom to ask. A reader, who
+  runs no action anywhere, reads none.
+- An action has 30 seconds, where a read has 5: its code may call another service, and what it gives to copy is lost with
+  the answer.
+- **In Local** the browser calls the project itself, so the activity of the tool has no line, and a protected Local runs no
+  action: nothing there checks who asks.
 - A status that fails or takes more than 3 seconds says so on its own line, and hides no other.
 
 ### Existing projects

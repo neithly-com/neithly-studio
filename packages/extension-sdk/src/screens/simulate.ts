@@ -3,6 +3,9 @@ import { choicesOf } from "./fields";
 import { made, type Part } from "./json";
 import { DOCUMENT, dotted, type ListRef } from "./refs";
 
+/** The rows a picker lists: a table of the app, or the people of the project (ADR 0100). */
+export type PickerRows = { table: string; label: string; value: string } | { tool: "people" };
+
 /** Rows of a table of the app that tell what a person has: their role, their profiles. */
 export type PersonRows = { table: string; user: string; value: string };
 
@@ -13,7 +16,7 @@ export type PersonRows = { table: string; user: string; value: string };
 export function picker(
   name: string,
   label: string,
-  rows: { table: string; label: string; value?: string },
+  rows: { table: string; label: string; value?: string } | { tool: "people" },
   placeholder?: string,
 ): Part {
   return {
@@ -21,7 +24,10 @@ export function picker(
     name,
     label,
     ...(placeholder === undefined ? {} : { placeholder }),
-    rows: { table: rows.table, label: rows.label, value: rows.value ?? "id" },
+    rows:
+      "tool" in rows
+        ? { tool: rows.tool }
+        : { table: rows.table, label: rows.label, value: rows.value ?? "id" },
   };
 }
 
@@ -38,13 +44,13 @@ export function simulate<R, P = never>(
     person?: boolean;
     /**
      * What the person chooses to simulate besides a role and profiles: a person and a group, each
-     * one row of a table of the app. Waits for the format to know it (#2071).
+     * one row of a table of the app (with `roleFrom` and `profilesFrom`, the person is theirs).
      */
     choose?: {
-      person?: { label: string; rows: { table: string; label: string; value: string } };
+      person: { label: string; rows: PickerRows };
       group?: {
         label: string;
-        rows: { table: string; label: string; value: string };
+        rows: PickerRows;
         /** The folder of the extension that must be installed for it to be offered. */
         when?: string;
       };
@@ -86,7 +92,7 @@ type Choose = NonNullable<Parameters<typeof simulate>[1]["choose"]>;
 function chosen(choose: Choose) {
   const { group } = choose;
   return {
-    ...(choose.person === undefined ? {} : { person: choose.person }),
+    person: choose.person,
     ...(group === undefined
       ? {}
       : {

@@ -98,6 +98,16 @@ export class PeopleService {
     );
   }
 
+  /** The names of the admins who can sign in, the oldest first: whom to ask what only they do. */
+  async adminNames() {
+    const rows = await this.db
+      .select({ name: accountsTable.name })
+      .from(accountsTable)
+      .where(and(eq(accountsTable.role, "admin"), isNull(accountsTable.disabledAt)))
+      .orderBy(asc(accountsTable.createdAt));
+    return rows.map(({ name }) => name);
+  }
+
   /**
    * Changes a role or removes a person, under a lock: the tool must keep one admin who can sign
    * in, whatever two admins demote or remove at once. `lastAdmin` says `row` is that one.

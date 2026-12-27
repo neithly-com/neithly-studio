@@ -290,7 +290,8 @@ export default screen("Permissions", { at: "project", width: "wide" }, [
   translates them by their text.
 - `column(list, options, cells)` takes `key` and `title` (fields of the row that hold text) when the
   rows have no `id` and `name`; `badges` and `bypass` name fields that hold a yes or no.
-- `grid` and `heatmap` take the tables of the project (`project.tables`) or a list with `id` and `name`.
+- `grid` and `heatmap` take the tables of the project (`project.tables`) or a list with `id` and `name`
+  (then `rowSubtitle` says one muted line under each title).
 - `section(title, { description, tone }, children)` and `columns([[...], [...]], { widths: [2, 1] })`.
 - `extend(slot, { title, rank }, body)` is a screen that fills a slot another extension opened.
 - `screenFiles(name, definition)` gives the files the tool reads: the screen and one
@@ -355,6 +356,12 @@ the address of the page, `?<name>=<value>`, and read by the components that name
 `columns=<value>,<label>` and the tool gives those two and no other (the application is not given the
 list: it is cut in the tool); a secret or private column named there is refused, not left out. On
 a Local environment, which the browser reads itself, the list is not applied.
+
+`"rows": { "tool": "people" }` names the people of the project instead of a table: the console asks Dev
+which table holds them (the table of type Users, ADR 0100), lists it by its identifier and its first
+display-name column, and falls back on `auth_users` (`id`, `name`) when Dev says none or cannot be asked.
+It needs the revision of the admin API that says it, else the fallback stands. The SDK writes it
+`picker("person", "Person", { tool: "people" })`, and `simulate({ choose })` takes it as well.
 
 ## Simulation (`simulate`)
 
