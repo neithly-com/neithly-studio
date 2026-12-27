@@ -72,7 +72,7 @@ describe("what a plan does beyond the permissions of its manifest (E7)", () => {
     expect(permissionProblems(sends, said, "plans/default.json")).toEqual([]);
   });
 
-  it("names a workflow the manifest leaves out", () => {
+  it("names a workflow the manifest leaves out, and the first version of the tool that takes one", () => {
     const runs = plan({
       op: "workflow",
       file: "src/a/greet.workflow.ts",
@@ -81,8 +81,14 @@ describe("what a plan does beyond the permissions of its manifest (E7)", () => {
     });
     expect(permissionProblems(runs, read(), "plans/default.json")).toEqual([
       "extension.json: permissions.workflows does not name greet, which plans/default.json has",
+      expect.stringMatching(
+        />=2026\.12\.27 or later, the first version with workflow\.definitions@1$/,
+      ),
     ]);
-    const said = read({ permissions: { workflows: ["greet"] } });
+    const said = read({
+      permissions: { workflows: ["greet"] },
+      engines: { "neithly-studio": ">=2026.12.27" },
+    });
     expect(permissionProblems(runs, said, "plans/default.json")).toEqual([]);
   });
 
