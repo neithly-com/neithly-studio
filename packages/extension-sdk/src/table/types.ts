@@ -43,25 +43,42 @@ export type ManyTables<N extends Needs> = {
   tables(): (Rows<N> & { tableName: string })[];
 };
 
+export type OptionalTable<N extends Needs> = {
+  /**
+   * The rows of the table the project gave the type, or `undefined` when no table has it: the code
+   * does not compile until it handles a project without one. It has no `link()`, since a table cannot
+   * point at a table that may not be there.
+   */
+  table(): Rows<N> | undefined;
+};
+
 /**
  * A type an extension brings, in a file `*.type.ts`: for one table of the project (`unique: true`,
- * its groups) or for as many as it wants (`unique: false`, all that belongs to a person). `key` is
+ * its groups) or for as many as it wants (`unique: false`, all that belongs to a person). With
+ * `optional: true` beside `unique: true`, a project may have no table for it (the memberships of a
+ * project where each person has one group): adding the extension is not refused for it, and
+ * `table()` gives `undefined`. `key` is
  * written by the tool as it installs: `<extension>:<type>`. Without it, in the tests of an author, the
  * type goes by its label (`testTables`).
  */
 export function tableType<const N extends Needs>(
   label: string,
-  options: { unique: true; columns: Free<N, "id"> },
+  options: { unique: true; optional: true; columns: Free<N, "id"> },
+  key?: `${string}:${string}`,
+): OptionalTable<N>;
+export function tableType<const N extends Needs>(
+  label: string,
+  options: { unique: true; optional?: never; columns: Free<N, "id"> },
   key?: `${string}:${string}`,
 ): OneTable<N>;
 export function tableType<const N extends Needs>(
   label: string,
-  options: { unique: false; columns: Free<N, "id"> },
+  options: { unique: false; optional?: never; columns: Free<N, "id"> },
   key?: `${string}:${string}`,
 ): ManyTables<N>;
 export function tableType(
   label: string,
-  { unique, columns }: { unique: boolean; columns: Needs },
+  { unique, optional, columns }: { unique: boolean; optional?: boolean; columns: Needs },
   key: `${string}:${string}` = `:${label}`,
 ): object {
   const [owner = ""] = key.split(":");
@@ -93,6 +110,7 @@ export function tableType(
     if (others.length > 0) throw new Error(`${label} is a type for one table of the project`);
     return first;
   };
+  if (optional) return { table: () => (only() ? over(only, columns, () => owner) : undefined) };
   return Object.assign(
     over(only, columns, () => owner),
     {

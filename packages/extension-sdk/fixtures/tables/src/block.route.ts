@@ -4,6 +4,7 @@ import { text } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
 import { groups } from "./groups.type";
+import { memberships } from "./memberships.type";
 import { owned } from "./owned.type";
 import { people } from "./people";
 
@@ -15,7 +16,12 @@ export default route.post(
   {
     access: "user",
     body: { email: z.email() },
-    output: { name: z.string().nullable(), channels: z.array(z.string()), rows: z.number() },
+    output: {
+      name: z.string().nullable(),
+      channels: z.array(z.string()),
+      rows: z.number(),
+      groups: z.number(),
+    },
     errors: [404],
   },
   ({ body, db }) =>
@@ -27,7 +33,11 @@ export default route.post(
       const rows = await Promise.all(
         owned.tables().map((table) => table.list(tx, { where: { owner: person.id }, limit: 10 })),
       );
+      // A project may have no table of memberships.
+      const member =
+        (await memberships.table()?.list(tx, { where: { person: person.id }, limit: 50 })) ?? [];
       return {
+        groups: member.length,
         name: person.name,
         channels: each.map((team) => team.channel ?? team.label ?? team.id),
         rows: rows.flat().length,
