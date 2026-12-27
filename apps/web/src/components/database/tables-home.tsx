@@ -6,6 +6,8 @@ import type { AdminTablesTablesItem } from "#src/api/generated/api.schemas";
 import { shortType } from "#src/components/database/column-kinds";
 import { ExtensionTag } from "#src/components/extensions/extension-tag";
 import { SearchField } from "#src/components/list-head";
+import { type NamedType, useTypeOfTables } from "#src/components/table-types/table-types";
+import { TypeTag } from "#src/components/table-types/type-tag";
 import { TypeBadge } from "#src/components/ui/type-badge";
 
 /** Whether a table answers a search: its name, or one of its columns, as typed anywhere in it. */
@@ -25,15 +27,21 @@ function answers(table: AdminTablesTablesItem, search: string) {
 export function TablesHome({
   tables,
   extensionTables,
+  projectId,
+  branch,
   onOpen,
 }: {
   tables: readonly AdminTablesTablesItem[];
   /** The extension that brought each table it did, by table name. */
   extensionTables: ReadonlyMap<string, string>;
+  projectId: string;
+  /** The branch the environment follows; its default branch when it follows none. */
+  branch: string | undefined;
   onOpen: (table: string) => void;
 }) {
   const { t } = useTranslation("database");
   const [typed, setTyped] = useState("");
+  const types = useTypeOfTables(projectId, branch);
   const shown = tables.filter((table) => answers(table, typed));
   return (
     <div className="flex flex-col gap-3">
@@ -52,6 +60,7 @@ export function TablesHome({
               <TableCard
                 table={table}
                 extension={extensionTables.get(table.name)}
+                type={types.get(table.name)}
                 onOpen={() => onOpen(table.name)}
               />
             </li>
@@ -73,10 +82,12 @@ const SHOWN_COLUMNS = 8;
 function TableCard({
   table,
   extension,
+  type,
   onOpen,
 }: {
   table: AdminTablesTablesItem;
   extension: string | undefined;
+  type: NamedType | undefined;
   onOpen: () => void;
 }) {
   const { t } = useTranslation("database");
@@ -95,10 +106,11 @@ function TableCard({
     >
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2.5">
         <Table2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        {/* The tag goes under a name that does not fit beside it, rather than cutting the name mid-word. */}
+        {/* The tags go under a name that does not fit beside them, rather than cutting it mid-word. */}
         <span className="min-w-[40%] flex-1 font-mono text-sm font-medium break-words">
           {table.name}
         </span>
+        {type && <TypeTag type={type} />}
         {extension !== undefined && <ExtensionTag id={extension} />}
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
           {t("home.columns", { count: table.columns.length })}

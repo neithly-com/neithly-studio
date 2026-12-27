@@ -137,6 +137,9 @@ export function useIndexWithDrafts(
   }, [index.data, declaring, read]);
   return {
     data,
+    /** The index could not be read, and there is none from before. */
+    failed: index.isError && !index.data,
+    retry: () => index.refetch(),
     /** The drafts of the branch, as listed: what a creation starts from. */
     drafts: drafts.data,
     /**

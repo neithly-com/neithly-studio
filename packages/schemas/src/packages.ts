@@ -164,3 +164,10 @@ export type PackageDetails = z.infer<typeof packageDetailsSchema>;
 export type PackageHit = z.infer<typeof packageHitSchema>;
 export type PopularPackageHit = z.infer<typeof packagePopularHitSchema>;
 export type ChangePackage = z.infer<typeof changePackageSchema>;
+
+export type PackageSearchQuery = z.output<typeof packageSearchQuerySchema>;
+export type PackagePopularQuery = z.output<typeof packagePopularQuerySchema>;
+export type PackageLogoQuery = z.output<typeof packageLogoQuerySchema>;
+export type PackageAvatarQuery = z.output<typeof packageAvatarQuerySchema>;
+export type PackageDetailsQuery = z.output<typeof packageDetailsQuerySchema>;
+export type PackageDownloadsQuery = z.output<typeof packageDownloadsQuerySchema>;

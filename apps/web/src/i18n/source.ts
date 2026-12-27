@@ -30,6 +30,7 @@ import screens from "../locales/en/screens.json";
 import search from "../locales/en/search.json";
 import settings from "../locales/en/settings.json";
 import shell from "../locales/en/shell.json";
+import tableTypes from "../locales/en/tableTypes.json";
 import testMode from "../locales/en/testMode.json";
 import values from "../locales/en/values.json";
 import workflow from "../locales/en/workflow.json";
@@ -68,6 +69,7 @@ export const SOURCE_WORDS = {
   search,
   settings,
   shell,
+  tableTypes,
   testMode,
   values,
   workflow,

@@ -286,6 +286,15 @@ const fallbacks = [
       drafts: [],
     }),
   ),
+  // The tables of a branch have no type: that of the people, the tool's own, can be given to one.
+  http.get("*/projects/:projectId/table-types", ({ request }) =>
+    HttpResponse.json({
+      branch: new URL(request.url).searchParams.get("branch"),
+      types: [
+        { type: "users", label: "Users", extension: null, unique: true, asked: [], tables: [] },
+      ],
+    }),
+  ),
   // No draft kept on a branch the repository no longer has (ADR 0019).
   http.get("*/projects/:projectId/repository/drafts/gone", () =>
     HttpResponse.json({ branches: [] }),

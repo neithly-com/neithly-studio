@@ -12,7 +12,6 @@ import {
   moveRouteBefore,
   kindOfPath,
   type OutlineNode,
-  tableReferenceOf,
   turnProblems,
   type Problem,
   walkOutline,
@@ -121,8 +120,7 @@ import { ReferencesPanel } from "#src/components/references-panel";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { SavedElsewhere } from "#src/components/saved-elsewhere";
 import { useServiceProblems } from "#src/components/service-problems";
-import { tableEditsOf } from "#src/components/table-edits";
-import { TableForm } from "#src/components/table-form";
+import { TableForms } from "#src/components/table-forms";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
@@ -136,7 +134,6 @@ import { type CodeTarget, useCodeCommands } from "#src/components/use-code-comma
 import { GUEST_LANGUAGE_IDS, LANGUAGE_IDS } from "#src/components/use-language-server";
 import { useWaitingSave } from "#src/components/use-waiting-save";
 import { valuesContextOf } from "#src/components/values-context";
-import { WritersOnly } from "#src/components/writers-only";
 import { answeredProblem } from "#src/lib/api-error";
 import { useFrameworkOf } from "#src/lib/applications-read";
 import { draftQueue } from "#src/lib/editor/draft-queue";
@@ -702,35 +699,6 @@ export function FilePane({
     shown: () => fieldNow.current.shown,
     visual,
     commands,
-    languageReady: languageServer?.status === "ready",
-  });
-  // The tables a column added here can point at: those of the other files of the branch, its
-  // drafts read; one of this file would point at itself, which Drizzle types only by hand.
-  const relationTargets = useMemo(
-    () =>
-      (index.data?.elements ?? [])
-        .flatMap((element) =>
-          element.kind === "table" && element.path !== path ? [tableReferenceOf(element)] : [],
-        )
-        .filter((reference) => reference !== undefined)
-        .toSorted((a, b) => a.name.localeCompare(b.name)),
-    [index.data, path],
-  );
-  // A column of a table of the file added, made optional, taken off, or renamed by TypeScript at
-  // its name, which renames the code that reads it too.
-  const tableEdits = tableEditsOf({
-    words: {
-      columnInCode: t("file.columnInCode"),
-      typedMeanwhile: (name) => t("code.typedMeanwhile", { name }),
-      notFollowed: (name, next) => t("code.fieldNotFollowed", { name, next }),
-    },
-    inTurn,
-    shownSettled,
-    fieldEdit: (edit) => fieldNow.current.edit(edit),
-    shown: () => fieldNow.current.shown,
-    visual,
-    commands,
-    text: elementFile?.text ?? "",
     languageReady: languageServer?.status === "ready",
   });
   const onAddField: AddField = (name) =>
@@ -1879,26 +1847,30 @@ export function FilePane({
         </div>
       )}
       {tableForm && (
-        <div className="min-h-0 flex-1 overflow-auto" data-scroll="">
-          {/* Wider than a form of one column: the constraints and their buttons at the end of a row
-              were out of sight, in a page with room for them. */}
-          <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4">
-            {tablesHere.map((table, place) => (
-              <TableForm
-                key={table.declaredAs ?? place}
-                table={table}
-                place={place}
-                tables={relationTargets}
-                edits={tableEdits}
-                locked={locked}
-                oldVersionColumns={index.data?.oldVersionColumns}
-              />
-            ))}
-            <WritersOnly>
-              <p className="text-xs text-muted-foreground">{t("file.renameHint")}</p>
-            </WritersOnly>
-          </div>
-        </div>
+        <TableForms
+          projectId={project.id}
+          branch={branch}
+          path={path}
+          text={elementFile?.text ?? ""}
+          tables={tablesHere}
+          index={index.data}
+          writes={{
+            inTurn,
+            shownSettled,
+            fieldEdit: (edit) => fieldNow.current.edit(edit),
+            shown: () => fieldNow.current.shown,
+            visual,
+            commands,
+            languageReady: languageServer?.status === "ready",
+          }}
+          locked={locked}
+          settle={async () => {
+            await visual.settled();
+            saveNow();
+            await queue.idle();
+          }}
+          onWritten={(files) => (files.includes(path) ? takeSaved() : refreshList())}
+        />
       )}
       {csvTable && (
         <div className="min-h-0 flex-1 overflow-auto" data-scroll="">

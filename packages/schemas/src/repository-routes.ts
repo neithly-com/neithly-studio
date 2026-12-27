@@ -8,6 +8,7 @@ import {
 } from "./element-index";
 import {
   addPieceSchema,
+  branchPairSchema,
   branchProtectionQuerySchema,
   commitDatesQuerySchema,
   commitDraftsSchema,
@@ -16,6 +17,7 @@ import {
   deleteFileSchema,
   draftRefSchema,
   formatFileSchema,
+  mergeMergeRequestSchema,
   moveDraftSchema,
   newBranchSchema,
   rebranchDraftsSchema,
@@ -28,6 +30,7 @@ import {
   repositoryPathQuerySchema,
   repositoryRawQuerySchema,
   repositorySearchSchema,
+  resolveConflictsSchema,
   saveDraftSchema,
   saveDraftsSchema,
   startLockfileSchema,
@@ -73,3 +76,8 @@ export type SearchRepository = z.output<typeof repositorySearchSchema>;
 export type StartMigrations = z.output<typeof startMigrationsSchema>;
 export type StartLockfile = z.output<typeof startLockfileSchema>;
 export type AddPiece = z.output<typeof addPieceSchema>;
+
+// The merge of a branch into another.
+export type BranchPair = z.output<typeof branchPairSchema>;
+export type ResolveConflicts = z.output<typeof resolveConflictsSchema>;
+export type MergeRequestBody = z.output<typeof mergeMergeRequestSchema>;

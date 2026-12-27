@@ -16,15 +16,15 @@ const keyOf = (value: string) =>
 const serviceName = (t: TFunction<"extensions">, service: string) =>
   t(`services.name.${service}` as "services.name.email", { defaultValue: service });
 
-/** Why an add or a removal was refused, as the body of the error gives it. */
-type Refusal = { info?: { problems?: string[]; said?: Said } };
+/** Why an add or a removal was refused, as the body of the error gives it: none without an error. */
+type Refusal = { info?: { problems?: string[]; said?: Said } } | null | undefined;
 
 /**
  * The sentences of the server on an add or a removal, said by the console in its language (#1730).
  * One with no code is shown as the server wrote it.
  */
 export function useServerMessages() {
-  const { t, i18n } = useTranslation("extensions");
+  const { t, i18n } = useTranslation(["extensions", "tableTypes"]);
   const nameOf = useExtensionName();
   const list = (keys: string[]) =>
     new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(keys.map(nameOf));
@@ -43,6 +43,8 @@ export function useServerMessages() {
       else if (name === "service") values[name] = serviceName(t, String(value));
       else values[name] = KEYS.has(name) ? named(String(value)) : String(value);
     }
+    // The type of the tool is said by the console, as everywhere; those of extensions by their author.
+    if (values["type"] === "Users") values["type"] = t("tableTypes:users");
     // The server does not say which extension asks for the database: the dialog knows.
     if (message.code === "noDatabase") values["name"] = extension ?? "";
     if (message.code === "brokenPlan" || message.code === "missingPackage") {
@@ -68,7 +70,7 @@ export function useServerMessages() {
     say,
     /** The reasons of a refusal, when the server gave codes for them. */
     refusal: (error: unknown, extension: string) => {
-      const { problems, said } = (error as Refusal).info ?? {};
+      const { problems, said } = (error as Refusal)?.info ?? {};
       // A broken plan is said by its own sentence, not by its technical reasons.
       const broken = brokenPlanOf(error);
       if (broken) return sayKnown(broken);
@@ -80,7 +82,7 @@ export function useServerMessages() {
 }
 
 const brokenPlanOf = (error: unknown) =>
-  (error as Refusal).info?.said?.find((each) => each.message.code === "brokenPlan")?.message;
+  (error as Refusal)?.info?.said?.find((each) => each.message.code === "brokenPlan")?.message;
 
 export const isBrokenExtension = (error: unknown) => brokenPlanOf(error) !== undefined;
 
@@ -97,7 +99,7 @@ export function BrokenExtension({ error }: { error: unknown }) {
       <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer">{t("serverMessages.details")}</summary>
         <ul className="mt-1 font-mono wrap-anywhere">
-          {(error as Refusal).info?.problems?.map((problem) => (
+          {(error as Refusal)?.info?.problems?.map((problem) => (
             <li key={problem}>{problem}</li>
           ))}
         </ul>

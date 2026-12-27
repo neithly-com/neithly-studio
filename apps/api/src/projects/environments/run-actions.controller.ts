@@ -1,21 +1,9 @@
+import { applyDecorators, Body, Controller, Inject, Param, UseFilters } from "@nestjs/common";
 import {
-  applyDecorators,
-  Body,
-  Controller,
-  HttpCode,
-  Inject,
-  Param,
-  Post,
-  Put,
-  UseFilters,
-} from "@nestjs/common";
-import {
-  ApiFailedDependencyResponse,
   ApiBadRequestResponse,
   ApiConflictResponse,
-  ApiCreatedResponse,
+  ApiFailedDependencyResponse,
   ApiNotFoundResponse,
-  ApiOkResponse,
   ApiParam,
   ApiTags,
 } from "@nestjs/swagger";
@@ -24,24 +12,20 @@ import {
   adminRunActedSchema,
   adminRunRelaunchedSchema,
   adminWorkflowEnabledSchema,
+  type DeploymentParams,
+  type DeploymentRunParams,
+  deploymentRunParamsSchema,
+  type DeploymentWorkflowParams,
+  deploymentWorkflowParamsSchema,
   environmentErrorSchema,
   type RunAction,
+  type WorkflowEnabledBody,
   workflowEnabledBodySchema,
 } from "@repo/schemas";
-import { z } from "zod";
 
 import { AdminClient, EnvironmentErrorFilter } from "#src/projects/environments/admin-client";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
-
-const applicationParams = z.object({
-  projectId: z.uuid(),
-  environmentId: z.uuid(),
-  applicationId: z.uuid(),
-});
-const runParams = applicationParams.extend({ runId: z.uuid() });
-const workflowParams = applicationParams.extend({ workflow: z.string().min(1).max(200) });
-
-const acted = adminRunActedSchema.meta({ id: "RunActed" });
+import { Route } from "#src/routes/route";
 
 /**
  * A route that relays an action of the operator (revision 10, ADR 0028) to the API of the
@@ -88,48 +72,47 @@ export class RunActionsController {
   ) {}
 
   /** « Annuler »: nothing is undone; a run in flight finishes its step first. */
-  @Post("runs/:runId/cancel")
-  @HttpCode(200)
+  @Route.post("runs/:runId/cancel", {
+    returns: { relayed: adminRunActedSchema, id: "RunActed", status: 200 },
+  })
   @RelaysAnAction("runId")
-  @ApiOkResponse({ standardSchema: acted })
-  cancelRun(@Param({ schema: runParams }) params: RunParams) {
+  cancelRun(@Param({ schema: deploymentRunParamsSchema }) params: RunParams) {
     return this.act(params, "cancel");
   }
 
   /** « Mettre en pause »: a run in flight finishes its step first. */
-  @Post("runs/:runId/pause")
-  @HttpCode(200)
+  @Route.post("runs/:runId/pause", {
+    returns: { relayed: adminRunActedSchema, id: "RunActed", status: 200 },
+  })
   @RelaysAnAction("runId")
-  @ApiOkResponse({ standardSchema: acted })
-  pauseRun(@Param({ schema: runParams }) params: RunParams) {
+  pauseRun(@Param({ schema: deploymentRunParamsSchema }) params: RunParams) {
     return this.act(params, "pause");
   }
 
   /** « Reprendre ». */
-  @Post("runs/:runId/resume")
-  @HttpCode(200)
+  @Route.post("runs/:runId/resume", {
+    returns: { relayed: adminRunActedSchema, id: "RunActed", status: 200 },
+  })
   @RelaysAnAction("runId")
-  @ApiOkResponse({ standardSchema: acted })
-  resumeRun(@Param({ schema: runParams }) params: RunParams) {
+  resumeRun(@Param({ schema: deploymentRunParamsSchema }) params: RunParams) {
     return this.act(params, "resume");
   }
 
   /** « Réessayer »: a failed run, from its step that failed. */
-  @Post("runs/:runId/retry")
-  @HttpCode(200)
+  @Route.post("runs/:runId/retry", {
+    returns: { relayed: adminRunActedSchema, id: "RunActed", status: 200 },
+  })
   @RelaysAnAction("runId")
-  @ApiOkResponse({ standardSchema: acted })
-  retryRun(@Param({ schema: runParams }) params: RunParams) {
+  retryRun(@Param({ schema: deploymentRunParamsSchema }) params: RunParams) {
     return this.act(params, "retry");
   }
 
   /** « Relancer avec la même entrée »: a new run, whose id it gives. */
-  @Post("runs/:runId/relaunch")
-  @RelaysAnAction("runId")
-  @ApiCreatedResponse({
-    standardSchema: adminRunRelaunchedSchema.meta({ id: "RunRelaunched" }),
+  @Route.post("runs/:runId/relaunch", {
+    returns: { relayed: adminRunRelaunchedSchema, id: "RunRelaunched" },
   })
-  relaunchRun(@Param({ schema: runParams }) params: RunParams) {
+  @RelaysAnAction("runId")
+  relaunchRun(@Param({ schema: deploymentRunParamsSchema }) params: RunParams) {
     return this.call(params, (target) =>
       this.admin.act(target, `runs/${params.runId}/relaunch`, {
         schema: adminRunRelaunchedSchema,
@@ -138,14 +121,13 @@ export class RunActionsController {
   }
 
   /** « Couper » and « Réactiver »: whether the workflow takes new runs. */
-  @Put("workflows/:workflow/enabled")
-  @RelaysAnAction("workflow")
-  @ApiOkResponse({
-    standardSchema: adminWorkflowEnabledSchema.meta({ id: "WorkflowEnabled" }),
+  @Route.put("workflows/:workflow/enabled", {
+    returns: { relayed: adminWorkflowEnabledSchema, id: "WorkflowEnabled" },
   })
+  @RelaysAnAction("workflow")
   setWorkflowEnabled(
-    @Param({ schema: workflowParams }) params: z.output<typeof workflowParams>,
-    @Body({ schema: workflowEnabledBodySchema }) body: z.output<typeof workflowEnabledBodySchema>,
+    @Param({ schema: deploymentWorkflowParamsSchema }) params: DeploymentWorkflowParams,
+    @Body({ schema: workflowEnabledBodySchema }) body: WorkflowEnabledBody,
   ) {
     return this.call(params, (target) =>
       this.admin.act(target, `workflows/${encodeURIComponent(params.workflow)}/enabled`, {
@@ -162,13 +144,10 @@ export class RunActionsController {
     );
   }
 
-  private call<T>(
-    params: z.output<typeof applicationParams>,
-    call: (target: AdminTarget) => Promise<T>,
-  ) {
+  private call<T>(params: DeploymentParams, call: (target: AdminTarget) => Promise<T>) {
     const { applicationId, ...environment } = params;
     return this.health.application(environment, applicationId, call);
   }
 }
 
-type RunParams = z.output<typeof runParams>;
+type RunParams = DeploymentRunParams;
