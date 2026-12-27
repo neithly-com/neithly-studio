@@ -11,6 +11,7 @@ import { refusalOf, useWriteProject } from "#src/components/project-writes";
 import { Combobox } from "#src/components/ui/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
+import { FAMILY_LABELS } from "#src/lib/application-family";
 import { useApplicationsRead } from "#src/lib/applications-read";
 import { projectLink } from "#src/lib/links";
 import { useCanWrite } from "#src/lib/rights";
@@ -64,7 +65,7 @@ export function ApplicationSettings({
       setSaved(true);
       return true;
     } catch (failed) {
-      setError(refusalOf(failed as Error & { status?: number }));
+      setError(refusalOf(failed));
       return false;
     }
   };
@@ -182,7 +183,7 @@ export function ApplicationSettings({
           <FolderState application={application} read={read} />
         </dd>
         <dt className="text-muted-foreground">{t("common:fields.type")}</dt>
-        <dd>{application.type === "web" ? "Web" : "API"}</dd>
+        <dd>{FAMILY_LABELS[application.type]}</dd>
       </dl>
       <p className="text-sm text-muted-foreground" role="status">
         {saved ? t("common:saved") : ""}

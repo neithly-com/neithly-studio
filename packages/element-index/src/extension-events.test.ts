@@ -187,3 +187,20 @@ describe("the event of an extension", () => {
     });
   });
 });
+
+it("says nothing wrong of the workflows of an extension, nor of those kept for their runs", () => {
+  const text = `import { workflow } from "@repo/extension-sdk";
+import paid from "./payment-received.event";
+
+export default workflow("Thank", { on: paid }, async ({ step }) => {
+  await step("Send", () => 1);
+});
+`;
+  for (const place of ["src", "kept/thank.v1/src"]) {
+    const { elements, problems } = readFile(
+      `packages/acme--stripe/${place}/thank.workflow.ts`,
+      text,
+    );
+    expect({ elements, problems }).toEqual({ elements: [], problems: [] });
+  }
+});

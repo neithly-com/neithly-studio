@@ -1,38 +1,8 @@
-/**
- * The files of a project as an install changes them: kept by path until all is known, then given
- * whole. With what it changes in a `package.json`.
- */
-export type Change = { path: string; content: string | null };
+// What an install changes in the `package.json` files of a project, and the project as it leaves it.
 
 type Manifest = { dependencies?: Record<string, string> };
 
 export const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
-
-/** Changes kept by path: the last one written wins, as several steps may touch one file. */
-export class Changes {
-  private readonly byPath = new Map<string, string | null>();
-  private readonly read: (path: string) => string | undefined;
-
-  // Not a parameter property: check-project runs this file with Node, which only strips the types.
-  constructor(read: (path: string) => string | undefined) {
-    this.read = read;
-  }
-
-  /** The file as the changes so far leave it. */
-  get(path: string) {
-    if (this.byPath.has(path)) return this.byPath.get(path) ?? undefined;
-    return this.read(path);
-  }
-
-  set(path: string, content: string | null) {
-    if (content !== null && this.read(path) === content) this.byPath.delete(path);
-    else this.byPath.set(path, content);
-  }
-
-  list(): Change[] {
-    return [...this.byPath].map(([path, content]) => ({ path, content }));
-  }
-}
 
 /** A `package.json` with `dependencies` added, as `workspace:*` or `catalog:`. */
 export function withDependencies(text: string, dependencies: Record<string, string>) {

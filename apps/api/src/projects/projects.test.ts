@@ -21,6 +21,7 @@ import {
 } from "@repo/db";
 import { danglingReferences } from "@repo/element-index";
 import { OPENAPI } from "@repo/environment-reader/routes.fixture";
+import { LOCK_FILE, type LockedExtension, lockText } from "@repo/extensions/lock";
 import {
   ADMIN_FEATURES,
   type AdminApp,
@@ -533,7 +534,15 @@ function serveAdminApi(incoming: IncomingMessage, response: ServerResponse) {
   if (revision2 && path === "/admin/v1/meta") {
     // Before revision 15: the data without a filter `in`, rows added by the hundred, nor what
     // deleting a row does to those that point at it.
-    const newer = ["rows.in", "rows.batch", "tables.onDelete", "rows.groups", "people", "test.as"];
+    const newer = [
+      "rows.in",
+      "rows.batch",
+      "tables.onDelete",
+      "rows.groups",
+      "rows.duplicates",
+      "people",
+      "test.as",
+    ];
     return answer(200, {
       ...meta,
       revision: 2,
@@ -2785,6 +2794,9 @@ describe("the projects of the platform and their environments", () => {
       return { projectId: body.id as string, environmentId, idOf };
     }
 
+    /** A project whose Staging deploys one API, of revision 2. */
+    const deployedApi = () => deployedAt([{ slug: "api", url: `${adminUrl}/r2/api` }]);
+
     let secrets: { mockResolvedValue: (value: Map<string, Set<string>>) => unknown };
     beforeEach(() => {
       app.get(EnvironmentHealthService).forget();
@@ -2950,9 +2962,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("relays the filters of revision 3 as they are, and their facets", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const base = `/projects/${projectId}/environments/${environmentId}`;
       const filter = {
         workflow: "a,b",
@@ -3002,9 +3012,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("relays the tables of revision 6, the values of an enum too, and a page of rows with its query as it is", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const base = `/projects/${projectId}/environments/${environmentId}`;
       const query = {
         limit: "20",
@@ -3032,9 +3040,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("relays the statistics of revision 8, each with its window as it is", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const base = `/projects/${projectId}/environments/${environmentId}/stats`;
       const query = {
         from: "2026-11-10T09:00:00.000Z",
@@ -3078,9 +3084,7 @@ describe("the projects of the platform and their environments", () => {
 
     it("relays the calls run in the request, and why the last ones did not succeed", async () => {
       mode = "called";
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const base = `/projects/${projectId}/environments/${environmentId}/calls`;
 
       expect((await api().get(base).expect(200)).body).toEqual(calls);
@@ -3135,9 +3139,7 @@ describe("the projects of the platform and their environments", () => {
       ["no row asked", "errors", "from=2026-11-10T09:00:00Z&limit=0"],
       ["more than 50 rows", "steps", "from=2026-11-10T09:00:00Z&limit=51"],
     ])("refuses statistics with %s, before asking the project", async (_name, route, query) => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
 
       await api()
         .get(`/projects/${projectId}/environments/${environmentId}/stats/${route}?${query}`)
@@ -3146,9 +3148,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("answers 400 with the words of the project when it refuses a window", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
 
       const { body } = await api()
         .get(
@@ -3207,9 +3207,7 @@ describe("the projects of the platform and their environments", () => {
       ["no line asked", "logs", "limit=0"],
       ["more than 500 lines", "logs", "limit=501"],
     ])("refuses a read of an API with %s, before asking it", async (_name, route, query) => {
-      const { projectId, environmentId, idOf } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId, idOf } = await deployedApi();
 
       await api()
         .get(
@@ -3262,9 +3260,7 @@ describe("the projects of the platform and their environments", () => {
         `filter=${encodeURIComponent(JSON.stringify(Array.from({ length: 21 }, () => ({ column: "id", op: "notNull" }))))}`,
       ],
     ])("refuses a page of rows with %s", async (_name, table, query) => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
 
       await api()
         .get(`/projects/${projectId}/environments/${environmentId}/tables/${table}/rows?${query}`)
@@ -3273,9 +3269,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("never gives a reader what a private column holds, nor sorts or filters on it", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
       const status = tables.tables[0]!.columns[2]!;
       status.private = true;
@@ -3301,9 +3295,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("gives only the columns asked for, and refuses a secret one asked for by name", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
       rows.rows[0]!.status = "paid";
       onTestFinished(() => void delete rows.rows[0]!.status);
@@ -3318,9 +3310,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("never gives anybody what a secret column of a module holds, in a page, a write or the tables", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const base = `/projects/${projectId}/environments/${environmentId}`;
       // The signed-in account of the tests is an admin: the strictest rule is the one under test.
       secrets.mockResolvedValue(new Map([["orders", new Set(["status"])]]));
@@ -3345,9 +3335,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("relays a row added, changed or deleted, its body as it is, each sent once", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
       const other = randomUUID();
 
@@ -3396,9 +3384,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("refuses to write the rows of a protected environment, without asking it", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       await db
         .update(environmentsTable)
         .set({ protected: true })
@@ -3432,9 +3418,7 @@ describe("the projects of the platform and their environments", () => {
     describe("the access of a person who signs in to the applications (revision 26)", () => {
       /** A protected environment, where the rows are read only, and the address of its people. */
       async function protectedPeople() {
-        const { projectId, environmentId } = await deployedAt([
-          { slug: "api", url: `${adminUrl}/r2/api` },
-        ]);
+        const { projectId, environmentId } = await deployedApi();
         await db
           .update(environmentsTable)
           .set({ protected: true })
@@ -3620,9 +3604,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("relays a project that does not write its data, or refuses the values sent", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
 
       mode = "writes-closed";
@@ -3646,9 +3628,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("relays rows added by the hundred (revision 15), their body as it is, sent once", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
 
       const added = await api()
@@ -3674,9 +3654,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("relays a filter by a list of values (revision 15) as it is", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const filter = JSON.stringify([{ column: "id", op: "in", value: [RUN, randomUUID()] }]);
 
       const { body } = await api()
@@ -3691,9 +3669,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("relays grouped filters (revision 24) as they are", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
       const filter = JSON.stringify([
         {
@@ -3712,10 +3688,37 @@ describe("the projects of the platform and their environments", () => {
       expect(new URLSearchParams(asked!.query).get("filter")).toBe(filter);
     });
 
-    it("says to regenerate a project before revision 15 asked rows by the hundred or a filter by a list, and asks it neither", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
+    it("relays a filter duplicate (revision 29) as it is, and says to regenerate a project before it", async () => {
+      const { projectId, environmentId } = await deployedApi();
+      const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
+      const filter = JSON.stringify([
+        { column: "status", op: "duplicate", value: { with: ["id"], ignoreCase: true } },
       ]);
+
+      const { body } = await api()
+        .get(`${orders}?filter=${encodeURIComponent(filter)}`)
+        .expect(200);
+      expect(body).toEqual(rows);
+      const asked = received.find((call) => call.path === "/r2/api/admin/v1/tables/orders/rows");
+      expect(new URLSearchParams(asked!.query).get("filter")).toBe(filter);
+    });
+
+    it("says to regenerate a project before revision 29 asked a filter duplicate, and asks it nothing", async () => {
+      const { projectId, environmentId } = await deployedApi();
+      const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
+      mode = "before-15";
+      const filter = JSON.stringify([{ column: "status", op: "duplicate" }]);
+
+      const { body } = await api()
+        .get(`${orders}?filter=${encodeURIComponent(filter)}`)
+        .expect(424);
+
+      expect(body).toMatchObject({ problem: "outdated" });
+      expect(received.filter((call) => call.path.endsWith("/rows"))).toEqual([]);
+    });
+
+    it("says to regenerate a project before revision 15 asked rows by the hundred or a filter by a list, and asks it neither", async () => {
+      const { projectId, environmentId } = await deployedApi();
       const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
       mode = "before-15";
       const filter = JSON.stringify([{ column: "id", op: "in", value: [RUN] }]);
@@ -3774,9 +3777,7 @@ describe("the projects of the platform and their environments", () => {
     ] as const)(
       "refuses a write with %s, without asking the project",
       async (_name, method, table, body) => {
-        const { projectId, environmentId } = await deployedAt([
-          { slug: "api", url: `${adminUrl}/r2/api` },
-        ]);
+        const { projectId, environmentId } = await deployedApi();
 
         const request = api();
         await request[method](
@@ -3796,9 +3797,7 @@ describe("the projects of the platform and their environments", () => {
     ])(
       "refuses rows added by the hundred with %s, without asking the project",
       async (_name, body) => {
-        const { projectId, environmentId } = await deployedAt([
-          { slug: "api", url: `${adminUrl}/r2/api` },
-        ]);
+        const { projectId, environmentId } = await deployedApi();
 
         await api()
           .post(`/projects/${projectId}/environments/${environmentId}/tables/orders/rows/batch`)
@@ -3816,9 +3815,7 @@ describe("the projects of the platform and their environments", () => {
       ["a sort it does not know", "sort=name"],
       ["a version that is no number", "version=v2"],
     ])("refuses a filter with %s", async (_name, query) => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
 
       await api()
         .get(`/projects/${projectId}/environments/${environmentId}/runs?${query}`)
@@ -3827,9 +3824,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("shares one health between the callers of the same 5 s", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const path = `/projects/${projectId}/environments/${environmentId}/health`;
 
       await Promise.all([api().get(path).expect(200), api().get(path).expect(200)]);
@@ -4935,6 +4930,50 @@ export class ShipOrderWorkflowV1 {
       .expect(404);
   });
 
+  it("gives the element index of a branch with its drafts only when asked (#2093)", async () => {
+    const id = await newProject();
+    await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
+    await api()
+      .post(`/projects/${id}/repository/branches`)
+      .send({ name: "work", from: "main" })
+      .expect(201);
+    const committed = await api()
+      .get(`/projects/${id}/repository/index`)
+      .query({ branch: "work" })
+      .expect(200);
+    await api()
+      .put(`/projects/${id}/repository/drafts`)
+      .send({
+        branch: "work",
+        path: "apps/api/src/orders/notes.workflow.ts",
+        content: "export class Notes {}\n",
+        base: committed.body.head,
+        baseSha: null,
+      })
+      .expect(200);
+
+    // Without the query, the commit alone, as before.
+    await api().get(`/projects/${id}/repository/index`).query({ branch: "work" }).expect(200);
+    expect(executor.calls.at(-1)).toMatchObject({ action: "index" });
+    await api()
+      .get(`/projects/${id}/repository/index`)
+      .query({ branch: "work", drafts: "false" })
+      .expect(200);
+    expect(executor.calls.at(-1)).toMatchObject({ action: "index" });
+
+    // With it, the executor is given the drafts of the branch.
+    const drafted = await api()
+      .get(`/projects/${id}/repository/index`)
+      .query({ branch: "work", drafts: "true" })
+      .expect(200);
+    expect(executor.calls.at(-1)).toMatchObject({ action: "indexWithDrafts" });
+    expect(drafted.body).toMatchObject({ branch: "work", head: committed.body.head });
+    await api()
+      .get(`/projects/${id}/repository/index`)
+      .query({ branch: "work", drafts: "yes" })
+      .expect(400);
+  });
+
   it("relays the schema of an event field by field, as the executor read it (G3)", async () => {
     const id = await newProject();
     await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
@@ -6033,6 +6072,22 @@ export const parcelsTable = snakeCase.table("parcels", {
       const [module, schema] = await Promise.all(
         ["apps/billing/src/app.module.ts", "packages/db/src/schema.ts"].map(fileOf),
       );
+      const crm: LockedExtension = {
+        id: "ada/crm",
+        version: "1.0.0",
+        settings: {},
+        plan: "",
+        apps: ["billing"],
+        source: { repository: "ada/crm", folder: "", commit: "0".repeat(40) },
+        files: [],
+        tables: [],
+        env: [],
+        routes: [],
+        providers: [],
+        nodes: [],
+        overrides: {},
+        people: [],
+      };
       await executor.commit(id, {
         branch: "main",
         parent: executor.workspaces.get(id)!.branches.get("main")!,
@@ -6052,6 +6107,7 @@ export const parcelsTable = snakeCase.table("parcels", {
           },
           { path: "packages/extension-sdk/package.json", content: "{}\n" },
           { path: "packages/extension-sdk/src/runtime.ts", content: "export const old = true;\n" },
+          { path: LOCK_FILE, content: lockText({ version: 10, extensions: { "ada--crm": crm } }) },
         ],
       });
 
@@ -6082,6 +6138,9 @@ export const parcelsTable = snakeCase.table("parcels", {
       );
       // A file the runtime no longer has: kept, it would not compile beside the new ones.
       expect(textOf("packages/extension-sdk/src/runtime.ts")).toBeNull();
+      // An extension works on the tables of the project: it still reads their types (ADR 0100).
+      expect(textOf("packages/extension-sdk/src/table/project.ts")).toContain("table-types");
+      expect(textOf("packages/extension-sdk/turbo.json")).toContain("packages/db/src/**");
 
       await commitDrafts(id);
       expect((await addPiece(id, "users").expect(201)).body).toEqual({ files: [] });

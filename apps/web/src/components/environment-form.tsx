@@ -9,6 +9,7 @@ import {
   getListProjectsQueryKey,
   getReadDevVariablesQueryKey,
   getReadEnvironmentHealthQueryKey,
+  getReadEnvironmentVariablesQueryKey,
   saveEnvironment,
   useGetRepository,
 } from "#src/api/generated/api";
@@ -106,7 +107,7 @@ function kindOf(environment: Environment) {
 }
 
 /** Why the server refused, in the words of the page. */
-function refusalOf(error: Error & { status?: number; info?: unknown }) {
+function refusalOf(error: unknown) {
   // The generated client keeps the body of the answer in `info`: what the server said. Two
   // refusals have words of the form; another problem is the executor's, which deploys Dev as it
   // is saved, or any refusal of the API: said as the repository says it.
@@ -282,6 +283,10 @@ export function EnvironmentForm({
       void queryClient.invalidateQueries({
         queryKey: getReadEnvironmentHealthQueryKey(project.id, environment.id),
       });
+      // The pages that name a variable with no value read it again when they are opened.
+      void queryClient.invalidateQueries({
+        queryKey: getReadEnvironmentVariablesQueryKey(project.id, environment.id),
+      });
       if (!stays(from)) {
         // Left meanwhile: saved all the same, and the viewer stays where they went.
         return;
@@ -297,7 +302,7 @@ export function EnvironmentForm({
       setKeyDraft(emptyKey());
       setSaved(true);
     } catch (error) {
-      setFailure(refusalOf(error as Error & { status?: number }));
+      setFailure(refusalOf(error));
     } finally {
       setSending(false);
     }

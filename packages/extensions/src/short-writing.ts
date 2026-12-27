@@ -1,9 +1,11 @@
-import { withOwnServices } from "./services";
 /**
  * An extension written in short functions (ADR 0096), as the tool reads its text: what tells it
  * from the older writing, and what changes in its files as they enter a project.
  */
+
+import { withOwnServices } from "./services";
 import { withSharedImports } from "./sharing/links";
+import { withTypeKeys } from "./type-keys";
 
 /** The first version of the tool that installs the short writing. */
 export const SHORT_WRITING_SINCE = "2026.12.26";
@@ -95,10 +97,11 @@ function withNamesPrefix(text: string, slug: string, kept: ReadonlySet<string>) 
 const PUBLIC_IMPORT = /(\bfrom\s*|\bimport\s*(?:\(\s*)?)(["'])@neithly-com\/sdk(?=["'/])/g;
 
 /**
- * A file of the extension `key` as a project holds it: its tables under their whole name, what it
- * asks of the project under its key, the SDK imported from the copy of the project, which its
- * applications bundle, rather than under the name an author installs it by, and the other extensions
- * from their packages. The same for the version before, so that a merge compares alike.
+ * A file of the extension `key` as a project holds it: its tables under their whole name, its key in
+ * what it asks of the tables and of the services of the project, the SDK imported from the copy of
+ * the project, which its applications bundle, rather than under the name an author installs it by,
+ * and the other extensions from their packages. The same for the version before, so that a merge
+ * compares alike.
  * `kept`: the enums and indexes the database of the project has under the name the author wrote,
  * put there by a tool that did not add to them; another name would have the migration make them again.
  */
@@ -110,9 +113,10 @@ export function asInstalled(
 ) {
   if (!/\.tsx?$/.test(path)) return text;
   const imported = withSharedImports(path, text.replace(PUBLIC_IMPORT, "$1$2@repo/extension-sdk"));
-  if (!path.endsWith(".table.ts")) return withOwnServices(imported, key);
-  if (!namesPrefixed(text)) return imported;
-  return withNamesPrefix(withTablePrefix(imported, slug), slug, kept);
+  const keyed = withTypeKeys(path, imported, key);
+  if (!path.endsWith(".table.ts")) return withOwnServices(keyed, key);
+  if (!namesPrefixed(text)) return keyed;
+  return withNamesPrefix(withTablePrefix(keyed, slug), slug, kept);
 }
 
 /** What the plan names a sign-in by: its text in lower case, the words joined by dashes (the SDK says the same). */

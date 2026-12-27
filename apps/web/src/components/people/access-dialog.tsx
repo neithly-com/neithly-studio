@@ -53,9 +53,7 @@ export function AccessDialog({
       {
         onSuccess: onDone,
         onError: (error) =>
-          setFailure(
-            t("accounts:access.failed", { name, reason: errorMessage(error as unknown as Error) }),
-          ),
+          setFailure(t("accounts:access.failed", { name, reason: errorMessage(error) })),
       },
     );
   };

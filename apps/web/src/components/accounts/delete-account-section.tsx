@@ -122,7 +122,7 @@ export function DeleteAccountSection() {
                   onError: (error) =>
                     setProblem(
                       t("accounts:danger.failed", {
-                        reason: errorMessage(error as unknown as Error),
+                        reason: errorMessage(error),
                       }),
                     ),
                 },

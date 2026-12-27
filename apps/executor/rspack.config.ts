@@ -6,5 +6,7 @@ export default defineNestRspackConfig({
     main: "./src/main.ts",
     // Started by the executor for each search, next to it, see src/searcher.ts.
     "search-worker": "./src/search-worker.ts",
+    // Started by the executor to index a branch, next to it, see src/index-runner.ts.
+    "index-worker": "./src/index-worker.ts",
   },
 });

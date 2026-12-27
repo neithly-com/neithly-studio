@@ -1,6 +1,5 @@
 import { servesAdmin } from "@repo/schemas";
 import { Link } from "@tanstack/react-router";
-import { AppWindow, Server } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
@@ -21,6 +20,7 @@ import { Summary } from "#src/components/ui/disclosure";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
+import { FAMILY_ICONS } from "#src/lib/application-family";
 import { awaitsTheTool } from "#src/lib/applications-read";
 import { connectedDeployments, problemSaid, uncountedOf } from "#src/lib/environment";
 import { formatCount, listOf } from "#src/lib/format";
@@ -391,7 +391,7 @@ export function ApplicationCards({
           const state = health.applications.find((item) => item.applicationId === application.id);
           const look = lookOf(deployment !== undefined, state, false);
           const awaited = awaitsTheTool(environment, application);
-          const Icon = application.type === "web" ? AppWindow : Server;
+          const Icon = FAMILY_ICONS[application.type];
           return (
             <li
               key={application.id}

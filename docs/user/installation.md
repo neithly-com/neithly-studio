@@ -90,7 +90,7 @@ None is required. At its first start, the tool makes its secrets and its databas
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SITE_ADDRESS`                  | The domain of the tool, which points to the server. Caddy gets its HTTPS certificate. Without it, the tool responds over http on port 80                                           |
 | `ALLOWED_HOSTS`                 | Other names the tool responds to, separated by commas, such as the name of the server in your VPN. It refuses a page served under any other name, against DNS rebinding            |
-| `ENVIRONMENT_ADDRESSES`         | `public`: the tool only connects to environments on the internet, never to the server or its network. `any` by default                                                             |
+| `ENVIRONMENT_ADDRESSES`         | `public`: the tool only connects to environments and to the remotes of repositories on the internet, never to the server or its network. `any` by default                          |
 | `LOG_LEVEL`                     | The level of the logs: `info` by default                                                                                                                                           |
 | `UPDATE_CHECK`                  | `off`: the tool never asks GitHub whether a newer version is out. Without internet, it shows nothing anyway                                                                        |
 | `UPDATE_CHANNEL`                | The branch whose newer versions the tool tells, over that of its image: `staging`, `dev`…                                                                                          |
@@ -105,7 +105,7 @@ docker ps
 docker logs neithly-studio
 ```
 
-The container is `healthy` once the API responds.
+The container is `healthy` once the API and the execution server respond.
 
 > Valkey may log `WARNING Memory overcommit must be enabled`. It is harmless here: the tool keeps its jobs in a file that Valkey writes as it goes, and takes no snapshot, so it needs no spare memory. The compaction of that file may fail on a server short of memory, and the next try makes up for it. To silence the warning, run `echo 'vm.overcommit_memory = 1' | sudo tee /etc/sysctl.d/valkey.conf && sudo sysctl --system` on the host.
 

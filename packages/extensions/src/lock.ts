@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { needSchema } from "./table-needs";
+
 /**
  * `neithly-studio.extensions.json`, at the root of a project (ADR 0051): the extensions it has and what each
  * brought. Whatever links the project to them is written from it.
@@ -138,9 +140,38 @@ const lockedExtension = z.object({
         label: z.string(),
         /** It starts at a time: the engine of the project has to know schedules. */
         scheduled: z.literal(true).optional(),
+        /** Raised by the tool when the runs under way cannot go on with the new code; 1 when absent. */
+        version: z.int().min(2).optional(),
       }),
     )
     .optional(),
+  /**
+   * The code of its former versions, kept in `kept/` for the runs they started. One with no workflow
+   * of its name above is of a workflow a release dropped: its runs end, and nothing starts it.
+   */
+  keptWorkflows: z
+    .array(
+      z.object({
+        name: z.string(),
+        version: z.int().positive(),
+        file: z.string(),
+        label: z.string(),
+      }),
+    )
+    .optional(),
+  /** The types it brings for the tables of the project, by their file; absent when none (ADR 0100). */
+  types: z
+    .array(
+      z.object({
+        file: z.string(),
+        label: z.string(),
+        unique: z.boolean(),
+        columns: z.array(needSchema),
+      }),
+    )
+    .optional(),
+  /** The columns it asks of the table of the people; absent when it does not use that table. */
+  people: z.array(needSchema).optional(),
   /**
    * The workflows of the project it runs in the request, by slug; absent when none (ADR 0097). An
    * application that has it needs the workflow engine.
@@ -182,9 +213,9 @@ export type LockedExtension = z.infer<typeof lockedExtension>;
 export const lockSchema = z.object({
   /**
    * 2 as soon as an extension has a hook, 3 with relations, 4 with a check, 5 with variables, 6 with an
-   * event or a workflow (ADR 0097), 7 with a base address (ADR 0103), 8 with a workflow call (ADR 0097), 9 with a
-   * service (ADR 0104): a tool from before them refuses the file, where it would drop what it does
-   * not know as it writes it back.
+   * event or a workflow (ADR 0097), 7 with a base address (ADR 0103), 8 with a workflow call (ADR
+   * 0097), 9 with a service (ADR 0104), 10 with what it asks of the tables (ADR 0100): a tool from
+   * before them refuses the file, where it would drop what it does not know as it writes it back.
    */
   version: z.union([
     z.literal(1),
@@ -196,6 +227,7 @@ export const lockSchema = z.object({
     z.literal(7),
     z.literal(8),
     z.literal(9),
+    z.literal(10),
   ]),
   extensions: z.record(z.string(), lockedExtension),
   /**
@@ -218,6 +250,11 @@ export const lockSchema = z.object({
       }),
     )
     .optional(),
+  /**
+   * The last number of each workflow the project no longer has, by extension then by name (ADR 0097):
+   * the engine only ever raises the version it starts, so one that comes back takes the next.
+   */
+  workflowVersions: z.record(z.string(), z.record(z.string(), z.int().positive())).optional(),
 });
 export type Lock = z.infer<typeof lockSchema>;
 
@@ -245,25 +282,31 @@ export function lockText(lock: Lock) {
   const hasServices =
     Object.keys(lock.services ?? {}).length > 0 ||
     extensions.some((locked) => (locked.asks ?? locked.answers ?? []).length > 0);
-  const version = hasServices
-    ? 9
-    : extensions.some((locked) => (locked.calls ?? []).length > 0)
-      ? 8
-      : extensions.some((locked) => locked.baseAddress !== undefined)
-        ? 7
-        : extensions.some((locked) =>
-              [locked.events, locked.workflows].some((list) => (list ?? []).length > 0),
-            )
-          ? 6
-          : extensions.some((locked) => locked.variables !== undefined)
-            ? 5
-            : extensions.some((locked) => (locked.checks ?? []).length > 0)
-              ? 4
-              : extensions.some(hasRelations)
-                ? 3
-                : extensions.some((locked) => (locked.hooks ?? []).length > 0)
-                  ? 2
-                  : 1;
+  const asksTables = extensions.some((locked) => (locked.types ?? locked.people) !== undefined);
+  const version = asksTables
+    ? 10
+    : hasServices
+      ? 9
+      : extensions.some((locked) => (locked.calls ?? []).length > 0)
+        ? 8
+        : extensions.some((locked) => locked.baseAddress !== undefined)
+          ? 7
+          : lock.workflowVersions !== undefined ||
+              extensions.some((locked) =>
+                [locked.events, locked.workflows, locked.keptWorkflows].some(
+                  (list) => (list ?? []).length > 0,
+                ),
+              )
+            ? 6
+            : extensions.some((locked) => locked.variables !== undefined)
+              ? 5
+              : extensions.some((locked) => (locked.checks ?? []).length > 0)
+                ? 4
+                : extensions.some(hasRelations)
+                  ? 3
+                  : extensions.some((locked) => (locked.hooks ?? []).length > 0)
+                    ? 2
+                    : 1;
   return `${JSON.stringify({ ...lock, version }, null, 2)}\n`;
 }
 

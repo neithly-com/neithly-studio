@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { createHmac, hkdfSync } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
@@ -25,15 +25,7 @@ import {
   type OnApplicationShutdown,
   type OnModuleInit,
 } from "@nestjs/common";
-import {
-  breakingWithoutVersion,
-  indexProject,
-  KEPT_VERSION,
-  oldVersionUses,
-  type ProjectIndex,
-  readFile,
-  versionStarts,
-} from "@repo/element-index";
+import { type DraftSource, KEPT_VERSION, readFile, versionStarts } from "@repo/element-index";
 import {
   generatedBytes,
   type Lock,
@@ -43,14 +35,15 @@ import {
 } from "@repo/extensions/apply";
 import { withoutDecisions } from "@repo/schemas/builds";
 
-import { type Account, baseEnv, CommandError, runCommand } from "#src/command";
+import { BranchIndexes, HISTORY_LIMITS } from "#src/branch-index";
+import { type Account, baseEnv, runCommand } from "#src/command";
 import { type AppRun, runOf, spawnOf } from "#src/dev/app-run";
 import { DevBackends, DevUnavailable } from "#src/dev/dev-backends";
 import { DEV_MEMORY, DevProcess, killProcessesIn } from "#src/dev/dev-process";
 import { allocatePorts, appId, type DevConfig, devPassword, DevStore } from "#src/dev/dev-store";
 import { type AppEnv, ENV } from "#src/env";
 import { runExtensionChecks } from "#src/extension-checks";
-import { messageOf } from "#src/failures";
+import { isMissing, isThere, messageOf } from "#src/failures";
 import { Isolation, isolationEnabled, projectUser } from "#src/isolation";
 import {
   holdDeploy,
@@ -67,7 +60,7 @@ import {
   SESSIONS_PER_PROJECT,
 } from "#src/language-servers/language-server";
 import { Locks } from "#src/locks";
-import { type Fix, FixRefused, fixStatements, literal } from "#src/migrations/migration-fix";
+import { FixRefused, literal } from "#src/migrations/migration-fix";
 import { fixTableFile } from "#src/migrations/migration-fix-tables";
 import {
   answersOf,
@@ -83,7 +76,7 @@ import {
 import { chained, UnknownHistory, without } from "#src/migrations/migration-history";
 import { type MigrationCheck, replayMigrations } from "#src/migrations/migration-replay";
 import { type Blocker, type Trial, tryMigrations } from "#src/migrations/migration-trial";
-import { engineDrops, migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
+import { migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
 import { branchName, InvalidRequest, projectId as validProjectId, PROJECT_ID } from "#src/names";
 import {
   blockedPackages,
@@ -127,303 +120,62 @@ import {
   repositoriesFolder,
   repositoryDir,
 } from "#src/repository-home";
-import { patternOf, type SearchQuery } from "#src/search";
+import { patternOf } from "#src/search";
 import { runSearch } from "#src/searcher";
 import { extensionStore } from "#src/toolchains/extensions";
 import { pnpmCommand } from "#src/toolchains/pnpm";
 import { kindOfFolder, Toolchains, toolsOf } from "#src/toolchains/toolchains";
 import { defaultWorkspacesDir, repositoryAround } from "#src/workspaces-dir";
+import { exePathScript } from "#src/workspaces/exe-path";
+import {
+  type SearchRequest,
+  type RemoteInput,
+  type ToolCodeConflictInput,
+  type DevInput,
+  type LockfileInput,
+  type MigrationsInput,
+} from "#src/workspaces/inputs";
+import { interrupted, indexFile, failureOutput } from "#src/workspaces/job-helpers";
+import {
+  MAX_FILE_BYTES,
+  MAX_RAW_BYTES,
+  MAX_ARCHIVE_BYTES,
+  MAX_MIGRATION_FILES,
+  FILES_LIMIT,
+  SOURCE_LIMITS,
+  SEARCH_LIMITS,
+  SEARCH_RESULTS,
+  START_STOPS,
+  SEARCH_TIMEOUT_MS,
+  BINARY_PREFIX,
+  COMPARE_LIMITS,
+  REPLAYS,
+  OWN_COMMITS,
+} from "#src/workspaces/limits";
+import {
+  fillMigrations,
+  refuseEngineDrops,
+  GENERATE,
+  GENERATE_ENV,
+  LOCKFILE,
+  MANIFESTS,
+  MIGRATIONS,
+  migrationName,
+  ofCommits,
+  stillUnwritten,
+} from "#src/workspaces/migration-files";
+import {
+  type StepRun,
+  type Live,
+  type LanguageServerSlot,
+  type ServerCommand,
+  APP_FOLDER,
+  type Fill,
+  type WrittenFile,
+} from "#src/workspaces/workspace-types";
 
-/** The largest file the editor gets: larger ones are refused. */
-export const MAX_FILE_BYTES = 2 * 1024 * 1024;
-
-/**
- * The largest file whose bytes the console gets, to show an image or download a file: more than
- * the editor's, as a binary file is not typed in. Sent in base64, a third larger.
- */
-export const MAX_RAW_BYTES = 20 * 1024 * 1024;
-
-/**
- * The largest zip of a branch the console downloads (« Télécharger le code »): a generated
- * project weighs less than a megabyte, its images and fixtures aside. Sent in base64 as well.
- */
-export const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024;
-
-/** The most files a migrations job commits at once: drizzle-kit writes two per migration. */
-const MAX_MIGRATION_FILES = 1000;
-
-/**
- * The program that prints where the binary of the project's TypeScript is. TypeScript 7.1 takes
- * the Node modules it needs as an argument (`getExePath({ fs, module, path, url })`), where 7.0
- * took none and ignores one: both work given the modules. Called with none, 7.1 threw, the
- * language server did not start and the console said « not responding ».
- */
-export const exePathScript = (locate: string) =>
-  [
-    'import fs from "node:fs";',
-    'import module from "node:module";',
-    'import path from "node:path";',
-    'import url from "node:url";',
-    `import exe from ${JSON.stringify(locate)};`,
-    "console.log(exe({ fs, module, path, url }));",
-  ].join(" ");
-
-/** What the element index reads of a branch: its element files and modules, each this small. */
-const INDEX_LIMITS = { files: 2000, bytes: 512 * 1024 };
-/** The most paths the list of a branch's files gives: the palette's, not a copy of the repository. */
-const FILES_LIMIT = 20_000;
-/**
- * How far back the index looks for where the version of each workflow started (ADR 0022): the
- * last commits that touched a workflow file, and of those, the last ones of each file.
- */
-const HISTORY_LIMITS = { commits: 500, perFile: 50, bytes: INDEX_LIMITS.bytes };
-/** How far back the code of a version is looked for, and how many files are read at a time. */
-const SOURCE_LIMITS = { commits: 2000, bytes: INDEX_LIMITS.bytes, batch: 100 };
-/** The indexes kept, by project and commit: a commit's index never changes. */
-const KEPT_INDEXES = 32;
-/**
- * What a search reads of a branch: its text files, each up to 1 MiB, the first 5,000 by path and
- * 32 MiB in all. A larger file is rarely code, and a project past these is left partly unread.
- */
-const SEARCH_LIMITS = { files: 5000, bytes: 1024 * 1024, total: 32 * 1024 * 1024 };
-/** The most lines a search finds: past them it says there are more. */
-const SEARCH_RESULTS = 2000;
-/**
- * How many times an application of Dev may stop before it answers /health once deployed: one stop
- * may be a moment (a port still held), three in a row are a start that fails.
- */
-const START_STOPS = 3;
-
-/** How long a search has to match, the start of its process included. */
-const SEARCH_TIMEOUT_MS = 5000;
-/** How much of a text a NUL byte makes it binary in, as git and the editor read it. */
-const BINARY_PREFIX = 8000;
-
-/** A search in the files of a branch, with the drafts that stand for their files. */
-export type SearchRequest = SearchQuery & {
-  branch: string;
-  /** `content` null: a draft that deletes its file. */
-  drafts: { path: string; content: string | null }[];
-};
-
-export type RemoteInput = { url: string; token?: string | undefined };
-
-/**
- * A step of a job: an exit code other than 0 is an answer (it failed), not an error. It may tell
- * `live` what its command writes as it comes, which the job shows until the step ends; then the
- * output it resolves with takes its place.
- */
-type StepRun = (live: Live) => Promise<{ exitCode: number; output: string }>;
-
-/** A file in conflict to read, and the names git's marks give its two sides. */
-type ToolCodeConflictInput = { path: string; source: string; target: string };
-
-/** Hears what a step's command writes as it comes. */
-type Live = (text: string) => void;
-
-/** A language server of a project: counted once asked for, its process known once it runs. */
-type LanguageServerSlot = { server: ChildProcess | undefined; kind: "typescript" | "lint" };
-
-/**
- * How a language server starts: what its account runs once the session has its slot (finding
- * TypeScript's binary, installing a guest's tools), then its program in its folder.
- */
-type ServerCommand = {
-  start: (account: Awaited<ReturnType<Isolation["account"]>>) => Promise<{
-    program: string;
-    args: string[];
-    cwd: string;
-    env: Record<string, string>;
-  }>;
-};
-
-/** A folder of `apps/`, as the editor names the application of a guest's language server. */
-const APP_FOLDER = /^(?!\.)[A-Za-z0-9._-]{1,100}$/;
-
-/**
- * What the API asks of a project's Dev: its branch, and the admin key of each application. A
- * branch the repository lacks is made from its default branch, pushed with the token. `anyway`:
- * deployed though the migration of the branch could not be written, as someone asks by hand.
- */
-export type DevInput = {
-  branch: string;
-  apps: { id: string; adminKey: string }[];
-  /** What a person gave Dev (ADR 0084). */
-  variables?: Record<string, string>;
-  token?: string | undefined;
-  anyway?: boolean;
-};
-
-/** What the API asks of a job that commits what it wrote: on its branch, as whom, pushed how. */
-export type LockfileInput = {
-  branch: string;
-  message: string;
-  author: { name: string; email: string };
-  token?: string | undefined;
-};
-
-/** What the API asks of a migrations job: the commit it makes of what drizzle-kit wrote. */
-export type MigrationsInput = {
-  branch: string;
-  /** The name drizzle-kit gives the migration: `init` for the first one. */
-  name?: string | undefined;
-  message: string;
-  author: { name: string; email: string };
-  token?: string | undefined;
-  /** The answers to the questions drizzle-kit asked the job before: rename or new. */
-  hints?: MigrationHint[] | undefined;
-  /**
-   * Puts the migrations of two branches in a row first, in a commit of its own with this message:
-   * those drizzle-kit finds in conflict, and writes none after.
-   */
-  repair?: { message: string } | undefined;
-  /**
-   * Removes these migrations first, by their folders, in a commit of its own with this message:
-   * all those that block Dev (`blockingMigrations`), none else.
-   */
-  remove?: { message: string; migrations: string[] } | undefined;
-  /**
-   * The fixes of the columns Dev would refuse (ADR 0087), one for each, or `undoAll`: the table
-   * files are corrected and the pending migrations removed in a commit of its own with this
-   * message, then the migration is written again, with the values in its SQL.
-   */
-  fix?: { message: string; fixes: Fix[]; undoAll?: boolean | undefined } | undefined;
-};
-
-/** A fix with the blocker it answers: what writes its part of the SQL needs the type. */
-type Fill = { fix: Fix; blocker: Extract<Blocker, { column: string }> };
-
-type WrittenFile = { path: string; content: string };
-
-/**
- * Puts the fixes in the SQL of the migrations drizzle-kit wrote: each in the first migration that
- * has the statement it changes. One that none has, a column the schema no longer asks for, stops
- * the commit: nothing is written that would not do what the person chose.
- */
-function fillMigrations(changes: WrittenFile[], fills: Fill[]): WrittenFile[] {
-  const sqls = changes.map((change) => change.content);
-  for (const { fix, blocker } of fills) {
-    if (fix.action === "undo" || (fix.action === "optional" && blocker.kind !== "reference"))
-      continue;
-    const at = sqls.findIndex((sql, place) => {
-      if (!changes[place]!.path.endsWith("/migration.sql")) return false;
-      try {
-        return fixStatements(sql, blocker, fix) !== sql;
-      } catch {
-        return false;
-      }
-    });
-    if (at < 0) {
-      throw new Error(`The migration written holds no statement for ${fix.table}.${fix.column}`);
-    }
-    sqls[at] = fixStatements(sqls[at]!, blocker, fix);
-  }
-  return changes.map((change, place) => ({ path: change.path, content: sqls[place]! }));
-}
-
-/**
- * Stops the commit of a migration that removes the workflow engine: its tables hold the runs and
- * the registry of every workflow, and a `schema.ts` that lost one export (a push, a merge, a
- * file taken away) is not a decision to lose them. The job fails, which holds Dev on the version
- * that runs, with its rows, as for any migration that could not be written.
- */
-function refuseEngineDrops(changes: WrittenFile[]): WrittenFile[] {
-  const dropped = changes
-    .filter((change) => change.path.endsWith("/migration.sql"))
-    .flatMap((change) => engineDrops(change.content));
-  if (dropped.length === 0) return changes;
-  throw new Error(
-    "The migration would delete the tables of the workflow engine, with every run and the registry of the workflows, and the tool does not write that. " +
-      "Check that packages/db/src/schema.ts still exports @repo/workflow/tables. " +
-      "If you mean to remove the engine, write the migration with drizzle-kit on your machine and commit it with the schema: the tool then has nothing left to write.",
-  );
-}
-
-/** drizzle-kit generate of a project, as its package has it. */
-const GENERATE = ["--filter", "@repo/db", "db:generate"];
-/** drizzle-kit generate reads the schema only: the address it is given is never reached. */
-const GENERATE_ENV = { DATABASE_URL: "postgres://generate@127.0.0.1:1/generate" };
-
-/** What pnpm resolved of the packages of a project: its installs take nothing else. */
-const LOCKFILE = "pnpm-lock.yaml";
-/** The files it resolves them from. Drafts of one leave the lockfile behind until their commit. */
-const MANIFESTS = /(?:^|\/)package\.json$|^pnpm-workspace\.yaml$/;
-
-/** Where drizzle-kit writes the migrations of a project, as `pnpm bootstrap` has them. */
-const MIGRATIONS = "packages/db/migrations";
-/** The migration a file belongs to: its folder there, its date and its name. */
-const migrationName = (path: string) => path.slice(MIGRATIONS.length + 1).split("/")[0]!;
-
-/** An answer of git about commits, or no when the repository no longer has one of them. */
-async function ofCommits(ask: () => Promise<boolean>) {
-  try {
-    return await ask();
-  } catch (error) {
-    if (error instanceof CommandError && error.reason === "exit") return false;
-    throw error;
-  }
-}
-
-/**
- * Whether the migration of `failed`, a commit it could not be written after, is still missing at
- * `head`, for who is at `had`: not if they have that commit already, nor once one more was
- * written. Changing those that were there writes nothing of what is missing (M4).
- */
-const stillUnwritten = (repository: Repository, failed: string, head: string, had: string | null) =>
-  // A commit the repository no longer has, its history rewritten: that job says nothing of it.
-  ofCommits(async () => {
-    if (had !== null && (await repository.isAncestor(failed, had))) return false;
-    const added = await repository.addedFiles(failed, head, MIGRATIONS);
-    return !added.some((path) => path.endsWith("/migration.sql"));
-  });
-
-/**
- * What the comparison of two branches lists (ADR 0029): enough commits and files for a page to
- * show, with their totals; every migration the target lacks, read as a migrations job reads them.
- */
-const COMPARE_LIMITS = {
-  commits: 250,
-  files: 1000,
-  migrations: { folder: MIGRATIONS, files: MAX_MIGRATION_FILES, bytes: MAX_FILE_BYTES },
-};
-
-/** The replays of migrations kept: one for each merge request a person has before them. */
-const REPLAYS = 50;
-
-/** The most commits listed of those a branch alone has, before its deletion (K32). */
-const OWN_COMMITS = 50;
-
-/** A migrations job as a restart leaves it: nothing written of the tables of `head`. */
-const interrupted = (job: Job, head: string): Job => ({
-  ...job,
-  commit: head,
-  status: "failed",
-  startedAt: job.createdAt,
-  endedAt: job.createdAt,
-  steps: job.steps.map((step, at) => ({
-    ...step,
-    status: "skipped",
-    ...(at === 0 && { output: "The tool restarted before this migration was written\n" }),
-  })),
-});
-
-/**
- * The git index of a checkout's folder, next to it. No folder of a branch takes that name: a `~`
- * in it stands for a `/` of the branch name, and no part of a branch name starts with `.`.
- */
-function indexFile(folder: string) {
-  return `${folder}~.index`;
-}
-
-/** What a step that threw shows: the end of what its command wrote, then why it was stopped. */
-function failureOutput(error: unknown) {
-  if (error instanceof CommandError && error.reason !== "exit") {
-    const written = tail(`${error.stdout}${error.stderr}`);
-    const separator = written === "" || written.endsWith("\n") ? "" : "\n";
-    return `${written}${separator}Stopped: ${error.message}`;
-  }
-  return messageOf(error);
-}
+// The test of the paths of the language server reads it here: kept for it.
+export { exePathScript } from "#src/workspaces/exe-path";
 
 /**
  * The workspaces of the projects: a folder each, with a bare git repository. What moves the
@@ -436,7 +188,6 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   /** The one copy of the packages the projects link from; undefined when each keeps its own. */
   private readonly sharedStore: SharedStore | undefined;
   private readonly locks = new Locks();
-  private readonly indexes = new Map<string, Promise<ReturnType<typeof summaryOf>>>();
   /** The replays of migrations, by project and heads, the oldest first (K29). */
   private readonly replays = new Map<string, Promise<MigrationCheck>>();
   private readonly board = new JobBoard();
@@ -448,6 +199,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   /** The applications of Dev that run, by project then by application. */
   private readonly devApps = new Map<string, Map<string, DevProcess>>();
   private readonly logger = new Logger(WorkspacesService.name);
+  /** The element indexes of the branches, by commit and with drafts (`branch-index.ts`). */
+  private readonly indexes = new BranchIndexes(this.logger);
   /** The language servers of each project, starting or running. */
   private readonly languageServers = new Map<string, Set<LanguageServerSlot>>();
   /** The projects being deleted: their jobs skip what is left, nothing of theirs starts. */
@@ -765,12 +518,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const home = this.home(projectId);
     const dir = this.repositoryDir(projectId);
     // Before its account: a project without a workspace gets no user.
-    if (mustExist) {
-      try {
-        await stat(join(dir, "HEAD"));
-      } catch {
-        throw new NotFound("This project has no workspace", "no_workspace");
-      }
+    if (mustExist && !(await isThere(join(dir, "HEAD"), this.logger))) {
+      throw new NotFound("This project has no workspace", "no_workspace");
     }
     const account = await this.isolation.account(projectId, home);
     const gitAccount = await this.isolation.gitAccount(projectId, dir, account);
@@ -1585,8 +1334,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       await writeFile(path, next, "utf8");
       const home = this.home(projectId);
       await this.isolation.readable(work, home, await this.isolation.account(projectId, home));
-    } catch {
+    } catch (error) {
       // No workspace file or no lockfile: nothing to tidy, and the removal itself worked.
+      if (!isMissing(error)) {
+        this.logger.warn(`The decisions of ${projectId} are not tidied: ${messageOf(error)}`);
+      }
     }
   }
 
@@ -1909,10 +1661,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           chosen.action === "undo" ||
           (chosen.action === "optional" && blocker.kind !== "type") ||
           (chosen.action === "value" && blocker.kind === "required");
+        // A duplicate has no fix but undoing: the tool never picks which row stays.
         if (!allowed) {
           throw new Conflict(`${key(blocker)} cannot be fixed that way`, "fix_refused");
         }
-        if (chosen.action === "value") {
+        if (chosen.action === "value" && blocker.kind !== "duplicate") {
           // Before anything is committed: a value no row could take stops here.
           try {
             literal(blocker.type, chosen.value, blocker.choices);
@@ -1960,6 +1713,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
                 current,
                 previous,
                 fills.map((one) => one.fix),
+                fills.flatMap((one) => (one.blocker.kind === "duplicate" ? [one.blocker] : [])),
               );
         } catch (error) {
           if (error instanceof FixRefused) throw new Conflict(error.message, "fix_refused");
@@ -2257,17 +2011,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     }
     const home = this.home(id);
     if (this.closing.has(id)) throw new LanguageServerRefusal(CLOSE.notFound, "no_workspace");
-    try {
-      await stat(join(this.repositoryDir(id), "HEAD"));
-    } catch {
+    if (!(await isThere(join(this.repositoryDir(id), "HEAD"), this.logger))) {
       throw new LanguageServerRefusal(CLOSE.notFound, "no_workspace");
     }
     const installedDrafts =
-      drafts &&
-      (await stat(join(this.draftsFolder(id, name), "node_modules")).then(
-        () => true,
-        () => false,
-      ));
+      drafts && (await isThere(join(this.draftsFolder(id, name), "node_modules"), this.logger));
     const folder = installedDrafts ? this.draftsFolder(id, name) : this.workFolder(id, name);
     let command: ServerCommand;
     try {
@@ -2357,9 +2105,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    */
   private async lintServer(folder: string): Promise<ServerCommand> {
     const program = join(folder, "node_modules", ".bin", "oxlint");
-    try {
-      await stat(program);
-    } catch {
+    if (!(await isThere(program, this.logger))) {
       throw new LanguageServerRefusal(CLOSE.notInstalled, "not_installed");
     }
     return { start: async () => ({ program, args: ["--lsp"], cwd: folder, env: {} }) };
@@ -2400,7 +2146,10 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           const { repository } = await this.repository(projectId);
           return repository.head(branch);
         });
-      } catch {
+      } catch (error) {
+        if (!(error instanceof NotFound)) {
+          this.logger.warn(`The branch ${branch} of ${projectId} is not read: ${messageOf(error)}`);
+        }
         return refusal(CLOSE.notFound, "no_workspace");
       }
       if (head === null) return refusal(CLOSE.notFound, "no_workspace");
@@ -2409,10 +2158,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         // Installed and still no TypeScript (the project has none): another install would not
         // change that. Failed: the person decides.
         // Unless the folder was swept since (`sweepInactive`): it has no dependencies again.
-        const swept = await stat(join(this.workFolder(projectId, branch), "node_modules")).then(
-          () => false,
-          () => true,
-        );
+        const modules = join(this.workFolder(projectId, branch), "node_modules");
+        const swept = !(await isThere(modules, this.logger));
         if (!failed && !swept) return refusal(CLOSE.notInstalled, "not_installed");
         if (failed && !retry) return refusal(CLOSE.installFailed, "install_failed");
       }
@@ -2448,7 +2195,10 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         const names = await repository.changedNames(installed.commit!, head);
         return names.some((name) => MANIFESTS.test(name) || name === LOCKFILE);
       });
-    } catch {
+    } catch (error) {
+      if (!(error instanceof NotFound)) {
+        this.logger.warn(`The changes of ${projectId} are not compared: ${messageOf(error)}`);
+      }
       return false;
     }
   }
@@ -2462,9 +2212,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   /** The project's TypeScript 7, once its checks installed it in the folder of the branch. */
   private async typescriptServer(folder: string): Promise<ServerCommand> {
     const locate = join(folder, "node_modules", "@typescript", "native", "lib", "getExePath.js");
-    try {
-      await stat(locate);
-    } catch {
+    if (!(await isThere(locate, this.logger))) {
       throw new LanguageServerRefusal(CLOSE.notInstalled, "not_installed");
     }
     return {
@@ -2497,9 +2245,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     if (!kind?.languageServer || !kind.run) {
       throw new LanguageServerRefusal(CLOSE.notFound, "no_language_server");
     }
-    try {
-      await stat(join(appFolder, kind.run.built));
-    } catch {
+    if (!(await isThere(join(appFolder, kind.run.built), this.logger))) {
       throw new LanguageServerRefusal(CLOSE.notInstalled, "not_installed");
     }
     const [program, ...args] = kind.languageServer.command;
@@ -2549,11 +2295,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       // A project being deleted, or deleted since its workspace was seen, keeps no Dev.
       const gone = new NotFound("This project has no workspace", "no_workspace");
       if (this.closing.has(projectId)) throw gone;
-      try {
-        await stat(join(this.repositoryDir(projectId), "HEAD"));
-      } catch {
-        throw gone;
-      }
+      if (!(await isThere(join(this.repositoryDir(projectId), "HEAD"), this.logger))) throw gone;
       const others = (await this.devStore.list(this.unreadableDev)).filter(
         (entry) => entry.projectId !== projectId,
       );
@@ -3391,60 +3133,23 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     return this.locks.read(projectId, async () => {
       const { repository } = await this.repository(projectId);
       const head = await repository.requireHead(branch);
-      const key = `${projectId}\n${head}`;
-      let index = this.indexes.get(key);
-      if (!index) {
-        // Kept from the start, not from its end: the reads that come meanwhile wait for this one.
-        index = this.readIndex(repository, head);
-        this.indexes.set(key, index);
-        index.catch(() => this.indexes.delete(key));
-        for (const old of this.indexes.keys()) {
-          if (this.indexes.size <= KEPT_INDEXES) break;
-          this.indexes.delete(old);
-        }
-      }
-      return { branch, ...(await index) };
+      return { branch, ...(await this.indexes.commit(projectId, repository, head)) };
     });
   }
 
-  private async readIndex(repository: Repository, head: string) {
-    const { files, truncated } = await repository.elementSources(head, INDEX_LIMITS);
-    const index = indexProject(files);
-    index.problems.push(...(await this.versionProblems(repository, head, files)));
-    return summaryOf(head, index, truncated);
-  }
-
   /**
-   * The workflows whose code breaks the runs of their version against the commit where it
-   * started (ADR 0022): code committed outside the tool, which raises the version itself. A
-   * history that cannot be read leaves the check out, never the index.
+   * The same index with the drafts of the branch over its head (#2093): what the branch will be
+   * once committed. Said so when it cannot be made (`atCommit`) and how long it took (`tookMs`).
    */
-  private async versionProblems(
-    repository: Repository,
-    head: string,
-    files: { path: string; text: string }[],
-  ) {
-    const workflows = files.filter(
-      (file) => file.path.endsWith(".workflow.ts") && !KEPT_VERSION.test(file.path),
-    );
-    try {
-      const histories = await repository.workflowHistory(
-        head,
-        workflows.map((file) => file.path),
-        HISTORY_LIMITS,
-      );
-      return workflows.flatMap((file) => {
-        const problem = breakingWithoutVersion(
-          file.path,
-          file.text,
-          histories.get(file.path) ?? [],
-        );
-        return problem ? [problem] : [];
-      });
-    } catch (error) {
-      this.logger.warn(`The versions of ${head} cannot be checked: ${(error as Error).message}`);
-      return [];
-    }
+  async indexWithDrafts(projectId: string, branch: string, drafts: DraftSource[]) {
+    // The lock is held to read the head, not while the index is made: a commit is immutable, and a
+    // writer of the project would wait for seconds behind a computation it does not touch.
+    const { repository, head } = await this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      return { repository, head: await repository.requireHead(branch) };
+    });
+    const made = await this.indexes.withDrafts(projectId, repository, branch, head, drafts);
+    return { branch, ...made };
   }
 
   /**
@@ -3892,26 +3597,6 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       return this.summary(repository);
     });
   }
-}
-
-/** An index as the API gives it: each workflow without its outline. */
-function summaryOf(head: string, index: ProjectIndex, truncated: boolean) {
-  return {
-    head,
-    elements: index.elements.map((element) => {
-      if (element.kind !== "workflow") return element;
-      const { outline: _outline, declared: _declared, ...summary } = element;
-      return summary;
-    }),
-    problems: index.problems,
-    // The outlines stay here: what the old versions use goes with the summary, each once.
-    oldVersionColumns: [
-      ...new Map(
-        oldVersionUses(index.elements).map(({ at: _at, ...use }) => [JSON.stringify(use), use]),
-      ).values(),
-    ],
-    truncated,
-  };
 }
 
 /** The variable that gives the address of an application: `billing-api` → `APP_URL_BILLING_API`. */

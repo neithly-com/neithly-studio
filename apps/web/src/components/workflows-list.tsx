@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Activity as ActivityIcon, AppWindow, CodeXml, Server } from "lucide-react";
+import { Activity as ActivityIcon, AppWindow, CodeXml } from "lucide-react";
 import { Fragment, useId } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -22,6 +22,7 @@ import { buttonVariants } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
+import { FAMILY_ICONS } from "#src/lib/application-family";
 import { filedBy } from "#src/lib/application-groups";
 import { barWords } from "#src/lib/data/query-words";
 import {
@@ -403,7 +404,7 @@ function GroupHead({
     health.applications.find((item) => item.applicationId === application.id),
     failed,
   );
-  const Icon = application.type === "web" ? AppWindow : Server;
+  const Icon = FAMILY_ICONS[application.type];
   return (
     <span className="flex flex-wrap items-center gap-x-2">
       <span aria-hidden className="relative flex shrink-0">

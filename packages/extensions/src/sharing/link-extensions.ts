@@ -1,11 +1,7 @@
+import type { Changes } from "../changes";
 import type { Lock } from "../lock";
 import { messageText } from "../messages";
-import {
-  type Changes,
-  dependenciesOf,
-  withDependencies,
-  withoutDependencies,
-} from "../project-changes";
+import { dependenciesOf, withDependencies, withoutDependencies } from "../project-changes";
 import { isCalled, PUBLIC_FILE, sharedImports } from "./imports";
 import { type ExtensionLink, LINKS_FILE, linksText } from "./links";
 import { sharedBy } from "./shared-by";

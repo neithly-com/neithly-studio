@@ -1,5 +1,5 @@
 import type { Lock } from "./lock";
-import { importsOf, placedTokens, tokensOf } from "./source-tokens";
+import { importsOf, placedTokens, takenOtherwise, tokensOf } from "./source-tokens";
 
 /**
  * The services an extension asks of the project (ADR 0104), read from its text without running it:
@@ -51,19 +51,7 @@ const SDK_NAME = /^"(?:@neithly-com\/sdk|@repo\/extension-sdk)"$/;
  */
 export function sdkImportProblem(file: string, text: string): string | undefined {
   if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file)) return undefined;
-  const tokens = tokensOf(text);
-  const hidden = tokens.some((token, index) => {
-    if (!SDK_NAME.test(token)) return false;
-    const [two, one] = [tokens[index - 2], tokens[index - 1]];
-    // `import("…")`, `require("…")`.
-    if (one === "(") return two === "import" || two === "require";
-    if (one !== "from") return false;
-    // `* as sdk from`, `export * from`.
-    if (two === "*" || tokens[index - 4] === "*") return true;
-    const open = tokens.lastIndexOf("{", index);
-    const names = tokens.slice(open, index);
-    return tokens[open - 1] === "export" && SERVICES.some((service) => names.includes(service));
-  });
+  const hidden = takenOtherwise(tokensOf(text), SDK_NAME, SERVICES);
   return hidden
     ? `${file}: it takes the SDK whole or hands a service on; write import { email } from "@neithly-com/sdk" in each file that uses it`
     : undefined;
@@ -103,7 +91,7 @@ export function withOwnServices(text: string, key: string) {
       if (service === undefined || service === answered || tokens[at - 1]!.token === "as") continue;
       const last = tokens[at + 1]!.token === "as" ? tokens[at + 2]! : tokens[at]!;
       const local = last.token;
-      edits.push({ at: tokens[at]!.at, end: last.at + last.length, service, local });
+      edits.push({ at: tokens[at]!.from, end: last.to, service, local });
     }
   }
   if (edits.length === 0) return text;
@@ -125,12 +113,12 @@ export function withOwnServices(text: string, key: string) {
 function endOfImports(text: string) {
   const tokens = placedTokens(text);
   let end = 0;
-  for (const [index, { token, at, length }] of tokens.entries()) {
+  for (const [index, { token, to }] of tokens.entries()) {
     const before = tokens[index - 1]?.token;
     if (!token.startsWith('"') || (before !== "from" && before !== "import")) continue;
     // `export { x } from "./x"` is not one.
     const open = tokens.findLast((each, i) => i < index && /^(?:import|export)$/.test(each.token));
-    if (open?.token === "import") end = at + length;
+    if (open?.token === "import") end = to;
   }
   return end + /^(?:[^\S\n]*;)?(?:[^\S\n]*\/\/.*)?/.exec(text.slice(end))![0].length;
 }

@@ -30,7 +30,7 @@ export function useWriteProject() {
 export type WriteProject = ReturnType<typeof useWriteProject>;
 
 /** Why the server refused, in the words of the settings. */
-export function refusalOf(error: Error & { status?: number }) {
+export function refusalOf(error: unknown) {
   const problem = answeredProblem(error);
   if (problem === "application_name_taken") {
     return i18n.t("projects:newApplication.nameTaken");

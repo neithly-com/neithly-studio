@@ -103,6 +103,28 @@ export default route.get(
 - `settings` contient aussi ce qui est gardé dans une variable. Une variable absente, ou un secret plus court que demandé, fait échouer l'appel qui la lit.
 - `access` vaut `public`, `key` ou `user`, jamais un rôle : vous ne pouvez pas connaître les rôles d'un projet. La personne qui installe l'extension peut en exiger un, route par route.
 
+## Tables du projet
+
+Une extension peut travailler sur des tables que le projet a déjà, comme ses clients, plutôt que sur une table à elle. Elle demande des colonnes sous ses propres noms :
+
+```ts
+// people.ts
+import { column, users } from "@neithly-com/sdk/table";
+import { boolean, text } from "drizzle-orm/pg-core";
+
+export const people = users.with({
+  email: column("E-mail", text(), { unique: true, ignoreCase: true }),
+  blocked: column("Blocked account", boolean(), { optional: true }),
+});
+```
+
+- La personne qui ajoute l'extension dit quelle table contient les utilisateurs, et quelle colonne répond à chaque demande. Une colonne ou une table qui manque peut être créée à ce moment-là.
+- Une nouvelle colonne est toujours facultative dans la base : la table peut avoir des lignes. Une valeur peut donc être `null`.
+- `people.find(db, { email })`, `people.list(db, { where, limit })` et `people.update(db, id, values)` lisent et écrivent avec vos noms. `people.has("blocked")` dit si une colonne facultative a été associée.
+- `people.link()` est la colonne d'une table à vous qui désigne une personne : ses lignes partent avec la personne.
+- `tableType("Groups", { unique: true, columns: { … } })`, seul dans `groups.type.ts`, apporte un type à vous. `unique: false` permet à plusieurs tables de l'avoir.
+- Les réponses sont dans `packages/db/src/table-types.ts` du projet. Retirer l'extension les enlève et laisse les colonnes.
+
 ## Événements
 
 Une extension envoie des événements, et les workflows du projet démarrent dessus ou les attendent.

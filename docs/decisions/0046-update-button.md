@@ -82,7 +82,8 @@ copy left the tool stopped. The update is now this:
   put back, and a container someone made by hand is left alone. A tool that cannot be started again
   is said broken.
 - **The new version must stay healthy for two minutes** after its first healthy check: it is put back
-  if it stops or if two checks fail. Keeping the old container stopped until the next update was set
+  if it stops or if two checks fail. Healthy means the API and the executor (since 2026-12-27, #2167):
+  without the executor the console opens but no project does. Keeping the old container stopped until the next update was set
   aside: it carries the labels of its Compose service and its restart policy, so Compose or Docker
   could start two tools on one volume.
 - **Backups are gzip at its fastest level** (`.tar.gz`, about a seventh of the size on the test

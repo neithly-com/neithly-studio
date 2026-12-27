@@ -2,10 +2,14 @@
  * The tokens of a TypeScript text, close enough to find what it declares: a string may hold `/*`,
  * and a comment a quote. A `/` opens a regular expression only after what no value ends with, as
  * every reader of JavaScript has to guess. A template may hold others in what it computes, one
- * level deep: past that, it is cut at the next backtick.
+ * level deep: past that, it is cut at the next backtick. A comment or a template left open goes to
+ * the end of the file, so that its end is not looked for again at each of its characters.
+ *
+ * Not `source-tokens.ts`, which compares codes: it leaves out the lines and the `;` that end a
+ * declaration here, and the code a template computes.
  */
 export const CODE_TOKENS =
-  /\/\/[^\n]*|\/\*[^]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\[^]|\$\{(?:[^`{}"']|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\{[^`{}]*\}|`(?:\\[^]|[^`\\])*`)*\}|\$(?!\{)|[^`\\$])*`|`(?:\\[^]|[^`\\])*`|(?<=(?:^|[(,=:[!&|?{};]|=>|\breturn)\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n])+\/|[\w$]+|=>|[=!]==?|[<>]=|\?\.|\s+|[^]/g;
+  /\/\/[^\n]*|\/\*(?:[^]*?\*\/|[^]*)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\[^]|\$\{(?:[^`{}"']|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\{[^`{}]*\}|`(?:\\[^]|[^`\\])*`)*\}|\$(?!\{)|[^`\\$])*`|`(?:\\[^]|[^`\\])*`?|(?<=(?:^|[(,=:[!&|?{};]|=>|\breturn)\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n])+\/|[\w$]+|=>|[=!]==?|[<>]=|\?\.|\s+|[^]/g;
 
 export const isComment = (token: string) => token.startsWith("//") || token.startsWith("/*");
 

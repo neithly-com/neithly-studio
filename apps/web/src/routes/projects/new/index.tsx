@@ -160,7 +160,7 @@ function NewProjectPage() {
           setRefusals((count) => count + 1);
           return;
         }
-        setFailure(errorMessage(error as Error));
+        setFailure(errorMessage(error));
         return;
       }
       const saved = project;

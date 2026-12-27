@@ -71,6 +71,10 @@ const TEMPLATES = {
     "{{name}} {{version}} no longer sends the event {{event}}, still used in {{files}}: it stays declared, and starts nothing any more",
   eventMaybeKept:
     "{{name}} {{version}} no longer sends the event {{event}}, which the project may still use: it stays declared, and starts nothing any more",
+  workflowKept:
+    "{{name}} {{version}} changes the workflow {{workflow}}: its runs under way end with the code they started with, kept in the project",
+  workflowDropped:
+    "{{name}} {{version}} no longer has the workflow {{workflow}}: its runs under way end with the code kept in the project, and nothing starts it any more",
   serviceMissing:
     "{{id}} asks for the service {{service}}, and no one answers it in apps/{{folder}}: each call fails until you choose who does in Project settings, Services",
   serviceNotAllowed:
@@ -81,6 +85,21 @@ const TEMPLATES = {
   noModuleImports:
     "{{path}} has no @Module({ imports: [...] }): add ExtensionsModule.forRoot(EXTENSIONS) to it by hand",
   tableNotThere: "{{path}} is not there: the table {{table}} cannot be kept",
+  typeUnmatched: "{{name}} works on a table of the project: choose the one of the type {{type}}",
+  typeUnknown: "{{type}} is not a type that {{name}} asks for",
+  needUnknown: "{{key}} asks for no column {{asked}} in the type {{type}}",
+  typesUnread: "{{path}} is not written the way the tool does: match the tables in it by hand",
+  typeTaken: "The type {{type}} is for one table, and {{table}} has it already",
+  tableGone: "The project has no table {{table}}",
+  tableIdentifier: "{{table}} has no column with one value per row to know its rows by",
+  columnGone: "The table {{table}} has no column {{column}}",
+  columnKind:
+    "The column {{column}} holds {{type}}, and {{asked}} needs {{kind}}: choose another one, or a new column",
+  columnUnmatched: "Choose the column of {{table}} for {{asked}}, or a new one",
+  columnNotAdded: "The column {{column}} cannot be added to {{table}}: {{reason}}",
+  tableNotCreated: "The table {{table}} cannot be created: {{reason}}",
+  linkUnknown:
+    "The table {{table}} cannot be kept: packages/db/src/table-types.ts no longer says which table it points at",
   keptImports: "{{file}} imports other files of the module: check {{folder}} builds",
   rulesMissing: "{{path}} is not there to read: removing Scope would open the rights it limited",
   rulesUnreadable:

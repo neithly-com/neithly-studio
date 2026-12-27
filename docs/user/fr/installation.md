@@ -90,7 +90,7 @@ Aucun n'est obligatoire. À son premier démarrage, l'outil crée ses secrets et
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `SITE_ADDRESS`                  | Le domaine de l'outil, qui pointe vers le serveur. Caddy obtient son certificat HTTPS. Sans lui, l'outil répond en http sur le port 80                                                           |
 | `ALLOWED_HOSTS`                 | D'autres noms auxquels l'outil répond, séparés par des virgules, comme le nom du serveur dans votre VPN. Il refuse une page servie sous tout autre nom, contre le DNS rebinding                  |
-| `ENVIRONMENT_ADDRESSES`         | `public` : l'outil ne se connecte qu'à des environnements sur internet, jamais au serveur ni à son réseau. `any` par défaut                                                                      |
+| `ENVIRONMENT_ADDRESSES`         | `public` : l'outil ne se connecte qu'à des environnements et à des dépôts distants sur internet, jamais au serveur ni à son réseau. `any` par défaut                                             |
 | `LOG_LEVEL`                     | Le niveau des journaux : `info` par défaut                                                                                                                                                       |
 | `UPDATE_CHECK`                  | `off` : l'outil ne demande jamais à GitHub si une version plus récente est sortie. Sans internet, il n'affiche rien de toute façon                                                               |
 | `UPDATE_CHANNEL`                | La branche dont l'outil signale les nouvelles versions, à la place de celle de son image : `staging`, `dev`…                                                                                     |
@@ -105,7 +105,7 @@ docker ps
 docker logs neithly-studio
 ```
 
-Le conteneur est `healthy` dès que l'API répond.
+Le conteneur est `healthy` dès que l'API et le serveur d'exécution répondent.
 
 > Valkey peut écrire `WARNING Memory overcommit must be enabled`. C'est sans danger ici : l'outil garde ses tâches dans un fichier que Valkey écrit au fil de l'eau, et ne prend aucun instantané, donc ne demande pas de mémoire en plus. La compaction de ce fichier peut échouer sur un serveur à court de mémoire, et l'essai suivant rattrape. Pour faire taire l'avertissement, lancez sur l'hôte `echo 'vm.overcommit_memory = 1' | sudo tee /etc/sysctl.d/valkey.conf && sudo sysctl --system`.
 

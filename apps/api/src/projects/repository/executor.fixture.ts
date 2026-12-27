@@ -432,13 +432,21 @@ export class FakeExecutor implements Public<ExecutorClient> {
     return { branch, paths, truncated: false };
   }
 
-  async index(projectId: string, branch: string) {
-    this.record("index", projectId);
-    const files = this.files(projectId, branch);
+  async index(
+    projectId: string,
+    branch: string,
+    drafts: { path: string; content: string | null }[] = [],
+  ) {
+    this.record(drafts.length > 0 ? "indexWithDrafts" : "index", projectId);
+    const files = new Map(this.files(projectId, branch));
+    for (const { path, content } of drafts) {
+      if (content === null) files.delete(path);
+      else files.set(path, content);
+    }
     const read = [...files]
       .filter(([path, text]) => isIndexSource(path) && typeof text === "string")
       .map(([path, text]) => ({ path, text: text as string }));
-    const { elements, problems } = indexProject(read);
+    const { elements, problems, permissionUses } = indexProject(read);
     return {
       branch,
       head: this.workspace(projectId).branches.get(branch)!,
@@ -453,8 +461,18 @@ export class FakeExecutor implements Public<ExecutorClient> {
           oldVersionUses(elements).map(({ at: _at, ...use }) => [JSON.stringify(use), use]),
         ).values(),
       ],
+      permissionUses,
       truncated: false,
     };
+  }
+
+  /** The index with the drafts over the head, as the executor makes it. */
+  indexWithDrafts(
+    projectId: string,
+    branch: string,
+    drafts: { path: string; content: string | null }[],
+  ) {
+    return this.index(projectId, branch, drafts);
   }
 
   private files(projectId: string, branch: string) {

@@ -290,8 +290,10 @@
       "stay_update": "Vous pouvez rester sur la version actuelle : rien n'est écrit.",
       "why_remove": "Ce projet a le préfixe {{prefix}} : une fois l'extension retirée, les routes des autres extensions répondent sous ce préfixe. Les applications qui les appellent doivent changer d'adresse.",
       "why_routes": "Ce projet a le préfixe {{prefix}} : une fois les routes changées, les routes de toutes ses extensions répondent sous ce préfixe. Les applications qui les appellent doivent changer d'adresse.",
+      "why_settings": "Ce projet a le préfixe {{prefix}} : une fois les réglages changés, les routes de toutes ses extensions répondent sous ce préfixe. Les applications qui les appellent doivent changer d'adresse.",
       "stay_remove": "Vous pouvez renoncer : rien n'est écrit tant que vous ne confirmez pas.",
       "stay_routes": "Vous pouvez renoncer : rien n'est écrit tant que vous ne confirmez pas.",
+      "stay_settings": "Vous pouvez renoncer : rien n'est écrit tant que vous n'appliquez pas.",
       "unchecked": "Le changement d'adresse des autres extensions n'a pas pu être vérifié."
     },
     "baseExample": "Exemple : {{route}}"
@@ -535,6 +537,19 @@
     "noAppModule": "apps/{{folder}} n'a pas de fichier src/app.module.ts, qui liste ses extensions.",
     "noModuleImports": "{{path}} n'a pas de @Module({ imports: [...] }) : ajoutez-y ExtensionsModule.forRoot(EXTENSIONS) à la main.",
     "tableNotThere": "{{path}} est absent : la table {{table}} ne peut pas être conservée.",
+    "typeUnmatched": "{{name}} travaille sur une table du projet : choisissez celle du type {{type}}.",
+    "typeUnknown": "{{name}} ne demande pas le type {{type}}.",
+    "needUnknown": "{{key}} ne demande pas de colonne {{asked}} dans le type {{type}}.",
+    "typesUnread": "{{path}} n'est pas écrit comme l'outil le fait : associez-y les tables dans la vue Code.",
+    "typeTaken": "Le type {{type}} est pour une seule table, et {{table}} l'a déjà.",
+    "tableGone": "Le projet n'a plus la table {{table}}.",
+    "tableIdentifier": "La table {{table}} n'a pas de colonne avec une valeur par ligne pour reconnaître ses lignes.",
+    "columnGone": "La table {{table}} n'a plus la colonne {{column}}.",
+    "columnKind": "{{asked}} demande un autre type de données que celui de la colonne {{column}} ({{type}} au lieu de {{kind}}) : choisissez une autre colonne, ou une nouvelle.",
+    "columnUnmatched": "Choisissez la colonne de {{table}} pour {{asked}}, ou une nouvelle.",
+    "columnNotAdded": "La colonne {{column}} ne peut pas être ajoutée à {{table}} : {{reason}}",
+    "tableNotCreated": "La table {{table}} ne peut pas être créée : {{reason}}",
+    "linkUnknown": "La table {{table}} ne peut pas être gardée : packages/db/src/table-types.ts ne dit plus à quelle table elle est liée.",
     "keptImports": "{{file}} importe d'autres fichiers de l'extension : vérifiez que {{folder}} compile.",
     "rulesMissing": "{{path}} est absent : retirer Portée ouvrirait les droits qu'elle limitait.",
     "rulesUnreadable": "{{path}} est illisible : retirer Portée ouvrirait les droits qu'elle limitait. Corrigez le fichier d'abord.",
@@ -570,6 +585,8 @@
     "eventContent": "{{name}} {{version}} change le contenu de l'événement {{event}}. Un workflow en cours peut encore le lire comme avant : cette version ne peut pas remplacer celle du projet.",
     "eventKept": "{{name}} {{version}} n'envoie plus l'événement {{event}}, encore utilisé dans {{files}}. Il reste déclaré, mais ne démarre plus rien.",
     "eventMaybeKept": "{{name}} {{version}} n'envoie plus l'événement {{event}}, que le projet utilise peut-être encore. Il reste déclaré, mais ne démarre plus rien.",
+    "workflowKept": "{{name}} {{version}} change le workflow « {{workflow}} ». Ses runs en cours finissent avec le code de leur départ, que le projet garde.",
+    "workflowDropped": "{{name}} {{version}} n'a plus le workflow « {{workflow}} ». Le projet garde son code pour les runs en cours, et plus rien ne le démarre.",
     "serviceMissing": "{{id}} demande le service {{service}}, et personne n'y répond dans apps/{{folder}}. Chaque appel échoue tant que vous n'avez pas choisi qui répond dans Réglages du projet, Services.",
     "serviceNotAllowed": "{{id}} demande le service {{service}}. Chaque appel échoue tant que vous ne l'avez pas autorisé dans Réglages du projet, Services.",
     "notAsked": "{{id}} ne demande pas le service {{service}}.",
@@ -648,7 +665,10 @@
       "saved": "C'est écrit en brouillons sur {{branch}} : rien n'est commité.",
       "open": "Relire dans l'éditeur",
       "notSaved": "Le choix n'a pas été écrit : {{reason}}",
-      "nobody": "Personne ne répond : chaque appel échoue."
+      "nobody": "Personne ne répond : chaque appel échoue.",
+      "missing": "<names>{{names}}</names> sans valeur dans {{environment}}.",
+      "give": "Donner une valeur",
+      "see": "Voir {{environment}}"
     }
   },
   "updates": {
@@ -675,6 +695,12 @@
     "silent_one": "L'auteur n'a écrit aucune note pour la version {{versions}}. Demandez-lui si ces noms ont été renommés ou supprimés.",
     "silent_many": "L'auteur n'a écrit aucune note pour les versions {{versions}}. Demandez-lui si ces noms ont été renommés ou supprimés.",
     "silent_other": "L'auteur n'a écrit aucune note pour les versions {{versions}}. Demandez-lui si ces noms ont été renommés ou supprimés.",
-    "report": "Signaler un problème"
+    "report": "Signaler un problème",
+    "settings": {
+      "title": "Ce que ce changement retire",
+      "gone": "N'existe plus avec ces réglages",
+      "lost": "Perdu si vous continuez",
+      "keep": "Pour les garder, remettez les réglages comme avant."
+    }
   }
 }

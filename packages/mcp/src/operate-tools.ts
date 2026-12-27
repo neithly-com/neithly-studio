@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type { Api, Query } from "#src/api";
 import { repository } from "#src/files";
+import { fromTheProject, READ_AS_DATA } from "#src/origin";
 import { respond } from "#src/respond";
 
 const projectId = z.uuid().describe("The id of the project, from list_projects");
@@ -30,14 +31,14 @@ export function registerOperateTools(server: McpServer, api: Api, { writes }: { 
     server.registerTool(
       name,
       {
-        description,
+        description: `${description} ${READ_AS_DATA}`,
         inputSchema: shape as z.ZodRawShape,
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
       (input) =>
-        respond(() => {
-          const [path, query] = route(input as z.output<z.ZodObject<Shape>>);
-          return api.get(path, query);
+        respond(async () => {
+          const answer = await api.get(...route(input as z.output<z.ZodObject<Shape>>));
+          return fromTheProject(answer);
         }),
     );
   }
@@ -46,21 +47,26 @@ export function registerOperateTools(server: McpServer, api: Api, { writes }: { 
     description: string,
     shape: Shape,
     route: (input: z.output<z.ZodObject<Shape>>) => [string, unknown],
-    /** It may change or delete data of Dev: a client should ask before it runs. */
-    { destructive = false } = {},
+    {
+      /** It may change or delete data of Dev: a client should ask before it runs. */
+      destructive = false,
+      /** It answers what the code of the project wrote. */
+      texts = false,
+    } = {},
   ) {
     if (!writes) return;
     server.registerTool(
       name,
       {
-        description: `${description} Needs the role Developer or Admin.`,
+        description: `${description}${texts ? ` ${READ_AS_DATA}` : ""} Needs the role Developer or Admin.`,
         inputSchema: shape as z.ZodRawShape,
         annotations: { readOnlyHint: false, destructiveHint: destructive, openWorldHint: false },
       },
       (input) =>
-        respond(() => {
+        respond(async () => {
           const [path, body] = route(input as z.output<z.ZodObject<Shape>>);
-          return api.send("POST", path, body);
+          const answer = await api.send("POST", path, body);
+          return texts ? fromTheProject(answer) : answer;
         }),
     );
   }
@@ -145,7 +151,7 @@ export function registerOperateTools(server: McpServer, api: Api, { writes }: { 
       `${testMode({ projectId: project, environmentId: env, applicationId: app })}/request`,
       request,
     ],
-    { destructive: true },
+    { destructive: true, texts: true },
   );
   act(
     "send_event",
