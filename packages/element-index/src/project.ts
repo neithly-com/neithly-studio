@@ -232,6 +232,7 @@ export function combine(read: IndexedFile[]): ProjectIndex {
   const translated = translatorOf(read);
   const eventConstants = read.flatMap((file) => file.eventConstants ?? []);
   const known = found.map((each) => {
+    if (each.kind === "extension-workflow") return translated(each);
     if (each.kind === "event" && each.extension !== undefined) {
       const event = translated(each);
       const constants = eventConstants

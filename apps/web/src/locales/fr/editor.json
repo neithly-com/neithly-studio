@@ -827,6 +827,7 @@
       "table": "table",
       "function": "fonction",
       "workflow": "workflow",
+      "extension-workflow": "workflow",
       "node": "nœud"
     },
     "wrapStep": "Mettre l'étape dans une Transaction",

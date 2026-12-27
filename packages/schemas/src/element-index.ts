@@ -179,6 +179,16 @@ export const indexedElementSchema = z.discriminatedUnion("kind", [
     /** Its extension no longer sends it: declared for the code that still names it. */
     kept: z.literal(true).optional(),
   }),
+  /** A workflow of an extension (ADR 0097), which the tool versions and no module declares. */
+  z.object({
+    ...common,
+    kind: z.literal("extension-workflow"),
+    /** What the engine calls it: `acme--stripe--thank-customer`. */
+    slug: z.string(),
+    extension: z.string(),
+    /** The text its extension shows it by. */
+    label: textsSchema.optional(),
+  }),
   z.object({
     ...common,
     kind: z.literal("table"),
