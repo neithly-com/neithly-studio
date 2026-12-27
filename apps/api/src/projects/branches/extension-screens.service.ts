@@ -8,8 +8,10 @@ import { type RegistryVerdict, own, verifyRegistry } from "@repo/extensions/sign
 import type { ExtensionScreens } from "@repo/schemas";
 
 import { ENV, type ApiEnv } from "#src/env";
+import { messageOf } from "#src/projects/background";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { registryFile } from "#src/projects/branches/extension-registry.feed";
+import { ifUnreadable } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 
 /**
@@ -138,7 +140,13 @@ export class ExtensionScreensService {
         const draft = await this.drafts.get(projectId, branch, path);
         return draft.encoding === "utf-8" ? (draft.content ?? undefined) : undefined;
       }
-      const file = await this.repositories.file(projectId, branch, path).catch(() => undefined);
+      const file = await this.repositories
+        .file(projectId, branch, path)
+        .catch(ifUnreadable)
+        .catch((error: unknown) => {
+          // The other screens are still shown.
+          this.logger.warn(`${path} of ${projectId} is not read: ${messageOf(error)}`);
+        });
       return file?.content ?? undefined;
     };
     const found = await screensOfBranch({
