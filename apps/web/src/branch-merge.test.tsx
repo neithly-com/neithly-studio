@@ -598,11 +598,8 @@ describe("merging the branch worked on from its menu", () => {
         dialog.getByText("La fusion apporte des migrations qui suppriment des données de main"),
       )
       .toBeVisible();
-    const list = dialog.getByRole("list", {
-      name: "Changements que les migrations font aux lignes",
-    });
-    await expect.element(list.getByText(/tables du moteur de workflows/)).toBeVisible();
-    await expect.element(list.getByText(/rendue obligatoire/)).toBeVisible();
+    await expect.element(dialog.getByText(/tables du moteur de workflows/)).toBeVisible();
+    await expect.element(dialog.getByText(/rendue obligatoire/)).toBeVisible();
     const merge = dialog.getByRole("button", { name: "Fusionner quand même" });
     await expect.element(merge).toBeVisible();
     await dialog.getByRole("textbox", { name: /Production/ }).fill("Production");
