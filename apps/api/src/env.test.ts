@@ -93,4 +93,19 @@ describe("the environment of the API", () => {
     });
     expect(apiEnv(needed).EXECUTOR_URL).toBe("http://127.0.0.1:3200");
   });
+
+  it("reads the extensions from GitHub itself unless told another address, and drops a final slash", () => {
+    expect(apiEnv(needed).EXTENSION_GITHUB_API_URL).toBe("https://api.github.com");
+    expect(apiEnv(needed).EXTENSION_GITHUB_CODELOAD_URL).toBe("https://codeload.github.com");
+    const moved = apiEnv({
+      ...needed,
+      EXTENSION_GITHUB_API_URL: "http://127.0.0.1:3903/",
+      EXTENSION_GITHUB_CODELOAD_URL: "http://127.0.0.1:3903",
+    });
+    expect(moved.EXTENSION_GITHUB_API_URL).toBe("http://127.0.0.1:3903");
+    expect(moved.EXTENSION_GITHUB_CODELOAD_URL).toBe("http://127.0.0.1:3903");
+    expect(refused({ ...needed, EXTENSION_GITHUB_API_URL: "api.github.com" })).toHaveProperty(
+      "EXTENSION_GITHUB_API_URL",
+    );
+  });
 });

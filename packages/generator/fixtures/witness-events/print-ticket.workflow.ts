@@ -18,6 +18,10 @@ export default workflow(
       },
       { key: "print" },
     );
+    // Said once the print step is recorded: a process killed between the last line of that step and
+    // its record would run it again, which the engine allows (at least once) and the check must not
+    // mistake for a step done twice.
+    await step("Note the wait", () => say("waiting"));
     await sleep("5s");
     await step("Tell the project", async () => {
       await say("told");

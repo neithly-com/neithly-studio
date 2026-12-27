@@ -1,6 +1,6 @@
 # @repo/e2e
 
-End-to-end Playwright tests of the console. They start five servers of their own, on ports of their own, beside those of dev,
+End-to-end Playwright tests of the console. They start six servers of their own, on ports of their own, beside those of dev,
 which can keep running:
 
 | Server                                    | Port (variable)            | Role                                                                                                                                                                                                                                                                                                        |
@@ -9,6 +9,7 @@ which can keep running:
 | the built API (`apps/api/dist`)           | 3100 (`E2E_API_PORT`)      | the platform, on the test database (`_test`), every address allowed (`ENVIRONMENT_ADDRESSES=any`, whatever the `.env`)                                                                                                                                                                                      |
 | `vite preview` of the built SPA           | 4173 (`E2E_WEB_PORT`)      | the console, whose proxy sends `/api` to the API (`API_PROXY_TARGET`)                                                                                                                                                                                                                                       |
 | `fixtures/fake-npm-registry.ts`           | 3902 (`E2E_REGISTRY_PORT`) | a fake npm registry with two packages (`e2e-clean`, `e2e-flawed`); anything else is relayed to the real registry, which needs the network: the pnpm of the generated repository (registry.npmjs.org) and its Node runtime (`unofficial-builds.nodejs.org`, which pnpm hard-codes) are read for the lockfile |
+| `fixtures/fake-github.ts`                 | 3903 (`E2E_GITHUB_PORT`)   | a fake GitHub with one repository, `e2e-owner/e2e-kind`, whose extension has two versions (v1.0.0, v1.1.0); the API reads it through `EXTENSION_GITHUB_API_URL` and `EXTENSION_GITHUB_CODELOAD_URL`, into `.extensions/` (git-ignored)                                                                      |
 | the built executor (`apps/executor/dist`) | 3201 (`E2E_EXECUTOR_PORT`) | the repositories of the projects, in `.workspaces/` (git-ignored), no system user per project, packages read from the fake registry                                                                                                                                                                         |
 
 Each one is on 127.0.0.1 (`fixtures/servers.ts`): with the name `localhost`, Firefox waited 2 s at each test. The proxy of the
@@ -79,6 +80,7 @@ The specs:
 - `motion.spec.ts`: the menus, the palette, the panel and the drawer come in within their budget; nothing moves with reduced motion;
   the layout shift as a page loads (CLS) stays under its limit.
 - `console.spec.ts`: the console, the platform and the fake API together.
+- `extension-update.spec.ts`: an extension imported from the fake GitHub at an older tag, then updated to the latest.
 - `a11y.spec.ts`: the WCAG 2.0, 2.1 and 2.2 rules of axe-core, levels A and AA, on the pages and the open windows, in both themes, on
   `phone` and `desktop`: no violation. axe reads the markup and the colours, which a tablet's width or another engine does not change;
   every window that shows at some widths only shows at one of these two.

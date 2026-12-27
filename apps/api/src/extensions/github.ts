@@ -19,6 +19,18 @@ export class GitHubError extends Error {
 /** What reaches GitHub: `fetch`, or the tests' own. */
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
+/** Where GitHub answers: the API, and the host of the archives. */
+export interface GitHubOrigins {
+  api: string;
+  codeload: string;
+}
+
+/** GitHub's own, unless the instance is told another (`EXTENSION_GITHUB_API_URL`, `EXTENSION_GITHUB_CODELOAD_URL`). */
+export const GITHUB_ORIGINS: GitHubOrigins = {
+  api: "https://api.github.com",
+  codeload: "https://codeload.github.com",
+};
+
 /** Newest first, by the numbers in them (`v1.10.0` after `v1.9.2`), then by name. */
 export function byVersion(tags: readonly string[]) {
   const numbers = (tag: string) => (tag.match(/\d+/g) ?? []).map(Number);
@@ -38,12 +50,19 @@ export function byVersion(tags: readonly string[]) {
  * GitHub allows 60 requests an hour from one address; an import takes three or four.
  */
 export class GitHub {
-  constructor(private readonly get: Fetch = (url, init) => fetch(url, init)) {}
+  /**
+   * The origins are a setting so that the e2e can read a fake GitHub, which no real one can stand
+   * in for (a tag is fixed once published). No token is ever sent, so nothing leaks to another host.
+   */
+  constructor(
+    private readonly get: Fetch = (url, init) => fetch(url, init),
+    private readonly origins: GitHubOrigins = GITHUB_ORIGINS,
+  ) {}
 
   private async api(path: string, notFound: GitHubError["problem"], accept?: string) {
     let response: Response;
     try {
-      response = await this.get(`https://api.github.com/${path}`, {
+      response = await this.get(`${this.origins.api}/${path}`, {
         headers: {
           Accept: accept ?? "application/vnd.github+json",
           "User-Agent": "neithly-studio",
@@ -124,7 +143,7 @@ export class GitHub {
   async download(repository: string, commit: string, into: string) {
     let response: Response;
     try {
-      response = await this.get(`https://codeload.github.com/${repository}/tar.gz/${commit}`, {
+      response = await this.get(`${this.origins.codeload}/${repository}/tar.gz/${commit}`, {
         headers: { "User-Agent": "neithly-studio" },
         signal: AbortSignal.timeout(120_000),
       });
