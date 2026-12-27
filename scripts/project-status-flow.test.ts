@@ -98,7 +98,7 @@ describe("the reading of the whole project", () => {
         state: "OPEN",
         type: "Feature",
         status: STATUS.inProgress,
-        children: [done(3), done(4)],
+        children: [done(3), done(4), { ...done(7), stateReason: "NOT_PLANNED" }],
       },
       {
         number: 2,
