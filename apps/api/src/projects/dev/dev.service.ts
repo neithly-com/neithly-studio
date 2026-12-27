@@ -34,7 +34,7 @@ import {
 } from "#src/projects/repository/executor-client";
 import { KeyVault } from "#src/projects/repository/key-vault";
 import { RepositoryService } from "#src/projects/repository/repository.service";
-import { refuse } from "#src/refusals";
+import { missing, refuse } from "#src/refusals";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
@@ -171,7 +171,7 @@ export class DevService {
     try {
       await this.db.transaction(async (tx) => {
         if (!(await holdProject(tx, projectId))) {
-          throw refuse.notFound("no_such_project", "No such project");
+          throw missing("project");
         }
         await change?.(tx);
         await this.write(tx, plan, new Map(apps.map((app) => [app.id, app.port])));
@@ -378,8 +378,7 @@ export class DevService {
   async deployNow(projectId: string, environmentId: string, { anyway }: { anyway: boolean }) {
     await devEnvironmentOf(this.db, projectId, environmentId);
     const job = await this.redeploy(projectId, { anyway });
-    if (!job)
-      throw refuse.notFound("not_deployed_by_tool", "The tool does not deploy this environment");
+    if (!job) throw missing("notDeployedByTool");
     return job;
   }
 
