@@ -70,15 +70,15 @@ Avec les écritures permises, l'assistant travaille sur le code comme vous dans 
 des fichiers d'une branche en brouillons, puis les commite. Il peut travailler sur n'importe quelle
 branche sauf celles d'un environnement protégé, que l'outil refuse.
 
-| Outil                                                        | Ce qu'il fait                                                                                                                                               |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list_branches`, `list_files`, `list_directory`, `read_file` | Lisent le dépôt (`read_file` donne le brouillon d'abord)                                                                                                    |
-| `list_drafts`, `read_index`                                  | Ce qui n'est pas encore commité ; les éléments et les problèmes                                                                                             |
-| `write_file`                                                 | Crée ou remplace un fichier ; le TypeScript est formaté, puis vérifié                                                                                       |
-| `move_file`, `delete_file`                                   | Déplacent ou suppriment un fichier ; la suppression nettoie les imports                                                                                     |
-| `commit_changes`                                             | Lance les contrôles (40 s au plus ; `skipChecks` les saute), puis commite                                                                                   |
-| `list_extensions`, `preview_extension`, `add_extension`      | Les extensions d'une branche ; ce que l'ajout entraîne ; l'ajout en brouillons, jamais commité, jamais malgré un conflit déclaré par une extension          |
-| `create_branch`, `compare_branches`, `merge_branches`        | Les branches ; la fusion lance les contrôles et demande avant une migration risquée ; écrire une table dit déjà ce que son changement peut faire aux lignes |
+| Outil                                                        | Ce qu'il fait                                                                                                                                        |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_branches`, `list_files`, `list_directory`, `read_file` | Lisent le dépôt (`read_file` donne le brouillon d'abord)                                                                                             |
+| `list_drafts`, `read_index`                                  | Ce qui n'est pas encore commité ; les éléments et les problèmes                                                                                      |
+| `write_file`                                                 | Crée ou remplace un fichier ; le TypeScript est formaté, puis vérifié                                                                                |
+| `move_file`, `delete_file`                                   | Déplacent ou suppriment un fichier ; la suppression nettoie les imports                                                                              |
+| `commit_changes`                                             | Lance les contrôles (il attend 40 s au plus), puis commite s'ils passent                                                                             |
+| `list_extensions`, `preview_extension`, `add_extension`      | Les extensions d'une branche ; ce que l'ajout entraîne ; l'ajout en brouillons, jamais commité, jamais malgré un conflit déclaré par une extension   |
+| `create_branch`, `compare_branches`, `merge_branches`        | Les branches ; la fusion lance les contrôles et refuse une migration risquée ; écrire une table dit déjà ce que son changement peut faire aux lignes |
 
 Chaque `write_file` répond avec les problèmes que trouvent les vérifications de l'éditeur, pour que
 l'assistant les corrige. Un code qui ne se lit même pas est refusé, et rien n'est enregistré. `read_index` signale aussi un module que rien n'importe. Ni
@@ -88,11 +88,24 @@ vérifications de la branche.
 Un commit et une fusion s'arrêtent aussi sur les erreurs de l'éditeur (un effet hors d'une étape,
 par exemple) dans les fichiers qu'ils apportent, et ceux-là seulement : les erreurs d'un fichier que
 personne n'a touché ne bloquent jamais. Les avertissements reviennent dans la réponse sans rien
-bloquer, et `skipChecks` passe quand même.
+bloquer.
 
 `read_index` donne l'accès de chaque route HTTP (key, user ou public), et un commit avertit quand un
 contrôleur qu'il apporte laisse publique une route qui était protégée, par exemple si `@ForKey()` est
 retiré à la main : public reste un choix, mais l'assistant est prévenu.
+
+### Ce qu'il vous laisse
+
+Là où la console vous montre une alerte et vous laisse continuer, l'assistant ne le peut pas. L'outil
+lui-même refuse, à toute clé d'API :
+
+- une fusion dont les migrations peuvent échouer sur les lignes déjà là ou perdre des données, ou dont
+  les contrôles ne sont pas passés ;
+- un commit qui contient peut-être un secret, ou dont les contrôles ne sont pas passés ;
+- un déploiement de Dev retenu parce que sa migration n'a pas pu être écrite.
+
+L'assistant sait pourquoi, et peut corriger le code. Pour continuer tel quel, faites-le vous-même dans
+la console.
 
 ## Créer des éléments
 

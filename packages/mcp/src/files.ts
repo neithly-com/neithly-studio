@@ -151,18 +151,22 @@ interface Job {
 
 /**
  * Runs the checks of a branch with its drafts (types, lint, tests) and waits for them: what they
- * say, or the job to follow when they take longer.
+ * say, or the job to follow when they take longer. `jobId` waits for checks that run already.
  */
 export async function checkDrafts(
   api: Api,
   project: string,
   branch: string,
-  { deadline = Date.now() + CHECK_WAIT_MS, pauseMs = 3000, drafts = true } = {},
+  {
+    deadline = Date.now() + CHECK_WAIT_MS,
+    pauseMs = 3000,
+    drafts = true,
+    jobId,
+  }: { deadline?: number; pauseMs?: number; drafts?: boolean; jobId?: string | undefined } = {},
 ) {
-  let job = (await api.send("POST", `${repository(project)}/checks`, {
-    branch,
-    drafts,
-  })) as Job;
+  let job = (await (jobId === undefined
+    ? api.send("POST", `${repository(project)}/checks`, { branch, drafts })
+    : api.get(`${repository(project)}/jobs/${jobId}`))) as Job;
   for (;;) {
     if (job.status === "passed") return { status: job.status, jobId: job.id };
     if (job.status === "failed") {
@@ -182,37 +186,39 @@ export async function checkDrafts(
 }
 
 /**
- * The checks a commit or a merge waits for (H7): their errors stop it, with what they wrote. Only
- * a failed `checks` step counts: a checkout or an install that failed, or checks still running
- * when the wait ends (a first install takes minutes), say nothing of the code, so they stop
- * nothing and the answer says the code was not verified.
+ * Commits or merges by `send`, once the checks of this very code passed (H7). The API holds a key to
+ * them (ADR 0111): when it says they did not run, or run still, they are started or waited for, then
+ * the call is made again. Those that failed stop it, with what they wrote; those that outlast the
+ * wait (a first install takes minutes) give the job to follow.
  */
-export async function gateOnChecks(
+export async function onceChecked(
   api: Api,
   project: string,
   branch: string,
   { drafts, doing }: { drafts: boolean; doing: string },
+  send: () => Promise<unknown>,
 ) {
-  const result = await checkDrafts(api, project, branch, {
-    drafts,
-    deadline: Date.now() + GATE_WAIT_MS,
-  });
-  if (result.status === "failed" && result.step === "checks") {
+  try {
+    return await send();
+  } catch (error) {
+    if (!(error instanceof ApiError && error.refusal.problem === "checks_needed")) throw error;
+    const result = await checkDrafts(api, project, branch, {
+      drafts,
+      deadline: Date.now() + GATE_WAIT_MS,
+      jobId: error.refusal.jobId,
+    });
+    if (result.status === "passed") return send();
+    if (result.status === "failed") {
+      throw new ApiError(
+        result.step === "checks"
+          ? `Not ${doing}: the checks of ${branch} failed. Fix these errors, then call again. ${result.output ?? ""}`
+          : `Not ${doing}: the ${result.step ?? "first"} step failed before the checks could read the code (get_job ${result.jobId}). Call run_checks to try again, then call again. ${result.output ?? ""}`,
+      );
+    }
     throw new ApiError(
-      `Not ${doing}: the checks of ${branch} failed. Fix these errors, then call again (skipChecks: true goes on anyway). ${result.output ?? ""}`,
+      `Not ${doing} yet: the checks of ${branch} are still running. Call get_job ${result.jobId} until it has ended, then call again.`,
     );
   }
-  if (result.status === "passed") return { status: "passed", jobId: result.jobId };
-  return {
-    status: "not_verified",
-    jobId: result.jobId,
-    /** Whether the job is still going: one that ended failed on a step before the checks is not. */
-    running: result.status !== "failed",
-    reason:
-      result.status === "failed"
-        ? `The ${result.step ?? "job"} step failed before the checks could read the code: get_job ${result.jobId}`
-        : `The checks were still running: get_job ${result.jobId}`,
-  };
 }
 
 const EDITOR_READ_LIMIT = 100;
@@ -359,5 +365,5 @@ export const migrationNote = (changes: readonly { message: string }[]) =>
     : {
         migrationWarnings: changes,
         migrationNote:
-          "These changes of tables may fail on the rows already there, or lose data, when their migration is applied. Nothing stops this write or commit: give a new column a default or make it optional, or check the data, before merge_branches (which refuses them until acceptMigrationWarnings: true).",
+          "These changes of tables may fail on the rows already there, or lose data, when their migration is applied. Nothing stops this write or commit: give a new column a default or make it optional, or check the data, before merge_branches, which refuses them.",
       };

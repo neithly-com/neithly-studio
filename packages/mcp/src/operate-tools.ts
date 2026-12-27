@@ -130,9 +130,9 @@ export function registerOperateTools(server: McpServer, api: Api, { writes }: { 
   );
   act(
     "deploy_dev",
-    "Deploys Dev again from the head of its branch; `anyway: true` deploys even when a migration could not be written. Answers the job: follow it with get_job. Example: {projectId, environmentId}.",
-    { projectId, environmentId, anyway: z.boolean().optional() },
-    ({ anyway, ...input }) => [`${environment(input)}/dev/deploy`, { anyway }],
+    "Deploys Dev again from the head of its branch. When the migration of that branch could not be written, the deploy is held (`held` in the job): fix the table, or let a person deploy it anyway from the console. Answers the job: follow it with get_job. Example: {projectId, environmentId}.",
+    { projectId, environmentId },
+    (input) => [`${environment(input)}/dev/deploy`, {}],
     // Its migrations run on the data of Dev, and may drop a table.
     { destructive: true },
   );

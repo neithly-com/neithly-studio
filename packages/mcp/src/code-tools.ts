@@ -7,12 +7,12 @@ import {
   CHECK_WAIT_MS,
   checkDrafts,
   editorProblemsOf,
-  gateOnChecks,
   openedRoutesOf,
   type DraftRead,
   type FileRead,
   hiddenEffectsOf,
   migrationNote,
+  onceChecked,
   orMissing,
   problemsOf,
   readShown,
@@ -344,32 +344,23 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
   );
   write(
     "commit_changes",
-    'Commits drafts of a branch (all of them, or the `paths` given), with the account as the author, and pushes the branch when the project has a remote. Refused if a draft is behind its branch or holds conflicts, if a draft is a file the .gitignore of the project leaves out (not tracked yet), or if a draft looks like it holds a secret (an environment file with a key, a private key, a key of a known service): the answer says where, and the commit goes through only if the call is made again with `acceptSecrets: true`, when they are not secrets; otherwise discard the draft and use a variable of the environment. Before it commits, the checks of the drafts (types, lint, tests) run, up to 40 s: if they fail, nothing is committed and their errors come back; pass `skipChecks: true` to commit anyway. Errors of the editor in the files to commit (as write_file lists them, e.g. an effect outside a step) stop it too, and warnings come back in `problems`, among them a route that is public (no `@ForKey()` or `@ForUser()`) and was not. The same `migrationWarnings` as write_file come back for the tables it commits (they stop nothing). Checks that do not end in time, or an install that fails, do not stop the commit: the answer says `checks.status` is `not_verified`. Committing a table also writes its migration, in a second commit (`chore: database migration`) a few seconds later: the answer does not hold it, and merge_branches called at once answers 409 until it is written, so wait about 5 s (or call get_job / list_branches) before merging. Example: {projectId, branch, message: "feat: add the orders table"}.',
+    'Commits drafts of a branch (all of them, or the `paths` given), with the account as the author, and pushes the branch when the project has a remote. Refused if a draft is behind its branch or holds conflicts, if a draft is a file the .gitignore of the project leaves out (not tracked yet), or if a draft looks like it holds a secret (an environment file with a key, a private key, a key of a known service): the answer says where; discard the draft and use a variable of the environment. The checks of the drafts (types, lint, tests) must pass first: they run, up to 40 s, and if they fail nothing is committed and their errors come back; if they are still running, the answer gives the job to follow, then call again. Errors of the editor in the files to commit (as write_file lists them, e.g. an effect outside a step) stop it too, and warnings come back in `problems`, among them a route that is public (no `@ForKey()` or `@ForUser()`) and was not. Going past any of these is for a person, in the console. The same `migrationWarnings` as write_file come back for the tables it commits (they stop nothing). Committing a table also writes its migration, in a second commit (`chore: database migration`) a few seconds later: the answer does not hold it, and merge_branches called at once answers 409 until it is written, so wait about 5 s (or call get_job / list_branches) before merging. Example: {projectId, branch, message: "feat: add the orders table"}.',
     {
       projectId,
       branch,
       message: z.string().trim().min(1).max(10_000),
       paths: z.array(path).min(1).max(1000).optional(),
-      skipChecks: z.boolean().optional().describe("Commit without running the checks first"),
-      acceptSecrets: z
-        .boolean()
-        .optional()
-        .describe("Commit though a draft looks like it holds a secret, once checked it is none"),
     },
     async ({
       projectId: project,
       branch: name,
       message,
       paths,
-      skipChecks = false,
-      acceptSecrets = false,
     }: {
       projectId: string;
       branch: string;
       message: string;
       paths?: string[];
-      skipChecks?: boolean;
-      acceptSecrets?: boolean;
     }) => {
       const author = await authorOf(api);
       const files =
@@ -381,19 +372,12 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
         ).drafts.map((draft) => draft.path);
       if (files.length === 0) throw new ApiError(`The branch ${name} has no draft to commit`);
       const editor = await editorProblemsOf(api, project, name, files, { committed: false });
-      if (editor.errors.length > 0 && !skipChecks) {
+      if (editor.errors.length > 0) {
         throw new ApiError(
-          `Not committed: the editor finds errors in the files to commit: ${JSON.stringify(editor.errors)}. Fix them with write_file, then call again (skipChecks: true commits anyway).`,
+          `Not committed: the editor finds errors in the files to commit: ${JSON.stringify(editor.errors)}. Fix them with write_file, then call again.`,
         );
       }
-      const checks = skipChecks
-        ? undefined
-        : await gateOnChecks(api, project, name, { drafts: true, doing: "committed" });
-      const problems = [
-        ...editor.errors,
-        ...editor.warnings,
-        ...(await openedRoutesOf(api, project, name, files)),
-      ];
+      const problems = [...editor.warnings, ...(await openedRoutesOf(api, project, name, files))];
       const tableFiles = files.filter((file) => file.endsWith(".table.ts"));
       const dataChanges =
         tableFiles.length === 0
@@ -409,45 +393,19 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
                 })),
               ),
             );
-      const made = (await api.send("POST", `${repository(project)}/commits`, {
-        branch: name,
-        message,
-        author,
-        paths: files,
-        ...(acceptSecrets && { acceptSecrets }),
-      })) as object;
-      const commit = {
-        ...made,
+      const made = await onceChecked(api, project, name, { drafts: true, doing: "committed" }, () =>
+        api.send("POST", `${repository(project)}/commits`, {
+          branch: name,
+          message,
+          author,
+          paths: files,
+        }),
+      );
+      return {
+        ...(made as object),
         ...(problems.length > 0 ? { problems } : {}),
         ...migrationNote(dataChanges),
       };
-      if (!checks || checks.status === "passed" || !checks.running)
-        return checks ? { ...commit, checks } : commit;
-      // The job of the drafts cannot end well now: its drafts are committed, and it would fail on
-      // "Nothing to commit". The commit is checked instead, by a job to follow.
-      try {
-        const job = (await api.send("POST", `${repository(project)}/checks`, {
-          branch: name,
-          drafts: false,
-        })) as { id: string };
-        return {
-          ...commit,
-          checks: {
-            status: "not_verified",
-            jobId: job.id,
-            reason: `The checks did not end in time: get_job ${job.id} gives them for the commit`,
-          },
-        };
-      } catch {
-        // The commit is made: an error here would have it made twice.
-        return {
-          ...commit,
-          checks: {
-            status: "not_verified",
-            reason: "The checks did not end in time; run_checks gives them for the commit",
-          },
-        };
-      }
     },
   );
   write(
@@ -459,29 +417,20 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
   );
   write(
     "merge_branches",
-    'Merges `source` into `target` through git. Refused when the two conflict (see compare_branches) or when `target` is the branch of a protected environment. Refused too when a file `source` changed still holds conflict marks (an extension update that met a change): the answer lists the files, settle them first. Refused too when the migrations it brings may fail on rows already there (a required column with no default added to a table that has rows, a column dropped, a type changed, a unique constraint added): the answer lists them as the console does, and the merge goes through only if the call is made again with `acceptMigrationWarnings: true`, after the table has been given a default or the data checked. Before it merges, the checks of `source` as committed run, up to 40 s: if they fail, nothing is merged and their errors come back; `skipChecks: true` merges anyway. Checks that do not end in time do not stop it. The errors of the editor in the files it brings (as write_file lists them, e.g. an effect outside a step) stop it too; warnings come back in `problems`. Example: {projectId, source: "mcp/orders", target: "main"}.',
+    'Merges `source` into `target` through git. Refused when the two conflict (see compare_branches) or when `target` is the branch of a protected environment. Refused too when a file `source` changed still holds conflict marks (an extension update that met a change): the answer lists the files, settle them first. Refused too when the migrations it brings may fail on rows already there (a required column with no default added to a table that has rows, a column dropped, a type changed, a unique constraint added): the answer lists them as the console does; give the table a default, or check the data. The checks of `source` as committed must pass first: they run, up to 40 s, and if they fail nothing is merged and their errors come back; if they are still running, the answer gives the job to follow, then call again. The errors of the editor in the files it brings (as write_file lists them, e.g. an effect outside a step) stop it too; warnings come back in `problems`. Going past any of these is for a person, in the console. Example: {projectId, source: "mcp/orders", target: "main"}.',
     {
       projectId,
       source: branch,
       target: branch,
-      acceptMigrationWarnings: z
-        .boolean()
-        .optional()
-        .describe("Merge although the migrations may fail on rows already there"),
-      skipChecks: z.boolean().optional().describe("Merge without running the checks first"),
     },
     async ({
       projectId: project,
       source,
       target,
-      acceptMigrationWarnings = false,
-      skipChecks = false,
     }: {
       projectId: string;
       source: string;
       target: string;
-      acceptMigrationWarnings?: boolean;
-      skipChecks?: boolean;
     }) => {
       const comparison = (await api.get(`/projects/${project}/branch-merges/comparison`, {
         source,
@@ -499,41 +448,41 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
           `Not merged: ${source} still holds conflict marks (<<<<<<< … >>>>>>>) in ${comparison.marked.join(", ")}, as an extension update leaves them where it met a change. Settle them with write_file, commit, then merge again.`,
         );
       }
-      // The console asks before it merges such a migration; here the call says it again. A
-      // deploy of the target fails on them otherwise, and it keeps the version before.
+      // The API refuses such a migration to a key, as the console asks a person first; said here
+      // before the checks, with the way out. A deploy of the target would fail on it.
       const warned = (comparison.migrations ?? []).filter((one) => one.warnings.length > 0);
-      if (warned.length > 0 && !acceptMigrationWarnings) {
+      if (warned.length > 0) {
         throw new ApiError(
-          `Not merged: these migrations may fail on rows already in the database of ${target}, or lose data: ${JSON.stringify(warned)}. A migration already in the branch is not undone by a later one: to give a new column a default or make it optional, change that migration's own migration.sql (a later DROP NOT NULL still leaves the first one failing), or check the data, then commit again. A migration rewritten after it was applied is listed as migration_rewritten: add a new migration instead. To merge as it is, call merge_branches again with acceptMigrationWarnings: true.`,
+          `Not merged: these migrations may fail on rows already in the database of ${target}, or lose data: ${JSON.stringify(warned)}. A migration already in the branch is not undone by a later one: to give a new column a default or make it optional, change that migration's own migration.sql (a later DROP NOT NULL still leaves the first one failing), or check the data, then commit again. A migration rewritten after it was applied is listed as migration_rewritten: add a new migration instead. Only a person merges it as it is, from the console.`,
         );
       }
       const brought = comparison.files.items
         .filter((file) => file.status !== "deleted")
         .map((file) => file.path);
       const editor = await editorProblemsOf(api, project, source, brought, { committed: true });
-      if (editor.errors.length > 0 && !skipChecks) {
+      if (editor.errors.length > 0) {
         throw new ApiError(
-          `Not merged: the editor finds errors in the files ${source} brings: ${JSON.stringify(editor.errors)}. Fix them and commit, then call again (skipChecks: true merges anyway).`,
+          `Not merged: the editor finds errors in the files ${source} brings: ${JSON.stringify(editor.errors)}. Fix them and commit, then call again.`,
         );
       }
-      const checks = skipChecks
-        ? undefined
-        : await gateOnChecks(api, project, source, { drafts: false, doing: "merged" });
       const author = await authorOf(api);
-      const merged = (await api.send(
-        "POST",
-        `/projects/${project}/branch-merges?source=${encodeURIComponent(source)}&target=${encodeURIComponent(target)}`,
-        {
-          expected: { source: comparison.source.head, target: comparison.target.head },
-          author,
-        },
-      )) as object;
-      const problems = [...editor.errors, ...editor.warnings];
-      if (problems.length > 0) Object.assign(merged, { problems });
-      if (!checks) return merged;
-      // `running` is for commit_changes, which checks the commit again when it is.
-      const { running: _running, ...shown } = checks as typeof checks & { running?: boolean };
-      return { ...merged, checks: shown };
+      const merged = await onceChecked(
+        api,
+        project,
+        source,
+        { drafts: false, doing: "merged" },
+        () =>
+          api.send(
+            "POST",
+            `/projects/${project}/branch-merges?source=${encodeURIComponent(source)}&target=${encodeURIComponent(target)}`,
+            {
+              expected: { source: comparison.source.head, target: comparison.target.head },
+              author,
+            },
+          ),
+      );
+      const problems = editor.warnings;
+      return { ...(merged as object), ...(problems.length > 0 && { problems }) };
     },
   );
 }
