@@ -125,6 +125,14 @@ import { text } from "drizzle-orm/pg-core";\n`;
     expect(tableNeedsOf({ "src/a.ts": text }).problems).toEqual([expect.stringContaining(said)]);
   });
 
+  it("takes another thing of the same name for what it is", () => {
+    const text = `import { users } from "@neithly-com/sdk/table";
+export const people = users.with({});
+type Page = { users?: string[] };
+class Api { users() { const users = this.all.users; } }`;
+    expect(tableNeedsOf({ "src/a.ts": text }).problems).toEqual([]);
+  });
+
   it("refuses a table that points at a person through a file that hands them on", () => {
     const from = (file: string) => ({
       "src/people.ts": PEOPLE,
