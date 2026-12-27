@@ -25,38 +25,25 @@ import {
   ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiOkResponse,
-  ApiParam,
   ApiProduces,
   ApiQuery,
   ApiResponse,
   ApiServiceUnavailableResponse,
   ApiTags,
 } from "@nestjs/swagger";
-import type { AdminTarget } from "@repo/environment-reader";
 import { asQuery, routesOf } from "@repo/environment-reader";
 import {
   applicationRoutesSchema,
-  adminDeletedSchema,
   adminLogsQuerySchema,
   adminLogsSchema,
   adminMetricsQuerySchema,
   adminMetricsSchema,
-  adminInsertedRowsSchema,
-  adminRowSchema,
-  adminRowsSchema,
-  adminTablesSchema,
   createProjectSchema,
-  deleteRowsSchema,
   environmentErrorSchema,
   environmentHealthSchema,
   environmentPlanSchema,
   environmentVariablesSchema,
   environmentSchema,
-  filteredColumns,
-  filtersUseGroups,
-  filtersUseIn,
-  insertRowSchema,
-  insertRowsSchema,
   PROJECT_IMAGE_KINDS,
   projectImageSchema,
   projectSchema,
@@ -65,11 +52,7 @@ import {
   LOG_LEVELS,
   METRIC_WINDOWS,
   MAX_LOG_LINES,
-  MAX_ROWS,
-  rowsQuerySchema,
   saveEnvironmentSchema,
-  tableNameSchema,
-  updateRowSchema,
   servesAdmin,
 } from "@repo/schemas";
 import { z } from "zod";
@@ -86,7 +69,7 @@ import { invalid, OnAProject } from "#src/projects/on-a-project";
 import { ProjectsService } from "#src/projects/projects.service";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
-import { missing, refuse } from "#src/refusals";
+import { missing } from "#src/refusals";
 
 const projectParams = z.object({ projectId: z.uuid() });
 const projectImageParams = projectParams.extend({ kind: z.enum(PROJECT_IMAGE_KINDS) });
@@ -102,7 +85,6 @@ interface ImageAnswer extends HeadersAnswer {
 }
 const environmentParams = projectParams.extend({ environmentId: z.uuid() });
 const deploymentParams = environmentParams.extend({ applicationId: z.uuid() });
-const tableParams = environmentParams.extend({ table: tableNameSchema });
 
 /** Revision 9: what the end of the log of an API is read by. */
 const LOG_QUERY = [
@@ -149,32 +131,6 @@ const LOG_QUERY = [
  */
 const RelaysAnEnvironment = (schema: z.ZodType, id: string, ...more: string[]) =>
   applyDecorators(OnAnEnvironment(...more), ApiOkResponse({ standardSchema: schema.meta({ id }) }));
-
-/**
- * A route that sends a write to the admin API of an environment (revision 6, the rows of a table):
- * refused in a protected environment before the project is asked.
- */
-const WritesAnEnvironment = (schema: z.ZodType, id: string, created = false) =>
-  applyDecorators(
-    readByBrowser,
-    OnAProject(
-      "No such project or environment, or no such table or row in it",
-      "projectId",
-      "environmentId",
-    ),
-    ApiParam({ name: "table", required: true, schema: { type: "string" } }),
-    ApiForbiddenResponse({
-      description:
-        "The environment is protected, or its API does not write its data (ADMIN_DATA_WRITES)",
-    }),
-    ApiFailedDependencyResponse({
-      description: "The environment does not answer, refuses the key, or answers otherwise",
-      standardSchema: environmentErrorSchema.meta({ id: "EnvironmentError" }),
-    }),
-    created
-      ? ApiCreatedResponse({ standardSchema: schema.meta({ id }) })
-      : ApiOkResponse({ standardSchema: schema.meta({ id }) }),
-  );
 
 /**
  * The projects of the platform, their environments, and what each environment's admin API says
@@ -349,166 +305,6 @@ export class ProjectsController {
     }
   }
 
-  /** Revision 6: the tables of the code of the project, which its APIs share, and their keys. */
-  @Get(":projectId/environments/:environmentId/tables")
-  @RelaysAnEnvironment(adminTablesSchema, "AdminTables")
-  async readEnvironmentTables(
-    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
-  ) {
-    return this.health.read(params, async (target) => {
-      await this.admin.require(target, "tables");
-      const [described, secret] = await Promise.all([
-        this.admin.get(target, "tables", adminTablesSchema),
-        this.secrets.of(params),
-      ]);
-      // A secret column is private whatever its code says: the console starts it hidden.
-      return {
-        ...described,
-        tables: described.tables.map((table) => {
-          const names = secret.get(table.name);
-          if (names === undefined) return table;
-          return {
-            ...table,
-            columns: table.columns.map((column) =>
-              names.has(column.name) ? { ...column, private: true } : column,
-            ),
-          };
-        }),
-      };
-    });
-  }
-
-  /**
-   * Revision 6: a page of the rows of a table. A table the code does not declare is a 404; a
-   * column or a value the project refuses, a 400.
-   */
-  @Get(":projectId/environments/:environmentId/tables/:table/rows")
-  @RelaysAnEnvironment(adminRowsSchema, "AdminRows")
-  @ApiParam({ name: "table", required: true, schema: { type: "string" } })
-  @ApiQuery({
-    name: "limit",
-    required: false,
-    schema: { type: "integer", minimum: 1, maximum: MAX_ROWS },
-  })
-  @ApiQuery({ name: "offset", required: false, schema: { type: "integer", minimum: 0 } })
-  @ApiQuery({ name: "sort", required: false, schema: { type: "string" } })
-  @ApiQuery({ name: "order", required: false, schema: { type: "string", enum: ["asc", "desc"] } })
-  @ApiQuery({
-    name: "columns",
-    required: false,
-    description: "The only columns to give, by name and comma (at most ten): `id,name`",
-    schema: { type: "string" },
-  })
-  @ApiQuery({
-    name: "filter",
-    required: false,
-    description: 'The filters, all kept, in JSON: [{"column":"status","op":"eq","value":"paid"}]',
-    schema: { type: "string" },
-  })
-  async listEnvironmentRows(
-    @Param({ schema: tableParams }) params: z.output<typeof tableParams>,
-    @Query({ schema: rowsQuerySchema }) query: z.output<typeof rowsQuerySchema>,
-    @Req() request: SignedInRequest,
-  ) {
-    return this.health.read(params, async (target) => {
-      await this.admin.require(target, "tables");
-      if (filtersUseIn(query.filter)) await this.admin.require(target, "rows.in");
-      if (filtersUseGroups(query.filter)) await this.admin.require(target, "rows.groups");
-      // The secret columns go to nobody; a reader is kept from the private ones too.
-      const hidden = new Set([
-        ...((await this.secrets.of(params)).get(params.table) ?? []),
-        ...(request.account?.role === "reader"
-          ? await this.privateColumns(target, params.table)
-          : []),
-      ]);
-      // A sort or a filter on a column says what it holds, row after row; a column asked for by
-      // name is refused the same way rather than left out, so that a label is never silently empty.
-      const wanted = query.columns?.split(",");
-      if (
-        [query.sort, ...filteredColumns(query.filter), ...(wanted ?? [])].some(
-          (name) => name && hidden.has(name),
-        )
-      ) {
-        throw refuse.forbidden(
-          "private_column",
-          "This column is not given: it is private or secret",
-        );
-      }
-      // `columns` is asked of the tool only: the application is not given it.
-      const forTheApp = { ...query, columns: undefined };
-      const page = await this.admin.get(target, `tables/${params.table}/rows`, adminRowsSchema, {
-        query: asQuery(forTheApp),
-        on404: "resource",
-        on400: "relay",
-      });
-      if (hidden.size === 0 && wanted === undefined) return page;
-      const shown = page.rows.map((row) =>
-        Object.fromEntries(
-          Object.entries(row).filter(
-            ([name]) => !hidden.has(name) && (wanted === undefined || wanted.includes(name)),
-          ),
-        ),
-      );
-      return { ...page, rows: shown };
-    });
-  }
-
-  /** The columns the code of an application marks private (revision 23) in one of its tables. */
-  private async privateColumns(target: AdminTarget, table: string) {
-    const { tables } = await this.admin.get(target, "tables", adminTablesSchema);
-    const columns = tables.find((each) => each.name === table)?.columns ?? [];
-    return new Set(columns.flatMap((column) => (column.private ? [column.name] : [])));
-  }
-
-  /**
-   * Revision 6: a row added to a table, a column left out taking its default. Refused in a
-   * protected environment (403) before the project is asked, and by a project whose API does not
-   * write its data (ADMIN_DATA_WRITES). Sent once, as every write: EnvironmentReader.write.
-   */
-  @Post(":projectId/environments/:environmentId/tables/:table/rows")
-  @HttpCode(201)
-  @WritesAnEnvironment(adminRowSchema, "AdminRow", true)
-  insertEnvironmentRow(
-    @Param({ schema: tableParams }) params: z.output<typeof tableParams>,
-    @Body({ schema: insertRowSchema }) body: z.output<typeof insertRowSchema>,
-  ) {
-    return this.writeRows(params, "POST", body, adminRowSchema);
-  }
-
-  /**
-   * Revision 15: rows added to a table, all or none: the project's refusal says which row
-   * (« Row 3: … »). Refused as a row is, and by a project before revision 15 (424 `outdated`).
-   */
-  @Post(":projectId/environments/:environmentId/tables/:table/rows/batch")
-  @HttpCode(201)
-  @WritesAnEnvironment(adminInsertedRowsSchema, "AdminInsertedRows", true)
-  insertEnvironmentRows(
-    @Param({ schema: tableParams }) params: z.output<typeof tableParams>,
-    @Body({ schema: insertRowsSchema }) body: z.output<typeof insertRowsSchema>,
-  ) {
-    return this.writeRows(params, "POST", body, adminInsertedRowsSchema, "rows.batch");
-  }
-
-  /** Revision 6: a row changed, named by its primary key: none such is a 404. */
-  @Patch(":projectId/environments/:environmentId/tables/:table/rows")
-  @WritesAnEnvironment(adminRowSchema, "AdminRow")
-  updateEnvironmentRow(
-    @Param({ schema: tableParams }) params: z.output<typeof tableParams>,
-    @Body({ schema: updateRowSchema }) body: z.output<typeof updateRowSchema>,
-  ) {
-    return this.writeRows(params, "PATCH", body, adminRowSchema);
-  }
-
-  /** Revision 6: rows deleted, each named by its primary key, and how many were. */
-  @Delete(":projectId/environments/:environmentId/tables/:table/rows")
-  @WritesAnEnvironment(adminDeletedSchema, "AdminDeleted")
-  deleteEnvironmentRows(
-    @Param({ schema: tableParams }) params: z.output<typeof tableParams>,
-    @Body({ schema: deleteRowsSchema }) body: z.output<typeof deleteRowsSchema>,
-  ) {
-    return this.writeRows(params, "DELETE", body, adminDeletedSchema);
-  }
-
   /**
    * How each application of the environment answers, and its runs split between them: read by
    * one API, the next one when it fails. Never a 424: what failed is the state of each.
@@ -645,38 +441,4 @@ export class ProjectsController {
   ) {
     return this.variables.read(params);
   }
-
-  /** A write of the rows of a table: refused in a protected environment, then sent once. */
-  private async writeRows<Schema extends z.ZodType>(
-    params: z.output<typeof tableParams>,
-    method: "POST" | "PATCH" | "DELETE",
-    body: unknown,
-    schema: Schema,
-    /** Revision 15: rows added by the hundred, at their own address. */
-    batch?: "rows.batch",
-  ): Promise<z.output<Schema>> {
-    await this.projects.refuseProtected(params);
-    return this.health.write(params, async (target) => {
-      await this.admin.require(target, "tables");
-      if (batch) await this.admin.require(target, batch);
-      const path = `tables/${params.table}/rows${batch ? "/batch" : ""}`;
-      const sent = await this.admin.send(target, method, path, body, schema);
-      // The row a write answers with is a read of it: without its secret columns.
-      const secret = (await this.secrets.of(params)).get(params.table);
-      return secret === undefined ? sent : withoutColumns(sent, secret);
-    });
-  }
-}
-
-/** A write's answer (`{ row }` or `{ rows }`) without the columns in `names`. */
-function withoutColumns<Answer>(answer: Answer, names: ReadonlySet<string>): Answer {
-  const strip = (row: unknown) =>
-    typeof row === "object" && row !== null
-      ? Object.fromEntries(Object.entries(row).filter(([name]) => !names.has(name)))
-      : row;
-  if (typeof answer !== "object" || answer === null) return answer;
-  const body = answer as Record<string, unknown>;
-  if ("row" in body) return { ...body, row: strip(body["row"]) } as Answer;
-  if (Array.isArray(body["rows"])) return { ...body, rows: body["rows"].map(strip) } as Answer;
-  return answer;
 }

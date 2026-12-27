@@ -168,6 +168,13 @@ describe("titleOfMerge", () => {
     );
     expect(titleOfMerge("fix: a typo", "")).toBe("fix: a typo");
   });
+
+  it("keeps the subject of a merge that has no title, and of a title with no merge", () => {
+    expect(titleOfMerge("Merge pull request #12 from a/b", "")).toBe(
+      "Merge pull request #12 from a/b",
+    );
+    expect(titleOfMerge("fix: a typo", "a title")).toBe("fix: a typo");
+  });
 });
 
 describe("checkProject", () => {

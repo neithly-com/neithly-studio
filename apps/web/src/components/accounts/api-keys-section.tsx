@@ -96,7 +96,7 @@ export function ApiKeysSection() {
                           onError: (error) =>
                             setProblem(
                               t("apiKeys.revokeFailed", {
-                                reason: errorMessage(error as unknown as Error),
+                                reason: errorMessage(error),
                               }),
                             ),
                         },
@@ -137,9 +137,7 @@ export function ApiKeysSection() {
                   void reload();
                 },
                 onError: (error) =>
-                  setProblem(
-                    t("apiKeys.failed", { reason: errorMessage(error as unknown as Error) }),
-                  ),
+                  setProblem(t("apiKeys.failed", { reason: errorMessage(error) })),
               },
             );
           }}

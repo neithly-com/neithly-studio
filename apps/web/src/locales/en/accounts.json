@@ -170,12 +170,10 @@
   "activity": {
     "title": "Activity",
     "hint": "Your sign-ins and the changes that touch how you sign in. Something you did not do? Change your password.",
-    "adminHint": "The sign-ins and sensitive changes of every account.",
     "loading": "Loading the activity…",
     "failed": "The activity could not be read.",
     "none": "Nothing yet.",
     "by": "by {{name}}",
-    "unknownBrowser": "unknown browser",
     "events": {
       "sign_in": "Signed in",
       "sign_in_refused": "Sign-in refused",

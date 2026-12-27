@@ -217,7 +217,7 @@ describe("a file that is too large, or that nothing closes", () => {
           }
         },
       );
-      // Six readings each: a loaded runner needs more than the usual five seconds.
+      // Up to twenty readings each: a loaded runner needs more than the usual five seconds.
     },
     30_000,
   );

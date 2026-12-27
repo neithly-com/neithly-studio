@@ -101,8 +101,8 @@ describe("the screens of extensions PR 23 to 26, written in TypeScript", () => {
       named.page,
     );
     expect(both.sdk).toEqual(both.hand);
-    // What the format of dev does not know yet: both forms lose it, until its own PR lands.
-    expect(both.dropped).toEqual([".body[1].usedBy"]);
+    // `usedBy` is in the format now (the « Used by » column): nothing is lost.
+    expect(both.dropped).toEqual([]);
     expect(JSON.stringify(named.page.screen)).toContain('"usedBy"');
   });
 
