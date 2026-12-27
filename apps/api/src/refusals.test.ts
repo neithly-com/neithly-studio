@@ -33,11 +33,11 @@ function thrown() {
 
 describe("refuse", () => {
   it("answers with a code and its values next to the English message", () => {
-    const error = refuse.conflict("applications_limit", "Too many", { max: 20 });
+    const error = refuse.conflict("hidden_stats_limit", "Too many", { max: 20 });
     expect(error.getStatus()).toBe(409);
     expect(error.getResponse()).toEqual({
       statusCode: 409,
-      problem: "applications_limit",
+      problem: "hidden_stats_limit",
       message: "Too many",
       values: { max: 20 },
     });

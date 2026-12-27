@@ -263,9 +263,6 @@
   },
   "applications": {
     "removalAdmin": "Seul un administrateur retire une application déployée en Production.",
-    "count_one": "{{count, number}} application sur {{max}} au plus",
-    "count_many": "{{count, number}} applications sur {{max}} au plus",
-    "count_other": "{{count, number}} applications sur {{max}} au plus",
     "new": "Nouvelle application",
     "newGroup": "Nouveau groupe",
     "upcoming": "Pas encore lue : ses fichiers attendent d'être commités, ou leur branche d'être fusionnée.",
@@ -315,8 +312,7 @@
       "not_json": "Son package.json n'est pas un objet JSON.",
       "neither": "Ni une API (@nestjs/core avec @repo/env ou @repo/workflow dans ses dépendances), ni un site (vite).",
       "submodule": "Un sous-module : l'outil ne lit pas son code.",
-      "symlink": "Un lien, pas un dossier.",
-      "full": "Le projet a déjà 12 applications, le plus que l'outil tient : supprimez-en une qui n'a plus de dossier."
+      "symlink": "Un lien, pas un dossier."
     },
     "reasonInList": {
       "name": "son nom ne peut pas être un identifiant",
@@ -324,14 +320,12 @@
       "not_json": "son package.json n'est pas un objet JSON",
       "neither": "ni une API, ni un site",
       "submodule": "un sous-module",
-      "symlink": "un lien, pas un dossier",
-      "full": "le projet a déjà 12 applications"
+      "symlink": "un lien, pas un dossier"
     }
   },
   "newApplication": {
     "nameTaken": "Ce projet a déjà une application de ce nom.",
     "folderOwned": "Une application du projet a déjà ce dossier.",
-    "full": "Le projet a déjà {{max}} applications, le plus que l'outil tient : supprimez-en une qui n'a plus de dossier.",
     "fileInTheWay": "Rien n'est créé : {{file}} existe déjà, ou a été modifié à la main.",
     "folderDrafts": "apps/{{folder}} est déjà sur la branche {{branch}}, ou y a des brouillons.",
     "refused": "Rien n'est créé : {{reason}}",

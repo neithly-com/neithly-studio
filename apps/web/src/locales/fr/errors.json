@@ -87,7 +87,6 @@
     "application_folder_exists": "Le dépôt a encore le dossier apps/{{slug}} : supprimez d'abord le dossier.",
     "application_name_taken": "Le projet a déjà une application nommée {{name}}.",
     "application_slug_taken": "Le projet a déjà une application dont l'identifiant est {{slug}}.",
-    "applications_limit": "Un projet compte {{max}} applications au plus, et celui-ci les a atteintes.",
     "avatar_invalid": "Ce n'est pas une image de 256 Ko ou moins (PNG, JPEG ou WebP).",
     "cannot_disable_yourself": "Vous ne pouvez pas désactiver votre propre compte.",
     "cannot_hand_over_to_yourself": "Choisissez quelqu'un d'autre.",

@@ -177,9 +177,6 @@ export const APPLICATION_TYPES = APPLICATION_FAMILIES;
 export const applicationTypeSchema = z.enum(APPLICATION_TYPES);
 export type ApplicationType = z.infer<typeof applicationTypeSchema>;
 
-/** The most applications a project has: what the Flux is drawn and tested for. */
-export const MAX_APPLICATIONS = 12;
-
 /** An identifier the user gives, or the one the platform computes from the name when none. */
 const slug = (reserved: boolean) =>
   z
@@ -304,7 +301,6 @@ const onePerApplication = (list: { application: string }[]) =>
 /** Each application of the project once, by its id: the form says what it knew. */
 const deploymentsInput = z
   .array(deploymentInput(z.uuid()))
-  .max(MAX_APPLICATIONS)
   .refine(onePerApplication, { error: () => say("applications.once") });
 
 /**
@@ -436,7 +432,6 @@ export const createProjectSchema = newProjectSchema.extend({
   ...appearance,
   applications: z
     .array(newApplicationSchema)
-    .max(MAX_APPLICATIONS, { error: () => say("applications.tooMany", { max: MAX_APPLICATIONS }) })
     .refine((list) => new Set(list.map((item) => item.slug)).size === list.length, {
       error: () => say("applications.sameSlug"),
     })
@@ -525,8 +520,6 @@ export const unrecognisedReasonSchema = z.enum([
   "neither",
   "submodule",
   "symlink",
-  /** The project has as many applications as the tool holds. */
-  "full",
 ]);
 
 /** A folder of `apps/` the platform does not read as an application, and why. */

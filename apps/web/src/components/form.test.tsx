@@ -13,13 +13,13 @@ describe("errorMessage", () => {
     const refused = Object.assign(new Error(), {
       status: 409,
       info: {
-        problem: "applications_limit",
-        message: "The project has 20 applications already",
+        problem: "hidden_stats_limit",
+        message: "The project hides 20 workflows already",
         values: { max: 20 },
       },
     });
     expect(errorMessage(refused)).toBe(
-      "Un projet compte 20 applications au plus, et celui-ci les a atteintes.",
+      "Un projet cache 20 workflows de ses statistiques au plus, et celui-ci a atteint cette limite.",
     );
   });
 

@@ -1,4 +1,4 @@
-import { createApplicationSchema, MAX_APPLICATIONS, slugOf } from "@repo/schemas";
+import { createApplicationSchema, slugOf } from "@repo/schemas";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { FolderPlus, Server, Undo2 } from "lucide-react";
@@ -55,8 +55,6 @@ export function refusalOf(error: unknown, folder: string, branch: string) {
       return { field: "name" as const, text: i18n.t("projects:newApplication.nameTaken") };
     case "application_slug_taken":
       return { field: "slug" as const, text: i18n.t("projects:newApplication.folderOwned") };
-    case "applications_limit":
-      return { text: i18n.t("projects:newApplication.full", { max: MAX_APPLICATIONS }) };
   }
   if (problem === "file_exists") {
     // A file out of the folder, such as one of the API piece: the folder is not what stops it.
@@ -182,7 +180,6 @@ export function NewApplicationDialog({
   const errorOf = (field: FieldName) =>
     (refused?.field === field ? refused.text : undefined) ??
     (tried ? issues.get(field) : undefined);
-  const full = project.applications.length >= MAX_APPLICATIONS;
   const noBranch = repository.data !== undefined && branch === undefined;
 
   const reset = () => {
@@ -198,7 +195,7 @@ export function NewApplicationDialog({
   const submit = async () => {
     setTried(true);
     setRefused(undefined);
-    if (!parsed.success || folderTaken !== undefined || full || branch === undefined) {
+    if (!parsed.success || folderTaken !== undefined || branch === undefined) {
       return;
     }
     setSending(true);
@@ -237,8 +234,8 @@ export function NewApplicationDialog({
       actionsClassName="mt-2"
       sending={sending}
       onSubmit={() => void submit()}
-      error={full ? t("newApplication.full", { max: MAX_APPLICATIONS }) : general}
-      disabled={full || noBranch}
+      error={general}
+      disabled={noBranch}
       submitLabel={t("newApplication.create")}
     >
       <Field data-invalid={nameError !== undefined || undefined}>
