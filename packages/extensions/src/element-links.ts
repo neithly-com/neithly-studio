@@ -1,5 +1,6 @@
 import { type PlanElement, planElements } from "./elements";
 import type { Plan, PlanOperation } from "./plan";
+import { PUBLIC_FILE } from "./sharing/imports";
 
 /**
  * What an element turned off takes with it (ADR 0097, "Turning off an element"): the files and the
@@ -80,7 +81,8 @@ export function followLinks(
     [...copied].map((file) => [file, importsOf(file, read(file) ?? "", copied)] as const),
   );
   // What always stays: the files of an element that is on, and those an operation that is not an
-  // element names (a hook, a node, a provider, a check).
+  // element names (a hook, a node, a provider, a check). `public.ts` too: other extensions import it,
+  // which nothing here shows.
   // By the kind of the operation, not by its file: a hook may name the file of a route, and that
   // file stays when the route goes.
   const alone = (operation: PlanOperation) =>
@@ -91,6 +93,7 @@ export function followLinks(
       ...plan.operations.flatMap((operation) =>
         alone(operation) && "file" in operation ? [operation.file] : [],
       ),
+      ...(copied.has(PUBLIC_FILE) && !off.has(`file:${PUBLIC_FILE}`) ? [PUBLIC_FILE] : []),
     ],
     imports,
   );
