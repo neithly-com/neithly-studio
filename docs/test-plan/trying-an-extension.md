@@ -30,6 +30,8 @@
 
 ## Guide to write an extension (#1863)
 
-| Use case                            | Nominal                                                                                                                                                                               | Invalid input                                   | Environment                                                                                                     |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| The guide's examples are real files | `packages/extension-sdk/src/guide-examples.test.ts`: each code block of the guide (English and French) equals its file in `fixtures/guide`; `typecheck` compiles them against the SDK | A block edited in the page alone fails the test | `scripts/npm-packages.ts` runs `init`, `check` on each model in the CI, the path the guide's first steps follow |
+| Cond. | Expected                                                                                                                             | Status and tests                                    |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| N     | Each code example of the guide, in English and in French, is the file of `fixtures/guide` that `typecheck` compiles against the SDK. | covered: `extension-sdk/src/guide-examples.test.ts` |
+| I     | An example edited in a page alone, without its file, fails.                                                                          | covered: `extension-sdk/src/guide-examples.test.ts` |
+| E     | The first steps of the guide (`init`, then `check`, for each model) run in the CI.                                                   | covered: `scripts/npm-packages.ts`                  |
