@@ -21,6 +21,7 @@ import {
 } from "@repo/db";
 import { danglingReferences } from "@repo/element-index";
 import { OPENAPI } from "@repo/environment-reader/routes.fixture";
+import { LOCK_FILE, type LockedExtension, lockText } from "@repo/extensions/lock";
 import {
   ADMIN_FEATURES,
   type AdminApp,
@@ -6071,6 +6072,22 @@ export const parcelsTable = snakeCase.table("parcels", {
       const [module, schema] = await Promise.all(
         ["apps/billing/src/app.module.ts", "packages/db/src/schema.ts"].map(fileOf),
       );
+      const crm: LockedExtension = {
+        id: "ada/crm",
+        version: "1.0.0",
+        settings: {},
+        plan: "",
+        apps: ["billing"],
+        source: { repository: "ada/crm", folder: "", commit: "0".repeat(40) },
+        files: [],
+        tables: [],
+        env: [],
+        routes: [],
+        providers: [],
+        nodes: [],
+        overrides: {},
+        people: [],
+      };
       await executor.commit(id, {
         branch: "main",
         parent: executor.workspaces.get(id)!.branches.get("main")!,
@@ -6090,6 +6107,7 @@ export const parcelsTable = snakeCase.table("parcels", {
           },
           { path: "packages/extension-sdk/package.json", content: "{}\n" },
           { path: "packages/extension-sdk/src/runtime.ts", content: "export const old = true;\n" },
+          { path: LOCK_FILE, content: lockText({ version: 10, extensions: { "ada--crm": crm } }) },
         ],
       });
 
@@ -6120,6 +6138,9 @@ export const parcelsTable = snakeCase.table("parcels", {
       );
       // A file the runtime no longer has: kept, it would not compile beside the new ones.
       expect(textOf("packages/extension-sdk/src/runtime.ts")).toBeNull();
+      // An extension works on the tables of the project: it still reads their types (ADR 0100).
+      expect(textOf("packages/extension-sdk/src/table/project.ts")).toContain("table-types");
+      expect(textOf("packages/extension-sdk/turbo.json")).toContain("packages/db/src/**");
 
       await commitDrafts(id);
       expect((await addPiece(id, "users").expect(201)).body).toEqual({ files: [] });
