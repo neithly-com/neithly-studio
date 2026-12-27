@@ -19,7 +19,7 @@ export type Need = TableTypesTypesItem["asked"][number]["columns"][number];
 type Extension = TableTypesTypesItem["asked"][number]["extension"];
 
 /** What is read of a table to match it: of the form, or of the index of the branch. */
-export type MatchedTable = Pick<IndexedTable, "name" | "columns">;
+export type MatchedTable = Pick<IndexedTable, "name" | "columns" | "declaredAs">;
 
 /** One thing asked, by one extension or by several that ask the same. */
 export interface NeedLine {
@@ -131,6 +131,12 @@ function startOf(
   const shared = Object.values(typed?.columns ?? {}).map((columns) => columns[need.name]);
   const known = able.find(({ name }) => shared.includes(name) || name === need.name);
   if (known) return { column: known.name };
+  // A link to the table itself is the foreign key that points at it, whatever the column is called.
+  const loop =
+    need.kind === "link" && need.to === "self" && table.declaredAs !== undefined
+      ? able.find(({ references }) => references?.table === table.declaredAs)
+      : undefined;
+  if (loop) return { column: loop.name };
   // The column one would expect is of another kind: another one that fits by chance is no better.
   if (adds && (able.length === 0 || unfitFor(line, start)))
     return { create: newNameOf(need, [...table.columns.map(({ name }) => name), ...created]) };

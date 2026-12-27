@@ -149,6 +149,7 @@
   "typedTable": {
     "none": "The project has not marked a table with this type yet.",
     "allTables": "Change in the list of tables",
+    "editColumn": "Edit in the table",
     "noColumn": "No column yet",
     "failed": "The tables of the project could not be read."
   }

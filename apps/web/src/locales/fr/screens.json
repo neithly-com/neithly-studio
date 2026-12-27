@@ -151,6 +151,7 @@
   "typedTable": {
     "none": "Le projet n'a pas encore marqué de table avec ce type.",
     "allTables": "Changer dans la liste des tables",
+    "editColumn": "Modifier dans la table",
     "noColumn": "Pas encore de colonne",
     "failed": "Les tables du projet n'ont pas pu être lues."
   }
