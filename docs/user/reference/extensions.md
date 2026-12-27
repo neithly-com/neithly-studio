@@ -50,7 +50,7 @@ The `dependencies` of your `package.json` are the packages your code needs in a 
 
 The same extension, in functions that say their name first and give the editor the types. They make what the functions above make, which still work.
 
-> An extension that uses them needs `"engines": { "neithly-studio": ">=2026.12.26" }` in `extension.json`: an older Neithly Studio has none of them.
+> An extension that uses them needs Neithly Studio 2026.12.26 or later: `extension build` writes it in `extension.json`.
 
 | Function                                          | Import from              | Same as                                                                             |
 | ------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------- |
@@ -92,10 +92,11 @@ export default route.get(
 - `return reply(status, body, headers)` answers with another status, 200 to 399, or with headers. Its body is cut to `output` too.
 - `errors` lists the statuses it throws, for the OpenAPI document.
 - An extension may be added with a base address (`/billing`): all its routes answer under it, after the prefix of the project, and an update keeps it. A route on `/` answers at the base address itself.
-- `table("users", …)` is `basic_auth_users` in the project: the name of the extension is put before it at install. `permissions.tables` names it whole.
+- `table("users", …)` is `basic_auth_users` in the project: the name of the extension is put before it at install. A column marked `secret` is named in `secretColumns` of `extension.json` by `extension build`: the tool shows it to nobody.
 - The enums, the indexes and the named `unique` of a table file take the same prefix: `pgEnum("status", …)` is `basic_auth_status`. With `defineTable`, write it yourself: `check` asks for it.
 - The project exports each table under a name of its own, `export default` included: `users` of Basic Auth is `basicAuthUsers` in `@repo/db`. Your code keeps importing `users` from its file. Write a `pgEnum` in a `*.table.ts` file and export it, or the migration does not make it.
 - When the project has a table of that name already, the window says so before it writes anything: give the table of the extension another name there.
+- The texts are written in the code, in English, or in the language `language: "fr"` of `extension.ts` says. `locales/<language>.json` translates them, by the text itself: `{ "Hash a password": "Hacher un mot de passe" }`. A text with no translation is shown in English, else as you wrote it. `extension check` names a translation that nothing says any more.
 - A node without `category` is listed under the name of the extension.
 - `settings` takes its types from `neithly.d.ts`, a file beside `extension.ts` that stays with the author: it is not copied into the projects.
 - A route written for `user` keeps asking for a user: opened to a key instead when it is installed, it answers 401.
