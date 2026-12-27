@@ -10,7 +10,7 @@ L'outil détient votre code et ses clés. Joignez-le par un VPN (Tailscale, Wire
 
 ## 1. Préparer le serveur
 
-Prévoyez la mémoire du serveur : chaque application qui tourne dans Dev prend environ 150 Mo au repos, en plus des services de l'outil. Elle grossit avec l'usage de l'application, et une application qui dépasse 1 Go est redémarrée. Les contrôles et les builds d'un projet ajoutent un pic pendant qu'ils tournent. L'outil ne limite pas le nombre d'applications : c'est la mémoire du serveur qui limite.
+Prévoyez la mémoire du serveur : chaque application qui tourne dans Dev prend environ 150 Mo au repos, en plus des services de l'outil. Elle grossit avec l'usage de l'application, et une application qui dépasse 1 Go est redémarrée. La création d'un projet, ses contrôles et ses builds ajoutent un pic d'environ 1 Go pendant qu'ils tournent : sur un serveur de 4,5 Go, 15 applications laissent peu de marge. L'outil ne limite pas le nombre d'applications : c'est la mémoire du serveur qui limite.
 
 Installez [Docker Engine](https://docs.docker.com/engine/install/). Rien d'autre sur le serveur : les commandes ci-dessous demandent déjà à Docker de faire tourner les journaux de l'outil.
 
