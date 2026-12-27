@@ -397,7 +397,35 @@ describe("installing a module", () => {
       ]);
     });
 
-    it("are none when nothing goes, on a first install, or in the same version", () => {
+    it("are those other settings take out in the same version, the rows with them (#2021)", () => {
+      const project = installed();
+      const closed = { ...plan(false) };
+      closed.operations = closed.operations.filter(
+        (each) =>
+          each.op !== "table" && (each.op !== "env" || each.name !== "BASIC_AUTH_TOKEN_TTL"),
+      );
+      expect(
+        update(project, given, {
+          version: "1.0.0",
+          plan: closed,
+          settings: { registration: false },
+        }),
+      ).toEqual([
+        {
+          key,
+          names: [
+            { kind: "table", name: "basic_auth_users", original: "basic_auth_users" },
+            {
+              kind: "variable",
+              name: "BASIC_AUTH_TOKEN_TTL",
+              original: "BASIC_AUTH_TOKEN_TTL",
+            },
+          ],
+        },
+      ]);
+    });
+
+    it("are none when nothing goes, on a first install, or in the same version with the same settings", () => {
       const project = installed();
       expect(
         update(project, table("basic_auth_users", ["id", "email", "expires", "more"])),

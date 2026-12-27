@@ -65,7 +65,11 @@ import {
   PlanProblems,
   PlanWarnings,
 } from "#src/components/extensions/settings/plan-notices";
-import { GoneNamesStep } from "#src/components/extensions/updates/gone-names";
+import {
+  GoneNamesStep,
+  isSettingsLoss,
+  SettingsLoss,
+} from "#src/components/extensions/updates/gone-names";
 import { useBringsOf } from "#src/components/extensions/what-it-brings";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
@@ -420,12 +424,14 @@ function Choices({
   }
   // Absent from an API older than this console, as the desktop's may be.
   if (shown?.services !== undefined && shown.services !== asks) setAsks(shown.services);
+  // Absent from an API older than this console, as the services. What the settings take out is said
+  // beside them, not in a step before.
+  const updates = (shown?.updates ?? []).filter((update) => !isSettingsLoss(update));
   // A step is there only when it has something to ask: the settings, the tables, when the module has some to name
   // (a first add; an update keeps the names its files have).
   const steps = [
     { id: "where", label: t("add.steps.where") },
-    // Absent from an API older than this console, as the services.
-    ...(shown?.updates?.length ? [{ id: "gone", label: t("updates.title") }] : []),
+    ...(updates.length > 0 ? [{ id: "gone", label: t("updates.title") }] : []),
     ...(extension.planSettings.length > 0
       ? [{ id: "settings", label: t("add.steps.settings") }]
       : []),
@@ -602,15 +608,18 @@ function Choices({
           </>
         )}
 
-        {here === "gone" && <GoneNamesStep updates={shown?.updates ?? []} />}
+        {here === "gone" && <GoneNamesStep updates={updates} />}
 
         {here === "settings" && (
-          <SettingsFields
-            extension={extension}
-            settings={settings}
-            disabled={busy}
-            onChange={(name, next) => setSettings((now) => ({ ...now, [name]: next }))}
-          />
+          <>
+            <SettingsFields
+              extension={extension}
+              settings={settings}
+              disabled={busy}
+              onChange={(name, next) => setSettings((now) => ({ ...now, [name]: next }))}
+            />
+            <SettingsLoss updates={shown?.updates} />
+          </>
         )}
 
         {here === "tables" && (

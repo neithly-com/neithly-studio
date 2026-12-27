@@ -527,7 +527,10 @@ export const extensionPreviewSchema = z.object({
       unanswered: z.array(z.string()),
     }),
   ),
-  /** The updates among them that lose a name the project has (#1970): rows, values or choices with it. */
+  /**
+   * Those that lose a name the project has (#1970): rows, values or choices with it. `from` is `to`
+   * when other settings of the same version take it out (#2021).
+   */
   updates: z.array(
     z.object({
       key: z.string(),
