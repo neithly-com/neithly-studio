@@ -1,4 +1,4 @@
-import type { Cell, ChoiceOption } from "../../fields";
+import type { Cell, ChoiceOption } from "@repo/extension-sdk/screens";
 import {
   boolean,
   byColumn,
@@ -17,7 +17,7 @@ import {
   string,
   text,
   textInput,
-} from "../../index";
+} from "@repo/extension-sdk/screens";
 
 const named = data("named-permissions", {
   permissions: list(

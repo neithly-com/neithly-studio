@@ -1,4 +1,4 @@
-import type { Cell } from "../../fields";
+import type { Cell } from "@repo/extension-sdk/screens";
 import {
   boolean,
   byColumn,
@@ -22,7 +22,7 @@ import {
   textInput,
   toggle,
   tree,
-} from "../../index";
+} from "@repo/extension-sdk/screens";
 
 /** The roles of the Permissions extension: read only here. */
 export const permissions = data(
