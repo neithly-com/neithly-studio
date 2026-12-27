@@ -70,7 +70,7 @@ import {
   isSettingsLoss,
   SettingsLoss,
 } from "#src/components/extensions/updates/gone-names";
-import { useBringsOf } from "#src/components/extensions/what-it-brings";
+import { type ElementChoice, useBringsOf } from "#src/components/extensions/what-it-brings";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { BusyBar, Spinner } from "#src/components/ui/busy";
@@ -222,6 +222,7 @@ type FormProps = {
       tables?: Renames;
       use?: Record<string, string>;
       allowDeclared?: boolean;
+      off?: string[];
     } & ServiceChoices,
   ) => Promise<void>;
   /** Asks to remove it, or to change its routes, on the branch where it is. */
@@ -378,6 +379,8 @@ function Choices({
   const [choice, setChoice] = useState<ServiceChoice>(NO_CHOICE);
   // An update the person gives up when it drags others along (mockup 5): nothing is written.
   const [stay, setStay] = useState(false);
+  // What the person turns off of what it brings, by id (ADR 0097). Undefined keeps what an update has.
+  const [off, setOff] = useState<ReadonlySet<string>>();
   // The base address the person typed: undefined keeps the one the project has, an empty text takes it away.
   const [typedBase, setTypedBase] = useState<string>();
   // The same rule as the server's: a wrong address is said at once, under the field.
@@ -394,6 +397,7 @@ function Choices({
     ...(tables === undefined ? {} : { tables }),
     ...(Object.keys(use).length > 0 ? { use } : {}),
     ...(allowDeclared ? { allowDeclared } : {}),
+    ...(off === undefined ? {} : { off: [...off].sort() }),
     // A wrong one is not sent: the preview keeps the last it could read while it is corrected.
     ...(typedBase === undefined || baseWrong ? {} : { baseAddress: typedBase }),
     ...servicesSent(asks, choice),
@@ -463,6 +467,14 @@ function Choices({
     canWritePlan(shown, stay) &&
     !preview.isFetching;
 
+  // What is off as the person last chose it; before any choice, what the branch already has off.
+  const offNow = off ?? new Set(shown?.elements?.filter((each) => each.off).map(({ id }) => id));
+  const toggle = (id: string, on: boolean) => {
+    const next = new Set(offNow);
+    if (on) next.delete(id);
+    else next.add(id);
+    setOff(next);
+  };
   const bringsPane =
     shown === undefined ? null : (
       <>
@@ -480,6 +492,7 @@ function Choices({
           preview={shown}
           branch={branch}
           version={extension.version}
+          choice={{ off: offNow, onToggle: toggle }}
         />
       </>
     );
@@ -753,11 +766,13 @@ function Preview({
   preview,
   branch,
   version,
+  choice,
 }: {
   extensionName: string;
   preview: ExtensionPreview;
   branch: string;
   version: string;
+  choice: ElementChoice;
 }) {
   const { t } = useTranslation("extensions");
   const kindsOf = useBringsOf();
@@ -775,7 +790,7 @@ function Preview({
       )}
       <PlanConflicts preview={preview} />
       <AddressChanges changes={preview.addressChanges} prefix={preview.globalPrefix} />
-      <BringsList kinds={kindsOf(preview)} />
+      <BringsList kinds={kindsOf(preview, choice)} />
       <PlanWarnings preview={preview} extensionName={extensionName} />
     </div>
   );

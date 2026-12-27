@@ -255,6 +255,15 @@
     "ofExtension": "{{label}} ({{name}})",
     "onEvent": "À chaque « {{event}} »",
     "startsAlone": "Démarre tout seul",
+    "counter": "{{on}} sur {{total}}",
+    "lock": {
+      "required": "Nécessaire : l'extension ne peut pas fonctionner sans, elle ne peut pas être désactivée.",
+      "called": "Nécessaire : un workflow de l'extension appelle celui-ci, il ne peut pas être désactivé.",
+      "event": "Nécessaire : les événements d'une extension ne peuvent pas encore être désactivés."
+    },
+    "followedBy": "Ne servait qu'à {{names}}",
+    "followedByRoutes_one": "Ne servait qu'à la route {{names}}",
+    "followedByRoutes_other": "Ne servait qu'aux routes {{names}}",
     "brings": {
       "files": "Fichiers",
       "workflows": "Workflows",
@@ -263,6 +272,7 @@
       "tables": "Tables",
       "routes": "Routes",
       "env": "Variables",
+      "otherFiles": "Autres fichiers",
       "packages": "Paquets"
     },
     "updateTitle": "Mettre à jour {{name}} de {{from}} à {{to}}",
