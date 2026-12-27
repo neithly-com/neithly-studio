@@ -16,6 +16,8 @@ export function useTypedTable(where: Where, name: string | undefined, extension?
     /** The types could not be read (and none was read before): said, not left as an empty part. */
     failed: read.types === undefined && read.error !== undefined,
     table: type?.tables[0],
+    /** The type itself, to name it beside its table. */
+    type,
     /** The key of the extension that asks the needs of the type: its columns are read under it. */
     owner,
     /** What the author calls each need asked of it, by the name it gave it. */

@@ -46,6 +46,8 @@
   "usersTable": "utilisateurs",
   "nameColumn": "nom",
   "optional": "facultatif",
+  "noTableHint": "Pas de table du type « {{type}} » ? Choisissez « {{create}} » : {{extension}} la crée avec {{columns}}.",
+  "quoted": "« {{text}} »",
   "optionalType": "Facultatif : une table peut prendre ce type plus tard, dans son formulaire.",
   "reading": "Lecture des tables du projet…",
   "unread": "Impossible de lire les tables du projet. Réessayez dans un instant.",

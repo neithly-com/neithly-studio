@@ -183,13 +183,13 @@ describe("a table read by its type", () => {
     await expect
       .element(screen.getByRole("link", { name: "equipes" }))
       .toHaveAttribute("href", expect.stringContaining("/database?table=equipes"));
-    const all = screen.getByRole("link", { name: "Toutes les tables" });
+    const all = screen.getByRole("link", { name: "Changer dans la liste des tables" });
     await expect.element(all).toBeVisible();
     await expect.element(all).toHaveAttribute("href", expect.stringMatching(/\/database$/));
     // The label, the table and the list of tables share one row of the settings form.
     const row = screen.getByRole("link", { name: "equipes" }).element().closest("li");
     expect(row?.textContent).toContain("Groups");
-    expect(row?.textContent).toContain("Toutes les tables");
+    expect(row?.textContent).toContain("Changer dans la liste des tables");
   });
 
   it("says what each need is called in the language of the console, as the extension translates it (#2410)", async () => {

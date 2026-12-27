@@ -29,6 +29,7 @@ import { SimulateView } from "#src/components/extension-screens/screen-simulate"
 import { TableView } from "#src/components/extension-screens/screen-table";
 import { TreeView } from "#src/components/extension-screens/screen-tree";
 import { TypedTableView } from "#src/components/extension-screens/typed-table-view";
+import { SCREEN_CARD } from "#src/components/extensions/settings-rows";
 import { Button } from "#src/components/ui/button";
 import { IconButton } from "#src/components/ui/icon-button";
 import { filling, isInstalled, readAt } from "#src/lib/extension-screens";
@@ -108,6 +109,7 @@ function Part({
                 : "flex flex-col gap-4",
             component.panel && "rounded-xl border bg-card p-4",
           )}
+          {...(component.panel ? SCREEN_CARD : {})}
         >
           <ScreenBody body={component.children} where={where} depth={depth} />
         </div>
@@ -121,6 +123,7 @@ function Part({
             "flex flex-col gap-3 rounded-xl border bg-card p-4",
             SECTION_EDGES[component.tone],
           )}
+          {...SCREEN_CARD}
         >
           <div className="flex flex-col gap-0.5">
             <h2 className="text-base font-semibold">{say(component.title)}</h2>
