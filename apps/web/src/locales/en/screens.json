@@ -76,6 +76,8 @@
     "devData": "Data of Dev, read only.",
     "readOnly": "Nothing is written and no route or workflow is run.",
     "empty": "Choose a role and run the simulation: the counts come from the data of Dev.",
+    "emptyChoose": "Choose a person or a group, then run the simulation: the counts come from the data of Dev.",
+    "emptyPerson": "Choose a person, then run the simulation: the counts come from the data of Dev.",
     "visibleOfTotal": "{{visible}} of {{total}}",
     "verdict": {
       "yes": "yes",

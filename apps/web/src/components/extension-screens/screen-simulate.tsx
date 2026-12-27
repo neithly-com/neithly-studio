@@ -314,7 +314,13 @@ export function SimulateView({
         {simulate.isError && <FormError message={t("simulate.failed")} />}
         {!result && !simulate.isError && (
           <p className="rounded-md border p-4 text-sm text-muted-foreground">
-            {t("simulate.empty")}
+            {t(
+              !choose
+                ? "simulate.empty"
+                : withGroups
+                  ? "simulate.emptyChoose"
+                  : "simulate.emptyPerson",
+            )}
           </p>
         )}
         {result && (

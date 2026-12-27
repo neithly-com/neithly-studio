@@ -78,6 +78,8 @@
     "devData": "Base de Dev, lecture seule.",
     "readOnly": "Rien n'est écrit, aucune route ni aucun workflow n'est lancé.",
     "empty": "Choisissez un rôle et lancez la simulation : les nombres viennent des données de Dev.",
+    "emptyChoose": "Choisissez une personne ou un groupe, puis lancez la simulation : les nombres viennent des données de Dev.",
+    "emptyPerson": "Choisissez une personne, puis lancez la simulation : les nombres viennent des données de Dev.",
     "visibleOfTotal": "{{visible}} sur {{total}}",
     "verdict": {
       "yes": "oui",
