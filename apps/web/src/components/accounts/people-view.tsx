@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { PASSWORD_RESET_MINUTES } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
-import { LogOut, Pencil, ShieldCheck, UserCog, UserMinus, Users, UserX } from "lucide-react";
+import { LogOut, Pencil, ShieldCheck, UserCog, Users } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -268,7 +268,6 @@ function RemoveDialog({
             )
           }
         >
-          <UserMinus aria-hidden />
           {t("accounts:remove.confirm")}
         </Button>
       </ConfirmActions>
@@ -481,7 +480,6 @@ function ConfirmDialog({
             )
           }
         >
-          {keys === "manage.disable" ? <UserX aria-hidden /> : <UserCog aria-hidden />}
           {t(`accounts:${keys}.confirm`)}
         </Button>
       </ConfirmActions>

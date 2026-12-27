@@ -171,7 +171,7 @@ export function DeleteRowsDialog({
           disabled={sending}
           onClick={() => void confirm()}
         >
-          <Trash2 aria-hidden /> {sending ? t("delete.deleting") : t("delete.confirm", { count })}
+          {sending ? t("delete.deleting") : t("delete.confirm", { count })}
         </Button>
       </ConfirmActions>
     </DialogShell>

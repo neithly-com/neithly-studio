@@ -1,5 +1,4 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { Undo2 } from "lucide-react";
 import { useTranslation, Trans } from "react-i18next";
 
 import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
@@ -61,7 +60,7 @@ export function GiveUpDraftDialog({
             onGiveUp();
           }}
         >
-          <Undo2 aria-hidden /> {t("drafts.discardOne")}
+          {t("drafts.discardOne")}
         </Button>
       </ConfirmActions>
     </DialogShell>
