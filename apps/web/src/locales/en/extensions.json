@@ -625,7 +625,9 @@
       "notify": "Refused: its messages will not leave, and the error will point to this setting.",
       "ai": "Refused: its questions to the model will fail."
     },
-    "nobody": "No one answers “{{service}}”. The extensions allowed to use it get an error at each call. Choose who answers.",
+    "nobody": "No one answers “{{service}}”. The extensions allowed to use it get an error at each call.",
+    "choose": "Choose who answers.",
+    "chooseInProject": "Choose who answers in the project settings, Services tab.",
     "noValue": {
       "email_one": "<names>{{names}}</names> has no value in {{environment}}: no e-mail is sent.",
       "email_other": "<names>{{names}}</names> have no value in {{environment}}: no e-mail is sent.",
@@ -682,7 +684,9 @@
       "press": "Click an extension to allow or refuse it.",
       "see": "Click to see {{environment}}.",
       "give_one": "Click to give it a value.",
-      "give_other": "Click to give them a value."
+      "give_other": "Click to give them a value.",
+      "isAllowed": "{{name}} may use it.",
+      "isRefused": "{{name}} is refused."
     }
   },
   "updates": {

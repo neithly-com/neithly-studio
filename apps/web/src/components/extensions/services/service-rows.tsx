@@ -81,7 +81,12 @@ function Row({
   const answerers = useAnswerers();
   const { service, who, on, unanswered } = row;
   const { Icon, name, allows, refused } = useServiceWords()(row);
-  const warning = useUnanswered()(row, on ? unanswered : []);
+  const isChosenHere = onAnswerer !== undefined && row.choosable === true;
+  const warning = useUnanswered()(
+    row,
+    on ? unanswered : [],
+    isChosenHere ? "services.choose" : "services.chooseInProject",
+  );
   return (
     <li className="flex flex-col gap-1.5 px-3 py-2.5 text-sm">
       <div className="flex items-center gap-3">
@@ -103,7 +108,7 @@ function Row({
           </span>
           <span className="text-xs text-muted-foreground">{allows}</span>
         </label>
-        {onAnswerer && row.choosable && on ? (
+        {isChosenHere && on ? (
           <Select
             aria-label={t("services.answers", { service: name })}
             value={who?.key ?? ""}

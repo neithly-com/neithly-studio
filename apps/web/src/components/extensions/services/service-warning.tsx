@@ -12,15 +12,24 @@ import { useCanWrite } from "#src/lib/rights";
 
 type Answered = Pick<AskedService, "service" | "brought" | "who">;
 
-/** What fails in the applications `lacking`, where no one answers: undefined when all is well. */
+/**
+ * What fails in the applications `lacking`, where no one answers: undefined when all is well.
+ * `choose` is where the person says who does, for one who may.
+ */
 export function useUnanswered() {
   const { t } = useTranslation("extensions");
   const wordsOf = useServiceWords();
-  return (service: Answered, lacking: readonly string[]) => {
+  return (
+    service: Answered,
+    lacking: readonly string[],
+    choose?: "services.choose" | "services.chooseInProject",
+  ) => {
     if (lacking.length === 0) return undefined;
-    return service.who === null
-      ? t("services.nobody", { service: wordsOf(service).name })
-      : t("services.elsewhere", { name: service.who.name, apps: listOf([...lacking]) });
+    if (service.who !== null) {
+      return t("services.elsewhere", { name: service.who.name, apps: listOf([...lacking]) });
+    }
+    const nobody = t("services.nobody", { service: wordsOf(service).name });
+    return choose ? `${nobody} ${t(choose)}` : nobody;
   };
 }
 
@@ -74,7 +83,8 @@ export function ServiceWarning({
   const { t } = useTranslation("extensions");
   const wordsOf = useServiceWords();
   const missing = useMissingValues(project, variables);
-  const unanswered = useUnanswered()(service, lacking);
+  const canWrite = useCanWrite();
+  const unanswered = useUnanswered()(service, lacking, canWrite ? "services.choose" : undefined);
   const [first] = missing;
   if (unanswered === undefined && first === undefined) return null;
   const said = missing.map(({ names, environment }) => {
@@ -84,7 +94,7 @@ export function ServiceWarning({
   const press =
     first === undefined
       ? undefined
-      : first.isGiven
+      : first.isGiven && missing.length === 1
         ? t("services.page.give", { count: first.names.length })
         : t("services.page.see", { environment: first.environment });
   const plain = said.map(({ key, values }) => t(key, values).replaceAll(/<\/?names>/g, ""));

@@ -651,7 +651,9 @@
       "notify": "Refusé : ses messages ne partiront pas, et l'erreur renverra à ce réglage.",
       "ai": "Refusé : ses questions au modèle échoueront."
     },
-    "nobody": "Personne ne répond à « {{service}} ». Les extensions autorisées qui s'en servent reçoivent une erreur à chaque appel. Choisissez qui répond.",
+    "nobody": "Personne ne répond à « {{service}} ». Les extensions autorisées qui s'en servent reçoivent une erreur à chaque appel.",
+    "choose": "Choisissez qui répond.",
+    "chooseInProject": "Choisissez qui répond dans les réglages du projet, onglet Services.",
     "noValue": {
       "email_one": "<names>{{names}}</names> est sans valeur dans {{environment}} : aucun e-mail ne part.",
       "email_many": "<names>{{names}}</names> sont sans valeur dans {{environment}} : aucun e-mail ne part.",
@@ -715,7 +717,9 @@
       "see": "Cliquez pour voir {{environment}}.",
       "give_one": "Cliquez pour lui donner une valeur.",
       "give_many": "Cliquez pour leur donner une valeur.",
-      "give_other": "Cliquez pour leur donner une valeur."
+      "give_other": "Cliquez pour leur donner une valeur.",
+      "isAllowed": "{{name}} peut s'en servir.",
+      "isRefused": "{{name}} est refusée."
     }
   },
   "updates": {

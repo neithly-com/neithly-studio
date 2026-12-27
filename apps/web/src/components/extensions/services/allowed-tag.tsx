@@ -13,6 +13,7 @@ export function AllowedTag({
   id,
   service,
   allowed,
+  readOnly,
   disabled,
   onAllow,
 }: {
@@ -20,22 +21,27 @@ export function AllowedTag({
   /** The name of the service. */
   service: string;
   allowed: boolean;
+  /** For who may not change it: it says how things are, not what a click does. */
+  readOnly: boolean;
   disabled: boolean;
   onAllow: (allowed: boolean) => void;
 }) {
   const { t } = useTranslation("extensions");
   const name = extensionName(id);
   const Icon = allowed ? Check : Ban;
+  const said = readOnly
+    ? t(allowed ? "services.page.isAllowed" : "services.page.isRefused", { name })
+    : t(allowed ? "services.page.allowed" : "services.page.refused", { name });
   return (
-    <Tooltip content={t(allowed ? "services.page.allowed" : "services.page.refused", { name })}>
+    <Tooltip content={said}>
       <button
         type="button"
         aria-label={t("services.allow", { name, service })}
         aria-pressed={allowed}
         // Not `disabled`, which would drop the focus while the choice is written.
-        aria-disabled={disabled}
+        aria-disabled={disabled || readOnly}
         onClick={() => {
-          if (!disabled) onAllow(!allowed);
+          if (!disabled && !readOnly) onAllow(!allowed);
         }}
         className={cn(
           allowed

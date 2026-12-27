@@ -507,6 +507,66 @@ describe("the services of a project", () => {
       .toHaveAttribute("href", "/projects/boutique/environments/production");
   });
 
+  it("say in one icon all that is wrong, with where each value lacks", async () => {
+    const [email, ...others] = services();
+    withServices("1.2.0", [
+      { ...email!, askedBy: [by("acme/stripe", "Stripe", true, ["worker"])] },
+      ...others,
+    ]);
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...project,
+            environments: project.environments.map((environment) => ({
+              ...environment,
+              deployedByTool: environment.slug !== "production",
+              readByBrowser: false,
+            })),
+          },
+        ],
+      }),
+      http.get("*/projects/:projectId/environments/:id/variables", () =>
+        HttpResponse.json({
+          branch: "dev",
+          applications: [
+            { applicationId: MAIN_API, declared: 4, state: "checked", missing: ["SMTP_HOST"] },
+          ],
+        }),
+      ),
+    );
+    const screen = await open();
+    const [first, second] = project.environments;
+    await expect
+      .element(screen.getByRole("link", { name: /^SMTP répond, mais n'est pas dans worker/ }))
+      .toHaveAccessibleName(
+        [
+          "SMTP répond, mais n'est pas dans worker : ajoutez-la à cette application, ou choisissez qui répond.",
+          `SMTP_HOST est sans valeur dans ${first!.name} : aucun e-mail ne part.`,
+          `SMTP_HOST est sans valeur dans ${second!.name} : aucun e-mail ne part.`,
+          `Cliquez pour voir ${first!.name}.`,
+        ].join(" "),
+      );
+  });
+
+  it("show what is wrong at a press too, for a touch screen", async () => {
+    const [email] = services();
+    withServices("1.2.0", [
+      {
+        ...email!,
+        who: null,
+        variables: [],
+        askedBy: [by("acme/stripe", "Stripe", true, ["api"])],
+      },
+    ]);
+    const screen = await open();
+    const warning = screen.getByRole("button", { name: /^Personne ne répond à « E-mails »/ });
+    await expect.element(warning).toBeVisible();
+    // No pointer over it: what a tap sends.
+    (warning.element() as HTMLElement).click();
+    await expect.element(screen.getByText(/^Personne ne répond à « E-mails »/)).toBeVisible();
+  });
+
   it("says why a choice was not written, and keeps what the branch has", async () => {
     withServices();
     worker.use(
@@ -534,7 +594,10 @@ describe("the services of a project", () => {
     const screen = await open();
     const files = screen.getByRole("button", { name: "stripe : Fichiers" });
     await expect.element(files).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByText(/^Cliquez sur une extension/).elements()).toHaveLength(0);
+    // Nothing tells them to click.
+    await files.hover();
+    await expect.element(screen.getByText("stripe peut s'en servir.")).toBeVisible();
+    expect(screen.getByText(/Cliquez/).elements()).toHaveLength(0);
     await expect
       .element(screen.getByRole("combobox", { name: "E-mails : qui répond" }))
       .toBeDisabled();

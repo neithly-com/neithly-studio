@@ -8,7 +8,8 @@ import { cn } from "#src/lib/utils";
 
 /**
  * What is wrong with the field at its left, as an icon: its tooltip says it, and a screen reader
- * reads it as its name. With `link`, pressing it goes where it is put right.
+ * reads it as its name. With `link`, pressing it goes where it is put right; else it shows the
+ * tooltip, for a touch screen.
  */
 export function WarningIcon({
   label,
@@ -30,7 +31,7 @@ export function WarningIcon({
   };
   const icon = <TriangleAlert aria-hidden />;
   return (
-    <Tooltip content={children ?? label}>
+    <Tooltip content={children ?? label} pressed={link === undefined}>
       {link ? (
         <Link {...link} {...look}>
           {icon}

@@ -83,6 +83,12 @@ forms; this guide says how they look and respond.
   turns it off, and a list offers the others. One that cannot go with those on is greyed there with
   why, in a few words; one that does not apply is not listed. In a table, the tags alone and a « + »,
   with no field around them.
+- Who may use a thing, among a few extensions, is a line of their tags, each pressed to allow or
+  refuse it (`components/extensions/services/allowed-tag.tsx`): in its colour with a check, or struck
+  through with a dashed edge. Its tooltip says what a click does, and nothing of a click to a reader.
+- What is wrong with a field at once, with nothing to choose (no one answers, a variable has no
+  value), is a `WarningIcon` (`components/ui/warning-icon.tsx`) at its right, never an amber sentence
+  under it: its tooltip says it, at a press too, and it is a link where another page puts it right.
 - A block that needs several fields (a rule, a constraint, an index) appears at once when its button is clicked, with all its fields; nothing is written while it is incomplete. It is given up with a red trash icon button. A check written in code is a code block over `value`, without `(value) =>`, that completes `value`.
 - A window that creates something has no help text under its fields, and no box that lists what it
   writes. A field the viewer must fill carries the **Required** tag (`RequiredLabel`). A text stays

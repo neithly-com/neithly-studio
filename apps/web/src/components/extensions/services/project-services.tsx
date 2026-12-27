@@ -114,7 +114,8 @@ export function ProjectServices({ project }: { project: Project }) {
                         project={project}
                         service={service}
                         services={services}
-                        disabled={busy || !canWrite}
+                        canWrite={canWrite}
+                        disabled={busy}
                         onChoose={choose}
                       />
                     ))}
@@ -138,12 +139,14 @@ function ServiceLine({
   project,
   service: { service, brought, who, options, variables, askedBy },
   services,
+  canWrite,
   disabled,
   onChoose,
 }: {
   project: Project;
   service: Service;
   services: readonly Service[];
+  canWrite: boolean;
   disabled: boolean;
   onChoose: (choices: ServiceChoices) => Promise<void>;
 }) {
@@ -181,7 +184,7 @@ function ServiceLine({
               aria-label={t("services.answers", { service: name })}
               options={answerers(options)}
               value={who?.key ?? ""}
-              disabled={disabled}
+              disabled={disabled || !canWrite}
               onValueChange={(next) => void onChoose({ services: { [service]: next || null } })}
             />
           </span>
@@ -205,6 +208,7 @@ function ServiceLine({
                 id={by.id}
                 service={name}
                 allowed={by.allowed}
+                readOnly={!canWrite}
                 disabled={disabled}
                 onAllow={(on) => void onChoose({ allow: { [by.key]: allowedOf(by.key, on) } })}
               />
