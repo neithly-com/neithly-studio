@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { LOCK_FILE, readLock } from "@repo/extensions/apply";
+
 import { type DevInput, type Place, startDev } from "#src/dev";
 import type { Command } from "#src/dev-process";
 import { checkExtensionFolder } from "#src/extension";
@@ -79,6 +81,24 @@ function witnessPlace(folder: string): Place {
   };
 }
 
+/**
+ * What the witness project checks: the packages of the extension (and of those it requires) and the
+ * application that uses them. The rest of the starter is the tool's, not the author's: a defect of
+ * it would fail every check, with nothing for the author to fix.
+ */
+async function scopeOf(project: string) {
+  try {
+    const lock = readLock(await readFile(join(project, LOCK_FILE), "utf8"));
+    const keys = Object.keys(lock.extensions);
+    return keys.length === 0
+      ? []
+      : ["--filter=api", ...keys.map((key) => `--filter=./packages/${key}`)];
+  } catch {
+    // A project with no readable lock (nothing was installed) is checked whole: slower, never less strict.
+    return [];
+  }
+}
+
 /** Level 2: installed in a witness project, then what the project checks of its code. */
 async function build(input: CheckInput): Promise<string[]> {
   const errors: string[] = [];
@@ -96,7 +116,15 @@ async function build(input: CheckInput): Promise<string[]> {
   try {
     const run = await input.command(
       "pnpm",
-      ["turbo", "run", "lint", "typecheck", "build", "--output-logs=errors-only"],
+      [
+        "turbo",
+        "run",
+        "lint",
+        "typecheck",
+        "build",
+        "--output-logs=errors-only",
+        ...(await scopeOf(dev.project)),
+      ],
       dev.project,
       { quiet: true },
     );

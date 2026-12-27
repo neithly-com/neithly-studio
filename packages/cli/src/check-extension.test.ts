@@ -112,8 +112,10 @@ describe("where the witness project is made", () => {
     const folder = join(parent, "my-extension");
     await initExtension(folder, "ada/my-extension", "sign-in");
     const cwds: string[] = [];
-    const command: Command = async (_program, _args, cwd) => {
+    const turbo: string[] = [];
+    const command: Command = async (program, args, cwd) => {
       cwds.push(cwd);
+      if (args[0] === "turbo") turbo.push(`${program} ${args.join(" ")}`);
       return { ok: true, output: "" };
     };
     await checkExtensionFully({
@@ -127,6 +129,10 @@ describe("where the witness project is made", () => {
       level: "build",
     });
     expect(cwds.length).toBeGreaterThan(0);
+    // Only the extension and the application that uses it are checked, not the starter around them.
+    expect(turbo).toHaveLength(1);
+    expect(turbo[0]).toContain("--filter=api");
+    expect(turbo[0]).toContain("--filter=./packages/ada--my-extension");
     expect(cwds.filter((cwd) => cwd.startsWith(folder) && cwd.includes(".neithly-studio"))).toEqual(
       [],
     );
