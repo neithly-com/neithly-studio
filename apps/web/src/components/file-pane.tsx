@@ -452,8 +452,8 @@ export function FilePane({
   // Drafts included: what a creation just saved is known before its commit.
   const index = useIndexWithDrafts(project.id, branch);
   const read = useElementFile(path, shown);
-  // Once per reading: what reads the outline reads it again only when it changes.
   const serviceProblems = useServiceProblems(project.id, branch, read, index.drafts?.drafts ?? []);
+  // Once per reading: what reads the outline reads it again only when it changes.
   const elementFile = useMemo(
     () =>
       read && {

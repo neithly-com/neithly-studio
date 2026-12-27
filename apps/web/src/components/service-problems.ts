@@ -26,13 +26,16 @@ export function useServiceProblems(
   drafts: readonly { path: string; updatedAt?: unknown }[],
 ) {
   const paths = useMemo(
-    () => [
-      ...new Set(
-        (file?.serviceCalls ?? []).map(
-          (call) => `${placeOf(file!.path, call.reference).split("#")[0]}.ts`,
-        ),
-      ),
-    ],
+    () =>
+      file
+        ? [
+            ...new Set(
+              (file.serviceCalls ?? []).map(
+                (call) => `${placeOf(file.path, call.reference).split("#")[0]}.ts`,
+              ),
+            ),
+          ]
+        : [],
     [file],
   );
   // What the drafts say: a service saved again is read again.
