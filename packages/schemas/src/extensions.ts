@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { applicationTypeSchema } from "./projects";
 import { branchNameSchema } from "./repository";
+import { acceptedRoutesSchema, droppedRoutesSchema, routeOverrideSchema } from "./route-overrides";
 import { say } from "./say";
 import { askedTypesSchema, tableMatchSchema } from "./table-types";
 
@@ -409,6 +410,7 @@ export const addExtensionSchema = z.object({
    * goes on. Only the console sends it; an extension a verified author declared stays refused.
    */
   allowDeclared: z.boolean().optional(),
+  dropRoutes: acceptedRoutesSchema.optional(),
   /**
    * The services each extension written may use (ADR 0104), by its key, in place of those it had.
    * One left out keeps what was agreed to, and a new service waits.
@@ -593,6 +595,7 @@ export const extensionPreviewSchema = z.object({
       silent: z.array(z.string()),
     }),
   ),
+  droppedRoutes: droppedRoutesSchema,
   /** The extensions it writes, dependencies first, the one asked for last (ADR 0091). */
   set: z.array(
     z.object({
@@ -718,41 +721,6 @@ export const addedExtensionSchema = z.object({
   /** The extensions written, dependencies first. */
   extensions: z.array(z.string()),
 });
-
-/** What the person changes on a route of a module (ADR 0051): kept apart from its files. */
-export const routeOverrideSchema = z.object({
-  path: z
-    .string()
-    .regex(/^\/[A-Za-z0-9/:_.-]*$/)
-    .max(200)
-    .optional(),
-  access: z
-    .union([
-      z.enum(["public", "key", "user"]),
-      z.object({
-        role: z
-          .string()
-          .regex(/^[a-z][a-z0-9_-]*$/)
-          .max(40),
-      }),
-    ])
-    .optional(),
-  /** Its own limit; null for none. */
-  rateLimit: z
-    .object({
-      requests: z.int().min(1).max(100_000),
-      seconds: z.int().min(1).max(86_400),
-    })
-    .nullable()
-    .optional(),
-});
-
-/** The overrides of the routes of a module on a branch, by `METHOD /path` as it says them. */
-export const setRouteOverridesSchema = z.object({
-  branch: branchNameSchema,
-  overrides: z.record(z.string().max(220), routeOverrideSchema),
-});
-export type SetRouteOverrides = z.infer<typeof setRouteOverridesSchema>;
 
 /** The modules of a branch of a project, as its lock file says. */
 export const projectExtensionsSchema = z.object({

@@ -26,3 +26,11 @@ export class RelayRefusal extends Error {
     this.name = "RelayRefusal";
   }
 }
+
+/**
+ * Whether a write that ended in this error may have run all the same: no answer, or one that
+ * cannot be read.
+ */
+export const maybeMade = (error: unknown) =>
+  error instanceof EnvironmentError &&
+  ["unreachable", "incompatible", "failed"].includes(error.problem);

@@ -48,10 +48,20 @@ export function PlanConflicts({ preview }: Pick<Said, "preview">) {
 /** What the person should know of the plan, which does not stop it. */
 export function PlanWarnings({ preview, extensionName }: Said) {
   const { say } = useServerMessages();
-  if (preview.warnings.length === 0) return null;
+  // One that a person has to accept is said there, with what was set on it. Once
+  // for each: another extension may have a route of the same name.
+  const warnings = [...preview.warnings];
+  for (const { route } of preview.droppedRoutes ?? []) {
+    const said = preview.said.find(
+      ({ message }) => message.code === "overrideGone" && message["route"] === route,
+    );
+    const at = said === undefined ? -1 : warnings.indexOf(said.text);
+    if (at !== -1) warnings.splice(at, 1);
+  }
+  if (warnings.length === 0) return null;
   return (
     <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
-      {preview.warnings.map((warning) => (
+      {warnings.map((warning) => (
         <li key={warning}>{say(preview.said, warning, extensionName)}</li>
       ))}
     </ul>

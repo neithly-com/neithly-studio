@@ -14,6 +14,7 @@ import {
   PlanProblems,
   PlanWarnings,
 } from "#src/components/extensions/settings/plan-notices";
+import { DroppedRoutes, useDroppedRoutes } from "#src/components/extensions/updates/dropped-routes";
 import { SettingsLoss } from "#src/components/extensions/updates/gone-names";
 import { useBringsOf } from "#src/components/extensions/what-it-brings";
 import { repositoryRefusal } from "#src/components/repository-refusal";
@@ -50,14 +51,17 @@ export function usePlanPreview({
     placeholderData: keepPreviousData,
   });
   const shown = enabled ? query.data : undefined;
+  const dropped = useDroppedRoutes(shown);
   return {
-    body,
+    body: { ...body, ...dropped.sent },
+    dropped,
     shown,
     error: query.isError ? query.error : undefined,
     // The plan shown must be that of what is sent, not the one before it.
     ready:
       shown !== undefined &&
       canWritePlan(shown, stay) &&
+      dropped.ready &&
       !query.isFetching &&
       JSON.stringify(asked) === JSON.stringify(body),
     choices: {
@@ -72,13 +76,14 @@ export function usePlanPreview({
       setUse({});
       setAllowDeclared(false);
       setStay(false);
+      dropped.reset();
     },
   };
 }
 
 /** What the plan needs, what stops it and what to know of it, said before it is written. */
 export function PlanSaid({
-  plan: { shown, error, choices },
+  plan: { shown, error, choices, dropped },
   extensionName,
 }: {
   plan: ReturnType<typeof usePlanPreview>;
@@ -109,6 +114,7 @@ export function PlanSaid({
       {(shown.problems.length === 0 || shown.declaredConflicts.length > 0) && (
         <DependencySet preview={shown} {...choices} />
       )}
+      <DroppedRoutes preview={shown} {...dropped} />
       <PlanProblems preview={shown} extensionName={extensionName} />
       <PlanConflicts preview={shown} />
       {startsAdded.length > 0 && <BringsList kinds={startsAdded} />}

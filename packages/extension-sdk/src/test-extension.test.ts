@@ -84,4 +84,26 @@ describe("testing an extension without a project", () => {
     });
     expect((await given.get("/auth/key")).body).toEqual({ key: "s".repeat(40) });
   });
+
+  it("reads the events the routes sent, in order, with their content", async () => {
+    const app = await testExtension(extension, { root });
+    expect(app.events).toEqual([]);
+    await app.post("/webhook", { orderId: "a1", amount: 5 });
+    await app.post("/webhook", { orderId: "a2", amount: 7 });
+
+    expect(app.events.map(({ content }) => content)).toEqual([
+      { orderId: "a1", amount: 5 },
+      { orderId: "a2", amount: 7 },
+    ]);
+    expect(app.events[0]?.event.name.en).toBe("Payment received");
+  });
+
+  it("sends no event for a call the route refuses, and shares them with `as`", async () => {
+    const app = await testExtension(extension, { root });
+    expect(await app.post("/webhook", { orderId: 1 })).toMatchObject({ status: 400 });
+    expect(app.events).toEqual([]);
+
+    await app.as({ id: "u1" }).post("/webhook", { orderId: "b", amount: 1 });
+    expect(app.events).toHaveLength(1);
+  });
 });

@@ -4,17 +4,14 @@ import {
   Controller,
   Inject,
   Param,
-  Post,
   Query,
   Req,
-  SerializeOptions,
   UseFilters,
 } from "@nestjs/common";
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiNotFoundResponse,
-  ApiOkResponse,
   ApiParam,
   ApiServiceUnavailableResponse,
   ApiTags,
@@ -105,12 +102,8 @@ export class ExtensionScreensController {
    * Puts the official files of an extension the tool hides for having been changed back into the
    * changes of the branch, never a commit.
    */
-  // Not on `Route`: it answers 201 (the default of a POST) but its OpenAPI says 200, and moving it
-  // would change the generated document. `Route.post` once the document may say 201.
-  @Post("restore")
+  @Route.post("restore", { returns: { schema: restoredExtensionSchema, id: "RestoredExtension" } })
   @OnTheScreens()
-  @SerializeOptions({ schema: restoredExtensionSchema })
-  @ApiOkResponse({ standardSchema: restoredExtensionSchema.meta({ id: "RestoredExtension" }) })
   @ApiConflictResponse({
     description: "The branch is protected",
     standardSchema: repositoryErrorSchema,

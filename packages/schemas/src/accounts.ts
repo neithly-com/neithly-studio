@@ -231,6 +231,8 @@ export const SECURITY_EVENTS = [
   "app_role_removed",
   "app_person_blocked",
   "app_person_unblocked",
+  // An action of an extension run on one of them (ADR 0100): which one, never what it gave to copy.
+  "app_person_action",
 ] as const;
 
 export const securityEventSchema = z.object({

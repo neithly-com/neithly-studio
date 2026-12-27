@@ -84,6 +84,10 @@ as_project 1 "pnpm -r --workspace-concurrency=2 run typecheck"
 as_project 1 "pnpm --filter ./apps/api run build"
 as_project 1 "pnpm --filter @repo/env run test"
 as_project 1 "pnpm --filter @repo/logger run test"
+# drizzle-kit asks for pg without declaring it (ADR 0095): it must get as far as the database, which
+# is not there, with the hook the executor loads (hoisted-packages.ts).
+migrated=$(as_project 1 "NODE_OPTIONS=--import=/app/executor/dist/hoisted-packages-hook.js DATABASE_URL=postgres://a:b@127.0.0.1:1/x pnpm --filter @repo/db run db:migrate:test" 2>&1 || true)
+case "$migrated" in *ECONNREFUSED*) ;; *) echo "drizzle-kit did not reach the database: $migrated" >&2; exit 1 ;; esac
 test "$before" = "$(readlink "$link")" || { echo "a command reinstalled the project" >&2; exit 1; }
 test ! -e "$root/p1/.pnpm-store" || { echo "a command fetched into the project's own store" >&2; exit 1; }
 report "10, after the commands of project 1"

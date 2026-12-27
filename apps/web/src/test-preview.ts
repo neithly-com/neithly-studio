@@ -26,6 +26,7 @@ export const emptyPreview: ExtensionPreview = {
   set: [],
   services: [],
   updates: [],
+  droppedRoutes: [],
   choices: [],
   satisfied: [],
   declaredConflicts: [],

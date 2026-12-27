@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config";
 
 /**
  * Need both accounts and projects, which other files empty while they run; `closed-routes` empties
- * the accounts itself, to be in the state of a new installation. `kept-runs` and `remote-addresses` need their
+ * the accounts itself, to be in the state of a new installation. `kept-runs`, `remote-addresses` and `person-extensions` need their
  * project, which `projects.test.ts` empties with the others.
  */
 const ALONE = [
@@ -11,6 +11,7 @@ const ALONE = [
   "src/accounts/closed-routes.test.ts",
   "src/projects/branches/kept-runs.test.ts",
   "src/projects/repository/remote-addresses.test.ts",
+  "src/projects/environments/people/person-extensions.test.ts",
 ];
 
 const shared = defineNodeConfig(import.meta.dirname);
