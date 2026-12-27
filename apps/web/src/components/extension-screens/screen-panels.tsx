@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import type { Where } from "#src/components/extension-screens/document-field";
 import { useOpener } from "#src/components/extension-screens/screen-open";
 import { ScreenBody } from "#src/components/extension-screens/screen-view";
+import { formContent } from "#src/components/page-frame";
 import { Button } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
@@ -25,6 +26,29 @@ const useSay = (where: Where) => {
   const { i18n } = useTranslation("screens");
   return (words: Parameters<typeof sayIn>[1]) => sayIn(i18n.language, words, where.messages);
 };
+
+/** The parts that make a settings form: rows to read and set, with the words around them. */
+const SETTINGS_PARTS = new Set<ExtensionScreenComponent["type"]>([
+  "text",
+  "heading",
+  "callout",
+  "badge",
+  "field",
+  "typed-table",
+]);
+
+/**
+ * Whether a body is only a settings form (parts of `SETTINGS_PARTS`, in sections and conditions):
+ * a tab added to the tabs of another screen is then drawn in the column of a form, as the settings
+ * of a project are, and the tabs that hold a grid keep the whole width of the page.
+ */
+function isSettingsBody(body: readonly ExtensionScreenComponent[]): boolean {
+  return body.every((part) =>
+    part.type === "section" || part.type === "if" || part.type === "stack"
+      ? isSettingsBody(part.children)
+      : SETTINGS_PARTS.has(part.type),
+  );
+}
 
 /** Tabs that each hold a body of the screen: the one chosen is the only one drawn. */
 export function TabsView({
@@ -44,6 +68,7 @@ export function TabsView({
         id: `${each.extension}/${each.screen.id}`,
         label: sayIn(i18n.language, each.screen.title, each.messages),
         body: each.screen.body,
+        form: each.screen.width === "form" && isSettingsBody(each.screen.body),
         where: { ...where, extension: each.extension, messages: each.messages },
       }))
     : [];
@@ -52,6 +77,7 @@ export function TabsView({
       id: tab.id,
       label: say(tab.label),
       body: tab.body,
+      form: false,
       where,
     })),
     ...added,
@@ -64,7 +90,11 @@ export function TabsView({
         tabs={tabs.map((tab) => ({ value: tab.id, label: tab.label }))}
       />
       {tabs.map((tab) => (
-        <Tabs.Panel key={tab.id} value={tab.id} className="flex flex-col gap-3 outline-none">
+        <Tabs.Panel
+          key={tab.id}
+          value={tab.id}
+          className={cn("flex flex-col gap-3 outline-none", tab.form && formContent)}
+        >
           <ScreenBody body={tab.body} where={tab.where} depth={depth} />
         </Tabs.Panel>
       ))}
