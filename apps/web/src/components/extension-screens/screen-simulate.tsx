@@ -194,7 +194,11 @@ export function SimulateView({
                   { value: "person", label: t("simulate.by.person") },
                   { value: "group", label: t("simulate.by.group") },
                 ]}
-                onChange={setBy}
+                onChange={(next) => {
+                  // The answer on screen is that of the other kind of choice: leave no stale result.
+                  simulate.reset();
+                  setBy(next);
+                }}
               />
             )}
             {by === "group" && withGroups && choose.group ? (
