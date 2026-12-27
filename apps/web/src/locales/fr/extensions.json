@@ -179,7 +179,10 @@
     "hookPoints": {
       "nestjsModule": "module NestJS",
       "nestjsModuleNote": "peut tout modifier dans l'API",
-      "apiRequest": "chaque requête de l'API"
+      "apiRequest": "chaque requête de l'API",
+      "personStatus": "ce qu'elle sait d'une personne, sur sa ligne",
+      "personAction": "actions sur une personne, sur sa ligne",
+      "personActionNote": "chacune demande votre confirmation"
     },
     "change": {
       "added": "+",

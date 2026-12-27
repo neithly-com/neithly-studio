@@ -134,6 +134,9 @@ export type Tool = {
 /** A `.tar.gz` checked by its SHA-256, and the folder of its programs, inside it once unpacked. */
 export type ToolDownload = { url: string; sha256: string; bin: string };
 
+/** The first version whose console has the tab « Extensions » on the row of a person (ADR 0100). */
+const PERSON_POINTS_SINCE = "2026.12.28";
+
 /** An API of the tool: NestJS, and the engine whose admin API it serves. */
 const nestjs: AppKind = {
   id: "nestjs",
@@ -186,6 +189,8 @@ const nestjs: AppKind = {
       operation: "hook",
       since: "2026.12.25",
     },
+    { id: "api.person-status@1", operation: "hook", since: PERSON_POINTS_SINCE },
+    { id: "api.person-action@1", operation: "hook", since: PERSON_POINTS_SINCE },
   ],
 };
 

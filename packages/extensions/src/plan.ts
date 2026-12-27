@@ -1,6 +1,7 @@
 import { cronOfEvery } from "@repo/extension-sdk/reading";
 import { z } from "zod";
 
+import { PERSON_ACTION_POINT } from "./action-files";
 import { eventName, KEPT_IN_PACKAGE } from "./event-files";
 import { BROUGHT_NAME, serviceName } from "./service-files";
 import { SERVICES } from "./services";
@@ -215,7 +216,10 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
       if (!copied.has(operation.file)) {
         problems.push(`${at}.file: ${operation.file} is not among the files the plan copies`);
       }
-      const suffixes = SUFFIXES[operation.op] ?? [];
+      const suffixes =
+        operation.op === "hook" && operation.at === PERSON_ACTION_POINT
+          ? [".action.ts"]
+          : (SUFFIXES[operation.op] ?? []);
       if (!suffixes.some((suffix) => operation.file.endsWith(suffix))) {
         problems.push(
           `${at}.file: ${/^[aeiou]/.test(operation.op) ? "an" : "a"} ${operation.op} is in a file ending ${suffixes.join(" or ")}`,
