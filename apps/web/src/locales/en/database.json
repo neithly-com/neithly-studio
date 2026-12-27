@@ -247,7 +247,8 @@
     }
   },
   "noApi": "No API responds in {{environment}}: the database is read through them.",
-  "outdated": "The project does not give its tables: it serves revision {{revision}} of the admin API. Update the code of the tool, in the settings of the project, to get revision 6.",
+  "outdated": "The project does not give its tables: it serves revision {{revision}} of the admin API. Update the code of the tool, in the settings of the project, to get revision {{needed}}.",
+  "noDatabase": "This project has no database yet. It comes with the first table.",
   "writes": {
     "refused": "The project refuses these values.",
     "rowRefused": "The project refuses row {{row}}: {{why}} No row is added.",
