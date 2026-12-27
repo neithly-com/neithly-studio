@@ -82,7 +82,7 @@ export function TypedConfirmation({
           close();
         }
       }}
-      className="flex max-h-[calc(100dvh-2rem)] max-w-[27.5rem] flex-col p-5"
+      className="flex max-h-[calc(100dvh-2rem)] flex-col p-5"
     >
       <form
         noValidate

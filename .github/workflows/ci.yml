@@ -281,6 +281,19 @@ jobs:
       - name: End-to-end tests
         run: pnpm turbo run e2e -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
 
+      # The trace and the screenshot of each test that failed, to see what the page showed. Public
+      # repository: anyone signed in to GitHub can download an artifact, so they are kept three days
+      # and hold only what the e2e shows: the .env files here are copies of the .env.example ones,
+      # and no secret of the repository reaches this job.
+      - name: Keep the traces of the tests that failed
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-traces-${{ matrix.part }}
+          path: apps/e2e/test-results
+          retention-days: 3
+          if-no-files-found: ignore
+
       - *prune
 
   # The tests of the e2e that read the network (@network): pnpm reads the registry and nodejs.org to
@@ -327,6 +340,19 @@ jobs:
         env:
           E2E_NETWORK: "1"
         run: pnpm turbo run e2e -- --project=desktop
+
+      # The trace and the screenshot of each test that failed, to see what the page showed. Public
+      # repository: anyone signed in to GitHub can download an artifact, so they are kept three days
+      # and hold only what the e2e shows: the .env files here are copies of the .env.example ones,
+      # and no secret of the repository reaches this job.
+      - name: Keep the traces of the tests that failed
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-network-traces
+          path: apps/e2e/test-results
+          retention-days: 3
+          if-no-files-found: ignore
 
       - *prune
 

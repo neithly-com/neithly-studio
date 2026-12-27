@@ -286,7 +286,7 @@ function ActionDialog({
       alert={about.destructive}
       open={open}
       onOpenChange={onOpenChange}
-      className="max-w-[27.5rem] p-5"
+      className="p-5"
       initialFocus={named ? field : undefined}
     >
       <form

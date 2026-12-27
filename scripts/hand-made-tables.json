@@ -24,7 +24,6 @@
   "apps/web/src/components/project-matrix.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/project-table.tsx": "on the base but for the title of a section, a `<th scope=\"rowgroup\">` the base has no cell for yet",
   "apps/web/src/components/readme.tsx": "draws the tables of a README, the author's own Markdown",
-  "apps/web/src/components/repository-settings.tsx": "waits for a mockup: the branches of the environments hold a form the sheets do not show (#2398, built for 320 px)",
   "apps/web/src/components/routes.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/run-timeline.tsx": "not a table of data: the timeline of a run, kept off the base by the sheet of #2398 (a `role=\"table\"` of blocks)",
   "apps/web/src/components/runs/runs-table.tsx": "step 4 of #2398: only its frame moves to the base, its columns stay set by the viewer",

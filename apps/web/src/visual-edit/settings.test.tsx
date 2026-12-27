@@ -1822,7 +1822,8 @@ ${shape}
             expect(seen(row.firstElementChild!), `${at}: the file`).toBeGreaterThanOrEqual(32);
             // The chip is whole, or out of sight: never a sliver of it. Its event keeps three
             // letters at least, or goes, its icon left; its route is never under three letters.
-            const chip = heading.querySelector<HTMLElement>('[title^="Lancé par"]')!;
+            // The chip is the Tag, the last box of the one-line box that hides it whole.
+            const chip = heading.querySelector<HTMLElement>("span.inline-flex")!;
             const { width: whole } = chip.getBoundingClientRect();
             const shown = seen(chip);
             expect(shown < 0.5 || shown > whole - 0.5, `${at}: ${shown} of the chip`).toBe(true);
@@ -1868,7 +1869,7 @@ ${shape}
     // Its whole path on hover, the folder gone or not.
     expect(file.getAttribute("title")).toBe(PAY_ORDER);
     const letters = (3 * folder.scrollWidth) / folder.textContent!.length;
-    const event = heading.querySelector('[title^="Lancé par"] > .truncate')!;
+    const event = heading.querySelector("span.inline-flex > [title]")!;
     const names = [file, event];
     const { top } = file.getBoundingClientRect();
     const states = new Set<string>();

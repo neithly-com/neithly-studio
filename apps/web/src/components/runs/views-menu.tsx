@@ -166,7 +166,7 @@ function SaveDialog({
   const [failure, setFailure] = useState<string>();
   const [sending, setSending] = useState(false);
   return (
-    <DialogShell open={open} onOpenChange={onOpenChange} className="max-w-[27.5rem] p-5">
+    <DialogShell open={open} onOpenChange={onOpenChange} className="p-5">
       <form
         noValidate
         className="flex flex-col gap-4"
@@ -236,7 +236,7 @@ function ManageDialog({
 }) {
   const { t } = useTranslation(["runs", "common"]);
   return (
-    <DialogShell open={open} onOpenChange={onOpenChange} className="max-w-[32rem] p-5">
+    <DialogShell open={open} onOpenChange={onOpenChange} className="p-5">
       <div className="flex flex-col gap-4">
         <Dialog.Title className="text-base font-semibold">{t("views.ofProject")}</Dialog.Title>
         <ul className="flex flex-col gap-3">

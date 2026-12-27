@@ -98,7 +98,7 @@ export function ConfirmationDialog({
       // The safe answer, even when a warning above holds something to scroll.
       initialFocus={wayOut}
       finalFocus={finalFocus}
-      className="max-w-[32rem] p-5"
+      className="p-5"
     >
       {ended ? (
         <Ended answer={ended} onClose={() => onOpenChange(false)} />

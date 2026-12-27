@@ -70,7 +70,7 @@ export function InviteButton() {
         onOpenChange={(next) => {
           if (!next && !create.isPending) setOpen(false);
         }}
-        className="flex max-w-xl flex-col gap-4 p-5"
+        className="flex flex-col gap-4 p-5"
       >
         <div className="flex items-center justify-between gap-2">
           <Dialog.Title className="text-base font-semibold">

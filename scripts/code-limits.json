@@ -151,7 +151,7 @@
     "apps/web/src/components/project-settings.tsx": 428,
     "apps/web/src/components/project-status.tsx": 406,
     "apps/web/src/components/query-bar.tsx": 404,
-    "apps/web/src/components/repository-settings.tsx": 1369,
+    "apps/web/src/components/repository-settings.tsx": 1182,
     "apps/web/src/components/route-dialogs.tsx": 539,
     "apps/web/src/components/route-documentation.tsx": 489,
     "apps/web/src/components/routes.tsx": 507,

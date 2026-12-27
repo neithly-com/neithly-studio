@@ -38,7 +38,7 @@ export function HeadCell({
       scope="col"
       style={width === undefined ? style : { width, minWidth: width, ...style }}
       className={cn(
-        "border-b bg-background px-3 py-2 text-left align-bottom font-normal text-muted-foreground",
+        "border-b bg-(--table-bg,var(--background)) px-3 py-2 text-left align-bottom font-normal text-muted-foreground",
         // Positioned in any case: what is hidden inside (the words of a reader) stays in its cell.
         tall ? "sticky top-0 z-20" : "relative",
         frozen && ["sticky left-0 w-(--first) min-w-(--first) border-r", tall ? "z-30" : "z-10"],
@@ -60,7 +60,7 @@ export function RowHead({ className, children, ...props }: ComponentProps<"th">)
     <th
       scope="row"
       className={cn(
-        "sticky left-0 z-10 w-(--first) min-w-(--first) border-r border-b bg-background px-3 py-2 text-left font-normal [overflow-wrap:anywhere]",
+        "sticky left-0 z-10 w-(--first) min-w-(--first) border-r border-b bg-(--table-bg,var(--background)) px-3 py-2 text-left font-normal [overflow-wrap:anywhere]",
         className,
       )}
       {...props}

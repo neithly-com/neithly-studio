@@ -36,6 +36,20 @@ const ANSWER = ${JSON.stringify(ANSWER)};
 import { readFile, readdir } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { registerHooks } from "node:module";
+// The extensions are TypeScript written as the NestJS code is, with no extension on an import
+// (\`./check/check\`), which Node does not resolve: try the file as \`.ts\`, then its folder's \`index.ts\`.
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    try { return nextResolve(specifier, context); } catch (error) {
+      if (!["ERR_MODULE_NOT_FOUND", "ERR_UNSUPPORTED_DIR_IMPORT"].includes(error.code) || !/^(\\.{1,2}\\/|\\/|file:)/.test(specifier)) throw error;
+      for (const suffix of [".ts", "/index.ts"]) {
+        try { return nextResolve(specifier + suffix, context); } catch { /* not this suffix: the next one, then the first error */ }
+      }
+      throw error;
+    }
+  },
+});
 const [root, file] = process.argv.slice(1);
 const inside = (path) => {
   const full = resolve(root, path);

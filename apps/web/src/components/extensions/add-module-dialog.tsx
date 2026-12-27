@@ -127,14 +127,14 @@ export function AddModuleDialog({
           setPane(undefined);
         }
       }}
+      size="large"
       className={cn(
-        "flex w-[min(61rem,calc(100vw-2rem))] flex-col gap-4 p-5",
+        "flex flex-col gap-4 p-5",
         // The add form keeps one height from step to step, so the title, the steps and the buttons
         // stay where they are (the content scrolls only when it overflows); the other panes fit.
         pane === undefined && added === undefined
-          ? "h-[min(44rem,calc(100dvh-2rem))] has-[[data-fit]]:h-auto has-[[data-fit]]:max-h-[min(44rem,calc(100dvh-2rem))] has-[[data-fit]]:w-[min(47rem,calc(100vw-2rem))]"
+          ? "h-[min(44rem,calc(100dvh-2rem))] has-[[data-fit]]:h-auto has-[[data-fit]]:max-h-[min(44rem,calc(100dvh-2rem))]"
           : "max-h-[min(44rem,calc(100dvh-2rem))]",
-        pane?.kind === "remove" && "w-[min(47rem,calc(100vw-2rem))]",
       )}
     >
       {/* The removal form draws its own heading, with its risk and what it concerns. */}
