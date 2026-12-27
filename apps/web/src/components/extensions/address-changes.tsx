@@ -16,7 +16,7 @@ export function AddressChanges({
   changes: ExtensionPreview["addressChanges"];
   prefix: string | null;
   /** What rewrites the runtime: the sentences say it, the table does not change. */
-  cause?: "update" | "remove" | "routes";
+  cause?: "update" | "remove" | "routes" | "settings";
 }) {
   const { t } = useTranslation("extensions");
   if (changes.length === 0) return null;
