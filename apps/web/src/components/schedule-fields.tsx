@@ -14,17 +14,12 @@ import {
   type Schedule,
   timeZones,
 } from "#src/lib/schedule";
+import { scheduleSaid, weekdayName } from "#src/lib/schedule-said";
 import { cn } from "#src/lib/utils";
 
 /** Monday first, as the week is read here; the numbers are cron's. */
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
 const DATES = Array.from({ length: 31 }, (_, at) => at + 1);
-
-/** The name of a weekday of cron: the 4th of January 1970 was a Sunday. */
-const weekdayName = (weekday: number, language: string) =>
-  new Intl.DateTimeFormat(language, { weekday: "long", timeZone: "UTC" }).format(
-    new Date(Date.UTC(1970, 0, 4 + weekday)),
-  );
 
 /** The next starts, each in the zone of the schedule; its day said once for those that share it. */
 function startsSaid(starts: Date[], timeZone: string, language: string) {
@@ -73,9 +68,6 @@ export function ScheduleFields({
   const invalid = refused && starts === undefined;
   const four = frequency === "weekly" || frequency === "monthly";
   const three = frequency === "minutes" || frequency === "daily" || frequency === "custom";
-
-  const city = timezone.slice(timezone.lastIndexOf("/") + 1).replaceAll("_", " ");
-  const zone = timezone === "UTC" ? t("schedule.utc") : t("schedule.zoneTime", { city });
 
   return (
     <div className="flex flex-col gap-4">
@@ -195,14 +187,7 @@ export function ScheduleFields({
         <div role="note" className="flex flex-col gap-1 rounded-lg border bg-muted/40 p-3 text-sm">
           {frequency !== "custom" && (
             <p>
-              {frequency === "minutes"
-                ? t("schedule.summary.minutes", { count: value.every, zone })
-                : t(`schedule.summary.${frequency}`, {
-                    time: value.time.padStart(5, "0"),
-                    weekday: weekdayName(value.weekday, i18n.language),
-                    day: value.day,
-                    zone,
-                  })}{" "}
+              {scheduleSaid(value, t, i18n.language)}{" "}
               <code className="font-mono text-xs text-muted-foreground">{expression}</code>
             </p>
           )}

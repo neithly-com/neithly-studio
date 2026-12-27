@@ -4,14 +4,12 @@ import {
   type ColumnRename,
   constraintsOf,
   declarationGaps,
-  editWorkflow,
   eventsOfApp,
   fieldKindOf,
   type IndexedEvent,
   type IndexedTable,
   type IndexedWorkflow,
   KEPT_VERSION,
-  keyBefore,
   moveRouteBefore,
   kindOfPath,
   namesAt,
@@ -85,7 +83,8 @@ import { linkTargets } from "#src/components/element-links";
 import { EventForm, type LinkedWorkflow } from "#src/components/event-form";
 import { KnownNodes, useNodesOf } from "#src/components/extension-nodes/known-nodes";
 import type { Constrain } from "#src/components/field-constraints";
-import type { AddField, EditField } from "#src/components/field-table";
+import { fieldEditOf } from "#src/components/field-edit";
+import type { AddField } from "#src/components/field-table";
 import type { Cursor, FileEditorHandle } from "#src/components/file-editor";
 import { Notice, RetryCountdown } from "#src/components/file-notices";
 import { FileStatusBar, type LanguageServer } from "#src/components/file-status-bar";
@@ -155,7 +154,7 @@ import { WritersOnly } from "#src/components/writers-only";
 import { answeredProblem } from "#src/lib/api-error";
 import { useFrameworkOf } from "#src/lib/applications-read";
 import { wordsOf } from "#src/lib/data/type-words";
-import { isIdentifier, positionIn } from "#src/lib/editor/code-locations";
+import { positionIn } from "#src/lib/editor/code-locations";
 import { draftQueue } from "#src/lib/editor/draft-queue";
 import {
   fileName,
@@ -170,7 +169,6 @@ import { useHoldUnload } from "#src/lib/editor/hold-unload";
 import { countable } from "#src/lib/editor/install-due";
 import { mergeAncestor } from "#src/lib/editor/merge-ancestor";
 import { partAtLine } from "#src/lib/editor/part-at";
-import { movedKey } from "#src/lib/key-places";
 import { projectEditorLink, versionsHelpLink } from "#src/lib/links";
 import { setPreferences, usePreference } from "#src/lib/preferences";
 import { useCanWrite } from "#src/lib/rights";
@@ -707,46 +705,21 @@ export function FilePane({
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
   };
-  const onField: EditField = (edit) => {
-    const text = edited?.text;
-    const key =
-      edit.kind === "field-name" && text !== undefined ? keyBefore(text, edit.at) : undefined;
-    // A name written between quotes reads otherwise: the field alone is renamed.
-    const renamed =
-      edit.kind === "field-name" && text !== undefined && key && isIdentifier(edit.name)
-        ? { edit, text, key }
-        : undefined;
-    // The other gestures write at once: a type chosen while a rename is under way is asked again
-    // by the rename (see `typedMeanwhile`), which keeps the code and the form alike.
-    if (!renamed) return visual.edit(edit);
-    // What the field table refuses: a name another field has, a schema in code.
-    const checked = editWorkflow(path, renamed.text, edit);
-    if ("refused" in checked) return Promise.resolve(checked.refused);
-    return inTurn(async () => {
-      await shownSettled();
-      const now = fieldNow.current.shown;
-      const changed = now !== undefined && now !== renamed.text;
-      // Its key again, by its rank among those of its name, in the file the others left.
-      const from = changed
-        ? movedKey(renamed.text, now, renamed.key.name, renamed.key.from)
-        : renamed.key.from;
-      if (from === undefined) return t("code.typedMeanwhile", { name: renamed.key.name });
-      const moved = { ...renamed.edit, at: from + (renamed.edit.at - renamed.key.from) };
-      // TypeScript does not answer, or does not link the name (a branch with no dependencies):
-      // the name changes in this file alone and says so, rather than staying in the form only.
-      const inFileOnly = async () => {
-        const refused = await fieldNow.current.edit(moved);
-        if (refused === undefined) {
-          commands.say(
-            t("code.fieldNotFollowed", { name: renamed.key.name, next: renamed.edit.name }),
-          );
-        }
-        return refused;
-      };
-      if (languageServer?.status !== "ready") return inFileOnly();
-      return commands.renameAt(from, renamed.key.name, renamed.edit.name, inFileOnly);
-    });
-  };
+  const onField = fieldEditOf({
+    path,
+    text: edited?.text,
+    words: {
+      typedMeanwhile: (name) => t("code.typedMeanwhile", { name }),
+      notFollowed: (name, next) => t("code.fieldNotFollowed", { name, next }),
+    },
+    inTurn,
+    shownSettled,
+    fieldEdit: (edit) => fieldNow.current.edit(edit),
+    shown: () => fieldNow.current.shown,
+    visual,
+    commands,
+    languageReady: languageServer?.status === "ready",
+  });
   // The tables a column added here can point at: those of the other files of the branch, its
   // drafts read; one of this file would point at itself, which Drizzle types only by hand.
   const relationTargets = useMemo(

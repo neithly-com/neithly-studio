@@ -161,7 +161,8 @@ export function fieldsOf(content: readonly string[]) {
   const fields = new Map<string, readonly string[]>();
   for (const part of object.parts) {
     const [key = "", colon, ...value] = part;
-    if (colon !== ":" || value.length === 0 || !/^["\w$]/.test(key)) return undefined;
+    // A name written with an escape is not the one it reads as.
+    if (colon !== ":" || value.length === 0 || !/^["\w$][^\\]*$/.test(key)) return undefined;
     fields.set(key.replace(/^"(.*)"$/, "$1"), value);
   }
   return fields;

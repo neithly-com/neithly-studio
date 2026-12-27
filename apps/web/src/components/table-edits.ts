@@ -7,11 +7,10 @@ import { movedKey } from "#src/lib/key-places";
 type Visual = ReturnType<typeof useVisualEdits>;
 type Commands = ReturnType<typeof useCodeCommands>;
 
-/** What the pane gives the table form to write with. */
-interface TableEditsOf {
+/** What the pane gives a form to write with: the table form's and the field table's. */
+export interface WriteTools {
   /** The words it says, from the pane: its texts are keys of its own namespaces. */
   words: {
-    columnInCode: string;
     typedMeanwhile: (name: string) => string;
     notFollowed: (name: string, next: string) => string;
   };
@@ -25,10 +24,14 @@ interface TableEditsOf {
   shown: () => string | undefined;
   visual: Visual;
   commands: Commands;
-  /** The text of the file the form was read from. */
-  text: string;
   /** TypeScript answers: a rename can go through it. */
   languageReady: boolean;
+}
+
+interface TableEditsOf extends WriteTools {
+  words: WriteTools["words"] & { columnInCode: string };
+  /** The text of the file the form was read from. */
+  text: string;
 }
 
 /**

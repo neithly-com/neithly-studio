@@ -164,6 +164,7 @@ import {
   ofCommits,
   stillUnwritten,
 } from "#src/workspaces/migration-files";
+import { WorkspaceRemotes } from "#src/workspaces/remotes";
 import {
   type StepRun,
   type Live,
@@ -188,6 +189,13 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   /** The one copy of the packages the projects link from; undefined when each keeps its own. */
   private readonly sharedStore: SharedStore | undefined;
   private readonly locks = new Locks();
+  private readonly remotes = new WorkspaceRemotes({
+    locks: this.locks,
+    repository: (projectId) => this.repository(projectId),
+    summary: (repository) => this.summary(repository),
+    auth: (token) => this.auth(token),
+    remoteUrl: (url) => this.remoteUrl(url),
+  });
   /** The replays of migrations, by project and heads, the oldest first (K29). */
   private readonly replays = new Map<string, Promise<MigrationCheck>>();
   private readonly board = new JobBoard();
@@ -3518,84 +3526,32 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   fetch(projectId: string, token: string | undefined) {
-    return this.locks.run(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      if ((await repository.remoteUrl()) === null) {
-        throw new Conflict("This project has no remote repository", "no_remote");
-      }
-      await repository.fetch(this.auth(token));
-      return this.summary(repository);
-    });
+    return this.remotes.fetch(projectId, token);
   }
 
   /** Whether the remote answers with this token, without the lock: it changes nothing. */
   async checkRemote(projectId: string, token: string | undefined) {
-    const { repository } = await this.repository(projectId);
-    if ((await repository.remoteUrl()) === null) {
-      throw new Conflict("This project has no remote repository", "no_remote");
-    }
-    await repository.checkRemote(this.auth(token));
+    return this.remotes.checkRemote(projectId, token);
   }
 
-  /**
-   * The commits the remote has that the project does not, by branch, without the lock: it moves no
-   * branch, it only reads the remote into refs of its own.
-   */
+  /** The commits the remote has that the project does not, by branch, without the lock. */
   async remoteAhead(projectId: string, token: string | undefined) {
-    const { repository } = await this.repository(projectId);
-    if ((await repository.remoteUrl()) === null) {
-      throw new Conflict("This project has no remote repository", "no_remote");
-    }
-    const branches = await repository.remoteAhead(this.auth(token));
-    return { branches, kept: await repository.rewritten() };
+    return this.remotes.remoteAhead(projectId, token);
   }
 
-  /**
-   * Links a remote to a project that had none: the remote must be empty, and gets every branch. It
-   * is the project's once it has them, as a page may read the project meanwhile.
-   */
+  /** Links a remote to a project that had none: the remote must be empty, and gets every branch. */
   async linkRemote(
     projectId: string,
     remote: RemoteInput & {
       commit?: Pick<CommitInput, "message" | "author" | "changes"> | undefined;
     },
   ) {
-    const url = this.remoteUrl(remote.url);
-    return this.locks.run(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      if ((await repository.remoteUrl()) !== null) {
-        throw new Conflict("This project already has a remote repository", "has_remote");
-      }
-      const auth = this.auth(remote.token);
-      if (!(await repository.remoteIsEmpty(url, auth))) {
-        throw new Conflict("The remote repository is not empty", "remote_not_empty");
-      }
-      let added: { branch: string; commit: string; parent: string | null } | undefined;
-      if (remote.commit) {
-        const branch = await repository.defaultBranch();
-        const parent = await repository.head(branch);
-        added = await repository.commit({ ...remote.commit, branch, parent });
-      }
-      try {
-        await repository.pushAll(url, auth);
-      } catch (error) {
-        // Refused: the commit would stay, and be refused again with the box unticked.
-        if (added) await repository.takeBack(added);
-        throw error;
-      }
-      await repository.setRemote(url);
-      return this.summary(repository);
-    });
+    return this.remotes.linkRemote(projectId, remote);
   }
 
   /** Unlinks the remote: the branches stay as they are here, and nothing changes there. */
   async unlinkRemote(projectId: string) {
-    return this.locks.run(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      // Gone already is done: the API may ask again after an answer it did not get.
-      if ((await repository.remoteUrl()) !== null) await repository.removeRemote();
-      return this.summary(repository);
-    });
+    return this.remotes.unlinkRemote(projectId);
   }
 }
 
