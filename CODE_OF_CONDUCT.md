@@ -28,5 +28,5 @@ person who reported is never named without their consent.
 ## What happens
 
 The maintainers decide, after hearing the people involved when they can. They may remove a message,
-warn someone, or ban them for a time or for good, from GitHub and from Discord alike. A maintainer may also lock or delete a discussion that breaks the rules. The same rules
-apply to the maintainers.
+warn someone, or ban them for a time or for good, from GitHub and from Discord alike. A maintainer may
+also lock or delete a discussion that breaks the rules. The same rules apply to the maintainers.
