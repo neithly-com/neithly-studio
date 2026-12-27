@@ -46,7 +46,7 @@ it("keeps a group folded when asked, without counting its lines", async () => {
 
 it("says what is counted, the whole note of a line, its control by its name, and one foot", async () => {
   await showLanguage("en");
-  const note = "A note longer than the line it stands under, that is read whole. ".repeat(4).trim();
+  const note = `Already served by ${"apps/api/src/payments/".repeat(5)}payments.controller.ts`;
   const screen = await render(
     <div style={{ width: 400 }}>
       <FoldList
