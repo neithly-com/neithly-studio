@@ -88,6 +88,8 @@ Une nouvelle version peut retirer ou renommer une table, une colonne, une variab
 
 L'outil ne renomme rien à votre place. Pour une table ou une colonne renommée, choisissez **Renommage de…** quand l'outil écrit la migration : les lignes sont gardées. Pour une variable, copiez sa valeur sous le nouveau nom dans chaque environnement.
 
+Un changement de réglages peut aussi retirer des noms, dans la même version : éteindre une partie d'une extension peut retirer sa table. La liste **Ce que ce changement retire** est alors sous les réglages, dans la fenêtre et dans l'onglet **Réglages**, avant que rien ne soit écrit. Remettez les réglages comme avant pour les garder.
+
 ## Les services qu'une extension demande
 
 Une extension peut demander au projet d'envoyer un e-mail, de garder un fichier, de prévenir une personne ou d'interroger un modèle d'IA. Elle ne sait jamais qui le fait : le projet choisit une fois, pour toutes ses extensions, et donne son accord à chacune.
