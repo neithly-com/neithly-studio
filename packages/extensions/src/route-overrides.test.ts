@@ -156,14 +156,16 @@ describe("what the project changed on a route", () => {
   it("closes a route that comes back while another with settings goes, its own offered", () => {
     const before = {
       "GET /a": { access: ROLE },
-      "GET /b": { path: "/x", access: "public" },
+      "GET /b": { path: "/x", access: "public", rateLimit: LIMIT },
     } as const;
     const plan = { routes: at("GET /b"), installed: at("GET /a"), textOf };
     const { closed, overrides } = carryOverrides(before, plan);
-    expect(closed).toEqual([{ route: "GET /b", from: "GET /b", own: null, access: "public" }]);
+    expect(closed).toEqual([
+      { route: "GET /b", from: "GET /b", own: null, access: "public", rateLimit: LIMIT },
+    ]);
     expect(overrides).toEqual({
       "GET /a": { access: ROLE },
-      "GET /b": { path: "/x", access: "closed" },
+      "GET /b": { path: "/x", access: "closed", rateLimit: LIMIT },
     });
     const own = carryOverrides(before, { ...plan, open: { "GET /b": "extension" } }).overrides;
     expect(own["GET /b"]).toEqual({ path: "/x" });

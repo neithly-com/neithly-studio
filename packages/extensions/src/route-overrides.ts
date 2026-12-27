@@ -198,8 +198,12 @@ export function carryOverrides(
     closed.push({ route, from, own: accessWritten(textOf(file) ?? ""), ...settings });
     const path = was?.path === undefined ? {} : { path: was.path };
     if (open[route] === "before") next.set(route, { ...path, ...settings });
-    else if (open[route] !== "extension") next.set(route, { ...path, access: "closed" });
-    else if (was?.path !== undefined) next.set(route, path);
+    else if (open[route] !== "extension") {
+      // Its own limit stays with it, for the day a person opens it.
+      const { rateLimit } = own;
+      const limit = rateLimit === undefined ? {} : { rateLimit };
+      next.set(route, { ...path, access: "closed", ...limit });
+    } else if (was?.path !== undefined) next.set(route, path);
   }
   return { overrides: Object.fromEntries(next), warnings, closed };
 }
