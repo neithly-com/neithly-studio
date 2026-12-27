@@ -167,7 +167,7 @@ describe("the body of an environment", () => {
 });
 
 describe("the body of a new project", () => {
-  it("refuses two applications of one identifier or one name, and more than 12", () => {
+  it("refuses two applications of one identifier or one name, and takes thirty", () => {
     const app = (slug: string, name = slug) => ({ slug, name, type: "api" });
 
     expect(
@@ -179,9 +179,9 @@ describe("the body of a new project", () => {
     expect(
       createProjectSchema.safeParse({
         name: "B",
-        applications: Array.from({ length: 13 }, (_, index) => app(`a${index}`)),
+        applications: Array.from({ length: 30 }, (_, index) => app(`a${index}`)),
       }).success,
-    ).toBe(false);
+    ).toBe(true);
     expect(createProjectSchema.safeParse({ name: "B" }).success).toBe(true);
   });
 
