@@ -324,6 +324,46 @@ export default email.answer({
 - Throw when it could not be done: never return as if it had.
 - In a project, the same writing goes in `src/email.answer.ts` of the application, which imports from `@repo/extension-sdk`.
 
+## Bring a service of your own
+
+When the four services do not say what you need, bring one: your extension says what is asked and what comes back, and the project chooses who does it. Write it in a `*.service.ts`, and share it from `public.ts`:
+
+```ts
+// src/payment.service.ts
+import { service } from "@neithly-com/sdk";
+import { z } from "zod";
+
+export default service("Payments", {
+  charge: {
+    input: { amount: z.number(), label: z.string() },
+    output: { id: z.string() },
+  },
+});
+```
+
+```ts
+// public.ts
+export { default as payment } from "./src/payment.service";
+```
+
+Another extension, or yours, asks for it as for those of the tool:
+
+```ts
+import { payment } from "#extensions/acme/payment";
+
+const { id } = await payment.charge({ amount: 1200, label: "Order 42" });
+```
+
+Whoever does it writes a `*.answer.ts` with `export default payment.answer({ … })`, the same import and the same rules as above. The project agrees to it and chooses who answers in the same places, where it reads "Payments" with your extension beside it.
+
+> An extension that brings a service needs `"engines": { "neithly-studio": ">=2026.12.28" }`, and names it in `permissions.services`.
+
+- `public.ts` shares it under the name of its file: `bank-transfer.service.ts` is `bankTransfer`.
+- The text and the functions are written in that file, which imports only the SDK and `zod`.
+- Import it by name in each file that uses it. `optional`, `import *` and `export … from` are refused for a service: `payment.available` tells whether someone answers.
+- A new version may only add optional fields. For anything else, bring another service beside it.
+- In a project, it is called `acme--payment.payment`, and its code answers in `src/acme--payment.payment.answer.ts`. The tool writes both.
+
 ## Providers, services and the person who calls
 
 `signIn` says how people sign in. Its name is shown to whoever installs the extension, and the plan keeps it in lower case, `email-and-password`:
