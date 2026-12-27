@@ -211,7 +211,6 @@ export function NewRow({
   span: number;
   usedBy: boolean;
 }) {
-  const { t } = useTranslation("screens");
   const rule = edit.rule;
   if (!rule) return null;
   return (
