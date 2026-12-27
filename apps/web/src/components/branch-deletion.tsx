@@ -1,5 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
+import { GitCommitHorizontal } from "lucide-react";
 import { type RefObject, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -11,12 +12,8 @@ import {
   usePreviewBranchDeletion,
 } from "#src/api/generated/api";
 import type { BranchDeletion, Project, Repository } from "#src/api/generated/api.schemas";
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
+import { FoldList } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
 import { LoadError } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
@@ -154,7 +151,11 @@ function Deletion({
         if (deletion !== undefined && exact && !busy) void remove(deletion);
       }}
     >
-      <ConfirmHeading title={t("branches.deletion.title", { name: branch })} target={branch} />
+      <ConfirmHeading
+        plain
+        title={t("branches.deletion.title", { name: branch })}
+        target={branch}
+      />
       <Consequences>
         {deletion !== undefined ? (
           <Losses deletion={deletion} remote={remote} />
@@ -208,36 +209,43 @@ function Deletion({
   );
 }
 
-/** What goes with a branch. */
+/**
+ * What goes with a branch: the commits no other branch holds, as a group of lines. The draft count
+ * names no file, so it stays a sentence (a single fact is a sentence, not a group).
+ */
 function Losses({ deletion, remote }: { deletion: BranchDeletion; remote: boolean }) {
   const { t } = useTranslation("repository");
   const { commits, drafts } = deletion;
   const shown = commits.items.slice(0, SHOWN_COMMITS);
+  const note = "text-sm text-muted-foreground";
   return (
     <>
+      {remote && <p className={note}>{t("branches.deletion.remote")}</p>}
       {commits.total === 0 ? (
-        <Consequence tone="kept">{t("branches.deletion.nothingLost")}</Consequence>
+        <p className={note}>{t("branches.deletion.nothingLost")}</p>
       ) : (
-        <Consequence
-          tone="lost"
-          title={t("branches.deletion.commitsLost", { count: commits.total })}
-        >
-          {[
-            ...shown.map((commit) => <span key={commit.sha}>{commit.subject}</span>),
-            ...(commits.total > shown.length
-              ? [
-                  <span key="more" className="text-muted-foreground">
-                    {t("branches.deletion.more", { count: commits.total - shown.length })}
-                  </span>,
-                ]
-              : []),
+        <FoldList
+          groups={[
+            {
+              id: "commits",
+              label: t("branches.deletion.commitsLost"),
+              icon: GitCommitHorizontal,
+              color: "red",
+              count: String(commits.total),
+              foot:
+                commits.total > shown.length
+                  ? t("branches.deletion.more", { count: commits.total - shown.length })
+                  : undefined,
+              items: shown.map((commit) => ({
+                key: commit.sha,
+                name: commit.subject,
+                note: t("branches.deletion.commitNote"),
+              })),
+            },
           ]}
-        </Consequence>
+        />
       )}
-      {drafts > 0 && (
-        <Consequence tone="lost">{t("branches.deletion.drafts", { count: drafts })}</Consequence>
-      )}
-      {remote && <Consequence tone="warning">{t("branches.deletion.remote")}</Consequence>}
+      {drafts > 0 && <p className={note}>{t("branches.deletion.drafts", { count: drafts })}</p>}
     </>
   );
 }
