@@ -6,6 +6,7 @@ import { BranchIndexes } from "#src/branch-index";
 
 const emptyIndex = (names: string[] = []): ProjectIndex => ({
   elements: [],
+  permissionUses: [],
   problems: names.map((message) => ({
     key: "x" as never,
     code: "test",
