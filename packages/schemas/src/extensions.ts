@@ -451,6 +451,18 @@ export const movedAddressesSchema = z.object({
 });
 export type MovedAddresses = z.infer<typeof movedAddressesSchema>;
 
+/** The same, with what the author of each route wrote, by `METHOD /path`: null when it is not read. */
+export const routesPreviewSchema = movedAddressesSchema.extend({
+  written: z.record(
+    z.string(),
+    z.object({
+      access: z.enum(["public", "key", "user"]).nullable(),
+      rateLimit: z.object({ requests: z.number(), seconds: z.number() }).nullable(),
+    }),
+  ),
+});
+export type RoutesPreview = z.infer<typeof routesPreviewSchema>;
+
 /** What adding a module would write, before anything is: what the console shows. */
 export const extensionPreviewSchema = z.object({
   /** The key of the plan the settings pick. */

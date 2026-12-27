@@ -1,6 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQuery } from "@tanstack/react-query";
-import { useId, useRef, useState } from "react";
+import { SlidersHorizontal } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -13,42 +14,14 @@ import type {
   Project,
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
-import { AddressChanges } from "#src/components/extensions/address-changes";
+import { useAddressChanges } from "#src/components/extensions/address-changes";
+import { overrideOf, RouteFields, type Row, rowOf } from "#src/components/extensions/route-fields";
 import { useServerMessages } from "#src/components/extensions/server-messages";
+import { useSettingsSaid } from "#src/components/extensions/updates/route-access";
+import { type FoldItem, FoldList } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
-import { Input } from "#src/components/ui/input";
-import { Select } from "#src/components/ui/select";
-import { useOverflowing } from "#src/lib/use-overflowing";
-import { cn } from "#src/lib/utils";
-
-type Override = ProjectExtensionsExtensionsItem["overrides"][string];
-/** A route as the form holds it: texts, empty for "as the module says". */
-type Row = { path: string; access: string; requests: string; seconds: string };
-
-const rowOf = (override: Override | undefined): Row => ({
-  path: override?.path ?? "",
-  access:
-    override?.access === undefined
-      ? ""
-      : typeof override.access === "string"
-        ? override.access
-        : `role:${override.access.role}`,
-  requests: override?.rateLimit ? String(override.rateLimit.requests) : "",
-  seconds: override?.rateLimit ? String(override.rateLimit.seconds) : "",
-});
-
-function overrideOf(row: Row): Override {
-  const override: Override = {};
-  if (row.path.trim() !== "") override.path = row.path.trim();
-  if (row.access.startsWith("role:")) override.access = { role: row.access.slice(5) };
-  else if (row.access !== "") override.access = row.access as "public" | "key" | "user" | "closed";
-  if (row.requests !== "" && row.seconds !== "") {
-    override.rateLimit = { requests: Number(row.requests), seconds: Number(row.seconds) };
-  }
-  return override;
-}
 
 /**
  * The routes of a module on a branch, each with what the person changed (ADR 0051): its path, who
@@ -71,9 +44,6 @@ export function RouteOverridesForm({
   onBack: () => void;
 }) {
   const { t } = useTranslation(["extensions", "common"]);
-  const id = useId();
-  const scroller = useRef<HTMLUListElement>(null);
-  const overflowing = useOverflowing(scroller);
   const { refusal } = useServerMessages();
   const keyOf = (route: { method: string; path: string }) => `${route.method} ${route.path}`;
   const [rows, setRows] = useState<Record<string, Row>>(() =>
@@ -94,8 +64,10 @@ export function RouteOverridesForm({
   });
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const change = (key: string, field: keyof Row, value: string) =>
-    setRows((now) => ({ ...now, [key]: { ...now[key]!, [field]: value } }));
+  /** The route whose fields show, one at a time. */
+  const [open, setOpen] = useState<string>();
+  const addressesOf = useAddressChanges("routes");
+  const said = useSettingsSaid();
 
   const save = async () => {
     setBusy(true);
@@ -115,6 +87,54 @@ export function RouteOverridesForm({
     }
   };
 
+  const lineOf = (route: { method: string; path: string }): FoldItem => {
+    const key = keyOf(route);
+    const row = rows[key]!;
+    const { path, access, rateLimit } = overrideOf(row);
+    const written = moved.data?.written?.[key];
+    const limit = rateLimit === undefined ? (written?.rateLimit ?? undefined) : rateLimit;
+    const who = access ?? written?.access ?? undefined;
+    const settings = [
+      who === undefined ? t("routes.unread") : said({ access: who }),
+      ...(limit === undefined ? [] : [said({ rateLimit: limit })]),
+      ...(path === undefined ? [] : [t("routes.answersAt", { path })]),
+    ].join(", ");
+    const isOpen = open === key;
+    return {
+      key,
+      method: route.method,
+      name: route.path,
+      code: true,
+      note: <span className="block first-letter:uppercase">{settings}</span>,
+      ...(Object.keys(overrideOf(row)).length === 0 ? {} : { tag: t("routes.changed") }),
+      end: (name) => (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          id={`${name}-edit`}
+          aria-labelledby={`${name} ${name}-edit`}
+          aria-expanded={isOpen}
+          onClick={() => setOpen(isOpen ? undefined : key)}
+        >
+          {t(isOpen ? "routes.fold" : "routes.edit")}
+        </Button>
+      ),
+      ...(isOpen
+        ? {
+            below: (
+              <RouteFields
+                route={route}
+                row={row}
+                disabled={busy}
+                onChange={(next) => setRows((now) => ({ ...now, [key]: next }))}
+              />
+            ),
+          }
+        : {}),
+    };
+  };
+
   return (
     <form
       className="flex min-h-0 flex-col gap-4"
@@ -124,90 +144,23 @@ export function RouteOverridesForm({
       }}
     >
       <p className="text-sm text-muted-foreground">{t("routes.hint")}</p>
-      {/* Beside the list, so that it keeps the width of the cards when a scroll bar narrows them. */}
-      {moved.data !== undefined && (
-        <div className={cn(overflowing && "pr-2")}>
-          <AddressChanges
-            cause="routes"
-            changes={moved.data.addressChanges}
-            prefix={moved.data.globalPrefix}
-          />
-        </div>
-      )}
-      {moved.isError && (
-        <p className="text-xs text-muted-foreground">{t("add.addressChanges.unchecked")}</p>
-      )}
-      <ul
-        ref={scroller}
-        className={cn(
-          "-m-1 flex min-h-0 flex-col gap-3 overflow-y-auto p-1",
-          overflowing && "pr-3",
+      <div className="-m-1 flex min-h-0 flex-col gap-2 overflow-y-auto p-1">
+        <FoldList
+          groups={[
+            {
+              id: "routes",
+              label: t("routes.group", { name: extension.name }),
+              icon: SlidersHorizontal,
+              color: "violet",
+              items: installed.routes.map(lineOf),
+            },
+            ...(moved.data === undefined ? [] : [addressesOf(moved.data)]),
+          ]}
+        />
+        {moved.isError && (
+          <p className="text-xs text-muted-foreground">{t("add.addressChanges.unchecked")}</p>
         )}
-        data-scroll=""
-      >
-        {installed.routes.map((route, index) => {
-          const key = keyOf(route);
-          const row = rows[key]!;
-          const at = `${id}-${index}`;
-          return (
-            <li key={key} className="flex flex-col gap-2 rounded-lg border p-2.5">
-              <p className="font-mono text-xs font-medium">{key}</p>
-              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-sm">
-                <label htmlFor={`${at}-path`}>{t("routes.path")}</label>
-                <Input
-                  id={`${at}-path`}
-                  value={row.path}
-                  placeholder={route.path}
-                  disabled={busy}
-                  className="font-mono"
-                  onChange={(event) => change(key, "path", event.target.value)}
-                />
-                <label htmlFor={`${at}-access`}>{t("routes.access")}</label>
-                <Select
-                  id={`${at}-access`}
-                  value={row.access}
-                  disabled={busy}
-                  onChange={(event) => change(key, "access", event.target.value)}
-                >
-                  <option value="">{t("routes.accessOwn")}</option>
-                  <option value="public">{t("routes.accessPublic")}</option>
-                  <option value="key">{t("routes.accessKey")}</option>
-                  <option value="user">{t("routes.accessUser")}</option>
-                  <option value="closed">{t("routes.accessClosed")}</option>
-                  {row.access.startsWith("role:") && (
-                    <option value={row.access}>{row.access.slice(5)}</option>
-                  )}
-                </Select>
-                <span>{t("routes.rateLimit")}</span>
-                <div className="flex items-center gap-2">
-                  <Input
-                    aria-label={t("routes.requests", { route: key })}
-                    inputMode="numeric"
-                    value={row.requests}
-                    disabled={busy}
-                    className="w-20"
-                    onChange={(event) =>
-                      change(key, "requests", event.target.value.replace(/\D/g, ""))
-                    }
-                  />
-                  <span className="text-muted-foreground">{t("routes.per")}</span>
-                  <Input
-                    aria-label={t("routes.seconds", { route: key })}
-                    inputMode="numeric"
-                    value={row.seconds}
-                    disabled={busy}
-                    className="w-20"
-                    onChange={(event) =>
-                      change(key, "seconds", event.target.value.replace(/\D/g, ""))
-                    }
-                  />
-                  <span className="text-muted-foreground">{t("routes.secondsUnit")}</span>
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      </div>
       {failure !== undefined && <FormError message={failure} />}
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" disabled={busy} onClick={onBack}>

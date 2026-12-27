@@ -172,13 +172,11 @@ describe("what a change of settings takes out", () => {
     );
     const screen = await renderApp(`/extensions/${AUTH}?project=boutique&tab=settings`);
     await screen.getByRole("switch", { name: "Mot de passe oublié" }).click();
-    await expect
-      .element(screen.getByText("L'adresse des routes de 1 extension change"))
-      .toBeVisible();
+    await expect.element(screen.getByText("Adresses qui changent")).toBeVisible();
     await expect.element(screen.getByText(/une fois les réglages changés/)).toBeVisible();
     await expect
-      .element(screen.getByRole("row", { name: /Stripe · 3 routes/ }))
-      .toMatchTextContent(/\/stripe.*\/api\/stripe/);
+      .element(screen.getByRole("listitem").filter({ hasText: /^Stripe/ }))
+      .toMatchTextContent(/3 routes.*\/stripe.*\/api\/stripe/);
   });
 
   it("is listed under the settings of the window, with no step on a new version", async () => {

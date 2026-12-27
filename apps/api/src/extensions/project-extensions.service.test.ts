@@ -812,6 +812,8 @@ describe("updating a module of a project", () => {
       overrides: {},
     });
     expect(routes.addressChanges.map((change) => change.after)).toEqual(["/api", "/api/bye"]);
+    // The route of the fixture is not written as one: what its author wrote is not read.
+    expect(Object.values(routes.written)).toEqual([{ access: null, rateLimit: null }]);
     // No prefix: nothing moves, before either.
     const { "apps/api/src/main.ts": _, ...unprefixed } = project;
     expect(

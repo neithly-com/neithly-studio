@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { previewProjectExtension } from "#src/api/generated/api";
 import type { ExtensionItem, Project } from "#src/api/generated/api.schemas";
-import { AddressChanges } from "#src/components/extensions/address-changes";
+import { useAddressChanges } from "#src/components/extensions/address-changes";
 import { DependencySet } from "#src/components/extensions/dependency-set";
 import { useServerMessages } from "#src/components/extensions/server-messages";
 import {
@@ -16,7 +16,7 @@ import {
 import { SettingsLoss } from "#src/components/extensions/updates/gone-names";
 import { useRouteChoice } from "#src/components/extensions/updates/route-access";
 import { useBringsOf } from "#src/components/extensions/what-it-brings";
-import { type FoldItem, FoldList } from "#src/components/fold-list";
+import { type FoldItem, FoldList, linesOf } from "#src/components/fold-list";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 
 /** A line that waits for a choice. */
@@ -94,6 +94,7 @@ export function PlanSaid({
   const { t } = useTranslation("extensions");
   const { refusal } = useServerMessages();
   const kindsOf = useBringsOf(routes.choice);
+  const addressesOf = useAddressChanges("settings");
   if (shown === undefined) {
     if (error === undefined) return null;
     return (
@@ -106,7 +107,7 @@ export function PlanSaid({
   }
   // The files and the rest are counted below: a workflow says here what starts it, and a route that
   // comes closed who may call it.
-  const toRead = kindsOf({
+  const brought = kindsOf({
     ...shown,
     workflows: shown.workflows.filter((each) => each.added),
   })
@@ -114,6 +115,7 @@ export function PlanSaid({
       kind.id === "routes" ? { ...kind, items: kind.items.filter(isToChoose) } : kind,
     )
     .filter((kind) => ["workflows", "routes"].includes(kind.id) && kind.items.length > 0);
+  const toRead = [...brought, addressesOf(shown)];
   return (
     <div className="flex flex-col gap-2 text-sm empty:hidden">
       <SettingsLoss updates={shown.updates} />
@@ -123,8 +125,7 @@ export function PlanSaid({
       )}
       <PlanProblems preview={shown} extensionName={extensionName} />
       <PlanConflicts preview={shown} />
-      {toRead.length > 0 && <FoldList groups={toRead} />}
-      <AddressChanges changes={shown.addressChanges} prefix={shown.globalPrefix} cause="settings" />
+      {linesOf(toRead) > 0 && <FoldList groups={toRead} />}
       <PlanWarnings preview={shown} extensionName={extensionName} />
     </div>
   );

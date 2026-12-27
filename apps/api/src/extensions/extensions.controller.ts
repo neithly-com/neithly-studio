@@ -23,7 +23,7 @@ import {
   branchNameSchema,
   extensionPreviewSchema,
   extensionRemovalSchema,
-  movedAddressesSchema,
+  routesPreviewSchema,
   extensionItemSchema,
   type ExtensionSourceQuery,
   extensionSourceQuerySchema,
@@ -322,7 +322,7 @@ export class ExtensionsController {
 
   /** The extensions whose address moves under the prefix of the project if these routes change. */
   @Route.post("projects/:projectId/extensions/:extensionId/overrides/preview", {
-    returns: { schema: movedAddressesSchema, id: "MovedAddresses", status: 200 },
+    returns: { schema: routesPreviewSchema, id: "RoutesPreview", status: 200 },
   })
   previewProjectExtensionOverrides(
     @Param({ schema: projectExtensionParams })
