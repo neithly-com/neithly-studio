@@ -160,6 +160,18 @@ describe("the cells of a table", () => {
     expect(cut.getBoundingClientRect().height).toBeLessThanOrEqual(line * 3 + 1);
   });
 
+  it("takes the height the window leaves, with its edge shown, as at the end of the scroll", async () => {
+    await page.viewport(390, 800);
+    const view = await render(<Grid room="window" rows={40} width={350} />);
+    await expect.element(page.getByRole("button", { name: NEXT })).toBeVisible();
+    await paint();
+    await paint();
+    await new Promise((done) => setTimeout(done, 200));
+    // The fade and the arrow float over the frame: they are no room taken from it.
+    const frame = frames(view.container) as HTMLElement;
+    expect(frame.getBoundingClientRect().height).toBeGreaterThan(400);
+  });
+
   it("keeps the titles in view going down only in a frame that scrolls itself", async () => {
     const tall = await render(<Grid room="window" rows={40} />);
     expect(
