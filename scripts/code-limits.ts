@@ -13,6 +13,8 @@
  * next `--update`, which anyone may commit. A file that moved is carried in the JSON by hand, in
  * the commit that moves it, where a reviewer sees it.
  *
+ * `--report` says the same and fails nothing: what the CI runs until #2100.
+ *
  * Tests count for size, not for forced types: a test builds a partial value on purpose. Generated
  * files (the router, the API client, the migrations) are left out, nobody writes them.
  */
@@ -130,6 +132,23 @@ export function lowered(measures: Map<string, Measure>, baseline: Baseline): Bas
   };
 }
 
+/**
+ * What the check ends with. Only reporting, it says so where the log is read, and gives GitHub a
+ * warning: an error there was taken for the cause of a job that had failed on another step.
+ */
+export function conclusion(problems: number, report: boolean) {
+  if (!report) {
+    return {
+      message: `${problems} problem(s). The rules are in AGENTS.md ("Size and types").`,
+      exitCode: 1,
+    };
+  }
+  const said =
+    `${problems} limit(s) exceeded, for information: this step fails nothing. ` +
+    `If the job is red, the cause is in another step.`;
+  return { message: `::warning title=Code limits (information only)::${said}`, exitCode: 0 };
+}
+
 function readFiles() {
   const listed = execFileSync("git", ["ls-files", "-z"], { cwd: root, maxBuffer: 1 << 28 })
     .toString()
@@ -157,10 +176,9 @@ if (process.argv[1] === import.meta.filename) {
     }
     for (const problem of problems) console.error(problem);
     if (problems.length > 0) {
-      console.error(
-        `\n${problems.length} problem(s). The rules are in AGENTS.md ("Size and types").`,
-      );
-      process.exit(1);
+      const { message, exitCode } = conclusion(problems.length, args.includes("--report"));
+      console.error(`\n${message}`);
+      process.exit(exitCode);
     }
     console.log(`Code limits kept (${measures.size} files).`);
   }
