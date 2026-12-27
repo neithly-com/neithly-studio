@@ -38,11 +38,18 @@ export const tableMatchSchema = z.object({
 });
 export type TableMatch = z.output<typeof tableMatchSchema>;
 
+/**
+ * A text of an extension in the other languages of its `locales/`, by language (ADR 0100). Optional
+ * everywhere: the console may talk to an older tool, and a language with no key has none.
+ */
+export const translationsSchema = z.record(z.string(), z.string());
+
 /** What the extensions ask of the tables of a project, by type, as the preview says it. */
 export const askedTypesSchema = z.array(
   z.object({
     type: z.string(),
     label: z.string(),
+    labels: translationsSchema.optional(),
     /** The extension that brings the type; null for that of the tool, the people. */
     extension: z.object({ key: z.string(), name: z.string() }).nullable(),
     /** For one table of the project only. */
@@ -54,6 +61,7 @@ export const askedTypesSchema = z.array(
           z.object({
             name: z.string(),
             label: z.string(),
+            labels: translationsSchema.optional(),
             /** The function of Drizzle that writes it (`text`), or `link` for the identifier of a row. */
             kind: z.string(),
             /** The type a `link` points at, as `type` names it; `self` for the same table. */

@@ -5,7 +5,7 @@ import { branchNameSchema } from "./repository";
 import { openRoutesSchema, routeOverrideSchema, routeSettingsSchema } from "./route-overrides";
 import { saidSchema } from "./said";
 import { say } from "./say";
-import { askedTypesSchema, tableMatchSchema } from "./table-types";
+import { askedTypesSchema, tableMatchSchema, translationsSchema } from "./table-types";
 
 // The extensions of an instance (ADR 0036), as the API and the console share them: each imported
 // from a folder of a public GitHub repository. The tool ships none.
@@ -88,6 +88,7 @@ export const extensionItemSchema = z.object({
   name: z.string(),
   version: z.string(),
   description: z.string().nullable(),
+  descriptions: translationsSchema.optional(),
   type: z.enum(EXTENSION_KINDS),
   tier: z.enum(EXTENSION_TIERS),
   source: extensionSourceSchema,
@@ -149,6 +150,7 @@ export const extensionSourcesSchema = z.object({
       name: z.string().nullable(),
       version: z.string().nullable(),
       description: z.string().nullable(),
+      descriptions: translationsSchema.optional(),
       tools: z.array(z.object({ name: z.string(), version: z.string() })),
       /**
        * Why it cannot be installed: it does not parse, its id is a kind of the tool's own, or an
@@ -259,6 +261,7 @@ export const marketplaceItemSchema = z.object({
   kind: z.string(),
   name: z.string(),
   description: z.string().nullable(),
+  descriptions: translationsSchema.optional(),
   author: z.string().nullable(),
   categories: z.array(z.string()),
   license: z.string().nullable(),
