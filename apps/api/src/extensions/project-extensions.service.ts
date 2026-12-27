@@ -11,6 +11,7 @@ import {
 } from "@repo/element-index";
 import { PERMISSIONS_FILE, ROLES_FILE } from "@repo/extensions/adopt-roles";
 import {
+  answerFile,
   ENGINE_SOURCE,
   engineFile,
   eventConstant,
@@ -1378,6 +1379,10 @@ export class ProjectExtensionsService {
       ),
       // Whether the application has the engine the events of an extension go to.
       ...[...folders].map(engineFile),
+      // What the project answers itself: a file that is there is never written again.
+      ...[...folders].flatMap((folder) =>
+        Object.keys(lock.services ?? {}).map((service) => answerFile(folder, service)),
+      ),
       // Whether that engine can run a workflow for an extension: the code of the tool may be older.
       ENGINE_SOURCE,
     ];
