@@ -18,12 +18,13 @@ import {
 import type { BranchComparison, Project } from "#src/api/generated/api.schemas";
 import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
 import { BranchSelect } from "#src/components/branch-select";
-import { failedStepOf, WARNING_TEXT } from "#src/components/checks-status";
+import { failedStepOf } from "#src/components/checks-status";
 import { ConfirmHeading, Consequence } from "#src/components/confirmation";
 import { MergeFixes } from "#src/components/extensions/merge-fixes";
 import { FormError } from "#src/components/form";
 import { LoadError } from "#src/components/load-state";
 import { refusedBy } from "#src/components/migration-fix/trial-summary";
+import { losesRows, MigrationWarnings } from "#src/components/migration-warnings";
 import { readDevAgain } from "#src/components/plan-follows-dev";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { TypeAllHint } from "#src/components/type-all-hint";
@@ -43,9 +44,6 @@ const EFFECT = wordsOf<BranchComparison["state"]>(
   ["fast_forward", "merge", "absent", "conflicts", "up_to_date", "unrelated"],
   (state) => i18n.t(`requests:effect.${state}`),
 );
-
-/** What a migration of the merge may lose for good: its warning is a loss, not only a failure. */
-const LOSSES = new Set(["drop_column", "drop_table", "drop_schema", "rows_deleted"]);
 
 const MERGEABLE = new Set<BranchComparison["state"]>(["fast_forward", "merge", "absent"]);
 
@@ -181,7 +179,7 @@ export function BranchMergeDialog({
   // What the migrations the merge brings may do to the rows of the target, as the executor reads
   // it from their SQL: the same list the checks badge and `merge_branches` of the MCP give (H8).
   const rowWarnings = (compared?.migrations ?? []).flatMap(({ warnings }) => warnings);
-  const losesData = rowWarnings.some(({ kind }) => LOSSES.has(kind));
+  const losesData = losesRows(rowWarnings);
   const warned =
     checksFailed ||
     extensionProblems.length > 0 ||
@@ -357,29 +355,7 @@ export function BranchMergeDialog({
                 )}
               </Consequence>
             )}
-            {rowWarnings.length > 0 && (
-              <Consequence
-                tone={losesData ? "lost" : "warning"}
-                alert={losesData}
-                title={t(losesData ? "warnings.rowsLost" : "warnings.rows", { target })}
-                listLabel={t("warnings.rowsList")}
-              >
-                {rowWarnings.map((warning) => (
-                  <span
-                    key={`${warning.path}:${warning.kind}:${warning.table}:${warning.column ?? ""}:${warning.constraint ?? ""}`}
-                  >
-                    <code className="font-mono">
-                      {warning.column === undefined
-                        ? warning.table
-                        : `${warning.table}.${warning.column}`}
-                    </code>
-                    {t("common:afterLabel", {
-                      text: WARNING_TEXT[warning.kind](warning.table, warning.constraint),
-                    })}
-                  </span>
-                ))}
-              </Consequence>
-            )}
+            {rowWarnings.length > 0 && <MigrationWarnings warnings={rowWarnings} target={target} />}
             {migrationState === "failed" && refused === undefined && (
               <Consequence tone="warning" title={t("warnings.migration")}>
                 {t("warnings.migrationLine", {
