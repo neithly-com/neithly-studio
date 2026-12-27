@@ -2,11 +2,14 @@ import { type ActionText, actionProblems, PERSON_ACTION_POINT, readAction } from
 import { HOOK_POINT, type PlanOperation } from "./plan";
 import { given, ownKeys } from "./written-keys";
 
+/** The point of what an extension knows of a person: a line each, so one hook each. */
+const PERSON_STATUS_POINT = "api.person-status@1";
+
 /** The hook point each function of `hook` is for. */
 const SHORT_HOOKS: Record<string, string | undefined> = {
   beforeRequest: "api.request@1",
   personCreated: "api.person-created@1",
-  personStatus: "api.person-status@1",
+  personStatus: PERSON_STATUS_POINT,
   nestModule: "nestjs.imports@1",
 };
 
@@ -49,6 +52,12 @@ export function plannedHooks(
         ...(order === "first" || order === "last" ? { order } : {}),
       });
     }
+  }
+  const statuses = operations.flatMap((each) =>
+    each.op === "hook" && each.at === PERSON_STATUS_POINT ? [each.file] : [],
+  );
+  for (const file of statuses.slice(1)) {
+    problems.push(`${file}: ${statuses[0]} says already what the extension knows of a person`);
   }
   const actions: ActionText[] = copied
     .filter((path) => path.endsWith(".action.ts"))

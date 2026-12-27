@@ -131,7 +131,7 @@ export const people = users.with({
 
 ### On the row of a person
 
-The row of a person, in the database of the console, has a tab **Extensions**. Yours can say there what it knows of the person, and offer actions:
+Your extension can say what it knows of a person, and give actions on them. The admin API of the project serves both, for the row of that person in the console:
 
 ```ts
 // access-link.action.ts
@@ -166,9 +166,8 @@ export default hook.personStatus(async ({ person, db }) => {
 ```
 
 - `row` is the person by the names of your columns. Nothing runs when their row is gone.
-- `status` is a few words beside the name of your extension, `detail` a sentence under it. `copy` is a value shown once, with a button to copy it: the tool keeps it nowhere.
-- `allows` and `keeps` say what the action opens and what stays, a sentence each. The console shows them before it runs. Without them, it shows a general warning.
-- The tool adds the name of your extension and the environment to that warning. In a protected environment, only an Admin of the tool can run the action, after typing the name of the environment. Its activity keeps who ran it, for whom and when. An extension cannot change any of it.
+- `status` is a few words, `detail` a sentence under it. `copy` is a value to copy, such as a link: it is given once and kept nowhere.
+- `allows` and `keeps` say what the action opens and what stays, a sentence each: they go in the warning shown before it runs.
 - `throw error(409, "…")` refuses, and your sentence is shown. Any other error is in the log of the application only.
 - A text is a string, or `{ en, fr }`: these come from the application, not from `locales/`. A name has 60 characters at most, a sentence 200, and `allows` and `keeps` 5 sentences each.
 - Two actions of an extension have two names: the name in English is the address of the action.
@@ -435,8 +434,8 @@ A `*.check.ts` file exports `defineCheck({ name, run })`. `run` receives the pro
 | `api.services@1`       | A service lent to the other extensions: the `service` provider                                                                                                                                                                    |
 | `api.person-created@1` | Called when the application makes a person, again after a deletion included: clear what the extension kept under that id, so that a person made again takes nothing back. If it throws, the person is not made and the call fails |
 | `api.simulation@1`     | Answers the simulation of Dev: given a role, some profiles and maybe a person, tells what they could do, with the extension's own rules; it reads, never writes                                                                   |
-| `api.person-status@1`  | What the extension knows of a person, in the tab **Extensions** of their row; it reads, never writes                                                                                                                              |
-| `api.person-action@1`  | An action on a person in the same tab: `action(…)` makes it                                                                                                                                                                       |
+| `api.person-status@1`  | What the extension knows of a person, for their row in the console; it reads, never writes                                                                                                                                        |
+| `api.person-action@1`  | An action on a person: `action(…)` makes it                                                                                                                                                                                       |
 
 ## Testing
 

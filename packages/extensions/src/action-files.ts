@@ -4,16 +4,13 @@
  * wrong is said to the author, before the application would cut a sentence.
  */
 
+import { MAX_ACTION_NAME, MAX_LINE, MAX_LINES } from "@repo/extension-sdk/reading";
+
 import { providerName } from "./short-writing";
 import { fieldsOf, partsIn, stringOf, tokensOf } from "./source-tokens";
 
 /** The point of an application that takes the actions of an extension on a person. */
 export const PERSON_ACTION_POINT = "api.person-action@1";
-
-/** The longest each text may be, as the SDK cuts it (`person/texts.ts`). */
-const MAX_NAME = 60;
-const MAX_LINE = 200;
-const MAX_LINES = 5;
 
 /** What an action says, by language: undefined for what is not written as a string. */
 export type ActionText = {
@@ -87,8 +84,8 @@ export function actionProblems(actions: readonly ActionText[]): string[] {
     const same = key ? keys.get(key) : undefined;
     if (same !== undefined) problems.push(`${file}: ${same} has an action of the same name`);
     else if (key) keys.set(key, file);
-    if (name.some((text) => text.length > MAX_NAME)) {
-      problems.push(`${file}: the name of an action has ${MAX_NAME} characters at most`);
+    if (name.some((text) => text.length > MAX_ACTION_NAME)) {
+      problems.push(`${file}: the name of an action has ${MAX_ACTION_NAME} characters at most`);
     }
     for (const [option, said] of Object.entries(lines)) {
       if (said.length > MAX_LINES) {

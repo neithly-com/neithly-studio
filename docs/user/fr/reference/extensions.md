@@ -131,7 +131,7 @@ export const people = users.with({
 
 ### Sur la ligne d'une personne
 
-La ligne d'une personne, dans la base de données de la console, a un onglet **Extensions**. La vôtre peut y dire ce qu'elle sait de la personne, et proposer des actions :
+Votre extension peut dire ce qu'elle sait d'une personne, et donner des actions sur elle. L'API d'administration du projet sert les deux, pour la ligne de cette personne dans la console :
 
 ```ts
 // access-link.action.ts
@@ -166,9 +166,8 @@ export default hook.personStatus(async ({ person, db }) => {
 ```
 
 - `row` est la personne sous les noms de vos colonnes. Rien ne s'exécute quand sa ligne n'existe plus.
-- `status` tient en quelques mots à côté du nom de votre extension, `detail` est une phrase dessous. `copy` est une valeur montrée une fois, avec un bouton pour la copier : l'outil ne la garde nulle part.
-- `allows` et `keeps` disent ce que l'action ouvre et ce qui reste, une phrase chacun. La console les montre avant de l'exécuter. Sans eux, elle montre un avertissement général.
-- L'outil ajoute à cet avertissement le nom de votre extension et l'environnement. Dans un environnement protégé, seul un Admin de l'outil peut exécuter l'action, après avoir tapé le nom de l'environnement. Son activité garde qui l'a exécutée, pour qui et quand. Une extension ne peut rien y changer.
+- `status` tient en quelques mots, `detail` est une phrase dessous. `copy` est une valeur à copier, comme un lien : elle est donnée une fois et gardée nulle part.
+- `allows` et `keeps` disent ce que l'action ouvre et ce qui reste, une phrase chacun : elles vont dans l'avertissement montré avant de l'exécuter.
 - `throw error(409, "…")` refuse, et votre phrase est montrée. Toute autre erreur n'est que dans le journal de l'application.
 - Un texte est une chaîne, ou `{ en, fr }` : ceux-ci viennent de l'application, pas de `locales/`. Un nom a 60 caractères au plus, une phrase 200, et `allows` et `keeps` 5 phrases chacun.
 - Deux actions d'une extension ont deux noms : le nom en anglais est l'adresse de l'action.
@@ -435,8 +434,8 @@ Un fichier `*.check.ts` exporte `defineCheck({ name, run })`. `run` reçoit le p
 | `api.services@1`       | Un service prêté aux autres extensions : le fournisseur `service`                                                                                                                                                                             |
 | `api.person-created@1` | Appelée quand l'application fait une personne, y compris après une suppression : effacer ce que l'extension gardait sous cet id, pour qu'une personne refaite ne reprenne rien. Si elle échoue, la personne n'est pas faite et l'appel échoue |
 | `api.simulation@1`     | Répond à la simulation de Dev : pour un rôle, des profils et éventuellement une personne, dit ce qu'ils pourraient faire, avec les règles de l'extension ; elle lit, n'écrit jamais                                                           |
-| `api.person-status@1`  | Ce que l'extension sait d'une personne, dans l'onglet **Extensions** de sa ligne ; elle lit, n'écrit jamais                                                                                                                                   |
-| `api.person-action@1`  | Une action sur une personne, dans le même onglet : `action(…)` la fait                                                                                                                                                                        |
+| `api.person-status@1`  | Ce que l'extension sait d'une personne, pour sa ligne dans la console ; elle lit, n'écrit jamais                                                                                                                                              |
+| `api.person-action@1`  | Une action sur une personne : `action(…)` la fait                                                                                                                                                                                             |
 
 ## Tester
 

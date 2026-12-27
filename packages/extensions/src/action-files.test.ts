@@ -64,6 +64,13 @@ describe("the actions of an extension on a person", () => {
     ]);
   });
 
+  it("come with one hook that says what the extension knows: a second is named", () => {
+    const status = `export default hook.personStatus(() => ({ status: "Known" }));\n`;
+    expect(build({ "src/a.hook.ts": status, "src/b.hook.ts": status }).problems).toEqual([
+      "src/b.hook.ts: src/a.hook.ts says already what the extension knows of a person",
+    ]);
+  });
+
   it("are refused when two have the same name, which names each", () => {
     expect(
       build({ "src/a.action.ts": named(`"New link"`), "src/b.action.ts": named(`"New link!"`) })

@@ -6,7 +6,7 @@ import type { InstalledExtension } from "../extension/installed";
 import type { ExtensionHook } from "../hook/define-hook";
 import { hook } from "../hook/hook";
 import { error } from "../route/error";
-import { column, users } from "../table";
+import { column, tableType, users } from "../table";
 import { testTables } from "../table/testing";
 import { callAction } from "../testing";
 import { action } from "./action";
@@ -162,6 +162,15 @@ describe("an action on a person", () => {
     ["an id of the wrong form", {}, "x' or 1=1"],
   ])("runs nothing for %s", async (_, asked, id) => {
     expect(await run(extensions, asked, id)).toBeUndefined();
+  });
+
+  it("is on the people alone: the id of a person means nothing in another table", () => {
+    const groups = tableType("Groups", {
+      unique: true,
+      columns: { label: column("Label", text()) },
+    });
+    // @ts-expect-error -- a group has no display name
+    expect(action("Rename", { on: groups }, () => {})).toMatchObject({ key: "rename" });
   });
 
   it("is called by a test as the application calls it", async () => {

@@ -3,7 +3,7 @@ import { both, type Label } from "../extension/label";
 /** A text the console shows of a person: one for every language, or one for each. */
 export type Text = string | Label;
 
-/** The longest each text may be: `extension check` refuses more, and the application cuts it. */
+/** The longest each text may be: `extension build` names what is longer, and the application cuts it. */
 export const MAX_ACTION_NAME = 60;
 export const MAX_LINE = 200;
 export const MAX_LINES = 5;

@@ -35,7 +35,10 @@ type People<R> = {
 };
 
 export type ActionOptions<R> = {
-  /** The people it acts on: `row` is then a person by the names of your columns. */
+  /**
+   * The people it acts on: `row` is then a person by the names of your columns. A row with no display
+   * name is one of another table: the id of a person would name someone or something else there.
+   */
   on: People<R>;
   /** What the action allows, a sentence each: the console asks to confirm under them. */
   allows?: readonly Text[];
@@ -60,7 +63,7 @@ const lines = (texts: readonly Text[] = []) =>
  * The tool adds to its warning the name of the extension and the environment, asks an Admin for it in a
  * protected one, and writes in its activity who did it, for whom and when. None of it can be left out.
  */
-export function action<R extends { id: string }>(
+export function action<R extends { id: string; name: string | null }>(
   name: Text,
   { on, allows, keeps }: ActionOptions<R>,
   handler: (
