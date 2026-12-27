@@ -46,6 +46,8 @@ jobs:
   # Apart from the build: the one job that may publish installs and runs no dependency.
   publish:
     needs: pack
+    # As `pack`, so that no change of its condition alone could open the right to publish.
+    if: github.repository == 'neithly-com/neithly-studio' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -56,6 +58,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           sparse-checkout: scripts/publish-npm.ts
+          persist-credentials: false
           sparse-checkout-cone-mode: false
 
       - uses: actions/setup-node@v7
