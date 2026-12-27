@@ -522,6 +522,10 @@ function repeatedWrite(
 function checkSteps(className: string, body: SyntaxNode | null, checked: Checked) {
   const { source, klass } = checked;
   const ofTransactions = body ? stepsOfTransactions(body, checked) : new Set<string>();
+  // The workflow « New person » is called in the request, over the transaction of the extension
+  // that signs the person up (ADR 0097): it is never replayed, so a lone insert cannot be doubled.
+  // Known by its slug until the decorator can say it (#2295).
+  const calledInRequest = /\bslug:\s*["']new-person["']/.test(source.text);
   for (const step of klass.steps.values()) {
     const undo = source.string(step.settings.get("undo"));
     if (undo !== undefined && !klass.methods.has(undo)) {
@@ -564,7 +568,7 @@ function checkSteps(className: string, body: SyntaxNode | null, checked: Checked
       const onDb =
         path !== undefined && (path[0] === "db" || (path[0] === "this" && path[1] === "db"));
       const repeated =
-        !transactional && !ofTransactions.has(step.name) && onDb
+        !transactional && !ofTransactions.has(step.name) && onDb && !calledInRequest
           ? repeatedWrite(call, method, source)
           : undefined;
       if (repeated) {
