@@ -1179,7 +1179,11 @@ export class ProjectExtensionsService {
         ...(body.allow ? { allows: body.allow } : {}),
         ...(body.openRoutes ? { openRoutes: body.openRoutes } : {}),
       },
-      merge: (texts) => this.executor.mergeTexts(projectId, texts),
+      merge: async (texts) =>
+        this.executor.mergeTexts(
+          projectId,
+          await this.changes.formatForMerge(projectId, body.branch, texts),
+        ),
     });
     let tableTypes = none.tableTypes;
     if (result.problems.length === 0) await dropPeople(result, slugs, reader);

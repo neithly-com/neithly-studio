@@ -1114,7 +1114,7 @@ export class RepositoryService {
    * The settings of the formatter on a branch: those that say how to write a file, and the paths
    * it leaves out.
    */
-  private async formatSettings(projectId: string, branch: string): Promise<FormatSettings> {
+  async formatSettings(projectId: string, branch: string): Promise<FormatSettings> {
     let text: string | null;
     try {
       text = (await this.executor.file(projectId, branch, ".oxfmtrc.json")).content;
