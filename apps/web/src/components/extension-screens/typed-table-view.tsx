@@ -21,6 +21,14 @@ export function TypedTableView({ component, where }: { component: Typed; where: 
   );
   const dev = project?.environments.find((environment) => environment.slug === "dev");
   const label = sayIn(i18n.language, component.label, where.messages);
+  if (typed.failed) {
+    return (
+      <div className="flex flex-col gap-1 text-sm">
+        <span className="font-medium">{label}</span>
+        <span className="text-muted-foreground">{t("typedTable.failed")}</span>
+      </div>
+    );
+  }
   if (!typed.read) return null;
   const { table } = typed;
   // The Database page reads Dev: a link to it is offered only when Dev is known.

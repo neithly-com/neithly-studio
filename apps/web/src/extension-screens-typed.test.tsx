@@ -85,6 +85,7 @@ const typedGroups: TableTypesTypesItem = {
 };
 
 let types: TableTypesTypesItem[];
+let unreadable = false;
 let asked: { table: string; columns: string | null }[];
 
 mockApi(
@@ -123,6 +124,7 @@ mockApi(
 
 beforeEach(() => {
   types = [typedGroups];
+  unreadable = false;
   asked = [];
 });
 
@@ -170,5 +172,11 @@ describe("a table read by its type", () => {
     await screen.getByRole("combobox", { name: "Group" }).click();
     await expect.element(screen.getByRole("option")).not.toBeInTheDocument();
     expect(asked).toEqual([]);
+  });
+
+  it("says the tables could not be read, instead of showing nothing", async () => {
+    unreadable = true;
+    const screen = await open();
+    await expect.element(screen.getByText(/n.ont pas pu être lues/)).toBeVisible();
   });
 });
