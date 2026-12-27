@@ -10,6 +10,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { GitHub } from "#src/extensions/github";
 import type { MarketplaceService } from "#src/extensions/marketplace.service";
 import {
+  badgeModule,
   hashModule,
   hookModule,
   officialModule,
@@ -107,6 +108,7 @@ function instance() {
   hookModule(join(dir, "guard"), "guard", "Guard");
   bellModule(join(dir, "bell"));
   teamsModule(join(dir, "teams"));
+  badgeModule(join(dir, "badge"));
   servicesModule(join(dir, "invoices"), "invoices", { asks: ["email", "files"] });
   servicesModule(join(dir, "smtp"), "smtp", { answers: "email" });
   chimeModule(join(dir, "chime"));
@@ -1743,6 +1745,36 @@ export const clientsTable = snakeCase.table("clients", {
     expect(preview.files).toEqual([]);
   });
 
+  it("warns, whichever comes first, that a sign-in with its own accounts lets no one in any more", async () => {
+    const warned = async (files: Record<string, string>, key: string, more = {}) => {
+      const { said } = await service(files).extensions.preview("p", key, { ...body, ...more });
+      return said.map(({ message }) => message).filter(({ code }) => code === "signInLeftOut");
+    };
+    const leftOut = { code: "signInLeftOut", table: "clients", name: "badge" };
+    expect(await warned(await added(), "alice--badge")).toEqual([leftOut]);
+
+    const { extensions, commits } = service(project);
+    await extensions.add("p", "alice--badge", body);
+    const changes = commits[0]!.changes.map(({ path, content }) => [path, content!]);
+    const signed = { ...project, ...Object.fromEntries(changes) };
+    expect(await warned(signed, "alice--teams", { tableTypes })).toEqual([leftOut]);
+    // Another extension has nothing to do with it, and neither has a project with no such table.
+    expect(await warned(await added(), "alice--hello")).toEqual([]);
+    expect(await warned(project, "alice--badge")).toEqual([]);
+  });
+
+  it("no longer uses the people once the version or the settings installed ask nothing of them", async () => {
+    const files = await added();
+    const path = "packages/db/src/table-types.ts";
+    const asking = files[path]!.replace('"alice--teams": { email', '"alice--badge": {}, $&');
+    expect(asking).not.toBe(files[path]);
+    const { extensions, commits } = service({ ...files, [path]: asking });
+    await extensions.add("p", "alice--badge", body);
+    const written = commits[0]!.changes.find((each) => each.path === path)?.content;
+    expect(written).not.toContain("alice--badge");
+    expect(written).toContain('"alice--teams": { email');
+  });
+
   it("goes with its matches, leaves the columns, and keeps its table on those of the project", async () => {
     const files = await added();
     const { extensions, commits } = service(files);
@@ -1758,6 +1790,26 @@ export const clientsTable = snakeCase.table("clients", {
     const kept = of("packages/db/src/kept/alice--teams/members.table.ts");
     expect(kept).toContain("references(() => clientsTable.id");
     expect(kept).toContain("references(() => groupsTable.id");
+  });
+
+  it("goes with what it asked before a change of its settings, which its lock no longer says", async () => {
+    const files = await added();
+    const lock = JSON.parse(files[LOCK_FILE]!) as { extensions: Record<string, object> };
+    const {
+      types: _,
+      people: __,
+      ...asksNothing
+    } = lock.extensions["alice--teams"] as {
+      types?: unknown;
+      people?: unknown;
+    };
+    files[LOCK_FILE] = JSON.stringify({ ...lock, extensions: { "alice--teams": asksNothing } });
+    const { extensions, commits } = service(files);
+    const removal = { branch: "main", deleteTables: true, withDependants: false };
+    await extensions.remove("p", "alice--teams", { ...removal, confirm: "alice--teams" });
+    const types = commits[0]!.changes.find(({ path }) => path === TYPES)?.content;
+    expect(types).toContain("clientsTable");
+    expect(types).not.toContain("alice--teams");
   });
 });
 

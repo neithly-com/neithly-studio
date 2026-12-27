@@ -24,54 +24,13 @@ import type { RouteResult } from "../route/define-route";
 import { errorBody } from "../route/error";
 import { openApiPathsOf } from "../route/openapi";
 import { RateLimiter } from "../route/rate-limit";
-import { type MountedRoute, type RawRequest, routesToMount, runRoute } from "../route/run-route";
+import { type MountedRoute, routesToMount, runRoute } from "../route/run-route";
 import { allowedIn, answersOf } from "../service/answers";
 import { lendAnswers } from "../service/service";
+import { knownPeople, refusedBy } from "./known-people";
 import { loggable } from "./loggable";
 import { behindProject, handlerOf, prefixed } from "./project-rules";
-
-export type Request = IncomingMessage & {
-  body?: unknown;
-  query?: unknown;
-  params?: unknown;
-  ip?: string;
-  path?: string;
-  baseUrl?: string;
-};
-
-function headersOf(request: IncomingMessage) {
-  return Object.fromEntries(
-    Object.entries(request.headers).map(([name, value]) => [
-      name,
-      Array.isArray(value) ? value.join(", ") : value,
-    ]),
-  );
-}
-
-/**
- * What a request is, without what it carries. Its path is the one Express finds the route by, which
- * reads the address its own way (`ws://host/orders`, `/orders#a`): reading it here again could let a
- * hook judge another path than the one that answers. Nest mounts a middleware on the whole path, so
- * a part of it is in `baseUrl`. A slash at the end changes no route: it is left out.
- */
-export function requestOf(request: Request): ExtensionRequest {
-  const path = `${request.baseUrl ?? ""}${request.path ?? (request.url ?? "/").split("?")[0]!}`;
-  return {
-    method: request.method ?? "GET",
-    path: path.replace(/(?<=.)\/$/, ""),
-    headers: headersOf(request),
-    ip: request.ip ?? request.socket.remoteAddress,
-  };
-}
-
-function rawOf(request: Request): RawRequest {
-  return {
-    ...requestOf(request),
-    body: request.body,
-    query: request.query ?? {},
-    params: request.params ?? {},
-  };
-}
+import { rawOf, type Request, requestOf } from "./request";
 
 /** Mounts the routes as the module starts, before the app answers anything. */
 export class ExtensionRoutes implements OnModuleInit {
@@ -168,7 +127,7 @@ export class ExtensionRoutes implements OnModuleInit {
               services,
               this.limiter,
               process.env,
-              this.check,
+              this.personCheck(),
             ),
           );
           this.reply(response, result);
@@ -257,14 +216,48 @@ export class ExtensionRoutes implements OnModuleInit {
    * none when the app refuses that person, as on the routes of the extensions.
    */
   async userOf(request: IncomingMessage) {
-    const signedIn = await this.signedInOf(request);
-    const person = signedIn && (await checked(signedIn, this.check));
+    const signedIn = await this.recognised(request);
+    const person = signedIn && (await checked(signedIn, this.personCheck()));
     return person && "user" in person ? person.user : null;
   }
 
-  /** Who the extensions recognise, and which one did, before the app is asked (`checkPeople`). */
-  signedInOf(request: IncomingMessage) {
+  /** Who the extensions recognise, and which one did, before anyone is asked whether to let them in. */
+  recognised(request: IncomingMessage) {
     return signedInOf(rawOf(request as Request), this.extensions, this.services());
+  }
+
+  /**
+   * The same, no one when the table of type Users refuses them: a guard made before the types asks
+   * for this, and would let them in.
+   */
+  async signedInOf(request: IncomingMessage) {
+    const signedIn = await this.recognised(request);
+    const known = this.people();
+    return signedIn && known && (await refusedBy(known, signedIn)) ? null : signedIn;
+  }
+
+  /**
+   * The people of the table of type Users, for the guard of the app: none when no table has the type.
+   * `own` tells a table of the project from `auth_users`, where a caller has a row at their first call.
+   */
+  people() {
+    return knownPeople(() => this.services().db);
+  }
+
+  /**
+   * What a route that asks for a user checks of them: the table of type Users first, then what the app
+   * asks. An app with no guard for its users, or one made before the types, lets no one in that the
+   * table refuses.
+   */
+  private personCheck(): PersonCheck | undefined {
+    const known = this.people();
+    if (!known) return this.check;
+    return async (signedIn) => {
+      const refused = await refusedBy(known, signedIn);
+      if (refused) return { refused };
+      if (this.check) return this.check(signedIn);
+      return { role: (await this.roleOf(signedIn.user.id)) ?? null };
+    };
   }
 
   /** The role a roles provider gives a person, or undefined when none is installed (ADR 0092). */

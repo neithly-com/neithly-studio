@@ -1,19 +1,21 @@
-import type { IncomingMessage } from "node:http";
-
-import { Controller, Get, type INestApplication } from "@nestjs/common";
-import { authUsersTable, type Db } from "@repo/db";
-import { eq, like } from "drizzle-orm";
+import { authUsersTable } from "@repo/db";
+import { eq } from "drizzle-orm";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { People, TEST_CALLER_HEADER } from "#src/apps/user.guard";
 import {
-  Caller,
-  type CurrentUser,
-  ForUser,
-  People,
-  TEST_CALLER_HEADER,
-} from "#src/apps/user.guard";
-import { DB } from "#src/database";
+  app,
+  call,
+  check,
+  core,
+  db,
+  id,
+  personOf,
+  set,
+  probesOf,
+  startProbes,
+} from "#src/apps/user.guard.fixture";
 import { startApp } from "#src/testing";
 
 /** Roles of the tests: those of the project are its own, and there may be none. */
@@ -22,132 +24,8 @@ const { MANAGER, SELLER } = vi.hoisted(() => ({
   SELLER: "test-seller" as never,
 }));
 vi.mock("@repo/db", async (original) => ({ ...(await original()), ROLES: [MANAGER, SELLER] }));
-
-/** The people of this file, apart from any other in the database of the tests. */
-const id = (name: string) => `guard-${process.pid}-${name}`;
-
-type Check = (signedIn: { user: { id: string }; extension: string }) => Promise<unknown>;
-let check: Check | undefined;
-
-/** What the runtime of the extensions gives, with a token that says all: `Bearer <module> <id> <name>`. */
-const extensions = {
-  signedInOf: async (incoming: IncomingMessage) => {
-    const [scheme, extension, user, name] = (incoming.headers.authorization ?? "").split(" ");
-    if (extension === "broken") throw new Error("The module of the sign-in is down");
-    return scheme === "Bearer" && extension && user
-      ? { extension, user: { id: user, ...(name && { name }) } }
-      : null;
-  },
-  checkPeople: (given: Check) => {
-    check = given;
-  },
-};
-
-/** The core of the permissions, when a test installs it: what it says by person. */
-const core = {
-  roles: new Map<string, string | null>(),
-  down: false,
-  installed: false,
-  clearing: "up" as "up" | "down",
-  /** How long the core takes to clear, so that two calls at once overlap. */
-  clearMs: 0,
-};
-Object.assign(extensions, {
-  personCreated: async (person: { id: string }) => {
-    if (core.clearMs > 0) await new Promise((resolve) => setTimeout(resolve, core.clearMs));
-    if (core.clearing === "down") throw new Error("The core cannot clear");
-    if (core.installed) core.roles.delete(person.id);
-  },
-  setRoleOf: async (userId: string, role: string | null) => {
-    if (!core.installed) return false;
-    if (role === null) core.roles.delete(userId);
-    else core.roles.set(userId, role);
-    return true;
-  },
-  roleOf: async (userId: string) => {
-    if (!core.installed) return undefined;
-    if (core.down) throw new Error("The core is down");
-    return core.roles.get(userId) ?? null;
-  },
-});
-
-@Controller("probe")
-class ProbeController {
-  @Get("anyone")
-  @ForUser()
-  anyone(@Caller() currentUser: CurrentUser) {
-    return currentUser;
-  }
-
-  @Get("manager")
-  @ForUser({ roles: [MANAGER] })
-  manager(@Caller() currentUser: CurrentUser) {
-    return currentUser;
-  }
-
-  @Get("either")
-  @ForUser({ roles: [MANAGER, SELLER] })
-  either() {
-    return {};
-  }
-
-  @Get("unguarded")
-  unguarded(@Caller() currentUser: CurrentUser) {
-    return currentUser;
-  }
-}
-
-@Controller("probe-managers")
-@ForUser({ roles: [MANAGER] })
-class ManagersController {
-  @Get()
-  all() {
-    return {};
-  }
-
-  @Get("restated")
-  @ForUser()
-  restated() {
-    return {};
-  }
-}
-
-let app: INestApplication;
-let db: Db;
-
-beforeAll(async () => {
-  app = await startApp({
-    controllers: [ProbeController, ManagersController],
-    // Not by the token of the runtime: a project with an extension has the real one there.
-    override: (builder) =>
-      builder
-        .overrideProvider(People)
-        .useFactory({ factory: (own: Db) => new People(own, extensions), inject: [DB] }),
-  });
-  db = app.get<Db>(DB);
-});
-beforeEach(() => db.delete(authUsersTable).where(like(authUsersTable.id, id("%"))));
-afterAll(async () => {
-  await db.delete(authUsersTable).where(like(authUsersTable.id, id("%")));
-  await app.close();
-});
-
-const call = (path: string, bearer?: string, server = app) => {
-  const sent = request(server.getHttpServer()).get(`/probe/${path}`);
-  return bearer === undefined ? sent : sent.set("authorization", `Bearer ${bearer}`);
-};
-const personOf = async (name: string) =>
-  (
-    await db
-      .select()
-      .from(authUsersTable)
-      .where(eq(authUsersTable.id, id(name)))
-  )[0];
-const set = (name: string, values: Partial<typeof authUsersTable.$inferInsert>) =>
-  db
-    .update(authUsersTable)
-    .set(values)
-    .where(eq(authUsersTable.id, id(name)));
+const controllers = probesOf({ manager: MANAGER, seller: SELLER });
+startProbes(controllers);
 
 describe("a route for a signed-in user", () => {
   it("gives the caller to the route, known at their first call and without a role", async () => {
@@ -256,7 +134,7 @@ describe("what never lets a call through", () => {
 
   it("a module that fails, or a project where none is installed", async () => {
     await call("anyone", `broken ${id("ada")}`).expect(500);
-    const bare = await startApp({ controllers: [ProbeController] });
+    const bare = await startApp({ controllers });
     await call("anyone", `basic ${id("ada")}`, bare).expect(401);
     await bare.close();
   });

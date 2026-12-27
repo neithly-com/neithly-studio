@@ -12,15 +12,25 @@ export type RuntimeFile = { path: string; content: string; needs?: "drizzle-orm"
  */
 export const FORMER_RUNTIME_FILES = ["src/nestjs.ts", "src/openapi.ts", "src/runtime.ts"] as const;
 
-/** The file that gives the runtime the types of the tables of the project (ADR 0100). */
-const TYPES_FILE = "src/table/project.ts";
 /**
- * By a path and not by `@repo/db`, which depends on the extensions, which depend on this package:
- * Turborepo refuses the cycle.
+ * The files that give the runtime the types of the tables of the project, and its people (ADR 0100).
+ * The first by a path and not by `@repo/db`, which depends on the extensions, which depend on this
+ * package: Turborepo refuses the cycle.
  */
-const TYPES = `// Written by the tool: what packages/db/src/table-types.ts says, for the extensions.
+const TYPES_FILES = new Map([
+  [
+    "src/table/project.ts",
+    `// Written by the tool: what packages/db/src/table-types.ts says, for the extensions.
 export { types } from "../../../db/src/table-types";
-`;
+`,
+  ],
+  [
+    "src/provider/project-people.ts",
+    `// Written by the tool: the people of the table of type Users, for who may enter.
+export { people } from "../table/people";
+`,
+  ],
+]);
 
 /** Has the checks of the runtime, and of the extensions that use it, run again when a table changes. */
 export const RUNTIME_TURBO = "turbo.json";
@@ -50,11 +60,8 @@ export function projectRuntime(
       .map(({ path, content }) => ({
         path,
         content:
-          path === TYPES_FILE && types
-            ? TYPES
-            : path === "package.json" && drizzle
-              ? withDrizzle(content)
-              : content,
+          (types ? TYPES_FILES.get(path) : undefined) ??
+          (path === "package.json" && drizzle ? withDrizzle(content) : content),
       })),
     { path: RUNTIME_TURBO, content: types ? `${JSON.stringify(TURBO, null, 2)}\n` : null },
     ...FORMER_RUNTIME_FILES.filter((path) => !shipped.has(path)).map((path) => ({

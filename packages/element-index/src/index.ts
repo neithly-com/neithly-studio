@@ -68,6 +68,7 @@ export {
   type TypedTable,
   USERS_TYPE,
   withoutExtension,
+  withoutPeople,
 } from "./table-types";
 export { hiddenEffects } from "./helper-effects";
 export { controllerFilesOf, reregisterMovedFile } from "./move-registrations";

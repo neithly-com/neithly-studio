@@ -20,12 +20,18 @@ import {
 import { Reflector } from "@nestjs/core";
 import { ApiBearerAuth } from "@nestjs/swagger";
 import { authUsersTable, type Db, type Role, ROLES } from "@repo/db";
-import { eq } from "drizzle-orm";
+import { eq, getTableName } from "drizzle-orm";
 
+import {
+  EXTENSION_USERS,
+  type ExtensionUsers,
+  type Person,
+  type Refused,
+  type RoleOrNone,
+  type SignedIn,
+  type TypedPeople,
+} from "#src/apps/extension-users";
 import { DB } from "#src/database";
-
-/** Read from the table: `Role | null` written here would be `never | null` in a project with no role. */
-type RoleOrNone = (typeof authUsersTable.$inferSelect)["role"];
 
 /** Who calls a route that asks for a signed-in user, as its workflow gets it. */
 export interface CurrentUser {
@@ -35,47 +41,18 @@ export interface CurrentUser {
   role: RoleOrNone;
 }
 
-/** What a sign-in module recognised in a request, and the extension it is part of. */
-interface SignedIn {
-  user: { id: string; [more: string]: unknown };
-  extension: string;
-}
-interface Refused {
-  refused: { status: 401 | 403; message: string };
-}
-
-/** The part of the runtime of the extensions the guard uses (`@repo/extension-sdk/nestjs`). */
-interface ExtensionUsers {
-  signedInOf(request: IncomingMessage): Promise<SignedIn | null>;
-  checkPeople(check: (signedIn: SignedIn) => Promise<{ role: RoleOrNone } | Refused>): void;
-  /**
-   * The role a roles provider gives (hook point `api.roles@1`, ADR 0092): undefined when none is
-   * installed, or when the runtime of the project is older than the point and has no such method.
-   */
-  roleOf?(userId: string): Promise<string | null | undefined>;
-  /** Gives a role through the roles provider: false when none is installed. */
-  setRoleOf?(userId: string, role: string | null): Promise<boolean>;
-  /**
-   * Tells the extensions a person was made (hook point `api.person-created@1`), so that they clear
-   * what they kept under that id; throws if one could not. Absent in a runtime older than the point.
-   */
-  personCreated?(person: { id: string; provider: string; name: string | null }): Promise<void>;
-}
-
-/**
- * The token of that service, by its name: the package is in the project only once an extension is
- * installed, so nothing is imported from it. Without it no one can sign in, and every call is
- * refused.
- */
-const EXTENSION_USERS = Symbol.for("nocode.extension-users");
-
 /** Says on whose behalf the test mode calls a route: by a word of `People.lend`, never by an id. */
 export const TEST_CALLER_HEADER = "x-test-caller";
 
 /** Where the test mode finds who lends it a person: `test.controller.ts` asks for the same symbol. */
 const TEST_CALLERS = Symbol.for("nocode.test-callers");
+/** Where the page of the tables finds which one holds the people: `data.controller.ts` asks for it. */
+const PEOPLE_TABLE = Symbol.for("nocode.people");
 
-/** What the project knows of the people who sign in: their role, and whether they are blocked. */
+/**
+ * What the project knows of the people who sign in: their role, and whether they are blocked. They
+ * are in the table that has the type Users (ADR 0100); with none, in `auth_users`.
+ */
 @Injectable()
 export class People implements OnModuleInit {
   /** The people the test mode calls a route as, by the word each request carries. */
@@ -103,6 +80,24 @@ export class People implements OnModuleInit {
     const word = randomUUID();
     this.lent.set(word, id);
     return { headers: { [TEST_CALLER_HEADER]: word }, end: () => this.lent.delete(word) };
+  }
+
+  /** The table that holds the people, and its columns, for the console. */
+  table(): TypedPeople["table"] {
+    const typed = this.extensions?.people?.();
+    if (typed?.own) return typed.table;
+    const { id, name, blocked } = authUsersTable;
+    return {
+      name: getTableName(authUsersTable),
+      id: id.name,
+      displayName: [name.name],
+      blocked: [blocked.name],
+    };
+  }
+
+  /** Whether the people are in a table of the project, which has no `role` for the tool to write. */
+  inOwnTable() {
+    return this.extensions?.people?.()?.own === true;
   }
 
   /**
@@ -134,14 +129,25 @@ export class People implements OnModuleInit {
       const person = await this.find(lent);
       return person ? this.accessOf(person) : refuse(401, "This route needs a signed-in user");
     }
-    const signedIn = await this.extensions?.signedInOf(request);
+    const signedIn = this.extensions?.recognised
+      ? await this.extensions.recognised(request)
+      : await this.extensions?.signedInOf(request);
     return signedIn ? this.check(signedIn) : refuse(401, "This route needs a signed-in user");
   }
 
   /** Read at each call, never kept: a role taken away or a person blocked counts at once. */
   private async check({ user, extension }: SignedIn): Promise<CurrentUser | Refused> {
+    const typed = this.extensions?.people?.();
+    if (typed?.own) {
+      // The id 5 of an extension that keeps its own accounts is not the row 5 of the project.
+      if (!typed.isAskedBy(extension)) {
+        return refuse(401, "This account comes from another sign-in method");
+      }
+      const person = await this.find(user.id);
+      return person ? this.accessOf(person) : refuse(401, "This account no longer exists");
+    }
     const name = typeof user.name === "string" ? user.name : null;
-    const person = (await this.find(user.id)) ?? (await this.add(user.id, extension, name));
+    const person = (await this.findCopied(user.id)) ?? (await this.add(user.id, extension, name));
     // Two modules may give the same id to two people: the first one keeps it.
     if (person?.provider !== extension) {
       return refuse(401, "This account comes from another sign-in method");
@@ -157,9 +163,7 @@ export class People implements OnModuleInit {
    * the one it says, read at each call; if it cannot answer, the person has none, which closes and
    * never opens (ADR 0092). With no core, the role of `auth_users.role`, as before.
    */
-  private async accessOf(
-    person: typeof authUsersTable.$inferSelect,
-  ): Promise<CurrentUser | Refused> {
+  private async accessOf(person: Person): Promise<CurrentUser | Refused> {
     if (person.blocked) return refuse(403, "This account is blocked");
     const given = await this.extensions?.roleOf?.(person.id).catch(() => null);
     const role = given === undefined ? known(person.role) : (given as RoleOrNone);
@@ -176,9 +180,33 @@ export class People implements OnModuleInit {
     return lent;
   }
 
-  private async find(id: string) {
+  /** No one when the row is gone, whatever the sign-in still says. */
+  async find(id: string): Promise<Person | undefined> {
+    const typed = this.extensions?.people?.();
+    if (!typed?.own) return this.findCopied(id);
+    const person = await typed.find(id);
+    return person && { ...person, role: null };
+  }
+
+  /**
+   * Blocks a person, or lets them in again, in every column that says so: undefined for no one. Asked
+   * only where `table()` names such a column.
+   */
+  async block(id: string, blocked: boolean): Promise<Person | undefined> {
+    const typed = this.extensions?.people?.();
+    // With `auth_users`, an extension may have linked another column of it than its own.
+    const linked = typed && typed.table.blocked.length > 0 && (await typed.block(id, blocked));
+    if (typed?.own) return linked ? { ...linked, role: null } : undefined;
+    await this.db.update(authUsersTable).set({ blocked }).where(eq(authUsersTable.id, id));
+    return this.findCopied(id);
+  }
+
+  /** A person of `auth_users`, blocked too when a column an extension linked there says so. */
+  private async findCopied(id: string) {
     const [person] = await this.db.select().from(authUsersTable).where(eq(authUsersTable.id, id));
-    return person;
+    if (!person || person.blocked) return person;
+    const typed = await this.extensions?.people?.()?.find(id);
+    return typed?.blocked ? { ...person, blocked: true } : person;
   }
 
   /**
@@ -192,7 +220,7 @@ export class People implements OnModuleInit {
   private async add(id: string, provider: string, name: string | null) {
     await this.extensions?.personCreated?.({ id, provider, name });
     await this.db.insert(authUsersTable).values({ id, provider, name }).onConflictDoNothing();
-    return this.find(id);
+    return this.findCopied(id);
   }
 }
 
@@ -259,7 +287,11 @@ export const Caller = createParamDecorator((_data: undefined, context: Execution
 /** Global: the guard is used by the controllers of every module. */
 @Global()
 @Module({
-  providers: [People, { provide: TEST_CALLERS, useExisting: People }],
-  exports: [People, TEST_CALLERS],
+  providers: [
+    People,
+    { provide: TEST_CALLERS, useExisting: People },
+    { provide: PEOPLE_TABLE, useExisting: People },
+  ],
+  exports: [People, TEST_CALLERS, PEOPLE_TABLE],
 })
 export class UserAccessModule {}
