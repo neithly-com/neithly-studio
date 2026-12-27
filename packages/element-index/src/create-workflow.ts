@@ -662,6 +662,7 @@ function routeIn(
   // `Workflows` as the constructor receives it: `this.workflows`.
   const constructor = members.find((member) => nameOf(member) === "constructor");
   let field = "workflows";
+  let received = false;
   const made = `${unit}constructor(@Inject(Workflows) private readonly workflows: Workflows) {}`;
   if (constructor) {
     const typed = constructor
@@ -674,10 +675,23 @@ function routeIn(
           writer.source.of(type).replace(/^:\s*/, "") === "Workflows"
         );
       });
-    if (!typed) {
+    const list = constructor.getChild("ParamList");
+    if (typed) {
+      field = writer.source.of(typed);
+    } else if (!list?.lastChild || /\bworkflows\s*:/.test(writer.source.of(list))) {
+      // Another thing under the name `workflows`: a second one would shadow it.
       refuse(say("create.controllerConstructor", { name: place.className }));
+    } else {
+      // A controller that does not receive `Workflows` yet gets it, last, as the database is.
+      const end = list.lastChild;
+      const empty = children(list).length === 0;
+      writer.change(
+        end.from,
+        end.from,
+        `${empty ? "" : ", "}@Inject(Workflows) private readonly workflows: Workflows`,
+      );
+      received = true;
     }
-    field = writer.source.of(typed);
   } else if (members.length > 0) {
     // First in the class, as Nest writes it.
     const open = body.firstChild!;
@@ -702,7 +716,7 @@ function routeIn(
   const at = writer.text.slice(0, close.from).trimEnd().length;
   const lines = members.length > 0 ? ["", "", ...route] : ["", made, "", ...route];
   writer.change(at, close.from, `${lines.join("\n")}\n`);
-  return !constructor;
+  return !constructor || received;
 }
 
 /** The files of a new workflow whose route asks for a signed-in user, and gives it to it. */
