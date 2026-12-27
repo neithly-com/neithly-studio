@@ -24,7 +24,6 @@ import type {
 } from "#src/api/generated/api.schemas";
 import { Consequence } from "#src/components/confirmation";
 import { useAddressChanges } from "#src/components/extensions/address-changes";
-import { CommunityNotice } from "#src/components/extensions/community-notice";
 import { DependencySet } from "#src/components/extensions/dependency-set";
 import {
   defaultSettings,
@@ -32,7 +31,7 @@ import {
   SettingsFields,
 } from "#src/components/extensions/extension-settings";
 import { isUnmaintained, listingOf } from "#src/components/extensions/listing";
-import { MaintenanceNotice } from "#src/components/extensions/maintenance";
+import { ReadBeforeAdding } from "#src/components/extensions/read-before-adding";
 import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
 import { RouteOverridesForm } from "#src/components/extensions/route-overrides-form";
 import {
@@ -255,10 +254,13 @@ function AddForm(
   // Said not maintained: the notice comes first, above the branch (the way to its replacement is by the buttons).
   const marketplace = useListMarketplace({ query: { retry: false } });
   const said = listingOf(extension, marketplace.data)?.item;
-  const notice =
-    said !== undefined && isUnmaintained(said) ? (
-      <MaintenanceNotice item={said} project={project.slug} action={false} />
-    ) : null;
+  const notice = (community: boolean) => (
+    <ReadBeforeAdding
+      extension={extension}
+      unmaintained={said !== undefined && isUnmaintained(said) ? said : undefined}
+      community={community}
+    />
+  );
   const there = useListProjectExtensions(
     project.id,
     { branch: branch ?? "" },
@@ -300,7 +302,7 @@ function AddForm(
     return (
       <>
         {title}
-        {notice}
+        {notice(false)}
         {branchField}
         <p className="text-sm text-muted-foreground">{t("add.reading")}</p>
       </>
@@ -354,7 +356,7 @@ function Choices({
   branchField,
 }: FormProps & {
   /** Said not maintained: above every step. */
-  notice: ReactNode;
+  notice: (community: boolean) => ReactNode;
   /** The branch, asked in the first step. */
   branchField: ReactNode;
   branch: string;
@@ -522,7 +524,7 @@ function Choices({
         if (ready) void onAdd({ ...asked, ...routes.sent });
       }}
     >
-      {notice}
+      {here === "where" ? null : notice(false)}
       {!single && (
         <div className="-mx-5 border-b px-5 pb-4">
           <Steps label={t("add.stepsLabel")} steps={steps} current={index} />
@@ -538,7 +540,7 @@ function Choices({
       >
         {here === "where" && (
           <>
-            <CommunityNotice extension={extension} />
+            {notice(true)}
             {branchField}
             <ApplicationsField
               extension={extension}

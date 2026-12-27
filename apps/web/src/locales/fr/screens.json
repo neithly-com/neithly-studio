@@ -123,20 +123,30 @@
     "failed": "La liste n'a pas pu être lue."
   },
   "usedBy": {
-    "none": "Aucun usage trouvé par l'outil",
+    "none": "Ce qui utilise {{name}} : rien trouvé",
     "kind": {
-      "route": "Route",
-      "workflow": "Workflow",
-      "event": "Événement",
-      "schedule": "Départ planifié",
+      "route": "Routes",
+      "workflow": "Workflows",
+      "event": "Événements",
+      "schedule": "Départs planifiés",
       "code": "Code"
     },
-    "kindFiles_one": "{{kind}} · {{count}} fichier",
-    "kindFiles_many": "{{kind}} · {{count}} fichiers",
-    "kindFiles_other": "{{kind}} · {{count}} fichiers",
-    "others_one": "et {{count}} autre",
-    "others_many": "et {{count}} autres",
-    "others_other": "et {{count}} autres",
-    "hint": "Survolez une icône pour lister les fichiers, les premiers seulement."
+    "title": "Ce qui utilise",
+    "open": "Ce qui utilise {{name}}",
+    "nothing": "L'outil ne trouve rien qui la demande dans le code de {{branch}}. Il ne lit pas tous les fichiers : une utilisation peut exister ailleurs.",
+    "hint": "Tout ce qui la demande dans le code de {{branch}}.",
+    "close": "Fermer"
+  },
+  "row": {
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "edit": "Modifier {{name}}",
+    "remove": "Retirer {{name}}",
+    "actions": "Actions"
+  },
+  "typedTable": {
+    "none": "Le projet n'a pas encore marqué de table avec ce type.",
+    "noColumn": "Pas encore de colonne",
+    "failed": "Les tables du projet n'ont pas pu être lues."
   }
 }

@@ -10,6 +10,11 @@ const people = users.with({
   phone: column("Phone", text(), { optional: true }),
 });
 const groups = tableType("Groups", { unique: true, columns: { label: column("Name", text()) } });
+const members = tableType("Members", {
+  unique: true,
+  optional: true,
+  columns: { label: column("Name", text()) },
+});
 const tagged = tableType("Tagged", { unique: false, columns: { tag: column("Tag", text()) } });
 
 const clients = snakeCase.table("clients", { id: serial().primaryKey(), courriel: text() });
@@ -33,6 +38,14 @@ describe("the tables an author tests with", () => {
     expect(groups.columns.label).toBe(teams.title);
     expect(tagged.tables().map((each) => each.tableName)).toEqual(["clients", "teams"]);
     expect(table("notes", { person: people.link() }).person.getSQLType()).toBe("integer");
+  });
+
+  it("leave a type an extension can do without to the author, who gives it or not", () => {
+    testTables({});
+    expect(members.table()).toBeUndefined();
+
+    testTables({ Members: { table: teams, id: "id", columns: { label: "title" } } });
+    expect(members.table()?.columns.label).toBe(teams.title);
   });
 
   it("take the place of those given before", () => {

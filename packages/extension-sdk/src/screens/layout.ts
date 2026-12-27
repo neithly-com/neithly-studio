@@ -138,3 +138,18 @@ export function tabs(label: string, each: readonly Tab[], options: { extend?: Sl
     each.flatMap((one) => one.body),
   );
 }
+
+/**
+ * The table the project marked with a type of the extension (`groups`), and the column that answers each
+ * need asked of it, read only, each with a link to the Database screen.
+ */
+export const typedTable = (
+  label: string,
+  tableType: string,
+  needs: readonly string[] = [],
+): Part => ({
+  type: "typed-table",
+  tableType,
+  label,
+  needs: [...needs],
+});

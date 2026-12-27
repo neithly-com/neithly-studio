@@ -69,12 +69,12 @@
     "title": "Annuler la migration ?",
     "confirm": "Annuler la migration",
     "failed": "Rien n'est annulé : {{why}}",
-    "lostTitle": "Annulé",
     "lost": "Les changements des tables depuis la dernière version que Dev a fait tourner, et les migrations que Dev n'a pas appliquées : ils quittent {{branch}}, dans un commit.",
-    "keptTitle": "Reste",
-    "keptChanges": "Vos autres changements.",
-    "keptTables": "Une table nouvelle depuis : aucune ligne n'en dépend.",
-    "keptRows": "Les lignes de Dev : rien n'en a été appliqué."
+    "linesTables": "Changements des tables",
+    "linesRows": "Lignes de Dev et tables nouvelles",
+    "linesOther": "Vos autres changements",
+    "tagLost": "Annulés",
+    "tagKept": "Gardés"
   },
   "none": {
     "title": "Rien à corriger",

@@ -105,6 +105,8 @@ export default node(
 
 ## 5. Add a table
 
+Before you make a table, ask whether the project already has one for what you need: the people who sign in (`users.with` asks the project for a column such as the e-mail) or a type of table your extension brings (`tableType`, ADR 0100, with `optional: true` when a project may do without it). A table of your own is for what only your extension knows, like the notes below: a counter, a cache, a marker, the link between two rows. Never copy into your table what a person's row or a table of the project already holds.
+
 <!-- example: fixtures/guide/src/notes.table.ts -->
 
 ```ts

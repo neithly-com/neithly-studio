@@ -1113,7 +1113,10 @@ describe("adding a module to a project", () => {
     const dialog = screen.getByRole("dialog", {
       name: "Ajouter Basic Auth à Boutique",
     });
+    await expect.element(dialog.getByText("À lire avant d'ajouter", { exact: true })).toBeVisible();
     await expect.element(dialog.getByText("Cette extension n'est plus maintenue")).toBeVisible();
+    // Said to a screen reader too, the group being a fold.
+    await expect.element(dialog.getByRole("alert")).toMatchTextContent(/Remplacée par FastAPI/);
     // Above the branch, as the mockup has it.
     const notice = dialog.getByText("Cette extension n'est plus maintenue").element();
     const branch = dialog.getByText("Branche", { exact: true }).element();
@@ -1549,6 +1552,7 @@ describe("adding a module to a project", () => {
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
 
+    await expect.element(dialog.getByText("À lire avant d'ajouter", { exact: true })).toBeVisible();
     await expect
       .element(dialog.getByText("Extension communautaire, écrite par someone"))
       .toBeVisible();

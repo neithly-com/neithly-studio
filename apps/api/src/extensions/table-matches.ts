@@ -27,11 +27,20 @@ interface AskedType {
   /** The key of the extension that brings it; null for that of the tool. */
   from: string | null;
   unique: boolean;
+  /** A project may have no table of it: adding the extension does not ask for one. */
+  optional: boolean;
   asked: { extension: string; columns: readonly TableNeed[] }[];
 }
 
 /** The type of the tool, before anything is asked of it. */
-const PEOPLE: AskedType = { type: USERS_TYPE, label: "Users", from: null, unique: true, asked: [] };
+const PEOPLE: AskedType = {
+  type: USERS_TYPE,
+  label: "Users",
+  from: null,
+  unique: true,
+  optional: false,
+  asked: [],
+};
 
 /** What the extensions `keys` ask of the tables of the project, as the lock has it. */
 function askedTypes(lock: Lock, keys: readonly string[]): AskedType[] {
@@ -45,11 +54,12 @@ function askedTypes(lock: Lock, keys: readonly string[]): AskedType[] {
   return [
     ...(people.length > 0 ? [{ ...PEOPLE, asked: people }] : []),
     ...locked.flatMap(({ key, extension }) =>
-      (extension.types ?? []).map(({ file, label, unique, columns }) => ({
+      (extension.types ?? []).map(({ file, label, unique, optional, columns }) => ({
         type: typeKey(key, typeName(file)),
         label,
         from: key,
         unique,
+        optional: optional === true,
         asked: [{ extension: key, columns }],
       })),
     ),
@@ -196,13 +206,21 @@ export function matchInstalled(
   branch: Files,
   nameOf: (key: string) => string,
 ): ExtensionPreview["tableTypes"] {
-  const asked = askedTypes(result.lock, keys);
+  const every = askedTypes(result.lock, keys);
   const files = afterInstall(branch, result);
   const typed = typedTablesIn(files);
   if (!typed) {
     result.problems.push(messageText({ code: "typesUnread", path: TABLE_TYPES_PATH }));
-    return shownTypes(asked, branch, nameOf);
+    return shownTypes(every, branch, nameOf);
   }
+  // A type a project may do without is asked of nobody who has no table of it and chose none: it is
+  // given later, in the form of a table.
+  const asked = every.filter(
+    ({ type, optional }) =>
+      !optional ||
+      typed.some((each) => each.type === type) ||
+      chosen.some((each) => each.type === type),
+  );
   const { matches, problems } = matchesOf(asked, chosen, typed, nameOf);
   const written = matchTables(files, matches);
   result.problems.push(

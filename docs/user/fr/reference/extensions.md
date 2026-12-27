@@ -128,6 +128,7 @@ export const people = users.with({
 - `blocked` a un sens : le projet refuse toute personne pour qui elle est vraie, sur ses routes et sur celles des extensions. Votre connexion donne l'`id` d'une ligne de cette table ; un identifiant sans ligne est refusé avec un 401.
 - `people.link()` est la colonne d'une table à vous qui désigne une personne : ses lignes partent avec la personne.
 - `tableType("Groups", { unique: true, columns: { … } })`, seul dans `groups.type.ts`, apporte un type à vous. `unique: false` permet à plusieurs tables de l'avoir.
+- `tableType("Memberships", { unique: true, optional: true, columns: { … } })` est un type dont un projet peut n'avoir aucune table. Ajouter l'extension n'en demande pas ; donnez le type à une table plus tard, dans le formulaire de cette table. Son code lit `memberships.table()`, qui donne les lignes ou `undefined` tant qu'aucune table n'a le type, et ne compile pas avant de gérer ce cas. Rien ne pointe vers lui : un `link()` vers un tel type est refusé à la construction de l'extension. `optional` ne va qu'avec `unique: true`.
 - Les réponses sont dans `packages/db/src/table-types.ts` du projet. Retirer l'extension les enlève et laisse les colonnes.
 
 ### Sur la ligne d'une personne

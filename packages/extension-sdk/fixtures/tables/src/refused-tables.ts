@@ -4,6 +4,7 @@ import { text } from "drizzle-orm/pg-core";
 
 import { linked, tableTypes } from "../../../src/table/table-types";
 import { users as accounts } from "../../author/src/users.table";
+import { memberships } from "./memberships.type";
 import { owned } from "./owned.type";
 import { people } from "./people";
 
@@ -35,6 +36,14 @@ export const refused = [
   async () => (await people.find(db, { id: "1" }))?.email.length,
   // @ts-expect-error -- a type for several tables has no single one
   () => owned.find(db, { id: "1" }),
+  // @ts-expect-error -- the project may have no table of that type: `table()` is asked first
+  () => memberships.find(db, { id: "1" }),
+  // @ts-expect-error -- the table may not be there
+  () => memberships.table().list(db, { limit: 1 }),
+  // @ts-expect-error -- nothing points at a table that may not be there
+  () => memberships.link(),
+  // @ts-expect-error -- a type for several tables may have none already
+  () => tableType("Tags", { unique: false, optional: true, columns: {} }),
   // @ts-expect-error -- it would stop the project from deleting a person
   () => people.link({ onDelete: "restrict" }),
   // @ts-expect-error -- a name the type keeps

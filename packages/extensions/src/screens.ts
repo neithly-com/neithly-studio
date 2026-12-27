@@ -187,6 +187,7 @@ export function keysOf(components: readonly Component[], title: Words, found = n
   for (const component of components) {
     if (component.type === "text" || component.type === "heading") take(component.text);
     if (component.type === "badge" || component.type === "callout") take(component.text);
+    if (component.type === "typed-table") take(component.label);
     if (component.type === "field") {
       take(component.label);
       for (const option of component.options ?? []) {
@@ -254,8 +255,11 @@ export function keysOf(components: readonly Component[], title: Words, found = n
     }
     if (component.type === "table") {
       take(component.rowTitle);
-      if ("document" in component.rows)
+      if ("document" in component.rows) {
         for (const each of component.rows.subtitle ?? []) take(each.text);
+        keysOf(component.rows.fields ?? [], title, found);
+        take(component.rows.add?.label);
+      }
       for (const step of component.heat?.scale ?? []) take(step.label);
       for (const each of component.legend ?? []) take(each.text);
       take(component.usedBy?.title);
@@ -341,15 +345,20 @@ const personRows = z.object({
 /** What names a picker in the address of the page, and what names a table or a column of the app. */
 const pickerName = z.string().regex(/^[a-z][a-z0-9_]{0,29}$/);
 const columnName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/);
+/** A type of table of the extension whose screen it is, by its name: `groups` (ADR 0100). */
+const tableTypeName = z.string().regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/);
 
 /**
  * The rows a picker lists (and the simulation chooses among): a table, its label column and its value,
  * or `{ tool: "people" }` for the people of the project, whatever their table is called (ADR 0100): the
  * console reads it from the types of the tables, its identifier is the value and its display name the
- * label, and `auth_users` and `name` stand in while no extension asks for the type.
+ * label, and `auth_users` and `name` stand in while no extension asks for the type. `{ tool: "type" }`
+ * does the same for a type the extension brings, by its name: the table the project marked with it,
+ * its identifier and the column that answers the need `name` (the identifier without one).
  */
 const pickedRows = z.union([
   z.strictObject({ tool: z.literal("people") }),
+  z.strictObject({ tool: z.literal("type"), type: tableTypeName }),
   z.strictObject({
     table: columnName,
     /** The column that names a row: it is searched, and it may not be secret or private. */
@@ -360,7 +369,10 @@ const pickedRows = z.union([
 ]);
 
 /** What `pickedRows` says, written out for the type of a component. */
-export type PickedRows = { tool: "people" } | { table: string; label: string; value: string };
+export type PickedRows =
+  | { tool: "people" }
+  | { tool: "type"; type: string }
+  | { table: string; label: string; value: string };
 
 const fieldComponent = z.object({
   when,
@@ -383,7 +395,12 @@ const fieldComponent = z.object({
    */
   from: z
     .union([
-      z.object({ tool: z.literal("tables"), extensionTables: z.boolean().default(false) }),
+      z.object({
+        tool: z.literal("tables"),
+        extensionTables: z.boolean().default(false),
+        /** Only the tables the project marked with this type of the extension. */
+        type: tableTypeName.optional(),
+      }),
       z.object({ tool: z.literal("columns"), table: z.string().min(1).max(200) }),
     ])
     .optional(),
@@ -540,6 +557,17 @@ const component: z.ZodType<Component> = z.lazy(() =>
             .min(1)
             .max(4)
             .optional(),
+          /**
+           * Fields of the row drawn as columns after its title (a name, a table, a description): their
+           * paths are inside the row. Read as text; with `editable`, a pencil turns them into inputs.
+           */
+          fields: z.array(fieldComponent).min(1).max(4).optional(),
+          /** An add button above the table, and the row it makes (`{ "$generate": "id" }` for an id). */
+          add: z.object({ label: text, default: z.json() }).optional(),
+          /** A trash button on each row. */
+          removable: z.boolean().default(false),
+          /** A pencil on each row: its `fields` become inputs, saved together by a check. */
+          editable: z.boolean().default(false),
         }),
       ]),
       rowTitle: text.optional(),
@@ -587,6 +615,15 @@ const component: z.ZodType<Component> = z.lazy(() =>
     }),
     z.object({ when, type: z.literal("badge"), text, tone: tone().default("neutral") }),
     z.object({ when, type: z.literal("callout"), text, tone: tone().default("info") }),
+    z.object({
+      // The table the project marked with a type of this extension, and the column that answers each
+      // need asked of it, read only, each with a link to the Database screen.
+      when,
+      type: z.literal("typed-table"),
+      tableType: tableTypeName,
+      label: text,
+      needs: z.array(columnName).max(10).default([]),
+    }),
     z.object({
       // Rows of an array of a document: each row shows `item`, whose paths are inside the row.
       type: z.literal("list"),
@@ -807,7 +844,7 @@ export type Component =
       control: "text" | "toggle" | "select" | "number" | "choice" | "multiselect" | "cards";
       choices?: ChoicesSource | undefined;
       from?:
-        | { tool: "tables"; extensionTables: boolean }
+        | { tool: "tables"; extensionTables: boolean; type?: string | undefined }
         | { tool: "columns"; table: string }
         | undefined;
       icon?: (typeof FIELD_ICONS)[number] | undefined;
@@ -829,6 +866,10 @@ export type Component =
             key: string;
             title: string;
             subtitle?: { path: string; text?: Words | undefined }[] | undefined;
+            fields?: Extract<Component, { type: "field" }>[] | undefined;
+            add?: { label: Words; default: unknown } | undefined;
+            removable: boolean;
+            editable: boolean;
           };
       rowTitle?: Words | undefined;
       search: boolean;
@@ -843,6 +884,7 @@ export type Component =
     }
   | { type: "badge"; text: Words; tone: Tone; when?: When }
   | { type: "callout"; text: Words; tone: Tone; when?: When }
+  | { type: "typed-table"; tableType: string; label: Words; needs: string[]; when?: When }
   | {
       type: "list";
       document: string;

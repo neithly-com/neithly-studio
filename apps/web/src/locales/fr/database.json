@@ -97,7 +97,10 @@
     "confirm_many": "Supprimer les {{count, number}} lignes",
     "confirm_other": "Supprimer les {{count, number}} lignes",
     "maybe": "Rien n'est supprimé, sauf si la réponse s'est perdue : {{why}}",
-    "failed": "Rien n'est supprimé. {{why}}"
+    "failed": "Rien n'est supprimé. {{why}}",
+    "groupDeleted": "Lignes supprimées",
+    "groupChanged": "Lignes modifiées",
+    "groupRefused": "Lignes qui s'y opposent"
   },
   "filters": {
     "value": "Valeur",
@@ -366,6 +369,7 @@
     "copyLabel": "Ce que « {{action}} » a donné à copier",
     "notedLink": "Noté dans <to>l'activité de l'outil</to>",
     "notedPlain": "Noté dans l'activité de l'outil",
-    "maybe": "{{why}}. L'action a peut-être été faite : regardez l'état avant de recommencer."
+    "maybe": "{{why}}. L'action a peut-être été faite : regardez l'état avant de recommencer.",
+    "keptTag": "Inchangé"
   }
 }

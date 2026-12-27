@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { GitMerge } from "lucide-react";
+import { FileWarning, GitMerge, TriangleAlert } from "lucide-react";
 import { type RefObject, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -18,8 +18,9 @@ import {
 import type { BranchComparison, Project } from "#src/api/generated/api.schemas";
 import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
 import { BranchSelect } from "#src/components/branch-select";
-import { ConfirmHeading, Consequence } from "#src/components/confirmation";
+import { ConfirmHeading } from "#src/components/confirmation";
 import { MergeFixes } from "#src/components/extensions/merge-fixes";
+import { type FoldItem, FoldList } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
 import { failedStepOf } from "#src/components/job-words";
 import { LoadError } from "#src/components/load-state";
@@ -180,6 +181,79 @@ export function BranchMergeDialog({
   // it from their SQL: the same list the checks badge and `merge_branches` of the MCP give (H8).
   const rowWarnings = (compared?.migrations ?? []).flatMap(({ warnings }) => warnings);
   const losesData = losesRows(rowWarnings);
+  // What is left to settle, one line each: the group of the dialog, in the order of the mockup.
+  const issues: FoldItem[] = [
+    ...(checksFailed
+      ? [
+          {
+            key: "checks",
+            name: t("warnings.checks", { branch: source }),
+            note:
+              latestChecks && failedStepOf(latestChecks)
+                ? t("warnings.checksAt", { step: failedStepOf(latestChecks), target })
+                : t("warnings.checksAlone", { target }),
+          },
+        ]
+      : []),
+    ...(refused !== undefined && dev !== undefined
+      ? [
+          {
+            key: "refused",
+            name: t("fixMigration:refused.title", { environment: dev.name, name: refused.name }),
+            note: t(
+              refused.count === 0
+                ? "fixMigration:refused.statementBody"
+                : "fixMigration:refused.body",
+              {
+                environment: dev.name,
+                count: refused.count,
+                tables: t("fixMigration:tablesCount", { count: refused.tables }),
+              },
+            ),
+          },
+        ]
+      : []),
+    ...(migrationState === "failed" && refused === undefined
+      ? [
+          {
+            key: "migration",
+            name: t("warnings.migration"),
+            note: t("warnings.migrationLine", {
+              path: migrations.data?.path ?? "",
+              message: migrations.data?.message ?? "",
+            }),
+          },
+        ]
+      : []),
+    ...(extensionProblems.length > 0
+      ? [
+          {
+            key: "extensions",
+            name: t("warnings.extensions", { target }),
+            note: [...extensionProblems, t("warnings.extensionsWhy", { source, target })].join(" "),
+          },
+        ]
+      : []),
+    ...(extensionConflict
+      ? [
+          {
+            key: "extensionsConflict",
+            name: t("warnings.extensionsConflict"),
+            note: t("warnings.extensionsConflictLine", { target }),
+          },
+        ]
+      : []),
+    ...(migrationState === "unknown"
+      ? [
+          {
+            key: "migrationUnknown",
+            name: t("warnings.migrationUnknown"),
+            note: t("warnings.migrationUnknownLine", { target }),
+          },
+        ]
+      : []),
+  ];
+
   const warned =
     checksFailed ||
     extensionProblems.length > 0 ||
@@ -246,12 +320,7 @@ export function BranchMergeDialog({
           }
         }}
       >
-        <ConfirmHeading
-          title={t("branchMerge.title", { source })}
-          target={source}
-          // Nothing to watch for when the target only moves forward: no warning then.
-          risk={compared?.state === "fast_forward" ? "merge" : "warning"}
-        />
+        <ConfirmHeading plain title={t("branchMerge.title", { source })} target={source} />
         <Field>
           <FieldLabel htmlFor={`${id}-target`}>{t("branchMerge.target")}</FieldLabel>
           <BranchSelect
@@ -303,71 +372,51 @@ export function BranchMergeDialog({
               </ul>
             )}
             {marked.length > 0 && (
-              <Consequence
-                tone="lost"
-                alert
-                title={t("warnings.marked", { branch: source, count: marked.length })}
-                listLabel={t("warnings.markedList")}
-              >
-                {[
-                  <span key="why">{t("warnings.markedWhy", { target, source })}</span>,
-                  ...marked.map((path) => (
-                    <span key={path} className="font-mono break-all">
-                      {path}
-                    </span>
-                  )),
-                ]}
-              </Consequence>
-            )}
-            {checksFailed && (
-              <Consequence tone="warning" title={t("warnings.checks", { branch: source })}>
-                {latestChecks && failedStepOf(latestChecks)
-                  ? t("warnings.checksAt", { step: failedStepOf(latestChecks), target })
-                  : t("warnings.checksAlone", { target })}
-              </Consequence>
-            )}
-            {marked.length > 0 && (
-              <Link
-                {...projectEditorLink(project.slug, { branch: source, path: marked[0] as string })}
-                className={buttonVariants()}
-                onClick={() => onOpenChange(false)}
-              >
-                {t("merge.settle")}
-              </Link>
-            )}
-            {refused !== undefined && dev !== undefined && (
-              <Consequence
-                tone="warning"
-                title={t("fixMigration:refused.title", {
-                  environment: dev.name,
-                  name: refused.name,
-                })}
-              >
-                {t(
-                  refused.count === 0
-                    ? "fixMigration:refused.statementBody"
-                    : "fixMigration:refused.body",
-                  {
-                    environment: dev.name,
-                    count: refused.count,
-                    tables: t("fixMigration:tablesCount", { count: refused.tables }),
-                  },
-                )}
-              </Consequence>
+              <>
+                <p className="text-sm text-muted-foreground">
+                  {t("warnings.markedWhy", { target, source })}
+                </p>
+                <FoldList
+                  groups={[
+                    {
+                      id: "marked",
+                      label: t("warnings.marked", { branch: source, count: marked.length }),
+                      icon: FileWarning,
+                      color: "red",
+                      items: marked.map((path) => ({
+                        key: path,
+                        name: path,
+                        code: true,
+                        alert: true,
+                      })),
+                    },
+                  ]}
+                />
+                <Link
+                  {...projectEditorLink(project.slug, {
+                    branch: source,
+                    path: marked[0] as string,
+                  })}
+                  className={buttonVariants()}
+                  onClick={() => onOpenChange(false)}
+                >
+                  {t("merge.settle")}
+                </Link>
+              </>
             )}
             {rowWarnings.length > 0 && <MigrationWarnings warnings={rowWarnings} target={target} />}
-            {migrationState === "failed" && refused === undefined && (
-              <Consequence tone="warning" title={t("warnings.migration")}>
-                {t("warnings.migrationLine", {
-                  path: migrations.data?.path ?? "",
-                  message: migrations.data?.message ?? "",
-                })}
-              </Consequence>
-            )}
-            {extensionProblems.length > 0 && (
-              <Consequence tone="warning" title={t("warnings.extensions", { target })}>
-                {[...extensionProblems, t("warnings.extensionsWhy", { source, target })].join(" ")}
-              </Consequence>
+            {issues.length > 0 && (
+              <FoldList
+                groups={[
+                  {
+                    id: "settle",
+                    label: t("warnings.settle"),
+                    icon: TriangleAlert,
+                    color: "amber",
+                    items: issues,
+                  },
+                ]}
+              />
             )}
             {extensionFixes.length > 0 && compared !== undefined && target !== undefined && (
               <MergeFixes
@@ -382,16 +431,6 @@ export function BranchMergeDialog({
                   void comparison.refetch();
                 }}
               />
-            )}
-            {extensionConflict && (
-              <Consequence tone="warning" title={t("warnings.extensionsConflict")}>
-                {t("warnings.extensionsConflictLine", { target })}
-              </Consequence>
-            )}
-            {migrationState === "unknown" && (
-              <Consequence tone="warning" title={t("warnings.migrationUnknown")}>
-                {t("warnings.migrationUnknownLine", { target })}
-              </Consequence>
             )}
             {waits && (
               <p role="status" className="text-sm text-muted-foreground">

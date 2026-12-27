@@ -137,3 +137,60 @@ describe("permission uses", () => {
     expect(usesWithDrafts(undefined, [])).toEqual([]);
   });
 });
+
+const twoRoutes = `
+import { Controller, Post } from "@nestjs/common";
+import { Requires } from "@neithly/permissions";
+
+@Controller("orders")
+export class OrdersController {
+  @Post(":id/cancel")
+  @Requires("orders.cancel", { idParam: "id" })
+  cancel() {}
+
+  @Post(":id/force-cancel")
+  @Requires("orders.cancel", { idParam: "id" })
+  forceCancel() {}
+}
+`;
+
+describe("what names a use of a permission", () => {
+  it("tells the routes of a controller apart by their method and path", () => {
+    const uses = readFile("apps/api/src/orders/orders.controller.ts", twoRoutes).permissionUses;
+    expect(uses?.map(({ method, label }) => ({ method, label }))).toEqual([
+      { method: "POST", label: "/orders/:id/cancel" },
+      { method: "POST", label: "/orders/:id/force-cancel" },
+    ]);
+  });
+
+  it("names a workflow by its slug", () => {
+    const text = `
+      import { Workflow } from "@repo/workflow";
+      @Workflow({ slug: "cancel-order", name: "Cancel order", version: 1, trigger: { type: "manual" } })
+      export class CancelOrderWorkflow {
+        async run(input: unknown) {
+          await NamedPermissions.checkPermission({ permission: "orders.cancel", user: input.user });
+        }
+      }`;
+    expect(
+      readFile("apps/api/src/orders/cancel-order.workflow.ts", text).permissionUses?.[0],
+    ).toMatchObject({ kind: "workflow", label: "cancel-order" });
+  });
+
+  it("puts the file of an event under events, named by the event", () => {
+    const text = `
+      import { defineEvent } from "@repo/workflow";
+      import { z } from "zod";
+      export const deliveryFailed = defineEvent("delivery.failed", { schema: z.object({ id: z.string() }) });
+      export const check = can(user, "delivery.cancel");`;
+    const use = readFile("apps/api/src/events/delivery-failed.event.ts", text).permissionUses?.[0];
+    expect(use).toMatchObject({ name: "delivery.cancel", kind: "event" });
+  });
+
+  it("leaves a use in code with no label", () => {
+    const text = `export const ok = can(user, "invoices.export");`;
+    const use = readFile("apps/api/src/orders/orders.service.ts", text).permissionUses?.[0];
+    expect(use).toMatchObject({ kind: "code" });
+    expect(use?.label).toBeUndefined();
+  });
+});

@@ -19,6 +19,7 @@ export type { Cell, ChoiceOption, Icon, SlotId, Tone } from "./fields";
 export {
   badge,
   callout,
+  typedTable,
   columns,
   heading,
   iff,
@@ -37,7 +38,7 @@ export { picker, simulate } from "./simulate";
 export { tree } from "./tree";
 export type { TreeOptions } from "./tree";
 export { column, grid, heatmap } from "./grid";
-export type { GridRows, HeatStep } from "./grid";
+export type { GridRows, HeatStep, RowEditing } from "./grid";
 export { byColumn, byField, byId, byRow, every, project, rowOf } from "./refs";
 export type { Column, Field, ListRef, Place as DataPlace, Row } from "./refs";
 export { extend, screen, screenFiles } from "./screen";

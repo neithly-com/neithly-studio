@@ -60,7 +60,7 @@ Add a tag with Enter or a comma, remove one with Backspace in the empty field; t
 
 ## The settings
 
-Anything that deletes or discards asks first, and says what is lost (red), what to check (amber) and what stays (green).
+Anything that deletes or discards asks first, and says what is lost and what stays, in short lines or in groups you open when there is a lot to read.
 
 Two projects never take one name, whatever its case: the field says so, and nothing is saved until
 another is typed.

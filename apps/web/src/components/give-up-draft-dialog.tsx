@@ -2,12 +2,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { Undo2 } from "lucide-react";
 import { useTranslation, Trans } from "react-i18next";
 
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 
@@ -43,6 +38,7 @@ export function GiveUpDraftDialog({
       className="flex w-[min(calc(100vw-2rem),28rem)] flex-col gap-4 p-5"
     >
       <ConfirmHeading
+        plain
         title={
           <Trans
             t={t}
@@ -53,9 +49,7 @@ export function GiveUpDraftDialog({
         }
       />
       <Consequences>
-        <Consequence tone="lost" title={t("shell:confirmation.lost")}>
-          {t("drafts.discardHint")}
-        </Consequence>
+        <p className="text-sm text-muted-foreground">{t("drafts.discardHint")}</p>
       </Consequences>
       <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />}>{t("drafts.keep")}</Dialog.Close>

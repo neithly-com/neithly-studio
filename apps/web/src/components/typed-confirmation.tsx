@@ -2,12 +2,8 @@ import { Dialog } from "@base-ui/react/dialog";
 import { type ReactNode, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
+import { type FoldItem, FoldLines } from "#src/components/fold-list";
 import { errorMessage, FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
@@ -16,19 +12,17 @@ import { InlineCode } from "#src/components/ui/inline-code";
 import { Input } from "#src/components/ui/input";
 
 /**
- * A confirmation that waits for the name of what it touches, in one step: what changes, what
- * stays, then the name, where the place is a protected one (`asksName`). For a deletion of the tool itself, in two steps, `ConfirmDeletion`.
+ * A confirmation that waits for the name of what it touches, in one step: what changes and what
+ * stays, as plain lines under an optional sentence (`FoldLines`), then the name, where the place is a protected one (`asksName`). For a deletion of the tool itself, in two steps, `ConfirmDeletion`.
  */
 export function TypedConfirmation({
   open,
   onClose,
   title,
   name,
-  risk,
   tone = "lost",
-  lostTitle,
-  lost,
-  kept,
+  intro,
+  lines,
   asksName = true,
   action,
   failureSaid = errorMessage,
@@ -40,13 +34,12 @@ export function TypedConfirmation({
   title: string;
   /** What is typed, with its capitals. */
   name: string;
-  risk: "lost" | "warning";
-  /** Whether something is lost, in red with a red button, or opened, in amber. */
+  /** Whether something is lost, a red button, or only opened, a plain one. */
   tone?: "lost" | "warning";
-  lostTitle: string;
-  lost: ReactNode | ReactNode[];
-  /** What stays; nothing when it is not known. */
-  kept?: ReactNode | ReactNode[];
+  /** A sentence before the lines, when they do not say it all. */
+  intro?: string;
+  /** What changes and what stays, one line each with what becomes of it as its tag. */
+  lines: readonly FoldItem[];
   asksName?: boolean;
   action: ReactNode;
   /** A refusal keeps the dialog open and says why. */
@@ -56,7 +49,7 @@ export function TypedConfirmation({
   /** What takes the focus once closed, when what opened it may be gone. */
   finalFocus?: Parameters<typeof DialogShell>[0]["finalFocus"];
 }) {
-  const { t } = useTranslation(["environments", "common", "shell"]);
+  const { t } = useTranslation(["environments", "common"]);
   const id = useId();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -101,16 +94,10 @@ export function TypedConfirmation({
           if (ready) void confirm();
         }}
       >
-        <ConfirmHeading title={title} target={name} risk={risk} />
+        <ConfirmHeading plain title={title} target={name} />
         <Consequences>
-          <Consequence tone={tone} title={lostTitle}>
-            {lost}
-          </Consequence>
-          {kept !== undefined && (
-            <Consequence tone="kept" title={t("shell:confirmation.kept")}>
-              {kept}
-            </Consequence>
-          )}
+          {intro !== undefined && <p className="text-sm text-muted-foreground">{intro}</p>}
+          <FoldLines items={lines} />
         </Consequences>
         {asksName && (
           <Field>

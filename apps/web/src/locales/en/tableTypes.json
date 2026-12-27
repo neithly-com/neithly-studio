@@ -53,14 +53,16 @@
   "leave": {
     "title": "Remove the type {{type}}?",
     "titleChange": "Replace the type {{type}}?",
-    "warning": "What will stop working",
-    "users_one": "{{extensions}} will no longer find the people of the project: signing in stops until a table has this type.",
-    "users_other": "{{extensions}} will no longer find the people of the project: signing in stops until a table has this type.",
-    "other_one": "{{extensions}} will no longer find its rows until a table has this type.",
-    "other_other": "{{extensions}} will no longer find their rows until a table has this type.",
-    "kept": "The table, its columns and its rows stay.",
+    "kept": "The table, its columns and its rows",
     "confirm": "Remove the type",
-    "confirmChange": "Replace the type"
+    "confirmChange": "Replace the type",
+    "users_one": "It no longer finds the people of the project, until a table has this type.",
+    "users_other": "They no longer find the people of the project, until a table has this type.",
+    "other_one": "It no longer finds its rows until a table has this type.",
+    "other_other": "They no longer find their rows until a table has this type.",
+    "usersTag": "Sign-in stops",
+    "otherTag": "Rows not found",
+    "keptTag": "Kept"
   },
   "form": {
     "reading": "Reading the type of the table…",

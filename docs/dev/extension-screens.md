@@ -132,13 +132,27 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   reads it, as it reads the rest of the code (`permissionUses` of the element index, ADR 0020): the
   names written as strings in `@Requires("…")`, `can("…")`, `canSome("…")`, `assertCan("…")` or
   `{ permission: "…" }` (the check node), in the controllers, the services and the element files of
-  the branch; the console reads the drafts of those files too, committed or not. The cell draws one icon per kind of place, with a shape of its own: route,
-  workflow, event (a workflow an event starts), scheduled start (a workflow the clock starts) and code
-  (any other file the index reads: a function, an event, a table, a module, a service). Over an icon, a tooltip
-  says the kind and how many files, lists the first three and counts the others ("and 6 others"). A
-  row for which the tool found no use shows a dash that says so, never "unused": the tool does not
-  read every file, so a use may exist elsewhere. The names come from strings only: a constant or a
-  template with `${}` is not read.
+  the branch; the console reads the drafts of those files too, committed or not. The cell is one
+  icon button, with no legend; it opens a dialog, « What uses `orders.cancel` », with the places in
+  the folding list of the add dialog of an extension (`FoldList`): a group per kind (routes,
+  workflows, events, scheduled starts, code). Each line is named by what it is, so that two places of
+  a file are told apart: a route by its method and path, a workflow by its slug, an event by its
+  name, code by its file; the file and the line are said over the line. A file of an event is read
+  as the place of that event, not as code. A permission for which the
+  tool found no use has a muted button, and its dialog says so in a sentence, never "unused": the
+  tool does not read every file, so a use may exist elsewhere. The names come from strings only: a
+  constant or a template with `${}` is not read.
+- `rows.fields`, `rows.add`, `rows.editable` and `rows.removable`, on a table whose rows are those of
+  an array of a document of the extension (not another's, which is only read), make the table the
+  one place where those rows are listed and changed. `fields` (one to four `field` components, their
+  paths inside the row) are drawn as columns after the title, as plain text; `editable` puts a pencil
+  on each row that turns the title and the fields into inputs (a `select`, with `options` or
+  `from: { "tool": "tables" }`, is a list), written as one change of the document by a check and
+  dropped by a cross. `add: { "label", "default" }` puts a button above the table that opens an empty
+  row on top, with the same check and cross; `default` may hold `{ "$generate": "id" }`. A row needs
+  a title, and no other row may have it (it is what the code asks for): the check is off until then.
+  `removable` puts a trash on each row, which removes it at once, as in a `list`; what the other
+  columns hold for that row (the rights of the roles) is left in their own documents.
 - `layout: "table"` on a `list` draws its items as the rows of a table: the fields of an item side by
   side, their `label` written once as the header of their column (and kept as the accessible name of
   each field), the remove button at the end of the row. The default, `stack`, shows each item as a
@@ -364,6 +378,25 @@ which table holds them (the table of type Users, ADR 0100), lists it by its iden
 display-name column, and falls back on `auth_users` (`id`, `name`) when Dev says none or cannot be asked.
 It needs the revision of the admin API that says it, else the fallback stands. The SDK writes it
 `picker("person", "Person", { tool: "people" })`, and `simulate({ choose })` takes it as well.
+
+### A table read by its type
+
+An extension that asks for a table type (`tableType("Groups", …)`, ADR 0100) reads the table the project
+marked with it, whatever it is called, by the bare name of its own type (`groups`), in three forms:
+
+- `"rows": { "tool": "type", "type": "groups" }` in a `picker` or a `simulate`: the rows of that table,
+  by its identifier and the column that answers the need `name` (else its first display-name column). The
+  SDK writes it `picker("group", "Group", { tool: "type", type: "groups" })`.
+- `"from": { "tool": "tables", "type": "groups" }` in a `select` field: the options are that table
+  alone, and none while the project has not marked one.
+- `{ "type": "typed-table", "tableType", "label", "needs"? }`, read only: the marked table (a link to
+  the Database page of Dev) and the column that answers each need in `needs`, or a sentence saying that
+  the project has not marked one. The SDK writes it `typedTable("Groups", "groups", ["name"])`.
+
+The type is the extension's own: the key is `<extension>:<type>`, built from the screen's extension.
+A type the extension can do without (`optional: true`, ADR 0100) is read the same way: it gives no row while
+no table has it, and `typed-table` says so.
+Use these before asking the developer for a table name (`docs/user/guides/write-an-extension.md`).
 
 ## Simulation (`simulate`)
 

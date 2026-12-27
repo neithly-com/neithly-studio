@@ -644,8 +644,7 @@ describe("the rows of a table, written from the tab Données", () => {
     await screen.getByRole("button", { name: "Supprimer 2 lignes" }).click();
 
     const dialog = screen.getByRole("alertdialog", { name: "Supprimer 2 lignes de orders ?" });
-    await expect.element(dialog.getByText(ORDER)).toBeVisible();
-    await expect.element(dialog.getByText(SECOND)).toBeVisible();
+    await expect.element(dialog.getByText(`${ORDER}, ${SECOND}`)).toBeVisible();
     await expect
       .element(dialog.getByText("Elles sont supprimées de la base de Local. Cela ne s'annule pas."))
       .toBeVisible();
@@ -1787,22 +1786,35 @@ describe("what deleting a row does to the rows that point at it", () => {
     [
       "cascade",
       "2 lignes de orders renvoient à celle-ci par product_id : elles seront supprimées avec elle.",
+      "Lignes supprimées",
     ],
     [
       "set null",
       "2 lignes de orders renvoient à celle-ci par product_id : leur colonne product_id sera vidée.",
+      "Lignes modifiées",
     ],
     [
       "set default",
       "2 lignes de orders renvoient à celle-ci par product_id : leur colonne product_id reprendra sa valeur par défaut.",
+      "Lignes modifiées",
     ],
-  ] as const)("says what %s does to the orders of a product deleted", async (onDelete, said) => {
-    worker.use(getReadEnvironmentHealthMockHandler(healthAt(15)));
-    orderKeyDoes(onDelete);
-    const { dialog } = await askToDelete([PRODUCT]);
+  ] as const)(
+    "says what %s does to the orders of a product deleted",
+    async (onDelete, said, group) => {
+      worker.use(getReadEnvironmentHealthMockHandler(healthAt(15)));
+      orderKeyDoes(onDelete);
+      const { dialog } = await askToDelete([PRODUCT]);
 
-    await expect.element(dialog.getByText(said, { exact: false })).toBeVisible();
-  });
+      await expect.element(dialog.getByText(said, { exact: false })).toBeVisible();
+      // Each line falls in the group of what it does; the rows asked are always deleted.
+      await expect.element(dialog.getByText(group, { exact: true })).toBeVisible();
+      await expect.element(dialog.getByText("Lignes qui s'y opposent")).not.toBeInTheDocument();
+      // The count of that group: the row and the 2 that go with it by cascade, else the 2 changed.
+      await expect
+        .element(dialog.getByText(onDelete === "cascade" ? "3" : "2", { exact: true }))
+        .toBeVisible();
+    },
+  );
 
   it("counts the orders of several products in one request (revision 15)", async () => {
     worker.use(getReadEnvironmentHealthMockHandler(healthAt(15)));
