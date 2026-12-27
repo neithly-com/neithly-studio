@@ -880,6 +880,30 @@ describe("updating a module of a project", () => {
     expect(downloads).toEqual([`alice/extensions@${"b".repeat(40)}`]);
   });
 
+  it("says which routes move under the prefix of the project when the update rewrites its runtime (#1977)", async () => {
+    const body = { branch: "main", apps: ["api"], settings: {} };
+    const project = {
+      ...withOldHello("export default 0;\n"),
+      "apps/api/src/main.ts": 'app.setGlobalPrefix("api");\n',
+      // The copy of the runtime the project holds is not the one the tool brings.
+      "packages/extension-sdk/src/nestjs/extension-routes.ts": "// older\n",
+    };
+    const preview = await service(project).extensions.preview("p", "alice--hello", body);
+    expect(preview.addressChanges).toEqual([
+      { extension: "Hello", routes: 1, before: "/", after: "/api" },
+    ]);
+    // A project that holds no copy of the runtime of its own: nothing of it is rewritten.
+    const { "packages/extension-sdk/src/nestjs/extension-routes.ts": __, ...noRuntime } = project;
+    expect(
+      (await service(noRuntime).extensions.preview("p", "alice--hello", body)).addressChanges,
+    ).toEqual([]);
+    // With no prefix nothing moves.
+    const { "apps/api/src/main.ts": _, ...unprefixed } = project;
+    expect(
+      (await service(unprefixed).extensions.preview("p", "alice--hello", body)).addressChanges,
+    ).toEqual([]);
+  });
+
   it("raises a package only the module brought, and refuses once the project uses it (#1958)", async () => {
     const project = {
       ...PROJECT,
@@ -1453,5 +1477,25 @@ describe("an extension that sends events (ADR 0097)", () => {
     expect(preview.said).toEqual([
       expect.objectContaining({ message: { code: "stillUses", path: USER, event: "rung" } }),
     ]);
+  });
+});
+
+describe("an extension that asks for a service the project answers (ADR 0104)", () => {
+  it("leaves the file of the project as it is, a draft included", async () => {
+    const file = "apps/api/src/email.answer.ts";
+    const lock = JSON.stringify({ version: 9, extensions: {}, services: { email: "project" } });
+    const add = { branch: "main", apps: ["api"], settings: { loud: false } };
+    const written = async (project: Record<string, string>, drafted?: Record<string, string>) => {
+      const { extensions, commits } = service(
+        { ...PROJECT, [LOCK_FILE]: lock, ...project },
+        { drafted },
+      );
+      await extensions.add("p", "alice--hello", add);
+      return commits[0]!.changes.map((change) => change.path);
+    };
+    // Its file to fill in, once.
+    expect(await written({})).toContain(file);
+    expect(await written({ [file]: "// ours\n" })).not.toContain(file);
+    expect(await written({}, { [file]: "// ours, not committed\n" })).not.toContain(file);
   });
 });

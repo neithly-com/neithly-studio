@@ -11,6 +11,7 @@ import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
 import { WritersOnly } from "#src/components/writers-only";
 import { readAt, writeAt } from "#src/lib/extension-screens";
+import { logFailure } from "#src/lib/log-failure";
 import { retryUnlessEnvironment } from "#src/lib/runs/runs";
 
 export type Answer = "yes" | "no" | "depends";
@@ -120,7 +121,8 @@ export function ScenariosView({
             got: one.got === undefined ? "–" : t(`simulate.verdict.${one.got}`),
           }),
         );
-      } catch {
+      } catch (error) {
+        logFailure(`The scenario ${scenario.id} could not be replayed`, error);
         next[scenario.id] = "error";
       }
     }

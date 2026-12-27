@@ -3,6 +3,8 @@
  * from the older writing, and what changes in its files as they enter a project.
  */
 
+import { withOwnServices } from "./services";
+
 /** The first version of the tool that installs the short writing. */
 export const SHORT_WRITING_SINCE = "2026.12.26";
 
@@ -10,7 +12,8 @@ const FROM_SDK = String.raw`from\s*["'](?:@neithly-com/sdk|@repo/extension-sdk)`
 const PUBLIC_NAME = /from\s*["']@neithly-com\/sdk["'/]/;
 const FROM_TABLE = new RegExp(`${FROM_SDK}/table["']`);
 const FROM_ROOT = new RegExp(`\\bimport\\s*\\{([^{}]*)\\}\\s*${FROM_SDK}["']`, "g");
-const SHORT_NAME = /\b(?:route|node|event|field|reply|error|signIn|roles|hook|check)\b/;
+const SHORT_NAME =
+  /\b(?:route|node|event|field|reply|error|signIn|roles|hook|check|email|files|notify|ai)\b/;
 
 /** Whether a file needs the short functions: an older tool has none to give it. */
 export const isShortWriting = (text: string) =>
@@ -20,6 +23,9 @@ export const isShortWriting = (text: string) =>
 
 /** `table("users", …)`, not `snakeCase.table("basic_auth_users", …)`, which says its whole name. */
 const SHORT_TABLE = /(?<![.\w$])(table\s*\(\s*)(["'`])([a-z][a-z0-9_]*)\2/g;
+
+/** Whether a file declares its table with the short `table`, whose `secret` columns the tool reads. */
+export const isShortTable = (text: string) => FROM_TABLE.test(text);
 
 /** What starts the name of each table of the extension `slug`: `basic_auth_`. */
 export const tablePrefix = (slug: string) => `${slug.replaceAll("-", "_")}_`;
@@ -86,8 +92,8 @@ function withNamesPrefix(text: string, slug: string, kept: ReadonlySet<string>) 
 const PUBLIC_IMPORT = /(\bfrom\s*|\bimport\s*(?:\(\s*)?)(["'])@neithly-com\/sdk(?=["'/])/g;
 
 /**
- * A file of the extension `slug` as a project holds it: its tables under their whole name, and the
- * SDK imported from the copy of the project, which its applications bundle, rather than under the
+ * A file of the extension `key` as a project holds it: its tables under their whole name, what it
+ * asks of the project under its key, and the SDK imported from the copy of the project, which its applications bundle, rather than under the
  * name an author installs it by. The same for the version before, so that a merge compares alike.
  * `kept`: the enums and indexes the database of the project has under the name the author wrote,
  * put there by a tool that did not add to them; another name would have the migration make them again.
@@ -95,12 +101,13 @@ const PUBLIC_IMPORT = /(\bfrom\s*|\bimport\s*(?:\(\s*)?)(["'])@neithly-com\/sdk(
 export function asInstalled(
   path: string,
   text: string,
-  slug: string,
+  { slug, key }: { slug: string; key: string },
   kept: ReadonlySet<string> = new Set(),
 ) {
   if (!/\.tsx?$/.test(path)) return text;
   const imported = text.replace(PUBLIC_IMPORT, "$1$2@repo/extension-sdk");
-  if (!path.endsWith(".table.ts") || !namesPrefixed(text)) return imported;
+  if (!path.endsWith(".table.ts")) return withOwnServices(imported, key);
+  if (!namesPrefixed(text)) return imported;
   return withNamesPrefix(withTablePrefix(imported, slug), slug, kept);
 }
 

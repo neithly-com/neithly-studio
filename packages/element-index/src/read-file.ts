@@ -9,6 +9,7 @@ import { takesCaller } from "./caller-type";
 import { blockCalls, callsHttp, checkClass, checkDefinedRun, nodeCallsIn } from "./checks";
 import { decidedWrites } from "./decided-writes";
 import { runFollows } from "./event-schema";
+import { readTexts } from "./extension-texts";
 import { readPermissionUses, type PermissionUseKind } from "./permission-uses";
 import { withoutExtension } from "./places";
 import {
@@ -1193,6 +1194,8 @@ export function readFile(path: string, text: string): IndexedFile {
       eventConstants,
     };
   }
+  const texts = kind === undefined ? readTexts(path, text) : undefined;
+  if (texts) return { path, elements: [], modules: [], imports: {}, problems, texts };
   if (kind === undefined) return { path, elements: [], modules: [], imports: {}, problems };
   const source = sourceOf(text);
   const imports = importsOf(source);

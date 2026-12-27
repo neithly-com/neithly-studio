@@ -1,3 +1,5 @@
+import type { Translations } from "@repo/words";
+
 import type { PermissionUse } from "./permission-uses";
 import type { RouteAccess } from "./route-access";
 import type { IndexedRoute } from "./routes";
@@ -967,6 +969,8 @@ export interface IndexedFile {
   nodeFunctions?: NodeFunction[];
   /** The constants it exports for the events of the extensions; none in another file. */
   eventConstants?: EventConstant[];
+  /** What a file of an extension says of its texts: their language, or their translations. */
+  texts?: { extension: string; base?: string; translations?: Translations };
   modules: IndexedModule[];
   /** The names this file imports, and where from. */
   imports: Record<string, string>;
