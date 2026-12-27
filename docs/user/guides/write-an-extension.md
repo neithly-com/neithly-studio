@@ -1,6 +1,6 @@
 # Write an extension, from the first command to the publication
 
-This guide follows one extension, `ada/word-tools`, from an empty folder to its release. Every code block marked "from `fixtures/guide`" is a real file: the CI type-checks it against the SDK, and a test fails if this page and the file differ.
+This guide follows one extension, `ada/word-tools`, from an empty folder to its release. Every code example is a real file of `fixtures/guide`: the CI type-checks it against the SDK, and a test fails if this page and the file differ.
 
 ## 1. Start
 
@@ -9,7 +9,7 @@ pnpm neithly-studio extension init word-tools --id ada/word-tools --model nodes
 cd word-tools && npm install
 ```
 
-`init` writes `extension.json`'s source, `extension.ts`, a placeholder icon and examples. Everything an extension contributes is found by the suffix of its file: `*.route.ts`, `*.node.ts`, `*.table.ts`, `*.provider.ts`, `*.hook.ts`. Any other file is free code. Only `extension.ts` is required.
+`init` writes `extension.ts`, a placeholder icon and examples. Everything an extension contributes is found by the suffix of its file: `*.route.ts`, `*.node.ts`, `*.table.ts`, `*.provider.ts`, `*.hook.ts`. Any other file is free code. Only `extension.ts` is required.
 
 ## 2. Say who it is: `extension.ts`
 
