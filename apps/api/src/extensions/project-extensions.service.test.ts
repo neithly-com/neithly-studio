@@ -10,10 +10,6 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { GitHub } from "#src/extensions/github";
 import type { MarketplaceService } from "#src/extensions/marketplace.service";
 import {
-  bellModule,
-  chimeModule,
-  echoFile,
-  eventFile,
   hashModule,
   hookModule,
   officialModule,
@@ -24,6 +20,12 @@ import {
 } from "#src/extensions/modules.fixture";
 import { ProjectExtensionsService } from "#src/extensions/project-extensions.service";
 import { sdkFiles } from "#src/extensions/sdk-files";
+import {
+  bellModule,
+  chimeModule,
+  echoFile,
+  eventFile,
+} from "#src/extensions/workflow-modules.fixture";
 import type { ApplicationsService } from "#src/projects/applications.service";
 import type { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import type { DraftsService } from "#src/projects/branches/drafts.service";
