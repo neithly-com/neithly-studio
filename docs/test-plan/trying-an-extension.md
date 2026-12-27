@@ -27,3 +27,9 @@
 | D     | An extension without a `test` script says there is nothing to run, and passes.                                        | covered: `cli/check-extension.test.ts`           |
 | N     | An extension with tables has its tables made on a database and its migration made, and the database is stopped after. | covered: `cli/check-extension.test.ts`           |
 | E     | Levels 2 and 3 without `pnpm` or the network say which command failed.                                                | not covered: the commands are faked in the tests |
+
+## Guide to write an extension (#1863)
+
+| Use case                            | Nominal                                                                                                                                                                               | Invalid input                                   | Environment                                                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| The guide's examples are real files | `packages/extension-sdk/src/guide-examples.test.ts`: each code block of the guide (English and French) equals its file in `fixtures/guide`; `typecheck` compiles them against the SDK | A block edited in the page alone fails the test | `scripts/npm-packages.ts` runs `init`, `check` on each model in the CI, the path the guide's first steps follow |
