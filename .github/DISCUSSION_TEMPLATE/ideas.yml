@@ -1,0 +1,26 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search the discussions and the [roadmap](https://github.com/neithly-com/neithly-studio/blob/main/ROADMAP.md)
+        first, and vote with a reaction if the idea is already there. An idea that is agreed on
+        becomes an issue.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you cannot do today, or do badly.
+    validations:
+      required: true
+  - type: textarea
+    id: who
+    attributes:
+      label: Who needs it
+      description: Who runs into it, and how often.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Your solution
+      description: How you would like it to work. Leave it empty if you only know the problem.

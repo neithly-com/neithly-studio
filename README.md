@@ -11,7 +11,7 @@ A self-hosted tool to build applications: draw the workflows, keep the code. Beh
 plain TypeScript repository (NestJS, PostgreSQL, a small workflow engine) that you can open in your
 own editor, change, and host where you like.
 
-[Discord](https://discord.gg/fVkY9T5tPs) · [User guide](docs/user/README.md) ·
+[Discussions](https://github.com/neithly-com/neithly-studio/discussions) · [Discord](https://discord.gg/fVkY9T5tPs) · [User guide](docs/user/README.md) ·
 [Installation](docs/user/installation.md) · [Roadmap](ROADMAP.md) ·
 [Contributing](CONTRIBUTING.md)
 
@@ -79,9 +79,11 @@ updates and backups, follow the [installation guide](docs/user/installation.md).
 
 ## Community
 
-Questions, ideas and bug reports are welcome on the [Discord server](https://discord.gg/fVkY9T5tPs).
-You can also open an [issue](https://github.com/neithly-com/neithly-studio/issues). Never post a
-password, a token or an API key there.
+- **Questions and ideas:** [GitHub Discussions](https://github.com/neithly-com/neithly-studio/discussions). Answers stay there for the next person to find.
+- **Bugs and decided work:** [issues](https://github.com/neithly-com/neithly-studio/issues).
+- **Talking live:** the [Discord server](https://discord.gg/fVkY9T5tPs).
+
+Never post a password, a token or an API key in any of them.
 
 ## Status
 

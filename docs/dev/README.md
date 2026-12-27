@@ -7,6 +7,7 @@ For people who work on the tool itself. The [user guide](../user/README.md) says
 - [Screens in images](screens.md): compare the console before and after a refactor, pixel by pixel.
 - [Screens of an extension](extension-screens.md): texts by key, `locales/`.
 - [Translations](translations.md): the texts, the glossary, how to add a language.
+- [Discussions](discussions.md): where questions and ideas go, and the forms.
 - [Issues](issues.md): epics, features, tasks, and how their status follows the code.
 - [Releases](releases.md): the branches, the image, an update in production.
 - [Interface](interface.md): how the pages and the controls of the console look and respond.

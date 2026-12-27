@@ -1,9 +1,10 @@
 # Contributing
 
 Thank you for your interest. Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).
-Bug reports and ideas are welcome as [issues](https://github.com/neithly-com/neithly-studio/issues)
-or on [Discord](https://discord.gg/fVkY9T5tPs). For anything larger than a small fix, open an issue
-first, so that we agree on the idea before you write it.
+Bugs are welcome as [issues](https://github.com/neithly-com/neithly-studio/issues). Questions and
+ideas go in [Discussions](https://github.com/neithly-com/neithly-studio/discussions), and a quick chat on [Discord](https://discord.gg/fVkY9T5tPs). For
+anything larger than a small fix, agree on the idea first (a discussion, then an issue), before you
+write it.
 
 ## Run the tool
 
