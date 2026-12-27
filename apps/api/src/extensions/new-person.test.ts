@@ -1,4 +1,4 @@
-import type { InstallResult } from "@repo/extensions/apply";
+import { type InstallResult, LOCK_FILE } from "@repo/extensions/apply";
 import { describe, expect, it } from "vitest";
 
 import { writeNewPerson } from "./new-person";
@@ -48,7 +48,7 @@ function resultOf(lock: Record<string, unknown> = {}) {
   return {
     problems: [] as string[],
     warnings: [] as string[],
-    changes: [] as { path: string; content: string | null }[],
+    changes: [{ path: LOCK_FILE, content: "{}" }] as { path: string; content: string | null }[],
     lock: {
       version: 10,
       extensions: { "acme--login": { apps: ["api"], people: [{ name: "email" }] } },
@@ -68,16 +68,25 @@ describe("writing the workflow New person at the first add (#2002)", () => {
     );
     expect(result.problems).toEqual([]);
     const paths = result.changes.map((change) => change.path).toSorted();
-    expect(paths).toEqual([
-      "apps/api/src/app.module.ts",
-      "apps/api/src/people/people.module.ts",
-      "apps/api/src/people/workflows/new-person.workflow.ts",
-    ]);
+    expect(paths).toEqual(
+      [
+        LOCK_FILE,
+        "apps/api/src/app.module.ts",
+        "apps/api/src/people/people.module.ts",
+        "apps/api/src/people/workflows/new-person.workflow.ts",
+      ].toSorted(),
+    );
     const text = result.changes.find((change) => change.path.endsWith(".workflow.ts"))?.content;
     expect(text).toContain(".values({ courriel: input.email, pseudo: input.name })");
     expect(text).toContain("clientsTable");
     expect(result.lock.newPerson).toEqual({
       file: "apps/api/src/people/workflows/new-person.workflow.ts",
+    });
+    // The lock file of the commit says it too: the next add would write it over the project's own.
+    const saved = result.changes.find((change) => change.path === LOCK_FILE)?.content;
+    expect(JSON.parse(saved ?? "{}")).toMatchObject({
+      version: 12,
+      newPerson: result.lock.newPerson,
     });
   });
 
@@ -89,7 +98,7 @@ describe("writing the workflow New person at the first add (#2002)", () => {
       branch(`{ email: "courriel", name: "pseudo" }`),
       read,
     );
-    expect(result.changes).toEqual([]);
+    expect(result.changes).toEqual([{ path: LOCK_FILE, content: "{}" }]);
   });
 
   it("refuses the add, naming the field, when the table has no column for it", async () => {
@@ -98,13 +107,13 @@ describe("writing the workflow New person at the first add (#2002)", () => {
     expect(result.problems).toEqual([
       expect.stringMatching(/clients has no column for email, which every way to sign in sends/),
     ]);
-    expect(result.changes).toEqual([]);
+    expect(result.changes).toEqual([{ path: LOCK_FILE, content: "{}" }]);
   });
 
   it("writes nothing when no extension asks for the people", async () => {
     const result = resultOf({ extensions: { other: { apps: ["api"] } } });
     await writeNewPerson(result, ["other"], branch(`{ email: "courriel", name: "pseudo" }`), read);
-    expect(result.changes).toEqual([]);
+    expect(result.changes).toEqual([{ path: LOCK_FILE, content: "{}" }]);
     expect(result.problems).toEqual([]);
   });
 });

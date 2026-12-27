@@ -31,7 +31,7 @@ export function missingFields(columns: Readonly<Record<string, string | undefine
   return REQUIRED_FIELDS.filter((field) => columns[field] === undefined);
 }
 
-const identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const identifier = /^(?!__proto__$)[A-Za-z_][A-Za-z0-9_]*$/;
 
 /**
  * The file of the workflow, for the table of the people. It adds the row of the person and answers its
@@ -41,9 +41,11 @@ export function newPersonSource(table: PeopleTable) {
   const names = [table.export, table.id, ...Object.values(table.columns)];
   const bad = names.find((name) => !identifier.test(name));
   if (bad !== undefined) throw new Error(`${bad} is not a name the workflow can write`);
-  const values = NEW_PERSON_FIELDS.map(
-    (field) => `${table.columns[field] ?? field}: input.${field}`,
-  );
+  // A field with no column in the table is taken and left: the name has no place in every table.
+  const values = NEW_PERSON_FIELDS.flatMap((field) => {
+    const column = table.columns[field];
+    return column === undefined ? [] : [`${column}: input.${field}`];
+  });
   return `import { Inject } from "@nestjs/common";
 import { type Db, ${table.export} } from "@repo/db";
 import { Step } from "@repo/workflow";

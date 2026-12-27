@@ -22,6 +22,12 @@ describe("the workflow « New person » (#2002)", () => {
     expect(text).toContain(".returning({ id: usersTable.id })");
   });
 
+  it("leaves out the name when the table has no column for it, which would not compile", () => {
+    const text = newPersonSource({ export: "usersTable", id: "id", columns: { email: "mail" } });
+    expect(text).toContain(".values({ mail: input.email })");
+    expect(text).not.toContain("input.name }");
+  });
+
   it("declares the same two fields whatever the table", () => {
     const other = newPersonSource({
       export: "peopleTable",
@@ -34,6 +40,9 @@ describe("the workflow « New person » (#2002)", () => {
 
   it("refuses a name that is not an identifier, which would write code of someone else", () => {
     expect(() => newPersonSource({ ...table, export: "x; drop()" })).toThrow(/not a name/);
+    expect(() => newPersonSource({ ...table, columns: { email: "__proto__" } })).toThrow(
+      /not a name/,
+    );
     expect(() => newPersonSource({ ...table, columns: { email: "a b", name: "n" } })).toThrow(
       /not a name/,
     );

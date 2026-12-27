@@ -18,11 +18,9 @@ export function createCalledWorkflow(
   const modulePath = modulePathOf(folder);
   const module = made.files.find((file) => file.path === modulePath);
   if (!module) return { refused: `${modulePath} was not written` };
-  const text = listedIn(
-    { path: modulePath, text: module.text },
-    namesOf(slug).className,
-    aliasOf(path)!,
-  );
+  const own = aliasOf(path);
+  if (own === undefined) return { refused: `${path} is not in an application` };
+  const text = listedIn({ path: modulePath, text: module.text }, namesOf(slug).className, own);
   return {
     files: [
       ...made.files.map((file) => (file === module ? { ...file, text } : file)),

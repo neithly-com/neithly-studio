@@ -1,5 +1,6 @@
 import { createCalledWorkflow, typedTablesIn, USERS_TYPE } from "@repo/element-index";
-import type { InstallResult } from "@repo/extensions/apply";
+import { type InstallResult, LOCK_FILE } from "@repo/extensions/apply";
+import { lockText } from "@repo/extensions/lock";
 import { messageText } from "@repo/extensions/messages";
 import { missingFields, NEW_PERSON_SLUG, newPersonSource } from "@repo/extensions/new-person";
 
@@ -64,5 +65,11 @@ export async function writeNewPerson(
   }
   for (const file of made.files) result.changes.push({ path: file.path, content: file.text });
   const written = made.files.find((file) => file.path.endsWith(".workflow.ts"));
-  if (written) result.lock.newPerson = { file: written.path };
+  if (!written) return;
+  result.lock.newPerson = { file: written.path };
+  // The lock was written before: it says now that the workflow is there (version 12), or the next
+  // add would write it again over what the project changed in it.
+  const saved = result.changes.find((change) => change.path === LOCK_FILE);
+  if (saved) saved.content = lockText(result.lock);
+  else result.changes.push({ path: LOCK_FILE, content: lockText(result.lock) });
 }
