@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 
-import { withoutComments } from "../code-text";
+import { withoutComments, withoutTexts } from "../code-text";
 
 /**
  * What the extensions share with each other (ADR 0107), read from their text: an author shares what
@@ -45,18 +45,18 @@ function namesIn(clause: string, code: string): string[] {
 /** A name of the code in a pattern. Not `RegExp.escape`, which the oldest Node of the command lacks. */
 const escaped = (name: string) => name.replaceAll("$", String.raw`\$`);
 
-/** What the code reads of a name: `mail.sendMail`, `mail?.sendMail`. */
+/** What the code reads of a name: `mail.sendMail`, `mail?.sendMail`, and not `"./mail.js"`. */
 const readOf = (name: string, code: string) =>
   [
-    ...code.matchAll(
-      new RegExp(String.raw`(?<![.\w$])${escaped(name)}\s*!?\s*\??\.\s*([\w$]+)`, "g"),
-    ),
+    ...code
+      .replaceAll(/(["'])[^"'\n]*\1/g, '""')
+      .matchAll(new RegExp(String.raw`(?<![.\w$])${escaped(name)}\s*!?\s*\??\.\s*([\w$]+)`, "g")),
   ].map((found) => found[1] ?? "");
 
 /** The extensions a file imports. */
 export function sharedImports(text: string): SharedImport[] {
   if (!text.includes("#extensions/") && !text.includes("/public")) return [];
-  const code = withoutComments(text);
+  const code = withoutTexts(text);
   const found: SharedImport[] = [];
   const add = (id: string, optional: boolean, names: string[]) => {
     const same = found.find((each) => each.id === id && each.optional === optional);
@@ -109,7 +109,7 @@ export function misplacedNames(text: string): string[] {
 export const scopedImports = (text: string): string[] => [
   ...new Set(
     [
-      ...withoutComments(text).matchAll(
+      ...withoutTexts(text).matchAll(
         /(?:\bfrom|\bimport)\s*\(?\s*["']@([a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*)["'/]/g,
       ),
     ].map((each) => each[1] ?? ""),
@@ -118,7 +118,7 @@ export const scopedImports = (text: string): string[] => [
 
 /** Whether a code calls `name`, that of an extension or of what it was taken apart into. */
 export const isCalled = (name: string, text: string) =>
-  new RegExp(String.raw`(?<![\w$])${escaped(name)}\s*(?:\?\.\s*)?\(`).test(withoutComments(text));
+  new RegExp(String.raw`(?<![\w$])${escaped(name)}\s*(?:\?\.\s*)?\(`).test(withoutTexts(text));
 
 /** The files the relative import `specifier` of `path` may name, in the order they are tried. */
 export function filesOf(path: string, specifier: string) {
@@ -131,8 +131,14 @@ export function filesOf(path: string, specifier: string) {
 /** The relative imports of a file: `./send`. */
 export const relativeImports = (text: string) => [
   ...new Set(
-    [
-      ...withoutComments(text).matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["'](\.{1,2}\/[^"']+)["']/g),
-    ].map((each) => each[1] ?? ""),
+    [...withoutTexts(text).matchAll(/(?:\bfrom|\bimport)\s*\(?\s*["'](\.{1,2}\/[^"']+)["']/g)].map(
+      (each) => each[1] ?? "",
+    ),
   ),
 ];
+
+/** What a file shares again whole, `export * from "…"`: no name of it can be read there. */
+export const sharedWhole = (text: string) =>
+  [...withoutTexts(text).matchAll(/(?<![.\w$])export\s*\*\s*from\s*["']([^."'][^"']*)["']/g)].map(
+    (each) => each[1] ?? "",
+  );

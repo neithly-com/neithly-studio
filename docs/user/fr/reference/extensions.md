@@ -196,6 +196,8 @@ await mail?.sendMail({ to, subject, text });
 
 - L'outil refuse de mettre à jour une extension vers une version sans une fonction qu'une autre utilise.
 - Deux extensions ne peuvent pas s'importer l'une l'autre, même avec `optional` : mettez ce qu'elles partagent dans une troisième.
+- Une extension lue avec `optional` ne s'importe nulle part ailleurs, pas même avec `import type` : votre code ne compilerait plus sans elle.
+- Pour partager à nouveau ce qui vient d'une autre extension, nommez-le : `export { sendMail } from "#extensions/neithly-com/mail"`, jamais `export *`.
 - Une fonction partagée ne reçoit ni les réglages ni la base de son extension : celui qui l'appelle les lui passe. Si elle a besoin de ses propres réglages, prêtez plutôt un service.
 - `extension.json` garde les relations que vous écrivez à la main ; un import ajoute seulement la sienne. Retirez la ligne d'une extension que vous n'importez plus.
 

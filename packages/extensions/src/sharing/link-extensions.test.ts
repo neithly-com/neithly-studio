@@ -146,6 +146,28 @@ describe("the manifest of an extension that imports others", () => {
   });
 });
 
+describe("the build of an extension that imports others", () => {
+  const problemsOf = (files: Record<string, string>) => written("ada/a", "1.0.0", files).problems;
+
+  it("refuses one that is both needed and optional, even for a type", () => {
+    const problems = problemsOf({
+      "src/a.ts": `import type { Mail } from "#extensions/ada/mail";\n`,
+      "src/b.ts": `const mail = optional("#extensions/ada/mail");\n`,
+    });
+    expect(problems).toEqual([
+      expect.stringMatching(/^src\/b.ts: ada\/mail is read with optional.* in src\/a.ts/),
+    ]);
+  });
+
+  it("asks for the names of what is shared again", () => {
+    const star = (from: string) => problemsOf({ "public.ts": `export * from "${from}";\n` });
+    expect(star("#extensions/ada/mail")).toEqual([
+      expect.stringMatching(/^public.ts: export \* from .* does not say what is shared/),
+    ]);
+    expect(star("./src/a")).toEqual([]);
+  });
+});
+
 describe("installing an extension that imports another", () => {
   it("links it to the package of the other", () => {
     const project = applied(

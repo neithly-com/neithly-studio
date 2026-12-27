@@ -25,7 +25,9 @@ types, under a key its author looked up, once `requires` or `integrates` was wri
   extension: adding or removing the other writes that file again, never the code of the author.
 - **Refused, by name**: a function that `public.ts` does not share, an update that takes away one in
   use, and two extensions that import each other, `optional` included, since no build could order
-  their packages.
+  their packages. `build` also refuses an extension read with `optional` in one file and imported in
+  another, even for a type, since the code would not compile without it; and `export *` from another
+  extension in `public.ts`, whose names could not be read there.
 - **`extension add <owner/name>`** brings the shared files and their types in `.neithly`, out of git;
   `extension.json` keeps the version. `check` compares them with the last release in the range.
 

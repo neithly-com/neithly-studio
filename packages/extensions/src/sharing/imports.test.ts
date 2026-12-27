@@ -50,6 +50,23 @@ const url = "https://example.com"; const x = z.optional("#extensions/ada/c");
     ).toEqual([]);
   });
 
+  it("takes nothing from what a text says", () => {
+    const names = (code: string) =>
+      sharedImports(`const mail = optional("#extensions/ada/mail");\n${code}`).map(
+        ({ id, names: taken }) => [id, ...taken],
+      );
+    expect(names(`emit("mail.sent"); import("./mail.js"); at('x@mail.com'); /mail.gone/;`)).toEqual(
+      [["ada/mail"]],
+    );
+    expect(names("say(`to mail.com: ${mail?.last(`${mail.count}`)}`);")).toEqual([
+      ["ada/mail", "last", "count"],
+    ]);
+    expect(names("say(`to ${mail ? `mail.com ${mail.count}` : `mail.fr`}`);")).toEqual([
+      ["ada/mail", "count"],
+    ]);
+    expect(names(`help('import { a } from "#extensions/ada/b"');`)).toEqual([["ada/mail"]]);
+  });
+
   it("reads the same once installed", () => {
     const text = `import { sendMail } from "#extensions/neithly-com/mail";
 import { optional } from "@neithly-com/sdk";
@@ -66,6 +83,11 @@ import { extensionLinks } from "../extension-links";
 `);
     expect(sharedImports(installed)).toEqual(sharedImports(text));
     expect(withSharedImports("a.ts", text)).toContain(`from "./extension-links"`);
+    const told = `// const chat = optional("#extensions/ada/chat");
+help('import { a } from "#extensions/ada/b"');
+z.optional("#extensions/ada/c");
+`;
+    expect(withSharedImports("a.ts", told)).toBe(told);
   });
 
   it("finds a name that no import holds, or that goes inside an extension", () => {
@@ -124,6 +146,41 @@ export const send = async (mail: Mail) => {
       "shown",
     ]);
     expect(sharedBy({ "src/a.ts": "export const a = 1;" })).toBeUndefined();
+  });
+
+  it("is read without a semicolon, and however it is declared", () => {
+    const shared = sharedBy({
+      "public.ts": `import { made } from "./made"
+export const first = 1, second: Map<string, number> = new Map<string, number>()
+export const { a, b: renamed, c = 2, ...rest } = made()
+export const [head, { deep }] = made()
+export const send = async (to: string) => {
+  const inside = 1
+  return to
+}
+export const generic = <A, B = A>(one: A, two: B) => one
+export const curried =
+  async (to: string) => to
+export type Level =
+  | "low"
+  | "high"
+export const enum Kind { A, B }
+export var old = 1
+export function* each(): Generator<number> {
+  yield 1
+}
+export const quoted = (cell: string) =>
+  /["\`]/.test(cell) ? \`\${cell.replaceAll("\`", "'")}\` : cell
+export default { a: 1 }
+`,
+    })!;
+    expect([...shared.keys()].toSorted()).toEqual(
+      "Kind Level a c curried deep default each first generic head old quoted renamed rest second send"
+        .split(" ")
+        .toSorted((one, two) => (one < two ? -1 : 1)),
+    );
+    expect(shared.get("Level")).toBe(`type Level = | "low" | "high"`);
+    expect(shared.get("send")).toBe("const send = async ( to : string )");
   });
 
   const changed = (path: keyof typeof files, from: string, to: string) => {

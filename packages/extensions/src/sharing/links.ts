@@ -1,29 +1,33 @@
 import { posix } from "node:path";
 
+import { isImportedAfter, mapTokens } from "../code-text";
 import { ID } from "./imports";
 
 /** What the tool writes in the package of an extension that has optional ones: which are there. */
 export const LINKS_FILE = "extension-links.ts";
+
+const NAME = new RegExp(String.raw`^(["'])#extensions\/(${ID})\1$`);
 
 /**
  * A file as an install writes it: each shared import from the package of the extension in the
  * project, and `optional` given the links the tool keeps, which say what is there.
  */
 export function withSharedImports(path: string, text: string) {
-  const linked = text.replace(
-    new RegExp(String.raw`(\bfrom\s*|\bimport\s*\(?\s*)(["'])#extensions\/(${ID})\2`, "g"),
-    (_, before: string, quote: string, id: string) =>
-      `${before}${quote}@repo/${id.replace("/", "--")}/public${quote}`,
-  );
-  const call = new RegExp(
-    String.raw`(?<![.\w$])(optional\s*\(\s*)(["'])(#extensions\/${ID})\2\s*,?\s*\)`,
-    "g",
-  );
-  if (!call.test(linked)) return linked;
+  let isLinked = false;
+  const linked = mapTokens(text, (token, before) => {
+    const id = NAME.exec(token)?.[2];
+    if (id === undefined || !isImportedAfter(before)) return token;
+    if (before[1] !== "optional" || before[0] !== "(") {
+      return token.replace(`#extensions/${id}`, `@repo/${id.replace("/", "--")}/public`);
+    }
+    isLinked = true;
+    return `${token}, extensionLinks`;
+  });
+  if (!isLinked) return linked;
   const to = posix.relative(posix.dirname(path), LINKS_FILE).replace(/\.ts$/, "");
   const from = to.startsWith(".") ? to : `./${to}`;
   // At the end, where no line of the author moves: an import is read before the code all the same.
-  return `${linked.replace(call, "$1$2$3$2, extensionLinks)").trimEnd()}\n\nimport { extensionLinks } from "${from}";\n`;
+  return `${linked.trimEnd()}\n\nimport { extensionLinks } from "${from}";\n`;
 }
 
 export type ExtensionLink = {
