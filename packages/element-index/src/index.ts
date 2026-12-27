@@ -171,6 +171,7 @@ export {
 } from "./keep-version";
 export {
   CONTROLLER_FILE,
+  SERVICE_FILE,
   captures,
   capturedRoutes,
   type IndexedRoute,

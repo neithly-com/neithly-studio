@@ -118,10 +118,10 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   code of the project asks for the permission each row names (its title, `orders.cancel`). The tool
   reads it, as it reads the rest of the code (`permissionUses` of the element index, ADR 0020): the
   names written as strings in `@Requires("…")`, `can("…")`, `canSome("…")`, `assertCan("…")` or
-  `{ permission: "…" }` (the check node), in the controllers and the element files of the branch (a
-  service is not read). The cell draws one icon per kind of place, with a shape of its own: route,
+  `{ permission: "…" }` (the check node), in the controllers, the services and the element files of
+  the branch; the console reads the drafts of those files too, committed or not. The cell draws one icon per kind of place, with a shape of its own: route,
   workflow, event (a workflow an event starts), scheduled start (a workflow the clock starts) and code
-  (any other file the index reads: a function, an event, a table, a module). Over an icon, a tooltip
+  (any other file the index reads: a function, an event, a table, a module, a service). Over an icon, a tooltip
   says the kind and how many files, lists the first three and counts the others ("and 6 others"). A
   row for which the tool found no use shows a dash that says so, never "unused": the tool does not
   read every file, so a use may exist elsewhere. The names come from strings only: a constant or a
