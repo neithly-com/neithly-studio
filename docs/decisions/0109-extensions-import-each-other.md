@@ -56,6 +56,9 @@ flowchart LR
 
 ## Consequences
 
+- The code kept for the runs under way (ADR 0097) reads the links of today, as it reads the tables of
+  today. A workflow that asks around its steps whether an optional extension is there may so take
+  another path when that one comes or goes during a run.
 - The lock does not change: the links are read from the code each time an extension comes or goes.
 - The types come from the compiler of the author, without the npm packages of the other: a type of
   one of them is `any`.

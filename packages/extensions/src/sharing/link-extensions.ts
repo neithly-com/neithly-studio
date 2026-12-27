@@ -1,4 +1,5 @@
 import type { Changes } from "../changes";
+import { KEPT_IN_PACKAGE } from "../event-files";
 import type { Lock } from "../lock";
 import { messageText } from "../messages";
 import { dependenciesOf, withDependencies, withoutDependencies } from "../project-changes";
@@ -70,12 +71,14 @@ export function linkExtensions(changes: Changes, lock: Lock): string[] {
 /**
  * The files `linkExtensions` reads of the extensions of a project, beside those of the ones that
  * change: the package of each (what one needs stays in the application), and the code of what shares
- * functions and of what may import some.
+ * functions and of what may import some. What is kept of a former version may, though the lock says
+ * the relations of the new one only.
  */
 export const sharingFiles = (lock: Lock) =>
   Object.entries(lock.extensions).flatMap(([key, { files, requires, integrates }]) => [
     `packages/${key}/package.json`,
-    ...(files.includes(PUBLIC_FILE) || [...(requires ?? []), ...(integrates ?? [])].length > 0
+    ...(files.some((file) => file === PUBLIC_FILE || file.startsWith(KEPT_IN_PACKAGE)) ||
+    [...(requires ?? []), ...(integrates ?? [])].length > 0
       ? [...files.filter((file) => /\.tsx?$/.test(file)), LINKS_FILE].map(
           (file) => `packages/${key}/${file}`,
         )
