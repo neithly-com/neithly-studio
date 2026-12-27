@@ -2,7 +2,8 @@ name: Release
 
 # A promotion merged into main becomes a release: a tag named by the day, a GitHub Release with
 # the notes of its Conventional Commits (scripts/release.ts), then the image, the installers and a
-# pull request that brings the notes to CHANGELOG.md, each in a job of its own (ADR 0065).
+# pull request that brings the notes to CHANGELOG.md, each in a job of its own (ADR 0065); the PDF
+# manuals are attached by one more.
 on:
   pull_request:
     types: [closed]
@@ -75,6 +76,18 @@ jobs:
       # scripts/workflow-permissions.test.ts checks it.
       actions: read
     uses: ./.github/workflows/desktop.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+
+  # The PDF manuals, attached to the release (docs/dev/pdf-manuals.md). Nothing waits for this job and
+  # `published` does not read it: a manual that fails to build holds the release back from no one.
+  # Run it again alone ("Re-run failed jobs"), or by hand from Actions > Manuals.
+  manuals:
+    needs: release
+    if: needs.release.outputs.tag != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/manuals.yml
     with:
       tag: ${{ needs.release.outputs.tag }}
 
