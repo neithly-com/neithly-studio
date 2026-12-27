@@ -49,7 +49,8 @@ function codeOf(path: string, read: ReadFile) {
 function resolved(file: string, from: string, read: ReadFile) {
   const path = posix.join(posix.dirname(file), from);
   if (path.startsWith("..")) return undefined;
-  return [path, `${path}.ts`, `${path}/index.ts`].find((each) => read(each) !== undefined);
+  const written = path.replace(/\.js$/, ".ts");
+  return [path, `${path}.ts`, `${path}/index.ts`, written].find((each) => read(each) !== undefined);
 }
 
 /** The files of the package that `file` runs with, itself included, but its tables and its events. */
@@ -67,9 +68,26 @@ export function filesOfWorkflow(file: string, read: ReadFile): string[] {
   return [...seen].sort();
 }
 
-/** The names a code uses, not those of the fields it reads: `a.b` uses `a`. */
-const namesIn = (tokens: readonly string[]) =>
-  new Set(tokens.filter((token, index) => /^[A-Za-z_$]/.test(token) && tokens[index - 1] !== "."));
+/** The words of the language, which name nothing, and `async`, which no one takes as a name. */
+const WORDS = new Set(
+  "async await break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof let new null return static super switch this throw true try typeof var void while with yield".split(
+    " ",
+  ),
+);
+
+/**
+ * The names a code uses, not those of the fields it reads: `a.b` uses `a`, and `...a` too. A template
+ * is one token: each of its words counts, those of its text included, for want of telling them apart.
+ */
+function namesIn(tokens: readonly string[]) {
+  const names = new Set<string>();
+  for (const [index, token] of tokens.entries()) {
+    const field = tokens[index - 1] === "." && tokens[index - 2] !== ".";
+    const words = token.includes("`") ? (token.match(/[\w$]+/g) ?? []) : field ? [] : [token];
+    for (const word of words) if (/^[A-Za-z_$]/.test(word) && !WORDS.has(word)) names.add(word);
+  }
+  return names;
+}
 
 /** The code of a handler with each of its steps reduced to its key, whatever it does and is called. */
 function aroundSteps(handler: readonly string[]) {
@@ -105,40 +123,41 @@ function replayed(file: string, read: ReadFile): string | undefined {
   const code = aroundSteps(handler);
   const used = namesIn(code);
 
-  // The rest of its file, when the code around the steps uses something it declares.
+  // The rest of its file, when it holds a name the code around the steps uses: how it is declared, by a
+  // pattern or after another, is not looked at.
   const outside = [...rest.slice(0, at), ...rest.slice(call.end + 1)];
-  const declares = outside.some(
-    (token, index) =>
-      /^(?:const|let|var|function|class|enum)$/.test(outside[index - 1] ?? "") && used.has(token),
-  );
-  // Declared by a pattern, `const { a } = b`: not followed.
-  const patterns = outside.some(
-    (token, index) => /^(?:const|let|var)$/.test(token) && /^[[{]$/.test(outside[index + 1] ?? ""),
-  );
-  const kept = declares || patterns ? outside : [];
+  const there = namesIn(outside);
+  const kept = [...used].some((name) => there.has(name)) ? outside : [];
   for (const name of namesIn(kept)) used.add(name);
 
   const from: string[] = [];
   // Each file is said once, in the order it is met, then by its number: many names may come from it.
-  const targets = new Map<string, number>();
-  const codes = new Map<string, number>();
+  const met = new Map<string, number>();
+  const say = (target: string) => {
+    const left = [target];
+    for (let path = left.pop(); path !== undefined; path = left.pop()) {
+      const known = met.get(path);
+      from.push(known === undefined ? codeOf(path, read) : `${known}`);
+      if (known !== undefined) continue;
+      met.set(path, met.size);
+      for (const each of saidBy(path, read).imports) {
+        const next = resolved(path, each, read);
+        if (next !== undefined && !SHARED.test(next)) left.push(next);
+      }
+    }
+  };
   for (const [name, source] of [...names].sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (!used.has(name)) continue;
     const [quoted = "", what = ""] = source.split("#");
     const path = textOf([quoted]);
     const target = path?.startsWith(".") ? resolved(file, path, read) : undefined;
+    // A file of the package that is not found: what it says is not known.
+    if (target === undefined && path?.startsWith(".")) return undefined;
     if (target === undefined) from.push(`${name} ${source}`);
     else if (SHARED.test(target)) from.push(`${name} ${what} ${target.split("/").at(-1)}`);
     else {
-      const met = targets.get(target);
-      from.push(`${name} ${what} ${met ?? targets.size}`);
-      if (met !== undefined) continue;
-      targets.set(target, targets.size);
-      for (const each of filesOfWorkflow(target, read)) {
-        const known = codes.get(each);
-        from.push(known === undefined ? codeOf(each, read) : `${known}`);
-        if (known === undefined) codes.set(each, codes.size);
-      }
+      from.push(`${name} ${what}`);
+      say(target);
     }
   }
   const { start } = said;

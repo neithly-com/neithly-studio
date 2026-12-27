@@ -106,6 +106,34 @@ describe("the runs under way keep the old code", () => {
     expect(sameRun(FILE, reader(local), reader(after))).toBe(false);
   });
 
+  it.each([
+    ["in a template", `const D = 1;`, "sleep(`${D}d`)", "1;", "7;"],
+    ["spread", `const D = ["1d"];`, "sleep(...D)", `"1d"`, `"7d"`],
+    ["declared after another", `const A = 1, D = "1d";`, "sleep(D)", `"1d"`, `"7d"`],
+    ["declared by a pattern", `const [D] = ["1d"];`, "sleep(D)", `"1d"`, `"7d"`],
+    ["set apart", `let D;\nD = "1d";`, "sleep(D)", `"1d"`, `"7d"`],
+  ])("when a value of its file, %s, changed", (_, line, use, from, to) => {
+    const file = `${line}\n${FILES[FILE]!.replace(`sleep("7d")`, use)}`;
+    const after = { ...FILES, [FILE]: file.replace(from, to) };
+    expect(
+      sameRun(FILE, reader({ ...FILES, [FILE]: file }), reader({ ...FILES, [FILE]: file })),
+    ).toBe(true);
+    expect(sameRun(FILE, reader({ ...FILES, [FILE]: file }), reader(after))).toBe(false);
+  });
+
+  it.each([
+    ["in a template", "./wait", "src/wait.ts", "sleep(`${D}d`)"],
+    ["spread", "./wait", "src/wait.ts", "sleep(...D)"],
+    ["written with the end of its output", "./wait.js", "src/wait.ts", "sleep(D)"],
+    ["read from data", "./wait.json", "src/wait.json", "sleep(D)"],
+  ])("when a value of another file, %s, changed", (_, source, path, use) => {
+    const file = `import { D } from "${source}";\n${FILES[FILE]!.replace(`sleep("7d")`, use)}`;
+    const at = (value: number) =>
+      reader({ ...FILES, [FILE]: file, [path]: `export const D = ${value};\n` });
+    expect(sameRun(FILE, at(1), at(1))).toBe(true);
+    expect(sameRun(FILE, at(1), at(7))).toBe(false);
+  });
+
   it("when its steps are done by a function of another file, which changed", () => {
     const handed = changed(FILE, "pick(input.items)", "pick(step)");
     const after = { ...handed, "src/limit.ts": "export const LIMIT = 5;\n" };
