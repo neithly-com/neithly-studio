@@ -64,6 +64,20 @@ describe("a tag", () => {
     expect(getComputedStyle(tinted).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
   });
 
+  it("takes a palette for the colour of an extension, on the same height as a tone", async () => {
+    const screen = await render(
+      <div>
+        <Tag tone="info">state</Tag>
+        <Tag palette={{ tint: "bg-red-500/15", text: "text-red-700" }}>extension</Tag>
+      </div>,
+    );
+    const tone = screen.getByText("state").element().parentElement;
+    const palette = screen.getByText("extension").element().parentElement;
+    if (!tone || !palette) throw new Error("tags not drawn");
+    expect(palette.getBoundingClientRect().height).toBe(tone.getBoundingClientRect().height);
+    expect(getComputedStyle(palette).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  });
+
   it("cuts a long text and keeps its whole value", async () => {
     const long = "a-very-long-identifier-".repeat(8);
     const screen = await render(

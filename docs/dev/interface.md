@@ -232,7 +232,8 @@ then added. The state of a line is said in a word at its right, drawn as a `Tag`
 (`rounded-md`), one text size (`text-xs`), a 1 px border. `tone` says the state (`neutral`, `info`,
 `success`, `warning`, `danger`, `primary` for the current or latest one, `production`; a tinted tone
 is a light background and a border), `mono` is for what comes from the code, `icon` is drawn at 12 px.
-A long text is cut and keeps its whole value. An enum value is a `ValueChip` (a `Tag` in mono). What is
+A long text is cut and keeps its whole value. An enum value is a `ValueChip` (a `Tag` in mono); an extension is an `ExtensionTag`, a type of table a
+`TypeTag` (a `Tag` with the `palette` of the extension), a required field a `RequiredTag`. What is
 pressed is never a `Tag`: a choice is a `ToggleChip`, a link keeps a target of 24 px. A new tag drawn by
 hand is refused in review. Reference: the versions of an extension.
 
