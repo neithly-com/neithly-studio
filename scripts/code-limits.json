@@ -20,7 +20,6 @@
     "apps/api/src/projects/projects.test.ts": 13297,
     "apps/api/src/projects/repository/executor-client.ts": 894,
     "apps/api/src/projects/repository/executor.fixture.ts": 1651,
-    "apps/api/src/projects/repository/repository.controller.ts": 633,
     "apps/api/src/projects/repository/repository.service.ts": 1160,
     "apps/e2e/fixtures/data.ts": 854,
     "apps/e2e/fixtures/fake-admin-api.ts": 1013,
