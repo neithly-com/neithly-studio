@@ -558,6 +558,40 @@ const screens = {
       },
     },
     {
+      // A big grid draws the rows and columns in view only (#2073).
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "many",
+        title: "Many",
+        at: "ui.project-page@1",
+        rank: 81,
+        body: [
+          {
+            type: "table",
+            rows: { document: "rights.json", path: "many", key: "id", title: "id" },
+            columns: [
+              {
+                type: "column",
+                each: { document: "rights.json", path: "roles", key: "id", title: "name" },
+                cells: [
+                  {
+                    type: "field",
+                    document: "rights.json",
+                    path: "rules.{row}.{column}.{field}",
+                    key: "read",
+                    label: "Read",
+                    control: "choice",
+                    options: [{ value: "none", label: "No rule", state: "none" }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       // Rows read from a document, each with a muted line under its name (#1908).
       extension: "hello",
       screen: {
@@ -1112,6 +1146,21 @@ describe("the screens of extensions", () => {
     await expect.element(matrix.getByText("Their own rows", { exact: true })).toBeVisible();
     // A mark is said by its first option, the general one: not by a later refinement of the same shape.
     expect(matrix.getByText("Their group and 1 level below").elements()).toHaveLength(0);
+  });
+
+  it("draws only the rows and columns in view of a big grid (#2073)", async () => {
+    document = JSON.stringify({
+      many: Array.from({ length: 60 }, (_, at) => ({ id: `table_${String(at).padStart(2, "0")}` })),
+      roles: Array.from({ length: 30 }, (_, at) => ({ id: `role_${at}`, name: `Role ${at}` })),
+      rules: {},
+    });
+    const screen = await renderApp("/projects/boutique/screens/hello/many?branch=main");
+    await expect.element(screen.getByRole("rowheader", { name: "table_00" })).toBeVisible();
+    // 60 rows of 30 columns: far from all of them are in the page, the first ones are.
+    const drawn = screen.getByRole("rowheader").elements().length;
+    expect(drawn).toBeGreaterThan(0);
+    expect(drawn).toBeLessThan(60);
+    expect(screen.getByRole("columnheader", { name: "Role 29" }).elements()).toHaveLength(0);
   });
 
   it("says, under the name of a row, what it allows (#1908)", async () => {
