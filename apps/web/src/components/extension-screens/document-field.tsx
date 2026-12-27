@@ -12,7 +12,7 @@ import {
   writeExtensionDocument,
 } from "#src/api/generated/api";
 import type { ExtensionScreens } from "#src/api/generated/api.schemas";
-import { useIndexWithDrafts } from "#src/components/index-with-drafts";
+import { useProjectNames } from "#src/components/extension-screens/project-names";
 import { readShown } from "#src/components/new-element";
 import { Button } from "#src/components/ui/button";
 import { IconButton } from "#src/components/ui/icon-button";
@@ -22,7 +22,6 @@ import { MultiCombobox } from "#src/components/ui/multi-combobox";
 import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
 import {
-  EXTENSION_PACKAGE,
   dataPath,
   filling,
   isInstalled,
@@ -200,35 +199,6 @@ export function fill(template: string, vars: Vars) {
     .replaceAll("{column}", vars.column ?? "")
     .replaceAll("{field}", vars.field ?? "")
     .replaceAll("{node}", vars.node ?? "");
-}
-
-/**
- * The tables of the project, or the columns of the one another field holds, as the tool knows its
- * code at the branch (changes included): the options of a `select` that names what the database has.
- */
-export function useProjectNames(
-  where: Where,
-  from: FieldComponent["from"],
-  value: unknown,
-  vars: Vars,
-): string[] {
-  const index = useIndexWithDrafts(where.projectId, where.branch, { enabled: from !== undefined });
-  if (from === undefined) return [];
-  const tables = (index.data?.elements ?? []).flatMap((element) =>
-    element.kind === "table" && element.name !== undefined
-      ? [{ ...element, name: element.name }]
-      : [],
-  );
-  if (from.tool === "tables") {
-    return tables
-      .filter((table) => from.extensionTables || !EXTENSION_PACKAGE.test(table.path))
-      .map((table) => table.name)
-      .toSorted((a, b) => a.localeCompare(b));
-  }
-  const chosen = readAt(value, fill(from.table, vars));
-  return typeof chosen === "string"
-    ? (tables.find((table) => table.name === chosen)?.columns.map((column) => column.name) ?? [])
-    : [];
 }
 
 export function DocumentField({
