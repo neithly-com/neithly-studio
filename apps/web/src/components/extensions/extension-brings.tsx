@@ -1,11 +1,10 @@
 import type { PlaceColor } from "@repo/schemas";
-import { Lock, type LucideIcon, TriangleAlert } from "lucide-react";
+import { type LucideIcon, TriangleAlert } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { MethodPill } from "#src/components/routes";
 import { Summary } from "#src/components/ui/disclosure";
-import { Switch } from "#src/components/ui/switch";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { PLACE_COLOR } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
@@ -30,17 +29,6 @@ export type BringsItem = {
   tag?: string;
   /** A class that colours the line's text (a file added, changed or removed). */
   tone?: string;
-  /**
-   * A switch at the right of the line, to turn the thing off before it is added (ADR 0097). `locked`
-   * is why it cannot be, said over the lock; `because` is why it is off with no choice of the
-   * person, said under the name. Either one disables the switch.
-   */
-  toggle?: {
-    on: boolean;
-    onChange: (on: boolean) => void;
-    locked?: string;
-    because?: string;
-  };
 };
 
 /** What an extension brings of one kind, under one heading. */
@@ -88,14 +76,7 @@ export function BringsList({ kinds }: { kinds: BringsKind[] }) {
             open={kind.folded !== true && (together || index === firstOpen)}
             {...(together || kind.folded ? {} : { name: group })}
           >
-            <Summary
-              className={cn(
-                "items-center px-3 py-2 text-sm",
-                // A long list scrolls under its heading, which stays on the group it belongs to.
-                kind.items.some((item) => item.toggle !== undefined) &&
-                  "sticky top-0 z-[1] rounded-t-lg bg-popover",
-              )}
-            >
+            <Summary className="items-center px-3 py-2 text-sm">
               <kind.icon
                 aria-hidden
                 className={cn("size-4 shrink-0", PLACE_COLOR[kind.color].text)}
@@ -118,12 +99,7 @@ export function BringsList({ kinds }: { kinds: BringsKind[] }) {
                   !kind.items.some((item) => item.alert) && "ml-auto",
                 )}
               >
-                {kind.items.some((item) => item.toggle !== undefined)
-                  ? t("add.counter", {
-                      on: kind.items.filter((item) => item.toggle?.on !== false).length,
-                      total: kind.items.length,
-                    })
-                  : kind.items.length}
+                {kind.items.length}
               </span>
             </Summary>
             <ul className="flex flex-col border-t">
@@ -139,8 +115,6 @@ export function BringsList({ kinds }: { kinds: BringsKind[] }) {
 }
 
 function BringsRow({ item, kind }: { item: BringsItem; kind: BringsKind }) {
-  const off = item.toggle?.on === false;
-  const name = useId();
   return (
     <li
       className={cn(
@@ -152,47 +126,19 @@ function BringsRow({ item, kind }: { item: BringsItem; kind: BringsKind }) {
         <div className="flex min-w-0 items-center gap-2.5">
           <kind.icon aria-hidden className={cn("size-4 shrink-0", PLACE_COLOR[kind.color].text)} />
           <div className="flex min-w-0 flex-1 flex-col">
-            <span id={name} className="flex min-w-0 items-center gap-2">
+            <span className="flex min-w-0 items-center gap-2">
               {item.method !== undefined && <MethodPill method={item.method} />}
-              <span
-                className={cn(
-                  "truncate text-sm",
-                  item.code && "font-mono text-xs",
-                  item.tone,
-                  off && "text-muted-foreground line-through",
-                )}
-              >
+              <span className={cn("truncate text-sm", item.code && "font-mono text-xs", item.tone)}>
                 {item.prefix !== undefined && (
                   <span className="text-muted-foreground">{item.prefix}</span>
                 )}
                 {item.name}
               </span>
             </span>
-            {item.toggle?.because !== undefined ? (
-              <span className="truncate text-xs text-status-waiting">{item.toggle.because}</span>
-            ) : (
-              item.note !== undefined && (
-                <span className="truncate text-xs text-muted-foreground">{item.note}</span>
-              )
+            {item.note !== undefined && (
+              <span className="truncate text-xs text-muted-foreground">{item.note}</span>
             )}
           </div>
-          {item.toggle?.locked !== undefined && (
-            <Tooltip content={item.toggle.locked}>
-              <span className="inline-flex">
-                <Lock aria-hidden className="size-3 shrink-0 text-muted-foreground" />
-                {/* The tooltip is not reachable by keyboard or touch: the reason is also read as text. */}
-                <span className="sr-only">{item.toggle.locked}</span>
-              </span>
-            </Tooltip>
-          )}
-          {item.toggle !== undefined && (
-            <Switch
-              aria-labelledby={name}
-              checked={item.toggle.on}
-              disabled={item.toggle.locked !== undefined || item.toggle.because !== undefined}
-              onCheckedChange={item.toggle.onChange}
-            />
-          )}
           {item.tag !== undefined && (
             <span
               className={cn(
