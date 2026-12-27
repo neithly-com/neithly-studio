@@ -618,11 +618,8 @@ describe("merging the branch worked on from its menu", () => {
     const screen = await renderApp("/projects/boutique/editor");
     const dialog = await openDialog(screen);
 
-    const list = dialog.getByRole("list", {
-      name: "Fichiers qui contiennent encore des marqueurs de conflit",
-    });
-    await expect.element(list.getByText("packages/basic-auth/src/login.ts")).toBeVisible();
-    await expect.element(list.getByText("packages/basic-auth/src/register.ts")).toBeVisible();
+    await expect.element(dialog.getByText("packages/basic-auth/src/login.ts")).toBeVisible();
+    await expect.element(dialog.getByText("packages/basic-auth/src/register.ts")).toBeVisible();
     await expect
       .element(dialog.getByRole("button", { name: "Fusionner", exact: true }))
       .toBeDisabled();

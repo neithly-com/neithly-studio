@@ -53,7 +53,6 @@
     "marked_one": "{{branch}} still holds conflict marks in {{count, number}} file",
     "marked_other": "{{branch}} still holds conflict marks in {{count, number}} files",
     "markedWhy": "Merging would put them in {{target}}, whose code could no longer be read. Settle them on {{source}}, then merge.",
-    "markedList": "Files that still hold conflict marks",
     "checks": "The checks of {{branch}} failed",
     "checksAt": "The step failed: {{step}}. The merge brings this code into {{target}} all the same.",
     "checksAlone": "The merge brings this code into {{target}} all the same.",
@@ -69,7 +68,8 @@
     "extensionsWhy": "Each branch is valid on its own, not together. Before merging, settle it on {{source}}: put back the extension that one branch removed, or remove the one that needs it.",
     "groupLost": "Data deleted",
     "groupSql": "SQL to read again",
-    "groupRows": "Rows that may fail"
+    "groupRows": "Rows that may fail",
+    "settle": "To settle"
   },
   "fix": {
     "lacks": "{{name}} needs {{lacks}}, which {{source}} no longer has.",
