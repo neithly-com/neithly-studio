@@ -204,6 +204,15 @@ describe("the rows of a table that are rows of a document", () => {
     await expect.element(screen.getByText("Nothing yet")).not.toBeInTheDocument();
   });
 
+  it("keeps the hidden label of the actions column inside the frame that scrolls", async () => {
+    const screen = await open();
+    await expect.element(screen.getByText("orders.cancel")).toBeVisible();
+    // Absolute and alone, it sat at the far end of the table and made the whole page scroll sideways.
+    const label = screen.getByText("Actions", { exact: true }).element();
+    expect(getComputedStyle(label.closest("th") as Element).position).toBe("relative");
+    expect(globalThis.document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  });
+
   it("does not save a name that another row already has", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: "Add a permission" }).click();
