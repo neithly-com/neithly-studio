@@ -48,3 +48,17 @@ Une personne a une ligne dans `auth_users` dès son premier appel. Ouvrez-la dan
 Un rôle retiré, ou une personne bloquée, compte dès son prochain appel.
 
 > Bloquez quelqu'un plutôt que de supprimer sa ligne : une ligne supprimée revient à son prochain appel, sans le blocage.
+
+### Ce que les extensions savent d'une personne
+
+La ligne d'une personne a un troisième onglet à côté de **Formulaire** et **JSON** : **Extensions**. Chaque extension qui sait quelque chose d'elle y a une carte, avec quelques mots comme « Mot de passe choisi » ou « Rôle : Client », et ses actions, comme créer un lien d'accès.
+
+Une action demande d'abord de confirmer, sous ce qu'elle permet et ce qui reste, écrits par son auteur. Ce qu'elle donne à copier s'affiche une seule fois : copiez-le avant de fermer la ligne.
+
+| Où vous êtes                               | Qui peut lancer une action                                                                  |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| Local                                      | Vous, sur votre machine. Un Local protégé n'en lance aucune                                 |
+| Un environnement qui n'est pas protégé     | Toute personne qui peut changer le projet                                                   |
+| Un environnement protégé, comme Production | Un administrateur de l'outil seulement, qui tape son nom ; les autres lisent à qui demander |
+
+Hors de Local, l'onglet **Activité** d'**Administration** garde qui l'a lancée, pour qui et quand, jamais ce qu'elle a donné à copier.
