@@ -36,6 +36,7 @@ function version(): string {
     });
     return `Release ${tag.trim().replace(/^v/, "")}`;
   } catch {
+    // Expected: a clone without tags (or without git) has no release to name.
     return "Development build";
   }
 }

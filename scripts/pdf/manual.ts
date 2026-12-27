@@ -2,7 +2,7 @@
  * What the PDF build checks and reads in a manual, apart from the browser so that it is tested alone.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 
 export type Manifest = {
   title: string;
@@ -16,6 +16,42 @@ export type Manifest = {
 
 export type Chapter = { file: string; id: string; number: string; title: string; markdown: string };
 
+const TEXT_KEYS = [
+  "title",
+  "subtitle",
+  "footer",
+  "contentsTitle",
+  "contentsLead",
+  "output",
+] as const;
+
+/** Reads `manual.json` without trusting it: a missing field is a message, not a crash later. */
+function parseManifest(raw: unknown): { manifest?: Manifest; problem?: string } {
+  if (typeof raw !== "object" || raw === null) return { problem: "manual.json is not an object" };
+  const text = (key: string): string | undefined => {
+    const value: unknown = Reflect.get(raw, key);
+    return typeof value === "string" ? value : undefined;
+  };
+  const chapters: unknown = Reflect.get(raw, "chapters");
+  const list = Array.isArray(chapters) ? chapters.filter((c) => typeof c === "string") : [];
+  const [title, subtitle, footer, contentsTitle, contentsLead, output] = TEXT_KEYS.map(text);
+  if (
+    title === undefined ||
+    subtitle === undefined ||
+    footer === undefined ||
+    contentsTitle === undefined ||
+    contentsLead === undefined ||
+    output === undefined ||
+    !Array.isArray(chapters) ||
+    list.length !== chapters.length
+  ) {
+    return { problem: `manual.json needs ${TEXT_KEYS.join(", ")} (texts) and chapters (a list)` };
+  }
+  return {
+    manifest: { title, subtitle, footer, contentsTitle, contentsLead, output, chapters: list },
+  };
+}
+
 /** `12-the-name.md` has the number 12: it names the chapter in the contents and its anchor. */
 const NUMBERED = /^(\d{2})-[a-z0-9-]+\.md$/;
 
@@ -28,8 +64,17 @@ export function readManual(folder: string): {
   chapters: Chapter[];
   errors: string[];
 } {
-  const manifest = JSON.parse(readFileSync(join(folder, "manual.json"), "utf8")) as Manifest;
-  const errors: string[] = [];
+  const parsed = parseManifest(JSON.parse(readFileSync(join(folder, "manual.json"), "utf8")));
+  const errors: string[] = parsed.problem ? [parsed.problem] : [];
+  const manifest: Manifest = parsed.manifest ?? {
+    title: "",
+    subtitle: "",
+    footer: "",
+    contentsTitle: "",
+    contentsLead: "",
+    output: "",
+    chapters: [],
+  };
   const listed = new Set(manifest.chapters);
   for (const file of readdirSync(folder)) {
     if (file.endsWith(".md") && !listed.has(file)) {
@@ -38,8 +83,8 @@ export function readManual(folder: string): {
   }
   const chapters: Chapter[] = [];
   for (const file of manifest.chapters) {
-    const match = NUMBERED.exec(file);
-    if (!match) {
+    const number = NUMBERED.exec(file)?.[1];
+    if (!number) {
       errors.push(`${file}: a chapter is named NN-name.md`);
       continue;
     }
@@ -54,7 +99,7 @@ export function readManual(folder: string): {
       errors.push(`${file}: no "# Title" line`);
       continue;
     }
-    chapters.push({ file, id: `ch-${match[1]}`, number: match[1]!, title, markdown });
+    chapters.push({ file, id: `ch-${number}`, number, title, markdown });
   }
   return { manifest, chapters, errors };
 }
@@ -93,5 +138,7 @@ export function countPages(pdf: Buffer): number {
 export function assetPath(folder: string, src: string): string | undefined {
   const path = resolve(folder, src);
   const root = resolve(folder, "../..");
-  return path.startsWith(root + "/") && existsSync(path) ? path : undefined;
+  const inside = relative(root, path);
+  const stays = inside !== "" && !inside.startsWith("..") && !isAbsolute(inside);
+  return stays && existsSync(path) ? path : undefined;
 }
