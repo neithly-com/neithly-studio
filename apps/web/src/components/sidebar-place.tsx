@@ -29,12 +29,14 @@ import { ExtensionPages } from "#src/components/extension-screens/extension-page
 import { NewApplicationDialog } from "#src/components/new-application-dialog";
 import { ProjectMark } from "#src/components/place-mark";
 import { useWriteProject } from "#src/components/project-writes";
+import { useSidebarOverflow } from "#src/components/sidebar-scroll";
+import { CountPill } from "#src/components/ui/count-pill";
 import { CutText } from "#src/components/ui/cut-text";
 import { MenuPopup, MenuRoot, menuItem, PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Separator } from "#src/components/ui/separator";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
-import { FAMILY_ICONS, FAMILY_LABELS } from "#src/lib/application-family";
+import { FAMILY_ICONS, FAMILY_LABELS, openApplicationsOf } from "#src/lib/application-family";
 import { byGroup, filedBy } from "#src/lib/application-groups";
 import { useApplicationsRead, useFrameworkOf } from "#src/lib/applications-read";
 import { defaultEnvironmentOf, outageKindOf, outageOf, outageWord } from "#src/lib/environment";
@@ -446,11 +448,8 @@ function EnvironmentGroup({
   const canCreate = canWrite && read !== undefined && read.problem !== "no_repository";
   const [creating, setCreating] = useState(false);
   const write = useWriteProject();
-  // An application whose folder is gone was removed, or is on its way out: the settings still
-  // list it, to be deleted, but there is nothing left to open (#460). One to come is shown.
-  const shown = project.applications.filter(
-    (application) => application.upcoming || application.missingSince === null,
-  );
+  const shown = openApplicationsOf(project.applications);
+  const overflowing = useSidebarOverflow();
   return (
     <>
       {rail ? (
@@ -512,9 +511,20 @@ function EnvironmentGroup({
       />
       {shown.length > 0 && (
         <>
-          {!rail && (
-            <p className="mt-3 px-2 text-[0.7rem] font-medium tracking-wider text-muted-foreground uppercase">
+          {/* How many there are, once they do not all show: the list under it is cut. */}
+          {rail ? (
+            overflowing && (
+              <CountPill className="mx-auto mt-1 w-fit">
+                <span aria-hidden>{shown.length}</span>
+                <span className="sr-only">
+                  {t("place.applicationsCount", { count: shown.length })}
+                </span>
+              </CountPill>
+            )
+          ) : (
+            <p className="mt-3 flex items-center gap-2 px-2 text-[0.7rem] font-medium tracking-wider text-muted-foreground uppercase">
               {t("common:nav.applications")}
+              {overflowing && <CountPill>{shown.length}</CountPill>}
             </p>
           )}
           {/* Those on their own, then each group under its name. */}

@@ -1,6 +1,7 @@
 import { Tabs } from "@base-ui/react/tabs";
 import type { ReactNode } from "react";
 
+import { CountPill } from "#src/components/ui/count-pill";
 import { cn } from "#src/lib/utils";
 
 export interface PageTab<Value extends string> {
@@ -51,11 +52,7 @@ export function TabList<Value extends string>({
           )}
         >
           {tab.label}
-          {tab.count !== undefined && (
-            <span className="rounded bg-muted px-1.5 font-mono text-xs text-muted-foreground">
-              {tab.count}
-            </span>
-          )}
+          {tab.count !== undefined && <CountPill>{tab.count}</CountPill>}
         </Tabs.Tab>
       ))}
       <Tabs.Indicator className="absolute bottom-0 left-0 h-0.5 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-full bg-primary transition-[translate,width] duration-base ease-move motion-reduce:transition-none forced-colors:bg-[Highlight]" />

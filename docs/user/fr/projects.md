@@ -50,7 +50,7 @@ L'accueil liste les projets en **Cartes** ou en **Liste** ; le choix est gardé 
 
 ![La liste des projets](../images/fr/projects-list.webp)
 
-Le **menu des projets** de la barre latérale liste les cinq derniers projets ouverts, et ouvre chacun sur l'environnement que vous avez utilisé en dernier.
+Le **menu des projets** de la barre latérale liste les cinq derniers projets ouverts, et ouvre chacun sur l'environnement que vous avez utilisé en dernier. Quand un projet a plus d'applications que la barre latérale n'en montre, un nombre apparaît près de **Applications** et la liste s'estompe en bas jusqu'à ce que vous en atteigniez la fin.
 
 ## Étiquettes et groupes
 
