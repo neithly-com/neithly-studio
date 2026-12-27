@@ -21,7 +21,6 @@
     "./versions": "./src/versions.ts",
     "./capabilities": "./src/capabilities.ts",
     "./lock": "./src/lock.ts",
-    "./element-view": "./src/element-view.ts",
     "./build": "./src/build.ts",
     "./changelog": "./src/changelog.ts",
     "./check": "./src/check.ts",
