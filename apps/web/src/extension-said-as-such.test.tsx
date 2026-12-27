@@ -11,6 +11,7 @@ import {
 } from "#src/api/generated/api.msw";
 import type { ExtensionItem, ExtensionPreview } from "#src/api/generated/api.schemas";
 import { linkedRepository, MAIN_API, project, signedIn } from "#src/test-fixtures";
+import { emptyPreview } from "#src/test-preview";
 import { mockApi, renderApp } from "#src/testing";
 
 const ORDERS = "acme--orders";
@@ -59,37 +60,17 @@ const link = (extension: string, to: string, active: boolean) => ({
 });
 
 const NOT_ALLOWED = "acme/orders asks for the service files";
-const preview = {
-  globalPrefix: null,
-  baseAddress: null,
-  addressChanges: [],
-  tableTypes: [],
-  takenRoutes: [],
-  plan: "default",
-  settings: {},
+const preview: ExtensionPreview = {
+  ...emptyPreview,
   installed: "1.0.0",
-  conflicts: [],
   files: [{ path: `packages/${ORDERS}/src/a.ts`, change: "changed" }],
-  tables: [],
-  renamable: [],
-  routes: [],
-  env: [],
-  providers: [],
-  hooks: [],
-  dependencies: [],
-  services: [],
-  updates: [],
   set: [step(ORDERS, "Orders", "update"), step("acme--rights", "Rights", "keep")],
-  choices: [],
-  satisfied: [],
-  declaredConflicts: [],
   adaptations: [
     link(ORDERS, "acme--rights", true),
     // Not in the project, then of two others that this change leaves as they are.
     link(ORDERS, "acme--profiles", false),
     link("acme--rights", "acme--teams", true),
   ],
-  problems: [],
   warnings: [NOT_ALLOWED],
   said: [
     {
@@ -97,7 +78,7 @@ const preview = {
       message: { code: "serviceNotAllowed", id: "acme/orders", service: "files" },
     },
   ],
-} satisfies ExtensionPreview;
+};
 
 const branches = [{ name: "dev", head: "1".repeat(40), committedAt: "2026-12-20T00:00:00.000Z" }];
 mockApi(
