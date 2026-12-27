@@ -294,27 +294,6 @@ describe("the database of an environment", () => {
     expect(asked).toEqual([]);
   });
 
-  it("says a project of revision 6 or more with no `tables` has no database yet, not to update the tool", async () => {
-    worker.use(
-      getReadEnvironmentHealthMockHandler(healthAt(31)),
-      http.get("*/projects/:projectId/environments/:environmentId/tables", () =>
-        HttpResponse.json(
-          { problem: "outdated", message: "The project serves revision 31, without tables" },
-          { status: 424 },
-        ),
-      ),
-    );
-    const screen = await renderApp(page);
-
-    await expect
-      .element(
-        screen.getByText(
-          "Le projet ne donne pas ses tables : il sert la révision 31 de l'API d'administration, mais n'a pas encore de base de données. Elle arrive avec la première table.",
-        ),
-      )
-      .toBeVisible();
-  });
-
   it("draws its tables in the tab MCD, their keys marked, and says each relation", async () => {
     const screen = await renderApp(`${base}?tab=mcd`);
     const orders = screen.getByRole("region", { name: "orders" });

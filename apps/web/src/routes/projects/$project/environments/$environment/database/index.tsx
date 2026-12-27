@@ -124,13 +124,13 @@ function ThroughAnApi({
   );
 }
 
+/** The admin API revision that brought the tables (`/admin/v1/tables`). */
+const TABLES_REVISION = 6;
+
 /**
  * The tables of the code, as an API of the environment describes them (revision 6), for the tabs
  * Données and MCD: an older project says so, with the revision it serves.
  */
-/** The admin API revision that brought the tables (`/admin/v1/tables`). */
-const TABLES_REVISION = 6;
-
 function WithTables({
   ids,
   revision,
