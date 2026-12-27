@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { getReadSessionQueryKey, signOut } from "#src/api/generated/api";
+import { logFailure } from "#src/lib/log-failure";
 import { announce } from "#src/lib/ui/announce";
 
 /**
@@ -22,7 +23,8 @@ export function useSignOut() {
         predicate: (query) => JSON.stringify(query.queryKey) !== JSON.stringify(key),
       });
       queryClient.setQueryData(key, { accounts: true, account: null });
-    } catch {
+    } catch (error) {
+      logFailure("Signing out did not work", error);
       announce(t("account.signOutFailed"));
       setSending(false);
     }
