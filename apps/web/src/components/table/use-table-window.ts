@@ -8,7 +8,8 @@ import { useFrameRoom } from "#src/components/table/frame-room";
  * to show (#2073). A search of the browser does not find a row that is not drawn.
  */
 export const WINDOW_FROM = 400;
-export const ROW_HEIGHT = 64;
+/** A row of one line, measured at 40 px; the window measures the taller ones as they come in view. */
+export const ROW_HEIGHT = 40;
 
 export const isWindowed = (rows: number, columns: number) => rows * columns >= WINDOW_FROM;
 

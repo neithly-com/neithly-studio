@@ -2,8 +2,6 @@
 export const COLUMN_WIDTH = 136;
 export const USED_BY_WIDTH = 240;
 export const FIRST_COLUMN = 176;
-/** The title of a row of a document is a name typed by hand: it needs room to be edited. */
-export const TITLE_WIDTH = 256;
 /** A field beside the title of a row, and the pencil and trash of the row. */
 export const LEADING_WIDTH = 176;
 export const ACTIONS_WIDTH = 96;

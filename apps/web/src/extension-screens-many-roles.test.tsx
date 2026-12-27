@@ -23,6 +23,8 @@ const role = {
     path: "roles",
     key: "id",
     title: "name",
+    // As the Permissions extension says it: the badge of a system role, in the language of the owner.
+    badges: [{ when: "system", text: "Système" }],
     bypass: { when: "system", text: "Passes every rule" },
   },
   cells: [
@@ -81,6 +83,19 @@ const screens = {
             columns: [role],
           },
         ],
+      },
+    },
+    {
+      // The rights: a row for each table of the project (the screen "Droits").
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "rights",
+        title: "Rights",
+        at: "ui.project-page@1",
+        width: "wide",
+        rank: 77,
+        body: [{ type: "table", rows: { tool: "tables" }, rowTitle: "Table", columns: [role] }],
       },
     },
     {
@@ -178,7 +193,7 @@ afterEach(() => page.viewport(1280, 800));
 
 /** The screen at 1366 px with `count` permissions and 20 roles. */
 async function open(
-  screen: "named" | "heat",
+  screen: "named" | "heat" | "rights",
   count: number,
   width = 1366,
   named = (at: number) => `orders-${at}`,
@@ -241,6 +256,127 @@ describe("a grid of fields with 20 roles", () => {
     // 30 rows and the header; the title, 2 fields and 20 roles.
     expect(table.getAttribute("aria-rowcount")).toBe("31");
     expect(table.getAttribute("aria-colcount")).toBe("23");
+  });
+});
+
+const CODE = /mono/i;
+const whole = (element: Element) => element.getBoundingClientRect();
+/** The roles whose title is entirely in the frame, to the right of the frozen column. */
+const rolesInView = (screen: Awaited<ReturnType<typeof open>>, frame: HTMLElement) => {
+  const first = screen.getByRole("columnheader").first().element().getBoundingClientRect();
+  const edge = frame.getBoundingClientRect().right;
+  return screen
+    .getByRole("columnheader")
+    .elements()
+    .filter((head) => {
+      const box = head.getBoundingClientRect();
+      return (
+        head.getAttribute("aria-hidden") === null &&
+        box.width === 136 &&
+        box.left >= first.right - 1 &&
+        box.right <= edge
+      );
+    }).length;
+};
+
+describe("a table as the sheets of the common table draw it", () => {
+  it("gives the name of a permission 176 px, as a role takes the room of a role (sheet 1)", async () => {
+    const screen = await open("named", 6);
+    const head = screen.getByRole("columnheader", { name: "Permission" });
+    await expect.element(head).toBeVisible();
+    // The roles come after the rows: until they are there the table has room to spare and stretches.
+    const frame = frameOf(screen.getByRole("table").element());
+    await expect.poll(() => frame.scrollWidth).toBeGreaterThan(frame.clientWidth);
+    expect(whole(head.element()).width).toBe(176);
+  });
+
+  it.each(["named", "rights"] as const)(
+    "shows 6 whole roles of the %s screen at 320 px of scroll, at 1366 px (sheet 2)",
+    async (name) => {
+      const screen = await open(name, 6);
+      await expect.element(screen.getByRole("rowheader").first()).toBeVisible();
+      const frame = frameOf(screen.getByRole("table").element());
+      await expect.poll(() => frame.scrollWidth).toBeGreaterThan(frame.clientWidth);
+      frame.scrollLeft = 320;
+      await new Promise((done) => requestAnimationFrame(done));
+      expect(rolesInView(screen, frame)).toBe(6);
+    },
+  );
+
+  it("puts the title of a column at the foot of its cell, 3.5 rem high (sheet 1)", async () => {
+    const screen = await open("named", 6);
+    const head = screen.getByRole("columnheader", { name: "Permission" });
+    await expect.element(head).toBeVisible();
+    const cell = head.element();
+    expect(getComputedStyle(cell).verticalAlign).toBe("bottom");
+    const rem = Number.parseFloat(getComputedStyle(globalThis.document.documentElement).fontSize);
+    expect(whole(cell).height).toBeGreaterThanOrEqual(3.5 * rem - 1);
+    // The text sits on the bottom padding, not in the middle of the cell.
+    const range = globalThis.document.createRange();
+    range.selectNodeContents(cell);
+    const gap = whole(cell).bottom - range.getBoundingClientRect().bottom;
+    expect(gap).toBeLessThan(Number.parseFloat(getComputedStyle(cell).paddingBottom) + 4);
+  });
+
+  it("breaks a long name after a dot or a dash, never inside a word (sheet 3)", async () => {
+    const screen = await open("named", 6);
+    const head = screen.getByRole("rowheader", { name: /customer-accounts/ });
+    await expect.element(head).toBeVisible();
+    // The name is several text nodes (a `<wbr>` between them): walk the letters in order.
+    const walker = globalThis.document.createTreeWalker(head.element(), NodeFilter.SHOW_TEXT);
+    const range = globalThis.document.createRange();
+    const lines: string[][] = [];
+    let top = -1000;
+    for (
+      let text = walker.nextNode() as Text | null;
+      text;
+      text = walker.nextNode() as Text | null
+    ) {
+      for (let at = 0; at < text.length; at += 1) {
+        range.setStart(text, at);
+        range.setEnd(text, at + 1);
+        const box = range.getBoundingClientRect();
+        if (box.width === 0) continue;
+        if (Math.abs(box.top - top) > 4) {
+          lines.push([]);
+          top = box.top;
+        }
+        lines.at(-1)?.push(text.data[at] ?? "");
+      }
+    }
+    expect(lines.length).toBeGreaterThan(1);
+    for (const line of lines.slice(0, -1)) expect(line.at(-1)).toMatch(/[.-]/);
+  });
+
+  it("writes the names of permissions and of tables in code type (sheet 3)", async () => {
+    const named = await open("named", 6);
+    const permission = named.getByRole("rowheader", { name: /orders.cancel-0/ });
+    await expect.element(permission).toBeVisible();
+    expect(getComputedStyle(permission.element()).fontFamily).toMatch(CODE);
+    // The font of the letters themselves: the parent of the text, whatever wraps it.
+    const table = named.getByRole("cell", { name: "orders", exact: true }).first().element();
+    const letters = globalThis.document
+      .createTreeWalker(table, NodeFilter.SHOW_TEXT)
+      .nextNode()?.parentElement;
+    expect(getComputedStyle(letters ?? table).fontFamily).toMatch(CODE);
+    const description = named.getByRole("cell", { name: /Cancel an order/ }).first();
+    expect(getComputedStyle(description.element()).fontFamily).not.toMatch(CODE);
+    await named.unmount();
+    const rights = await open("rights", 3);
+    const row = rights.getByRole("rowheader", { name: "orders-0" });
+    await expect.element(row).toBeVisible();
+    expect(getComputedStyle(row.element()).fontFamily).toMatch(CODE);
+  });
+
+  it("shows the whole label of a system role beside its name (sheet 1)", async () => {
+    const screen = await open("rights", 3);
+    const admin = screen.getByRole("columnheader", { name: /Admin/ });
+    await expect.element(admin).toBeVisible();
+    const badge = admin.getByText("Système", { exact: true }).element();
+    expect(badge.scrollWidth).toBeLessThanOrEqual(badge.clientWidth);
+    expect(whole(badge).right).toBeLessThanOrEqual(whole(admin.element()).right);
+    // On the line of its name, not wrapped under it.
+    expect(whole(badge).height).toBeLessThan(26);
   });
 });
 

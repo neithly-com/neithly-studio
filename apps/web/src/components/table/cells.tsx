@@ -38,7 +38,7 @@ export function HeadCell({
       scope="col"
       style={width === undefined ? style : { width, minWidth: width, ...style }}
       className={cn(
-        "border-b bg-background px-3 py-2 text-left font-normal text-muted-foreground",
+        "border-b bg-background px-3 py-2 text-left align-bottom font-normal text-muted-foreground",
         // Positioned in any case: what is hidden inside (the words of a reader) stays in its cell.
         tall ? "sticky top-0 z-20" : "relative",
         frozen && ["sticky left-0 w-(--first) min-w-(--first) border-r", tall ? "z-30" : "z-10"],
@@ -76,7 +76,11 @@ export function RowHead({ className, children, ...props }: ComponentProps<"th">)
   );
 }
 
-/** A cell. `cut` is the whole value of a text that is cut with an ellipsis instead of wrapping. */
+/**
+ * A cell. `cut` is the whole value of a text that is cut with an ellipsis instead of wrapping, at
+ * 16 rem unless the cell sets `--cut` (a column of a given width cuts at it, or the cell would
+ * widen its column past the width it was given).
+ */
 export function Cell({
   cut,
   className,
@@ -88,7 +92,7 @@ export function Cell({
       {cut === undefined ? (
         children
       ) : (
-        <CutText title={cut} className="block max-w-64 truncate">
+        <CutText title={cut} className="block max-w-[var(--cut,16rem)] truncate">
           {children}
         </CutText>
       )}

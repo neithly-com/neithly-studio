@@ -11,6 +11,9 @@ import type { TableComponent, useTableData } from "#src/components/extension-scr
 import { HeadCell } from "#src/components/table/cells";
 import { cn } from "#src/lib/utils";
 
+/** A title is 3.5 rem high, its text at the foot (sheet 1 of the common table): room for two lines. */
+const TALL = "h-14";
+
 type LeadingFields = NonNullable<NonNullable<RowFields["rule"]>["fields"]>;
 
 /** The header row of the grid of fields: the title, the fields beside it, the columns, what ends the row. */
@@ -43,11 +46,16 @@ export function GridHead({
   return (
     <thead>
       <tr aria-rowindex={windowed ? 1 : undefined}>
-        <HeadCell frozen aria-colindex={place(1)}>
+        <HeadCell frozen className={TALL} aria-colindex={place(1)}>
           {component.rowTitle ? say(component.rowTitle) : null}
         </HeadCell>
         {leading.map((field, at) => (
-          <HeadCell key={field.path} width={LEADING_WIDTH} aria-colindex={place(2 + at)}>
+          <HeadCell
+            key={field.path}
+            width={LEADING_WIDTH}
+            className={TALL}
+            aria-colindex={place(2 + at)}
+          >
             {say(field.label)}
           </HeadCell>
         ))}
@@ -60,7 +68,7 @@ export function GridHead({
               width={COLUMN_WIDTH}
               title={column.title}
               aria-colindex={place(2 + leading.length + at)}
-              className={cn(column.startsGroup && "border-l")}
+              className={cn(TALL, column.startsGroup && "border-l")}
             >
               <span>{column.title}</span>
               {[column.badge, ...(column.badges ?? [])]
@@ -75,13 +83,18 @@ export function GridHead({
         })}
         {after > 0 && <th style={{ width: after }} aria-hidden />}
         {component.usedBy && (
-          <HeadCell width={USED_BY_WIDTH} className="border-l" aria-colindex={place(usedAt)}>
+          <HeadCell
+            width={USED_BY_WIDTH}
+            className={cn(TALL, "border-l")}
+            aria-colindex={place(usedAt)}
+          >
             {say(component.usedBy.title)}
           </HeadCell>
         )}
         {actions && (
           <HeadCell
             width={ACTIONS_WIDTH}
+            className={TALL}
             aria-colindex={place(usedAt + (component.usedBy ? 1 : 0))}
           >
             <span className="sr-only">{t("row.actions")}</span>

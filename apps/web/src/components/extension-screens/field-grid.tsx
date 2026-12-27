@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -9,7 +10,7 @@ import { GridHead } from "#src/components/extension-screens/grid-head";
 import {
   COLUMN_WIDTH,
   FIRST_COLUMN,
-  TITLE_WIDTH,
+  LEADING_WIDTH,
   tableWidth,
 } from "#src/components/extension-screens/grid-size";
 import {
@@ -29,6 +30,13 @@ import { cn } from "#src/lib/utils";
 
 /** A key that may stand in a path of a document: letters, digits, `_` and `-`. */
 const SAFE_KEY = /^[A-Za-z0-9_-]+$/;
+
+/**
+ * The field that names a table of the project is code, as the name of the row is. The Permissions
+ * extension declares it as a plain text field at this path, with no `from` to say so; declaring it
+ * `select` from the tables would make `FieldCell` draw it in code type with no rule here.
+ */
+const TABLE_PATH = "table";
 
 /**
  * The grid of fields. A big one draws only the rows and columns in view: each icon is a menu, a
@@ -52,7 +60,6 @@ export function FieldGrid({
   const leading = rule?.fields ?? [];
   const actions = rule !== undefined && (rule.editable || rule.removable);
   const { say, rows, columns } = data;
-  const first = rule ? TITLE_WIDTH : FIRST_COLUMN;
   const view = useTableWindow({
     rows: rows.length,
     columns: columns.length,
@@ -78,7 +85,7 @@ export function FieldGrid({
       }
       room={windowed ? "window" : "content"}
       view={view}
-      firstWidth={`${first}px`}
+      firstWidth={`${FIRST_COLUMN}px`}
       minWidth={windowed ? `calc(var(--first) + ${rest}px)` : undefined}
       size={windowed ? { rows: rows.length, columns: wholeColumns } : undefined}
     >
@@ -145,6 +152,8 @@ export function FieldGrid({
                     key={field.path}
                     cut={!editing && typeof value === "string" ? value : undefined}
                     aria-colindex={windowed ? 2 + at : undefined}
+                    // The width of the column less the padding of the cell.
+                    style={{ "--cut": `calc(${LEADING_WIDTH}px - 1.5rem)` } as CSSProperties}
                     className={cn(!editing && "text-xs text-muted-foreground")}
                   >
                     <FieldCell
@@ -153,6 +162,7 @@ export function FieldGrid({
                       value={value}
                       edit={editing ? edit : undefined}
                       where={where}
+                      mono={field.path === TABLE_PATH}
                     />
                   </Cell>
                 );
