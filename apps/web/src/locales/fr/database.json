@@ -279,7 +279,8 @@
     }
   },
   "noApi": "Aucune API ne répond dans {{environment}} : la base ne se lit pas par elles.",
-  "outdated": "Le projet ne donne pas ses tables : il sert la révision {{revision}} de l'API d'administration. Mettez à jour le code de l'outil, dans les réglages du projet, pour avoir la révision 6.",
+  "outdated": "Le projet ne donne pas ses tables : il sert la révision {{revision}} de l'API d'administration. Mettez à jour le code de l'outil, dans les réglages du projet, pour avoir la révision {{needed}}.",
+  "noDatabase": "Le projet ne donne pas ses tables : il sert la révision {{revision}} de l'API d'administration, mais n'a pas encore de base de données. Elle arrive avec la première table.",
   "writes": {
     "refused": "Le projet refuse ces valeurs.",
     "rowRefused": "Le projet refuse la ligne {{row}} : {{why}} Aucune ligne n'est ajoutée.",
