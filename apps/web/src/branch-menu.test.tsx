@@ -476,6 +476,7 @@ describe("the branch worked on, managed from its menu (#490)", () => {
     await list.getByRole("option", { name: "Supprimer la branche feature/notify" }).click();
     const dialog = screen.getByRole("alertdialog");
     await expect.element(dialog.getByText("Commits perdus")).toBeVisible();
+    await expect.element(dialog.getByText("3", { exact: true })).toBeVisible();
     await expect.element(dialog.getByText("feat: les commandes")).toBeVisible();
     await expect.element(dialog.getByText("Et 1 de plus.")).toBeVisible();
     await expect
