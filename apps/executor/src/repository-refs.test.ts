@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -119,34 +119,44 @@ describe("the branches read from the files of the repository", () => {
 
   it("loses no branch while git packs the refs and moves them", async () => {
     const base = await outsideCommit({ "a.txt": "a" });
+    // A copy: stopped in the middle, this test leaves nothing to those that follow.
+    const racing = join(root, "racing.git");
+    await cp(dir, racing, { recursive: true });
+    const there = (args: string[], input?: string) =>
+      runCommand("git", [...gitPrefix(racing), ...args], { cwd: root, timeoutMs: 30_000, input });
+    // Many branches by one process: a process each takes longer than the test has on a busy machine.
+    const move = (names: string[]) =>
+      there(
+        ["update-ref", "--stdin"],
+        names.map((name) => `update refs/heads/${name} ${base}\n`).join(""),
+      );
     const names = Array.from({ length: 120 }, (_, index) => `race/b${index}`);
-    for (const name of names) await git(["update-ref", `refs/heads/${name}`, base]);
+    await move(names);
     // Readers run while `pack-refs --prune` and `update-ref` rewrite the same refs.
-    const state = { working: true };
+    const state = { working: true, reads: 0 };
     const writer = (async () => {
-      for (let round = 0; round < 12; round++) {
-        await git(["pack-refs", "--all", "--prune"]);
-        for (const name of names.slice(0, 20))
-          await git(["update-ref", `refs/heads/${name}`, base]);
+      // On a busy machine, 30 rounds may leave the readers a few turns only.
+      for (let round = 0; round < 30 || state.reads <= 5; round++) {
+        await there(["pack-refs", "--all", "--prune"]);
+        await move(names);
       }
+    })().finally(() => {
       state.working = false;
-    })();
+    });
     const lost: number[] = [];
-    let reads = 0;
     while (state.working) {
-      const seen = await readBranches(dir);
-      reads += 1;
+      const seen = await readBranches(racing);
+      state.reads += 1;
       const count = seen?.filter((branch) => branch.name.startsWith("race/")).length;
       if (count !== undefined && count !== names.length) lost.push(count);
       for (const name of [names[0]!, names[60]!, names[119]!]) {
-        const head = await readHead(dir, name);
+        const head = await readHead(racing, name);
         if (head !== undefined && head !== base) lost.push(-1);
       }
     }
     await writer;
-    expect(reads).toBeGreaterThan(5);
+    expect(state.reads).toBeGreaterThan(5);
     expect(lost).toEqual([]);
-    for (const name of names) await git(["update-ref", "-d", `refs/heads/${name}`]);
   });
 
   it("is not fooled by a lock file, a missing parent folder or a name under a branch", async () => {
