@@ -150,6 +150,8 @@ export function TreeView({ component, where }: { component: TreeComponent; where
     if (selected === id) setSelected(undefined);
   };
   const canAdd = component.actions.includes("add") && component.add !== undefined;
+  // Added to a list that was not read, a card would be saved as the whole document.
+  const unread = document.isError && document.data === undefined;
   const add = (parent: string | undefined) => {
     const base = generated(component.add?.default);
     const made = typeof base === "object" && base !== null ? (base as Row) : {};
@@ -390,7 +392,12 @@ export function TreeView({ component, where }: { component: TreeComponent; where
                 </MenuRoot>
               )}
               {canWrite && canAdd && component.add && (
-                <Button variant="outline" size="sm" onClick={() => add(undefined)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={unread}
+                  onClick={() => add(undefined)}
+                >
                   {say(component.add.label)}
                 </Button>
               )}

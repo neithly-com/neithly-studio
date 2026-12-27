@@ -15,7 +15,11 @@ export type PageWidth = "wide" | "form";
 /** The classes of each width: the body of a page, and what lines up with it. */
 export const pageColumn: Record<PageWidth, string> = {
   wide: "mx-auto w-full max-w-[100rem]",
-  /** A guided page: a column of 720 px, its fields one under the other. */
+  /**
+   * A guided page: a column of 45rem, its fields one under the other. The root font of the console
+   * is 15 px (the default text size), so the column is 675 px, and the cards inside it (`formContent`,
+   * 42rem) 630 px; not 720 px, which is 45rem of a 16 px root.
+   */
   form: "mx-auto w-full max-w-[45rem]",
 };
 

@@ -282,7 +282,12 @@ function ListView({ component, where }: { component: ListComponent; where: Where
       className="w-fit"
       variant="outline"
       size="sm"
-      disabled={!canWrite || rows.length >= component.maxItems}
+      // Added to a list that was not read, a row would be saved as the whole list.
+      disabled={
+        !canWrite ||
+        rows.length >= component.maxItems ||
+        (document.isError && document.data === undefined)
+      }
       onClick={() => void save(component.path, [...rows, generated(component.add?.default)])}
     >
       {sayIn(i18n.language, component.add.label, where.messages)}

@@ -46,6 +46,19 @@ const sidebarOf = (screen: Awaited<ReturnType<typeof renderApp>>) =>
   screen.getByRole("navigation", { name: "Navigation" });
 
 describe("the console in the sidebar", () => {
+  it("keeps each page of an environment on one line, whatever its full name (#2405)", async () => {
+    const screen = await renderApp("/projects/boutique/environments/local/runs");
+    const link = sidebarOf(screen).getByRole("link", { name: "Réglages de l'environnement" });
+    await expect.element(link).toBeVisible();
+    // Said in full to a screen reader, drawn short: a longer label wrapped and was cut by the
+    // scroll of the menu at 1366 x 768.
+    expect(link.element().textContent).toBe("Réglages");
+    const [row, other] = [link, sidebarOf(screen).getByRole("link", { name: "Événements" })].map(
+      (item) => item.element().getBoundingClientRect().height,
+    );
+    expect(row).toBe(other);
+  });
+
   it("puts the pages of an environment under « Console », its picker first", async () => {
     const screen = await renderApp("/projects/boutique/environments/local/runs");
     const sidebar = sidebarOf(screen);
