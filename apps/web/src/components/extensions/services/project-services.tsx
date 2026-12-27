@@ -7,7 +7,8 @@ import { BranchSelect } from "#src/components/branch-select";
 import { ExtensionTag } from "#src/components/extensions/extension-tag";
 import { useServerMessages } from "#src/components/extensions/server-messages";
 import { MissingValues } from "#src/components/extensions/services/missing-values";
-import { SERVICE_ICONS, useAnswerers } from "#src/components/extensions/services/service-rows";
+import { useAnswerers } from "#src/components/extensions/services/service-rows";
+import { useServiceWords } from "#src/components/extensions/services/service-words";
 import type { ServiceChoices } from "#src/components/extensions/services/services-step";
 import {
   useExtensionsWritten,
@@ -125,7 +126,7 @@ export function ProjectServices({ project }: { project: Project }) {
 
 function ServiceLine({
   project,
-  service: { service, who, options, variables, askedBy },
+  service: { service, brought, who, options, variables, askedBy },
   services,
   disabled,
   onChoose,
@@ -138,8 +139,7 @@ function ServiceLine({
 }) {
   const { t, i18n } = useTranslation("extensions");
   const answerers = useAnswerers();
-  const Icon = SERVICE_ICONS[service];
-  const name = t(`services.name.${service}`);
+  const { Icon, name, does } = useServiceWords()({ service, brought });
   const elsewhere = [
     ...new Set(askedBy.flatMap(({ allowed, unanswered }) => (allowed ? unanswered : []))),
   ];
@@ -156,8 +156,11 @@ function ServiceLine({
         <span className="flex items-center gap-3">
           <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
           <span className="flex min-w-0 flex-col">
-            <span className="font-medium">{name}</span>
-            <span className="text-xs text-muted-foreground">{t(`services.does.${service}`)}</span>
+            <span className="flex flex-wrap items-center gap-2 font-medium">
+              {name}
+              {brought && <ExtensionTag id={brought.id} />}
+            </span>
+            <span className="text-xs text-muted-foreground">{does}</span>
           </span>
         </span>
       </th>

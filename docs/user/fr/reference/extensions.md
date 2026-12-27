@@ -369,6 +369,46 @@ export default email.answer({
 - Levez une erreur quand ce n'a pas pu être fait : ne rendez jamais la main comme si c'était le cas.
 - Dans un projet, la même écriture va dans `src/email.answer.ts` de l'application, qui importe de `@repo/extension-sdk`.
 
+## Apporter votre propre service
+
+Quand les quatre services ne disent pas ce qu'il vous faut, apportez-en un : votre extension dit ce qui est demandé et ce qui revient, et le projet choisit qui s'en charge. Écrivez-le dans un fichier `*.service.ts`, et partagez-le depuis `public.ts` :
+
+```ts
+// src/payment.service.ts
+import { service } from "@neithly-com/sdk";
+import { z } from "zod";
+
+export default service("Payments", {
+  charge: {
+    input: { amount: z.number(), label: z.string() },
+    output: { id: z.string() },
+  },
+});
+```
+
+```ts
+// public.ts
+export { default as payment } from "./src/payment.service";
+```
+
+Une autre extension le demande comme ceux de l'outil ; la vôtre importe son propre fichier, `import payment from "./payment.service"` :
+
+```ts
+import { payment } from "#extensions/acme/payment";
+
+const { id } = await payment.charge({ amount: 1200, label: "Order 42" });
+```
+
+Celui qui s'en charge écrit un `*.answer.ts` avec `export default payment.answer({ … })`, l'import de qui demande et les mêmes règles que ci-dessus. Le projet donne son accord et choisit qui répond aux mêmes endroits, où il lit « Payments » avec votre extension à côté.
+
+> Une extension qui apporte un service a besoin de `"engines": { "neithly-studio": ">=2026.12.28" }`, et le nomme dans `permissions.services`.
+
+- `public.ts` le partage sous le nom de son fichier : `bank-transfer.service.ts` donne `bankTransfer`.
+- Le texte et les fonctions sont écrits dans ce fichier, qui n'importe que le SDK et `zod`.
+- Importez-le par son nom dans chaque fichier qui s'en sert. `optional`, `import *` et `export … from` sont refusés pour un service : `payment.available` dit si quelqu'un répond.
+- Une nouvelle version ne peut qu'ajouter des champs facultatifs. Pour tout le reste, apportez un autre service à côté.
+- Dans un projet, il s'appelle `acme--payment.payment`, et son code y répond dans `src/acme--payment.payment.answer.ts`. L'outil écrit les deux. Une extension qui y répond met ce nom dans `permissions.answers`.
+
 ## Fournisseurs, services et la personne qui appelle
 
 `signIn` dit comment les gens se connectent. Son nom est montré à qui installe l'extension, et le plan le garde en minuscules, `email-and-password` :

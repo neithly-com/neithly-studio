@@ -81,6 +81,7 @@ const asks = (service: Asked["service"], given: Partial<Asked> = {}): Asked => (
   extension: STRIPE,
   extensionName: "Stripe",
   service,
+  brought: null,
   allowed: null,
   who: CODE,
   options: [CODE],
@@ -259,6 +260,34 @@ describe("the services an extension asks for when it is added", () => {
     expect(sent.adds[0]).toMatchObject({ allow: { [STRIPE]: ["email", "ai"] } });
   });
 
+  it("says one another extension brings in the words of its author, with whose it is", async () => {
+    const PAYMENT = "acme--payment.payment";
+    withPreview([
+      asks(PAYMENT, {
+        brought: { id: "acme/payment", name: "Paiement", label: "Paiements" },
+        who: null,
+        unanswered: ["api"],
+      }),
+    ]);
+    const { dialog } = await openStep("Ajouter Stripe à Boutique");
+    await expect
+      .element(dialog.getByText("Se servir du service que Paiement apporte"))
+      .toBeVisible();
+    await expect
+      .element(dialog.getByText(/Personne ne répond à Paiements dans ce projet/))
+      .toBeVisible();
+    await dialog
+      .getByRole("combobox", { name: "Paiements : qui répond" })
+      .selectOptions("Code du projet");
+    await dialog.getByRole("button", { name: "Continuer" }).click();
+    await dialog.getByRole("button", { name: "Ajouter en brouillons" }).click();
+    await expect.poll(() => sent.adds).toHaveLength(1);
+    expect(sent.adds[0]).toMatchObject({
+      allow: { [STRIPE]: [PAYMENT] },
+      services: { [PAYMENT]: "project" },
+    });
+  });
+
   it("has no step for an extension that asks for none", async () => {
     withPreview([]);
     const screen = await renderApp(`/extensions/${STRIPE}?project=boutique`);
@@ -285,6 +314,7 @@ const by = (id: string, name: string, allowed: boolean, unanswered: string[] = [
 const services = (): Service[] => [
   {
     service: "email",
+    brought: null,
     who: SMTP,
     options: [SMTP, CODE],
     variables: ["SMTP_HOST", "SMTP_PASSWORD"],
@@ -292,6 +322,7 @@ const services = (): Service[] => [
   },
   {
     service: "files",
+    brought: null,
     who: S3,
     options: [S3, CODE],
     variables: ["S3_BUCKET"],
@@ -299,6 +330,7 @@ const services = (): Service[] => [
   },
   {
     service: "ai",
+    brought: null,
     who: CODE,
     options: [CODE],
     variables: [],
@@ -381,6 +413,28 @@ describe("the services of a project", () => {
       { branch: "dev", services: { email: "project" } },
       { branch: "dev", services: { email: null } },
     ]);
+  });
+
+  it("list one an extension brings, with whose it is", async () => {
+    withServices("1.2.0", [
+      ...services(),
+      {
+        service: "acme--payment.payment",
+        brought: { id: "acme/payment", name: "Paiement", label: "Paiements" },
+        who: null,
+        options: [CODE],
+        variables: [],
+        askedBy: [by("acme/stripe", "Stripe", true, ["api"])],
+      },
+    ]);
+    const screen = await open();
+    const row = screen.getByRole("row", { name: /Paiements/ });
+    await expect.element(row.getByText("Un service que Paiement apporte au projet")).toBeVisible();
+    await expect.element(row.getByText("payment", { exact: true })).toBeVisible();
+    await row.getByRole("switch", { name: "Stripe : Paiements" }).click();
+    await expect
+      .poll(() => sent.choices)
+      .toEqual([{ branch: "dev", allow: { [STRIPE]: ["email", "files"] } }]);
   });
 
   it("say which variable of who answers an environment lacks, and where to give it", async () => {

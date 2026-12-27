@@ -2,25 +2,22 @@ import { useTranslation } from "react-i18next";
 
 import type { ExtensionItem } from "#src/api/generated/api.schemas";
 import { Consequence } from "#src/components/confirmation";
-import {
-  type AskedService,
-  type ServiceName,
-  ServiceRows,
-} from "#src/components/extensions/services/service-rows";
+import { type AskedService, ServiceRows } from "#src/components/extensions/services/service-rows";
+import { useServiceWords } from "#src/components/extensions/services/service-words";
 
 export type { AskedService };
 
 /** What the person changed: the switches by `extension service`, and who answers a service. */
 export type ServiceChoice = {
   switched: Record<string, boolean>;
-  answerers: Partial<Record<ServiceName, string | null>>;
+  answerers: Record<string, string | null>;
 };
 export const NO_CHOICE: ServiceChoice = { switched: {}, answerers: {} };
 
 /** What the API is told of them, with an add or alone. */
 export type ServiceChoices = {
-  allow?: Record<string, ServiceName[]>;
-  services?: Partial<Record<ServiceName, string | null>>;
+  allow?: Record<string, string[]>;
+  services?: Record<string, string | null>;
 };
 
 const keyOf = ({ extension, service }: Pick<AskedService, "extension" | "service">) =>
@@ -38,7 +35,7 @@ export const withSwitch = (choice: ServiceChoice, asked: AskedService, on: boole
 /** The choices as the API takes them: only what the person was shown, whatever is new since. */
 export function servicesSent(asks: readonly AskedService[], choice: ServiceChoice): ServiceChoices {
   if (asks.length === 0) return {};
-  const allow: Record<string, ServiceName[]> = {};
+  const allow: Record<string, string[]> = {};
   for (const asked of asks) {
     const allowed = (allow[asked.extension] ??= []);
     if (isAllowed(asked, choice)) allowed.push(asked.service);
@@ -68,6 +65,7 @@ export function ServicesStep({
   disabled: boolean;
 }) {
   const { t, i18n } = useTranslation("extensions");
+  const wordsOf = useServiceWords();
   const isFresh = (asked: AskedService) =>
     installed !== undefined && asked.extension === extension.id && asked.allowed === null;
   const fresh = asks.filter(isFresh);
@@ -79,7 +77,7 @@ export function ServicesStep({
     named: names.length > 1,
     // One the person just gave to someone stays a choice.
     choosable: asked.unanswered.length > 0 || asked.service in choice.answerers,
-    nobody: t(`services.nobody.${asked.service}`, { name: asked.extensionName }),
+    nobody: wordsOf(asked).nobody(asked.extensionName),
   }));
   return (
     <div className="flex flex-col gap-3">
@@ -92,7 +90,7 @@ export function ServicesStep({
             count: fresh.length,
           })}
         >
-          {fresh.map(({ service }) => t(`services.before.${service}`, { version: installed }))}
+          {fresh.map((asked) => wordsOf(asked).before(installed))}
         </Consequence>
       ) : (
         <p className="text-sm text-muted-foreground">

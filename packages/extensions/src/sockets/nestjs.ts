@@ -1,5 +1,6 @@
 import { eventName, KEPT_IN_PACKAGE } from "../event-files";
 import { type Lock, moduleOf } from "../lock";
+import { projectAnswers } from "../lock-services";
 import { messageText } from "../messages";
 import { eventConstant, nodeFunction, nodeName, nodesObject } from "../node-names";
 import { PROJECT_ANSWERS } from "../services";
@@ -175,15 +176,12 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
     );
   }
   // What the code of the project answers, beside the extensions: it is given to them the same way.
-  const own = Object.entries(lock.services ?? {})
-    .filter(([, who]) => who === PROJECT_ANSWERS && entries.length > 0)
-    .map(([service]) => service)
-    .sort();
+  const own = entries.length > 0 ? projectAnswers(lock, folder) : [];
   for (const service of own) {
-    imports.push(`import ${service}Answer from "#src/${service}.answer";`);
+    imports.push(`import ${identifier(service)}Answer from "#src/${service}.answer";`);
   }
   if (own.length > 0) {
-    const answers = own.map((service) => `${service}Answer`).join(", ");
+    const answers = own.map((service) => `${identifier(service)}Answer`).join(", ");
     entries.push(
       `  { slug: ${JSON.stringify(PROJECT_ANSWERS)}, settings: {}, answers: [${answers}] },`,
     );

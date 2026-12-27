@@ -7,7 +7,7 @@ import type { Plan, PlanOperation } from "./plan";
  * extension asks of it, or are run by the executor with the checks of the project, never by an
  * application (a check).
  */
-const UNLINKED = ["files", "dependency", "env", "ask", "check"] as const;
+const UNLINKED = ["files", "dependency", "env", "service", "ask", "check"] as const;
 type Linked = Exclude<PlanOperation, { op: (typeof UNLINKED)[number] }>;
 
 const isLinked = (operation: PlanOperation): operation is Linked =>

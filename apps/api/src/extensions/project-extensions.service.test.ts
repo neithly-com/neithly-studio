@@ -8,6 +8,7 @@ import type { TableMatch } from "@repo/schemas";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { BranchChanges } from "#src/extensions/branch-changes";
+import { broughtServiceModules } from "#src/extensions/brought-services.fixture";
 import type { GitHub } from "#src/extensions/github";
 import type { MarketplaceService } from "#src/extensions/marketplace.service";
 import {
@@ -114,6 +115,7 @@ function instance() {
   badgeModule(join(dir, "badge"));
   servicesModule(join(dir, "invoices"), "invoices", { asks: ["email", "files"] });
   servicesModule(join(dir, "smtp"), "smtp", { answers: "email" });
+  broughtServiceModules(dir);
   chimeModule(join(dir, "chime"));
   relatedModule(join(dir, "tower"), "tower", { requires: [{ extension: "alice/chime" }] });
   // Its plan says it starts on an event, its file at a time.
@@ -1985,8 +1987,8 @@ describe("an extension that asks for a service the project answers (ADR 0104)", 
     const smtp = { key: SMTP, name: "smtp" };
     const row = { extension: INVOICES, extensionName: "invoices", allowed: null };
     expect(preview.services).toEqual([
-      { ...row, service: "email", who: smtp, options: [smtp, CODE], unanswered: [] },
-      { ...row, service: "files", who: null, options: [CODE], unanswered: ["api"] },
+      { ...row, service: "email", brought: null, who: smtp, options: [smtp, CODE], unanswered: [] },
+      { ...row, service: "files", brought: null, who: null, options: [CODE], unanswered: ["api"] },
     ]);
   });
 
@@ -2003,6 +2005,7 @@ describe("an extension that asks for a service the project answers (ADR 0104)", 
     expect(await listed(project)).toEqual([
       {
         service: "email",
+        brought: null,
         who: null,
         options: [CODE],
         variables: [],
@@ -2010,6 +2013,7 @@ describe("an extension that asks for a service the project answers (ADR 0104)", 
       },
       {
         service: "files",
+        brought: null,
         who: CODE,
         options: [CODE],
         variables: [],
@@ -2068,6 +2072,36 @@ describe("an extension that asks for a service the project answers (ADR 0104)", 
       ["email", []],
       ["files", []],
     ]);
+  });
+
+  it("treats a service an extension brings as those of the tool, and says who brings it", async () => {
+    const PAYMENT = "alice--payment.payment";
+    const brought = { id: "alice/payment", name: "payment", label: "Payments" };
+    const { services } = await service(PROJECT).extensions.preview("p", "alice--shop", add);
+    expect(services).toEqual([
+      expect.objectContaining({ service: PAYMENT, brought, allowed: null, unanswered: ["api"] }),
+    ]);
+
+    let project = await after(PROJECT, (each) =>
+      each.add("p", "alice--shop", { ...add, allow: { "alice--shop": [PAYMENT] } }),
+    );
+    project = await after(project, (each) =>
+      each.setServices("p", { branch: "main", services: { [PAYMENT]: "project" } }),
+    );
+    expect(await listed(project)).toEqual([
+      expect.objectContaining({
+        service: PAYMENT,
+        brought,
+        who: CODE,
+        askedBy: [expect.objectContaining({ allowed: true, unanswered: [] })],
+      }),
+    ]);
+    // Filled in, it is never written again.
+    const file = `apps/api/src/${PAYMENT}.answer.ts`;
+    expect(project[file]).toContain("payment.answer({");
+    const filled = { ...project, [file]: "// ours\n" };
+    const next = await after(filled, (each) => each.add("p", SMTP, add));
+    expect(next[file]).toBe("// ours\n");
   });
 
   it("waits for the agreement when the add says nothing of it", async () => {

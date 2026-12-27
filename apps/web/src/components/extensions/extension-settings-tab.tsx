@@ -42,18 +42,20 @@ export function ExtensionSettingsTab({
   if (branch === undefined) return <NoDraftBranch repository={repository} names={names} />;
 
   const installed = there.data?.extensions.find((each) => each.slug === extension.id);
-  const asks = (services.data?.services ?? []).flatMap(({ service, who, options, askedBy }) =>
-    askedBy
-      .filter((by) => by.key === extension.id)
-      .map(({ key, name, allowed, unanswered }) => ({
-        extension: key,
-        extensionName: name,
-        service,
-        who,
-        options,
-        allowed,
-        unanswered,
-      })),
+  const asks = (services.data?.services ?? []).flatMap(
+    ({ service, brought, who, options, askedBy }) =>
+      askedBy
+        .filter((by) => by.key === extension.id)
+        .map(({ key, name, allowed, unanswered }) => ({
+          extension: key,
+          extensionName: name,
+          service,
+          brought,
+          who,
+          options,
+          allowed,
+          unanswered,
+        })),
   );
   return (
     <div className="flex max-w-3xl flex-col gap-4">

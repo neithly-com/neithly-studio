@@ -14,14 +14,21 @@ const FIXTURES = resolve(import.meta.dirname, "../fixtures/sharing");
 
 /** The files of the extensions of the sharing check: as an author has them, by extension. */
 const SHARING = {
-  mail: { "public.ts": "public.ts", "src/send.ts": "send.ts" },
+  mail: {
+    "public.ts": "public.ts",
+    "src/send.ts": "send.ts",
+    "src/postage.service.ts": "postage.service.ts",
+  },
   notes: { "src/notes.route.ts": "notes.route.ts" },
-  digest: { "src/digest.route.ts": "digest.route.ts" },
+  digest: {
+    "src/digest.route.ts": "digest.route.ts",
+    "src/postage.answer.ts": "postage.answer.ts",
+  },
 };
 
 /**
  * Extensions that use what another shares (ADR 0109): one does without Mail, then has it, beside
- * one that needs it. What the tool writes to link them passes the check of the project, and runs.
+ * one that needs it, and asks for and answers the service it brings (ADR 0110). What the tool writes to link them passes the check of the project, and runs.
  */
 export function checkSharing(project: string) {
   console.log("\nThe same API, with extensions that share functions.");
@@ -43,6 +50,7 @@ export function checkSharing(project: string) {
       ),
       plan,
       settings: {},
+      allow: ["ada--mail.postage"],
       apps: [{ folder: "api", kind: "nestjs" }],
       source: { repository: "ada/extensions", folder: name, commit: "0".repeat(40) },
       extensionFile: (path: string) => files[path],

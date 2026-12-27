@@ -310,14 +310,22 @@ export const marketplaceDocsSchema = z.object({
 
 // ----- The services the extensions ask of a project (ADR 0104) -----
 
-export const serviceNameSchema = z.enum(["email", "files", "notify", "ai"]);
-export type ServiceName = z.infer<typeof serviceNameSchema>;
+/** One of the tool (`email`), or one an extension brings, after its key (`acme--payment.payment`, ADR 0110). */
+const serviceNameSchema = z
+  .string()
+  .max(200)
+  .regex(/^(?:[a-z0-9-]+--[a-z0-9-]+\.)?[a-z][a-z0-9-]*$/);
+
+/** The extension that brings a service, and the text it says of it; null for a service of the tool. */
+const broughtServiceSchema = z
+  .object({ id: z.string(), name: z.string(), label: z.string() })
+  .nullable();
 
 /** Who answers each service named: the key of an extension of the branch, `project`, or null for nobody. */
-const serviceAnswersSchema = z.partialRecord(serviceNameSchema, z.string().max(100).nullable());
+const serviceAnswersSchema = z.record(serviceNameSchema, z.string().max(100).nullable());
 
 /** The services each extension named may use, by its key. */
-const allowedServicesSchema = z.record(z.string().max(100), z.array(serviceNameSchema).max(4));
+const allowedServicesSchema = z.record(z.string().max(100), z.array(serviceNameSchema).max(100));
 
 /** Who can answer a service: an extension by its key, or the code of the project, with no name. */
 const answererSchema = z.object({ key: z.string(), name: z.string().nullable() });
@@ -337,6 +345,7 @@ export const projectServicesSchema = z.object({
   services: z.array(
     z.object({
       service: serviceNameSchema,
+      brought: broughtServiceSchema,
       who: answererSchema.nullable(),
       options: z.array(answererSchema),
       /** The variables who answers reads, when it is an extension: an environment may lack one. */
@@ -554,6 +563,7 @@ export const extensionPreviewSchema = z.object({
       extension: z.string(),
       extensionName: z.string(),
       service: serviceNameSchema,
+      brought: broughtServiceSchema,
       /** What the branch says now of its use; null for a service it does not ask for yet. */
       allowed: z.boolean().nullable(),
       who: answererSchema.nullable(),

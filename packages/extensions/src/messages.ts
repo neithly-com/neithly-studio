@@ -87,6 +87,16 @@ export const TEMPLATES = {
   notAsked: "{{id}} does not ask for the service {{service}}",
   serviceTaken: "{{name}} now answers the service {{service}}, which no one did",
   cannotAnswer: "{{who}} does not answer the service {{service}}",
+  serviceField:
+    "{{name}} {{version}} changes {{field}} in the service {{service}}, which others ask for and answer as it was: it cannot replace the version of the project",
+  serviceContent:
+    "{{name}} {{version}} changes what the service {{service}} takes or gives, which others ask for and answer as it was: it cannot replace the version of the project",
+  serviceGone:
+    "{{id}} uses the service {{service}}, which its extension would no longer bring: update or remove {{id}} first",
+  serviceInUse:
+    "{{path}} answers the service {{service}}, which goes with its extension: delete that file first",
+  serviceNotRead:
+    "{{id}} takes the service {{service}} in {{file}} in a way the tool cannot read, so the project could not agree to it: its author has to write import { … } from the extension in each file that uses it",
   noModuleImports:
     "{{path}} has no @Module({ imports: [...] }): add ExtensionsModule.forRoot(EXTENSIONS) to it by hand",
   tableNotThere: "{{path}} is not there: the table {{table}} cannot be kept",

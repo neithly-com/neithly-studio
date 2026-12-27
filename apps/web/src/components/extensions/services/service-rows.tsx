@@ -1,23 +1,17 @@
-import { Bell, FileText, type LucideIcon, Mail, Sparkles, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ExtensionPreview } from "#src/api/generated/api.schemas";
 import { Consequence } from "#src/components/confirmation";
+import { ExtensionTag } from "#src/components/extensions/extension-tag";
+import { useServiceWords } from "#src/components/extensions/services/service-words";
 import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
 
 /** A service of the project (ADR 0104), and who can answer it, as the API says them. */
 export type AskedService = ExtensionPreview["services"][number];
-export type ServiceName = AskedService["service"];
 type Answerer = NonNullable<AskedService["who"]>;
-
-export const SERVICE_ICONS: Record<ServiceName, LucideIcon> = {
-  email: Mail,
-  files: FileText,
-  notify: Bell,
-  ai: Sparkles,
-};
 
 /** The code of the project answers: the key the API gives it. */
 export const PROJECT_CODE = "project";
@@ -56,7 +50,7 @@ export function ServiceRows({
 }: {
   rows: readonly ServiceRow[];
   onAllow: (row: ServiceRow, on: boolean) => void;
-  onAnswerer?: (service: ServiceName, who: string | null) => void;
+  onAnswerer?: (service: string, who: string | null) => void;
   disabled: boolean;
 }) {
   return (
@@ -82,15 +76,14 @@ function Row({
 }: {
   row: ServiceRow;
   onAllow: (row: ServiceRow, on: boolean) => void;
-  onAnswerer: ((service: ServiceName, who: string | null) => void) | undefined;
+  onAnswerer: ((service: string, who: string | null) => void) | undefined;
   disabled: boolean;
 }) {
   const { t, i18n } = useTranslation("extensions");
   const id = useId();
   const answerers = useAnswerers();
   const { service, who, on, unanswered } = row;
-  const Icon = SERVICE_ICONS[service];
-  const name = t(`services.name.${service}`);
+  const { Icon, name, allows, refused } = useServiceWords()(row);
   const lacking = on && unanswered.length > 0;
   const missing = !lacking
     ? undefined
@@ -107,6 +100,7 @@ function Row({
         <label htmlFor={id} className="flex min-w-0 flex-1 flex-col">
           <span className="flex flex-wrap items-center gap-2 font-medium">
             {name}
+            {row.brought && <ExtensionTag id={row.brought.id} />}
             {row.named && (
               <span className="text-xs font-normal text-muted-foreground">
                 {t("services.forExtension", { name: row.extensionName })}
@@ -118,7 +112,7 @@ function Row({
               </span>
             )}
           </span>
-          <span className="text-xs text-muted-foreground">{t(`services.allows.${service}`)}</span>
+          <span className="text-xs text-muted-foreground">{allows}</span>
         </label>
         {onAnswerer && row.choosable && on ? (
           <Select
@@ -155,7 +149,7 @@ function Row({
       {!on && (
         <p className="flex items-start gap-1.5 pl-7 text-xs text-status-waiting">
           <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-          {t(`services.refused.${service}`)}
+          {refused}
         </p>
       )}
       {missing !== undefined && <Consequence tone="warning">{missing}</Consequence>}

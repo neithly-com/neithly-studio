@@ -2,6 +2,7 @@ import type { Changes } from "../changes";
 import { KEPT_IN_PACKAGE } from "../event-files";
 import { keyOfId } from "../extension-id";
 import type { Lock } from "../lock";
+import { goneServices, unreadServices } from "../lock-services";
 import { messageText } from "../messages";
 import { dependenciesOf, withDependencies, withoutDependencies } from "../project-changes";
 import { isCalled, PUBLIC_FILE, sharedImports } from "./imports";
@@ -65,7 +66,14 @@ export function linkExtensions(changes: Changes, lock: Lock): string[] {
     if (text !== null || changes.get(linksPath) !== undefined) changes.set(linksPath, text);
     linkPackage(changes, key, there);
   }
-  return [...new Set([...problems, ...importLoops(lock, links)])];
+  return [
+    ...new Set([
+      ...problems,
+      ...importLoops(lock, links),
+      ...unreadServices(changes, lock),
+      ...goneServices(lock),
+    ]),
+  ];
 }
 
 /**

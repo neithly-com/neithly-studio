@@ -5,7 +5,7 @@ import { slugOf } from "./extension";
 import { npmName, npmRange, type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
 import { plannedHooks } from "./planned-hooks";
 import { plannedWorkflows } from "./planned-workflows";
-import { sdkImportProblem, serviceAnswered, servicesAsked } from "./services";
+import { serviceOperations } from "./service-operations";
 import { LINKS_FILE } from "./sharing/links";
 import { sharingProblems } from "./sharing/problems";
 import { providerName, withTablePrefix } from "./short-writing";
@@ -290,18 +290,8 @@ export function buildPlans(
       if (problem !== undefined) problems.push(problem);
     }
     operations.push(...plannedWorkflows(of(".workflow.ts"), copied, files, problems));
-    for (const file of copied) {
-      const problem = sdkImportProblem(file, files[file]!);
-      if (problem !== undefined) problems.push(problem);
-    }
-    const asked = new Set(copied.flatMap((file) => servicesAsked(file, files[file]!)));
-    for (const service of [...asked].sort()) operations.push({ op: "ask", service });
-    for (const file of of(".answer.ts")) {
-      const service = serviceAnswered(files[file]!);
-      if (service === undefined) {
-        problems.push(`${file}: no export default email.answer({ … }), of a service of the SDK`);
-      } else operations.push({ op: "answer", service, file });
-    }
+    const code = Object.fromEntries(copied.map((path) => [path, files[path] ?? ""]));
+    operations.push(...serviceOperations(definition.id, code, problems));
     for (const file of of(".check.ts")) operations.push({ op: "check", file });
     operations.push(...plannedHooks(copied, texts, problems));
     return {

@@ -35,6 +35,7 @@
     "./messages": "./src/messages.ts",
     "./new-person": "./src/new-person.ts",
     "./screens": "./src/screens.ts",
+    "./lock-services": "./src/lock-services.ts",
     "./services": "./src/services.ts",
     "./sharing": "./src/sharing/index.ts",
     "./short-writing": "./src/short-writing.ts",
