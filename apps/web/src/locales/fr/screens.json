@@ -125,10 +125,10 @@
   "usedBy": {
     "none": "Ce qui utilise {{name}} : rien trouvé",
     "kind": {
-      "route": "Route",
-      "workflow": "Workflow",
-      "event": "Événement",
-      "schedule": "Départ planifié",
+      "route": "Routes",
+      "workflow": "Workflows",
+      "event": "Événements",
+      "schedule": "Départs planifiés",
       "code": "Code"
     },
     "title": "Ce qui utilise",
