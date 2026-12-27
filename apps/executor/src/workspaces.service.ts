@@ -25,7 +25,7 @@ import {
   type OnApplicationShutdown,
   type OnModuleInit,
 } from "@nestjs/common";
-import { type DraftSource, KEPT_VERSION, readFile, versionStarts } from "@repo/element-index";
+import type { DraftSource } from "@repo/element-index";
 import {
   generatedBytes,
   type Lock,
@@ -35,7 +35,7 @@ import {
 } from "@repo/extensions/apply";
 import { withoutDecisions } from "@repo/schemas/builds";
 
-import { BranchIndexes, HISTORY_LIMITS } from "#src/branch-index";
+import { BranchIndexes } from "#src/branch-index";
 import { type Account, baseEnv, runCommand } from "#src/command";
 import { type AppRun, runOf, spawnOf } from "#src/dev/app-run";
 import { DevBackends, DevUnavailable } from "#src/dev/dev-backends";
@@ -120,8 +120,6 @@ import {
   repositoriesFolder,
   repositoryDir,
 } from "#src/repository-home";
-import { patternOf } from "#src/search";
-import { runSearch } from "#src/searcher";
 import { extensionStore } from "#src/toolchains/extensions";
 import { pnpmCommand } from "#src/toolchains/pnpm";
 import { kindOfFolder, Toolchains, toolsOf } from "#src/toolchains/toolchains";
@@ -138,16 +136,8 @@ import {
 import { interrupted, indexFile, failureOutput } from "#src/workspaces/job-helpers";
 import {
   MAX_FILE_BYTES,
-  MAX_RAW_BYTES,
-  MAX_ARCHIVE_BYTES,
   MAX_MIGRATION_FILES,
-  FILES_LIMIT,
-  SOURCE_LIMITS,
-  SEARCH_LIMITS,
-  SEARCH_RESULTS,
   START_STOPS,
-  SEARCH_TIMEOUT_MS,
-  BINARY_PREFIX,
   COMPARE_LIMITS,
   REPLAYS,
   OWN_COMMITS,
@@ -164,6 +154,7 @@ import {
   ofCommits,
   stillUnwritten,
 } from "#src/workspaces/migration-files";
+import { BranchReads } from "#src/workspaces/reads";
 import { WorkspaceRemotes } from "#src/workspaces/remotes";
 import {
   type StepRun,
@@ -209,6 +200,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(WorkspacesService.name);
   /** The element indexes of the branches, by commit and with drafts (`branch-index.ts`). */
   private readonly indexes = new BranchIndexes(this.logger);
+  private readonly reads = new BranchReads({
+    locks: this.locks,
+    repository: (projectId) => this.repository(projectId),
+    indexes: this.indexes,
+  });
   /** The language servers of each project, starting or running. */
   private readonly languageServers = new Map<string, Set<LanguageServerSlot>>();
   /** The projects being deleted: their jobs skip what is left, nothing of theirs starts. */
@@ -3117,177 +3113,51 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   }
 
   tree(projectId: string, branch: string, path: string) {
-    return this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      return { branch, path, entries: await repository.tree(branch, path) };
-    });
+    return this.reads.tree(projectId, branch, path);
   }
 
   /** The paths of every file of a branch, for the palette of the console (ADR 0020). */
   files(projectId: string, branch: string) {
-    return this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      const { paths, truncated } = await repository.files(branchName(branch), FILES_LIMIT);
-      return { branch, paths, truncated };
-    });
+    return this.reads.files(projectId, branch);
   }
 
-  /**
-   * The element index of a branch: its workflows, functions, events and tables, and what is wrong
-   * with them. Kept by commit; the outline of each workflow is left out (the console reads it from
-   * the file it opens).
-   */
+  /** The element index of a branch, kept by commit (`BranchReads.index`). */
   index(projectId: string, branch: string) {
-    return this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      const head = await repository.requireHead(branch);
-      return { branch, ...(await this.indexes.commit(projectId, repository, head)) };
-    });
+    return this.reads.index(projectId, branch);
   }
 
-  /**
-   * The same index with the drafts of the branch over its head (#2093): what the branch will be
-   * once committed. Said so when it cannot be made (`atCommit`) and how long it took (`tookMs`).
-   */
+  /** The same index with the drafts of the branch over its head (#2093). */
   async indexWithDrafts(projectId: string, branch: string, drafts: DraftSource[]) {
-    // The lock is held to read the head, not while the index is made: a commit is immutable, and a
-    // writer of the project would wait for seconds behind a computation it does not touch.
-    const { repository, head } = await this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      return { repository, head: await repository.requireHead(branch) };
-    });
-    const made = await this.indexes.withDrafts(projectId, repository, branch, head, drafts);
-    return { branch, ...made };
+    return this.reads.indexWithDrafts(projectId, branch, drafts);
   }
 
-  /**
-   * Where the code of version `version` of the workflow `slug` is (ADR 0022): in the branch
-   * itself, or in the newest commit of its history that has it, for the console to restore it
-   * for the runs it blocks.
-   */
+  /** Where the code of version `version` of the workflow `slug` is (ADR 0022). */
   async versionSource(projectId: string, branch: string, slug: string, version: number) {
-    const declares = (path: string, text: string) =>
-      readFile(path, text).elements.some(
-        (element) =>
-          element.kind === "workflow" && element.slug === slug && element.version === version,
-      );
-    const index = await this.index(projectId, branch);
-    const here = index.elements.find(
-      (element) =>
-        element.kind === "workflow" && element.slug === slug && element.version === version,
-    );
-    if (here) return { branch, inHead: true, path: here.path, commit: index.head, content: null };
-    return this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      const found = await repository.findWorkflowFile(index.head, declares, SOURCE_LIMITS);
-      if (!found) {
-        throw new NotFound(`No commit of ${branch} has version ${version} of ${slug}`);
-      }
-      return { branch, inHead: false, path: found.path, commit: found.commit, content: found.text };
-    });
+    return this.reads.versionSource(projectId, branch, slug, version);
   }
 
-  /**
-   * When each version of the workflow `slug` started on the branch, and why (ADR 0022,
-   * « v4 · abc1234 »): read in the history of its file, as far as the index reads it.
-   */
-  /** When the commits were made: `{ dates: { <full sha>: <ISO date> } }`. */
   async commitDates(projectId: string, shas: string[]) {
-    return this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      return { dates: await repository.commitDates(shas) };
-    });
+    return this.reads.commitDates(projectId, shas);
   }
 
   async versionHistory(projectId: string, branch: string, slug: string) {
-    const index = await this.index(projectId, branch);
-    const workflow = index.elements.find(
-      (element) =>
-        element.kind === "workflow" && element.slug === slug && !KEPT_VERSION.test(element.path),
-    );
-    if (!workflow) throw new NotFound(`No workflow ${slug} in ${branch}`);
-    return this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      const history =
-        (await repository.workflowHistory(index.head, [workflow.path], HISTORY_LIMITS)).get(
-          workflow.path,
-        ) ?? [];
-      const { versions, complete } = versionStarts(workflow.path, history, {
-        bounded: history.length >= HISTORY_LIMITS.perFile,
-      });
-      return { branch, head: index.head, path: workflow.path, versions, complete };
-    });
+    return this.reads.versionHistory(projectId, branch, slug);
   }
 
   file(projectId: string, branch: string, path: string, commit?: string) {
-    return this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      return { branch, ...(await repository.readFile(branch, path, MAX_FILE_BYTES, commit)) };
-    });
+    return this.reads.file(projectId, branch, path, commit);
   }
 
-  /** The bytes of a file of a branch, whatever they hold, in base64: an image, a download. */
   raw(projectId: string, branch: string, path: string) {
-    return this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      const { bytes, ...blob } = await repository.readBlob(branch, path, MAX_RAW_BYTES);
-      return { branch, ...blob, content: bytes.toString("base64") };
-    });
+    return this.reads.raw(projectId, branch, path);
   }
 
-  /** The committed files of a branch as a zip, in base64: the code of a project with no remote. */
   archive(projectId: string, branch: string, prefix: string) {
-    return this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      const { commit, bytes } = await repository.archive(branch, prefix, MAX_ARCHIVE_BYTES);
-      return { branch, commit, size: bytes.length, content: bytes.toString("base64") };
-    });
+    return this.reads.archive(projectId, branch, prefix);
   }
 
-  /**
-   * Searches the text files of a branch (Ctrl Maj F in the editor), each draft the API sends in
-   * place of its file. Read first, then matched in a process apart, which has SEARCH_TIMEOUT_MS: a
-   * pattern that backtracks without end holds neither the project, whose deletion waits for its
-   * reads, nor the executor. A regular expression that does not read is refused before anything is
-   * read.
-   */
   async search(projectId: string, input: SearchRequest) {
-    try {
-      patternOf(input);
-    } catch (error) {
-      throw new InvalidRequest(`The pattern does not read: ${(error as Error).message}`);
-    }
-    const read = await this.locks.read(projectId, async () => {
-      const { repository } = await this.repository(projectId);
-      const head = await repository.requireHead(input.branch);
-      return { head, ...(await repository.textFiles(head, () => true, SEARCH_LIMITS)) };
-    });
-    const drafted = new Set(input.drafts.map((draft) => draft.path));
-    const files = [
-      ...read.files
-        .filter((file) => !drafted.has(file.path))
-        .map((file) => ({ ...file, draft: false })),
-      ...input.drafts.flatMap((draft) =>
-        draft.content === null ? [] : [{ path: draft.path, text: draft.content, draft: true }],
-      ),
-    ]
-      .filter((file) => !file.text.slice(0, BINARY_PREFIX).includes("\0"))
-      // By code point, as git sorts paths.
-      .toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-    const { query, caseSensitive, wholeWord, regex } = input;
-    const found = await runSearch(
-      { query, caseSensitive, wholeWord, regex, files, limit: SEARCH_RESULTS },
-      SEARCH_TIMEOUT_MS,
-    );
-    return {
-      branch: input.branch,
-      head: read.head,
-      files: found?.files ?? [],
-      total: found?.total ?? 0,
-      truncated: found?.truncated ?? false,
-      partial: read.truncated,
-      timedOut: found === undefined,
-    };
+    return this.reads.search(projectId, input);
   }
 
   /**
