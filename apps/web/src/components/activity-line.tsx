@@ -1,8 +1,8 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { LoaderCircle } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { Tone } from "#src/components/project-status";
+import { Spinner } from "#src/components/ui/busy";
 import { Button, buttonVariants } from "#src/components/ui/button";
 import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
@@ -31,7 +31,7 @@ export const placeOf = (tone: Tone, order: number) => RANK[tone] * 100 + order;
 /** The state of a row, in front of its name; what runs turns instead. */
 export function LineDot({ tone, running = false }: { tone: Tone; running?: boolean }) {
   return running ? (
-    <LoaderCircle aria-hidden className="mt-0.5 size-3.5 shrink-0 animate-spin" />
+    <Spinner className="mt-0.5 size-3.5 shrink-0" />
   ) : (
     <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", DOT[tone])} />
   );

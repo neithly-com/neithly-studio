@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { CirclePause, CircleX, LoaderCircle } from "lucide-react";
+import { CirclePause, CircleX } from "lucide-react";
 import { useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -11,6 +11,7 @@ import { blockingMigration, RemoveMigrationsDialog } from "#src/components/block
 import { JobBadge } from "#src/components/job-badge";
 import { JobDialog } from "#src/components/job-dialog";
 import { currentStep, failedStepOf, running, stepAt } from "#src/components/job-words";
+import { Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { textLink } from "#src/components/ui/text-link";
 import { WritersOnly } from "#src/components/writers-only";
@@ -73,13 +74,7 @@ export function DevStatus({
         }}
         tone={running(job) ? "neutral" : held ? "warning" : "danger"}
         icon={
-          running(job) ? (
-            <LoaderCircle aria-hidden className="animate-spin" />
-          ) : held ? (
-            <CirclePause aria-hidden />
-          ) : (
-            <CircleX aria-hidden />
-          )
+          running(job) ? <Spinner /> : held ? <CirclePause aria-hidden /> : <CircleX aria-hidden />
         }
         word={word}
         message={message}

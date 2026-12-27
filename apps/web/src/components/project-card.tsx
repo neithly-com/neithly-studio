@@ -1,13 +1,5 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import {
-  CircleAlert,
-  CircleCheck,
-  CircleHelp,
-  CodeXml,
-  List,
-  LoaderCircle,
-  Settings2,
-} from "lucide-react";
+import { CircleAlert, CircleCheck, CircleHelp, CodeXml, List, Settings2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -17,6 +9,7 @@ import { type EnvironmentSummary, isUnasked, summaryOf } from "#src/components/e
 import { LastOpened } from "#src/components/last-opened";
 import { ProjectMark } from "#src/components/place-mark";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
+import { Spinner } from "#src/components/ui/busy";
 import { buttonVariants } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
@@ -298,12 +291,7 @@ function SummaryMark({ summary }: { summary: EnvironmentSummary }) {
       );
     case "checking":
       // Still asked: it turns, then gives way to the state found (feedback p. 3).
-      return (
-        <LoaderCircle
-          aria-hidden
-          className="size-3.5 shrink-0 animate-spin text-muted-foreground"
-        />
-      );
+      return <Spinner className="size-3.5 text-muted-foreground" />;
     case "unverified":
       return <CircleHelp aria-hidden className="size-3.5 shrink-0 text-status-failed" />;
     case "none":

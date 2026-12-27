@@ -106,9 +106,11 @@ describe("the card of a project", () => {
       .getByRole("list", { name: "Environnements de Boutique" })
       .getByRole("link")
       .first();
-    await expect.poll(() => pill.element().querySelector(".animate-spin")).not.toBeNull();
+    await expect
+      .poll(() => pill.element().querySelector(".motion-safe\\:animate-turn"))
+      .not.toBeNull();
     answer!();
-    await expect.poll(() => pill.element().querySelector(".animate-spin")).toBeNull();
+    await expect.poll(() => pill.element().querySelector(".motion-safe\\:animate-turn")).toBeNull();
   });
 
   it("shows its name, its tags, what it is for, a pill per environment and the ways to its pages", async () => {
@@ -590,7 +592,7 @@ describe("the state of the environments on a long home page", () => {
     const last = screen.getByRole("list", { name: "Environnements de Projet 59" });
     // Not asked is not "checking": the pill says its name only, for the eye and for a reader.
     expect(last.element().textContent).not.toContain("Vérification");
-    expect(last.element().querySelector(".animate-spin")).toBeNull();
+    expect(last.element().querySelector(".motion-safe\\:animate-turn")).toBeNull();
     last.element().scrollIntoView();
     await expect.poll(() => asked.has(many.at(-1)!.id)).toBe(true);
   });

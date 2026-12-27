@@ -1,6 +1,6 @@
 import { Popover } from "@base-ui/react/popover";
 import { useRouterState } from "@tanstack/react-router";
-import { Activity, LoaderCircle, TriangleAlert } from "lucide-react";
+import { Activity, TriangleAlert } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -24,6 +24,7 @@ import {
   placeOf,
 } from "#src/components/activity-line";
 import { badgeClassName, type Tone } from "#src/components/project-status";
+import { Spinner } from "#src/components/ui/busy";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { cn } from "#src/lib/utils";
 
@@ -162,7 +163,7 @@ export function ActivityMenu() {
         className={cn(badgeClassName(tone, true), "justify-center tabular-nums sm:min-w-30")}
       >
         {running > 0 ? (
-          <LoaderCircle aria-hidden className="animate-spin" />
+          <Spinner />
         ) : problems > 0 ? (
           <TriangleAlert aria-hidden />
         ) : (

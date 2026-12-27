@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleX, Database, LoaderCircle, Play, TriangleAlert } from "lucide-react";
+import { CircleX, Database, Play, TriangleAlert } from "lucide-react";
 import {
   type FormEvent,
   type ReactNode,
@@ -32,6 +32,7 @@ import type { Tone } from "#src/components/project-status";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { JobStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
+import { Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
@@ -522,7 +523,7 @@ export function MigrationsStatus({
   const badge: { tone: Tone; icon: ReactNode; word?: string; message: string } = running(latest)
     ? {
         tone: "neutral",
-        icon: <LoaderCircle aria-hidden className="animate-spin" />,
+        icon: <Spinner />,
         word: t("migration.running"),
         message: t("migration.runningAt", { step: stepAt(latest) }),
       }
@@ -587,7 +588,7 @@ export function MigrationsStatus({
           <div className="flex items-center gap-1.5">
             {running(latest) ? (
               <>
-                <LoaderCircle aria-hidden className="size-3.5 animate-spin text-muted-foreground" />
+                <Spinner className="size-3.5 text-muted-foreground" />
                 <span>{t("migration.databaseRunningAt", { step: stepAt(latest) })}</span>
               </>
             ) : latest.status === "passed" ? (

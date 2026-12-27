@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleX, LoaderCircle, Play } from "lucide-react";
+import { CircleX, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -17,6 +17,7 @@ import { JobBadge } from "#src/components/job-badge";
 import { JobDialog } from "#src/components/job-dialog";
 import { currentStep, running, stepAt } from "#src/components/job-words";
 import { repositoryRefusal } from "#src/components/repository-settings";
+import { Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { useCanWrite } from "#src/lib/rights";
 
@@ -112,9 +113,7 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
           order: 3,
         }}
         tone={busy ? "neutral" : "danger"}
-        icon={
-          busy ? <LoaderCircle aria-hidden className="animate-spin" /> : <CircleX aria-hidden />
-        }
+        icon={busy ? <Spinner /> : <CircleX aria-hidden />}
         word={busy ? t("packages.running") : t("packages.failed")}
         message={message}
         label={t("packages.ofBranch", { branch })}
