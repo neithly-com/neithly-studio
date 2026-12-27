@@ -264,6 +264,7 @@
     "followedBy": "Ne servait qu'à {{names}}",
     "followedByRoutes_one": "Ne servait qu'à la route {{names}}",
     "followedByRoutes_other": "Ne servait qu'aux routes {{names}}",
+    "followedByRoutes_many": "Ne servait qu'aux routes {{names}}",
     "brings": {
       "files": "Fichiers",
       "workflows": "Workflows",
