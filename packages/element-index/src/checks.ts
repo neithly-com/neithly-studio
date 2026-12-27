@@ -25,6 +25,8 @@ interface Checked {
   imports: Record<string, string>;
   klass: ClassInfo;
   problems: Problem[];
+  /** The slug the decorator of the workflow gives it, when the class is one. */
+  slug?: string | undefined;
 }
 
 function report(
@@ -524,8 +526,8 @@ function checkSteps(className: string, body: SyntaxNode | null, checked: Checked
   const ofTransactions = body ? stepsOfTransactions(body, checked) : new Set<string>();
   // The workflow « New person » is called in the request, over the transaction of the extension
   // that signs the person up (ADR 0097): it is never replayed, so a lone insert cannot be doubled.
-  // Known by its slug until the decorator can say it (#2295).
-  const calledInRequest = /\bslug:\s*["']new-person["']/.test(source.text);
+  // Known by the slug of its decorator until the decorator can say it (#2317).
+  const calledInRequest = checked.slug === "new-person";
   for (const step of klass.steps.values()) {
     const undo = source.string(step.settings.get("undo"));
     if (undo !== undefined && !klass.methods.has(undo)) {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { readFile } from "./read-file";
 
-// The workflow « New person » is called in the request: its lone insert is not told as doubled (#2295).
+// The workflow « New person » is called in the request: its lone insert is not told as doubled (#2317).
 
 const workflow = (slug: string) => `import { Inject } from "@nestjs/common";
 import { type Db, usersTable } from "@repo/db";
@@ -36,9 +36,21 @@ const codes = (slug: string) =>
     ({ code }) => code,
   );
 
-describe("the workflow called in the request (#2295)", () => {
+describe("the workflow called in the request (#2317)", () => {
   it("does not tell the lone insert of « New person » as written twice", () => {
     expect(codes("new-person")).toEqual([]);
+  });
+
+  it("reads the slug of the decorator, not a word of the file", () => {
+    const other = workflow("sign-up").replace(
+      "export class",
+      `// slug: "new-person"\nexport class`,
+    );
+    expect(
+      readFile("apps/api/src/people/workflows/a.workflow.ts", other).problems.map(
+        ({ code }) => code,
+      ),
+    ).toEqual(["db-write-not-transactional"]);
   });
 
   it("still tells it of any other workflow", () => {
