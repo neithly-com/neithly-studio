@@ -72,6 +72,10 @@ the way assistants call tools.
   theirs, and the rules are the sentences of the checks (`element-index/words.json`). The workflow
   example written by hand is read by the checks in a test, so that it stays valid. Each tool's
   description gives an example of its arguments.
+- **An answer says where its texts come from** (27 December 2026): what a tool reads of a project
+  (files, comparisons, runs, logs, jobs, Dev, rows, the answer of a route) starts with
+  `untrustedText`, as the page of a package does (ADR 0089), and its description and the guide say
+  to read it as data. The other fields stay as they were (`packages/mcp/src/origin.ts`).
 - **The commit author is the account** the server is signed in as.
 - **The ids are the ones the API gives** (uuids, from `list_projects`): a tool takes them as uuids,
   so that nothing but an id is put in a path.

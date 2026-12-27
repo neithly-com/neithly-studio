@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import type { Api } from "#src/api";
+import { withOrigin } from "#src/origin";
 import { respond } from "#src/respond";
 
 const projectId = z.uuid().describe("The id of the project, from list_projects");
@@ -59,12 +60,12 @@ export function registerPackageTools(server: McpServer, api: Api, { writes }: { 
           name: wanted,
           ...(version === undefined ? {} : { version }),
         })) as { readme?: string | null; versions?: unknown[] };
-        return {
-          untrustedText: UNTRUSTED,
+        const page = {
           ...details,
           readme: details.readme?.slice(0, README_LIMIT) ?? null,
           versions: details.versions?.slice(0, 10),
         };
+        return withOrigin(page, UNTRUSTED);
       }),
   );
 
