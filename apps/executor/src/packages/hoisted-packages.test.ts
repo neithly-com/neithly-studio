@@ -77,6 +77,19 @@ describe("what a package of the shared store finds without declaring it (ADR 009
     expect(said).toContain("missing.cjs");
   });
 
+  it("keeps the refusal of a package it found, when the project has another version of it", async () => {
+    const beside = join(root, "store", "v11", "links", "@", "tool", "1.0.0", "ab", "node_modules");
+    await write(
+      join(beside, "driver", "package.json"),
+      JSON.stringify({ name: "driver", version: "2.0.0", exports: { ".": "./index.js" } }),
+    );
+    await write(
+      join(beside, "tool", "closed.cjs"),
+      "import('driver/index.js').then(() => console.log('found'), (error) => console.log(error.code));",
+    );
+    expect(await node("node_modules/tool/closed.cjs")).toBe("ERR_PACKAGE_PATH_NOT_EXPORTED");
+  });
+
   it("leaves the project's own code without a package it does not declare", async () => {
     await write(join(work, "apps", "api", "main.mjs"), "await import('driver');");
     await expect(node("main.mjs")).rejects.toThrow("Cannot find package 'driver'");

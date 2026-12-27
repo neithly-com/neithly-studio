@@ -42,7 +42,7 @@ import { DevBackends, DevUnavailable } from "#src/dev/dev-backends";
 import { DEV_MEMORY, DevProcess, killProcessesIn } from "#src/dev/dev-process";
 import { allocatePorts, appId, type DevConfig, devPassword, DevStore } from "#src/dev/dev-store";
 import { type AppEnv, ENV } from "#src/env";
-import { runExtensionChecks } from "#src/extension-checks";
+import { CHECK_NODE_OPTIONS, runExtensionChecks } from "#src/extension-checks";
 import { isMissing, isThere, messageOf } from "#src/failures";
 import { Isolation, isolationEnabled, projectUser } from "#src/isolation";
 import {
@@ -733,7 +733,12 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const brought = await runExtensionChecks(work, {
       account: await this.isolation.account(projectId, home),
       signal: this.abortSignal(projectId),
-      env: { HOME: home, CI: "true", ...(await this.toolEnv(work, live)) },
+      env: {
+        HOME: home,
+        CI: "true",
+        ...(await this.toolEnv(work, live)),
+        ...(await nodeEnvironment(home, CHECK_NODE_OPTIONS)),
+      },
     });
     if (job && brought.problems.length > 0) job.problems = brought.problems;
     const lines = brought.problems.map(

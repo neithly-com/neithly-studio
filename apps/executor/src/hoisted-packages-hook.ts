@@ -30,6 +30,9 @@ const STORE = "/v11/links/";
 /** A path, an address (`node:fs`, `file:`) or an entry of `imports`: not the name of a package. */
 const NOT_A_PACKAGE = /^[./#]|^[a-z]+:/;
 
+/** Nothing found, by `import` and by `require`. A package found that refuses a path stays an error. */
+const NOT_FOUND = ["ERR_MODULE_NOT_FOUND", "MODULE_NOT_FOUND"];
+
 const folder = hoistedFolder();
 // A project may name an older Node, which has no hook: it runs as it did.
 if (folder && "registerHooks" in nodeModule) {
@@ -41,7 +44,10 @@ if (folder && "registerHooks" in nodeModule) {
       try {
         return next(name, context);
       } catch (error) {
-        if (!context.parentURL?.includes(STORE) || NOT_A_PACKAGE.test(name)) throw error;
+        const missing = NOT_FOUND.includes((error as NodeJS.ErrnoException).code ?? "");
+        if (!missing || !context.parentURL?.includes(STORE) || NOT_A_PACKAGE.test(name)) {
+          throw error;
+        }
         try {
           // Node 22 gives a `require` the folder of its own module, whatever the context says.
           return context.conditions.includes("require")
