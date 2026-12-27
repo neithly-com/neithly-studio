@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 import { Inject, Injectable } from "@nestjs/common";
 import { type Db, draftsTable } from "@repo/db";
 import {
@@ -13,20 +11,16 @@ import type { z } from "zod";
 
 import { DB } from "#src/database";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
-import { type Row, type Tx, draftOf, draftWhere } from "#src/projects/branches/draft-rows";
+import {
+  type Row,
+  type Tx,
+  draftOf,
+  draftWhere,
+  savedDraft,
+} from "#src/projects/branches/draft-rows";
+import { blobOf, bytesOf, deleteIn, rewriteIn } from "#src/projects/branches/draft-writes";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
-
-/** A file whose imports the editor wrote again, as the API receives it. */
-type Rewrite = z.output<typeof moveDraftSchema>["rewrites"][number];
-
-/** What a draft holds, as a commit writes it: its text, or its bytes. */
-const bytesOf = (content: string, encoding: Row["encoding"]) =>
-  encoding === "base64" ? Buffer.from(content, "base64") : Buffer.from(content);
-
-/** The id git gives a file as a blob: equal to the branch's, the file is the branch's. */
-const blobOf = (bytes: Buffer) =>
-  createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
 
 /**
  * The moves and the deletions of files as drafts (F-deplacer), all or none, with the rewrites of
@@ -155,7 +149,7 @@ export class DraftMovesService {
           })
           .where(draftWhere(projectId, branch, to))
           .returning();
-        moved = draftOf(row!);
+        moved = savedDraft(row);
       } else {
         // No row to lock: a draft saved there meanwhile is not written over.
         const [row] = await tx
@@ -177,9 +171,9 @@ export class DraftMovesService {
       }
 
       // `from`: deleted from the head, or, not on the branch, its draft given up.
-      const left = await this.deleteIn(tx, projectId, branch, from, status.head, fromSha);
+      const left = await deleteIn(tx, projectId, branch, from, status.head, fromSha);
       // The files whose imports name it at its new place.
-      const saved = await this.rewriteIn(tx, projectId, branch, rewrites, shaOf);
+      const saved = await rewriteIn(tx, projectId, branch, rewrites, shaOf);
       return { from: left, to: moved, rewritten: saved };
     });
   }
@@ -204,13 +198,13 @@ export class DraftMovesService {
       for (const file of [path, ...deletes]) {
         await this.refuseGone(tx, projectId, branch, file, shaOf(file));
       }
-      const file = await this.deleteIn(tx, projectId, branch, path, status.head, shaOf(path));
+      const file = await deleteIn(tx, projectId, branch, path, status.head, shaOf(path));
       const deleted: { path: string; draft: Draft | null }[] = [];
       for (const other of deletes) {
-        const draft = await this.deleteIn(tx, projectId, branch, other, status.head, shaOf(other));
+        const draft = await deleteIn(tx, projectId, branch, other, status.head, shaOf(other));
         deleted.push({ path: other, draft });
       }
-      const rewritten = await this.rewriteIn(tx, projectId, branch, rewrites, shaOf);
+      const rewritten = await rewriteIn(tx, projectId, branch, rewrites, shaOf);
       return { file, rewritten, deleted };
     });
   }
@@ -231,84 +225,5 @@ export class DraftMovesService {
     if (!row && sha === null) {
       throw new ExecutorError(404, "not_found", `No file ${path} on ${branch}`);
     }
-  }
-
-  /**
-   * A file deleted as a draft, in a transaction: from the head (`sha`, its blob there), or, not on
-   * the branch (`sha` null), its draft given up. Its draft then, none for one given up.
-   */
-  async deleteIn(
-    tx: Tx,
-    projectId: string,
-    branch: string,
-    path: string,
-    head: string,
-    sha: string | null,
-  ): Promise<Draft | null> {
-    if (sha === null) {
-      await tx.delete(draftsTable).where(draftWhere(projectId, branch, path));
-      return null;
-    }
-    const values = {
-      content: null,
-      encoding: "utf-8" as const,
-      base: head,
-      baseSha: sha,
-      savedBy: null,
-      savedByAccount: null,
-      renames: [],
-      updatedAt: sql`now()`,
-    };
-    const [row] = await tx
-      .insert(draftsTable)
-      .values({ projectId, branch, path, ...values })
-      .onConflictDoUpdate({
-        target: [draftsTable.projectId, draftsTable.branch, draftsTable.path],
-        set: values,
-      })
-      .returning();
-    return draftOf(row!);
-  }
-
-  /**
-   * Files whose imports the editor wrote again, saved in a transaction as they are typed, the last
-   * save winning; one that comes back to the text of the head (`shaOf` its blob there) has its
-   * draft given up. Their drafts, in the order given, null for one given up.
-   */
-  async rewriteIn(
-    tx: Tx,
-    projectId: string,
-    branch: string,
-    rewrites: readonly Rewrite[],
-    shaOf: (path: string) => string | null,
-  ) {
-    const saved: { path: string; draft: Draft | null }[] = [];
-    for (const rewrite of rewrites) {
-      const headSha = shaOf(rewrite.path);
-      if (headSha !== null && blobOf(bytesOf(rewrite.content, "utf-8")) === headSha) {
-        await tx.delete(draftsTable).where(draftWhere(projectId, branch, rewrite.path));
-        saved.push({ path: rewrite.path, draft: null });
-        continue;
-      }
-      const values = {
-        content: rewrite.content,
-        encoding: "utf-8" as const,
-        base: rewrite.base,
-        baseSha: rewrite.baseSha,
-        savedBy: null,
-        savedByAccount: null,
-        updatedAt: sql`now()`,
-      };
-      const [row] = await tx
-        .insert(draftsTable)
-        .values({ projectId, branch, path: rewrite.path, ...values })
-        .onConflictDoUpdate({
-          target: [draftsTable.projectId, draftsTable.branch, draftsTable.path],
-          set: values,
-        })
-        .returning();
-      saved.push({ path: rewrite.path, draft: draftOf(row!) });
-    }
-    return saved;
   }
 }

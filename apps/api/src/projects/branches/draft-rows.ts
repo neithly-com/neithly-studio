@@ -26,3 +26,9 @@ export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 /** The one draft of a path on a branch of a project. */
 export const draftWhere = (projectId: string, branch: string, path: string) =>
   and(eq(drafts.projectId, projectId), eq(drafts.branch, branch), eq(drafts.path, path));
+
+/** The draft an insert or an update returned: one row, or the database broke its own contract. */
+export function savedDraft(row: Row | undefined): Draft {
+  if (row === undefined) throw new Error("The write of a draft returned no row");
+  return draftOf(row);
+}
