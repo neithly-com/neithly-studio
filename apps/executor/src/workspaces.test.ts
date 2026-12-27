@@ -357,6 +357,17 @@ export class OrdersModule {}
     expect(indexProject).toHaveBeenCalledTimes(1);
   });
 
+  // A project made with eleven applications starts from about 1,100 files: a cap of a thousand
+  // refused it with a 400, and the cap grew with the applications, not with the project.
+  it("takes the commit of a project with many applications", async () => {
+    const id = await newWorkspace();
+    const changes = Array.from({ length: 3000 }, (_, index) => ({
+      path: `apps/a${index % 30}/src/f${index}.ts`,
+      content: "export {};\n",
+    }));
+    await commit(id, null, changes).expect(201);
+  });
+
   it("says when each version of a workflow started, and why (ADR 0022)", async () => {
     const id = await newWorkspace();
     const path = "apps/api/src/orders/ship-order.workflow.ts";

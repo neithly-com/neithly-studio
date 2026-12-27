@@ -5,6 +5,7 @@ import { loggerEnv } from "@repo/logger";
 import { createEnv } from "@t3-oss/env-core";
 import { z } from "zod";
 
+import { TURBO_CONCURRENCY } from "#src/dev/turbo-concurrency";
 import { defaultToolchainsDir, defaultWorkspacesDir } from "#src/workspaces-dir";
 
 export function appEnv(runtimeEnv: RuntimeEnv = process.env) {
@@ -51,10 +52,14 @@ export function appEnv(runtimeEnv: RuntimeEnv = process.env) {
       // default, the pnpm that runs the executor (src/pnpm.ts); a .cjs runs with this Node.
       PNPM: z.string().default("pnpm"),
       // What checks a project once installed, after `pnpm`: its CI, as ADR 0019 has it.
-      CHECK_ARGS: z.string().default("turbo run typecheck lint --output-logs=errors-only"),
+      CHECK_ARGS: z
+        .string()
+        .default(`turbo run typecheck lint ${TURBO_CONCURRENCY} --output-logs=errors-only`),
       // What runs the tests of a project once installed, after `pnpm`: the generated tests and
       // those the project wrote (ADR 0042).
-      TEST_ARGS: z.string().default("turbo run test --output-logs=errors-only"),
+      TEST_ARGS: z
+        .string()
+        .default(`turbo run test ${TURBO_CONCURRENCY} --output-logs=errors-only`),
       // The days after which the dependencies of a branch nobody opened or ran are removed, and
       // the packages no branch uses any more with them (0: never). Installed again, in seconds,
       // when the branch is opened.

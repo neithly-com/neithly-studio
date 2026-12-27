@@ -18,6 +18,7 @@ import {
 } from "@nestjs/common";
 import { z } from "zod";
 
+import { MAX_FILES } from "#src/app.setup";
 import { CommandError } from "#src/command";
 import { DevUnavailable } from "#src/dev/dev-backends";
 import { HINT_NAME, MIGRATION_KINDS } from "#src/migrations/migration-hints";
@@ -165,7 +166,7 @@ const commitSchema = z.object({
     name: z.string().trim().min(1).max(200),
     email: z.string().trim().min(3).max(320),
   }),
-  changes: z.array(changeSchema).min(1).max(1000),
+  changes: z.array(changeSchema).min(1).max(MAX_FILES),
   token: z.string().min(1).max(4096).optional(),
 });
 
@@ -190,13 +191,13 @@ const searchSchema = z.object({
           .nullable(),
       }),
     )
-    .max(1000)
+    .max(MAX_FILES)
     .default([]),
 });
 
 const statusSchema = z.object({
   branch: z.string().min(1).max(200),
-  paths: z.array(z.string().min(1).max(1024)).max(1000),
+  paths: z.array(z.string().min(1).max(1024)).max(MAX_FILES),
 });
 
 const columnName = z.string().min(1).max(63);
@@ -319,7 +320,7 @@ const conflictResolutionSchema = branchMergeSchema.extend({
 const toolFilesSchema = z
   .array(z.object({ path: z.string().min(1).max(1000), content: z.string() }))
   .min(1)
-  .max(5000);
+  .max(MAX_FILES);
 
 /** How the commits of the tool's code are known: their author, and their subjects. */
 const toolMarksSchema = indexSchema.extend({
@@ -333,7 +334,7 @@ const toolAdditionsSchema = toolMarksSchema.extend({
   files: z
     .array(toolFilesSchema.element.extend({ before: z.string().optional() }))
     .min(1)
-    .max(5000),
+    .max(MAX_FILES),
 });
 
 /** What the tool writes today for a project, over the last commit of its code (K2). */
@@ -370,7 +371,7 @@ const jobSchema = z.discriminatedUnion("kind", [
     branch: z.string().min(1).max(200),
     // The drafts of the branch, checked over its head, as a commit of them would be.
     drafts: z
-      .object({ savedAt: z.iso.datetime(), changes: z.array(changeSchema).min(1).max(1000) })
+      .object({ savedAt: z.iso.datetime(), changes: z.array(changeSchema).min(1).max(MAX_FILES) })
       .optional(),
   }),
   // The tests of the branch, run as a CI would run them.

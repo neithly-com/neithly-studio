@@ -1,6 +1,7 @@
 import { Body, Controller, HttpCode, Param, Post, UseFilters, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 
+import { MAX_FILES } from "#src/app.setup";
 import { SecretGuard } from "#src/secret";
 import { WorkspaceErrors } from "#src/workspaces.controller";
 import { WorkspacesService } from "#src/workspaces.service";
@@ -18,7 +19,7 @@ const indexWithDraftsSchema = z.object({
           .nullable(),
       }),
     )
-    .max(1000),
+    .max(MAX_FILES),
 });
 
 /** The element index of a branch with its drafts over its head (#2093). */
