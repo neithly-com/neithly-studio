@@ -9,6 +9,7 @@ import { useServiceWords } from "#src/components/extensions/services/service-wor
 import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
 import { WarningIcon } from "#src/components/ui/warning-icon";
+import { useCanWrite } from "#src/lib/rights";
 
 /** A service of the project (ADR 0104), and who can answer it, as the API says them. */
 export type AskedService = ExtensionPreview["services"][number];
@@ -81,11 +82,12 @@ function Row({
   const answerers = useAnswerers();
   const { service, who, on, unanswered } = row;
   const { Icon, name, allows, refused } = useServiceWords()(row);
+  const canWrite = useCanWrite();
   const isChosenHere = onAnswerer !== undefined && row.choosable === true;
   const warning = useUnanswered()(
     row,
     on ? unanswered : [],
-    isChosenHere ? "services.choose" : "services.chooseInProject",
+    canWrite ? (isChosenHere ? "services.choose" : "services.chooseInProject") : undefined,
   );
   return (
     <li className="flex flex-col gap-1.5 px-3 py-2.5 text-sm">

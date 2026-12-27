@@ -564,7 +564,14 @@ describe("the services of a project", () => {
     await expect.element(warning).toBeVisible();
     // No pointer over it: what a tap sends.
     (warning.element() as HTMLElement).click();
-    await expect.element(screen.getByText(/^Personne ne répond à « E-mails »/)).toBeVisible();
+    const said = screen.getByText(/^Personne ne répond à « E-mails »/);
+    await expect.element(said).toBeVisible();
+    // A touch is said to leave at once, and it stays to be read.
+    warning.element().dispatchEvent(new MouseEvent("mouseleave", { relatedTarget: document.body }));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(said.elements()).toHaveLength(1);
+    await screen.getByRole("heading", { name: "Réglages du projet" }).click();
+    await expect.element(said).not.toBeInTheDocument();
   });
 
   it("says why a choice was not written, and keeps what the branch has", async () => {
