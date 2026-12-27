@@ -104,6 +104,11 @@ export type InstallInput = {
   extensionFile: (path: string) => string | undefined;
   /** A file of the project, at the head of the branch the install starts from. */
   projectFile: (path: string) => string | undefined;
+  /**
+   * The same file as it is committed, when `projectFile` gives the drafts over it: the runs under way
+   * started with the code committed (ADR 0097).
+   */
+  headFile?: (path: string) => string | undefined;
   sdkFiles: SdkFiles;
   /**
    * The address all its routes are mounted under (`/billing`). Absent keeps what an update finds in

@@ -2,6 +2,9 @@ import { type InstallInput, type InstallResult, planInstallSet } from "@repo/ext
 
 import { readAsNeeded } from "#src/extensions/read-as-needed";
 
+/** Before the path of a file asked as it is committed, as git writes it. */
+const HEAD = "HEAD:";
+
 type Merge = InstallResult["merges"][number];
 
 /**
@@ -12,6 +15,7 @@ export async function planMerged({
   installs,
   project,
   reader,
+  head,
   options,
   merge,
 }: {
@@ -19,18 +23,23 @@ export async function planMerged({
   /** The files of the project read so far, by their path. */
   project: ReadonlyMap<string, string>;
   reader: (path: string) => Promise<string | undefined>;
+  /** The same, as the branch has it: without its drafts. */
+  head: (path: string) => Promise<string | undefined>;
   options: Parameters<typeof planInstallSet>[1];
   merge: (merge: Merge) => Promise<{ content: string; conflicts: number }>;
 }): Promise<{ result: InstallResult; conflicts: string[] }> {
   // A file the person added to the package is in no lock: read as the workflows import it.
   const planned = async (merged?: ReadonlyMap<string, string>) => {
-    const { value } = await readAsNeeded(reader, (read) =>
+    const from = (path: string) =>
+      path.startsWith(HEAD) ? head(path.slice(HEAD.length)) : reader(path);
+    const { value } = await readAsNeeded(from, (read) =>
       planInstallSet(
         installs.map((each) => ({
           ...each,
+          headFile: (path: string) => read(`${HEAD}${path}`),
           projectFile: (path: string) =>
             project.get(path) ??
-            (path.startsWith(`packages/${each.extension.key}/`) && path.endsWith(".ts")
+            (path.startsWith(`packages/${each.extension.key}/`) && /\.(?:ts|json)$/.test(path)
               ? read(path)
               : undefined),
           ...(merged ? { mergedFile: (path: string) => merged.get(path) } : {}),

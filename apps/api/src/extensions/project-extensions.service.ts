@@ -1210,6 +1210,7 @@ export class ProjectExtensionsService {
       installs,
       project,
       reader,
+      head: (path) => this.read(projectId, body.branch, path),
       options: {
         allowDeclared: body.allowDeclared === true,
         ...(body.services ? { services: body.services } : {}),

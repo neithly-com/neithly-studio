@@ -77,6 +77,18 @@ describe("the workflows of an extension updated", () => {
     expect(locked(after).files).toContain("kept/thank.v1/src/send.ts");
   });
 
+  it("keeps the code committed, not what the drafts over it say", () => {
+    const head = first();
+    const path = `packages/${KEY}/src/thank.workflow.ts`;
+    const drafts = { ...head, [path]: head[path]!.replace(`"Send"`, `"Post"`) };
+    const input = { headFile: (file: string) => head[file] };
+    const { after } = update(OTHER, drafts, input);
+    expect(after[keptAt("thank.workflow.ts")]).toContain(`step("Send"`);
+    // Updated again before any commit: what the first update kept is still there.
+    const again = update(V1, after, input).after;
+    expect(again[keptAt("thank.workflow.ts")]).toBe(after[keptAt("thank.workflow.ts")]);
+  });
+
   it("keeps each former version once, through the updates that change nothing", () => {
     const second = update(OTHER, first()).after;
     expect(update(OTHER, second).after).toEqual(second);

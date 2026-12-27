@@ -20,6 +20,7 @@ export type OldCodeInput = {
   /** The events the project has, with their code there. */
   eventsBefore: ReadonlyMap<string, { file: string; label: string; text: string | undefined }>;
   projectFile: (path: string) => string | undefined;
+  headFile?: ((path: string) => string | undefined) | undefined;
   eventUsers?: ((constant: string) => readonly string[] | undefined) | undefined;
 };
 
@@ -40,7 +41,10 @@ export function keepOldCode(input: OldCodeInput) {
     previous,
     workflows: lockedWorkflows(plan),
     gone: lock.workflowVersions?.[slug],
-    before: (path) => input.projectFile(`${folder}/${path}`),
+    // What was kept before may be a draft of an update not committed yet.
+    before: (path) =>
+      (path.startsWith(KEPT_IN_PACKAGE) ? undefined : input.headFile?.(`${folder}/${path}`)) ??
+      input.projectFile(`${folder}/${path}`),
     after: (path) => (copied.has(path) ? changes.get(`${folder}/${path}`) : undefined),
   });
   for (const { label, dropped } of runs.said) {

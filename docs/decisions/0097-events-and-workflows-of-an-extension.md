@@ -187,7 +187,7 @@ extension uses only its own events in this version. Those of another extension c
 The rule of ADR 0022 holds, and **the tool sets the version, not the author**. The project is the
 right place to decide: it may skip versions of the extension, and may have edited its files.
 
-1. At an update, the tool compares each workflow of the branch as it is, edits of the person
+1. At an update, the tool compares each workflow of the branch as it is committed, edits of the person
    included, with the result of the three-way merge. What a run does again is compared: all the code around
    the steps, with the files it uses. A step removed, moved or put under another key, a wait or a
    condition changed breaks it; what a step does is left out. As built, `packages/extensions`
