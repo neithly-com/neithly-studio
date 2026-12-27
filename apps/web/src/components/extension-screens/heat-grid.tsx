@@ -1,7 +1,7 @@
 import { type Where } from "#src/components/extension-screens/document-field";
 import { ICONS } from "#src/components/extension-screens/document-field";
-import { useFrameRoom } from "#src/components/extension-screens/frame-room";
 import type { TableComponent, useTableData } from "#src/components/extension-screens/table-data";
+import { useFrameRoom } from "#src/components/table/frame-room";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 

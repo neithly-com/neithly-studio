@@ -5,7 +5,6 @@ import {
   RowExtension,
   type Where,
 } from "#src/components/extension-screens/document-field";
-import { useFrameRoom } from "#src/components/extension-screens/frame-room";
 import { GridHead } from "#src/components/extension-screens/grid-head";
 import {
   COLUMN_WIDTH,
@@ -24,6 +23,7 @@ import {
 } from "#src/components/extension-screens/row-fields";
 import type { TableComponent, useTableData } from "#src/components/extension-screens/table-data";
 import { UsedBy } from "#src/components/permission-uses/used-by";
+import { useFrameRoom } from "#src/components/table/frame-room";
 import { readAt } from "#src/lib/extension-screens";
 import { cn } from "#src/lib/utils";
 
