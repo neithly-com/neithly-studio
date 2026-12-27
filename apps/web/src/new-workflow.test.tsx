@@ -1731,6 +1731,40 @@ export class CatalogController {}
     expect(batches.flat().some((draft) => draft.path === CONTROLLER)).toBe(false);
   });
 
+  it("links a workflow from an open controller the module does not list, and lists it", async () => {
+    const OPEN = "apps/api/src/orders/catalog.controller.ts";
+    files[OPEN] = `import { Controller } from "@nestjs/common";
+
+@Controller("catalog")
+export class CatalogController {}
+`;
+    trees["apps/api/src/orders"]!.push(file(OPEN));
+    onTestFinished(() => {
+      delete files[OPEN];
+      trees["apps/api/src/orders"] = trees["apps/api/src/orders"]!.filter(
+        (entry) => entry.path !== OPEN,
+      );
+    });
+    const screen = await renderApp(`${editor}?path=${OPEN}`);
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
+    await expect
+      .element(dialog.getByRole("combobox", { name: "Contrôleur" }), SOON)
+      .toHaveValue("catalog.controller.ts · apps/api/src/orders");
+    await dialog.getByRole("button", { name: /Route avec workflow/ }).click();
+    await dialog.getByRole("combobox", { name: "Workflow" }).click();
+    await screen.getByRole("option", { name: /checkout/ }).click();
+    await dialog.getByLabelText("Chemin").fill("pay");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+    await expect
+      .poll(() => batches.flat().find((draft) => draft.path === OPEN), SOON)
+      .toBeDefined();
+    expect(batches.flat().find((draft) => draft.path === OPEN)!.content).toContain('@Post("/pay")');
+    const module = batches.flat().find((draft) => draft.path === MODULE)!;
+    expect(module.content).toContain("controllers: [OrdersController, CatalogController]");
+  });
+
   it("makes a new controller, listed in its module, with the route in it", async () => {
     const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
     await screen.getByRole("button", { name: "Créer un élément" }).click();

@@ -123,7 +123,10 @@ function RouteInFolder({
     try {
       const [settled, settledModule] = await Promise.all([
         settledFile(project.id, branch, chosen.path),
-        nearest.modulePath ? settledFile(project.id, branch, nearest.modulePath) : undefined,
+        // The module is read only to list a controller it does not list yet.
+        nearest.modulePath && chosen.path === unlisted
+          ? settledFile(project.id, branch, nearest.modulePath)
+          : undefined,
       ]);
       if ("failure" in settled) return settled.failure;
       if (settledModule && "failure" in settledModule) return settledModule.failure;

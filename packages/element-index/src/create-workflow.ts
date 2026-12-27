@@ -348,7 +348,8 @@ export function listController(
 
 /** The controller a file declares, when it is one the module may list: its first `@Controller` class. */
 export function controllerPlaceIn(path: string, text: string): ControllerPlace | undefined {
-  const className = /@Controller\([^)]*\)\s*(?:export\s+)?class\s+(\w+)/.exec(text)?.[1];
+  const className =
+    /@Controller\([^)]*\)(?:\s*@\w+(?:\([^)]*\))?)*\s*(?:export\s+)?class\s+(\w+)/.exec(text)?.[1];
   return className === undefined ? undefined : { path, className, listed: false };
 }
 
