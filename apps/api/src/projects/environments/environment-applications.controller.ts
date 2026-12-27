@@ -1,4 +1,14 @@
-import { applyDecorators, Controller, Inject, Param, Query, Res, UseFilters } from "@nestjs/common";
+import {
+  applyDecorators,
+  Controller,
+  HttpException,
+  Inject,
+  Logger,
+  Param,
+  Query,
+  Res,
+  UseFilters,
+} from "@nestjs/common";
 import { ApiFailedDependencyResponse, ApiProduces, ApiQuery, ApiTags } from "@nestjs/swagger";
 import { asQuery, routesOf } from "@repo/environment-reader";
 import {
@@ -18,6 +28,7 @@ import {
   servesAdmin,
 } from "@repo/schemas";
 
+import { messageOf } from "#src/projects/background";
 import { AdminClient, EnvironmentErrorFilter } from "#src/projects/environments/admin-client";
 import { documentationPage } from "#src/projects/environments/documentation-page";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
@@ -25,6 +36,7 @@ import { OnAnEnvironment, readByBrowser } from "#src/projects/environments/on-an
 import { OnAProject } from "#src/projects/on-a-project";
 import { ProjectsService } from "#src/projects/projects.service";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
+import { KeyForAnotherAddress } from "#src/projects/repository/key-vault";
 import { missing } from "#src/refusals";
 import { Route } from "#src/routes/route";
 
@@ -77,6 +89,8 @@ const LOG_QUERY = [
 @UseFilters(EnvironmentErrorFilter, ExecutorErrorFilter)
 @Controller("projects")
 export class EnvironmentApplicationsController {
+  private readonly logger = new Logger(EnvironmentApplicationsController.name);
+
   constructor(
     @Inject(ProjectsService) private readonly projects: ProjectsService,
     @Inject(AdminClient) private readonly admin: AdminClient,
@@ -136,8 +150,24 @@ export class EnvironmentApplicationsController {
     // A production API opens its documentation to its admin key only: sent in the header, as the
     // admin API takes it. None kept (or one that no longer fits the address): asked without, as an
     // API generated before still answers anyone.
-    const key = (await deployed.target().catch(() => undefined))?.key;
+    const key = await this.keyOf(deployed);
     return this.admin.openApi(deployed.url, { dev: deployed.dev, ...(key ? { key } : {}) });
+  }
+
+  /**
+   * The admin key of a deployment, or none. No key kept and a key sealed for another address are
+   * expected and say nothing; any other failure (a key that no longer opens, the database) is
+   * logged, with its message and never the key, and the page is asked without it all the same.
+   */
+  private async keyOf(deployed: { target: () => Promise<{ key: string }> }) {
+    try {
+      return (await deployed.target()).key;
+    } catch (error) {
+      if (!(error instanceof HttpException || error instanceof KeyForAnotherAddress)) {
+        this.logger.warn(`The key of an API cannot be read: ${messageOf(error)}`);
+      }
+      return undefined;
+    }
   }
 
   /**

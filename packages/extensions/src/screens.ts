@@ -639,12 +639,14 @@ const component: z.ZodType<Component> = z.lazy(() =>
           .object({ document: z.string().min(1), path: z.string().min(1).max(200) })
           .optional(),
       })
-      // Without a picker to name the person, the screen would wait for one forever.
+      // Without a picker to name the person, the screen would wait for one forever: `personFrom`, or
+      // the user that `choose` picks.
       .refine(
         (one) =>
           (one.roleFrom === undefined && one.profilesFrom === undefined) ||
-          one.personFrom !== undefined,
-        { message: "roleFrom and profilesFrom need personFrom", path: ["personFrom"] },
+          one.personFrom !== undefined ||
+          one.choose !== undefined,
+        { message: "roleFrom and profilesFrom need personFrom or choose", path: ["personFrom"] },
       ),
     z.object({
       // A row of a table of the app, chosen with a search (ADR 0090): a person among its users, for

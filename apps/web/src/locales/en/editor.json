@@ -764,6 +764,7 @@
       "table": "table",
       "function": "function",
       "workflow": "workflow",
+      "extension-workflow": "workflow",
       "node": "node"
     },
     "wrapStep": "Put the step in a Transaction",

@@ -1,10 +1,12 @@
 import { type ChildProcess, fork } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { Inject, Injectable, Logger, type OnApplicationShutdown, Optional } from "@nestjs/common";
 import type { FormatConfig } from "oxfmt";
 
+import { Kept } from "#src/projects/kept";
 import { ExecutorError } from "#src/projects/repository/executor-client";
 import type { FormatRequest, WorkerMessage } from "#src/projects/repository/format-worker";
 
@@ -46,6 +48,8 @@ export class Formatter implements OnApplicationShutdown {
   private child: ChildProcess | undefined;
   /** The last file asked, which the next one waits for. */
   private queue: Promise<unknown> = Promise.resolve();
+  /** The code of the files formatted without an error. */
+  private readonly kept = new Kept<string>();
 
   constructor(@Optional() @Inject(FORMATTER_OPTIONS) options: FormatterOptions = {}) {
     this.worker = options.worker ?? WORKER;
@@ -54,12 +58,20 @@ export class Formatter implements OnApplicationShutdown {
 
   /**
    * The file as oxfmt leaves it, with its errors. A 400 when the worker stops while formatting
-   * it, a 503 when it does not start or does not answer in time.
+   * it, a 503 when it does not start or does not answer in time. The same file with the same
+   * settings is formatted once: oxfmt reads nothing else.
    */
-  format(path: string, content: string, options: FormatConfig) {
+  async format(path: string, content: string, options: FormatConfig) {
+    const key = createHash("sha256")
+      .update(JSON.stringify([path, options, content]))
+      .digest("base64");
+    const known = this.kept.get(key);
+    if (known) return { code: known.value, errors: [] };
     const run = this.queue.then(() => this.send({ path, content, options }));
     this.queue = run.catch(() => undefined);
-    return run;
+    const result = await run;
+    if (result.errors.length === 0) this.kept.keep(key, result.code, result.code.length);
+    return result;
   }
 
   onApplicationShutdown() {

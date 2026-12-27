@@ -15,6 +15,7 @@
     "./adopt-roles": "./src/adopt-roles.ts",
     "./apply": "./src/apply.ts",
     "./dependencies": "./src/dependencies.ts",
+    "./table-needs": "./src/table-needs.ts",
     "./tables": "./src/tables.ts",
     "./versions": "./src/versions.ts",
     "./capabilities": "./src/capabilities.ts",
@@ -32,6 +33,7 @@
     "./screens": "./src/screens.ts",
     "./services": "./src/services.ts",
     "./short-writing": "./src/short-writing.ts",
+    "./starts": "./src/starts.ts",
     "./signature": "./src/signature.ts",
     "./screens-of-branch": "./src/screens-of-branch.ts"
   },

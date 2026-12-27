@@ -3,6 +3,7 @@ import { z } from "zod";
 import { applicationTypeSchema } from "./projects";
 import { branchNameSchema } from "./repository";
 import { say } from "./say";
+import { askedTypesSchema, tableMatchSchema } from "./table-types";
 
 // The extensions of an instance (ADR 0036), as the API and the console share them: each imported
 // from a folder of a public GitHub repository. The tool ships none.
@@ -388,6 +389,11 @@ export const addExtensionSchema = z.object({
     )
     .optional(),
   /**
+   * The tables of the project the extensions work on (ADR 0100): the preview says which are asked for
+   * (`tableTypes`).
+   */
+  tableTypes: z.array(tableMatchSchema).max(20).optional(),
+  /**
    * The extension chosen for each capability it asks for, by capability (ADR 0091): `auth.user@1`
    * to `neithly-com/basic-auth`. The tool never chooses between several.
    */
@@ -479,7 +485,32 @@ export const extensionPreviewSchema = z.object({
       ),
     }),
   ),
+  /** What the extensions ask of the tables of the project, and what answers it so far (ADR 0100). */
+  tableTypes: askedTypesSchema,
   routes: z.array(z.object({ method: z.string(), path: z.string() })),
+  /** The events it sends, by the text of each and the file that says it (ADR 0097). */
+  events: z.array(
+    z.object({
+      file: z.string(),
+      label: z.string(),
+      /** The name of the extension written along with it that has this one; null for its own. */
+      extension: z.string().nullable(),
+    }),
+  ),
+  /** The workflows of all that is written, with what starts each: none starts by itself unsaid. */
+  workflows: z.array(
+    z.object({
+      file: z.string(),
+      label: z.string(),
+      extension: z.string().nullable(),
+      /** The text of the event of the extension that starts it. */
+      event: z.string().nullable(),
+      /** Or the time it starts at: a cron expression of five fields, read in the time zone. */
+      schedule: z.object({ cron: z.string(), timezone: z.string() }).nullable(),
+      /** The project does not have it yet. */
+      added: z.boolean(),
+    }),
+  ),
   env: z.array(z.object({ name: z.string(), secret: z.boolean() })),
   providers: z.array(z.object({ kind: z.string(), name: z.string() })),
   /** The hook points it plugs into (ADR 0076), by their name: the console says what each is. */
