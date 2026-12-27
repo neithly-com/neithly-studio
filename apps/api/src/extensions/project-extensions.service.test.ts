@@ -904,6 +904,50 @@ describe("updating a module of a project", () => {
     ).toEqual([]);
   });
 
+  it("says the addresses that move before a removal and before a change of routes (#2091)", async () => {
+    const base = withOldHello("export default 0;\n");
+    const lock = JSON.parse(base[LOCK_FILE]);
+    lock.extensions["alice--bye"] = {
+      ...lock.extensions["alice--hello"],
+      id: "alice/bye",
+      baseAddress: "/bye",
+      routes: [{ method: "GET", path: "/bye", file: "src/bye.route.ts" }],
+    };
+    const project = {
+      ...base,
+      [LOCK_FILE]: JSON.stringify(lock),
+      "apps/api/src/main.ts": 'app.setGlobalPrefix("api");\n',
+      "packages/extension-sdk/src/nestjs/extension-routes.ts": "// older\n",
+    };
+    const { extensions } = service(project);
+    const removal = await extensions.previewRemoval("p", "alice--hello", {
+      branch: "main",
+      deleteTables: false,
+      withDependants: false,
+    });
+    // The one that goes has no address left to say.
+    expect(removal).toMatchObject({
+      globalPrefix: "/api",
+      addressChanges: [{ routes: 1, before: "/bye", after: "/api/bye" }],
+    });
+    const routes = await extensions.previewOverrides("p", "alice--hello", {
+      branch: "main",
+      overrides: {},
+    });
+    expect(routes.addressChanges.map((change) => change.after)).toEqual(["/api", "/api/bye"]);
+    // No prefix: nothing moves, before either.
+    const { "apps/api/src/main.ts": _, ...unprefixed } = project;
+    expect(
+      (
+        await service(unprefixed).extensions.previewRemoval("p", "alice--hello", {
+          branch: "main",
+          deleteTables: false,
+          withDependants: false,
+        })
+      ).addressChanges,
+    ).toEqual([]);
+  });
+
   it("raises a package only the module brought, and refuses once the project uses it (#1958)", async () => {
     const project = {
       ...PROJECT,

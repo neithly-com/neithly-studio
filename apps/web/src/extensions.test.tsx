@@ -2115,6 +2115,10 @@ describe("adding a module to a project", () => {
           ],
           tables: [{ name: "basic_auth_users", kept: !deleteTables }],
           neededBy: [],
+          globalPrefix: "/api",
+          addressChanges: [
+            { extension: "Stripe", routes: 3, before: "/stripe", after: "/api/stripe" },
+          ],
           removes: ["basic-auth"],
           problems: [],
           warnings: [],
@@ -2151,6 +2155,12 @@ describe("adding a module to a project", () => {
     // What the extension says of its own removal, in the language of the console.
     await expect.element(dialog.getByText("Les connexions s'arrêtent")).toBeVisible();
     await expect.element(dialog.getByText("Plus personne ne peut se connecter.")).toBeVisible();
+    // The other extensions of the project change address once the runtime is rewritten (#2091).
+    await expect
+      .element(dialog.getByText("L'adresse des routes de 1 extension change"))
+      .toBeVisible();
+    await expect.element(dialog.getByText(/une fois l'extension retirée/)).toBeVisible();
+    await expect.element(dialog.getByRole("cell", { name: /\/api\/stripe$/ })).toBeVisible();
     await expect.element(dialog.getByRole("cell", { name: "clients" })).toBeVisible();
     await expect.element(dialog.getByRole("cell", { name: "fermé" })).toBeVisible();
 
@@ -2550,6 +2560,14 @@ describe("adding a module to a project", () => {
       http.post("*/projects/:projectId/extensions/:id/preview", () =>
         HttpResponse.json({ ...preview, installed: "1.0.0" }),
       ),
+      http.post("*/projects/:projectId/extensions/:id/overrides/preview", () =>
+        HttpResponse.json({
+          globalPrefix: "/api",
+          addressChanges: [
+            { extension: "Stripe", routes: 3, before: "/stripe", after: "/api/stripe" },
+          ],
+        }),
+      ),
       http.put("*/projects/:projectId/extensions/:id/overrides", async ({ request }) => {
         saved.push(await request.json());
         return HttpResponse.json(
@@ -2564,6 +2582,10 @@ describe("adding a module to a project", () => {
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     await screen.getByRole("button", { name: "Routes" }).click();
     const dialog = screen.getByRole("dialog", { name: "Routes de Basic Auth dans Boutique" });
+    await expect
+      .element(dialog.getByText("L'adresse des routes de 1 extension change"))
+      .toBeVisible();
+    await expect.element(dialog.getByText(/une fois les routes changées/)).toBeVisible();
     const paths = dialog.getByRole("textbox", { name: "Chemin" });
     await paths.first().fill("/login");
     await dialog
