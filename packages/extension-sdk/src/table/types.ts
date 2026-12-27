@@ -57,9 +57,8 @@ export type OptionalTable<N extends Needs> = {
  * its groups) or for as many as it wants (`unique: false`, all that belongs to a person). With
  * `optional: true` beside `unique: true`, a project may have no table for it (the memberships of a
  * project where each person has one group): adding the extension is not refused for it, and
- * `table()` gives `undefined`. `key` is
- * written by the tool as it installs: `<extension>:<type>`. Without it, in the tests of an author, the
- * type goes by its label (`testTables`).
+ * `table()` gives `undefined`. `key` is written by the tool as it installs: `<extension>:<type>`.
+ * Without it, in the tests of an author, the type goes by its label (`testTables`).
  */
 export function tableType<const N extends Needs>(
   label: string,
