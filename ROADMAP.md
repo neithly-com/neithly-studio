@@ -22,12 +22,21 @@ Each release has a [milestone](https://github.com/neithly-com/neithly-studio/mil
 
 ### [Release 1: extensions, permissions and packages](https://github.com/neithly-com/neithly-studio/milestone/1)
 
-- **Packages from npm** added to a project from the editor.
-- **Simple API routes** without a workflow, documented in Swagger and edited from the visual views.
+- **Packages from npm** added to a project from the editor, with a chart of their downloads, and
+  packages that several projects of the tool share.
+- **Simple API routes** without a workflow, documented in Swagger and edited from the visual views,
+  with a settings tab for each route and a Transaction block that groups steps in one.
 - **Permissions** in the generated applications: roles, rights per table, scopes, profiles and named
-  permissions.
+  permissions, with a rights overview, a simulation for a person or a group, and an example shop.
 - **More room for extensions**: their own screens, what they depend on, their icons and banners, a
-  signed list of the official ones, and the existing extensions moved to the new format.
+  signed list of the official ones, and the existing extensions moved to the new format. An
+  extension can work on the tables of the project by their type (the people of the project, for
+  example), be added in steps with the base address of its routes, share functions and services with
+  others, and have parts of it turned off.
+- **E-mail (SMTP) and S3 file storage extensions**, which choose who answers a service of the
+  project.
+- **Warnings before data is lost**: migrations written by hand are read as well as the generated
+  ones, and a merge with conflict marks is refused.
 - **A new SDK for extension authors**: one typed way to write routes, tables, settings, screens,
   events and workflows, with one command to start, check and publish. Also translations, and a
   notice when an extension is no longer maintained.
@@ -39,8 +48,7 @@ Each release has a [milestone](https://github.com/neithly-com/neithly-studio/mil
 - **Front applications in React and Vite**, with a live preview of each branch and pages built on a
   drag-and-drop canvas.
 - **Sign-in with Google, Discord and GitHub** in the generated applications.
-- An **S3 extension** to store files.
-- **Table types**, and a mark for the columns that hold personal data.
+- A mark for the columns that hold personal data.
 - **Lighter code in generated projects**, converted automatically from today's.
 - **Soft deletion**, chosen table by table, with restore.
 - The **editor and the console in two processes**, so that one does not slow the other down.
@@ -52,7 +60,7 @@ Each release has a [milestone](https://github.com/neithly-com/neithly-studio/mil
 - **One way of writing generated code**: the previous one is removed.
 - A **Webhooks page**, for incoming and outgoing calls, with replay, and an immediate answer for HTTP
   triggers.
-- **Simple alerts** and an **e-mail extension**.
+- **Simple alerts**.
 - **Extensions that add to the tool itself**, and screens from community extensions, with a warning
   when you add one.
 - **Settings presets** reused across workflows and routes, and a project menu that follows what the
@@ -82,7 +90,6 @@ Each release has a [milestone](https://github.com/neithly-com/neithly-studio/mil
 
 ### Later, not in a release yet
 
-- **Extensions that build on npm packages**, or that work on a table you already have.
 - **Passkeys** to confirm serious actions.
 - **Linking a remote repository without an access token**, and linking a hosted application to the
   tool more simply.
