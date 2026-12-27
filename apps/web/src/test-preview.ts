@@ -21,6 +21,8 @@ export const emptyPreview: ExtensionPreview = {
   hooks: [],
   dependencies: [],
   set: [],
+  services: [],
+  updates: [],
   choices: [],
   satisfied: [],
   declaredConflicts: [],
