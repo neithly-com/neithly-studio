@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useListProjects } from "#src/api/generated/api";
 import type { Where } from "#src/components/extension-screens/document-field";
 import { useTypedTable } from "#src/components/extension-screens/typed-tables";
+import { cn } from "#src/lib/utils";
 
 type Typed = Extract<ExtensionScreenComponent, { type: "typed-table" }>;
 
@@ -21,53 +22,71 @@ export function TypedTableView({ component, where }: { component: Typed; where: 
   );
   const dev = project?.environments.find((environment) => environment.slug === "dev");
   const label = sayIn(i18n.language, component.label, where.messages);
+  // The rows of the settings form of an extension (`SettingsFields`, framed): label left, value right.
+  const frame = "flex flex-col divide-y overflow-hidden rounded-lg border";
+  const row = "flex items-center justify-between gap-6 px-3 py-2.5 text-sm";
+  const quiet = "text-right text-muted-foreground";
   if (typed.failed) {
     return (
-      <div className="flex flex-col gap-1 text-sm">
-        <span className="font-medium">{label}</span>
-        <span className="text-muted-foreground">{t("typedTable.failed")}</span>
-      </div>
+      <ul className={frame}>
+        <li className={row}>
+          <span>{label}</span>
+          <span className={quiet}>{t("typedTable.failed")}</span>
+        </li>
+      </ul>
     );
   }
   if (!typed.read) return null;
   const { table } = typed;
   // The Database page reads Dev: a link to it is offered only when Dev is known.
-  const link = (name: string) =>
-    project && dev ? (
-      <Link
-        to="/projects/$project/environments/$environment/database"
-        params={{ project: project.slug, environment: dev.slug }}
-        search={{ table: name }}
-        className="font-mono underline underline-offset-2"
-      >
-        {name}
-      </Link>
-    ) : (
-      <span className="font-mono">{name}</span>
-    );
+  const database = project && dev ? { project: project.slug, environment: dev.slug } : undefined;
+  const linkClass = "underline underline-offset-2";
   return (
-    <div className="flex flex-col gap-1 text-sm">
-      <span className="font-medium">{label}</span>
-      {table === undefined ? (
-        <span className="text-muted-foreground">{t("typedTable.none")}</span>
-      ) : (
-        <ul className="flex flex-col gap-0.5">
-          <li>{link(table.table)}</li>
-          {component.needs.map((need) => {
-            const column = table.columns[typed.owner]?.[need];
-            return (
-              <li key={need} className="flex gap-1.5">
-                <span className="text-muted-foreground">{typed.labels.get(need) ?? need}</span>
-                {column === undefined ? (
-                  <span className="text-muted-foreground">{t("typedTable.noColumn")}</span>
-                ) : (
-                  <span className="font-mono">{column}</span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
+    <ul className={frame}>
+      <li className={row}>
+        <span>{label}</span>
+        {table === undefined ? (
+          <span className={quiet}>{t("typedTable.none")}</span>
+        ) : (
+          <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+            {database ? (
+              <Link
+                to="/projects/$project/environments/$environment/database"
+                params={database}
+                search={{ table: table.table }}
+                className={cn("font-mono", linkClass)}
+              >
+                {table.table}
+              </Link>
+            ) : (
+              <span className="font-mono">{table.table}</span>
+            )}
+            {database && (
+              <Link
+                to="/projects/$project/environments/$environment/database"
+                params={database}
+                className={cn("text-muted-foreground", linkClass)}
+              >
+                {t("typedTable.allTables")}
+              </Link>
+            )}
+          </span>
+        )}
+      </li>
+      {table !== undefined &&
+        component.needs.map((need) => {
+          const column = table.columns[typed.owner]?.[need];
+          return (
+            <li key={need} className={row}>
+              <span>{typed.labels.get(need) ?? need}</span>
+              {column === undefined ? (
+                <span className={quiet}>{t("typedTable.noColumn")}</span>
+              ) : (
+                <span className="font-mono">{column}</span>
+              )}
+            </li>
+          );
+        })}
+    </ul>
   );
 }

@@ -178,6 +178,20 @@ describe("a table read by its type", () => {
     await expect.element(screen.getByText("Pas encore de colonne")).toBeVisible();
   });
 
+  it("links the marked table and the list of tables, in the row of the label", async () => {
+    const screen = await open();
+    await expect
+      .element(screen.getByRole("link", { name: "equipes" }))
+      .toHaveAttribute("href", expect.stringContaining("/database?table=equipes"));
+    const all = screen.getByRole("link", { name: "Toutes les tables" });
+    await expect.element(all).toBeVisible();
+    await expect.element(all).toHaveAttribute("href", expect.stringMatching(/\/database$/));
+    // The label, the table and the list of tables share one row of the settings form.
+    const row = screen.getByRole("link", { name: "equipes" }).element().closest("li");
+    expect(row?.textContent).toContain("Groups");
+    expect(row?.textContent).toContain("Toutes les tables");
+  });
+
   it("says so when the project has not marked a table with the type", async () => {
     types = [{ ...typedGroups, tables: [] }];
     const screen = await open();

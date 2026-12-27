@@ -146,6 +146,7 @@
   },
   "typedTable": {
     "none": "Le projet n'a pas encore marqué de table avec ce type.",
+    "allTables": "Toutes les tables",
     "noColumn": "Pas encore de colonne",
     "failed": "Les tables du projet n'ont pas pu être lues."
   }
