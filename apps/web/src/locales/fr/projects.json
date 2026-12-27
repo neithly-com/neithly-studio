@@ -135,14 +135,8 @@
   },
   "appearance": {
     "none": "Aucune",
-    "color": {
-      "project": "Couleur de l'icône",
-      "environment": "Couleur de l'environnement"
-    },
-    "icon": {
-      "project": "Icône",
-      "environment": "Icône de l'environnement"
-    },
+    "color": "Couleur de l'icône",
+    "icon": "Icône",
     "colors": {
       "slate": "Ardoise",
       "red": "Rouge",

@@ -329,7 +329,6 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
             <ProjectBannerField project={project} />
           </WritersOnly>
           <AppearanceFields
-            of="project"
             name={name}
             image={projectImageUrl(project, "icon")}
             icon={look.icon}

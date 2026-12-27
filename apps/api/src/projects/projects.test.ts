@@ -2169,7 +2169,7 @@ describe("the projects of the platform and their environments", () => {
       return row;
     }
 
-    it("keeps the icon and the colour of a project and of an environment, changed or taken away", async () => {
+    it("keeps the icon and the colour of a project, changed or taken away, and gives an environment those of its kind", async () => {
       const created = await projectWith(
         { name: "Boutique", icon: "store", color: "teal", applications: [webApp("site", "Site")] },
         {
@@ -2182,7 +2182,8 @@ describe("the projects of the platform and their environments", () => {
       const environment = stagingOf(created);
       const site = idOf(created, "site");
       expect(created).toMatchObject({ icon: "store", color: "teal" });
-      expect(created.environments[2]).toMatchObject({ icon: "shield", color: "pink" });
+      // Whatever was asked, an environment looks as its kind does (Staging: amber flask).
+      expect(created.environments[2]).toMatchObject({ icon: "flask-conical", color: "amber" });
 
       // Left out, they stay; null, they go.
       const { body: renamed } = await api()
@@ -2210,9 +2211,10 @@ describe("the projects of the platform and their environments", () => {
 
       expect(renamed).toMatchObject({ icon: "store", color: "teal" });
       expect(cleared).toMatchObject({ icon: null, color: "violet" });
-      expect(kept).toMatchObject({ icon: "shield", color: "pink" });
-      expect(changed).toMatchObject({ icon: "rocket", color: null });
-      expect(added).toMatchObject({ icon: "rocket", color: "amber" });
+      for (const body of [kept, changed]) {
+        expect(body).toMatchObject({ icon: "flask-conical", color: "amber" });
+      }
+      expect(added).toMatchObject({ icon: "rocket", color: "pink" });
     });
 
     it("refuses an icon or a colour the console does not have", async () => {

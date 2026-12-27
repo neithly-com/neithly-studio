@@ -94,7 +94,6 @@
     "allUp": "Every application responds.",
     "sections": {
       "identity": "Identity",
-      "appearance": "Appearance",
       "branch": "Branch"
     },
     "branch": "Repository branch",

@@ -77,7 +77,7 @@ export function Picker<Key extends string>({
 }
 
 /**
- * The icon and the colour of a project or an environment: its look as it will show on a card or
+ * The icon and the colour of a project: its look as it will show on a card or
  * in the navigation, beside two compact groups of radios, each with « Aucune » first. Their names
  * are said, never only drawn. A reader sees the look alone.
  */
@@ -85,15 +85,12 @@ export function AppearanceFields({
   icon,
   color,
   onChange,
-  of,
   name,
   image,
 }: {
   icon: PlaceIcon | null;
   color: PlaceColor | null;
   onChange: (value: { icon: PlaceIcon | null; color: PlaceColor | null }) => void;
-  /** What they are of: in the names of the groups, « Couleur du projet ». */
-  of: "project" | "environment";
   /** Its name, shown beside the look it is given. */
   name: string;
   /** The image that takes the place of the icon, when it has one. */
@@ -123,7 +120,7 @@ export function AppearanceFields({
       {canWrite && (
         <div className="flex min-w-0 flex-col gap-4">
           <Picker
-            legend={t(`appearance.color.${of}`)}
+            legend={t("appearance.color")}
             twoRows
             name={`${id}-color`}
             value={color}
@@ -140,7 +137,7 @@ export function AppearanceFields({
             onChange={(value) => onChange({ icon, color: value })}
           />
           <Picker
-            legend={t(`appearance.icon.${of}`)}
+            legend={t("appearance.icon")}
             name={`${id}-icon`}
             value={icon}
             options={PLACE_ICONS.map((key) => {
