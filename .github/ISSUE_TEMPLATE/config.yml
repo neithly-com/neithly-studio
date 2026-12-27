@@ -1,8 +1,14 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Question or idea to discuss
+  - name: Question
+    url: https://github.com/neithly-com/neithly-studio/discussions/new?category=q-a
+    about: Ask in Discussions, so that the answer stays for the next person to find.
+  - name: Idea to discuss
+    url: https://github.com/neithly-com/neithly-studio/discussions/new?category=ideas
+    about: Propose it in Discussions first; an idea becomes an issue once it is agreed on.
+  - name: Talk live
     url: https://discord.gg/fVkY9T5tPs
-    about: Ask on the Discord server first; an idea becomes an issue once it is agreed on.
+    about: The Discord server, for quick questions and chat.
   - name: Security vulnerability
     url: https://github.com/neithly-com/neithly-studio/security/advisories/new
     about: Report it privately, as SECURITY.md says, never in a public issue.

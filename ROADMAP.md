@@ -1,9 +1,9 @@
 # Roadmap
 
 Where Neithly Studio stands and where it is going. This page is a direction, not a promise: there
-are no dates, and the order can change with what users report. Ideas and votes are welcome on the
-[Discord server](https://discord.gg/fVkY9T5tPs) or in an
-[issue](https://github.com/neithly-com/neithly-studio/issues).
+are no dates, and the order can change with what users report. Ideas and votes are welcome in the
+[Ideas](https://github.com/neithly-com/neithly-studio/discussions/categories/ideas) of Discussions, and on the
+[Discord server](https://discord.gg/fVkY9T5tPs).
 
 Each item says what changes for someone who uses the tool. The decisions behind them are in
 [docs/decisions](docs/decisions), and the full design in [docs/nocode/design.md](docs/nocode/design.md).

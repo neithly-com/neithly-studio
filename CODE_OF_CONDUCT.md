@@ -1,6 +1,7 @@
 # Code of conduct
 
-This project is made by people who give their time to it. Treat everyone here, on GitHub and on the
+This project is made by people who give their time to it. Treat everyone here, on GitHub (issues and
+[Discussions](https://github.com/neithly-com/neithly-studio/discussions)) and on the
 [Discord server](https://discord.gg/fVkY9T5tPs), as a colleague you respect.
 
 ## What we expect
@@ -27,5 +28,5 @@ person who reported is never named without their consent.
 ## What happens
 
 The maintainers decide, after hearing the people involved when they can. They may remove a message,
-warn someone, or ban them for a time or for good, from GitHub and from Discord alike. The same rules
-apply to the maintainers.
+warn someone, or ban them for a time or for good, from GitHub and from Discord alike. A maintainer may
+also lock or delete a discussion that breaks the rules. The same rules apply to the maintainers.
