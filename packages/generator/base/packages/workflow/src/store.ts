@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { and, asc, eq, inArray, isNull, or, type SQL, sql, type SQLWrapper } from "drizzle-orm";
+import { and, asc, eq, inArray, or, type SQL, sql, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Json } from "./codec";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { testEvent, testWorkflow } from "../testing/fixtures";
-import { useHarness, waitUntil } from "../testing/harness";
+import { useHarness } from "../testing/harness";
 
 const t = useHarness();
 
