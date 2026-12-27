@@ -4,16 +4,21 @@ import { expect } from "vitest";
 const LARGER = 8;
 
 /**
- * How many times both texts are read at most. A pause of the machine only ever makes a reading
- * longer, so the shortest of several tells its real time; a reading that follows the square stays
- * over the limit however many times it is done.
+ * How many times both texts are read at most. What else runs only ever makes a reading longer, so
+ * the shortest of several tells its real time; a reading that follows the square stays over the
+ * limit however many times it is done.
  */
 const ROUNDS = 10;
 
+/**
+ * The milliseconds of processor that this thread spent on `work`, not those that passed: on a busy
+ * machine, the wait for a processor would count, and may last for all the rounds.
+ */
 function timeOf(work: () => void) {
-  const start = performance.now();
+  const before = process.threadCpuUsage();
   work();
-  return performance.now() - start;
+  const { user, system } = process.threadCpuUsage(before);
+  return (user + system) / 1000;
 }
 
 /**
