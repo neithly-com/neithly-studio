@@ -192,7 +192,8 @@ describe("a grid of fields with 20 roles", () => {
     const screen = await open("named", 6);
     await expect.element(screen.getByRole("rowheader", { name: /orders.cancel-0/ })).toBeVisible();
     const frame = frameOf(screen.getByRole("table").element());
-    expect(frame.scrollWidth).toBeGreaterThan(frame.clientWidth);
+    // The roles come with their document, after the rows: wait for them.
+    await expect.poll(() => frame.scrollWidth).toBeGreaterThan(frame.clientWidth);
     expect(globalThis.document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
     const name = screen.getByRole("rowheader", { name: /orders.cancel-0/ }).element();
     const before = left(name);
@@ -230,7 +231,8 @@ describe("the permissions overview with 20 roles", () => {
     const screen = await open("heat", 12);
     await expect.element(screen.getByRole("rowheader", { name: /orders-0/ })).toBeVisible();
     const frame = frameOf(screen.getByRole("table").element());
-    expect(frame.scrollWidth).toBeGreaterThan(frame.clientWidth);
+    // The roles come with their document, after the rows: wait for them.
+    await expect.poll(() => frame.scrollWidth).toBeGreaterThan(frame.clientWidth);
     expect(globalThis.document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
     const name = screen.getByRole("rowheader", { name: /orders-0/ }).element();
     const before = left(name);
