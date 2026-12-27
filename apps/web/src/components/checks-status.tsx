@@ -46,6 +46,17 @@ import { AnsiText } from "#src/components/ansi-text";
 import { blockingMigration, RemoveMigrationsDialog } from "#src/components/blocking-migrations";
 import { FormError } from "#src/components/form";
 import { JobBadge } from "#src/components/job-badge";
+import {
+  currentStep,
+  draftCount,
+  failedStepOf,
+  failedText,
+  passedText,
+  running,
+  runningText,
+  stepAt,
+  stepName,
+} from "#src/components/job-words";
 import { Loading } from "#src/components/load-state";
 import type { Tone } from "#src/components/project-status";
 import { repositoryRefusal } from "#src/components/repository-settings";
@@ -65,72 +76,10 @@ import { overviewLink } from "#src/lib/links";
 import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
-export const STEP_NAMES = wordsOf<Job["steps"][number]["name"]>(
-  [
-    "checkout",
-    "install",
-    "checks",
-    "tests",
-    "build",
-    "database",
-    "migrate",
-    "start",
-    "generate",
-    "lock",
-    "commit",
-  ],
-  (step) => i18n.t(`checks:steps.${step}`),
-);
-
-/** A step of a job in words: what is committed is not the same for each kind of job. */
-const stepName = (job: Job, step: Job["steps"][number]["name"]) =>
-  job.kind === "lockfile" && step === "commit"
-    ? i18n.t("checks:packages.commit")
-    : STEP_NAMES[step];
-
 const STEP_STATES = wordsOf<Job["steps"][number]["status"]>(
   ["pending", "running", "passed", "failed", "skipped"],
   (state) => i18n.t(`checks:states.${state}`),
 );
-
-/** A number of drafts, as a sentence counts them. */
-const draftCount = (count: number) => i18n.t("checks:drafts", { count });
-
-/** What the checks are at, with the drafts they took besides their commit. */
-const runningText = (job: Job) =>
-  job.drafts
-    ? i18n.t("checks:running.withDrafts", {
-        drafts: draftCount(job.drafts.count),
-        step: stepAt(job),
-      })
-    : i18n.t("checks:running.alone", { step: stepAt(job) });
-
-const passedText = (job: Job) =>
-  job.drafts
-    ? i18n.t("checks:passed.withDrafts", { drafts: draftCount(job.drafts.count) })
-    : i18n.t("checks:passed.alone");
-
-/** That the checks failed, and the step that did when one is known. */
-function failedText(job: Job) {
-  const step = failedStepOf(job);
-  const drafts = job.drafts && draftCount(job.drafts.count);
-  if (step === undefined) {
-    return drafts ? i18n.t("checks:failed.withDrafts", { drafts }) : i18n.t("checks:failed.alone");
-  }
-  return drafts
-    ? i18n.t("checks:failed.withDraftsAt", { drafts, step })
-    : i18n.t("checks:failed.aloneAt", { step });
-}
-
-/** The step a job failed at, as a sentence ends with it. */
-export function failedStepOf(job: Job) {
-  const failed = job.steps.find((step) => step.status === "failed");
-  return failed && stepName(job, failed.name).toLowerCase();
-}
-
-/** A job that has not ended yet: its page reads it again. */
-export const running = (job: Job | null | undefined) =>
-  job?.status === "queued" || job?.status === "running";
 
 /** The step that failed first, then the others in their order: what went wrong is read first. */
 function inOrderOfInterest(steps: Job["steps"]) {
@@ -286,13 +235,6 @@ export function JobDialog({
     </DialogShell>
   );
 }
-
-/** The step a job is at, by its name. */
-export const currentStep = (job: Job) =>
-  stepName(job, job.steps.find((step) => step.status === "running")?.name ?? "checkout");
-
-/** The step a job is at, as a sentence ends with it. */
-const stepAt = (job: Job) => currentStep(job).toLowerCase();
 
 /**
  * The checks of the branch, the CI of the tool (ADR 0019), in the header of the editor: the

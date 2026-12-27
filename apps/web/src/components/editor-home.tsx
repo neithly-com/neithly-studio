@@ -14,7 +14,6 @@ import {
   useReadRepositoryFiles,
 } from "#src/api/generated/api";
 import type { DraftsDraftsItem, Job, Project } from "#src/api/generated/api.schemas";
-import { running, STEP_NAMES } from "#src/components/checks-status";
 import { Consequence } from "#src/components/confirmation";
 import { docPagesOf, filesWithDrafts } from "#src/components/documentation/pages";
 import { KIND_WORDS } from "#src/components/element-heading";
@@ -22,6 +21,7 @@ import { ElementIndexPanel } from "#src/components/element-index";
 import { fileIconOf } from "#src/components/file-explorer";
 import { FormError } from "#src/components/form";
 import { GoneBranchDrafts } from "#src/components/gone-branch-drafts";
+import { running, STEP_NAMES } from "#src/components/job-words";
 import { Loading } from "#src/components/load-state";
 import { NewApplicationDialog } from "#src/components/new-application-dialog";
 import { PageHeading } from "#src/components/page-heading";

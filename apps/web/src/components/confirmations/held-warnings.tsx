@@ -6,8 +6,9 @@ import type {
   ConfirmationsConfirmationsItemWarningsItem,
 } from "#src/api/generated/api.schemas";
 import { AnsiText } from "#src/components/ansi-text";
-import { failedStepOf, lastLines } from "#src/components/checks-status";
+import { lastLines } from "#src/components/checks-status";
 import { Consequence } from "#src/components/confirmation";
+import { failedStepOf } from "#src/components/job-words";
 import { losesRows, MigrationWarnings } from "#src/components/migration-warnings";
 
 type Request = ConfirmationsConfirmationsItem;
