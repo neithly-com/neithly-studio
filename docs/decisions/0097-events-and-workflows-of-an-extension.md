@@ -139,41 +139,21 @@ flowchart LR
 - **The engine side** refuses a field the workflow does not declare, a workflow that runs one at a time, `sleep`
   and `waitFor`; it runs the call in a savepoint, and writes nothing in `wf`.
 
-### Turning off an element
+### Turning off an element: not retained
 
-The developer turns off, one by one, the workflows, events, tables, routes, variables and files an extension brings,
-at the add and at each update (owner, 26 December 2026; the screens are in #2069).
+The developer was to turn off, one by one, the workflows, events, tables, routes, variables and files an extension
+brings (owner, 26 December 2026). The owner withdrew it on 27 December: whoever wants to pick what to keep can do it in
+the code of the project. It was built (a plan filter, a manifest key `optional`, `off` in the lock at version 11, the
+links between elements, the screens) and removed again.
 
-```mermaid
-flowchart LR
-  classDef same fill:#f3f4f6,stroke:#8c959f,color:#1f2328
-  classDef added fill:#dcf5e3,stroke:#1a7f37,color:#1f2328
-  plans["plans/&lt;key&gt;.json<br/>(one per combination<br/>of plan settings)"]:::same --> filter["The tool leaves out<br/>the elements that are off"]:::added
-  lock["Lock: off = [ids]"]:::added --> filter
-  filter --> written["Files, variables, lists<br/>of the application"]:::same
-```
-
-- **An element has an id**, made by the tool from the plan (`table:<name>`, `route:<METHOD> <path>`,
-  `workflow:<file>`, `event:<file>`, `env:<NAME>`, `file:<path>`), a file being an element only when no other
-  operation names it. `elements.ts` lists them and leaves the ones that are off out of the plan.
-- **The lock keeps the elements that are off, not the active ones**: one that a later version adds arrives on, one it
-  drops is forgotten. It records them in `off` and goes to version 11, which a tool from before refuses rather than drop.
-- **It is not a plan setting.** The plans are written for each combination of the settings (at most 32): a choice per
-  element would multiply them.
-- **Everything is locked until the author says `optional`** in `extension.json`, by id: the tool cannot tell what the
-  code of the extension needs, and a file that imports a table breaks the build without it. `check` refuses an id no
-  plan has. A workflow an operation `call` runs is locked by the tool, which knows it. An update that makes an element
-  required again turns it back on; asking to turn off a locked or unknown element is refused, with the reason.
-- **An event is locked for now.** It is to be always turnable off, the file staying so the code still builds and
-  `emit` of an event that is off doing nothing (the engine refuses an event it does not know, in three places): that
-  is a task of its own, and the switch of an event waits for it.
-- **Not retained (owner, 27 December 2026).** The choice element by element, in the window that adds an extension and in
-  the Settings tab, is withdrawn: whoever wants to pick what to keep can do it in the code of the project. What stays is
-  the engine side, which no screen reaches any more: `optional` in the manifest, the `off` list of the lock and the
-  update that reads it, so that a project that already has an element off keeps it off and no route is reopened by an
-  update. No version released on `main` could write `off`; once nothing needs it, that rest can go in a small change.
-  Gone with the screens: the links between elements, the `elements` and `off` of the preview and the add, and the
-  switches of the console.
+- **Nothing writes `off` any more**, and the manifest key `optional` is gone (`extension.json` is strict: it is refused).
+- **The format keeps `off` in the lock, read only.** A lock an older tool wrote, on `staging` only (no version released
+  on `main` could write it), may still have it. At the next update of that extension, the routes in it are closed
+  (`access: "closed"` in its `overrides`, ADR 0051) and written like the others, so that none is opened again unseen;
+  what a person had set on such a route is kept. The other elements in it come back, and the preview says so as it does
+  any file an update adds. The list is then not written again. A tool that reads such a lock before that update writes
+  nothing for those routes, so none answers in between.
+- **A later version of the format may drop the field** once no lock has it.
 
 ### How they reach the engine
 

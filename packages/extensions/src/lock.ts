@@ -169,8 +169,10 @@ const lockedExtension = z.object({
    */
   calls: z.array(z.string()).optional(),
   /**
-   * The elements the developer turned off (ADR 0097, `elements.ts`), by id; absent when none. The
-   * turned-off ones are kept, not the active: an element a later version adds is on.
+   * The elements an older tool let the developer turn off (ADR 0097), by id; absent when none. Read
+   * only: nothing writes it any more, and the next update of the extension closes the routes in it
+   * (`apply.ts`) and forgets the rest. Kept in the format so that a lock that has it is still read
+   * and no route comes back unseen.
    */
   off: z.array(z.string()).optional(),
   /**

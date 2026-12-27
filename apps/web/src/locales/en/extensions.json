@@ -592,8 +592,6 @@
     "sameRoute": "{{key}} and {{other}} would both answer {{route}}.",
     "noRoute": "{{key}} has no route {{route}}.",
     "baseInvalid": "The base address {{base}} is not valid: start with a slash and use letters, digits, - and _ only, like /billing.",
-    "notElement": "{{id}} is not a part of {{extension}}.",
-    "elementLocked": "{{id}} cannot be turned off: {{name}} needs it.",
     "columnTwice": "{{table}}: Two columns are named {{name}}.",
     "newPersonField": "{{table}} has no column for {{field}}, which every way to sign in sends: choose one, or add it.",
     "newPersonSent": "{{file}} sends {{field}} to the workflow « New person », which does not take it: add it to the input of the workflow, or stop sending it.",

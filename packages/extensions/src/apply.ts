@@ -10,7 +10,6 @@ import {
 import { askedBefore, askedBy, catalogEntries, catalogOf, withCatalog } from "./catalog";
 import { type Change, Changes, lockSource, saveLock } from "./changes";
 import { dependantsOf, lockProblems } from "./dependencies";
-import { elementsOff, withoutElements } from "./elements";
 import { brokenEvent, eventFileProblem, eventName } from "./event-files";
 import type { Extension } from "./extension";
 import {
@@ -134,6 +133,8 @@ export type TargetApp = { folder: string; kind: string };
 /** The files of the runtime package of the tool, by their path in it. */
 export type SdkFiles = readonly RuntimeFile[];
 
+const ROUTE_ID = "route:";
+
 export type InstallInput = {
   extension: Extension;
   plan: Plan;
@@ -194,11 +195,6 @@ export type InstallInput = {
    * project's to choose. Unknown means it does. The other extensions are read from the project.
    */
   usedInProject?: (name: string) => boolean;
-  /**
-   * The elements turned off (`elements.ts`). Absent keeps what the lock says, as an update does; an
-   * empty list turns them all on again.
-   */
-  off?: readonly string[];
   /** The file of the project that declares a table of this name, but those of the extensions. */
   tableInProject?: (name: string) => string | undefined;
   /** What the extensions written with this one ask for, by key: they change version together. */
@@ -458,15 +454,7 @@ export function planInstall(input: InstallInput): InstallResult {
     problems.push(`${folder} is already in the project, and is not ${extension.id}`);
   }
   if (apps.length === 0) problems.push("Choose at least one application");
-  const chosen = elementsOff({
-    plan: input.plan,
-    extension,
-    asked: input.off,
-    kept: previous?.off,
-  });
-  problems.push(...chosen.problems);
-  const off = chosen.off;
-  const plan = withoutElements(input.plan, off);
+  const plan = input.plan;
   for (const app of apps) {
     if (!(extension.targets ?? []).includes(app.kind)) {
       problems.push(
@@ -822,7 +810,23 @@ export function planInstall(input: InstallInput): InstallResult {
     seen.add(now);
   }
   const routes = routesOf(plan);
-  const carried = carryOverrides(previous?.overrides ?? {}, {
+  // The choice of elements to turn off one by one was withdrawn: a route an older tool had turned
+  // off is closed instead, so that the update does not open it again unseen. Another element of
+  // `off` comes back, and the preview says so as it does any file an update adds.
+  // A route renamed by the new version is followed by `carryOverrides`, as any setting of a route.
+  const closedBefore = Object.fromEntries(
+    (previous?.off ?? [])
+      .filter((id) => id.startsWith(ROUTE_ID))
+      .map((id) => [id.slice(ROUTE_ID.length), { access: "closed" as const }]),
+  );
+  const before = previous?.overrides ?? {};
+  const merged = Object.fromEntries(
+    Object.keys({ ...closedBefore, ...before }).map((key) => [
+      key,
+      { ...closedBefore[key], ...before[key] },
+    ]),
+  );
+  const carried = carryOverrides(merged, {
     routes,
     installed: previous?.routes ?? [],
     textOf: input.extensionFile,
@@ -890,7 +894,6 @@ export function planInstall(input: InstallInput): InstallResult {
     version: extension.version,
     settings,
     plan: planKey(plan.settings),
-    ...(off.size > 0 ? { off: [...off].sort() } : {}),
     apps: appFolders,
     source: input.source,
     files,

@@ -14,7 +14,6 @@ const CONSOLE_FILES = [
   "apply.ts",
   "catalog.ts",
   "dependencies.ts",
-  "elements.ts",
   "keep-old-code.ts",
   "keep-tables.ts",
 ];
