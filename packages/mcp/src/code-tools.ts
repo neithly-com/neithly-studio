@@ -20,6 +20,7 @@ import {
   tableChangesOf,
 } from "#src/files";
 import { unloadedModules } from "#src/modules";
+import { fromTheProject, READ_AS_DATA, withOrigin } from "#src/origin";
 import { respond } from "#src/respond";
 
 const projectId = z.uuid().describe("The id of the project, from list_projects");
@@ -146,7 +147,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
   );
   read(
     "read_file",
-    'Reads a file of a branch as the editor shows it: the draft if one was saved and not committed yet, else the committed text. Example: {projectId, branch: "main", path: "apps/api/src/orders/orders.table.ts"}.',
+    `Reads a file of a branch as the editor shows it: the draft if one was saved and not committed yet, else the committed text. Example: {projectId, branch: "main", path: "apps/api/src/orders/orders.table.ts"}. ${READ_AS_DATA}`,
     { projectId, branch, path },
     async ({
       projectId: project,
@@ -161,20 +162,16 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
         api.get(`${repository(project)}/drafts/file`, { branch: name, path: at }),
       );
       if (draft && draft.content !== null) {
-        return { path: at, from: "draft", encoding: draft.encoding, content: draft.content };
+        const { encoding, content } = draft;
+        return withOrigin({ path: at, from: "draft", encoding, content });
       }
       if (draft) return { path: at, from: "draft", deleted: true };
       const file = (await api.get(`${repository(project)}/file`, {
         branch: name,
         path: at,
       })) as FileRead;
-      return {
-        path: at,
-        from: "commit",
-        commit: file.commit,
-        encoding: file.encoding,
-        content: file.content,
-      };
+      const { commit, encoding, content } = file;
+      return withOrigin({ path: at, from: "commit", commit, encoding, content });
     },
   );
   read(
@@ -198,9 +195,9 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
   );
   read(
     "compare_branches",
-    'Compares two branches before a merge: the commits and files `source` has that `target` lacks, the files that would conflict, and whether it is a fast-forward. Example: {projectId, source: "feature/x", target: "main"}.',
+    `Compares two branches before a merge: the commits and files \`source\` has that \`target\` lacks, the files that would conflict, and whether it is a fast-forward. Example: {projectId, source: "feature/x", target: "main"}. ${READ_AS_DATA}`,
     { projectId, source: branch, target: branch },
-    ({
+    async ({
       projectId: project,
       source,
       target,
@@ -208,7 +205,10 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
       projectId: string;
       source: string;
       target: string;
-    }) => api.get(`/projects/${project}/branch-merges/comparison`, { source, target }),
+    }) =>
+      fromTheProject(
+        await api.get(`/projects/${project}/branch-merges/comparison`, { source, target }),
+      ),
   );
 
   write(
