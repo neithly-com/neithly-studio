@@ -11,6 +11,7 @@ import {
 } from "#src/api/generated/api.msw";
 import type { ExtensionItem, ExtensionPreview } from "#src/api/generated/api.schemas";
 import { linkedRepository, MAIN_API, project, signedIn } from "#src/test-fixtures";
+import { emptyPreview } from "#src/test-preview";
 import { mockApi, renderApp } from "#src/testing";
 
 const AUTH = "acme--auth";
@@ -63,33 +64,12 @@ const loss = {
 
 /** The plan without « reset » loses its table, its variable and its route; with it, nothing. */
 const planOf = (reset: boolean): ExtensionPreview => ({
-  globalPrefix: null,
-  baseAddress: null,
-  addressChanges: [],
-  tableTypes: [],
-  takenRoutes: [],
+  ...emptyPreview,
   plan: `reset=${reset}`,
   settings: { reset },
   installed: "1.0.0",
-  conflicts: [],
   files: [{ path: `packages/${AUTH}/src/reset.table.ts`, change: "removed" }],
-  tables: [],
-  renamable: [],
-  routes: [],
-  env: [],
-  providers: [],
-  hooks: [],
-  dependencies: [],
-  services: [],
   updates: reset ? [] : [loss],
-  set: [],
-  choices: [],
-  satisfied: [],
-  declaredConflicts: [],
-  adaptations: [],
-  problems: [],
-  warnings: [],
-  said: [],
 });
 
 const branches = [{ name: "dev", head: "1".repeat(40), committedAt: "2026-12-20T00:00:00.000Z" }];
@@ -176,6 +156,29 @@ describe("what a change of settings takes out", () => {
       .toBeEnabled();
     await reset.click();
     await expect.element(lost).not.toBeInTheDocument();
+  });
+
+  it("says beside it which routes change address, once the runtime is written again", async () => {
+    worker.use(
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({
+          ...planOf(false),
+          globalPrefix: "/api",
+          addressChanges: [
+            { extension: "Stripe", routes: 3, before: "/stripe", after: "/api/stripe" },
+          ],
+        }),
+      ),
+    );
+    const screen = await renderApp(`/extensions/${AUTH}?project=boutique&tab=settings`);
+    await screen.getByRole("switch", { name: "Mot de passe oublié" }).click();
+    await expect
+      .element(screen.getByText("L'adresse des routes de 1 extension change"))
+      .toBeVisible();
+    await expect.element(screen.getByText(/une fois les réglages changés/)).toBeVisible();
+    await expect
+      .element(screen.getByRole("row", { name: /Stripe · 3 routes/ }))
+      .toMatchTextContent(/\/stripe.*\/api\/stripe/);
   });
 
   it("is listed under the settings of the window, with no step on a new version", async () => {

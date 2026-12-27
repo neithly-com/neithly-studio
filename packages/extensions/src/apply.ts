@@ -896,9 +896,7 @@ export function planInstall(input: InstallInput): InstallResult {
     if (lock.services?.[service] !== undefined) continue;
     if (previous?.answers?.some((before) => before.service === service)) continue;
     lock.services = { ...lock.services, [service]: slug };
-    if (previous) {
-      warnings.push(messageText({ code: "serviceTaken", name: extension.name, service }));
-    }
+    warnings.push(messageText({ code: "serviceTaken", name: extension.name, service }));
   }
   if (input.checkRelations !== false) warnings.push(...nowUnanswered(lacking, lock, slug));
   if (previous) warnings.push(...changedElsewhere(previous, settings, apps));

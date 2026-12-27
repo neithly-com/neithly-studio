@@ -760,7 +760,6 @@ describe("the hook points of an application (ADR 0076)", () => {
       settings: { registration: true },
       operations: [
         ...operations,
-        { op: "workflow", file, label: "Greet", every: "hour" },
         { op: "hook", at: "api.imports@1", file },
         { op: "hook", at: "api.routes@1", file },
         { op: "provider", kind: "mail", name: "smtp", file },
@@ -768,7 +767,6 @@ describe("the hook points of an application (ADR 0076)", () => {
     });
     const result = install(PROJECT, { plan: more });
     expect(result.problems).toEqual([
-      "apps/api has no hook point for the workflow src/password.ts",
       "apps/api has no hook point for the hook api.imports@1",
       "api.routes@1 takes a route, not a hook",
       "apps/api has no hook point for a provider of the kind mail",

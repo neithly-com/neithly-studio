@@ -54,6 +54,7 @@ import { ExecutorClient } from "#src/projects/repository/executor-client";
 import { Formatter } from "#src/projects/repository/formatter";
 import { KeyVault } from "#src/projects/repository/key-vault";
 import { LanguageServerRelay } from "#src/projects/repository/language-server.relay";
+import { RemoteAddresses } from "#src/projects/repository/remote-addresses";
 import { HostClient } from "#src/projects/repository/repository-hosts";
 import { RepositoryController } from "#src/projects/repository/repository.controller";
 import { RepositoryService } from "#src/projects/repository/repository.service";
@@ -106,6 +107,7 @@ import { ViewsController } from "#src/projects/views.controller";
     Formatter,
     RepositoryService,
     HostClient,
+    RemoteAddresses,
     BranchProtectionService,
     BranchCommits,
     BranchesService,
