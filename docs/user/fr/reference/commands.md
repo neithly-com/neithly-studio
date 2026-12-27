@@ -30,3 +30,6 @@
 | `pnpm neithly-studio extension build <folder>`                     | Écrit les plans d'une extension                                                          |
 | `pnpm neithly-studio extension check <folder>`                     | Dit ce qui manque avant de la publier                                                    |
 | `pnpm neithly-studio extension add <owner>/<name> --root <folder>` | Récupère ce qu'une autre extension partage ; sans nom, toutes celles que le code importe |
+| `pnpm neithly-studio extension preview <folder>`                   | Montre les écrans d'une extension pendant que vous les écrivez                           |
+| `pnpm neithly-studio extension dev <folder>`                       | Essaie l'extension dans un projet de test, sur votre machine                             |
+| `pnpm neithly-studio extension publish <folder>`                   | Vérifie l'extension, puis la liste dans le registre                                      |

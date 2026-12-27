@@ -30,3 +30,6 @@
 | `pnpm neithly-studio extension build <folder>`                     | Writes the plans of an extension                                                        |
 | `pnpm neithly-studio extension check <folder>`                     | Says what is missing before publishing it                                               |
 | `pnpm neithly-studio extension add <owner>/<name> --root <folder>` | Brings what another extension shares; without a name, all those the code imports        |
+| `pnpm neithly-studio extension preview <folder>`                   | Shows the screens of an extension as you write them                                     |
+| `pnpm neithly-studio extension dev <folder>`                       | Tries the extension in a test project, on your machine                                  |
+| `pnpm neithly-studio extension publish <folder>`                   | Checks the extension, then lists it in the registry                                     |
