@@ -248,8 +248,10 @@ describe("the sessions, the activity and leaving", () => {
     const sent = account();
     const screen = await renderApp("/account");
     await screen.getByRole("button", { name: "Supprimer mon compte" }).click();
-    await expect.element(screen.getByText("Ce qui est perdu")).toBeVisible();
-    await expect.element(screen.getByText("Ce qui reste")).toBeVisible();
+    await expect
+      .element(screen.getByText("Compte, sessions, clés d'accès et clés d'API"))
+      .toBeVisible();
+    await expect.element(screen.getByText("Ce que vous avez fait dans les projets")).toBeVisible();
     await screen.getByLabelText("Votre mot de passe").fill("correct horse");
     await screen.getByRole("button", { name: "Supprimer le compte" }).click();
     await expect
