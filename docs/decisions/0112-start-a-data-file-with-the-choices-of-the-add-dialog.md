@@ -1,8 +1,7 @@
 # 0112. A data file starts with the choices made when adding an extension
 
-Date: 27 December 2026. Status: accepted in principle by the owner on 27 December 2026 (the
-smallest addition, applied at install and shown in the preview); the diagram below has not been shown
-to them yet. Completes 0051 (the plan) and 0090 (the data of an extension, kept by
+Date: 27 December 2026. Status: accepted (the owner asked for it before the release and approved
+the diagram below on 27 December 2026). Completes 0051 (the plan) and 0090 (the data of an extension, kept by
 its screens). Task #2369.
 
 ## Context
