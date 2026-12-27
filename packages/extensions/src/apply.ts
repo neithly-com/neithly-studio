@@ -805,14 +805,20 @@ export function planInstall(input: InstallInput): InstallResult {
   // The choice of elements to turn off one by one was withdrawn: a route an older tool had turned
   // off is closed instead, so that the update does not open it again unseen. Another element of
   // `off` comes back, and the preview says so as it does any file an update adds.
+  // A route renamed by the new version is followed by `carryOverrides`, as any setting of a route.
   const closedBefore = Object.fromEntries(
     (previous?.off ?? [])
       .filter((id) => id.startsWith(ROUTE_ID))
-      .map((id) => id.slice(ROUTE_ID.length))
-      .filter((key) => routes.some((route) => `${route.method} ${route.path}` === key))
-      .map((key) => [key, { access: "closed" as const }]),
+      .map((id) => [id.slice(ROUTE_ID.length), { access: "closed" as const }]),
   );
-  const carried = carryOverrides({ ...closedBefore, ...previous?.overrides }, routes);
+  const before = previous?.overrides ?? {};
+  const merged = Object.fromEntries(
+    Object.keys({ ...closedBefore, ...before }).map((key) => [
+      key,
+      { ...closedBefore[key], ...before[key] },
+    ]),
+  );
+  const carried = carryOverrides(merged, routes);
   warnings.push(...carried.warnings);
   const names =
     // The same version loses a name only with other settings (#2021).

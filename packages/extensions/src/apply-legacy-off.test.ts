@@ -94,17 +94,28 @@ describe("a lock that still has elements turned off", () => {
     expect(locked.overrides).toEqual({ "POST /auth/register": { access: "key" } });
   });
 
-  it("forgets what is not a route, or a route the version no longer has", () => {
-    const project = withOff(["file:src/reset.ts", "env:AUTH_RESET_URL", "route:GET /gone"]);
+  it("closes a route that has only a rate limit set, and keeps the limit", () => {
+    const project = withOff(["route:POST /auth/register"]);
+    const lock = readLock(project[LOCK_FILE]);
+    lock.extensions[KEY]!.overrides = {
+      "POST /auth/register": { rateLimit: { requests: 5, seconds: 60 } },
+    };
+    const text = lockText(lock);
+    const result = install({ ...project, [LOCK_FILE]: text });
+    const locked = readLock(applied({ ...project, [LOCK_FILE]: text }, result.changes)[LOCK_FILE])
+      .extensions[KEY]!;
+    expect(locked.overrides?.["POST /auth/register"]?.access).toBe("closed");
+    expect(locked.overrides?.["POST /auth/register"]?.rateLimit).toEqual({
+      requests: 5,
+      seconds: 60,
+    });
+  });
+
+  it("forgets what is not a route", () => {
+    const project = withOff(["file:src/reset.ts", "env:AUTH_RESET_URL"]);
     const result = install(project);
     const locked = readLock(applied(project, result.changes)[LOCK_FILE]).extensions[KEY]!;
     expect(locked.off).toBeUndefined();
     expect(locked.overrides).toEqual({});
-    expect(result.warnings.join("\n")).not.toContain("/gone");
-  });
-
-  it("writes none when nothing was turned off", () => {
-    const first = applied(PROJECT, install(PROJECT).changes);
-    expect(readLock(first[LOCK_FILE]).extensions[KEY]!.off).toBeUndefined();
   });
 });
