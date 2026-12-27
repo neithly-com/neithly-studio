@@ -150,6 +150,7 @@ function startOf(
   // A link whose table is not chosen yet: no column can be told to fit or not, and a new one could not
   // point anywhere. It is answered again once the table is chosen.
   if (need.kind === "link" && need.to !== undefined && targetOf(need.to) === undefined)
+    // `undefined`: nothing is chosen, and a link that is needed holds the window until it is.
     return need.optional ? null : undefined;
   // The column one would expect is of another kind: another one that fits by chance is no better.
   if (adds && (able.length === 0 || unfitFor(line, { ...start, targetOf })))
