@@ -6,10 +6,8 @@ import { useTranslation } from "react-i18next";
 import { useSimulateExtension } from "#src/api/generated/api";
 import { Consequence } from "#src/components/confirmation";
 import { documentQuery, MARKS, type Where } from "#src/components/extension-screens/document-field";
-import { useResolvedRows } from "#src/components/extension-screens/picked-rows";
-import { usePicked, usePickerRows } from "#src/components/extension-screens/screen-picked";
+import { usePicked } from "#src/components/extension-screens/screen-picked";
 import { PickerView } from "#src/components/extension-screens/screen-picker";
-import { ScenariosView } from "#src/components/extension-screens/screen-scenarios";
 import { usePersonRows } from "#src/components/extension-screens/use-person-rows";
 import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
@@ -123,9 +121,6 @@ export function SimulateView({
   const [chosenPerson] = usePicked(choose ? PERSON : undefined);
   const [chosenGroup] = usePicked(withGroups ? GROUP : undefined);
   const [pickedPerson] = usePicked(component.personFrom);
-  const looked = usePickerRows(component.personFrom, where);
-  const chosenRows = useResolvedRows(choose?.person.rows, where);
-  const lookup = choose ? chosenRows : looked;
   const person = choose
     ? by === "person"
       ? chosenPerson
@@ -135,8 +130,6 @@ export function SimulateView({
       : typedPerson;
   const group = withGroups && by === "group" ? chosenGroup : "";
   const simulate = useSimulateExtension();
-  // A replay has its own mutation: starting one on `simulate` would clear the result on screen.
-  const replayer = useSimulateExtension();
   // With `roleFrom` / `profilesFrom`, the role and profiles are the person's own, read on Dev: for
   // a user chosen with the switch, never for a group (its role and profiles are picked), and the
   // profiles, with the switch, only where their extension is there to name them (a `personFrom` screen
@@ -163,17 +156,6 @@ export function SimulateView({
     id === "role"
       ? t("simulate.from.role")
       : (profiles.find((one) => one.value === id)?.label ?? id);
-  const ask = (who: { role: string; profiles: string[]; person?: string }) =>
-    replayer.mutateAsync({
-      projectId: where.projectId,
-      data: {
-        branch: where.branch,
-        extension: where.extension,
-        role: who.role,
-        profiles: who.profiles,
-        ...(who.person === undefined ? {} : { person: who.person }),
-      },
-    });
   // The column exists only when the extension's simulator measures a cost.
   const costed = result?.rows.some((row) => row.cost !== undefined) ?? false;
   return (
@@ -400,20 +382,6 @@ export function SimulateView({
                   </tbody>
                 </table>
               </div>
-            )}
-            {component.scenarios && (
-              <ScenariosView
-                where={where}
-                source={component.scenarios}
-                lookup={lookup}
-                who={{
-                  role: chosen,
-                  profiles: profilesNow,
-                  ...(person.trim() === "" ? {} : { person: person.trim() }),
-                }}
-                result={result}
-                run={ask}
-              />
             )}
             {costed && !result.tooLong && (
               <p className="text-xs text-muted-foreground">{t("simulate.cost.note")}</p>

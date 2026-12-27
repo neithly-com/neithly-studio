@@ -1,7 +1,7 @@
 import type { ChoicesFrom } from "./fields";
 import { choicesOf } from "./fields";
 import { made, type Part } from "./json";
-import { DOCUMENT, dotted, type ListRef } from "./refs";
+import { DOCUMENT } from "./refs";
 
 /** The rows a picker lists: a table of the app, or the people of the project (ADR 0100). */
 export type PickerRows = { table: string; label: string; value: string } | { tool: "people" };
@@ -55,13 +55,10 @@ export function simulate<R, P = never>(
         when?: string;
       };
     };
-    /** Scenarios kept to replay: a list of a document, one per element. */
-    scenarios?: ListRef<unknown>;
   },
 ): Part {
   const used = [options.roles.list[DOCUMENT]];
   if (options.profiles !== undefined) used.push(options.profiles.list[DOCUMENT]);
-  if (options.scenarios !== undefined) used.push(options.scenarios[DOCUMENT]);
   return made(
     {
       type: "simulate",
@@ -73,14 +70,6 @@ export function simulate<R, P = never>(
       ...(options.roleFrom === undefined ? {} : { roleFrom: options.roleFrom }),
       ...(options.profilesFrom === undefined ? {} : { profilesFrom: options.profilesFrom }),
       ...(options.choose === undefined ? {} : { choose: chosen(options.choose) }),
-      ...(options.scenarios === undefined
-        ? {}
-        : {
-            scenarios: {
-              document: options.scenarios[DOCUMENT].file,
-              path: dotted(options.scenarios),
-            },
-          }),
     },
     used,
     [],

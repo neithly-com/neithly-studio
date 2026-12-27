@@ -572,10 +572,6 @@
                 "key": "id",
                 "title": "name"
               },
-              "scenarios": {
-                "document": "scenarios.json",
-                "path": "scenarios"
-              },
               "choose": {
                 "person": {
                   "label": {

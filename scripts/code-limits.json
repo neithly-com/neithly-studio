@@ -94,7 +94,7 @@
     "apps/web/src/components/environment-switch.tsx": 330,
     "apps/web/src/components/error-panel.tsx": 334,
     "apps/web/src/components/extension-screens/document-field.tsx": 763,
-    "apps/web/src/components/extension-screens/screen-simulate.tsx": 493,
+    "apps/web/src/components/extension-screens/screen-simulate.tsx": 456,
     "apps/web/src/components/extension-screens/screen-table.tsx": 443,
     "apps/web/src/components/extension-screens/screen-tree.tsx": 496,
     "apps/web/src/components/extension-screens/screen-view.tsx": 382,
