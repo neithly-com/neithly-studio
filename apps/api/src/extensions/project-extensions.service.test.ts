@@ -1552,7 +1552,7 @@ describe("extensions that need or exclude each other (ADR 0091)", () => {
     expect(commits).toEqual([]);
   });
 
-  it("links a module to one it does without, as that one comes and goes (ADR 0107)", async () => {
+  it("links a module to one it does without, as that one comes and goes (ADR 0109)", async () => {
     const links = "packages/alice--greeter/extension-links.ts";
     const project: Record<string, string> = { ...PROJECT };
     const apply = async (act: (extensions: ProjectExtensionsService) => Promise<unknown>) => {

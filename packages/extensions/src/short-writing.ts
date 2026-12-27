@@ -8,7 +8,7 @@ import { withSharedImports } from "./sharing/links";
 /** The first version of the tool that installs the short writing. */
 export const SHORT_WRITING_SINCE = "2026.12.26";
 
-/** The first version of the tool that links an extension to another it imports (ADR 0107). */
+/** The first version of the tool that links an extension to another it imports (ADR 0109). */
 export const SHARING_SINCE = "2026.12.27";
 
 const FROM_SDK = String.raw`from\s*["'](?:@neithly-com/sdk|@repo/extension-sdk)`;

@@ -1,6 +1,6 @@
 import { misplacedNames, PUBLIC_FILE, sharedImports, sharedWhole } from "./imports";
 
-/** What is wrong in how the files of an extension name the others (ADR 0107). */
+/** What is wrong in how the files of an extension name the others (ADR 0109). */
 export function sharingProblems(
   id: string,
   sources: readonly string[],

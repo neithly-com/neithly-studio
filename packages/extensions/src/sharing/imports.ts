@@ -3,7 +3,7 @@ import { posix } from "node:path";
 import { withoutComments, withoutTexts } from "../code-text";
 
 /**
- * What the extensions share with each other (ADR 0107), read from their text: an author shares what
+ * What the extensions share with each other (ADR 0109), read from their text: an author shares what
  * `public.ts` exports, and another writes `import { sendMail } from "#extensions/neithly-com/mail"`,
  * or `optional("#extensions/neithly-com/mail")` when it does without it.
  */

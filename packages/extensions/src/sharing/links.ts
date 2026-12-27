@@ -54,7 +54,7 @@ export function linksText(links: readonly ExtensionLink[]) {
   const keyOf = (id: string) => id.replace("/", "--");
   const nameOf = (id: string) => `extension${sorted.findIndex((each) => each.id === id) + 1}`;
   return [
-    "// Written by the tool (ADR 0107): the extensions this one adapts to, and which are installed.",
+    "// Written by the tool (ADR 0109): the extensions this one adapts to, and which are installed.",
     ...(present.length < sorted.length ? ["/* oxlint-disable typescript/no-explicit-any */"] : []),
     ...(sorted.some((each) => !each.installed && each.names.some(({ called }) => called))
       ? ['import type { AbsentFunction } from "@repo/extension-sdk";']

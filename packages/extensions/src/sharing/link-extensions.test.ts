@@ -212,7 +212,7 @@ describe("installing an extension that imports another", () => {
     const links = "packages/ada--notes/extension-links.ts";
     const code = alone["packages/ada--notes/src/note.ts"];
     expect(alone[links])
-      .toBe(`// Written by the tool (ADR 0107): the extensions this one adapts to, and which are installed.
+      .toBe(`// Written by the tool (ADR 0109): the extensions this one adapts to, and which are installed.
 /* oxlint-disable typescript/no-explicit-any */
 import type { AbsentFunction } from "@repo/extension-sdk";
 

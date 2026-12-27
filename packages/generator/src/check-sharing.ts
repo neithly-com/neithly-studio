@@ -20,7 +20,7 @@ const SHARING = {
 };
 
 /**
- * Extensions that use what another shares (ADR 0107): one does without Mail, then has it, beside
+ * Extensions that use what another shares (ADR 0109): one does without Mail, then has it, beside
  * one that needs it. What the tool writes to link them passes the check of the project, and runs.
  */
 export function checkSharing(project: string) {

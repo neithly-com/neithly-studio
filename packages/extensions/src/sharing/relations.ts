@@ -44,7 +44,7 @@ function rangeFor(written: string | undefined, version: string | undefined) {
 }
 
 /**
- * The `requires` and `integrates` that the imports say (ADR 0107), beside those the author wrote for
+ * The `requires` and `integrates` that the imports say (ADR 0109), beside those the author wrote for
  * what no import tells: a capability, a screen that plugs into another. `versions` are those the
  * author writes against, as `extension add` brought them.
  */

@@ -1,4 +1,4 @@
-# 0107. An extension imports the functions another shares
+# 0109. An extension imports the functions another shares
 
 Date: 26 December 2026. Status: accepted (diagram approved by the owner on 26 December 2026).
 Completes 0091, 0096 and 0099.

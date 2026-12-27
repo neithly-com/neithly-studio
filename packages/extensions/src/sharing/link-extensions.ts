@@ -11,7 +11,7 @@ import { type ExtensionLink, LINKS_FILE, linksText } from "./links";
 import { sharedBy } from "./shared-by";
 
 /**
- * Links the extensions to those they import (ADR 0107): their packages in each `package.json`, and
+ * Links the extensions to those they import (ADR 0109): their packages in each `package.json`, and
  * for the optional ones the file that says which are there. Written again for all of them, since
  * adding or removing one changes the links of another, whose own code stays as it is. Gives what
  * no link can satisfy.
