@@ -2,6 +2,7 @@ import { cronOfEvery } from "@repo/extension-sdk/reading";
 import { z } from "zod";
 
 import { eventName, KEPT_IN_PACKAGE } from "./event-files";
+import { SERVICES } from "./services";
 import { tablePrefix } from "./short-writing";
 import { parseRange } from "./versions";
 import { isTimeZone, workflowName } from "./workflow-files";
@@ -109,6 +110,10 @@ const operationSchema = z.discriminatedUnion("op", [
    * workflow. By its slug.
    */
   z.object({ op: z.literal("call"), workflow: z.string().regex(ID) }),
+  /** A service of the project it asks for (ADR 0104), whoever answers it. */
+  z.object({ op: z.literal("ask"), service: z.string().regex(ID) }),
+  /** A service it can answer, if the project chooses it. */
+  z.object({ op: z.literal("answer"), service: z.string().regex(ID), file: packagePath }),
   /** A check of its own rules, run in the executor with the checks of the project (ADR 0092). */
   z.object({ op: z.literal("check"), file: packagePath }),
   z.object({
@@ -149,6 +154,7 @@ const SUFFIXES: Partial<Record<PlanOperation["op"], readonly string[]>> = {
   node: [".node.ts"],
   workflow: [".workflow.ts"],
   event: [".event.ts"],
+  answer: [".answer.ts"],
   hook: [".hook.ts"],
   check: [".check.ts"],
 };
@@ -156,7 +162,7 @@ const SUFFIXES: Partial<Record<PlanOperation["op"], readonly string[]>> = {
 /**
  * What is wrong with a plan for the extension of `slug` (its name), one line each, beyond its shape:
  * a name without the prefix of the extension, a file the plan does not copy or of the wrong suffix,
- * the same table, route, variable or event twice.
+ * the same table, route, variable, event or service twice.
  */
 export function problemsOfPlan(plan: Plan, slug: string): string[] {
   const problems: string[] = [];
@@ -182,7 +188,7 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
       const suffixes = SUFFIXES[operation.op] ?? [];
       if (!suffixes.some((suffix) => operation.file.endsWith(suffix))) {
         problems.push(
-          `${at}.file: ${operation.op === "event" ? "an" : "a"} ${operation.op} is in a file ending ${suffixes.join(" or ")}`,
+          `${at}.file: ${/^[aeiou]/.test(operation.op) ? "an" : "a"} ${operation.op} is in a file ending ${suffixes.join(" or ")}`,
         );
       }
     }
@@ -242,6 +248,20 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
         once(`workflow ${name}`, `The workflow ${name}`);
         break;
       }
+      case "ask":
+      case "answer":
+        if (!(SERVICES as readonly string[]).includes(operation.service)) {
+          problems.push(
+            `${at}.service: this version of the tool has no service ${operation.service}`,
+          );
+        }
+        once(
+          `${operation.op} ${operation.service}`,
+          operation.op === "ask"
+            ? `The request for ${operation.service}`
+            : `The answer to ${operation.service}`,
+        );
+        break;
       case "call":
         once(`call ${operation.workflow}`, `The call of ${operation.workflow}`);
         break;

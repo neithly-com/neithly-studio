@@ -582,6 +582,17 @@ describe("neithly-studio extension", () => {
       env: "BASIC_AUTH_SECRET",
       generate: 32,
     });
+
+    // The text of an event is one of the code: its translation is not one too many.
+    await mkdir(join(folder, "locales"), { recursive: true });
+    await writeFile(
+      join(folder, "locales", "fr.json"),
+      JSON.stringify({ "Payment received": "Paiement reçu", "Payment lost": "Paiement perdu" }),
+    );
+    const checked = output();
+    await run(["extension", "check", folder], {}, checked);
+    expect(checked.text).toContain('nothing says "Payment lost" any more');
+    expect(checked.text).not.toContain('nothing says "Payment received"');
   });
 
   it("builds the plans from extension.ts, its conditions run, and the check sees them out of date", async () => {
