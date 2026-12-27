@@ -24,6 +24,8 @@ import type { EnvironmentPlace } from "#src/lib/links";
 
 /** The first revision whose admin API changes the access of a person by a route of its own. */
 const PEOPLE_REVISION = 26;
+/** From this one on it says which table holds the people: any other has none, `auth_users` included. */
+const PEOPLE_SAID_REVISION = 30;
 
 /**
  * Whether the access of the people of `table` is changed by that route in this environment. A table
@@ -31,6 +33,7 @@ const PEOPLE_REVISION = 26;
  */
 export const holdsPeople = (table: AdminTablesTablesItem, revision: number) =>
   revision >= PEOPLE_REVISION &&
+  (table.people !== undefined || revision < PEOPLE_SAID_REVISION) &&
   (table.name === TOOL_PEOPLE_TABLE || (peopleColumns(table)?.blocked ?? []).length > 0);
 
 /** What the dialog changes of a person. */
