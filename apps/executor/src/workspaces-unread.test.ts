@@ -18,21 +18,25 @@ beforeAll(async () => {
 afterAll(() => rm(root, { recursive: true, force: true }));
 
 describe("a workspace that cannot be read", () => {
-  it("says why a workspace that is there is not read, and nothing of one that is not", async () => {
-    const workspaces = join(root, "unreadable");
-    const service = new WorkspacesService(appEnv({ WORKSPACES_DIR: workspaces, ISOLATE: "off" }));
-    const warn = vi.spyOn(service["logger"], "warn").mockImplementation(() => {});
-    const id = randomUUID();
-    const refused = { code: CLOSE.notFound, reason: "no_workspace" };
-    await expect(service.startLanguageServer(id, "main")).rejects.toMatchObject(refused);
-    expect(warn).not.toHaveBeenCalled();
-    // A file where the repository should be: not a missing one, whoever runs the test.
-    const repository = repositoryDir(workspaces, id);
-    await mkdir(dirname(repository), { recursive: true });
-    await writeFile(repository, "");
-    await expect(service.startLanguageServer(id, "main")).rejects.toMatchObject(refused);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("ENOTDIR"));
-  });
+  // Windows says ENOENT of a path under a plain file: the failure made here is a missing one there.
+  it.skipIf(process.platform === "win32")(
+    "says why a workspace that is there is not read, and nothing of one that is not",
+    async () => {
+      const workspaces = join(root, "unreadable");
+      const service = new WorkspacesService(appEnv({ WORKSPACES_DIR: workspaces, ISOLATE: "off" }));
+      const warn = vi.spyOn(service["logger"], "warn").mockImplementation(() => {});
+      const id = randomUUID();
+      const refused = { code: CLOSE.notFound, reason: "no_workspace" };
+      await expect(service.startLanguageServer(id, "main")).rejects.toMatchObject(refused);
+      expect(warn).not.toHaveBeenCalled();
+      // A file where the repository should be: not a missing one, whoever runs the test.
+      const repository = repositoryDir(workspaces, id);
+      await mkdir(dirname(repository), { recursive: true });
+      await writeFile(repository, "");
+      await expect(service.startLanguageServer(id, "main")).rejects.toMatchObject(refused);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("ENOTDIR"));
+    },
+  );
 
   it("logs a branch that cannot be read when the editor asks for its packages", async () => {
     const service = new WorkspacesService(
