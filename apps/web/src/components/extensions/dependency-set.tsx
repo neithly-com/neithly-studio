@@ -63,6 +63,7 @@ export function DependencySet({
   const adaptations = preview.adaptations.filter(
     ({ active, extension, to }) => active && (written.has(extension) || written.has(to)),
   );
+  const added = preview.set.filter((step) => step.action === "add").length;
   const hasChoice = preview.choices.length > 0;
   const importable = preview.set.filter((step) => step.importFrom !== null);
   const followers = preview.set.filter((step) => step.follows.length > 0);
@@ -135,7 +136,7 @@ export function DependencySet({
       )}
       {preview.set.length > 1 && (
         <div className="flex flex-col gap-1.5">
-          <p>{t("add.setCount", { count: preview.set.length })}</p>
+          {added > 0 && <p>{t("add.setCount", { count: added })}</p>}
           <ul className="flex flex-col gap-1 rounded-lg border p-2.5">
             {preview.set.map((step) => (
               <li key={step.key} className="flex flex-wrap items-baseline justify-between gap-2">

@@ -4,8 +4,8 @@ import { addExtensionSchema } from "@repo/schemas";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { GitBranch, Route, Table2 } from "lucide-react";
-import { type ReactNode, useDeferredValue, useId, useRef, useState } from "react";
+import { GitBranch, Route } from "lucide-react";
+import { type ReactNode, useDeferredValue, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -16,12 +16,12 @@ import {
 } from "#src/api/generated/api";
 import type {
   AddedExtension,
+  AddProjectExtensionBodyTableTypesItem,
   ExtensionItem,
   ExtensionPreview,
   Project,
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
-import { TYPE_NAMES } from "#src/components/column-type";
 import { Consequence } from "#src/components/confirmation";
 import { AddressChanges } from "#src/components/extensions/address-changes";
 import { CommunityNotice } from "#src/components/extensions/community-notice";
@@ -65,6 +65,7 @@ import {
   PlanProblems,
   PlanWarnings,
 } from "#src/components/extensions/settings/plan-notices";
+import { type Renames, TableNames } from "#src/components/extensions/table-names";
 import {
   GoneNamesStep,
   isSettingsLoss,
@@ -73,23 +74,17 @@ import {
 import { useBringsOf } from "#src/components/extensions/what-it-brings";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
+import { TypesStep, useStepLabel } from "#src/components/table-types/types-step";
+import { useAskedTypes } from "#src/components/table-types/use-asked-types";
 import { BusyBar, Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
-import { CutText } from "#src/components/ui/cut-text";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
-import { Summary } from "#src/components/ui/disclosure";
 import { RemoveButton } from "#src/components/ui/icon-button";
-import { Input } from "#src/components/ui/input";
 import { Steps } from "#src/components/ui/steps";
 import { useApplicationsRead } from "#src/lib/applications-read";
-import { wordsOf } from "#src/lib/data/type-words";
 import { extensionLink, projectEditorLink } from "#src/lib/links";
-import { PLACE_COLOR } from "#src/lib/ui/appearance";
 import { useOverflowing } from "#src/lib/use-overflowing";
 import { cn } from "#src/lib/utils";
-
-/** What the person renamed of the tables, by the name the module gives them. */
-type Renames = Record<string, { name?: string; columns?: Record<string, string> }>;
 
 /**
  * "Add to…" a module (ADR 0051): the applications of the project, those of a kind it is not made
@@ -222,6 +217,7 @@ type FormProps = {
       tables?: Renames;
       use?: Record<string, string>;
       allowDeclared?: boolean;
+      tableTypes?: AddProjectExtensionBodyTableTypesItem[];
     } & ServiceChoices,
   ) => Promise<void>;
   /** Asks to remove it, or to change its routes, on the branch where it is. */
@@ -387,6 +383,15 @@ function Choices({
     !addExtensionSchema.shape.baseAddress.safeParse(typedBase).success;
   // Only a first add takes names: an update keeps the ones the project's files have.
   const tables = installed === undefined && Object.keys(renames).length > 0 ? renames : undefined;
+  // The tables of the project it works on: what the last preview said it asks (ADR 0100).
+  const [typesAsked, setTypesAsked] = useState<ExtensionPreview["tableTypes"]>([]);
+  const types = useAskedTypes({
+    projectId: project.id,
+    branch,
+    asked: typesAsked,
+    installed: installed !== undefined,
+  });
+  const typesLabel = useStepLabel(types.types.map(({ type }) => type));
   const asked = {
     branch,
     apps,
@@ -394,6 +399,7 @@ function Choices({
     ...(tables === undefined ? {} : { tables }),
     ...(Object.keys(use).length > 0 ? { use } : {}),
     ...(allowDeclared ? { allowDeclared } : {}),
+    ...(types.matches.length > 0 ? { tableTypes: types.matches } : {}),
     // A wrong one is not sent: the preview keeps the last it could read while it is corrected.
     ...(typedBase === undefined || baseWrong ? {} : { baseAddress: typedBase }),
     ...servicesSent(asks, choice),
@@ -424,6 +430,9 @@ function Choices({
   }
   // Absent from an API older than this console, as the desktop's may be.
   if (shown?.services !== undefined && shown.services !== asks) setAsks(shown.services);
+  if (shown?.tableTypes !== undefined && shown.tableTypes !== typesAsked) {
+    setTypesAsked(shown.tableTypes);
+  }
   // Absent from an API older than this console, as the services. What the settings take out is said
   // beside them, not in a step before.
   const updates = (shown?.updates ?? []).filter((update) => !isSettingsLoss(update));
@@ -435,6 +444,7 @@ function Choices({
     ...(extension.planSettings.length > 0
       ? [{ id: "settings", label: t("add.steps.settings") }]
       : []),
+    ...(types.types.length > 0 ? [{ id: "types", label: typesLabel }] : []),
     ...(installed === undefined && known.length > 0
       ? [{ id: "tables", label: t("add.steps.tables") }]
       : []),
@@ -454,9 +464,13 @@ function Choices({
   const here = steps[index]!.id;
   const last = index === steps.length - 1;
   const baseAddress = typedBase ?? shown?.baseAddress ?? "";
-  const canContinue = here !== "where" || (apps.length > 0 && shown !== undefined && !baseWrong);
+  const canContinue =
+    here === "where"
+      ? apps.length > 0 && shown !== undefined && !baseWrong
+      : here !== "types" || types.complete;
   const ready =
     !baseWrong &&
+    types.complete &&
     // With no application, the preview shown is that of the last one picked.
     apps.length > 0 &&
     shown !== undefined &&
@@ -484,6 +498,10 @@ function Choices({
       </>
     );
   const brings = single ? <Group title={t("add.steps.brings")}>{bringsPane}</Group> : bringsPane;
+  // Those the button speaks of: the new ones, or all those an update writes.
+  const written = (shown?.set ?? []).filter(({ action }) =>
+    shown?.installed ? action !== "keep" : action === "add",
+  ).length;
   return (
     <form
       data-fit={single ? "" : undefined}
@@ -622,6 +640,16 @@ function Choices({
           </>
         )}
 
+        {here === "types" && (
+          <>
+            <TypesStep asked={types} disabled={busy} />
+            {/* What is still to choose is seen in the fields: the server says the rest. */}
+            {types.complete && shown !== undefined && !preview.isFetching && (
+              <PlanProblems preview={shown} extensionName={extension.name} />
+            )}
+          </>
+        )}
+
         {here === "tables" && (
           <>
             <TableNames tables={known} renames={renames} onRename={setRenames} />
@@ -712,9 +740,9 @@ function Choices({
             {busy && <Spinner />}
             {busy
               ? t("add.adding")
-              : shown !== undefined && shown.set.filter((step) => step.action !== "keep").length > 1
-                ? t(shown.installed ? "add.confirmUpdateMany" : "add.confirmMany", {
-                    count: shown.set.filter((step) => step.action !== "keep").length,
+              : written > 1
+                ? t(shown?.installed ? "add.confirmUpdateMany" : "add.confirmMany", {
+                    count: written,
                   })
                 : shown?.installed
                   ? t("add.confirmUpdate")
@@ -779,129 +807,4 @@ function Preview({
       <PlanWarnings preview={preview} extensionName={extensionName} />
     </div>
   );
-}
-
-/**
- * The tables it brings, each with its name in the database and its columns as inputs (R17): the
- * names are written into the files before they are added. The code of the module keeps its own names.
- */
-function TableNames({
-  tables,
-  renames,
-  onRename,
-}: {
-  tables: ExtensionPreview["renamable"];
-  renames: Renames;
-  onRename: (renames: Renames) => void;
-}) {
-  const { t } = useTranslation("extensions");
-  const change = (original: string, patch: Renames[string]) =>
-    onRename({ ...renames, [original]: { ...renames[original], ...patch } });
-  const form = (table: ExtensionPreview["renamable"][number]) => (
-    <TableForm
-      table={table}
-      rename={renames[table.original]}
-      onChange={(patch) => change(table.original, patch)}
-    />
-  );
-  // One table is its form; several are folded, the first open, so that a long list stays short.
-  return (
-    <div className="flex flex-col gap-3">
-      {tables.length === 1 ? (
-        form(tables[0]!)
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {tables.map((table, index) => (
-            <li key={table.original}>
-              <details className="group rounded-lg border" open={index === 0}>
-                <Summary className="items-center px-3 py-2 text-sm">
-                  <Table2 aria-hidden className={cn("size-4 shrink-0", PLACE_COLOR.green.text)} />
-                  <span className="font-mono text-xs font-medium">{table.name}</span>
-                  <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                    {t("add.columns", { count: table.columns.length })}
-                  </span>
-                </Summary>
-                <div className="border-t p-3">{form(table)}</div>
-              </details>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="text-xs text-muted-foreground">{t("add.tablesHint")}</p>
-    </div>
-  );
-}
-
-/** The name of a table and, column by column, the name each has in the database. */
-function TableForm({
-  table,
-  rename,
-  onChange,
-}: {
-  table: ExtensionPreview["renamable"][number];
-  rename: Renames[string] | undefined;
-  onChange: (patch: Renames[string]) => void;
-}) {
-  const { t } = useTranslation("extensions");
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${id}-name`} className="text-xs text-muted-foreground">
-          {t("add.tableName")}
-        </label>
-        <Input
-          id={`${id}-name`}
-          value={rename?.name ?? table.name}
-          autoComplete="off"
-          spellCheck={false}
-          className="font-mono"
-          onChange={(event) => onChange({ name: event.target.value })}
-        />
-      </div>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-xs text-muted-foreground">
-            <th className="pb-1.5 font-normal">{t("add.columnKey")}</th>
-            <th className="pb-1.5 font-normal">{t("add.columnType")}</th>
-            <th className="pb-1.5 font-normal">{t("add.columnName")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {table.columns.map((column) => (
-            <tr key={column.key} className="border-t">
-              <td className="w-2/5 py-1.5 pr-2 font-mono text-xs">
-                <CutText as="span" className="block truncate" title={column.key}>
-                  {column.key}
-                </CutText>
-              </td>
-              <td className="w-1/5 py-1.5 pr-2 font-mono text-xs text-status-completed">
-                {typeWords(column.type)}
-              </td>
-              <td className="py-1.5">
-                <Input
-                  aria-label={column.key}
-                  value={rename?.columns?.[column.key] ?? column.name}
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="h-7 font-mono"
-                  onChange={(event) =>
-                    onChange({
-                      columns: { ...rename?.columns, [column.key]: event.target.value },
-                    })
-                  }
-                />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-/** The type of a column in words: the function of Drizzle that types it, as « Nouvelle table » says it. */
-function typeWords(type: string) {
-  const named = TYPE_NAMES[type];
-  return named === undefined ? type : wordsOf(named);
 }

@@ -50,3 +50,8 @@ export const testRequestSchema = z.object({
 });
 
 export type TestRequest = z.infer<typeof testRequestSchema>;
+export type TestBreakpoints = z.output<typeof testBreakpointsSchema>;
+export type TestStartRun = z.output<typeof testStartRunSchema>;
+export type TestResumeRun = z.output<typeof testResumeRunSchema>;
+export type TestEmissionsQuery = z.output<typeof testEmissionsQuerySchema>;
+export type TestEmitEvent = z.output<typeof testEmitEventSchema>;
