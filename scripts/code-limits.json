@@ -12,7 +12,7 @@
     "apps/api/src/projects/applications.service.ts": 453,
     "apps/api/src/projects/branches/branch-merges.service.ts": 327,
     "apps/api/src/projects/branches/drafts.controller.ts": 438,
-    "apps/api/src/projects/branches/drafts.service.ts": 1531,
+    "apps/api/src/projects/branches/drafts.service.ts": 1337,
     "apps/api/src/projects/branches/pieces.service.ts": 407,
     "apps/api/src/projects/dev/dev.service.ts": 424,
     "apps/api/src/projects/environments/addresses.test.ts": 402,
