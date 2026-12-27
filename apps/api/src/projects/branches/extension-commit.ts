@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
-import { PERMISSIONS_FILE, SCOPE_ID } from "@repo/extensions/adopt-roles";
+import { PERMISSIONS_FILE, PERMISSIONS_ID, SCOPE_ID } from "@repo/extensions/adopt-roles";
 import { SDK_FOLDER } from "@repo/extensions/apply";
 import { type Lock, LOCK_FILE, type LockedExtension } from "@repo/extensions/lock";
 import { answerFile, PROJECT_ANSWERS } from "@repo/extensions/services";
@@ -56,8 +56,11 @@ export function filesOfChange(before: Lock, after: Lock) {
     ...(written.length > 0
       ? all.flatMap((slug) => [`packages/${slug}/package.json`, `packages/${slug}/${LINKS_FILE}`])
       : []),
-    // Scope marks the rules of Permissions as it comes and goes.
-    ...(written.some((slug) => (before.extensions[slug] ?? after.extensions[slug])?.id === SCOPE_ID)
+    // The rules of Permissions are written as it comes, and marked as Scope comes and goes.
+    ...(written.some((slug) => {
+      const id = (before.extensions[slug] ?? after.extensions[slug])?.id;
+      return id === SCOPE_ID || (id === PERMISSIONS_ID && !(slug in before.extensions));
+    })
       ? [PERMISSIONS_FILE]
       : []),
     ...[...apps].flatMap((app) => dropped.map((service) => answerFile(app, service))),
@@ -78,9 +81,7 @@ export function filesOfChange(before: Lock, after: Lock) {
   return (path: string, isNew: boolean) =>
     files.has(path) ||
     (isNew && answers.has(path)) ||
-    // Once there, its `data/` folder is the person's, committed when they like.
+    // Its `data/` folder is the person's, committed when they like.
     (prefixes.some((prefix) => path.startsWith(prefix)) &&
-      !written.some(
-        (slug) => slug in before.extensions && path.startsWith(`packages/${slug}/data/`),
-      ));
+      !written.some((slug) => path.startsWith(`packages/${slug}/data/`)));
 }

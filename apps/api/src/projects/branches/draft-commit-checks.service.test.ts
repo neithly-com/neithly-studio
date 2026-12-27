@@ -128,15 +128,23 @@ describe("checkExtensionCommit", () => {
     );
   });
 
-  it("asks for the data an extension comes with, which is the person's after that", async () => {
-    const DATA = "packages/alice--hello/data/rules.json";
-    const none = JSON.stringify({ version: 1, extensions: {} });
-    const added = checks(none, { [LOCK]: lockWith({}), [DATA]: null });
+  it("asks for the rules Permissions comes with, which are the person's after that", async () => {
+    const RULES = "packages/neithly-com--permissions/data/permissions.json";
+    const withRules = (version: string) => {
+      const lock = JSON.parse(lockWith({}));
+      const hello = lock.extensions["alice--hello"];
+      lock.extensions["neithly-com--permissions"] = {
+        ...hello,
+        id: "neithly-com/permissions",
+        version,
+      };
+      return JSON.stringify(lock);
+    };
+    const added = checks(lockWith({}), { [LOCK]: withRules("1.0.0"), [RULES]: null });
     await expect(added.checkExtensionCommit("p", "dev", [LOCK])).rejects.toThrow(
-      `also take ${DATA}`,
+      `also take ${RULES}`,
     );
-    const next = lockWith({}, { version: "1.1.0" });
-    const updated = checks(lockWith({}), { [LOCK]: next, [DATA]: null });
+    const updated = checks(withRules("1.0.0"), { [LOCK]: withRules("1.1.0"), [RULES]: null });
     await expect(updated.checkExtensionCommit("p", "dev", [LOCK])).resolves.toBeUndefined();
   });
 
