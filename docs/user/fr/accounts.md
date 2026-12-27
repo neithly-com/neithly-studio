@@ -63,7 +63,7 @@ La commande affiche un lien qui ne sert qu'une fois, pendant une heure. Le mot d
 
 ## Se connecter avec une clé d'accès
 
-Facultatif, et éteint par défaut : la console ne montre rien des clés d'accès tant que vous n'avez pas mis `PASSKEYS=on` et redémarré l'outil. Faites alors une clé dans **Compte**, **Clés d'accès**. Avant de mettre à jour, si des personnes se connectent avec une clé d'accès, mettez `PASSKEYS=on` ; si un compte n'avait qu'une clé et que vous laissez le réglage éteint, faites-lui un lien avec la commande de [Quand le seul administrateur a perdu son mot de passe](#quand-le-seul-administrateur-a-perdu-son-mot-de-passe). Elle ne sert qu'à l'adresse de l'outil où elle a été faite, en HTTPS (ou sur localhost) : si l'outil change de nom, connectez-vous avec votre mot de passe et refaites vos clés.
+Facultatif, et éteint par défaut : la console ne montre rien des clés d'accès tant que vous n'avez pas mis `PASSKEYS=on` et redémarré l'outil. Faites alors une clé dans **Compte**, **Clés d'accès**. Avant de mettre à jour, si des personnes se connectent avec une clé d'accès, mettez `PASSKEYS=on` ; si un compte n'avait qu'une clé et que vous laissez le réglage éteint, faites-lui un lien avec la commande de [Quand le seul administrateur a perdu son mot de passe](accounts.md#quand-le-seul-administrateur-a-perdu-son-mot-de-passe). Elle ne sert qu'à l'adresse de l'outil où elle a été faite, en HTTPS (ou sur localhost) : si l'outil change de nom, connectez-vous avec votre mot de passe et refaites vos clés.
 
 ## Se connecter avec GitHub
 
