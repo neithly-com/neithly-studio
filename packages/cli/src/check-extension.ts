@@ -53,11 +53,12 @@ export function problemsOf(output: string, what: string): string[] {
   if (found.size > 0) {
     return [...found].slice(0, 20).map((line) => `${line}. Fix that line, then check again.`);
   }
+  // The summary turbo prints at the end says nothing of the cause: what the failed task printed does.
   const tail = output
     .split("\n")
     .map((line) => line.trim())
-    .filter((line) => line !== "")
-    .slice(-8)
+    .filter((line) => line !== "" && !/^(Tasks|Cached|Time|Summary|Failed):|run failed/.test(line))
+    .slice(-15)
     .join(" | ");
   return [`${what} failed and names no file of the extension: ${tail || "no output"}`];
 }
