@@ -117,46 +117,54 @@ describe("the branches read from the files of the repository", () => {
     expect(await readDefaultBranch(dir)).toBe("main");
   });
 
-  it("loses no branch while git packs the refs and moves them", async () => {
-    const base = await outsideCommit({ "a.txt": "a" });
+  it("loses no branch, nor its last move, while git packs the refs and moves them", async () => {
     // A copy: stopped in the middle, this test leaves nothing to those that follow.
     const racing = join(root, "racing.git");
     await cp(dir, racing, { recursive: true });
     const there = (args: string[], input?: string) =>
       runCommand("git", [...gitPrefix(racing), ...args], { cwd: root, timeoutMs: 30_000, input });
-    // Many branches by one process: a process each takes longer than the test has on a busy machine.
-    const move = (names: string[]) =>
+    // Many commits, and many branches, by one process: a process each takes longer than the test
+    // has on a busy machine. Git writes nothing for a branch already there: a commit for each move.
+    const commit = "commit refs/steps\ncommitter Grace <grace@example.com> 0 +0000\ndata 0\n\n";
+    await there(["fast-import", "--quiet"], commit.repeat(31));
+    const { stdout } = await there(["rev-list", "--reverse", "refs/steps"]);
+    const steps = stdout.toString().trim().split("\n");
+    expect(steps).toHaveLength(31);
+    const names = Array.from({ length: 120 }, (_, index) => `race/b${index}`);
+    const move = (step: number) =>
       there(
         ["update-ref", "--stdin"],
-        names.map((name) => `update refs/heads/${name} ${base}\n`).join(""),
+        names.map((name) => `update refs/heads/${name} ${steps[step]}\n`).join(""),
       );
-    const names = Array.from({ length: 120 }, (_, index) => `race/b${index}`);
-    await move(names);
+    await move(0);
     // Readers run while `pack-refs --prune` and `update-ref` rewrite the same refs.
-    const state = { working: true, reads: 0 };
+    const state = { working: true, reads: 0, step: 0 };
     const writer = (async () => {
-      // On a busy machine, 30 rounds may leave the readers a few turns only.
-      for (let round = 0; round < 30 || state.reads <= 5; round++) {
+      for (let step = 1; step < steps.length; step++) {
         await there(["pack-refs", "--all", "--prune"]);
-        await move(names);
+        await move(step);
+        state.step = step;
       }
     })().finally(() => {
       state.working = false;
     });
-    const lost: number[] = [];
-    while (state.working) {
+    const wrong: string[] = [];
+    // On a busy machine, the writer may end before the readers had more than a few turns.
+    while (state.working || state.reads <= 5) {
+      const { step } = state;
+      const isOld = (head: string | null) => steps.indexOf(head ?? "") < step;
       const seen = await readBranches(racing);
       state.reads += 1;
-      const count = seen?.filter((branch) => branch.name.startsWith("race/")).length;
-      if (count !== undefined && count !== names.length) lost.push(count);
+      const branches = seen?.filter((branch) => branch.name.startsWith("race/"));
+      if (branches && branches.length !== names.length) wrong.push(`${branches.length} branches`);
+      if (branches?.some(({ head }) => isOld(head))) wrong.push(`listed before step ${step}`);
       for (const name of [names[0]!, names[60]!, names[119]!]) {
         const head = await readHead(racing, name);
-        if (head !== undefined && head !== base) lost.push(-1);
+        if (head !== undefined && isOld(head)) wrong.push(`${name} before step ${step}`);
       }
     }
     await writer;
-    expect(state.reads).toBeGreaterThan(5);
-    expect(lost).toEqual([]);
+    expect(wrong).toEqual([]);
   });
 
   it("is not fooled by a lock file, a missing parent folder or a name under a branch", async () => {
