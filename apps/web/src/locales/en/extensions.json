@@ -581,7 +581,7 @@
     "baseInvalid": "The base address {{base}} is not valid: start with a slash and use letters, digits, - and _ only, like /billing.",
     "notElement": "{{id}} is not a part of {{extension}}.",
     "elementLocked": "{{id}} cannot be turned off: {{name}} needs it.",
-    "columnTwice": "{{table}}: two columns are named {{name}}."
+    "columnTwice": "{{table}}: Two columns are named {{name}}."
   },
   "services": {
     "title": "Services",
