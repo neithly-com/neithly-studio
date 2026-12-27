@@ -19,6 +19,23 @@ const HEAT = {
 type Heat = NonNullable<TableComponent["heat"]>;
 
 /**
+ * One to four small dots in the corner of a block, as many as its step is above the first: the level
+ * is read without the colour (#1724). The first step, "no right", has none. They are small and sit in
+ * the corner, so the blocks stay whole tints (a grid of whole blocks was asked for, not of badges).
+ */
+function Level({ level }: { level: number }) {
+  if (level <= 0) return null;
+  return (
+    <span aria-hidden data-level={level} className="absolute right-1 bottom-1 flex gap-0.5">
+      {Array.from({ length: level }, (_, at) => (
+        // eslint-disable-next-line react/no-array-index-key
+        <span key={at} className="size-1 rounded-full bg-foreground/60" />
+      ))}
+    </span>
+  );
+}
+
+/**
  * A table drawn as a heat map: a grid of blocks tinted by the strongest right of each cell, the
  * detail in its tooltip, its steps in a legend. It scrolls inside its frame (names kept in view),
  * never the page, and each column keeps a minimum width (#2073).
@@ -106,10 +123,12 @@ export function HeatGrid({
                           role="img"
                           aria-label={`${row.title}, ${column.title}: ${said}`}
                           className={cn(
-                            "block h-7 w-full rounded-sm border",
+                            "relative block h-7 w-full rounded-sm border",
                             HEAT[step?.tone ?? "neutral"],
                           )}
-                        />
+                        >
+                          <Level level={step ? heat.scale.indexOf(step) : 0} />
+                        </span>
                       </Tooltip>
                     </td>
                   );
@@ -127,12 +146,13 @@ export function HeatGrid({
             <li key={at} className="flex items-center gap-1.5">
               <span
                 className={cn(
-                  "flex items-center justify-center rounded-sm border",
-                  Icon ? "h-5 w-7 text-foreground" : "size-3",
+                  "relative flex items-center justify-center rounded-sm border",
+                  Icon ? "h-5 w-7 text-foreground" : "h-4 w-8",
                   HEAT[step.tone],
                 )}
               >
                 {Icon && <Icon aria-hidden className="size-3" />}
+                <Level level={at} />
               </span>
               {say(step.label)}
             </li>
