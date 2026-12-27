@@ -1,12 +1,12 @@
-import { PUBLIC_FILE, sharedBy } from "@repo/extensions/sharing";
+import { resolve } from "node:path";
+
+import { isExtensionId, PUBLIC_FILE, sharedBy } from "@repo/extensions/sharing";
 
 import { ExtensionError, readExtension } from "#src/extension";
 
-import { bring, compilerOf, declare } from "./brought";
+import { bring, broughtOf, compilerOf, declare } from "./brought";
 import { type Get, readRegistry, releaseFiles, releasesOf } from "./registry";
 import { type Files, importsIn, rangesIn, sharedFiles } from "./shared-files";
-
-const ID = /^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/;
 
 export type AddOptions = { get: Get; registry?: string | undefined; from?: string | undefined };
 
@@ -16,13 +16,14 @@ export type AddOptions = { get: Get; registry?: string | undefined; from?: strin
  * extension not published yet.
  */
 export async function addShared(
-  folder: string,
+  root: string,
   id: string | undefined,
   { get, registry, from }: AddOptions,
 ) {
-  if (id !== undefined && !ID.test(id)) {
+  if (id !== undefined && !isExtensionId(id)) {
     throw new ExtensionError(`${id} is not owner/name, as neithly-com/mail`);
   }
+  const folder = resolve(root);
   const { files: own } = await readExtension(folder);
   const ranges = rangesIn(own);
   const wanted = id === undefined ? [...importsIn(own).keys()].toSorted() : [id];
@@ -33,7 +34,7 @@ export async function addShared(
   }
   compilerOf(folder);
   const listed = from === undefined ? await readRegistry(get, registry) : [];
-  const added: { id: string; version: string; names: string[] }[] = [];
+  const added: { id: string; version: string; before: string | undefined; names: string[] }[] = [];
   for (const each of wanted) {
     let version: string;
     let files: Files;
@@ -56,7 +57,9 @@ export async function addShared(
       const releases = releasesOf(found, range);
       const release = range === undefined ? releases.at(-1) : releases[0];
       if (!release) {
-        throw new ExtensionError(`${each} has no release${range ? ` in ${range}` : ""}`);
+        throw new ExtensionError(
+          `${each} has no release${range ? ` in ${range}` : ", or only previews"}`,
+        );
       }
       version = release.version;
       files = await releaseFiles(get, found, release);
@@ -65,8 +68,13 @@ export async function addShared(
     if (shared === undefined) {
       throw new ExtensionError(`${each} ${version} shares nothing: it has no ${PUBLIC_FILE}`);
     }
+    const before = await broughtOf(folder, each).catch((error: unknown) => {
+      // A copy that cannot be read is what this one replaces.
+      if (error instanceof ExtensionError) return undefined;
+      throw error;
+    });
     await bring(folder, each, version, files);
-    added.push({ id: each, version, names: [...shared.keys()] });
+    added.push({ id: each, version, before: before?.version, names: [...shared.keys()] });
   }
   await declare(folder);
   return added;

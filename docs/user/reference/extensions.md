@@ -359,7 +359,7 @@ Import what another shares by its owner and its name, never as the package `@own
 import { sendMail } from "#extensions/neithly-com/mail";
 ```
 
-`npx neithly-studio extension add neithly-com/mail` brings its types and its comments, so that your editor completes it. They stay out of git: after a clone, `npx neithly-studio extension add` alone brings them all back, in the versions `extension.json` starts from. `--from <folder>` reads one you have not published yet.
+`npx neithly-studio extension add neithly-com/mail` brings its types and its comments, so that your editor completes it. They stay out of git: after a clone, `npx neithly-studio extension add` alone brings them all back, in the versions `extension.json` starts from. With a name, it brings the last version that is not a preview, and says which one it replaces: `build` then asks for that version at least. `--from <folder>` reads one you have not published yet.
 
 `build` writes in `extension.json` that you need it, and from which version: adding your extension adds the other. One you can do without is read with `optional`, which gives `undefined` where it is not installed:
 
@@ -370,7 +370,7 @@ const mail = optional("#extensions/neithly-com/mail");
 await mail?.sendMail({ to, subject, text });
 ```
 
-- `check` names an extension that is not on the marketplace, and a function that is gone or changed in the last version yours accepts. Without the network, it says what it did not compare.
+- `check` names an extension that is not on the marketplace, and a function that is gone or changed in the last version yours accepts. Without the network, it says what it did not compare. Set `MARKETPLACE_URL` to read another index than that of the official marketplace.
 - The tool refuses to update an extension to a version without a function that another one uses.
 - Two extensions cannot import each other, even with `optional`: put what they share in a third.
 - An extension read with `optional` is imported nowhere else, not even with `import type`: your code would no longer compile without it.

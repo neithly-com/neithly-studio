@@ -191,7 +191,9 @@ async function runExtension(
     if (command === "add") {
       const added = await addShared(root ?? process.cwd(), args[1], { get, registry, from });
       for (const each of added) {
-        io.out(`Brought ${each.id} ${each.version}: ${each.names.join(", ")}\n`);
+        const isOther = each.before !== undefined && each.before !== each.version;
+        const inPlace = isOther ? ` in place of ${each.before}` : "";
+        io.out(`Brought ${each.id} ${each.version}${inPlace}: ${each.names.join(", ")}\n`);
       }
       io.out(
         `Import from "#extensions/${added[0]!.id}", then run neithly-studio extension build.\n`,

@@ -4,7 +4,7 @@ import { ExtensionError, readExtension } from "#src/extension";
 
 import type { AddOptions } from "./add";
 import { broughtIds, broughtOf } from "./brought";
-import { type Listed, readRegistry, releaseFiles, releasesOf } from "./registry";
+import { type Listed, readRegistry, type Release, releaseFiles, releasesOf } from "./registry";
 import { importsIn, isSource, npmPackagesIn, rangesIn } from "./shared-files";
 
 /**
@@ -54,9 +54,9 @@ export async function checkShared(folder: string, { get, registry }: Omit<AddOpt
       problems.push(`${where}: ${id} is not in the marketplace`);
       continue;
     }
-    const before = brought && sharedBy(brought.files);
     const range = ranges.get(id);
-    const last = found && releasesOf(found, range).at(-1);
+    const releases = found ? releasesOf(found, range) : [];
+    const last = releases.at(-1);
     if (found && last === undefined) {
       problems.push(`extension.json: no release of ${id} is in ${range}`);
     }
@@ -66,18 +66,23 @@ export async function checkShared(folder: string, { get, registry }: Omit<AddOpt
       }
       continue;
     }
-    // One of the two is there: the version written against, the last its range takes.
-    const from = brought?.version ?? "";
-    const to = last?.version ?? from;
-    let after = before;
-    if (found && last && to !== from) {
+    const sharedIn = async (release: Release | undefined) => {
+      if (!found || !release) return undefined;
       try {
-        after = sharedBy(await releaseFiles(get, found, last)) ?? new Map();
+        return sharedBy(await releaseFiles(get, found, release)) ?? new Map<string, string>();
       } catch (error) {
         if (!(error instanceof ExtensionError)) throw error;
-        notes.push(`${error.message}. ${id} ${to} is not compared`);
+        notes.push(`${error.message}. ${id} ${release.version} is not compared`);
+        return undefined;
       }
-    }
+    };
+    // The version written against, and the last its range takes. In a copy just cloned nothing is
+    // brought: the version the range starts from stands for the first.
+    const first = brought || range === undefined ? undefined : releases[0];
+    const from = brought?.version ?? first?.version;
+    const to = last?.version ?? from;
+    const before = brought ? sharedBy(brought.files) : await sharedIn(first);
+    const after = to === from ? before : await sharedIn(last);
     for (const { path, names } of uses) {
       for (const name of names) {
         if (before && !before.has(name)) {

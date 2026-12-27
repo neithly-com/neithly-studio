@@ -1,116 +1,30 @@
-import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { promisify } from "node:util";
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { dirname, join, relative } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { run } from "#src/main";
+import {
+  add,
+  asked,
+  clean,
+  CODE,
+  commit,
+  extension,
+  mailFiles,
+  offline,
+  prepare,
+  put,
+  read,
+  releases,
+  root,
+  SEND,
+  typecheck,
+} from "./author.fixture";
 
-/** An author who writes `ada/reminders` with what `neithly-com/mail` shares (ADR 0109). */
-let root: string;
-const repository = join(import.meta.dirname, "../../../..");
-const compiler = join(repository, "node_modules/@typescript/native");
-
-const put = async (path: string, text: string) => {
-  await mkdir(dirname(join(root, path)), { recursive: true });
-  await writeFile(join(root, path), text);
-};
-const read = (path: string) => readFile(join(root, path), "utf8");
-
-const SEND = `import { createTransport } from "nodemailer";
-import type { Mail } from "./mail";
-
-/** Sends one mail, and gives its id. */
-export async function sendMail(mail: Mail): Promise<string> {
-  return createTransport({}).sendMail(mail);
-}
-`;
-const mailFiles = (send = SEND, shared = "sendMail"): Record<string, string> => ({
-  "public.ts": `export { ${shared} } from "./src/send";\nexport type { Mail } from "./src/mail";\n`,
-  "src/send.ts": send,
-  "src/mail.ts": "export type Mail = { to: string; subject: string };\n",
-});
-const commit = (digit: string) => digit.repeat(40);
-
-/** The marketplace and GitHub, each release of Mail by its commit. */
-let releases: {
-  version: string;
-  commit: string;
-  revoked: boolean;
-  files: Record<string, string>;
-}[];
-let asked: string[];
-const get = async (url: string) => {
-  asked.push(url);
-  if (url === "https://registry.test/index.json") {
-    return Response.json({
-      index: 1,
-      extensions: [
-        "unreadable",
-        {
-          id: "neithly-com/mail",
-          repository: "neithly-com/extensions",
-          path: "modules/mail",
-          versions: releases.toReversed(),
-        },
-      ],
-    });
-  }
-  for (const release of releases) {
-    const folder = `https://raw.githubusercontent.com/neithly-com/extensions/${release.commit}/modules/mail/`;
-    const text = url.startsWith(folder) ? release.files[url.slice(folder.length)] : undefined;
-    if (text !== undefined) return new Response(text);
-  }
-  return new Response("404", { status: 404 });
-};
-const offline = () => Promise.reject(new Error("no network"));
-
-const extension = async (args: string[], reach: typeof get = get) => {
-  let text = "";
-  const io = { out: (said: string) => (text += said), err: (said: string) => (text += said) };
-  const env = { MARKETPLACE_URL: "https://registry.test/index.json" };
-  const code = await run(["extension", ...args], env, io, { get: reach });
-  return { code, text };
-};
-const add = (...args: string[]) => extension(["add", ...args, "--root", root]);
-const typecheck = () =>
-  promisify(execFile)(process.execPath, [join(compiler, "bin/tsc"), "-p", root]).then(
-    () => "",
-    (error: { stdout: string }) => error.stdout,
-  );
-
-const CODE = `import { optional } from "@neithly-com/sdk";
-import { sendMail, type Mail } from "#extensions/neithly-com/mail";
-
-const mail: Mail = { to: "a@example.com", subject: "Hello" };
-export const remind = (): Promise<string> => sendMail(mail);
-`;
-
-beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), "neithly-studio-shared-"));
-  releases = [
-    { version: "1.2.0", commit: commit("a"), revoked: false, files: mailFiles() },
-    { version: "1.3.0-beta.1", commit: commit("b"), revoked: true, files: {} },
-  ];
-  asked = [];
-  await extension(["init", root, "--id", "ada/reminders", "--model", "nodes"]);
-  await put("src/remind.ts", CODE);
-  await mkdir(join(root, "node_modules/@neithly-com"), { recursive: true });
-  await symlink(compiler, join(root, "node_modules/typescript"));
-  await symlink(
-    join(repository, "packages/extension-sdk"),
-    join(root, "node_modules/@neithly-com/sdk"),
-  );
-  for (const name of ["zod", "vitest", "@types"]) {
-    await symlink(
-      join(import.meta.dirname, "../../node_modules", name),
-      join(root, "node_modules", name),
-    );
-  }
-});
-afterEach(() => rm(root, { recursive: true, force: true }));
+// Each runs the real compiler, up to three times: seconds each on a runner that is shared.
+vi.setConfig({ testTimeout: 30_000 });
+beforeEach(prepare);
+afterEach(clean);
 
 describe("neithly-studio extension add", () => {
   it("brings the types and the comments of what another shares, which the editor reads", async () => {
@@ -201,7 +115,7 @@ export const again = route;
   });
 
   it("refuses an extension that shares nothing, and leaves nothing behind", async () => {
-    releases[0]!.files = { "src/a.ts": "export const a = 1;" };
+    releases[0]!.files = { "extension.json": "{}", "src/a.ts": "export const a = 1;" };
     expect(await add("neithly-com/mail")).toEqual({
       code: 2,
       text: "neithly-com/mail 1.2.0 shares nothing: it has no public.ts\n",
@@ -211,8 +125,54 @@ export const again = route;
 
   it("never reads outside the folder of the extension", async () => {
     releases[0]!.files["public.ts"] = `export * from "../secret";\nexport const a = 1;\n`;
-    await add("neithly-com/mail");
+    expect(await add("neithly-com/mail")).toEqual({
+      code: 2,
+      text: 'The extension leads to "../secret.ts", which is not a file of its own\n',
+    });
     expect(asked.filter((url) => url.includes("secret"))).toEqual([]);
+    // On Windows, `\\` goes up a folder too: written, it would replace a file of the author.
+    releases[0]!.files["public.ts"] = String.raw`export * from "./..\..\..\..\vitest.config";`;
+    expect((await add("neithly-com/mail")).text).toContain("which is not a file of its own");
+    expect(asked.filter((url) => url.includes("vitest.config"))).toEqual([]);
+  });
+
+  it("writes only in .neithly, whatever a source points at", async () => {
+    await put("src/own.ts", "export type Own = { a: 1 };\n");
+    // Said with an escape, which the compiler reads and no search of the text finds.
+    releases[0]!.files["public.ts"] +=
+      String.raw`export type Own = typeof import("\x2e./../../../src/own");` + "\n";
+    expect((await add("neithly-com/mail")).code).toBe(0);
+    expect(await readdir(join(root, "src"))).not.toContain("own.d.ts");
+    expect(await readdir(join(root, ".neithly"))).toEqual([
+      ".gitignore",
+      "extensions",
+      "extensions.d.ts",
+      "types",
+    ]);
+    expect(await read(".neithly/types/neithly-com/mail/src/send.d.ts")).toContain("sendMail");
+  });
+
+  it("leaves out a preview, says the version it replaces, and takes a relative folder", async () => {
+    await add("neithly-com/mail");
+    releases.push({ version: "2.0.0", commit: commit("d"), revoked: false, files: mailFiles() });
+    releases.push({ version: "3.0.0-beta.1", commit: commit("e"), revoked: false, files: {} });
+    const { text } = await extension([
+      "add",
+      "neithly-com/mail",
+      "--root",
+      relative(process.cwd(), root),
+    ]);
+    expect(text).toContain("Brought neithly-com/mail 2.0.0 in place of 1.2.0: sendMail, Mail\n");
+  });
+
+  it("says how to bring again one whose copy cannot be read", async () => {
+    await add("neithly-com/mail");
+    await put(".neithly/extensions/neithly-com/mail/extension.json", "{");
+    expect(await extension(["build", root])).toEqual({
+      code: 2,
+      text: expect.stringContaining("run neithly-studio extension add neithly-com/mail"),
+    });
+    expect((await add("neithly-com/mail")).code).toBe(0);
   });
 
   it("says what is missing: the network, or the packages of the author", async () => {
@@ -220,73 +180,5 @@ export const again = route;
     expect(failed).toEqual({ code: 2, text: "The marketplace cannot be read: no network\n" });
     await rm(join(root, "node_modules/typescript"));
     expect((await add("neithly-com/mail")).text).toContain("run npm install there first");
-  });
-});
-
-describe("neithly-studio extension check, for what others share", () => {
-  const check = async (reach?: typeof get) =>
-    (await extension(["check", root, "--level", "files"], reach)).text;
-  beforeEach(async () => {
-    await add("neithly-com/mail");
-    await extension(["build", root]);
-  });
-
-  it("passes when nothing moved", async () => {
-    expect(await check()).toBe("✓ Level 1, the files: passes\n");
-    // In a copy just cloned, the last release is enough.
-    await rm(join(root, ".neithly"), { recursive: true });
-    expect(await check()).toBe("✓ Level 1, the files: passes\n");
-  });
-
-  const publish = (files: Record<string, string>) =>
-    releases.push({ version: "1.4.0", commit: commit("c"), revoked: false, files });
-
-  it("names a function that is gone, and one that changed", async () => {
-    publish(mailFiles(SEND.replace("sendMail(mail: Mail)", "send(mail: Mail)"), "send"));
-    expect(await check()).toContain(
-      "✗ src/remind.ts: neithly-com/mail 1.4.0 no longer shares sendMail\n",
-    );
-    releases.pop();
-    publish(mailFiles(SEND.replace("mail: Mail", "mail: Mail, from: string")));
-    const said = await check();
-    expect(said).toContain(
-      "✗ src/remind.ts: sendMail of neithly-com/mail changed between 1.2.0 and 1.4.0: run neithly-studio extension add neithly-com/mail",
-    );
-    expect(said).not.toContain(": Mail of");
-    // Written against the new one, it is no news.
-    await add("neithly-com/mail");
-    await extension(["build", root]);
-    expect(await check()).toBe("✓ Level 1, the files: passes\n");
-  });
-
-  it("leaves out a release its range does not take", async () => {
-    releases.push({ version: "2.0.0", commit: commit("d"), revoked: false, files: {} });
-    expect(await check()).toBe("✓ Level 1, the files: passes\n");
-  });
-
-  it("names what was never shared, and an extension that is nowhere", async () => {
-    await put("src/remind.ts", CODE.replaceAll("sendMail", "inside"));
-    expect(await check()).toContain("neithly-com/mail 1.2.0 does not share inside");
-    await put("src/remind.ts", `import "#extensions/ada/none";\n`);
-    expect(await check()).toContain("✗ src/remind.ts: ada/none is not in the marketplace");
-  });
-
-  it("refuses the name of an npm package for an extension, with the right one", async () => {
-    await put(
-      "src/remind.ts",
-      `import { sendMail } from "@neithly-com/mail";\nimport "@nestjs/common";\nimport "@neithly-com/sdk";\n`,
-    );
-    const lines = (await check()).split("\n").filter((line) => line.includes("is an extension"));
-    expect(lines).toEqual([
-      '  ✗ src/remind.ts: @neithly-com/mail is an extension: write "#extensions/neithly-com/mail"',
-    ]);
-  });
-
-  it("goes on without the network, and says what it did not compare", async () => {
-    const { code, text } = await extension(["check", root, "--level", "files"], offline);
-    expect(code).toBe(0);
-    expect(text).toMatch(/\n {2}The marketplace cannot be read: no network\. .* is not compared\n/);
-    await rm(join(root, ".neithly"), { recursive: true });
-    expect(await check(offline)).toContain("what neithly-com/mail shares is not known");
   });
 });

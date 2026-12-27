@@ -12,6 +12,13 @@ export const messageOf = (error: unknown) =>
 const MAX_FILES = 200;
 export const MAX_BYTES = 1024 * 1024;
 
+/**
+ * Whether a path stays in the folder of the extension on every system: plain names only, since what
+ * a release says is written on the machine of an author, where `\\` goes up a folder too on Windows.
+ */
+const isInside = (path: string) =>
+  path.split("/").every((name) => /^[\w.-]+$/.test(name) && !name.endsWith("."));
+
 /** `public.ts` and the files it leads to, read one by one: the rest of the extension stays there. */
 export async function sharedFiles(
   read: (path: string) => Promise<string | undefined>,
@@ -22,7 +29,11 @@ export async function sharedFiles(
   for (const paths of waiting) {
     for (const path of paths) {
       if (files[path] !== undefined) break;
-      if (path.startsWith("../")) continue;
+      if (!isInside(path)) {
+        throw new ExtensionError(
+          `The extension leads to ${JSON.stringify(path)}, which is not a file of its own`,
+        );
+      }
       const text = await read(path);
       if (text === undefined) continue;
       files[path] = text;

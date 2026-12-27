@@ -1,10 +1,11 @@
 import { execFile } from "node:child_process";
-import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, parse, relative } from "node:path";
 import { promisify } from "node:util";
 
 import { PUBLIC_FILE } from "@repo/extensions/sharing";
+import { z } from "zod";
 
 import { ExtensionError } from "#src/extension";
 
@@ -20,28 +21,41 @@ const FOLDER = ".neithly";
 const SOURCES = `${FOLDER}/extensions`;
 const TYPES = `${FOLDER}/types`;
 
+/** What reading gives, or `undefined` when no file or no folder is there; it fails otherwise. */
+async function ifThere<T>(reading: Promise<T>): Promise<T | undefined> {
+  try {
+    return await reading;
+  } catch (error) {
+    const code = error instanceof Error && "code" in error ? error.code : undefined;
+    if (code === "ENOENT" || code === "EISDIR" || code === "ENOTDIR") return undefined;
+    throw error;
+  }
+}
+const textOf = (path: string) => ifThere(readFile(path, "utf8"));
+const namesIn = async (path: string) => (await ifThere(readdir(path))) ?? [];
+
 /** What `add` brought of an extension before: its version and its files. */
 export async function broughtOf(folder: string, id: string) {
   const root = join(folder, SOURCES, id);
+  const written = await textOf(join(root, "extension.json"));
+  if (written === undefined) return undefined;
+  let version: string;
   try {
-    const { version }: { version: string } = JSON.parse(
-      await readFile(join(root, "extension.json"), "utf8"),
+    ({ version } = z.object({ version: z.string() }).parse(JSON.parse(written)));
+  } catch {
+    // Its content says nothing: bringing it again is all there is to do.
+    throw new ExtensionError(
+      `The copy of ${id} in ${FOLDER} cannot be read: run neithly-studio extension add ${id}`,
     );
-    const files = await sharedFiles((path) =>
-      readFile(join(root, path), "utf8").catch(() => undefined),
-    );
-    return { version, files };
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
-    throw error;
   }
+  return { version, files: await sharedFiles((path) => textOf(join(root, path))) };
 }
 
 /** The extensions `add` brought, by id. */
 export async function broughtIds(folder: string) {
   const ids: string[] = [];
-  for (const owner of await readdir(join(folder, SOURCES)).catch(() => [])) {
-    for (const name of await readdir(join(folder, SOURCES, owner))) ids.push(`${owner}/${name}`);
+  for (const owner of await namesIn(join(folder, SOURCES))) {
+    for (const name of await namesIn(join(folder, SOURCES, owner))) ids.push(`${owner}/${name}`);
   }
   return ids.toSorted();
 }
@@ -72,12 +86,13 @@ const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 /**
  * Writes the sources and their types. The types are what the editor and `tsc` read: the sources of
  * another extension have settings and packages of their own, and would be checked with those of the
- * author's. The sources are what a test runs.
+ * author's. The sources are what a test runs. `folder` is absolute.
  */
 export async function bring(folder: string, id: string, version: string, files: Files) {
   const compiler = join(dirname(compilerOf(folder)), "bin", "tsc");
   const sources = join(folder, SOURCES, id);
   const types = join(folder, TYPES, id);
+  const output = join(folder, FOLDER, "output");
   await rm(sources, { recursive: true, force: true });
   await rm(types, { recursive: true, force: true });
   for (const [path, text] of Object.entries(files)) {
@@ -88,6 +103,10 @@ export async function bring(folder: string, id: string, version: string, files: 
   }
   await writeFile(join(folder, FOLDER, ".gitignore"), "*\n");
   const config = join(sources, "tsconfig.json");
+  // The compiler writes the types of every file a source points at, beside that file when it is
+  // outside `rootDir`: with the root of the disk, all of it lands in `output`, and only what is of
+  // the extension is kept.
+  const rootDir = parse(sources).root;
   const compilerOptions = {
     target: "es2024",
     module: "preserve",
@@ -99,13 +118,21 @@ export async function bring(folder: string, id: string, version: string, files: 
     declaration: true,
     emitDeclarationOnly: true,
     types: [],
-    rootDir: ".",
-    outDir: types,
+    rootDir,
+    outDir: output,
   };
   await writeFile(config, json({ compilerOptions, files: [PUBLIC_FILE] }));
-  try {
-    await promisify(execFile)(process.execPath, [compiler, "-p", config], { cwd: folder });
-  } catch (error) {
+  const compiled = await promisify(execFile)(process.execPath, [compiler, "-p", config], {
+    cwd: folder,
+  }).then(
+    () => undefined,
+    (error: unknown) => ({ error }),
+  );
+  await mkdir(dirname(types), { recursive: true });
+  await ifThere(rename(join(output, relative(rootDir, sources)), types));
+  await rm(output, { recursive: true, force: true });
+  if (compiled) {
+    const { error } = compiled;
     const told = error instanceof Error && "stdout" in error && Boolean(error.stdout);
     if (!told) {
       // Left there, a copy without its types would pass for one brought.
@@ -116,7 +143,7 @@ export async function bring(folder: string, id: string, version: string, files: 
     // stands for its types.
     for (const path of Object.keys(files)) {
       const typed = path.replace(/\.ts$/, ".d.ts");
-      if (await readFile(join(types, typed)).catch(() => undefined)) continue;
+      if ((await textOf(join(types, typed))) !== undefined) continue;
       await mkdir(dirname(join(types, path)), { recursive: true });
       const isPublic = path === PUBLIC_FILE;
       await copyFile(join(sources, path), join(types, isPublic ? "public-source.ts" : path));
@@ -153,7 +180,7 @@ export async function declare(folder: string) {
     await writeFile(packagePath, json(manifest));
   }
   const declarations = join(folder, "neithly.d.ts");
-  const own = await readFile(declarations, "utf8").catch(() => "");
+  const own = (await textOf(declarations)) ?? "";
   if (!own.includes(`${FOLDER}/extensions.d.ts`)) {
     const reference = `/// <reference path="./${FOLDER}/extensions.d.ts" />\n`;
     await writeFile(declarations, own === "" ? reference : `${reference}\n${own}`);
