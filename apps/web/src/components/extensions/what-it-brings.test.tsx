@@ -17,18 +17,22 @@ it("says the workflows a module brings, what starts each, and which starts by it
   const at = (file: string, label: string, cron: string, timezone: string) => ({
     file,
     label,
+    extension: null,
     event: null,
     schedule: { cron, timezone },
+    added: true,
   });
   const preview = {
     ...emptyPreview,
-    events: [{ file: "src/payment-received.event.ts", label: "Payment received" }],
+    events: [{ file: "src/payment-received.event.ts", label: "Payment received", extension: null }],
     workflows: [
       {
         file: "src/thank-customer.workflow.ts",
         label: "Thank the customer",
+        extension: "Stripe",
         event: "Payment received",
         schedule: null,
+        added: true,
       },
       at("src/retry.workflow.ts", "Retry the failed payments", "0 8 * * *", "UTC"),
       at("src/sweep.workflow.ts", "Sweep", "*/12 * * * *", "Europe/Paris"),
@@ -39,6 +43,8 @@ it("says the workflows a module brings, what starts each, and which starts by it
   const row = (name: string) => screen.getByRole("listitem").filter({ hasText: name }).last();
   const thank = row("Thank the customer");
   await expect.element(thank.getByText("À chaque « Payment received »")).toBeVisible();
+  // It comes with another extension, whose name it says.
+  await expect.element(thank.getByText("Thank the customer (Stripe)")).toBeVisible();
   await expect.element(thank.getByText("Démarre tout seul")).not.toBeInTheDocument();
   for (const [name, time] of [
     ["Retry the failed payments", "Chaque jour à 08:00, heure UTC."],

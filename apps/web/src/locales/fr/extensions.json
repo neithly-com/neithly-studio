@@ -252,6 +252,7 @@
     "back": "Retour",
     "next": "Continuer",
     "definedIn": "Défini dans {{file}}",
+    "ofExtension": "{{label}} ({{name}})",
     "onEvent": "À chaque « {{event}} »",
     "startsAlone": "Démarre tout seul",
     "brings": {

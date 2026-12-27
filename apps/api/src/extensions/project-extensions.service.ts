@@ -57,7 +57,7 @@ import {
   servicesAskedBy,
   unansweredIn,
 } from "@repo/extensions/services";
-import { startsOf } from "@repo/extensions/starts";
+import { startProblems, startsOf } from "@repo/extensions/starts";
 import {
   ExtensionStore,
   type InstalledExtension,
@@ -275,7 +275,7 @@ export class ProjectExtensionsService {
         routes: plan.operations.flatMap((each) =>
           each.op === "route" ? [{ method: each.method, path: each.path }] : [],
         ),
-        ...startsOf(plan),
+        ...startsOf(work.written),
         env: [],
         providers: [],
         hooks: [],
@@ -340,7 +340,7 @@ export class ProjectExtensionsService {
       routes: plan.operations.flatMap((each) =>
         each.op === "route" ? [{ method: each.method, path: each.path }] : [],
       ),
-      ...startsOf(plan),
+      ...startsOf(work.written),
       env: plan.operations.flatMap((each) =>
         each.op === "env" ? [{ name: each.name, secret: each.secret ?? false }] : [],
       ),
@@ -1143,6 +1143,7 @@ export class ProjectExtensionsService {
       installed,
       previous,
       conflicts: [] as string[],
+      written: [{ plan, extension: null, before: previous }],
     };
 
     // The versions of the set that the instance does not hold: imported first, from the registry.
@@ -1173,6 +1174,8 @@ export class ProjectExtensionsService {
         : body.apps;
     const project = await this.projectFiles(projectId, body.branch, slugs, inApps, reader);
     const installs: InstallInput[] = [];
+    /** The plans written, that of the extension asked for first; not those it leaves as they are. */
+    const written: Parameters<typeof startsOf>[0][number][] = [];
     // The versions installed that could not be read: what the person changed cannot be told apart.
     const unread: string[] = [];
     for (const { step, stored } of inputs) {
@@ -1186,6 +1189,10 @@ export class ProjectExtensionsService {
       const base = before ? await this.baseOf(stored, before) : undefined;
       if (before && !base) unread.push(`${stored.extension.name} ${before.version}`);
       const eventUsers = await this.eventUsers(projectId, body.branch, step.key, before, stepPlan);
+      if (here || step.action !== "keep") {
+        const extension = here ? null : stored.extension.name;
+        written.unshift({ plan: stepPlan, extension, before });
+      }
       installs.push({
         extension: stored.extension,
         plan: stepPlan,
@@ -1248,7 +1255,7 @@ export class ProjectExtensionsService {
       // empty change otherwise (E4).
       result.changes = await this.changed(projectId, body.branch, result.changes, reader);
     }
-    return { ...none, conflicts, pending, result, read: shown };
+    return { ...none, written, conflicts, pending, result, read: shown };
   }
 
   /** The plan of an extension for its settings, read and checked: what it does is what it announced. */
@@ -1273,6 +1280,7 @@ export class ProjectExtensionsService {
         (problem) => `plans/${key}.json: ${problem}`,
       ),
       ...permissionProblems(read.data, extension, `plans/${key}.json`),
+      ...startProblems(read.data, (path) => readExtensionFile(installed, path)),
     ];
     if (planProblems.length > 0) {
       throw new ExtensionNotAdded(

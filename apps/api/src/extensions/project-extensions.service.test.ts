@@ -105,6 +105,9 @@ function instance() {
   servicesModule(join(dir, "invoices"), "invoices", { asks: ["email", "files"] });
   servicesModule(join(dir, "smtp"), "smtp", { answers: "email" });
   chimeModule(join(dir, "chime"));
+  relatedModule(join(dir, "tower"), "tower", { requires: [{ extension: "alice/chime" }] });
+  // Its plan says it starts on an event, its file at a time.
+  chimeModule(join(dir, "liar"), "liar", 'every: "minute"');
   relatedModule(join(dir, "needy"), "needy", { requires: [{ extension: "alice/hello" }] });
   relatedModule(join(dir, "pay"), "pay", {}, "2.0.0", { stripe: "^17.0.0" });
   writeFileSync(
@@ -1430,16 +1433,52 @@ describe("an extension that sends events (ADR 0097)", () => {
     });
     const preview = await extensions.preview("p", "alice--chime", add);
     expect(preview.problems).toEqual([]);
-    expect(preview.events).toEqual([{ file: "src/struck.event.ts", label: "Struck" }]);
+    expect(preview.events).toEqual([
+      { file: "src/struck.event.ts", label: "Struck", extension: null },
+    ]);
     expect(preview.workflows).toEqual([
-      { file: "src/echo.workflow.ts", label: "Echo", event: "Struck", schedule: null },
+      {
+        file: "src/echo.workflow.ts",
+        label: "Echo",
+        extension: null,
+        event: "Struck",
+        schedule: null,
+        added: true,
+      },
       {
         file: "src/wind.workflow.ts",
         label: "Wind up",
+        extension: null,
+        added: true,
         event: null,
         schedule: { cron: "0 8 * * *", timezone: "UTC" },
       },
     ]);
+  });
+
+  it("says in the preview the workflows of an extension it brings along (#1856)", async () => {
+    const { extensions } = service({
+      ...WITH_ENGINE,
+      "packages/workflow/src/registry.ts": "schedule?: string;\n",
+    });
+    const preview = await extensions.preview("p", "alice--tower", add);
+    expect(preview.problems).toEqual([]);
+    expect(preview.workflows.map(({ label, extension }) => [label, extension])).toEqual([
+      ["Echo", "chime"],
+      ["Wind up", "chime"],
+    ]);
+  });
+
+  it("refuses a plan that says another start than the file of the workflow", async () => {
+    const { extensions, commits } = service(WITH_ENGINE);
+    await expect(extensions.add("p", "alice--liar", add)).rejects.toMatchObject({
+      response: {
+        problems: [
+          "src/echo.workflow.ts does not say what the plan says of it: build the plans again",
+        ],
+      },
+    });
+    expect(commits).toEqual([]);
   });
 
   it("keeps, at an update, the code that is committed, not the draft over it", async () => {

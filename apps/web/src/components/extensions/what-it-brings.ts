@@ -39,20 +39,25 @@ const FILE_TONE = {
   removed: "text-destructive",
 } as const;
 
+type Brought = { label: string; extension: string | null };
+
 function bringsOf(
   preview: ExtensionPreview,
   t: TFunction<"extensions">,
   saidTime: (schedule: { cron: string; timezone: string }) => string,
 ): BringsKind[] {
+  // One of an extension that comes along says which.
+  const named = ({ label, extension }: Brought) =>
+    extension === null ? label : t("add.ofExtension", { label, name: extension });
   return [
     {
       id: "workflows",
       label: t("add.brings.workflows"),
       icon: Workflow,
       color: "violet",
-      items: preview.workflows.map(({ file, label, event, schedule }) => ({
-        key: file,
-        name: label,
+      items: preview.workflows.map(({ file, event, schedule, ...each }) => ({
+        key: `${each.extension ?? ""}/${file}`,
+        name: named(each),
         origin: t("add.definedIn", { file }),
         ...(event === null ? {} : { note: t("add.onEvent", { event }) }),
         ...(schedule === null ? {} : { note: saidTime(schedule), tag: t("add.startsAlone") }),
@@ -63,9 +68,9 @@ function bringsOf(
       label: t("add.brings.events"),
       icon: Zap,
       color: "amber",
-      items: preview.events.map(({ file, label }) => ({
-        key: file,
-        name: label,
+      items: preview.events.map(({ file, ...each }) => ({
+        key: `${each.extension ?? ""}/${file}`,
+        name: named(each),
         origin: t("add.definedIn", { file }),
       })),
     },
