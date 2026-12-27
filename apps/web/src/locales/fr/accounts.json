@@ -289,10 +289,11 @@
     "password": "Votre mot de passe",
     "confirm": "Supprimer le compte",
     "failed": "Le compte n'a pas pu être supprimé : {{reason}}",
-    "lostSignedOut": "Vous êtes déconnecté tout de suite.",
-    "lostAccount": "Votre compte, ses sessions, clés d'accès et clés d'API.",
-    "kept": "Ce que vous avez fait dans les projets.",
-    "final": "C'est définitif. Le dernier administrateur ne peut pas partir : passez d'abord le rôle à quelqu'un."
+    "lostAccount": "Compte, sessions, clés d'accès et clés d'API",
+    "kept": "Ce que vous avez fait dans les projets",
+    "final": "C'est définitif, et vous êtes déconnecté tout de suite. Le dernier administrateur ne peut pas partir : passez d'abord le rôle à quelqu'un.",
+    "lostTag": "Supprimés",
+    "keptTag": "Gardé"
   },
   "reset": {
     "title": "Choisir un nouveau mot de passe",
