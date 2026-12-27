@@ -4,12 +4,7 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { useChangePersonAccess } from "#src/api/generated/api";
 import type { AdminRowsRowsItem, AdminTablesTablesItem } from "#src/api/generated/api.schemas";
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
 import { ChoiceChips } from "#src/components/database/choice-chips";
 import { errorMessage, FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
@@ -169,7 +164,7 @@ function AccessDialog({
         <ConfirmHeading
           title={t("access.title", { environment })}
           target={people ? personSaid(people, row) : String(row.id)}
-          risk="warning"
+          plain
         />
         {roles.length > 0 && (
           <Field>
@@ -195,11 +190,12 @@ function AccessDialog({
         </div>
         {lines.length > 0 && (
           <Consequences>
-            <Consequence tone="warning" title={t("access.when")}>
-              {lines.map((line) => (
-                <div key={line}>{line}</div>
-              ))}
-            </Consequence>
+            <p className="text-sm text-muted-foreground">{t("access.when")}</p>
+            {lines.map((line) => (
+              <p key={line} className="text-sm">
+                {line}
+              </p>
+            ))}
           </Consequences>
         )}
         <Field>

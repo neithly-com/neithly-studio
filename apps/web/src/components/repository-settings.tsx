@@ -43,12 +43,7 @@ import type {
   Repository,
   SetRepositoryHostBodyHost,
 } from "#src/api/generated/api.schemas";
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
 import { FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
@@ -1206,9 +1201,9 @@ function UnlinkDialog({
       }}
       className="flex w-[min(calc(100vw-2rem),28rem)] flex-col gap-4 p-5"
     >
-      <ConfirmHeading title={t("remote.unlinkTitle")} target={address} />
+      <ConfirmHeading plain title={t("remote.unlinkTitle")} target={address} />
       <Consequences>
-        <Consequence tone="kept">{t("remote.unlinkKept")}</Consequence>
+        <p className="text-sm text-muted-foreground">{t("remote.unlinkKept")}</p>
       </Consequences>
       <FormError message={failure} />
       <ConfirmActions>
