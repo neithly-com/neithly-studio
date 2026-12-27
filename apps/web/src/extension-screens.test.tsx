@@ -3,7 +3,7 @@
 import "./styles.css";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import type { Project, Repository } from "#src/api/generated/api.schemas";
 import { signedIn } from "#src/test-fixtures";
@@ -1047,6 +1047,16 @@ describe("the screens of extensions", () => {
       )
       .toBeVisible();
     await page.screenshot({ path: "./.shots/extension-table.png" });
+    // From the keyboard: the icon keeps its name and its focus when it becomes its menu (#2073).
+    const first = screen.getByRole("button", {
+      name: "clients, Manager, Read: Allowed, Their group",
+    });
+    first.element().focus();
+    await expect.element(first).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(screen.getByRole("menuitem", { name: "No rule" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(first).toHaveFocus();
     // Choosing "No rule" takes the action out of the list of that role, and only there.
     await screen
       .getByRole("button", { name: "clients, Manager, Read: Allowed, Their group" })

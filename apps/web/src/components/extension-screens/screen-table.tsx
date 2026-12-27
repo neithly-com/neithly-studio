@@ -123,7 +123,16 @@ function FieldGrid({
       className={cn("rounded-md border", virtual ? "overflow-auto" : "overflow-x-auto")}
     >
       <table
-        style={virtual ? { width: FIRST_COLUMN + columnsInView.getTotalSize() } : undefined}
+        style={
+          virtual
+            ? {
+                width:
+                  FIRST_COLUMN +
+                  columnsInView.getTotalSize() +
+                  (component.usedBy ? COLUMN_WIDTH : 0),
+              }
+            : undefined
+        }
         className={cn(
           "text-sm",
           virtual ? "table-fixed border-separate border-spacing-0" : "w-full border-collapse",
@@ -166,7 +175,12 @@ function FieldGrid({
             })}
             {columnAfter > 0 && <th style={{ width: columnAfter }} aria-hidden />}
             {component.usedBy && (
-              <th className="border-l px-3 py-2 font-normal">{say(component.usedBy.title)}</th>
+              <th
+                className="border-l px-3 py-2 font-normal"
+                style={virtual ? { width: COLUMN_WIDTH } : undefined}
+              >
+                {say(component.usedBy.title)}
+              </th>
             )}
           </tr>
         </thead>
@@ -183,7 +197,7 @@ function FieldGrid({
                 key={row.key}
                 data-index={index}
                 ref={virtual ? rowsInView.measureElement : undefined}
-                className="border-b last:border-b-0"
+                className={cn(!virtual && "border-b last:border-b-0")}
               >
                 <th
                   scope="row"
@@ -205,7 +219,11 @@ function FieldGrid({
                   return column ? (
                     <td
                       key={`${column.where.extension}/${column.key}`}
-                      className={cn("px-3 py-2", column.startsGroup && "border-l")}
+                      className={cn(
+                        "px-3 py-2",
+                        column.startsGroup && "border-l",
+                        virtual && "border-b",
+                      )}
                     >
                       {column.bypass ? (
                         <span className="text-xs text-muted-foreground">{column.bypass}</span>
@@ -237,7 +255,7 @@ function FieldGrid({
                 })}
                 {columnAfter > 0 && <td aria-hidden />}
                 {component.usedBy && (
-                  <td className="border-l px-3 py-2">
+                  <td className={cn("border-l px-3 py-2", virtual && "border-b")}>
                     <UsedBy
                       uses={data.uses.filter((use) => use.name === row.title)}
                       apps={data.apps}

@@ -540,6 +540,7 @@ function ChoiceIcon({
         variant="outline"
         size="icon-xs"
         aria-label={name}
+        aria-haspopup="menu"
         disabled={disabled}
         className={look}
         // Drawn before the press that follows it, which would fall on the plain button.
