@@ -130,6 +130,8 @@
     }
   },
   "settingsTab": {
+    "bringsHere": "Ce qu'elle apporte à ce projet",
+    "tablesLocked": "Une table qui existe garde ses données : elle ne peut pas encore être désactivée.",
     "protectedTag": "protégée",
     "installedOn": "Installée sur {{branch}}",
     "read": "Version {{version}} · réglages lus sur la branche",

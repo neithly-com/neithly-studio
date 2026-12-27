@@ -11,6 +11,7 @@ import type {
   Project,
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
+import { BringsList } from "#src/components/extensions/extension-brings";
 import { targetsText } from "#src/components/extensions/extension-names";
 import { defaultSettings, SettingsFields } from "#src/components/extensions/extension-settings";
 import { useServerMessages } from "#src/components/extensions/server-messages";
@@ -28,6 +29,7 @@ import {
   Group,
 } from "#src/components/extensions/settings/plan-fields";
 import { PlanSaid, usePlanPreview } from "#src/components/extensions/settings/plan-preview";
+import { chosenOff, useBringsOf } from "#src/components/extensions/what-it-brings";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { BusyBar } from "#src/components/ui/busy";
@@ -86,18 +88,35 @@ export function BranchSettings({
   ).length;
   const changedApps = apps.length === start.apps.length ? 0 : 1;
   const changedServices = asks.filter((asked) => isAllowed(asked, choice) !== asked.allowed).length;
-  const planChanged = changedSettings + changedApps > 0;
-  const count = changedSettings + changedApps + changedServices;
   const disabled = busy || !canWrite || isProtected;
   const chosen = servicesSent(asks, choice);
   const queryClient = useQueryClient();
   // Its files are written again: what that would do is said before, as the window of the add does.
+  // Read at once: the lines to switch are those of this plan, as it stands on the branch.
   const plan = usePlanPreview({
     project,
     extension,
     body: { branch, apps, settings, ...chosen },
-    enabled: planChanged && !disabled,
+    enabled: !disabled,
   });
+  const planChanged = changedSettings + changedApps > 0 || plan.offChanged;
+  const count = changedSettings + changedApps + changedServices + (plan.offChanged ? 1 : 0);
+  const kindsOf = useBringsOf();
+  // Only the lines that can be switched: the files it writes are said once it applies.
+  const switches =
+    plan.shown === undefined
+      ? []
+      : kindsOf(plan.shown, {
+          off: plan.choices.off ?? chosenOff(plan.shown.elements),
+          tablesLocked: t("settingsTab.tablesLocked"),
+          onToggle: (id, on) => {
+            const next = new Set(plan.choices.off ?? chosenOff(plan.shown?.elements));
+            if (on) next.delete(id);
+            else next.add(id);
+            plan.choices.onOff(next);
+            onChanged();
+          },
+        }).filter((kind) => kind.items.some((item) => item.toggle !== undefined));
   const ready = planChanged ? plan.ready : count > 0;
 
   const apply = async () => {
@@ -188,6 +207,11 @@ export function BranchSettings({
             }}
             disabled={disabled}
           />
+        </Group>
+      )}
+      {!older && switches.length > 0 && (
+        <Group title={t("settingsTab.bringsHere")}>
+          <BringsList kinds={switches} />
         </Group>
       )}
       {planChanged && !disabled && <PlanSaid plan={plan} extensionName={extension.name} />}

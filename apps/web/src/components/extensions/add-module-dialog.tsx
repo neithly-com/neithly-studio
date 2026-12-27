@@ -72,7 +72,11 @@ import {
   isSettingsLoss,
   SettingsLoss,
 } from "#src/components/extensions/updates/gone-names";
-import { type ElementChoice, useBringsOf } from "#src/components/extensions/what-it-brings";
+import {
+  chosenOff,
+  type ElementChoice,
+  useBringsOf,
+} from "#src/components/extensions/what-it-brings";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { TypesStep, useStepLabel } from "#src/components/table-types/types-step";
@@ -489,13 +493,7 @@ function Choices({
 
   // What is off as the person last chose it; before any choice, what the branch already has off.
   // Only what was chosen: an element off because others it served are off follows them, and is not sent.
-  const offNow =
-    off ??
-    new Set(
-      shown?.elements
-        ?.filter((each) => each.off && each.followedBy.length === 0)
-        .map(({ id }) => id),
-    );
+  const offNow = off ?? chosenOff(shown?.elements);
   const toggle = (id: string, on: boolean) => {
     const next = new Set(offNow);
     if (on) next.delete(id);

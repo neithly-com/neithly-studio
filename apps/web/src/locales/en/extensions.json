@@ -125,6 +125,8 @@
     }
   },
   "settingsTab": {
+    "bringsHere": "What it brings to this project",
+    "tablesLocked": "A table that exists keeps its data: it cannot be turned off yet.",
     "protectedTag": "protected",
     "installedOn": "Installed on {{branch}}",
     "read": "Version {{version}} · settings read from the branch",

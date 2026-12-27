@@ -16,7 +16,7 @@ import {
 } from "#src/components/extensions/settings/plan-notices";
 import { DroppedRoutes, useDroppedRoutes } from "#src/components/extensions/updates/dropped-routes";
 import { SettingsLoss } from "#src/components/extensions/updates/gone-names";
-import { useBringsOf } from "#src/components/extensions/what-it-brings";
+import { chosenOff, useBringsOf } from "#src/components/extensions/what-it-brings";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 
 type Body = Parameters<typeof previewProjectExtension>[2];
@@ -36,10 +36,15 @@ export function usePlanPreview({
   const [use, setUse] = useState<Record<string, string>>({});
   const [allowDeclared, setAllowDeclared] = useState(false);
   const [stay, setStay] = useState(false);
+  /** The elements turned off, once the person chose: until then, those the branch already has off. */
+  const [off, setOff] = useState<ReadonlySet<string>>();
+  // What the branch has off, read before any choice: the baseline that a change is counted from.
+  const [first, setFirst] = useState<ReadonlySet<string>>();
   const body = {
     ...changed,
     ...(Object.keys(use).length > 0 ? { use } : {}),
     ...(allowDeclared ? { allowDeclared } : {}),
+    ...(off === undefined ? {} : { off: [...off].sort() }),
   };
   const asked = useDeferredValue(body);
   const query = useQuery({
@@ -52,10 +57,18 @@ export function usePlanPreview({
   });
   const shown = enabled ? query.data : undefined;
   const dropped = useDroppedRoutes(shown);
+  if (first === undefined && off === undefined && shown?.elements !== undefined) {
+    setFirst(chosenOff(shown.elements));
+  }
+  const offChanged =
+    off !== undefined &&
+    first !== undefined &&
+    (off.size !== first.size || [...off].some((id) => !first.has(id)));
   return {
     body: { ...body, ...dropped.sent },
     dropped,
     shown,
+    offChanged,
     error: query.isError ? query.error : undefined,
     // The plan shown must be that of what is sent, not the one before it.
     ready:
@@ -71,12 +84,16 @@ export function usePlanPreview({
       onAllowDeclared: setAllowDeclared,
       stay,
       onStay: setStay,
+      off,
+      onOff: setOff,
     },
     reset: () => {
       setUse({});
       setAllowDeclared(false);
       setStay(false);
       dropped.reset();
+      setOff(undefined);
+      setFirst(undefined);
     },
   };
 }

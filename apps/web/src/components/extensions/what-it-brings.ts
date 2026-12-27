@@ -53,7 +53,15 @@ type Brought = { label: string; extension: string | null };
 export type ElementChoice = {
   off: ReadonlySet<string>;
   onToggle: (id: string, on: boolean) => void;
+  /** Why a table cannot be turned off, where the tables already exist and have data to keep. */
+  tablesLocked?: string;
 };
+
+/** What the person has turned off: not what is off only because the elements it served are. */
+export const chosenOff = (
+  elements: ExtensionPreview["elements"] | undefined,
+): ReadonlySet<string> =>
+  new Set(elements?.filter((each) => each.off && each.followedBy.length === 0).map(({ id }) => id));
 
 function bringsOf(
   preview: ExtensionPreview,
@@ -75,7 +83,11 @@ function bringsOf(
       toggle: {
         on: !choice.off.has(id) && !followed,
         onChange: (on) => choice.onToggle(id, on),
-        ...(element.lock === null ? {} : { locked: t(`add.lock.${element.lock}`) }),
+        ...(element.lock !== null
+          ? { locked: t(`add.lock.${element.lock}`) }
+          : id.startsWith("table:") && choice.tablesLocked !== undefined
+            ? { locked: choice.tablesLocked }
+            : {}),
         ...(followed
           ? {
               because: t(routes ? "add.followedByRoutes" : "add.followedBy", {
