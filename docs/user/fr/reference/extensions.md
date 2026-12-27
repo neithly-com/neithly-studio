@@ -173,6 +173,7 @@ export default workflow(
 
 - Avec `onDelete: "set null"`, supprimer la personne, de quelque façon que ce soit, garde la ligne avec `person` vide. Sans cela, la ligne partirait avec la personne, et plus rien ne dirait quel fichier supprimer.
 - Écrivez la ligne avant `files.save`, pour qu'aucun fichier n'existe sans ligne.
+- Donnez à chaque fichier son propre chemin, jamais réutilisé, avec par exemple un identifiant aléatoire : `path` est la clé de la ligne, et `files.save` remplace un fichier du même nom.
 - Le fichier ne part pas tout de suite : le workflow le supprime à son passage suivant, ici dans l'heure.
 - Quand la suppression échoue, la ligne reste et un passage suivant réessaie. Les autres fichiers sont quand même supprimés, et l'exécution échoue, pour que la panne se voie.
 - L'extension demande le service `files` et apporte un workflow : voir [Services du projet](extensions.md#services-du-projet) et [Workflows](extensions.md#workflows).

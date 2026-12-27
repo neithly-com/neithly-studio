@@ -173,6 +173,7 @@ export default workflow(
 
 - With `onDelete: "set null"`, deleting the person, however it is done, keeps the row with `person` empty. Without it, the row would go with the person, and nothing would say which file to remove.
 - Write the row before `files.save`, so that no file exists without a row.
+- Give each file a path of its own, never used again, such as one with a random id: `path` is the key of the row, and `files.save` replaces a file of the same name.
 - The file does not go at once: the workflow removes it at its next run, here within the hour.
 - When removing fails, the row stays and a later run tries again. The other files are still removed, and the run fails, so the failure shows.
 - The extension asks for the `files` service and brings a workflow: see [Services of the project](extensions.md#services-of-the-project) and [Workflows](extensions.md#workflows).
