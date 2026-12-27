@@ -180,24 +180,55 @@
     "deleteHint": "Delete project {{name}}: the tool erases its repository, its uncommitted changes and its Dev environment with its database, then forgets its other environments, their addresses and keys.",
     "delete": "Delete the project…",
     "forgets": {
-      "read": "what the tool read from each application (workflows, events)",
-      "environments_one": "its environment ({{names}})",
-      "environments_other": "its {{count, number}} environments ({{names}})",
-      "keys_one": "the saved admin key",
-      "keys_other": "the {{count, number}} saved admin keys",
-      "applications_one": "its declared application ({{names}})",
-      "applications_other": "its {{count, number}} declared applications ({{names}})"
+      "read": {
+        "name": "What the tool read from each application",
+        "note": "Workflows, events."
+      },
+      "environments": {
+        "name_one": "Its environment",
+        "name_other": "Its {{count, number}} environments",
+        "note": "{{names}}"
+      },
+      "keys": {
+        "name_one": "The saved admin key",
+        "name_other": "The {{count, number}} saved admin keys"
+      },
+      "applications": {
+        "name_one": "Its declared application",
+        "name_other": "Its {{count, number}} declared applications",
+        "note": "{{names}}"
+      }
     },
     "deleteHintNoRepository": "Delete project {{name}}: the tool forgets its environments, their addresses and keys, and its applications. Nothing is deleted in the running applications.",
     "deletes": {
-      "onlyRepository": "its repository, with all its branches and their commits: it only exists in the tool",
-      "copy": "the tool's copy of its repository; the remote repository ({{url}}) stays",
-      "repository": "its repository in the tool, with all its branches and their commits",
-      "drafts": "the changes not committed yet",
-      "dev": "the {{name}} environment: its applications stop, their database and its data are erased"
+      "onlyRepository": {
+        "name": "The repository",
+        "note": "All its branches and their commits: it only exists in the tool."
+      },
+      "copy": {
+        "name": "The tool's copy of the repository",
+        "note": "The remote repository ({{url}}) stays."
+      },
+      "repository": {
+        "name": "The repository in the tool",
+        "note": "All its branches and their commits."
+      },
+      "drafts": {
+        "name": "The changes not committed yet"
+      },
+      "dev": {
+        "name": "The {{name}} environment",
+        "note": "Its applications stop, their database and its data are erased."
+      }
     },
-    "keeps": "Nothing is deleted in the running applications: their code, databases and runs stay where they are.",
-    "keepsOthers": "The applications of the other environments keep running: their code, databases and runs stay where they are.",
+    "keeps": {
+      "name": "Nothing is deleted in the running applications",
+      "note": "Their code, databases and runs stay where they are."
+    },
+    "keepsOthers": {
+      "name": "The applications of the other environments keep running",
+      "note": "Their code, databases and runs stay where they are."
+    },
     "downloadFirst": "To keep its code, download it first from the Repository tab of these settings.",
     "again": "To create it again, you will need to enter the keys again.",
     "tabs": {
@@ -242,14 +273,28 @@
     "removing": "The deletion of its folder is waiting in the changes of {{branch}}.",
     "openChanges": "Open the editor to commit it",
     "forgets": {
-      "read": "what the tool read from it (workflows, events)",
-      "addresses_one": "its address in {{names}}",
-      "addresses_other": "its addresses in {{count, number}} environments ({{names}})",
-      "keys_one": "its saved admin key",
-      "keys_other": "its {{count, number}} saved admin keys"
+      "read": {
+        "name": "What the tool read from it",
+        "note": "Workflows, events."
+      },
+      "addresses": {
+        "name_one": "Its address",
+        "name_other": "Its addresses in {{count, number}} environments",
+        "note": "{{names}}"
+      },
+      "keys": {
+        "name_one": "Its saved admin key",
+        "name_other": "Its {{count, number}} saved admin keys"
+      }
     },
-    "keepsUpcoming": "Its files stay in the changes of their branch, where you can discard them.",
-    "keeps": "Nothing is deleted in the running application: its code, database and runs stay where they are.",
+    "keepsUpcoming": {
+      "name": "Its files stay",
+      "note": "In the changes of their branch, where you can discard them."
+    },
+    "keeps": {
+      "name": "Nothing is deleted in the running application",
+      "note": "Its code, database and runs stay where they are."
+    },
     "again": "If its folder comes back, you will need to enter its keys again.",
     "nameOf": "Name of the application in folder apps/{{folder}}",
     "move": "Move {{name}}",

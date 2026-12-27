@@ -286,6 +286,7 @@ export function services({ secrets, env, users }: Context): Service[] {
           "UPDATE_CHANNEL",
           "GITHUB_CLIENT_ID",
           "GITHUB_CLIENT_SECRET",
+          "PASSKEYS",
           // The updater beside the tool, which the update button asks (ADR 0046).
           "UPDATER_URL",
           "UPDATER_SECRET",

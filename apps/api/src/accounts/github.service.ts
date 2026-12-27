@@ -14,6 +14,7 @@ import { SecurityLog } from "#src/accounts/security-log";
 import { agentOf, sessionTokenOf } from "#src/accounts/session-cookie";
 import { addressOf } from "#src/accounts/where-is";
 import { DB } from "#src/database";
+import { type ApiEnv, ENV } from "#src/env";
 import { isUniqueViolation } from "#src/postgres-errors";
 import { messageOf } from "#src/projects/background";
 import { refuse } from "#src/refusals";
@@ -52,6 +53,7 @@ export class GithubService {
     @Inject(AccountsService) private readonly accounts: AccountsService,
     @Inject(GithubClient) private readonly github: GithubClient,
     @Inject(SecurityLog) private readonly log: SecurityLog,
+    @Inject(ENV) private readonly env: ApiEnv,
   ) {}
 
   enabled() {
@@ -237,7 +239,8 @@ export class GithubService {
 
   /**
    * Unlinks. An account that GitHub made has no password: unlinking it leaves it a passkey, or
-   * nothing, which locks its owner out, so it is refused.
+   * nothing, which locks its owner out, so it is refused. A passkey counts only while the server
+   * offers them (`PASSKEYS=on`): off, it opens nothing.
    */
   async unlink(accountId: string, userAgent: string | null = null) {
     const [account] = await this.db
@@ -245,15 +248,18 @@ export class GithubService {
       .from(accountsTable)
       .where(eq(accountsTable.id, accountId));
     if (account?.passwordHash === NO_PASSWORD) {
-      const [passkey] = await this.db
-        .select({ id: passkeysTable.id })
-        .from(passkeysTable)
-        .where(eq(passkeysTable.accountId, accountId))
-        .limit(1);
+      const [passkey] =
+        this.env.PASSKEYS === "on"
+          ? await this.db
+              .select({ id: passkeysTable.id })
+              .from(passkeysTable)
+              .where(eq(passkeysTable.accountId, accountId))
+              .limit(1)
+          : [];
       if (!passkey) {
         throw refuse.conflict(
           "no_password_to_unlink",
-          "This account has no password: make a passkey before unlinking GitHub",
+          "This account has no password: set a password before unlinking GitHub",
         );
       }
     }

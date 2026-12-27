@@ -55,7 +55,7 @@ the current version back down.
 - **The commit** comes from an `APP_COMMIT` variable set at deployment: by the executor for Dev, by
   the build of the hosting provider for Staging and Production. Local reads it with git as it
   starts. Without it, the console says "unknown commit".
-- **The test mode stays in each application**, in development: its breakpoints are in its memory.
+- **The test mode stays in each application**, in development.
 
 ### Administration stays in each API
 

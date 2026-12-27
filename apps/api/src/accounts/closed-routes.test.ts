@@ -21,6 +21,7 @@ const OPEN_BEFORE_THE_FIRST_ACCOUNT = [
   "POST /session/password-resets",
   "GET /session/invitations/:token",
   "POST /session/invitations",
+  "GET /session/passkeys",
   "POST /session/passkeys/options",
   "POST /session/passkeys",
   "GET /session/github",

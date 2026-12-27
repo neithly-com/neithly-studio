@@ -14,7 +14,6 @@ import {
   transaction,
   waitFor,
 } from "../steps";
-import { TestTools } from "../test-tools";
 import { recordEffect, testEvent, testWorkflow } from "../testing/fixtures";
 import { useHarness } from "../testing/harness";
 
@@ -470,31 +469,6 @@ describe("a retry of a run with a transaction block", () => {
     refuse = false;
     await engine.actions.retry(runId);
     expect(await engine.execute(runId)).toBe("completed");
-  });
-});
-
-describe("a transaction block in test mode", () => {
-  it("stops before the block for a breakpoint on a step in it, then goes through", async () => {
-    const tools = new TestTools();
-    const workflow = workflowOf("block-break", () =>
-      transaction("validate", async () => {
-        await write("invoice");
-        return write("site");
-      }),
-    );
-    tools.setBreakpoints([
-      { workflow: workflow.slug, step: "validate.invoice" },
-      { workflow: workflow.slug, step: "validate.site" },
-    ]);
-    const engine = await t.engine({ workflows: [workflow], testTools: tools });
-    const runId = await engine.trigger(workflow.slug, {});
-
-    await t.waitForRun(runId, "paused");
-    expect(await statuses(runId)).toEqual({ validate: "pending" });
-    expect(await names("invoice")).toEqual([0]);
-    expect(await engine.test!.resume(runId)).toBe(true);
-    await t.waitForRun(runId, "completed");
-    expect(await names("invoice", "site")).toEqual([1, 1]);
   });
 });
 

@@ -64,7 +64,13 @@ import {
 } from "./project-changes";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { addressProblems, lockedRoutes } from "./route-address";
-import { carryOverrides, type DroppedRoute } from "./route-overrides";
+import {
+  carryOverrides,
+  type ClosedRoute,
+  type OpenRoute,
+  routesOf,
+  settingsLost,
+} from "./route-overrides";
 import { withExtensionsExport } from "./schema-export";
 import { readLocales, sayIn, type Words } from "./screens";
 import { broughtName, serviceName } from "./service-files";
@@ -170,6 +176,10 @@ export type InstallInput = {
    * agreed to, and a service it did not ask for before waits for an agreement of its own.
    */
   allow?: readonly string[];
+  /** What the person chose for the routes that come closed (`closedRoutes`): the others stay so. */
+  openRoutes?: Readonly<Record<string, OpenRoute>>;
+  /** What the project loses on the routes of the others: `planInstallSet` gives it. */
+  lostElsewhere?: ReturnType<typeof settingsLost>;
   /**
    * Whether the lock as it would be is judged as a whole: what each extension needs is there and
    * none refuses another. `planInstallSet` turns it off for each step and judges the last.
@@ -222,8 +232,8 @@ export type InstallResult = {
   tables: { original: string; name: string; columns: TypedColumn[] }[];
   /** What each extension updated no longer has, by its key: rows and values that would be lost. */
   gone: { key: string; names: GoneName[] }[];
-  /** The routes it takes out whose access or rate limit the project set, by extension. */
-  droppedRoutes: { key: string; routes: DroppedRoute[] }[];
+  /** The routes that come closed in place of some the project had set, by extension. */
+  closedRoutes: { key: string; routes: ClosedRoute[] }[];
 };
 
 /** The names `declared` gives the table and the columns that `content` declares too. */
@@ -463,7 +473,7 @@ export function planInstall(input: InstallInput): InstallResult {
       merges: [],
       tables: [],
       gone: [],
-      droppedRoutes: [],
+      closedRoutes: [],
     };
   }
 
@@ -799,9 +809,7 @@ export function planInstall(input: InstallInput): InstallResult {
     }
     seen.add(now);
   }
-  const routes = plan.operations.flatMap((each) =>
-    each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
-  );
+  const routes = routesOf(plan);
   // The choice of elements to turn off one by one was withdrawn: a route an older tool had turned
   // off is closed instead, so that the update does not open it again unseen. Another element of
   // `off` comes back, and the preview says so as it does any file an update adds.
@@ -818,7 +826,13 @@ export function planInstall(input: InstallInput): InstallResult {
       { ...closedBefore[key], ...before[key] },
     ]),
   );
-  const carried = carryOverrides(merged, routes);
+  const carried = carryOverrides(merged, {
+    routes,
+    installed: previous?.routes ?? [],
+    textOf: input.extensionFile,
+    ...(input.openRoutes ? { open: input.openRoutes } : {}),
+    ...(input.lostElsewhere ? { elsewhere: input.lostElsewhere } : {}),
+  });
   warnings.push(...carried.warnings);
   const names =
     // The same version loses a name only with other settings (#2021).
@@ -942,7 +956,7 @@ export function planInstall(input: InstallInput): InstallResult {
       columns: typedColumnsOf(content),
     })),
     gone: names.length > 0 ? [{ key: slug, names }] : [],
-    droppedRoutes: carried.dropped.length > 0 ? [{ key: slug, routes: carried.dropped }] : [],
+    closedRoutes: carried.closed.length > 0 ? [{ key: slug, routes: carried.closed }] : [],
   };
 }
 
@@ -1038,9 +1052,11 @@ export function planOverrides({ slug, overrides, projectFile, sdkFiles }: Overri
   }
   if (problems.length > 0) return { changes: [], lock, problems };
   // An empty override is no override.
-  locked.overrides = Object.fromEntries(
-    Object.entries(overrides).filter(([, override]) => Object.keys(override).length > 0),
-  );
+  locked.overrides = Object.fromEntries([
+    // Those of a route that went wait for it to come back: the person does not see them here.
+    ...Object.entries(locked.overrides).filter(([key]) => !known.has(key)),
+    ...Object.entries(overrides).filter(([, override]) => Object.keys(override).length > 0),
+  ]);
   problems.push(...addressProblems(lock, slug));
   if (problems.length > 0) return { changes: [], lock, problems };
   saveLock(changes, projectFile, lock);
@@ -1132,7 +1148,7 @@ export type RemoveInput = {
   checkServices?: boolean;
 };
 
-export type RemoveResult = Omit<InstallResult, "merges" | "tables" | "gone" | "droppedRoutes"> & {
+export type RemoveResult = Omit<InstallResult, "merges" | "tables" | "gone" | "closedRoutes"> & {
   /** The tables kept, their rows with them, or dropped by the next migration. */
   tables: { name: string; kept: boolean }[];
 };
@@ -1313,23 +1329,41 @@ export function importsPackage(line: string, name: string) {
  */
 export function planInstallSet(
   inputs: readonly InstallInput[],
-  options: { allowDeclared?: boolean } & Pick<ServicesInput, "services" | "allows"> = {},
+  options: {
+    allowDeclared?: boolean;
+    /** What the person chose for the routes that come closed, by the key of their extension. */
+    openRoutes?: Readonly<Record<string, InstallInput["openRoutes"]>>;
+  } & Pick<ServicesInput, "services" | "allows"> = {},
 ): InstallResult {
   const done = new Map<string, string | null>();
   const merges: FileMerge[] = [];
   const tables: InstallResult["tables"] = [];
   const gone: InstallResult["gone"] = [];
-  const droppedRoutes: InstallResult["droppedRoutes"] = [];
+  const closedRoutes: InstallResult["closedRoutes"] = [];
   const problems: string[] = [];
   const warnings: string[] = [];
   let lock: Lock = readLock(lockSource(inputs[0]?.projectFile ?? (() => undefined)));
   const lacking = unanswered(lock);
   const together = new Map(inputs.map((each) => [each.extension.key, askedBy(each.plan)]));
+  // A route may go from one of them to another.
+  const losses = inputs.map(({ extension: { key }, plan }) => {
+    const installed = lock.extensions[key];
+    return {
+      key,
+      lost: settingsLost(installed?.overrides ?? {}, installed?.routes ?? [], routesOf(plan)),
+    };
+  });
   for (const input of inputs) {
     const allow = options.allows?.[input.extension.key] ?? input.allow;
+    const openRoutes = options.openRoutes?.[input.extension.key];
     const result = planInstall({
       ...input,
       ...(allow ? { allow } : {}),
+      ...(openRoutes ? { openRoutes } : {}),
+      lostElsewhere: Object.assign(
+        {},
+        ...losses.flatMap(({ key, lost }) => (key === input.extension.key ? [] : [lost])),
+      ),
       together,
       projectFile: overlay(input.projectFile, done),
       checkRelations: false,
@@ -1341,7 +1375,7 @@ export function planInstallSet(
     for (const change of result.changes) done.set(change.path, change.content);
     merges.push(...result.merges);
     gone.push(...result.gone);
-    droppedRoutes.push(...result.droppedRoutes);
+    closedRoutes.push(...result.closedRoutes);
     lock = result.lock;
   }
   if (problems.length === 0) {
@@ -1377,7 +1411,7 @@ export function planInstallSet(
       merges: [],
       tables,
       gone: [],
-      droppedRoutes: [],
+      closedRoutes: [],
     };
   // Once all are there: one of them may answer what another asks for.
   const said = new Set(
@@ -1392,7 +1426,7 @@ export function planInstallSet(
     merges,
     tables,
     gone,
-    droppedRoutes,
+    closedRoutes,
   };
 }
 

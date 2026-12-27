@@ -157,7 +157,7 @@ export const adminMetaSchema = z.object({
   branch: z.string().nullable().optional(),
   /** Revision 5: whether its test mode is open: in development only. */
   test: z.boolean().optional(),
-  /** Revision 5: when the process started; the breakpoints of the test mode go with it. */
+  /** Revision 5: when the process started. */
   startedAt: z.iso.datetime({ offset: true }).optional(),
   /**
    * Revision 9: which process answers, as its telemetry names it (`service.instance.id`): behind
@@ -490,13 +490,6 @@ export type AdminStep = z.infer<typeof adminStepSchema>;
 
 // Revision 5: the test mode of a project in development (Local), which the console calls from the
 // browser.
-
-/** A breakpoint: before the step of this key (`shipping.label`) of the workflow. */
-export const adminBreakpointSchema = z.object({
-  workflow: z.string().min(1).max(200),
-  step: z.string().min(1).max(500),
-});
-export const adminTestBreakpointsSchema = z.object({ breakpoints: z.array(adminBreakpointSchema) });
 
 /** A run started, or an emission recorded, by the test mode. */
 export const adminTestCreatedSchema = z.object({ id: z.uuid() });

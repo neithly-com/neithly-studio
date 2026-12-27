@@ -150,8 +150,6 @@
     "hintCapitals_other": "Tapez {{name}}, avec ses majuscules.",
     "failed": "La suppression a échoué : {{reason}}",
     "step": "Étape {{step}}",
-    "deletes": "Supprimé pour de bon :",
-    "forgets": "L'outil oubliera :",
     "want": "Je veux supprimer {{name}}",
     "delete": "Supprimer {{name}}",
     "typeAll": "Le bouton s'active quand le nom est tapé en entier.",
@@ -165,7 +163,10 @@
       "title": "Supprimer l'application {{name}} ?",
       "type": "Pour confirmer, tapez le nom de l'application : <b>{{name}}</b>",
       "field": "Nom de l'application"
-    }
+    },
+    "groupDeletes": "Supprimé pour de bon",
+    "groupForgets": "Oublié par l'outil",
+    "groupKept": "Ce qui reste"
   },
   "confirmation": {
     "lost": "Ce qui est perdu",

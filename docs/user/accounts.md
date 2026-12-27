@@ -63,7 +63,7 @@ It prints a link that works once, for an hour. The password stays until the link
 
 ## Sign in with a passkey
 
-Make one in **Account**, **Passkeys**. It works only at the address of the tool where it was made, over HTTPS (or on localhost): if the tool moves to another name, sign in with your password and make your passkeys again.
+Optional, and off by default: the console shows nothing of passkeys until you set `PASSKEYS=on` and restart the tool. Then make one in **Account**, **Passkeys**. Before you update, if people sign in with a passkey, set `PASSKEYS=on`; if an account had only a passkey and you leave it off, make it a link with the command of [When the only admin lost their password](accounts.md#when-the-only-admin-lost-their-password). It works only at the address of the tool where it was made, over HTTPS (or on localhost): if the tool moves to another name, sign in with your password and make your passkeys again.
 
 ## Sign in with GitHub
 
@@ -79,4 +79,4 @@ The sign-in screen then offers **Sign in with GitHub**.
 | You already have an account | Open **Account**, **GitHub**, and choose **Link GitHub**                                          |
 | You have an invitation      | **Join with GitHub** makes the account from your GitHub name and verified email, with no password |
 | A GitHub account not linked | It signs nothing in                                                                               |
-| Unlinking                   | An account made with GitHub has no password: make a passkey before unlinking                      |
+| Unlinking                   | An account made with GitHub has no password: set a password before unlinking                      |

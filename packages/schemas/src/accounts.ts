@@ -381,6 +381,7 @@ export const passkeySignInSchema = z.object({
 export type PasskeySignIn = z.output<typeof passkeySignInSchema>;
 
 // GitHub (ADR 0039): whether the tool offers it, and the account linked to the one signed in.
+export const passkeysStatusSchema = z.object({ enabled: z.boolean() });
 export const githubStatusSchema = z.object({ enabled: z.boolean() });
 export const githubAccountSchema = z.object({ login: z.string().nullable() });
 export const GITHUB_INTENTS = ["signin", "link", "invite"] as const;

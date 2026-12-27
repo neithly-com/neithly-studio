@@ -32,7 +32,6 @@ import {
   type EventDefinition,
   stepAwareDb,
   StepLimitReached,
-  TestTools,
   WorkflowError,
   type WorkflowDefinition,
 } from "@repo/workflow";
@@ -286,8 +285,8 @@ class WorkflowEventsModule {}
           retentionDays: env.RUN_RETENTION_DAYS,
           // What leads from a refused or failed call to its lines of the log.
           traceId: () => trace.getActiveSpan()?.spanContext().traceId,
-          // The breakpoints of the test mode: in development, or where ADMIN_TEST_MODE opens it.
-          ...(testModeOpen(env) && { testTools: new TestTools() }),
+          // The test mode: in development, or where ADMIN_TEST_MODE opens it.
+          testMode: testModeOpen(env),
         });
       },
     },
