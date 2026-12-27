@@ -142,5 +142,9 @@
     "edit": "Edit {{name}}",
     "remove": "Remove {{name}}",
     "actions": "Actions"
+  },
+  "typedTable": {
+    "none": "The project has not marked a table with this type yet.",
+    "noColumn": "No column yet"
   }
 }

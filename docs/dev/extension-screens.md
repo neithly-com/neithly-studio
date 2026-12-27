@@ -376,6 +376,23 @@ display-name column, and falls back on `auth_users` (`id`, `name`) when Dev says
 It needs the revision of the admin API that says it, else the fallback stands. The SDK writes it
 `picker("person", "Person", { tool: "people" })`, and `simulate({ choose })` takes it as well.
 
+### A table read by its type
+
+An extension that asks for a table type (`tableType("Groups", …)`, ADR 0100) reads the table the project
+marked with it, whatever it is called, by the bare name of its own type (`groups`), in three forms:
+
+- `"rows": { "tool": "type", "type": "groups" }` in a `picker` or a `simulate`: the rows of that table,
+  by its identifier and the column that answers the need `name` (else its first display-name column). The
+  SDK writes it `picker("group", "Group", { tool: "type", type: "groups" })`.
+- `"from": { "tool": "tables", "type": "groups" }` in a `select` field: the options are that table
+  alone, and none while the project has not marked one.
+- `{ "type": "typed-table", "tableType", "label", "needs"? }`, read only: the marked table (a link to
+  the Database page of Dev) and the column that answers each need in `needs`, or a sentence saying that
+  the project has not marked one. The SDK writes it `typedTable("Groups", "groups", ["name"])`.
+
+The type is the extension's own: the key is `<extension>:<type>`, built from the screen's extension.
+Use these before asking the developer for a table name (`docs/user/guides/write-an-extension.md`).
+
 ## Simulation (`simulate`)
 
 `{ "type": "simulate", "title", "roles", "profiles"?, "person"? }` declares a screen that asks what
