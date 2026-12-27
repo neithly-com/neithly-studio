@@ -1,0 +1,62 @@
+{
+  "banner": {
+    "merge": "The assistant connected with your key “{{key}}” asks you to let it merge <code>{{source}}</code> into <code>{{target}}</code>.",
+    "commit": "The assistant connected with your key “{{key}}” asks you to let it commit on <code>{{branch}}</code>.",
+    "deploy": "The assistant connected with your key “{{key}}” asks you to let it deploy <code>{{branch}}</code> to Dev.",
+    "see": "See the request"
+  },
+  "title": {
+    "merge": "Let the assistant merge this branch?",
+    "commit": "Let the assistant commit these files?",
+    "deploy": "Let the assistant deploy to Dev?"
+  },
+  "authorize": {
+    "merge": "Authorise the merge",
+    "commit": "Authorise the commit",
+    "deploy": "Authorise the deployment"
+  },
+  "doing": {
+    "merge": "Merging…",
+    "commit": "Committing…",
+    "deploy": "Deploying…"
+  },
+  "done": {
+    "merge": "{{source}} merged into {{target}}.",
+    "commit": "Committed on {{branch}}.",
+    "deploy": "Dev is being deployed from {{branch}}."
+  },
+  "loadFailed": "The request could not be opened.",
+  "refuse": "Refuse",
+  "refused": "Request refused. The assistant is told.",
+  "askedWith": "Asked with your key “{{key}}”",
+  "expiresIn": "Expires in {{count, number}} min",
+  "kept": "The protected environments, such as Production, are not touched.",
+  "files": "Files of the commit",
+  "checks": {
+    "branch": "The checks of the branch failed",
+    "files": "The checks of these files failed",
+    "step": "The step that failed: {{step}}.",
+    "reading": "Reading what they wrote…",
+    "unknown": "What they wrote could not be read.",
+    "output": "What the checks wrote"
+  },
+  "secretStays": "A committed secret stays in the history for good.",
+  "unwritten": {
+    "title": "The migration of the branch could not be written",
+    "text": "The code goes with columns that the database of Dev does not have yet: the routes that read them will fail."
+  },
+  "reported": "The assistant reports these errors itself",
+  "stale": {
+    "title": "This request is no longer valid",
+    "merge": "The branch changed since the request. Nothing was merged. The assistant has to ask you again.",
+    "commit": "The files changed since the request. Nothing was committed. The assistant has to ask you again.",
+    "deploy": "The branch changed since the request. Nothing was deployed. The assistant has to ask you again."
+  },
+  "expired": {
+    "title": "This request has expired",
+    "text": "It waited 15 minutes without an answer. Nothing was done. The assistant has to ask you again."
+  },
+  "failed": {
+    "title": "What you authorised did not go through"
+  }
+}

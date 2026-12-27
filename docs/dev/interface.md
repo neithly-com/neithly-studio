@@ -148,6 +148,11 @@ forms; this guide says how they look and respond.
   that nothing that fills the screen scrolls because of it.
 - A message about something that ended (saved, failed) is a toast at the bottom right, which can be
   closed. A banner is only for a state that lasts, and has a close button when it can be ignored.
+- What an assistant asks of the person of its key is a banner on every page, in the colour of what waits
+  (`components/confirmations/`, ADR 0111), with one button to its dialog. The dialog is a confirmation
+  (`ConfirmHeading`, `Consequences`): each warning in its block, as the console shows it to a person
+  who does the same, then what is not touched, the key that asks and the time left. Its buttons are
+  « Refuser », which has the focus, and « Autoriser… », named after the action, red when data is lost.
 - An icon says what it does in a tooltip, `IconButton` or `Tooltip` (`components/ui/tooltip.tsx`), never
   in a native `title`, which cannot be styled and never shows on a touch screen. The lint (`react/forbid-dom-props`)
   refuses a `title` on any HTML element. The one exception is `CutText` (`components/ui/cut-text.tsx`): a text

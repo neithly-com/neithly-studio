@@ -5,6 +5,7 @@ import accounts from "../locales/en/accounts.json";
 import application from "../locales/en/application.json";
 import checks from "../locales/en/checks.json";
 import common from "../locales/en/common.json";
+import confirmations from "../locales/en/confirmations.json";
 import creating from "../locales/en/creating.json";
 import dashboard from "../locales/en/dashboard.json";
 import database from "../locales/en/database.json";
@@ -43,6 +44,7 @@ export const SOURCE_WORDS = {
   checks,
   code,
   common,
+  confirmations,
   creating,
   dashboard,
   database,

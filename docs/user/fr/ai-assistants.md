@@ -104,8 +104,16 @@ lui-même refuse, à toute clé d'API :
 - un commit qui contient peut-être un secret, ou dont les contrôles ne sont pas passés ;
 - un déploiement de Dev retenu parce que sa migration n'a pas pu être écrite.
 
-L'assistant sait pourquoi, et peut corriger le code. Pour continuer tel quel, faites-le vous-même dans
-la console.
+L'assistant sait pourquoi, et peut corriger le code. Quand il n'y arrive pas, il peut vous demander votre
+accord : un bandeau en haut de la console dit ce qu'il veut faire, pendant 15 minutes. **Voir la
+demande** montre les raisons, et vous choisissez :
+
+- **Autoriser** : l'outil le fait tout de suite, exactement comme montré, et une seule fois. Si le code a
+  changé entre-temps, rien n'est fait et l'assistant doit redemander ;
+- **Refuser** : rien n'est fait, et l'assistant est prévenu.
+
+Seul le compte de la clé voit la demande, connecté à la console : une clé ne peut jamais s'autoriser
+elle-même. Les environnements protégés, comme Production, restent hors de sa portée dans tous les cas.
 
 ## Créer des éléments
 
@@ -140,6 +148,7 @@ environnement protégé. `call_route` et `send_event` agissent pour de bon sur l
 | `list_jobs`, `get_job`     | Les tâches, et une avec ce qu'a écrit chaque étape (aussi en lecture seule) |
 | `get_dev`                  | Ce que Dev exécute et l'état de ses applications (aussi en lecture seule)   |
 | `deploy_dev`               | Redéploie Dev                                                               |
+| `get_confirmation`         | Ce que vous avez répondu à une demande (aussi en lecture seule)             |
 | `call_route`, `send_event` | Appellent une route ou émettent un événement sur Dev, par son mode test     |
 | `read_rows`                | Les lignes d'une table (aussi en lecture seule)                             |
 

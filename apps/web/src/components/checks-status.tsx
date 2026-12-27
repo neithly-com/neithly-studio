@@ -149,7 +149,7 @@ const MOST_LINES = 12;
  * the lines that name an error was tried and dropped: it kept the error and lost the lines that
  * explain it. The whole output stays one click away.
  */
-function errorLines(output: string) {
+export function lastLines(output: string) {
   const lines = output.split("\n").filter((line) => line.trim() !== "");
   // A short output is its own excerpt: it is shown once, as it was, not twice.
   return lines.length > MOST_LINES ? lines.slice(-MOST_LINES).join("\n") : undefined;
@@ -256,7 +256,7 @@ export function JobDialog({
               </li>
             );
           }
-          const errors = step.status === "failed" ? errorLines(step.output) : undefined;
+          const errors = step.status === "failed" ? lastLines(step.output) : undefined;
           return (
             <li key={step.name} className="flex flex-col gap-1">
               {line}

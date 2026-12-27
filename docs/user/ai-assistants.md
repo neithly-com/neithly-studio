@@ -100,7 +100,16 @@ for any API key:
 - a commit that may hold a secret, or whose checks did not pass;
 - a deployment of Dev held because its migration could not be written.
 
-The assistant is told why, so it can fix the code. To go on as it is, do it yourself in the console.
+The assistant is told why, so it can fix the code. When it cannot, it may ask you: a banner across the
+top of the console says what it wants to do, for 15 minutes. **See the request** shows the reasons, and
+you choose:
+
+- **Authorise**: the tool does it at once, exactly as shown, and only once. If the code changed in the
+  meantime, nothing is done and the assistant has to ask again;
+- **Refuse**: nothing is done, and the assistant is told.
+
+Only the account of the key sees the request, signed in to the console: a key can never authorise
+itself. The protected environments, such as Production, stay out of its reach in every case.
 
 ## Creating elements
 
@@ -135,6 +144,7 @@ key, and the test mode runs on Dev alone, never on Staging, Production or a prot
 | `list_jobs`, `get_job`     | The jobs, and one with what each step wrote (also when reading only) |
 | `get_dev`                  | What Dev runs and how its applications are (also when reading only)  |
 | `deploy_dev`               | Deploys Dev again                                                    |
+| `get_confirmation`         | What you answered to a request (also when reading only)              |
 | `call_route`, `send_event` | Calls a route or emits an event on Dev, with its test mode           |
 | `read_rows`                | Rows of a table (also when reading only)                             |
 
