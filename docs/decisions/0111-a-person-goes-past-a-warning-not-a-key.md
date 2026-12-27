@@ -71,8 +71,8 @@ flowchart TB
   refused to a key.
 - Checks a person authorised as failed are not read again: the code is the same, and the executor may
   have forgotten their job.
-- A commit made on the branch of Dev in the instant between the last look and the deploy goes with it:
-  the executor takes the head of the branch, not a commit it is given.
+- A deploy a person authorised goes past the hold for the commit they read: the executor holds a
+  commit made since, as it would have.
 - An account keeps 20 requests at most, the oldest making room.
 - A script that commits or merges with a key runs the checks first
   (`POST /projects/:id/repository/checks`) and waits for them.
