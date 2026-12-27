@@ -17,6 +17,7 @@ import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { type NamedType, useTypeOfTables } from "#src/components/table-types/table-types";
 import { TypeTag } from "#src/components/table-types/type-tag";
 import { CutText } from "#src/components/ui/cut-text";
+import { Tag } from "#src/components/ui/tag";
 import { extensionLabel, listedAs } from "#src/lib/extensions/workflow-element";
 import { setElementsFolded, usePreference } from "#src/lib/preferences";
 import { cn } from "#src/lib/utils";
@@ -174,8 +175,6 @@ export function ElementsExplorer({
   );
 }
 
-const VERSION_CHIP = "shrink-0 rounded-md border px-1.5 font-mono text-xs text-muted-foreground";
-
 function ElementRow({
   row,
   type,
@@ -212,16 +211,11 @@ function ElementRow({
     >
       <span className="min-w-0 flex-1 truncate">{nameOf(item)}</span>
       {item.kind === "workflow" && older.length > 0 && (
-        <span
-          className={cn(
-            VERSION_CHIP,
-            item === element && "border-primary/50 bg-primary/10 text-foreground",
-          )}
-        >
+        <Tag mono tone={item === element ? "primary" : "neutral"} className="shrink-0">
           {item === element
             ? t("elements.versionCurrent", { version: item.version })
             : t("elements.version", { version: item.version })}
-        </span>
+        </Tag>
       )}
       {type && <TypeTag type={type} />}
       {item === element && tag !== undefined && <ExtensionTag id={tag} />}

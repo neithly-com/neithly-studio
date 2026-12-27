@@ -716,7 +716,6 @@
     "mergedClean": "Merged without a conflict with the code of the branch.",
     "savedMerged": "Saved, merged with what someone else saved in this file.",
     "savedMergedConflicts": "Saved, merged with what someone else saved in this file. Some lines were changed by both: settle them before the commit.",
-    "format": "Format of the file",
     "search": "Search in the file",
     "reading": "Reading the file…",
     "toDelete": "This file will be deleted at the next commit.",
