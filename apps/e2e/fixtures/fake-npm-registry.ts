@@ -52,6 +52,7 @@ async function relay(path: string, accept: string | undefined, response: ServerR
     const upstream = await fetch(`https://registry.npmjs.org${path}`, {
       headers: accept === undefined ? {} : { accept },
     });
+    console.log(`Relayed to the real registry: ${path}`);
     response.statusCode = upstream.status;
     response.setHeader("Content-Type", upstream.headers.get("content-type") ?? "application/json");
     response.end(Buffer.from(await upstream.arrayBuffer()));
