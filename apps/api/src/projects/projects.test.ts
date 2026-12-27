@@ -2793,6 +2793,9 @@ describe("the projects of the platform and their environments", () => {
       return { projectId: body.id as string, environmentId, idOf };
     }
 
+    /** A project whose Staging deploys one API, of revision 2. */
+    const deployedApi = () => deployedAt([{ slug: "api", url: `${adminUrl}/r2/api` }]);
+
     let secrets: { mockResolvedValue: (value: Map<string, Set<string>>) => unknown };
     beforeEach(() => {
       app.get(EnvironmentHealthService).forget();
@@ -2958,9 +2961,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("relays the filters of revision 3 as they are, and their facets", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const base = `/projects/${projectId}/environments/${environmentId}`;
       const filter = {
         workflow: "a,b",
@@ -3010,9 +3011,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("relays the tables of revision 6, the values of an enum too, and a page of rows with its query as it is", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const base = `/projects/${projectId}/environments/${environmentId}`;
       const query = {
         limit: "20",
@@ -3040,9 +3039,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("relays the statistics of revision 8, each with its window as it is", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const base = `/projects/${projectId}/environments/${environmentId}/stats`;
       const query = {
         from: "2026-11-10T09:00:00.000Z",
@@ -3086,9 +3083,7 @@ describe("the projects of the platform and their environments", () => {
 
     it("relays the calls run in the request, and why the last ones did not succeed", async () => {
       mode = "called";
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const base = `/projects/${projectId}/environments/${environmentId}/calls`;
 
       expect((await api().get(base).expect(200)).body).toEqual(calls);
@@ -3143,9 +3138,7 @@ describe("the projects of the platform and their environments", () => {
       ["no row asked", "errors", "from=2026-11-10T09:00:00Z&limit=0"],
       ["more than 50 rows", "steps", "from=2026-11-10T09:00:00Z&limit=51"],
     ])("refuses statistics with %s, before asking the project", async (_name, route, query) => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
 
       await api()
         .get(`/projects/${projectId}/environments/${environmentId}/stats/${route}?${query}`)
@@ -3154,9 +3147,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("answers 400 with the words of the project when it refuses a window", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
 
       const { body } = await api()
         .get(
@@ -3215,9 +3206,7 @@ describe("the projects of the platform and their environments", () => {
       ["no line asked", "logs", "limit=0"],
       ["more than 500 lines", "logs", "limit=501"],
     ])("refuses a read of an API with %s, before asking it", async (_name, route, query) => {
-      const { projectId, environmentId, idOf } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId, idOf } = await deployedApi();
 
       await api()
         .get(
@@ -3270,9 +3259,7 @@ describe("the projects of the platform and their environments", () => {
         `filter=${encodeURIComponent(JSON.stringify(Array.from({ length: 21 }, () => ({ column: "id", op: "notNull" }))))}`,
       ],
     ])("refuses a page of rows with %s", async (_name, table, query) => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
 
       await api()
         .get(`/projects/${projectId}/environments/${environmentId}/tables/${table}/rows?${query}`)
@@ -3281,9 +3268,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("never gives a reader what a private column holds, nor sorts or filters on it", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
       const status = tables.tables[0]!.columns[2]!;
       status.private = true;
@@ -3309,9 +3294,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("gives only the columns asked for, and refuses a secret one asked for by name", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
       rows.rows[0]!.status = "paid";
       onTestFinished(() => void delete rows.rows[0]!.status);
@@ -3326,9 +3309,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("never gives anybody what a secret column of a module holds, in a page, a write or the tables", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const base = `/projects/${projectId}/environments/${environmentId}`;
       // The signed-in account of the tests is an admin: the strictest rule is the one under test.
       secrets.mockResolvedValue(new Map([["orders", new Set(["status"])]]));
@@ -3353,9 +3334,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("relays a row added, changed or deleted, its body as it is, each sent once", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
       const other = randomUUID();
 
@@ -3404,9 +3383,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("refuses to write the rows of a protected environment, without asking it", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       await db
         .update(environmentsTable)
         .set({ protected: true })
@@ -3440,9 +3417,7 @@ describe("the projects of the platform and their environments", () => {
     describe("the access of a person who signs in to the applications (revision 26)", () => {
       /** A protected environment, where the rows are read only, and the address of its people. */
       async function protectedPeople() {
-        const { projectId, environmentId } = await deployedAt([
-          { slug: "api", url: `${adminUrl}/r2/api` },
-        ]);
+        const { projectId, environmentId } = await deployedApi();
         await db
           .update(environmentsTable)
           .set({ protected: true })
@@ -3628,9 +3603,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("relays a project that does not write its data, or refuses the values sent", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
 
       mode = "writes-closed";
@@ -3654,9 +3627,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("relays rows added by the hundred (revision 15), their body as it is, sent once", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
 
       const added = await api()
@@ -3682,9 +3653,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("relays a filter by a list of values (revision 15) as it is", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const filter = JSON.stringify([{ column: "id", op: "in", value: [RUN, randomUUID()] }]);
 
       const { body } = await api()
@@ -3699,9 +3668,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("relays grouped filters (revision 24) as they are", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
       const filter = JSON.stringify([
         {
@@ -3721,9 +3688,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("relays a filter duplicate (revision 29) as it is, and says to regenerate a project before it", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
       const filter = JSON.stringify([
         { column: "status", op: "duplicate", value: { with: ["id"], ignoreCase: true } },
@@ -3738,9 +3703,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("says to regenerate a project before revision 29 asked a filter duplicate, and asks it nothing", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
       mode = "before-15";
       const filter = JSON.stringify([{ column: "status", op: "duplicate" }]);
@@ -3754,9 +3717,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("says to regenerate a project before revision 15 asked rows by the hundred or a filter by a list, and asks it neither", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const orders = `/projects/${projectId}/environments/${environmentId}/tables/orders/rows`;
       mode = "before-15";
       const filter = JSON.stringify([{ column: "id", op: "in", value: [RUN] }]);
@@ -3815,9 +3776,7 @@ describe("the projects of the platform and their environments", () => {
     ] as const)(
       "refuses a write with %s, without asking the project",
       async (_name, method, table, body) => {
-        const { projectId, environmentId } = await deployedAt([
-          { slug: "api", url: `${adminUrl}/r2/api` },
-        ]);
+        const { projectId, environmentId } = await deployedApi();
 
         const request = api();
         await request[method](
@@ -3837,9 +3796,7 @@ describe("the projects of the platform and their environments", () => {
     ])(
       "refuses rows added by the hundred with %s, without asking the project",
       async (_name, body) => {
-        const { projectId, environmentId } = await deployedAt([
-          { slug: "api", url: `${adminUrl}/r2/api` },
-        ]);
+        const { projectId, environmentId } = await deployedApi();
 
         await api()
           .post(`/projects/${projectId}/environments/${environmentId}/tables/orders/rows/batch`)
@@ -3857,9 +3814,7 @@ describe("the projects of the platform and their environments", () => {
       ["a sort it does not know", "sort=name"],
       ["a version that is no number", "version=v2"],
     ])("refuses a filter with %s", async (_name, query) => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
 
       await api()
         .get(`/projects/${projectId}/environments/${environmentId}/runs?${query}`)
@@ -3868,9 +3823,7 @@ describe("the projects of the platform and their environments", () => {
     });
 
     it("shares one health between the callers of the same 5 s", async () => {
-      const { projectId, environmentId } = await deployedAt([
-        { slug: "api", url: `${adminUrl}/r2/api` },
-      ]);
+      const { projectId, environmentId } = await deployedApi();
       const path = `/projects/${projectId}/environments/${environmentId}/health`;
 
       await Promise.all([api().get(path).expect(200), api().get(path).expect(200)]);

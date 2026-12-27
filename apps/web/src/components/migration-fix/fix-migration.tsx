@@ -1,6 +1,5 @@
-import { servesFeature } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,7 +7,6 @@ import { useTranslation } from "react-i18next";
 import {
   getListJobsQueryKey,
   getReadDevQueryKey,
-  useReadEnvironmentHealth,
   startMigrations,
   useTryMigrations,
 } from "#src/api/generated/api";
@@ -21,9 +19,8 @@ import {
 } from "#src/components/confirmation";
 import { FormError } from "#src/components/form";
 import { LoadError, Loading } from "#src/components/load-state";
+import { FixBlockerRow } from "#src/components/migration-fix/fix-blocker-row";
 import {
-  actionsOf,
-  type Action,
   type Choice,
   type ColumnBlocker,
   defaultChoice,
@@ -34,14 +31,11 @@ import {
   summaryOf,
   valueProblem,
 } from "#src/components/migration-fix/fix-choices";
-import { FixValueField } from "#src/components/migration-fix/fix-value-field";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
-import { Select } from "#src/components/ui/select";
-import { TypeBadge } from "#src/components/ui/type-badge";
 import { WritersOnly } from "#src/components/writers-only";
-import { duplicateRowsLink, type EnvironmentPlace } from "#src/lib/links";
+import type { EnvironmentPlace } from "#src/lib/links";
 
 /** The name of a migration, as its folder says it. */
 const nameOf = (path: string) => path.split("/").at(-2) ?? path;
@@ -68,16 +62,6 @@ export function FixMigration({
     place.projectId,
     { branch },
     { query: { staleTime: 0, gcTime: 0, retry: false } },
-  );
-  // Revision 29 answers the filter that opens the rows: an older project keeps the count, and no link.
-  const health = useReadEnvironmentHealth(place.projectId, place.environmentId, {
-    query: { retry: false },
-  });
-  const opensRows = (health.data?.applications ?? []).some(
-    (application) =>
-      application.state === "up" &&
-      application.features !== undefined &&
-      servesFeature({ features: application.features }, "rows.duplicates"),
   );
   const [choices, setChoices] = useState<ReadonlyMap<string, Choice>>(new Map());
   const [sending, setSending] = useState<"fix" | "undo">();
@@ -241,100 +225,16 @@ export function FixMigration({
                           </span>
                         </th>
                       </tr>
-                      {rows.map((blocker) => {
-                        const choice = choiceOf(blocker);
-                        const wrong =
-                          choice.action === "value" &&
-                          valueProblem(blocker, choice.value) !== undefined;
-                        return (
-                          <tr key={keyOf(blocker)} className="border-b last:border-b-0">
-                            <td className="px-3 py-2">
-                              <span className="flex items-center gap-2">
-                                <span className="font-mono text-xs font-medium">
-                                  {blocker.column}
-                                </span>
-                                {blocker.kind === "duplicate" ? (
-                                  <span className="rounded border px-1.5 text-xs text-muted-foreground">
-                                    {t("uniqueBadge")}
-                                  </span>
-                                ) : (
-                                  <TypeBadge type={blocker.type} />
-                                )}
-                              </span>
-                            </td>
-                            <td className="px-3 py-2 text-muted-foreground">
-                              {blocker.kind === "duplicate"
-                                ? t(
-                                    blocker.ignoreCase
-                                      ? "problem.duplicateCase"
-                                      : "problem.duplicate",
-                                    {
-                                      count: blocker.rows,
-                                    },
-                                  )
-                                : t(`problem.${blocker.kind}`, {
-                                    count: blocker.rows,
-                                    type: blocker.type,
-                                  })}
-                            </td>
-                            <td className="px-3 py-2">
-                              <Select
-                                aria-label={t("action.label", { column: blocker.column })}
-                                wrapperClassName="w-full"
-                                value={choice.action}
-                                disabled={saved || actionsOf(blocker).length === 1}
-                                onChange={(event) =>
-                                  change(blocker, { action: event.target.value as Action })
-                                }
-                              >
-                                {actionsOf(blocker).map((action) => (
-                                  <option key={action} value={action}>
-                                    {t(`action.${action}`)}
-                                  </option>
-                                ))}
-                              </Select>
-                            </td>
-                            <td className="px-3 py-2">
-                              {choice.action === "value" && blocker.kind !== "duplicate" ? (
-                                <FixValueField
-                                  blocker={blocker}
-                                  value={choice.value}
-                                  invalid={wrong}
-                                  onChange={(value) => change(blocker, { value })}
-                                />
-                              ) : (
-                                <span className="flex flex-col gap-1 text-muted-foreground">
-                                  {blocker.kind === "duplicate" && opensRows && (
-                                    <Link
-                                      {...duplicateRowsLink(
-                                        place,
-                                        blocker.table,
-                                        blocker.columns,
-                                        blocker.ignoreCase === true,
-                                      )}
-                                      className="w-fit text-foreground underline underline-offset-2"
-                                    >
-                                      {t("viewRows")}
-                                    </Link>
-                                  )}
-                                  {choice.action === "undo"
-                                    ? t(
-                                        blocker.kind === "duplicate"
-                                          ? "effect.uniqueUndone"
-                                          : "effect.undone",
-                                      )
-                                    : blocker.kind === "reference" && blocker.rows > 0
-                                      ? t("effect.optionalLoses", {
-                                          count: blocker.rows,
-                                          column: blocker.column,
-                                        })
-                                      : t("effect.optionalEmpty")}
-                                </span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
+                      {rows.map((blocker) => (
+                        <FixBlockerRow
+                          key={keyOf(blocker)}
+                          blocker={blocker}
+                          choice={choiceOf(blocker)}
+                          place={place}
+                          disabled={saved}
+                          onChange={(next) => change(blocker, next)}
+                        />
+                      ))}
                     </Fragment>
                   ))}
                 </tbody>

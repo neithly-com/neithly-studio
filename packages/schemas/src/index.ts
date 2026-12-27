@@ -3,6 +3,7 @@
 export { APP_KINDS, familyCan, servesAdmin } from "@repo/extensions";
 export * from "./accounts";
 export * from "./admin";
+export * from "./admin-filters";
 export * from "./element-index";
 export * from "./extension-screens";
 export * from "./extensions";
