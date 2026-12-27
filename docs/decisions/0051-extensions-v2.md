@@ -167,7 +167,8 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   (`renamedFrom`) was refused by the owner. The add of an update lists those names as the project
   has them, beside the changelog of the versions gone through; the person renames when the migration
   is written. `check` compares with the version before in git and refuses a name the changelog does
-  not explain.
+  not explain. Other settings of the same version lose names too (#2021): the preview lists them the
+  same way, `from` and `to` equal, and the console says them beside the settings.
 
 ### Security
 
