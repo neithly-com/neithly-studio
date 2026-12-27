@@ -12,8 +12,7 @@ import {
 import { PERMISSIONS_FILE, ROLES_FILE } from "@repo/extensions/adopt-roles";
 import {
   answerFile,
-  ENGINE_SOURCE,
-  engineFile,
+  engineFiles,
   eventConstant,
   eventName,
   type InstallInput,
@@ -61,6 +60,7 @@ import type {
   AddExtension,
   ExtensionPreview,
   ExtensionRemoval,
+  MovedAddresses,
   ProjectExtensions,
   RemoveProjectExtension,
   SetRouteOverrides,
@@ -80,7 +80,7 @@ import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-cli
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
 
-import { addressChanges } from "./address-changes";
+import { addressChanges, runtimeRewritten } from "./address-changes";
 import { globalPrefixOf } from "./global-prefix";
 import { type ProjectRoute, takenByProject } from "./taken-routes";
 
@@ -288,14 +288,8 @@ export class ProjectExtensionsService {
       globalPrefix,
       addressChanges: addressChanges(result.lock.extensions, {
         prefix: globalPrefix,
-        // The copy of the runtime of the project is rewritten: its routes file differs.
-        rewritten: result.changes.some(
-          (change) =>
-            change.path === `${SDK_FOLDER}/src/nestjs/extension-routes.ts` &&
-            change.content !== null &&
-            existing.has(change.path),
-        ),
-        ...(previous === undefined ? { added: slug } : {}),
+        rewritten: runtimeRewritten(result.changes, existing),
+        ...(previous === undefined ? { except: [slug] } : {}),
         nameOf: (each) => this.nameOf(each),
       }),
       conflicts,
@@ -528,9 +522,20 @@ export class ProjectExtensionsService {
       ...result.warnings,
       ...(await this.callsLeft(projectId, body.branch, slug, lock.extensions[slug])),
     ];
+    const { globalPrefix, addressChanges } = await this.movedAddresses(
+      projectId,
+      body.branch,
+      lock,
+      slug,
+      result.changes,
+      existing,
+      removes,
+    );
     return {
       neededBy,
       removes,
+      globalPrefix,
+      addressChanges,
       files: result.changes.map((change) => ({
         path: change.path,
         change:
@@ -581,6 +586,33 @@ export class ProjectExtensionsService {
    */
   async setOverrides(projectId: string, slug: string, body: SetRouteOverrides) {
     await this.branchCommits.refuseProtected(projectId, body.branch);
+    const { shown, reader, result } = await this.overridesPlan(projectId, slug, body);
+    if (result.problems.length > 0) {
+      throw new RoutesNotChanged(`The routes of ${slug} cannot change so`, result.problems);
+    }
+    const changes = await this.changed(projectId, body.branch, result.changes, reader);
+    const files = await this.toDrafts(projectId, body.branch, shown, changes);
+    return { branch: body.branch, files, extensions: [slug] };
+  }
+
+  /** The extensions whose address moves under the prefix of the project if these routes change. */
+  async previewOverrides(
+    projectId: string,
+    slug: string,
+    body: SetRouteOverrides,
+  ): Promise<MovedAddresses> {
+    await this.branchCommits.refuseProtected(projectId, body.branch);
+    const { result } = await this.overridesPlan(projectId, slug, body);
+    const lock = await this.lockOf(projectId, body.branch);
+    const existing = await this.existingOf(
+      projectId,
+      body.branch,
+      result.changes.filter((change) => change.content !== null).map((change) => change.path),
+    );
+    return this.movedAddresses(projectId, body.branch, lock, slug, result.changes, existing, []);
+  }
+
+  private async overridesPlan(projectId: string, slug: string, body: SetRouteOverrides) {
     const shown = await this.drafts.shown(projectId, body.branch);
     const reader = async (path: string) => (await shown.read(path))?.content;
     const project = await this.projectFiles(projectId, body.branch, [slug], [], reader);
@@ -590,12 +622,38 @@ export class ProjectExtensionsService {
       projectFile: (path) => project.get(path),
       sdkFiles: sdkFiles(),
     });
-    if (result.problems.length > 0) {
-      throw new RoutesNotChanged(`The routes of ${slug} cannot change so`, result.problems);
-    }
-    const changes = await this.changed(projectId, body.branch, result.changes, reader);
-    const files = await this.toDrafts(projectId, body.branch, shown, changes);
-    return { branch: body.branch, files, extensions: [slug] };
+    return { shown, reader, result };
+  }
+
+  /**
+   * The prefix of the project and the extensions left whose routes answer elsewhere once the
+   * runtime is rewritten, `slug` being the extension the operation is about (its applications say
+   * where the prefix is read) and `except` the ones it removes.
+   */
+  private async movedAddresses(
+    projectId: string,
+    branch: string,
+    lock: Lock,
+    slug: string,
+    changes: readonly { path: string; content: string | null }[],
+    existing: ReadonlySet<string>,
+    except: readonly string[],
+  ): Promise<MovedAddresses> {
+    const globalPrefix = await this.globalPrefix(
+      projectId,
+      branch,
+      lock.extensions[slug]?.apps ?? [],
+      (path) => this.read(projectId, branch, path),
+    );
+    return {
+      globalPrefix,
+      addressChanges: addressChanges(lock.extensions, {
+        prefix: globalPrefix,
+        rewritten: runtimeRewritten(changes, existing),
+        except,
+        nameOf: (each) => this.nameOf(each),
+      }),
+    };
   }
 
   /**
@@ -1318,14 +1376,11 @@ export class ProjectExtensionsService {
           "src/extensions.ts",
         ].map((file) => `apps/${folder}/${file}`),
       ),
-      // Whether the application has the engine the events of an extension go to.
-      ...[...folders].map(engineFile),
+      ...engineFiles(folders),
       // What the project answers itself: a file that is there is never written again.
       ...[...folders].flatMap((folder) =>
         Object.keys(lock.services ?? {}).map((service) => answerFile(folder, service)),
       ),
-      // Whether that engine can run a workflow for an extension: the code of the tool may be older.
-      ENGINE_SOURCE,
     ];
     const read = reader ?? ((path: string) => this.read(projectId, branch, path));
     const files = new Map<string, string>();

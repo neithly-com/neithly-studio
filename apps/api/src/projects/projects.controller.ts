@@ -33,18 +33,10 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import type { AdminTarget } from "@repo/environment-reader";
-import { asQuery, needsRevision3, routesOf } from "@repo/environment-reader";
+import { asQuery, routesOf } from "@repo/environment-reader";
 import {
-  adminEngineSchema,
-  adminRunFacetsSchema,
   applicationRoutesSchema,
-  adminCallProblemsSchema,
-  adminCallsSchema,
-  adminMetaSchema,
-  adminRunSchema,
   adminDeletedSchema,
-  adminDurationStatsSchema,
-  adminErrorStatsSchema,
   adminLogsQuerySchema,
   adminLogsSchema,
   adminMetricsQuerySchema,
@@ -52,13 +44,7 @@ import {
   adminInsertedRowsSchema,
   adminRowSchema,
   adminRowsSchema,
-  adminRunStatsSchema,
-  adminRunsSchema,
-  adminStepSchema,
-  adminStepStatsSchema,
   adminTablesSchema,
-  adminWorkflowsSchema,
-  callProblemsQuerySchema,
   createProjectSchema,
   deleteRowsSchema,
   environmentErrorSchema,
@@ -79,16 +65,8 @@ import {
   LOG_LEVELS,
   METRIC_WINDOWS,
   MAX_LOG_LINES,
-  RUN_SORTS,
   MAX_ROWS,
-  MAX_STAT_ROWS,
-  rankedStatsQuerySchema,
   rowsQuerySchema,
-  RUN_STATUSES,
-  runConditionsSchema,
-  STAT_BUCKETS,
-  statsQuerySchema,
-  stepStatsQuerySchema,
   saveEnvironmentSchema,
   tableNameSchema,
   updateRowSchema,
@@ -102,15 +80,13 @@ import { AdminClient, EnvironmentErrorFilter } from "#src/projects/environments/
 import { documentationPage } from "#src/projects/environments/documentation-page";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
 import { EnvironmentVariablesService } from "#src/projects/environments/environment-variables.service";
+import { OnAnEnvironment, readByBrowser } from "#src/projects/environments/on-an-environment";
 import { SecretColumnsService } from "#src/projects/environments/secret-columns.service";
 import { invalid, OnAProject } from "#src/projects/on-a-project";
 import { ProjectsService } from "#src/projects/projects.service";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
-import { refuse } from "#src/refusals";
-
-/** The most runs the platform asks for in a page. */
-const MAX_RUNS_PER_PAGE = 100;
+import { missing, refuse } from "#src/refusals";
 
 const projectParams = z.object({ projectId: z.uuid() });
 const projectImageParams = projectParams.extend({ kind: z.enum(PROJECT_IMAGE_KINDS) });
@@ -125,73 +101,8 @@ interface ImageAnswer extends HeadersAnswer {
   status(code: number): unknown;
 }
 const environmentParams = projectParams.extend({ environmentId: z.uuid() });
-const runParams = environmentParams.extend({ runId: z.uuid() });
 const deploymentParams = environmentParams.extend({ applicationId: z.uuid() });
-const stepParams = runParams.extend({ key: z.string().min(1) });
 const tableParams = environmentParams.extend({ table: tableNameSchema });
-const runsQuery = runConditionsSchema.extend({
-  sort: z.enum(RUN_SORTS).optional(),
-  order: z.enum(["asc", "desc"]).optional(),
-  after: z.uuid().optional(),
-  limit: z.coerce.number().int().min(1).max(MAX_RUNS_PER_PAGE).optional(),
-});
-
-/** The conditions of a filter of runs, as OpenAPI says them. */
-const RUN_CONDITIONS = [
-  ApiQuery({
-    name: "workflow",
-    required: false,
-    description: "One slug, or several with commas (revision 3)",
-    schema: { type: "string" },
-  }),
-  ApiQuery({
-    name: "status",
-    required: false,
-    description: `One status, or several with commas (revision 3): ${RUN_STATUSES.join(", ")}`,
-    schema: { type: "string" },
-  }),
-  ApiQuery({ name: "version", required: false, schema: { type: "string" } }),
-  ApiQuery({ name: "from", required: false, schema: { type: "string", format: "date-time" } }),
-  ApiQuery({ name: "to", required: false, schema: { type: "string", format: "date-time" } }),
-  ApiQuery({ name: "minDuration", required: false, schema: { type: "string" } }),
-  ApiQuery({ name: "maxDuration", required: false, schema: { type: "string" } }),
-  ApiQuery({ name: "error", required: false, schema: { type: "string" } }),
-  ApiQuery({ name: "step", required: false, schema: { type: "string" } }),
-  ApiQuery({ name: "input", required: false, schema: { type: "string" } }),
-];
-
-/** Revision 8: the window of the statistics, its buckets from `from` on. */
-const STAT_WINDOW = [
-  ApiQuery({
-    name: "from",
-    required: true,
-    description: "Where the window starts, and its first bucket",
-    schema: { type: "string", format: "date-time" },
-  }),
-  ApiQuery({
-    name: "to",
-    required: false,
-    description: "Where it ends: now by the clock of the project when not given",
-    schema: { type: "string", format: "date-time" },
-  }),
-  ApiQuery({
-    name: "workflow",
-    required: false,
-    description: "One slug, or several with commas",
-    schema: { type: "string" },
-  }),
-];
-const STAT_BUCKET = ApiQuery({
-  name: "bucket",
-  required: false,
-  description: "The size of each bucket: an hour when not given",
-  schema: { type: "string", enum: [...STAT_BUCKETS] },
-});
-const STAT_LIMIT = ApiQuery({
-  name: "limit",
-  required: false,
-  schema: { type: "integer", minimum: 1, maximum: MAX_STAT_ROWS },
-});
 
 /** Revision 9: what the end of the log of an API is read by. */
 const LOG_QUERY = [
@@ -232,30 +143,12 @@ const LOG_QUERY = [
   }),
 ];
 
-/** Local (ADR 0020): the browser reads it on the machine of its developer, never the platform. */
-const readByBrowser = ApiConflictResponse({
-  description: "The environment is read by the browser (Local): the platform never calls it",
-});
-
 /**
  * A route that relays what the admin API of an environment answers about it. It is not
  * serialized again: AdminClient.get gives what `schema` read of the answer, and nothing else.
  */
 const RelaysAnEnvironment = (schema: z.ZodType, id: string, ...more: string[]) =>
-  applyDecorators(
-    readByBrowser,
-    OnAProject(
-      "No such project or environment, or no such run or step in it",
-      "projectId",
-      "environmentId",
-      ...more,
-    ),
-    ApiFailedDependencyResponse({
-      description: "The environment does not answer, refuses the key, or answers otherwise",
-      standardSchema: environmentErrorSchema.meta({ id: "EnvironmentError" }),
-    }),
-    ApiOkResponse({ standardSchema: schema.meta({ id }) }),
-  );
+  applyDecorators(OnAnEnvironment(...more), ApiOkResponse({ standardSchema: schema.meta({ id }) }));
 
 /**
  * A route that sends a write to the admin API of an environment (revision 6, the rows of a table):
@@ -454,198 +347,6 @@ export class ProjectsController {
       // After a failure too, which may come once the save is committed.
       this.health.forgetHealth(params.environmentId);
     }
-  }
-
-  /** The revision of the admin API the environment serves, and what it adds. */
-  @Get(":projectId/environments/:environmentId/meta")
-  @RelaysAnEnvironment(adminMetaSchema, "AdminMeta")
-  async readEnvironmentMeta(
-    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
-  ) {
-    return this.health.read(params, (target) => this.admin.meta(target));
-  }
-
-  /** Its workflows, with the active runs only from revision 1: the full count reads every run. */
-  @Get(":projectId/environments/:environmentId/workflows")
-  @RelaysAnEnvironment(adminWorkflowsSchema, "AdminWorkflows")
-  async listEnvironmentWorkflows(
-    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
-  ) {
-    const { workflows } = await this.health.read(params, (target) => this.admin.workflows(target));
-    return { workflows };
-  }
-
-  /** How its engine is doing: from revision 1, a 424 `outdated` before. */
-  @Get(":projectId/environments/:environmentId/engine")
-  @RelaysAnEnvironment(adminEngineSchema, "AdminEngine")
-  async readEnvironmentEngine(
-    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
-  ) {
-    return this.health.read(params, async (target) => {
-      await this.admin.require(target, "engine");
-      return this.admin.get(target, "engine", adminEngineSchema);
-    });
-  }
-
-  /** Revision 25: how the calls of the workflows run in the request ended, over the last hours. */
-  @Get(":projectId/environments/:environmentId/calls")
-  @RelaysAnEnvironment(adminCallsSchema, "AdminCalls")
-  async listEnvironmentCalls(
-    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
-  ) {
-    return this.health.read(params, async (target) => {
-      await this.admin.require(target, "calls");
-      return this.admin.get(target, "calls", adminCallsSchema);
-    });
-  }
-
-  /** Revision 25: why the last calls of a workflow were refused or failed, the newest first. */
-  @Get(":projectId/environments/:environmentId/calls/problems")
-  @RelaysAnEnvironment(adminCallProblemsSchema, "AdminCallProblems")
-  @ApiQuery({ name: "workflow", required: true, schema: { type: "string" } })
-  async listEnvironmentCallProblems(
-    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
-    @Query({ schema: callProblemsQuerySchema }) query: z.output<typeof callProblemsQuerySchema>,
-  ) {
-    return this.health.read(params, async (target) => {
-      await this.admin.require(target, "calls");
-      return this.admin.get(target, "calls/problems", adminCallProblemsSchema, {
-        query: asQuery(query),
-      });
-    });
-  }
-
-  /** A 400 of the project, a filter it refuses, is answered as a 400. */
-  @Get(":projectId/environments/:environmentId/runs")
-  @RelaysAnEnvironment(adminRunsSchema, "AdminRuns")
-  @applyDecorators(...RUN_CONDITIONS)
-  @ApiQuery({ name: "sort", required: false, schema: { type: "string", enum: [...RUN_SORTS] } })
-  @ApiQuery({ name: "order", required: false, schema: { type: "string", enum: ["asc", "desc"] } })
-  @ApiQuery({ name: "after", required: false, schema: { type: "string", format: "uuid" } })
-  @ApiQuery({
-    name: "limit",
-    required: false,
-    schema: { type: "integer", minimum: 1, maximum: MAX_RUNS_PER_PAGE },
-  })
-  async listEnvironmentRuns(
-    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
-    @Query({ schema: runsQuery }) query: z.output<typeof runsQuery>,
-  ) {
-    return this.health.read(params, async (target) => {
-      if (needsRevision3(query)) {
-        await this.admin.require(target, "runs.filters");
-      }
-      return this.admin.get(target, "runs", adminRunsSchema, {
-        query: asQuery(query),
-        on400: "relay",
-      });
-    });
-  }
-
-  /** Revision 3: how many runs a filter keeps by status, by workflow and by version. */
-  @Get(":projectId/environments/:environmentId/runs/facets")
-  @RelaysAnEnvironment(adminRunFacetsSchema, "AdminRunFacets")
-  @applyDecorators(...RUN_CONDITIONS)
-  async readEnvironmentRunFacets(
-    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
-    @Query({ schema: runConditionsSchema }) query: z.output<typeof runConditionsSchema>,
-  ) {
-    return this.health.read(params, async (target) => {
-      await this.admin.require(target, "runs.facets");
-      return this.admin.get(target, "runs/facets", adminRunFacetsSchema, {
-        query: asQuery(query),
-        on400: "relay",
-      });
-    });
-  }
-
-  @Get(":projectId/environments/:environmentId/runs/:runId")
-  @RelaysAnEnvironment(adminRunSchema, "AdminRun", "runId")
-  async readEnvironmentRun(@Param({ schema: runParams }) params: z.output<typeof runParams>) {
-    return this.health.read(params, (target) =>
-      this.admin.get(target, `runs/${params.runId}`, adminRunSchema, { on404: "resource" }),
-    );
-  }
-
-  @Get(":projectId/environments/:environmentId/runs/:runId/steps/:key")
-  @RelaysAnEnvironment(adminStepSchema, "AdminStep", "runId")
-  @ApiParam({ name: "key", required: true, schema: { type: "string" } })
-  async readEnvironmentStep(@Param({ schema: stepParams }) params: z.output<typeof stepParams>) {
-    const path = `runs/${params.runId}/steps/${encodeURIComponent(params.key)}`;
-    return this.health.read(params, (target) =>
-      this.admin.get(target, path, adminStepSchema, { on404: "resource" }),
-    );
-  }
-
-  /**
-   * Revision 8: the runs started in each bucket of a window, by workflow and by how they ended so
-   * far. A window the project refuses (it ends before it starts, too many buckets) is a 400.
-   */
-  @Get(":projectId/environments/:environmentId/stats/runs")
-  @RelaysAnEnvironment(adminRunStatsSchema, "AdminRunStats")
-  @applyDecorators(...STAT_WINDOW, STAT_BUCKET)
-  async readEnvironmentRunStats(
-    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
-    @Query({ schema: statsQuerySchema }) query: z.output<typeof statsQuerySchema>,
-  ) {
-    return this.health.read(params, async (target) => {
-      await this.admin.require(target, "stats");
-      return this.admin.get(target, "stats/runs", adminRunStatsSchema, {
-        query: asQuery(query),
-        on400: "relay",
-      });
-    });
-  }
-
-  /** Revision 8: how long the runs of each bucket lasted once ended, in all and active. */
-  @Get(":projectId/environments/:environmentId/stats/durations")
-  @RelaysAnEnvironment(adminDurationStatsSchema, "AdminDurationStats")
-  @applyDecorators(...STAT_WINDOW, STAT_BUCKET)
-  async readEnvironmentDurationStats(
-    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
-    @Query({ schema: statsQuerySchema }) query: z.output<typeof statsQuerySchema>,
-  ) {
-    return this.health.read(params, async (target) => {
-      await this.admin.require(target, "stats");
-      return this.admin.get(target, "stats/durations", adminDurationStatsSchema, {
-        query: asQuery(query),
-        on400: "relay",
-      });
-    });
-  }
-
-  /** Revision 8: the slowest steps of the code in a window, by their 95th percentile. */
-  @Get(":projectId/environments/:environmentId/stats/steps")
-  @RelaysAnEnvironment(adminStepStatsSchema, "AdminStepStats")
-  @applyDecorators(...STAT_WINDOW, STAT_LIMIT)
-  async readEnvironmentStepStats(
-    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
-    @Query({ schema: stepStatsQuerySchema }) query: z.output<typeof stepStatsQuerySchema>,
-  ) {
-    return this.health.read(params, async (target) => {
-      await this.admin.require(target, "stats");
-      return this.admin.get(target, "stats/steps", adminStepStatsSchema, {
-        query: asQuery(query),
-        on400: "relay",
-      });
-    });
-  }
-
-  /** Revision 8: the failures of a window, grouped by workflow, step and error. */
-  @Get(":projectId/environments/:environmentId/stats/errors")
-  @RelaysAnEnvironment(adminErrorStatsSchema, "AdminErrorStats")
-  @applyDecorators(...STAT_WINDOW, STAT_BUCKET, STAT_LIMIT)
-  async readEnvironmentErrorStats(
-    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
-    @Query({ schema: rankedStatsQuerySchema }) query: z.output<typeof rankedStatsQuerySchema>,
-  ) {
-    return this.health.read(params, async (target) => {
-      await this.admin.require(target, "stats");
-      return this.admin.get(target, "stats/errors", adminErrorStatsSchema, {
-        query: asQuery(query),
-        on400: "relay",
-      });
-    });
   }
 
   /** Revision 6: the tables of the code of the project, which its APIs share, and their keys. */
@@ -871,7 +572,7 @@ export class ProjectsController {
       (item) => item.applicationId === params.applicationId,
     );
     if (!(deployed && servesAdmin(deployed))) {
-      throw refuse.notFound("no_api_deployed", "No API of this id is deployed in this environment");
+      throw missing("apiDeployed");
     }
     // A production API opens its documentation to its admin key only: sent in the header, as the
     // admin API takes it. None kept (or one that no longer fits the address): asked without, as an

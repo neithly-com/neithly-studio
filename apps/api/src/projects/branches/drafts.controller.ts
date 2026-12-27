@@ -61,6 +61,7 @@ import { z } from "zod";
 
 import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { ForReaders } from "#src/accounts/signed-in.guard";
+import { DraftMigrationsService } from "#src/projects/branches/draft-migrations.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { PiecesService } from "#src/projects/branches/pieces.service";
 import { commitAuthorOf } from "#src/projects/repository/commit-author";
@@ -99,6 +100,7 @@ const OnTheDrafts = () =>
 export class DraftsController {
   constructor(
     @Inject(DraftsService) private readonly drafts: DraftsService,
+    @Inject(DraftMigrationsService) private readonly migrations: DraftMigrationsService,
     @Inject(PiecesService) private readonly pieces: PiecesService,
   ) {}
 
@@ -363,7 +365,7 @@ export class DraftsController {
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Body({ schema: startMigrationsSchema }) body: z.output<typeof startMigrationsSchema>,
   ) {
-    return this.drafts.migrate(projectId, body);
+    return this.migrations.migrate(projectId, body);
   }
 
   /**
@@ -380,7 +382,7 @@ export class DraftsController {
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Query({ schema: branchQuery }) query: z.output<typeof branchQuery>,
   ) {
-    return this.drafts.blockingMigrations(projectId, query.branch);
+    return this.migrations.blockingMigrations(projectId, query.branch);
   }
 
   /**
@@ -396,7 +398,7 @@ export class DraftsController {
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Query({ schema: branchQuery }) query: z.output<typeof branchQuery>,
   ) {
-    return this.drafts.tryMigrations(projectId, query.branch);
+    return this.migrations.tryMigrations(projectId, query.branch);
   }
 
   /**
@@ -413,6 +415,6 @@ export class DraftsController {
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
     @Body({ schema: startLockfileSchema }) body: z.output<typeof startLockfileSchema>,
   ) {
-    return this.drafts.lock(projectId, body);
+    return this.migrations.lock(projectId, body);
   }
 }

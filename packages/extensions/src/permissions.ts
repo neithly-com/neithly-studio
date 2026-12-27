@@ -3,6 +3,7 @@ import { engineVersion, type Extension, toolEngine } from "./extension";
 import { hookPoint } from "./index";
 import type { Plan, PlanOperation } from "./plan";
 import { ANSWERS_POINT } from "./services";
+import { workflowName, WORKFLOWS_POINT } from "./workflow-files";
 
 type Announced = {
   /** The list of `permissions` that names it. */
@@ -25,6 +26,8 @@ export function announcedBy(operation: PlanOperation): Announced {
       return { list: "hooks", name: operation.at, point: operation.at };
     case "event":
       return { list: "events", name: eventName(operation.file), point: EVENTS_POINT };
+    case "workflow":
+      return { list: "workflows", name: workflowName(operation.file), point: WORKFLOWS_POINT };
     case "call":
       return { list: "workflows", name: operation.workflow, point: CALL_POINT };
     case "ask":

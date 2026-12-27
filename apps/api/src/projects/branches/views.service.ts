@@ -12,7 +12,7 @@ import type { z } from "zod";
 import { DB } from "#src/database";
 import { isUniqueViolation } from "#src/postgres-errors";
 import { lockProject } from "#src/projects/project-rows";
-import { refuse } from "#src/refusals";
+import { found, missing, refuse } from "#src/refusals";
 
 /** The unique index of the names of the views of a project, which drizzle-kit names. */
 const VIEW_NAME = "saved_views_project_id_name_index";
@@ -44,13 +44,13 @@ export class ViewsService {
   constructor(@Inject(DB) private readonly db: Db) {}
 
   private async exists(projectId: string) {
-    const [project] = await this.db
-      .select({ id: projectsTable.id })
-      .from(projectsTable)
-      .where(eq(projectsTable.id, projectId));
-    if (!project) {
-      throw refuse.notFound("no_such_project", "No such project");
-    }
+    found(
+      await this.db
+        .select({ id: projectsTable.id })
+        .from(projectsTable)
+        .where(eq(projectsTable.id, projectId)),
+      "project",
+    );
   }
 
   async list(projectId: string) {
@@ -92,17 +92,17 @@ export class ViewsService {
 
   async save(projectId: string, viewId: string, body: z.output<typeof saveViewSchema>) {
     try {
-      const [row] = await this.db
-        .update(savedViewsTable)
-        .set({
-          ...(body.name === undefined ? {} : { name: body.name }),
-          ...(body.query === undefined ? {} : { query: body.query }),
-        })
-        .where(and(eq(savedViewsTable.id, viewId), eq(savedViewsTable.projectId, projectId)))
-        .returning();
-      if (!row) {
-        throw refuse.notFound("no_such_view", "No such view in this project");
-      }
+      const row = found(
+        await this.db
+          .update(savedViewsTable)
+          .set({
+            ...(body.name === undefined ? {} : { name: body.name }),
+            ...(body.query === undefined ? {} : { query: body.query }),
+          })
+          .where(and(eq(savedViewsTable.id, viewId), eq(savedViewsTable.projectId, projectId)))
+          .returning(),
+        "view",
+      );
       return viewOf(row);
     } catch (error) {
       throw conflictOf(error, body.name) ?? error;
@@ -115,7 +115,7 @@ export class ViewsService {
       .where(and(eq(savedViewsTable.id, viewId), eq(savedViewsTable.projectId, projectId)))
       .returning({ id: savedViewsTable.id });
     if (removed.length === 0) {
-      throw refuse.notFound("no_such_view", "No such view in this project");
+      throw missing("view");
     }
   }
 }

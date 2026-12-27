@@ -1,5 +1,5 @@
-import { importsOf, placedTokens, tokensOf } from "./event-files";
 import type { Lock } from "./lock";
+import { importsOf, placedTokens, tokensOf } from "./source-tokens";
 
 /**
  * The services an extension asks of the project (ADR 0104), read from its text without running it:

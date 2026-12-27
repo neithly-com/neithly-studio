@@ -26,7 +26,7 @@ import { AvatarsService } from "#src/accounts/avatars.service";
 import { SecurityLog } from "#src/accounts/security-log";
 import { agentOf, clearedSessionCookie, sessionTokenOf } from "#src/accounts/session-cookie";
 import { type SignedInRequest, signedInAccount } from "#src/accounts/signed-in.guard";
-import { refuse } from "#src/refusals";
+import { missing } from "#src/refusals";
 import { Route } from "#src/routes/route";
 
 /** A person reads their own log whole, as before: the newest hundred. */
@@ -126,7 +126,7 @@ export class AccountSettingsController {
     if (
       !(await this.settings.closeSession(signedInAccount(request), sessionId, agentOf(request)))
     ) {
-      throw refuse.notFound("no_such_session", "No such session");
+      throw missing("session");
     }
   }
 
@@ -182,7 +182,7 @@ export class AccountSettingsController {
     @Res() response: ServerResponse,
   ) {
     const avatar = await this.avatars.read(accountId);
-    if (!avatar) throw refuse.notFound("no_such_avatar", "No image");
+    if (!avatar) throw missing("avatar");
     if (avatar.kind === "redirect") {
       response.writeHead(302, { location: avatar.url, "cache-control": "private, max-age=3600" });
     } else {
