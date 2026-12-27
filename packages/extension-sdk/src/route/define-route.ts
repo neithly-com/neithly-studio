@@ -17,6 +17,9 @@ export type Access = "public" | "key" | "user" | { role: string };
  */
 export type RouteAccess = Extract<Access, string>;
 
+/** What a project may set over the access of a route: `closed` answers nobody, a role included. */
+export type ProjectAccess = Access | "closed";
+
 /** Requests per window, by caller address. */
 export type RateLimit = { requests: number; seconds: number };
 

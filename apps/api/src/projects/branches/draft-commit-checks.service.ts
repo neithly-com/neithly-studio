@@ -1,10 +1,12 @@
+import { isDeepStrictEqual } from "node:util";
+
 import { Inject, Injectable } from "@nestjs/common";
 import { type Db, draftsTable } from "@repo/db";
 import { SDK_FOLDER } from "@repo/extensions/apply";
 import { LOCK_FILE, readLock } from "@repo/extensions/lock";
 import { findSecrets } from "@repo/schemas";
 import { scriptRuleRefusal } from "@repo/schemas/builds";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { DB } from "#src/database";
 import {
@@ -17,6 +19,9 @@ import { type KeyUse, KeyWarnings } from "#src/projects/confirmations/key-warnin
 import { ExecutorClient, ExecutorError, isMissing } from "#src/projects/repository/executor-client";
 import { isIgnored } from "#src/projects/repository/ignored-paths";
 import { refuse } from "#src/refusals";
+
+/** The list of the extensions an app runs, which the tool writes. */
+const APP_EXTENSIONS = /^apps\/[^/]+\/src\/extensions\.ts$/;
 
 /** Who commits: what the commit may hold, and which warnings it may go past, depend on it. */
 export interface Committer {
@@ -121,27 +126,36 @@ export class DraftCommitChecks {
   /**
    * A new version of an extension is committed whole (#1711): the lock file alone would say the
    * project has it, and adding it again would find nothing to change. Its `data/` folder is the
-   * person's, committed when they like.
+   * person's, committed when they like. What the project sets on its routes goes the same way: the
+   * lock file, the list of the extensions of an app and the runtime that reads them say one thing.
    */
-  async checkExtensionCommit(
-    projectId: string,
-    branch: string,
-    paths: readonly string[],
-    rows: readonly { path: string; content: string | null }[],
-  ) {
-    const next = rows.find((row) => row.path === LOCK_FILE);
+  async checkExtensionCommit(projectId: string, branch: string, paths: readonly string[]) {
+    if (!paths.some((path) => path === LOCK_FILE || APP_EXTENSIONS.test(path))) return;
+    const held = await this.db
+      .select({
+        path: draftsTable.path,
+        // The text of the lock file alone: the others may be large, and only their path is read.
+        lock: sql<
+          string | null
+        >`case when ${draftsTable.path} = ${LOCK_FILE} then ${draftsTable.content} end`,
+      })
+      .from(draftsTable)
+      .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)));
+    const next = held.find((draft) => draft.path === LOCK_FILE);
     if (next === undefined) return;
     const head = await textOnBranch(this.executor, projectId, branch, LOCK_FILE);
     let before, after;
     try {
       before = readLock(head).extensions;
-      after = readLock(next.content ?? undefined).extensions;
+      after = readLock(next.lock ?? undefined).extensions;
     } catch {
       // A lock file the tool cannot read says nothing of what goes with it.
       return;
     }
     const changed = Object.keys({ ...before, ...after }).filter(
-      (slug) => before[slug]?.version !== after[slug]?.version,
+      (slug) =>
+        before[slug]?.version !== after[slug]?.version ||
+        !isDeepStrictEqual(before[slug]?.overrides, after[slug]?.overrides),
     );
     if (changed.length === 0) return;
     const apps = new Set(
@@ -153,6 +167,7 @@ export class DraftCommitChecks {
       `${SDK_FOLDER}/`,
     ];
     const shared = new Set([
+      LOCK_FILE,
       "pnpm-workspace.yaml",
       "pnpm-lock.yaml",
       "packages/db/package.json",
@@ -168,10 +183,6 @@ export class DraftCommitChecks {
         ].map((file) => `apps/${app}/${file}`),
       ),
     ]);
-    const held = await this.db
-      .select({ path: draftsTable.path })
-      .from(draftsTable)
-      .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)));
     const apart = held.filter(
       ({ path }) =>
         !paths.includes(path) &&

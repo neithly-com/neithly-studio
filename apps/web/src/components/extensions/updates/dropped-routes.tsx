@@ -11,6 +11,7 @@ const ACCESS = {
   public: "routes.accessPublic",
   key: "routes.accessKey",
   user: "routes.accessUser",
+  closed: "routes.accessClosed",
 } as const;
 
 const idOf = ({ extension, route }: Dropped) => `${extension} ${route}`;

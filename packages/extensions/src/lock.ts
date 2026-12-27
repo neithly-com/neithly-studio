@@ -12,7 +12,7 @@ export const LOCK_FILE = "neithly-studio.extensions.json";
 const routeOverride = z.object({
   path: z.string().startsWith("/").optional(),
   access: z
-    .union([z.enum(["public", "key", "user"]), z.object({ role: z.string().min(1) })])
+    .union([z.enum(["public", "key", "user", "closed"]), z.object({ role: z.string().min(1) })])
     .optional(),
   rateLimit: z
     .object({ requests: z.int().positive(), seconds: z.int().positive() })
@@ -219,7 +219,7 @@ export const lockSchema = z.object({
    * event or a workflow (ADR 0097), 7 with a base address (ADR 0103), 8 with a workflow call (ADR
    * 0097), 9 with a service (ADR 0104), 10 with what it asks of the tables (ADR 0100), 11 with an element turned off
    * (ADR 0097), 12 with the workflow « New person », 13 with
-   * a service an extension brings (ADR 0110): a tool from
+   * a service an extension brings (ADR 0110), 14 with a route closed (ADR 0051): a tool from
    * before them refuses the file, where it would drop what it does not know as it writes it back.
    */
   version: z.union([
@@ -236,6 +236,7 @@ export const lockSchema = z.object({
     z.literal(11),
     z.literal(12),
     z.literal(13),
+    z.literal(14),
   ]),
   extensions: z.record(z.string(), lockedExtension),
   /**
@@ -290,6 +291,12 @@ export function lockText(lock: Lock) {
     extensions.some((locked) => (holds(locked) ?? []).length > 0);
   // The highest first: the first that is true is the version.
   const versions: [Lock["version"], boolean][] = [
+    [
+      14,
+      some((locked) =>
+        Object.values({ ...locked.overrides }).filter(({ access }) => access === "closed"),
+      ),
+    ],
     [13, some((locked) => locked.brings)],
     [12, lock.newPerson !== undefined],
     [11, some((locked) => locked.off)],

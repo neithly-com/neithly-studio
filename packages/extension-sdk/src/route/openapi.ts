@@ -51,6 +51,8 @@ export function openApiPathsOf(
   const paths: OpenApiPaths = {};
   for (const mounted of routesToMount(extensions)) {
     const { route, access } = mounted;
+    // It answers nobody: the document says what can be called.
+    if (access === "closed") continue;
     const path = addressOf(mounted);
     const input = route.input ?? {};
     const parameters = [

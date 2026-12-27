@@ -109,6 +109,26 @@ describe("an update of an extension", () => {
     expect(droppedRoutes).toEqual([]);
   });
 
+  it("keeps a route closed, in a lock that a tool from before refuses", () => {
+    const closed = applied(
+      once,
+      planOverrides({
+        slug: KEY,
+        overrides: { "GET /orders/:id": { access: "closed" } },
+        projectFile: (path) => once[path],
+        sdkFiles: [{ path: "src/index.ts", content: "export {};\n" }],
+      }).changes,
+    );
+    const { after, droppedRoutes } = install(file("/orders/:orderId"), closed, { extension });
+    const lock = readLock(after[LOCK_FILE]);
+    expect(lock.version).toBe(14);
+    expect(lock.extensions[KEY]?.overrides).toEqual({
+      "GET /orders/:orderId": { access: "closed" },
+    });
+    expect(after["apps/api/src/extensions.ts"]).toContain('{"access":"closed"}');
+    expect(droppedRoutes).toEqual([]);
+  });
+
   it("is refused when the path the project gave is the one of another route, whatever its names", () => {
     const own = file("/orders/:orderId");
     const files = { ...own, "src/two.route.ts": file("/bought/:key")["src/one.route.ts"] };

@@ -953,7 +953,7 @@ export class DraftsService {
     }
     await this.checks.refuseIgnored(projectId, body.branch, rows, current);
     await this.checks.refuseScriptAllowance(projectId, body.branch, rows, by.admin);
-    await this.checks.checkExtensionCommit(projectId, body.branch, paths, rows);
+    await this.checks.checkExtensionCommit(projectId, body.branch, paths);
     const lockfileChecked = await this.checks.checkPackageCommit(projectId, body.branch, paths);
     await this.checks.refuseWarnings(projectId, body, rows, { commit: status.head, by });
     // The empty `.gitkeep` that « Nouveau dossier » writes holds a folder git would not keep: once

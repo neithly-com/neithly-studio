@@ -61,7 +61,8 @@ table of the people (`auth_users`, ADR 0069), the role of a user is the one that
 `roles` the provider gives, and a blocked person is refused.
 
 The person can override the path, the access and the rate limit of a route after install
-(`overrides`, by `METHOD /path`): the tool keeps them in `neithly-studio.extensions.json`, never in the files
+(`overrides`, by `METHOD /path`), or close it: it then answers nobody (403 `route_closed`) and leaves the
+OpenAPI document. The tool keeps them in `neithly-studio.extensions.json`, never in the files
 of the extension, so an update keeps them.
 
 A handler that throws answers a 500 that says nothing of its inside. The rate limit counts in the
