@@ -19,7 +19,7 @@
     "build": "node build.ts",
     "lint": "oxlint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p fixtures/author && tsc --noEmit -p fixtures/tables"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p fixtures/author && tsc --noEmit -p fixtures/tables && tsc --noEmit -p fixtures/guide"
   },
   "dependencies": {
     "zod": "catalog:"
