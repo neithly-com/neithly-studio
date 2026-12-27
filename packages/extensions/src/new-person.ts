@@ -113,21 +113,22 @@ export function declaredFields(workflow: string | undefined) {
   return topKeys(workflow, (open.index ?? 0) + open[0].length);
 }
 
-/** The keys at the first level of an object literal whose `{` is just before `from`. */
+/**
+ * The keys at the first level of an object literal whose `{` is just before `from`. Strings and
+ * comments are not read: a key written there would be taken for one.
+ */
 function topKeys(text: string, from: number) {
   const keys: string[] = [];
   let depth = 1;
   let word = "";
   for (let at = from; at < text.length && depth > 0; at++) {
     const char = text.charAt(at);
-    if ("{([".includes(char)) depth++;
-    else if ("})]".includes(char)) depth--;
     if (depth === 1 && /[A-Za-z0-9_$]/.test(char)) {
       word += char;
       continue;
     }
-    // A key is a word at the first level followed by `:`, or by `,` / the end for a shorthand.
-    if (word !== "" && depth >= 1) {
+    // A key is a word at the first level, after `{` or `,`, followed by `:`, `,` or the closing `}`.
+    if (word !== "") {
       const next = text.slice(at).trimStart().charAt(0);
       const before = text
         .slice(0, at - word.length)
@@ -136,8 +137,10 @@ function topKeys(text: string, from: number) {
       if ((before === "{" || before === ",") && (next === ":" || next === "," || next === "}")) {
         keys.push(word);
       }
+      word = "";
     }
-    word = "";
+    if ("{([".includes(char)) depth++;
+    else if ("})]".includes(char)) depth--;
   }
   return keys;
 }

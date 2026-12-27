@@ -115,6 +115,8 @@ An extension can ask the project to send an e-mail, keep a file, notify a person
 
 An extension can bring checks of its own. They run with the checks of the branch, and the problems they find are listed in the **Problems** of the editor, as error rows under their file. Only the last finished run of the checks counts.
 
+An extension that signs people in adds each new person through the workflow « New person », which the tool writes in your project at the first add and never touches again. It takes an e-mail and a name. If an add or an update would send it another field, the tool refuses it and names the field and the file: add the field to the input of the workflow, or stop sending it. A required column of your table that the workflow does not fill is marked on its block in the editor.
+
 ## Extensions that need or exclude each other
 
 An extension can say what it needs, what it does not go with, and what it adapts to. The dialog shows the result before anything is written:

@@ -67,6 +67,10 @@ describe("the lock that says the workflow was written (#2002)", () => {
   it("reads the fields an extension sends and those the workflow takes", () => {
     const call = `await engine.callWorkflow("new-person", { email: profile.email, name, avatar: { url: x, size: 1 } }, { tx });`;
     expect(sentFields(call)).toEqual(["email", "name", "avatar"]);
+    expect(sentFields(`engine.callWorkflow("new-person", { email, avatar})`)).toEqual([
+      "email",
+      "avatar",
+    ]);
     expect(sentFields(`engine.callWorkflow('other', { zzz: 1 })`)).toEqual([]);
     expect(sentFields(`engine.callWorkflow('new-person', input)`)).toEqual([]);
     expect(declaredFields(undefined)).toEqual(["email", "name"]);
