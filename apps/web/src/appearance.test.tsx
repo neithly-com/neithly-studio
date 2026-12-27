@@ -5,8 +5,6 @@ import { page as browser } from "vitest/browser";
 import {
   getListProjectsMockHandler,
   getRenameProjectMockHandler,
-  getSaveEnvironmentMockHandler,
-  getTestConnectionMockHandler,
 } from "#src/api/generated/api.msw";
 import type { Project } from "#src/api/generated/api.schemas";
 import { project } from "#src/test-fixtures";
@@ -76,9 +74,9 @@ describe("the icon and the colour of a project and of an environment", () => {
   it("cuts the colours into rows of 6 and 5 on a phone, never one left alone (#1275)", async () => {
     await browser.viewport(390, 844);
     onTestFinished(() => browser.viewport(1280, 800));
-    const screen = await renderApp("/projects/boutique/environments/local/settings");
-    const colours = screen.getByRole("group", { name: "Couleur de l'environnement" });
-    await expect.element(colours.getByRole("radio", { name: "Ciel" })).toBeChecked();
+    const screen = await renderApp("/projects/boutique/settings");
+    const colours = screen.getByRole("group", { name: "Couleur de l'icône" });
+    await expect.element(colours.getByRole("radio", { name: "Sarcelle" })).toBeChecked();
 
     const rows = Map.groupBy(
       colours.getByRole("radio").elements(),
@@ -87,28 +85,11 @@ describe("the icon and the colour of a project and of an environment", () => {
     expect([...rows.values()].map((row) => row.length)).toEqual([6, 5]);
   });
 
-  it("chooses them in the settings of an environment, and sends them, none taken away", async () => {
-    const sent: unknown[] = [];
-    worker.use(
-      getTestConnectionMockHandler({ state: "up", self: "api", revision: 2, ms: 1 }),
-      getSaveEnvironmentMockHandler(async ({ request }) => {
-        const body = (await request.json()) as object;
-        sent.push(body);
-        return { ...boutique.environments[0]!, ...body };
-      }),
-    );
+  it("offers no icon and no colour in the settings of an environment: its kind decides", async () => {
     const screen = await renderApp("/projects/boutique/environments/local/settings");
-    const colours = screen.getByRole("group", { name: "Couleur de l'environnement" });
-    const icons = screen.getByRole("group", { name: "Icône de l'environnement" });
-    await expect.element(colours.getByRole("radio", { name: "Ciel" })).toBeChecked();
-    await expect.element(icons.getByRole("radio", { name: "Ordinateur" })).toBeChecked();
-
-    await colours.getByTitle("Vert").click();
-    await icons.getByTitle("Aucune").click();
-    await screen.getByRole("button", { name: "Enregistrer" }).click();
-
-    await expect.poll(() => sent.length).toBe(1);
-    expect(sent[0]).toMatchObject({ icon: null, color: "green" });
+    await expect.element(screen.getByRole("button", { name: "Enregistrer" })).toBeVisible();
+    expect(screen.getByRole("group", { name: "Couleur de l'environnement" }).query()).toBeNull();
+    expect(screen.getByRole("group", { name: "Icône de l'environnement" }).query()).toBeNull();
   });
 
   it("marks a project with no icon by the first character of its name, a whole emoji", async () => {

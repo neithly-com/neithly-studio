@@ -14,7 +14,6 @@ import {
   useGetRepository,
 } from "#src/api/generated/api";
 import type { Environment, Project, Projects } from "#src/api/generated/api.schemas";
-import { AppearanceFields } from "#src/components/appearance-fields";
 import { BranchSelect } from "#src/components/branch-select";
 import {
   ConfirmActions,
@@ -140,7 +139,6 @@ export function EnvironmentForm({
   const { here, stays } = useStaysOn();
   const id = useId();
   const [name, setName] = useState(environment.name);
-  const [look, setLook] = useState({ icon: environment.icon, color: environment.color });
   const [branch, setBranch] = useState(environment.branch ?? "");
   // The branches the repository has: a choice when they are known, a free field otherwise (no
   // repository yet, or it cannot be read).
@@ -206,8 +204,6 @@ export function EnvironmentForm({
 
   const body = () => ({
     name,
-    icon: look.icon,
-    color: look.color,
     branch: branch.trim() === "" ? null : branch.trim(),
     protected: protectedBranch,
     ...(takesKey && keyDraft.key.trim() !== "" ? { key: keyDraft.key } : {}),
@@ -471,26 +467,6 @@ export function EnvironmentForm({
             <p className="text-sm text-muted-foreground">
               <span className="font-medium text-foreground">{kind.label}</span> {kind.text}
             </p>
-          </section>
-
-          <section
-            aria-labelledby={`${id}-look`}
-            className="flex flex-col gap-4 rounded-xl border bg-card p-4"
-          >
-            <h2 id={`${id}-look`} className="text-base font-semibold">
-              {t("form.sections.appearance")}
-            </h2>
-            {/* Its colour is the accent of its pages: where one is, at a glance. */}
-            <AppearanceFields
-              of="environment"
-              icon={look.icon}
-              color={look.color}
-              name={name}
-              onChange={(value) => {
-                setLook(value);
-                setSaved(false);
-              }}
-            />
           </section>
 
           <section

@@ -142,5 +142,7 @@
     "next": "Next starts: {{starts}}",
     "badTime": "A time is written from 00:00 to 23:59.",
     "badExpression": "Unreadable, or never comes: five fields, minute first."
-  }
+  },
+  "slugLine": "Identifier:",
+  "slugEdit": "Edit"
 }

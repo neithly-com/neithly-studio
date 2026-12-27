@@ -53,7 +53,6 @@ import {
   pythonLanguage,
   sqlLanguage,
 } from "#src/lib/stream-languages";
-import { cn } from "#src/lib/utils";
 
 /** The language server of a file: its client, the path it names it by, its language. */
 interface FileLanguageServer {
@@ -186,13 +185,6 @@ export interface FileEditorHandle {
 /** What the keys of the code ask of the pane (F-raccourcis): the pane knows the files and drafts. */
 export type CodeCommand = "definition" | "references" | "rename" | "format";
 
-/** The size of the code, an option of the editor: the variable the look of CodeMirror reads. */
-const CODE_SIZES = {
-  small: "[--code-size:0.72rem]",
-  medium: "",
-  large: "[--code-size:0.9rem]",
-} as const;
-
 /** The keys of the code commands, as CodeMirror names them. */
 const COMMAND_KEYS: Record<CodeCommand, string> = {
   definition: "F12",
@@ -258,8 +250,6 @@ export default function FileEditor({
   // Long lines wrapped or not, an option of the editor (Project settings › Editor).
   const wrapping = useRef(new Compartment());
   const wrap = usePreference((preferences) => preferences.codeWrap);
-  const size = usePreference((preferences) => preferences.codeSize);
-  const colors = usePreference((preferences) => preferences.codeColors);
   /** The client and path the compartment holds: the state is made with those of the mount. */
   const configured = useRef<{
     client: LanguageServerClient | undefined;
@@ -587,15 +577,5 @@ export default function FileEditor({
     });
   }, [wrap]);
 
-  return (
-    <div
-      ref={host}
-      // « Always dark »: the variables of the dark theme for the code alone, in a light console.
-      className={cn(
-        "h-full min-h-0",
-        colors === "dark" && "dark bg-background text-foreground",
-        CODE_SIZES[size],
-      )}
-    />
-  );
+  return <div ref={host} className="h-full min-h-0" />;
 }

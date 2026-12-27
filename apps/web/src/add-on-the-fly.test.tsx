@@ -207,6 +207,7 @@ async function create(screen: Screen, dialog: string, name: string) {
   const shown = screen.getByRole("dialog", { name: dialog });
   // An event is waited for by its slug; a table and a function go by their name.
   const field = dialog === "Nouvel événement" ? "Slug" : "Nom";
+  if (field === "Slug") await shown.getByRole("button", { name: "Modifier" }).click();
   await shown.getByRole("textbox", { name: field }).fill(name);
   await expect.element(shown.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
   await shown.getByRole("button", { name: "Créer" }).click();

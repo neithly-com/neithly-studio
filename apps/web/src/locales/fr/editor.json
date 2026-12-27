@@ -34,31 +34,14 @@
       "title": "Vérifications de <code>{{branch}}</code>",
       "unread": "Elles n'ont pas pu se lire. {{reason}}"
     },
-    "hint": "Aucun fichier ouvert : choisissez-en un dans l'explorateur, ou partez d'ici.",
-    "changes": {
-      "none": "Aucun changement en attente.",
-      "open": "Ouvrir les changements",
-      "title": "Changements en attente",
-      "counted": "Changements en attente · {{count, number}}"
-    },
     "recent": {
       "title": "Récemment ouverts",
       "none": "Les fichiers que vous ouvrirez dans ce projet viendront ici."
     },
     "create": {
-      "title": "Créer",
-      "hint": "Ou par un clic droit sur un dossier de l'explorateur.",
       "protected": "{{branch}} est protégée : rien n'y est écrit.",
       "devMissing": "Le travail se fait sur une branche à côté, comme {{dev}}. La branche {{dev}} n'existe pas encore.",
       "makeDev": "Créer la branche {{dev}}"
-    },
-    "shortcuts": "Raccourcis",
-    "keys": {
-      "palette": "Aller à…",
-      "search": "Chercher dans les fichiers",
-      "explorer": "Revenir à l'explorateur",
-      "save": "Enregistrer le brouillon",
-      "all": "Tous les raccourcis"
     },
     "job": {
       "atStep": "{{state}} : {{step}}",
@@ -79,13 +62,11 @@
     }
   },
   "branch": {
-    "repositoryDefault": "branche par défaut du dépôt",
     "locked": "protégée : elle s'ouvre en lecture seule",
     "readOnly": "Lecture seule",
     "environmentsMore_one": "{{first}} +{{count, number}} autre",
     "environmentsMore_many": "{{first}} +{{count, number}} autres",
     "environmentsMore_other": "{{first}} +{{count, number}} autres",
-    "unfollowed": "Aucun environnement ne la suit.",
     "ofRepository": "Branches du dépôt",
     "createFrom": "Créer une branche depuis…",
     "mergeInto": "Fusionner dans une autre branche…",
@@ -103,8 +84,6 @@
     "from": "Partir de",
     "switch": "Passer sur cette branche",
     "create": "Créer la branche",
-    "followed": "suivie par {{environments}}",
-    "titled": "Branche <code>{{branch}}</code>",
     "folder": "Dossier {{folder}}/",
     "folderClosed_one": "Dossier {{folder}}/, {{count, number}} branche",
     "folderClosed_many": "Dossier {{folder}}/, {{count, number}} branches",

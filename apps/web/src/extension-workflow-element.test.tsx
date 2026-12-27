@@ -52,22 +52,17 @@ mockApi(
 
 it("is among the workflows, by the text its extension gives it, and opens its file", async () => {
   const screen = await renderApp("/projects/boutique/editor");
-  const elements = screen.getByRole("region", { name: "Éléments" });
+  const elements = screen.getByRole("region", { name: "Workflows" });
 
-  await expect.element(elements.getByRole("heading", { name: "Workflows · 1" })).toBeVisible();
+  await expect.element(elements.getByRole("heading", { name: /Workflows/ })).toBeVisible();
   await expect.element(elements.getByText("Remercier le client")).toBeVisible();
-  await expect
-    .element(elements.getByRole("link", { name: "acme--stripe--thank-customer" }))
-    .toHaveAttribute("title", `Workflow · ${PATH}`);
-  await elements.getByRole("link", { name: "acme--stripe--thank-customer" }).click();
-  await expect
-    .poll(() => screen.router.state.location.search)
-    .toEqual({ branch: "main", path: PATH });
+  await elements.getByText("Remercier le client").click();
+  await expect.poll(() => screen.router.state.location.search).toEqual({ path: PATH });
 });
 
 it("is found in the palette by its text, and said to be a workflow", async () => {
   const screen = await renderApp("/projects/boutique/editor");
-  await expect.element(screen.getByRole("region", { name: "Éléments" })).toBeVisible();
+  await expect.element(screen.getByRole("region", { name: "Workflows" })).toBeVisible();
   await screen.getByRole("button", { name: /Aller à/ }).click();
   const palette = screen.getByRole("dialog", { name: "Palette de commandes" });
   await palette.getByRole("combobox").fill("Remercier");

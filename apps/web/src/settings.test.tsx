@@ -79,7 +79,6 @@ describe("the settings", () => {
     expect(html.dataset.textSize).toBe("large");
     expect(getComputedStyle(html).fontSize).toBe("16px");
     await choose(screen, "Format des dates", "Absolues");
-    await choose(screen, "Fuseau des dates", "UTC");
     await choose(screen, "Rythme du direct", "10 s");
     await choose(screen, "Runs par page", "25");
     await choose(screen, "Raccourcis à une touche", "Désactivés");
@@ -89,7 +88,6 @@ describe("the settings", () => {
       density: "comfort",
       textSize: "large",
       dates: "absolute",
-      timeZone: "utc",
       live: 10,
       pageSize: 25,
       shortcuts: false,
@@ -108,7 +106,6 @@ describe("the settings", () => {
       ["Densité des tableaux", "Confortable"],
       ["Taille du texte", "Grande"],
       ["Format des dates", "Absolues"],
-      ["Fuseau des dates", "UTC"],
       ["Rythme du direct", "10 s"],
       ["Runs par page", "25"],
       ["Raccourcis à une touche", "Désactivés"],
@@ -124,9 +121,7 @@ describe("the settings", () => {
     expect(pressed(screen, "Fichiers secondaires")).toEqual(["Grisés"]);
     await expect
       .element(screen.getByRole("group", { name: "Fichiers secondaires" }))
-      .toHaveAccessibleDescription(
-        /^Dans l'explorateur : la configuration des outils où qu'elle soit/,
-      );
+      .toHaveAccessibleDescription(/^Configuration des outils, migrations et fichiers générés/);
 
     await choose(screen, "Fichiers secondaires", "Masqués");
     expect(JSON.parse(localStorage.getItem(PREFERENCES_KEY)!)).toMatchObject({
@@ -140,23 +135,18 @@ describe("the settings", () => {
     expect(getPreferences().secondaryFiles).toBe("normal");
   });
 
-  it("sets the view each kind of file opens in, flowchart first for a workflow", async () => {
+  it("sets the view a workflow opens in, flowchart first", async () => {
     const screen = await renderApp("/settings");
     await expect.element(screen.getByRole("heading", { name: "Éditeur", level: 2 })).toBeVisible();
     expect(pressed(screen, "Vue des workflows")).toEqual(["Organigramme"]);
-    expect(pressed(screen, "Vue des fichiers markdown")).toEqual(["Côte à côte"]);
 
     await choose(screen, "Vue des workflows", "Code");
-    await choose(screen, "Vue des fichiers csv", "Source");
-    await choose(screen, "Vue des fichiers markdown", "Aperçu");
     expect(getPreferences()).toMatchObject({
       editorView: "code",
-      csvView: "source",
-      markdownView: "preview",
     });
   });
 
-  it("sets the options of the code editor (formatting, lint, wrapping, size, colours)", async () => {
+  it("sets the options of the code editor (formatting, lint, wrapping)", async () => {
     const screen = await renderApp("/settings");
     const format = screen.getByRole("switch", { name: "Formater en enregistrant" });
     const lint = screen.getByRole("switch", { name: "Afficher les erreurs du linter" });
@@ -170,24 +160,18 @@ describe("the settings", () => {
       .toHaveAccessibleDescription(
         "Ctrl S formate un fichier TypeScript avec le formateur du projet, puis l'enregistre.",
       );
-    expect(pressed(screen, "Taille du code")).toEqual(["Moyenne"]);
-    expect(pressed(screen, "Couleurs du code")).toEqual(["Comme la console"]);
 
     await format.click();
     await lint.click();
     await wrap.click();
-    await choose(screen, "Taille du code", "Grande");
-    await choose(screen, "Couleurs du code", "Toujours sombre");
     expect(getPreferences()).toMatchObject({
       formatOnSave: true,
       codeLint: false,
       codeWrap: true,
-      codeSize: "large",
-      codeColors: "dark",
     });
   });
 
-  it("shows the example date in the format and the zone chosen", async () => {
+  it("shows the example date in the format chosen", async () => {
     // Held still: the page and the test each read the clock, and a second could go by in between.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-10T12:00:00.000Z"));
@@ -202,10 +186,6 @@ describe("the settings", () => {
 
     await choose(screen, "Format des dates", "Absolues");
     expect(example()).toBe(`Exemple : ${absolute(sample, "local")}`);
-    await choose(screen, "Fuseau des dates", "UTC");
-    expect(example()).toBe(`Exemple : ${absolute(sample, "utc")}`);
-    // UTC is the hour of the instant itself: 11:57.
-    expect(example()).toContain("11:57");
   });
 
   it("shows the page in the language chosen, its dates too, and keeps it", async () => {

@@ -261,14 +261,8 @@ const screens: Place[] = [
   {
     name: "the home of the editor",
     path: `${base}/editor`,
-    holds: (screen: Screen) => screen.getByRole("region", { name: "Branche main" }),
-    writes: [
-      button(/^Changements/),
-      button("Nouveau fichier"),
-      button("Nouveau workflow"),
-      button("Nouvelle page"),
-      region("Créer"),
-    ],
+    holds: (screen: Screen) => screen.getByRole("region", { name: "Documentation" }),
+    writes: [button(/^Changements/), button("Nouveau fichier"), button("Nouvelle page")],
   },
   {
     name: "a run",

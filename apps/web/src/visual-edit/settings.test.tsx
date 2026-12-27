@@ -47,10 +47,6 @@ describe("the settings and the documentation of a workflow (V2-workflow-reglages
   it("starts it with another event of its application: the trigger, its input and its import follow", async () => {
     const screen = await open(PAY_ORDER);
     await screen.getByRole("tab", { name: "Réglages" }).click();
-    // It says the form its file follows.
-    await expect
-      .element(screen.getByText(/s'écrivent dans @Workflow\(…\), la forme que suit pay-order/))
-      .toBeVisible();
     const event = screen.getByRole("combobox", { name: "Événement" });
     await expect.element(event).toHaveValue("order.paid");
     // Its input is the event's: read only here, its fields in a table.
@@ -1998,9 +1994,6 @@ ${shape}
   it("leaves the documentation of a defineWorkflow, whose type takes none, to a class", async () => {
     const screen = await open(LEGACY_SYNC);
     await screen.getByRole("tab", { name: "Réglages" }).click();
-    await expect
-      .element(screen.getByText(/s'écrivent dans defineWorkflow\(…\), la forme que suit legacy/))
-      .toBeVisible();
     await expect.element(screen.getByRole("textbox", { name: "Nom" })).toBeEnabled();
     await screen.getByRole("tab", { name: "Documentation" }).click();
     await expect

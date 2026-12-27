@@ -121,6 +121,9 @@ export function TableTypeSection({
     else save(to && startOf(to));
   };
 
+  // No extension offers a type, and the table has none: a menu that only says « Aucun ».
+  if (types.length === 0 && shown === undefined) return null;
+
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3 text-sm">

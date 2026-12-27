@@ -248,10 +248,6 @@
       "disabled": "This account is disabled. Ask an admin."
     }
   },
-  "desktop": {
-    "download": "Download the desktop app",
-    "short": "Desktop app"
-  },
   "disk": {
     "server": "Server",
     "lowRow": "The disk of the server is almost full: {{free}} GB left of {{total}} GB.",

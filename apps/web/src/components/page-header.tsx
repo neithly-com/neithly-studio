@@ -5,7 +5,6 @@ import { ChevronRight, Menu } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
-import { DesktopDownloadButton } from "#src/components/desktop-download";
 import { DiskCounter } from "#src/components/disk/disk-alert";
 import { EnvironmentSwitch } from "#src/components/environment-switch";
 import { HelpButton } from "#src/components/guide/help-button";
@@ -233,7 +232,7 @@ export function PageHeader({
           <HelpButton />
         </div>
         {/* One gap, 8 px (12 px under a finger), between every block right of the crumbs: the
-            badges, the production mark, what acts and the download. No block adds a margin of its own. */}
+            badges, the production mark, what acts. No block adds a margin of its own. */}
         <div className="flex shrink-0 items-center gap-2 pointer-coarse:gap-3">
           {/* Production stands out on every page of it; another environment is named by the switch. */}
           {environment && isProduction(environment.name) && (
@@ -250,7 +249,6 @@ export function PageHeader({
           {actions && (
             <div className="flex shrink-0 items-center gap-2 pointer-coarse:gap-3">{actions}</div>
           )}
-          <DesktopDownloadButton />
         </div>
       </div>
     </header>

@@ -302,6 +302,7 @@ describe("a new event", () => {
       .toHaveValue("apps/api/src/orders/");
     await expect.element(dialog.getByRole("textbox", { name: "Nom", exact: true })).toHaveFocus();
 
+    await dialog.getByRole("button", { name: "Modifier" }).click();
     await dialog.getByRole("textbox", { name: "Slug" }).fill("order.shipped");
     const payload = dialog.getByRole("group", { name: "Charge utile" });
     // Each field added takes the focus, its name to type.
@@ -348,6 +349,7 @@ describe("a new event", () => {
     const screen = await renderApp(editor);
     await fromMenu(screen, "Nouvel événement…");
     const dialog = screen.getByRole("dialog", { name: "Nouvel événement" });
+    await dialog.getByRole("button", { name: "Modifier" }).click();
     await dialog.getByRole("textbox", { name: "Slug" }).fill("order.shipped");
     const payload = dialog.getByRole("group", { name: "Charge utile" });
     await payload.getByRole("button", { name: "Ajouter un champ" }).click();
@@ -388,6 +390,7 @@ describe("a new event", () => {
     const screen = await renderApp(editor);
     await fromMenu(screen, "Nouvel événement…");
     const dialog = screen.getByRole("dialog", { name: "Nouvel événement" });
+    await dialog.getByRole("button", { name: "Modifier" }).click();
     const name = dialog.getByRole("textbox", { name: "Slug" });
     const create = dialog.getByRole("button", { name: "Créer" });
 
@@ -424,6 +427,7 @@ describe("a new event", () => {
     const screen = await renderApp(editor);
     await fromMenu(screen, "Nouvel événement…");
     const dialog = screen.getByRole("dialog", { name: "Nouvel événement" });
+    await dialog.getByRole("button", { name: "Modifier" }).click();
     const name = dialog.getByRole("textbox", { name: "Slug" });
 
     await dialog.getByRole("textbox", { name: "Nom", exact: true }).fill("Commande expédiée");
@@ -488,10 +492,8 @@ describe("a new function", () => {
       await tree.getByRole("treeitem", { name, exact: true }).click();
     }
     // From the home of the editor: in the folder last gone to in the tree.
-    await screen
-      .getByRole("region", { name: "Créer" })
-      .getByRole("button", { name: "Nouvelle fonction" })
-      .click();
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await page.getByRole("menuitem", { name: "Nouvelle fonction" }).click();
     const dialog = screen.getByRole("dialog", { name: "Nouvelle fonction" });
     await expect
       .element(dialog.getByRole("combobox", { name: "Dossier" }))
@@ -751,10 +753,8 @@ describe("a new table", () => {
 
   it("says what stops it, and creates nothing", async () => {
     const screen = await renderApp(editor);
-    await screen
-      .getByRole("region", { name: "Créer" })
-      .getByRole("button", { name: "Nouvelle table" })
-      .click();
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await page.getByRole("menuitem", { name: "Nouvelle table" }).click();
     const dialog = screen.getByRole("dialog", { name: "Nouvelle table" });
     const name = dialog.getByRole("textbox", { name: "Nom" });
 
@@ -940,10 +940,8 @@ describe("a new table", () => {
   // what was typed went with it.
   it("stays open on Échap from a list, and keeps what is typed until « Annuler »", async () => {
     const screen = await renderApp(editor);
-    const create = screen
-      .getByRole("region", { name: "Créer" })
-      .getByRole("button", { name: "Nouvelle table" });
-    await create.click();
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await page.getByRole("menuitem", { name: "Nouvelle table" }).click();
     const dialog = screen.getByRole("dialog", { name: "Nouvelle table" });
     const name = dialog.getByRole("textbox", { name: "Nom" });
     await name.fill("clients");
@@ -958,7 +956,8 @@ describe("a new table", () => {
     await name.click();
     await userEvent.keyboard("{Escape}");
     await expect.element(dialog).not.toBeInTheDocument();
-    await create.click();
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await page.getByRole("menuitem", { name: "Nouvelle table" }).click();
     await expect.element(name).toHaveValue("clients");
     await expect
       .element(columns.getByRole("textbox", { name: "Nom de la colonne 1" }))
@@ -967,7 +966,8 @@ describe("a new table", () => {
     // « Annuler » leaves nothing of it.
     await dialog.getByRole("button", { name: "Annuler" }).click();
     await expect.element(dialog).not.toBeInTheDocument();
-    await create.click();
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await page.getByRole("menuitem", { name: "Nouvelle table" }).click();
     await expect.element(name).toHaveValue("");
     expect(columns.getByRole("textbox", { name: "Nom de la colonne 1" }).query()).toBeNull();
     expect(batches).toEqual([]);
@@ -976,10 +976,8 @@ describe("a new table", () => {
   it("is refused in a project with no schema for drizzle-kit", async () => {
     delete files[SCHEMA];
     const screen = await renderApp(editor);
-    await screen
-      .getByRole("region", { name: "Créer" })
-      .getByRole("button", { name: "Nouvelle table" })
-      .click();
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await page.getByRole("menuitem", { name: "Nouvelle table" }).click();
     const dialog = screen.getByRole("dialog", { name: "Nouvelle table" });
     await expect
       .element(dialog.getByRole("alert"), SOON)
@@ -1012,6 +1010,7 @@ describe("the module of a new element", () => {
       .getByRole("menuitem", { name: "Nouvel événement…" })
       .click();
     const dialog = screen.getByRole("dialog", { name: "Nouvel événement" });
+    await dialog.getByRole("button", { name: "Modifier" }).click();
     await dialog.getByRole("textbox", { name: "Slug" }).fill("parcel.sent");
     await expect.element(dialog.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
 

@@ -4,7 +4,7 @@
 import "./styles.css";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { ElementIndex, Repository } from "#src/api/generated/api.schemas";
@@ -474,9 +474,7 @@ describe("a new workflow", () => {
       .toHaveValue("apps/api/src/orders/workflows/");
 
     await dialog.getByRole("textbox", { name: "Nom" }).fill("Prévenir le transporteur");
-    await expect
-      .element(dialog.getByRole("textbox", { name: "Slug" }))
-      .toHaveValue("prevenir-le-transporteur");
+    await expect.element(dialog.getByText("Identifiant : prevenir-le-transporteur")).toBeVisible();
     await expect.element(dialog.getByRole("button", { name: "Créer" }), SOON).toBeEnabled();
     await expect
       .element(dialog.getByRole("textbox", { name: "Chemin" }))
@@ -651,10 +649,8 @@ describe("a new workflow", () => {
   // and its route out of the module of the folder meant (test of 2026-12-13, J27).
   it("goes in a folder of its application chosen in its window, provided by its module (J27)", async () => {
     const screen = await renderApp(editor);
-    await screen
-      .getByRole("region", { name: "Créer" })
-      .getByRole("button", { name: "Nouveau workflow" })
-      .click();
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await page.getByRole("menuitem", { name: "Nouveau workflow" }).click();
     const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
     const place = dialog.getByRole("combobox", { name: "Dossier" });
     await expect.element(place).toHaveValue("apps/api/src/");

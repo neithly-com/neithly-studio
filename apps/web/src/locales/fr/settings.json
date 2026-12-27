@@ -30,15 +30,7 @@
       "relative": "Relatives",
       "absolute": "Absolues"
     },
-    "example": "Exemple : {{date}}",
-    "timeZone": "Fuseau",
-    "timeZoneLabel": "Fuseau des dates",
-    "timeZones": {
-      "local": "Local",
-      "utc": "UTC"
-    },
-    "exactOnHover": "Au survol, une date montre toujours sa valeur exacte, locale et UTC.",
-    "exactWithAbsolute": "Le format « Absolues » montre chaque date exacte, dans ce fuseau."
+    "example": "Exemple : {{date}}"
   },
   "lists": {
     "title": "Listes",
@@ -55,7 +47,7 @@
   "editor": {
     "title": "Éditeur",
     "secondaryFiles": "Fichiers secondaires",
-    "secondaryFilesHint": "Dans l'explorateur : la configuration des outils où qu'elle soit, les dossiers tooling, docker, scripts et .github, les paquets qui font tourner le moteur, le fichier de verrouillage, les migrations et les fichiers .d.ts. Masqués, le fichier ouvert et ceux qui ont un brouillon restent visibles.",
+    "secondaryFilesHint": "Configuration des outils, migrations et fichiers générés. Masqués, le fichier ouvert et ceux qui ont un brouillon restent visibles.",
     "secondaryFilesChoices": {
       "normal": "Normaux",
       "dimmed": "Grisés",
@@ -64,44 +56,11 @@
     "views": {
       "editorView": {
         "label": "Vue des workflows",
-        "hint": "La vue où s'ouvre un fichier de ce type, tant qu'une vue n'est pas choisie dans l'éditeur. Enregistré dans ce navigateur.",
+        "hint": "La vue où s'ouvre un workflow, tant qu'une vue n'est pas choisie dans l'éditeur.",
         "choices": {
           "organigram": "Organigramme",
           "pile": "Pile",
           "code": "Code"
-        }
-      },
-      "eventView": {
-        "label": "Vue des événements",
-        "hint": "La vue où s'ouvre un fichier de ce type, tant qu'une vue n'est pas choisie dans l'éditeur. Enregistré dans ce navigateur.",
-        "choices": {
-          "form": "Formulaire",
-          "code": "Code"
-        }
-      },
-      "tableView": {
-        "label": "Vue des tables",
-        "hint": "La vue où s'ouvre un fichier de ce type, tant qu'une vue n'est pas choisie dans l'éditeur. Enregistré dans ce navigateur.",
-        "choices": {
-          "form": "Formulaire",
-          "code": "Code"
-        }
-      },
-      "csvView": {
-        "label": "Vue des fichiers csv",
-        "hint": "La vue où s'ouvre un fichier de ce type, tant qu'une vue n'est pas choisie dans l'éditeur. Enregistré dans ce navigateur.",
-        "choices": {
-          "table": "Tableau",
-          "source": "Source"
-        }
-      },
-      "markdownView": {
-        "label": "Vue des fichiers markdown",
-        "hint": "La vue où s'ouvre un fichier de ce type, tant qu'une vue n'est pas choisie dans l'éditeur. Enregistré dans ce navigateur.",
-        "choices": {
-          "split": "Côte à côte",
-          "source": "Source",
-          "preview": "Aperçu"
         }
       }
     },
@@ -111,20 +70,7 @@
       "lint": "Afficher les erreurs du linter",
       "lintHint": "Les erreurs du linter du projet sont dessinées dans le code, avec les erreurs de type.",
       "wrap": "Couper les lignes longues",
-      "wrapHint": "Une ligne plus longue que l'éditeur continue en dessous au lieu de défiler.",
-      "size": "Taille du code",
-      "sizeHint": "La taille du texte dans l'éditeur de code.",
-      "sizes": {
-        "small": "Petite",
-        "medium": "Moyenne",
-        "large": "Grande"
-      },
-      "colors": "Couleurs du code",
-      "colorsHint": "Comme le thème de la console, ou toujours sombre, même en thème clair.",
-      "colorChoices": {
-        "console": "Comme la console",
-        "dark": "Toujours sombre"
-      }
+      "wrapHint": "Une ligne plus longue que l'éditeur continue en dessous au lieu de défiler."
     }
   },
   "keyboard": {

@@ -10,7 +10,7 @@ Completion, errors and navigation work once the packages of the branch are insta
 
 ## Editor settings
 
-**Preferences** › **Editor** applies in this browser, to every project (format when saving, linter errors, wrapping, size and colours).
+**Preferences** › **Editor** applies in this browser, to every project (format when saving, linter errors, wrapping).
 
 ## Python files
 

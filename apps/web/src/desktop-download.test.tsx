@@ -131,33 +131,16 @@ describe("the desktop application, in the settings", () => {
   });
 });
 
-describe("the desktop application, in the header of a browser (R10)", () => {
-  const header = (screen: Awaited<ReturnType<typeof renderApp>>) =>
-    screen.getByRole("link", { name: "Télécharger l'application bureau" });
-
-  beforeEach(() => localStorage.removeItem("neithly-studio.desktop-downloaded"));
-
-  it("offers the installer of this system on every page, and leaves it once pressed", async () => {
+describe("the desktop application, in the header of a browser", () => {
+  it("has no download button: the installers are in the settings only", async () => {
     delete (window as { desktop?: unknown }).desktop;
     const screen = await renderApp("/settings");
-    const button = header(screen);
     await expect
-      .element(button)
-      .toHaveAttribute(
-        "href",
-        expect.stringContaining("/releases/latest/download/neithly-studio-"),
-      );
-    // Discreet: no button of its own colour, and it ends the bar.
-    const bar = button.element().closest("header")!.getBoundingClientRect();
-    expect(button.element().getBoundingClientRect().right).toBeGreaterThan(bar.right - 200);
-
-    // The download itself is the browser's: only the click is kept.
-    button.element().addEventListener("click", (event) => event.preventDefault());
-    await button.click();
-    // Still there as the click ends, so that the browser can follow the link; gone a moment later.
-    expect(header(screen).query()).not.toBeNull();
-    await expect.poll(() => header(screen).query(), { timeout: 4000 }).toBeNull();
-    expect(localStorage.getItem("neithly-studio.desktop-downloaded")).toBe("1");
+      .element(screen.getByRole("heading", { name: "Application de bureau" }))
+      .toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Télécharger l'application bureau" }).query(),
+    ).toBeNull();
   });
 
   it("does not ask GitHub again when the page is reloaded, refused or not", async () => {
@@ -170,19 +153,12 @@ describe("the desktop application, in the header of a browser (R10)", () => {
       }),
     );
     const first = await renderApp("/settings");
-    await expect.element(header(first)).toBeVisible();
+    await expect.element(first.getByRole("link", { name: "Windows" })).toBeVisible();
     await expect.poll(() => asked).toBe(1);
     await first.unmount();
 
     const again = await renderApp("/settings", { keepPreferences: true });
-    await expect.element(header(again)).toBeVisible();
     await expect.element(again.getByRole("link", { name: "Windows" })).toBeVisible();
     expect(asked).toBe(1);
-  });
-
-  it("is not there in the application, which is the one downloaded", async () => {
-    const screen = await renderApp("/settings");
-    await expect.element(screen.getByRole("heading", { name: "Version de l'outil" })).toBeVisible();
-    expect(header(screen).query()).toBeNull();
   });
 });
