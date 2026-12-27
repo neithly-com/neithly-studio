@@ -95,7 +95,6 @@ import { refuse } from "#src/refusals";
 
 import { addressChanges, runtimeRewritten } from "./address-changes";
 import { BranchChanges } from "./branch-changes";
-import { droppedOf, notAccepted } from "./dropped-routes";
 import {
   ExtensionNotAdded,
   ExtensionNotRemoved,
@@ -104,6 +103,7 @@ import {
 } from "./extension-refusals";
 import { globalPrefixOf } from "./global-prefix";
 import { refuseUnknownFields, writeNewPerson } from "./new-person";
+import { routeSettingsOf } from "./route-settings";
 import {
   asksOfProject,
   matchInstalled,
@@ -157,7 +157,13 @@ export class ProjectExtensionsService {
         tables: locked.tables.map((table) => table.name),
         routes: locked.routes.map(({ method, path }) => ({ method, path })),
         providers: locked.providers.map(({ kind, name }) => ({ kind, name })),
-        overrides: locked.overrides,
+        // Those of a route that went wait in the lock for it to come back.
+        overrides: Object.fromEntries(
+          locked.routes.flatMap(({ method, path }) => {
+            const override = locked.overrides[`${method} ${path}`];
+            return override === undefined ? [] : [[`${method} ${path}`, override]];
+          }),
+        ),
         reason: locked.reason ?? "chosen",
         provides: [...((locked.provides as readonly string[] | undefined) ?? [])],
         requires: (locked.requires ?? []).map((each) => ({ ...each })),
@@ -244,7 +250,7 @@ export class ProjectExtensionsService {
         dependencies: [],
         services: [],
         updates: [],
-        droppedRoutes: [],
+        routeSettings: [],
         ...shared,
         problems: resolution.problems,
         said: saidOf([...resolution.problems, ...warnings]),
@@ -310,7 +316,7 @@ export class ProjectExtensionsService {
       })),
       services: this.servicesOf(slug, result.lock, work.lock, set),
       updates: this.updatesOf(result, work.lock, work.versions),
-      droppedRoutes: droppedOf(result, (each) => this.nameOf(each)),
+      routeSettings: routeSettingsOf(result, slug, (each) => this.nameOf(each)),
       ...shared,
       problems: result.problems,
       warnings: [...resolution.warnings, ...result.warnings],
@@ -571,10 +577,6 @@ export class ProjectExtensionsService {
         `${installed.extension.name} cannot be added`,
         result?.problems ?? [],
       );
-    }
-    const left = notAccepted(result, body.dropRoutes, (each) => this.nameOf(each));
-    if (left.length > 0) {
-      throw new ExtensionNotAdded(`${installed.extension.name} cannot be added`, left);
     }
     if (result.changes.length === 0) {
       throw new ExtensionNotAdded(
@@ -1149,6 +1151,7 @@ export class ProjectExtensionsService {
         allowDeclared: body.allowDeclared === true,
         ...(body.services ? { services: body.services } : {}),
         ...(body.allow ? { allows: body.allow } : {}),
+        ...(body.openRoutes ? { openRoutes: body.openRoutes } : {}),
       },
       merge: (texts) => this.executor.mergeTexts(projectId, texts),
     });
