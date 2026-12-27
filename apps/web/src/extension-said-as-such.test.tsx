@@ -137,6 +137,9 @@ describe("an extension the project already has", () => {
     // So small an extension is one window: « Continuer » is there only until its preview is.
     await expect.element(dialog.getByText("Orders s'adapte à Rights.")).toBeVisible();
     expect(dialog.getByText(/s'adapte à/).elements()).toHaveLength(1);
+    // Neither is new: one is updated, the other is already there.
+    expect(dialog.getByText(/extensions? (est|sont) ajoutée/).elements()).toHaveLength(0);
+    await expect.element(dialog.getByText(/^déjà là/)).toBeVisible();
     await expect.element(dialog.getByText(/demande le service Fichiers\./)).toBeVisible();
   });
 
