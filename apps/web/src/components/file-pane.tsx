@@ -25,6 +25,7 @@ import {
   type Problem,
   walkOutline,
 } from "@repo/element-index";
+import { servesAdmin } from "@repo/extensions";
 import { draftConflicts } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
@@ -1270,7 +1271,7 @@ export function FilePane({
   // when what it says does.
   const otherApis = JSON.stringify(
     project.applications
-      .filter((one) => one.type === "api" && one.slug !== /^apps\/([^/]+)\//.exec(path)?.[1])
+      .filter((one) => servesAdmin(one) && one.slug !== /^apps\/([^/]+)\//.exec(path)?.[1])
       .map((one) => ({
         slug: one.slug,
         name: one.name,
