@@ -158,6 +158,8 @@ Pour essayer ton extension là où elle vit vraiment, lance `pnpm neithly-studio
 
 `check` passe trois niveaux, dans l'ordre, et dit chacun par son nom : niveau 1, les fichiers (ce qui est listé ci-dessous) ; niveau 2, la compilation, où votre extension est installée dans un projet témoin (`neithly-studio-check/<clé>/check-project` dans le dossier temporaire de votre machine, avec sa propre base si elle a des tables), puis le projet est vérifié par le lint, les types et la compilation, et la migration de ses tables est faite ; niveau 3, les tests, `pnpm run test` de votre dossier si son `package.json` a un script `test`. Un niveau qui échoue arrête les suivants, avec chaque problème sous la forme `src/fichier.ts:12 …` et ce qu'il faut faire. `--level files|build|tests` ne passe qu'un niveau. Il faut `pnpm` et le réseau pour les niveaux 2 et 3.
 
+Pour lister votre extension, lancez `pnpm neithly-studio extension publish <dossier>`. La commande passe les trois niveaux de `check` et s'arrête si l'un échoue. Elle lit ensuite votre dépôt (un arbre git propre, un commit poussé, une version pas encore publiée, `git` et `gh` connectés), montre ce qu'elle va faire (le tag `v<version>`, la release GitHub et, la première fois, une pull request au registre depuis un fork à vous) et demande avant d'écrire quoi que ce soit : `--yes` saute la question, `--dry-run` s'arrête après le plan. Si une étape échoue, relancez-la : elle reprend là où elle s'était arrêtée et ne fait jamais un second tag. Les versions suivantes n'ont rien à envoyer au registre : son index lit vos tags dans l'heure. Rien n'est publié sur npm.
+
 Un fichier `LICENSE` à la racine de ton module est copié dans chaque projet qui l'ajoute, pour que sa
 mention suive ton code.
 
