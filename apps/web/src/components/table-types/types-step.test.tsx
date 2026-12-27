@@ -70,11 +70,18 @@ beforeEach(async () => {
 async function open(
   added: typeof BASIC,
   asked: TableTypesTypesItem[],
-  { there = [] }: { there?: TableTypesTypesItem[] } = {},
+  {
+    there = [],
+    unread,
+  }: {
+    there?: TableTypesTypesItem[];
+    unread?: ReturnType<typeof typedProject>["state"]["unread"];
+  } = {},
 ) {
   const previewed: AddProjectExtensionBody[] = [];
   const sent: AddProjectExtensionBody[] = [];
-  const { handlers } = typedProject(there);
+  const { state, handlers } = typedProject(there);
+  if (unread) state.unread = unread;
   worker.use(
     ...handlers,
     http.get("*/projects/:projectId/applications", () =>
@@ -117,6 +124,7 @@ async function open(
   await expect.element(next, SOON).toBeEnabled();
   await next.click();
   return {
+    state,
     previewed,
     sent,
     dialog,
@@ -250,6 +258,39 @@ describe("the tables of the project an extension works on, as it is added", () =
       )
       .toBeVisible();
     await expect.element(next).toBeEnabled();
+  });
+
+  it.each(["types", "index"] as const)(
+    "says that the %s are unread, and reads again",
+    async (unread) => {
+      const { state, dialog, next } = await open(BASIC, [usersFor(BASIC, EMAIL)], { unread });
+      await expect
+        .element(dialog.getByText(/^Impossible de lire les tables du projet/), SOON)
+        .toBeVisible();
+      await expect.element(next).toBeDisabled();
+      state.unread = undefined;
+      await dialog.getByRole("button", { name: "Réessayer" }).click();
+      await expect
+        .element(dialog.getByRole("combobox", { name: "Table des utilisateurs" }), SOON)
+        .toBeVisible();
+    },
+  );
+
+  it("says whose type it is when two extensions bring one of the same name", async () => {
+    const typeOf = (extension: typeof BASIC) => ({
+      type: `${extension.key}:groups`,
+      label: "Groupes",
+      extension,
+      unique: true,
+      asked: [{ extension, columns: [need("name", "Nom", "text")] }],
+      tables: [],
+    });
+    const { dialog } = await open(SCOPE, [typeOf(SCOPE), typeOf(GITHUB)]);
+    for (const { name } of [SCOPE, GITHUB]) {
+      await expect
+        .element(dialog.getByRole("combobox", { name: `Table Groupes de l'extension ${name}` }))
+        .toBeVisible();
+    }
   });
 
   it("goes on without a table for a type made for several, and points links at the people", async () => {

@@ -2,6 +2,7 @@ import { isSqlName, USERS_TYPE } from "@repo/element-index";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Loading, LoadError } from "#src/components/load-state";
 import { MatchTable } from "#src/components/table-types/match-table";
 import { typeLabel } from "#src/components/table-types/table-types";
 import { TypeTag } from "#src/components/table-types/type-tag";
@@ -22,10 +23,10 @@ export function TypesStep({
 }) {
   const { t } = useTranslation("tableTypes");
   if (!asked.ready) {
-    return (
-      <p className="text-sm text-muted-foreground" role={asked.failed ? "alert" : undefined}>
-        {t(asked.failed ? "unread" : "reading")}
-      </p>
+    return asked.failed ? (
+      <LoadError onRetry={asked.retry}>{t("unread")}</LoadError>
+    ) : (
+      <Loading>{t("reading")}</Loading>
     );
   }
   return asked.types.map((each) => (
@@ -54,7 +55,15 @@ function TypeBlock({
   const { t } = useTranslation("tableTypes");
   const id = useId();
   const { type, matching, typed, table, nameTaken } = each;
-  const title = useStepLabel([type]);
+  const label = useStepLabel([type]);
+  // Two extensions may bring a type of the same name: the title then says whose it is.
+  const twin = asked.types.some(
+    (other) => other.type.type !== type.type && typeLabel(other.type) === typeLabel(type),
+  );
+  const title =
+    twin && type.extension
+      ? t("step.oneFrom", { type: typeLabel(type), extension: type.extension.name })
+      : label;
   return (
     <section aria-label={title} className="flex flex-col gap-3 text-sm">
       {titled && !typed && <h3 className="font-medium">{title}</h3>}

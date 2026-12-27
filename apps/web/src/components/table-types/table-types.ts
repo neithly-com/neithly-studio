@@ -1,7 +1,11 @@
 import type { TableColumn } from "@repo/element-index";
-import { USERS_TYPE } from "@repo/element-index";
+import { TABLE_TYPES_PATH, USERS_TYPE } from "@repo/element-index";
 
-import { useReadTableTypes } from "#src/api/generated/api";
+import {
+  getReadTableTypesQueryKey,
+  useListDrafts,
+  useReadTableTypes,
+} from "#src/api/generated/api";
 import type { TableTypesTypesItem } from "#src/api/generated/api.schemas";
 import { TYPE_NAMES } from "#src/components/column-type";
 import type { IndexWithDrafts } from "#src/components/index-with-drafts";
@@ -30,11 +34,29 @@ export function useTableTypes(
 ) {
   const fallback = useApplicationsRead(branch || !enabled ? undefined : projectId || undefined);
   const named = branch ?? fallback.data?.branch ?? undefined;
-  return useReadTableTypes(
+  // Read again once the drafts of the branch say its types otherwise, whoever wrote them: an extension
+  // added, a draft given up, a line written by hand, a commit.
+  const drafts = useListDrafts(
     projectId,
-    { branch: named ?? "" },
-    { query: { enabled: enabled && named !== undefined, retry: false, staleTime: 10_000 } },
+    { branch: branch ?? "" },
+    { query: { enabled: enabled && !!branch, staleTime: 10_000 } },
   );
+  const draft = drafts.data?.drafts.find(({ path }) => path === TABLE_TYPES_PATH);
+  const params = { branch: named ?? "" };
+  return useReadTableTypes(projectId, params, {
+    query: {
+      queryKey: [
+        ...getReadTableTypesQueryKey(projectId, params),
+        drafts.data?.head,
+        draft?.updatedAt,
+      ],
+      enabled: enabled && named !== undefined && !(branch && drafts.isPending),
+      // Those of before stay while they are read again, on the same branch.
+      placeholderData: (before) => (before?.branch === named ? before : undefined),
+      retry: false,
+      staleTime: 10_000,
+    },
+  });
 }
 
 /** The type of each table that has one, by table name. Empty when unread: a tag is a decoration. */

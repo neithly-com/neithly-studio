@@ -75,17 +75,23 @@ export function TableTypeSection({
   // One change after the other: the last one chosen is the one that stays.
   const turn = useRef<Promise<unknown>>(Promise.resolve());
   const latest = useRef<Choice>(undefined);
+  // The type the table has once the changes under way are written, which `types` says later.
+  const has = useRef<string>(undefined);
+  const underWay = useRef(0);
   const save = (choice: Choice | undefined) => {
     setError(undefined);
     setChosen(choice);
     latest.current = choice;
     if (choice && !isComplete(choice.matching, linesOf(choice.type, typedAs(choice.type)))) return;
-    const leaves =
-      written && written.type !== choice?.type.type
-        ? { type: written.type, table: table.name }
-        : undefined;
+    if (underWay.current === 0) has.current = written?.type;
+    underWay.current += 1;
     const run = async () => {
       if (latest.current !== choice) return;
+      const leaves =
+        has.current !== undefined && has.current !== choice?.type.type
+          ? { type: has.current, table: table.name }
+          : undefined;
+      if (!leaves && !choice) return;
       const refused = await onSet({
         ...(leaves ? { leaves } : {}),
         ...(choice
@@ -98,19 +104,21 @@ export function TableTypeSection({
             }
           : {}),
       });
+      if (refused === undefined) has.current = choice?.type.type;
       if (latest.current !== choice) return;
       setError(refused);
       // Refused, what was chosen stays, to be corrected.
       if (refused === undefined) setChosen(undefined);
     };
-    turn.current = turn.current.then(run);
+    turn.current = turn.current.then(run).finally(() => {
+      underWay.current -= 1;
+    });
   };
   const pick = (value: string) => {
     if (value === (shown?.type.type ?? "")) return;
     const to = types.find(({ type }) => type === value);
     if (written && written.type !== value && written.asked.length > 0) setLeaving({ to });
-    else if (to || written) save(to && startOf(to));
-    else setChosen(undefined);
+    else save(to && startOf(to));
   };
 
   return (

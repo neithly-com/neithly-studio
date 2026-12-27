@@ -128,6 +128,10 @@ export function typedProject(types: TableTypesTypesItem[]) {
     sent: SetTableTypeBody[];
     /** The refusal of the next change. */
     refuse?: JsonBodyType;
+    /** The types, or the index of the branch, cannot be read. */
+    unread?: "types" | "index";
+    /** A change waits for it before it is answered. */
+    hold?: Promise<void>;
     drafts: Map<string, string>;
   } = { types, sent: [], drafts: new Map() };
   const draftOf = (path: string, content: string) => ({
@@ -142,14 +146,22 @@ export function typedProject(types: TableTypesTypesItem[]) {
   });
   const handlers = [
     getGetRepositoryMockHandler(repository),
-    http.get("*/projects/:projectId/repository/index", () => HttpResponse.json(index)),
-    http.get("*/projects/:projectId/table-types", () =>
-      HttpResponse.json({ branch: "main", types: state.types }),
+    http.get("*/projects/:projectId/repository/index", () =>
+      state.unread === "index" ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(index),
+    ),
+    http.get("*/projects/:projectId/table-types", ({ request }) =>
+      state.unread === "types"
+        ? new HttpResponse(null, { status: 500 })
+        : HttpResponse.json({
+            branch: new URL(request.url).searchParams.get("branch"),
+            types: state.types,
+          }),
     ),
     http.put<PathParams, SetTableTypeBody>(
       "*/projects/:projectId/table-types",
       async ({ request }) => {
         state.sent.push(await request.json());
+        await state.hold;
         if (state.refuse) return HttpResponse.json(state.refuse, { status: 409 });
         return HttpResponse.json({ branch: "main", files: ["packages/db/src/table-types.ts"] });
       },

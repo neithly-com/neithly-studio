@@ -10,8 +10,15 @@ import {
   getReadEnvironmentEngineMockHandler,
   getReadEnvironmentTablesMockHandler,
 } from "#src/api/generated/api.msw";
-import { CLIENTS, groups, people, typedProject } from "#src/components/table-types/fixture";
-import { engine, project } from "#src/test-fixtures";
+import {
+  BASIC,
+  CLIENTS,
+  EMAIL,
+  groups,
+  people,
+  typedProject,
+} from "#src/components/table-types/fixture";
+import { engine, project, signedIn } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
 const worker = mockApi(getListProjectsMockHandler({ projects: [project] }));
@@ -147,6 +154,81 @@ describe("the type of a table, in its form", () => {
     await expect
       .element(screen.getByRole("combobox", { name: "Compte bloqué" }))
       .toHaveValue("Aucune");
+  });
+
+  it("takes off what the change before it gave, before the types are read again", async () => {
+    const teams = { ...groups, unique: false, asked: [], tables: [] };
+    const { state, choose } = await open({ ...people, asked: [], tables: [] }, teams);
+    let answer = () => {};
+    state.hold = new Promise((resolve) => (answer = resolve));
+    await choose("Type de la table", /^Utilisateurs/);
+    await expect.poll(() => state.sent.length, SOON).toBe(1);
+    await choose("Type de la table", /^Aucun/);
+    await choose("Type de la table", /^Groupes/);
+    answer();
+    await expect
+      .poll(() => state.sent.slice(1), SOON)
+      .toMatchObject([
+        { leaves: { type: "users", table: "clients" }, match: { type: teams.type } },
+      ]);
+  });
+
+  it("gives a type up while it is being written", async () => {
+    const { state, choose } = await open({ ...people, asked: [], tables: [] });
+    let answer = () => {};
+    state.hold = new Promise((resolve) => (answer = resolve));
+    await choose("Type de la table", /^Utilisateurs/);
+    await expect.poll(() => state.sent.length, SOON).toBe(1);
+    await choose("Type de la table", /^Aucun/);
+    answer();
+    await expect
+      .poll(() => state.sent.at(-1), SOON)
+      .toEqual({ branch: "main", leaves: { type: "users", table: "clients" } });
+  });
+
+  it("says that the type is unread, tries again, and changes no column before it is known", async () => {
+    const { state, handlers } = typedProject([people]);
+    state.unread = "types";
+    worker.use(...handlers);
+    const screen = await renderApp(editor);
+    await expect
+      .element(screen.getByText("Impossible de lire le type de la table."), SOON)
+      .toBeVisible();
+    const columns = screen.getByRole("table", { name: "Colonnes de clients", exact: true });
+    await columns.getByRole("button", { name: "Retirer la colonne bloque" }).click();
+    await expect
+      .element(screen.getByText(/si une extension utilise la colonne bloque/), SOON)
+      .toBeVisible();
+    expect(state.drafts.size).toBe(0);
+
+    state.unread = undefined;
+    await screen.getByRole("button", { name: "Réessayer" }).click();
+    await expect
+      .element(screen.getByRole("combobox", { name: "Type de la table" }), SOON)
+      .toHaveValue("Utilisateurs");
+  });
+
+  it("is only shown to who may not write, on a table that has one", async () => {
+    worker.use(
+      http.get("*/session", () =>
+        HttpResponse.json({ ...signedIn, account: { ...signedIn.account, role: "reader" } }),
+      ),
+    );
+    const { type } = await open(people);
+    await expect.element(type).toBeDisabled();
+  });
+
+  it("answers, for a column renamed, only what is still asked", async () => {
+    const { state, screen } = await open({
+      ...people,
+      asked: [{ extension: BASIC, columns: [EMAIL] }],
+    });
+    const columns = screen.getByRole("table", { name: "Colonnes de clients", exact: true });
+    await columns.getByRole("textbox", { name: "Nom de la colonne courriel" }).fill("mail");
+    await userEvent.keyboard("{Tab}");
+    await expect
+      .poll(() => state.sent.at(-1)?.match?.columns, SOON)
+      .toEqual({ [BASIC.key]: { email: { column: "mail" } } });
   });
 
   it("follows a column renamed in the form, and keeps one that is used", async () => {

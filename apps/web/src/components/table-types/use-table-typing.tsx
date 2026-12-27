@@ -8,14 +8,19 @@ import {
   getReadTableTypesQueryKey,
   setTableType,
 } from "#src/api/generated/api";
+import type { TableTypesTypesItem } from "#src/api/generated/api.schemas";
 import { useServerMessages } from "#src/components/extensions/server-messages";
 import type { IndexWithDrafts } from "#src/components/index-with-drafts";
+import { Loading, LoadError } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import type { TableFormEdits } from "#src/components/table-form";
 import { type SetType, TableTypeSection } from "#src/components/table-types/table-type-section";
 import { ownTables, typeLabel, useTableTypes } from "#src/components/table-types/table-types";
 import { listOf } from "#src/lib/format";
+import { logFailure } from "#src/lib/log-failure";
 import { useCanWrite } from "#src/lib/rights";
+
+type Types = readonly TableTypesTypesItem[];
 
 /**
  * The types of the tables of a file, beside its forms: the section that changes one, and the
@@ -43,7 +48,6 @@ export function useTableTyping({
   const queryClient = useQueryClient();
   const canWrite = useCanWrite();
   const read = useTableTypes(projectId, branch);
-  const types = read.data?.types ?? [];
   const tables = ownTables(index?.elements);
 
   const set: SetType = async (change) => {
@@ -63,19 +67,23 @@ export function useTableTyping({
       ]);
       return undefined;
     } catch (error) {
+      logFailure("the type of a table", error);
       return t("notChanged", { reason: refusal(error, "") ?? repositoryRefusal(error) });
     }
   };
 
+  /** The types, asked again when they are not known: what uses a column is never guessed. */
+  const readTypes = async () => read.data?.types ?? (await read.refetch()).data?.types;
+
   /** The table as it is matched, with the type it has. */
-  const typedOf = (table: IndexedTable) =>
+  const typedOf = (types: Types, table: IndexedTable) =>
     types.flatMap((type) =>
       type.tables.flatMap((typed) => (typed.table === table.name ? [{ type, typed }] : [])),
     )[0];
 
   /** What a column answers, in words: none when nothing relies on it. */
-  const usesOf = (table: IndexedTable, column: string) => {
-    const found = typedOf(table);
+  const usesOf = (types: Types, table: IndexedTable, column: string) => {
+    const found = typedOf(types, table);
     if (!found) return [];
     const { type, typed } = found;
     return [
@@ -90,9 +98,14 @@ export function useTableTyping({
   };
 
   /** The matching of a table once one of its columns has another name. */
-  const renamed = (table: IndexedTable, from: string, to: string): Promise<string | undefined> => {
-    const found = typedOf(table);
-    if (!found || usesOf(table, from).length === 0) return Promise.resolve(undefined);
+  const renamed = (
+    types: Types,
+    table: IndexedTable,
+    from: string,
+    to: string,
+  ): Promise<string | undefined> => {
+    const found = typedOf(types, table);
+    if (!found || usesOf(types, table, from).length === 0) return Promise.resolve(undefined);
     const now = (column: string) => (column === from ? to : column);
     const { type, typed } = found;
     return set({
@@ -101,11 +114,15 @@ export function useTableTyping({
         table: { name: typed.table },
         id: now(typed.id),
         name: typed.name.map(now),
+        // What is asked now: `table-types.ts` may still answer what an extension asked before.
         columns: Object.fromEntries(
-          Object.entries(typed.columns).map(([key, columns]) => [
+          type.asked.map(({ extension: { key }, columns }) => [
             key,
             Object.fromEntries(
-              Object.entries(columns).map(([need, column]) => [need, { column: now(column) }]),
+              columns.flatMap(({ name }) => {
+                const column = typed.columns[key]?.[name];
+                return column === undefined ? [] : [[name, { column: now(column) }]];
+              }),
             ),
           ]),
         ),
@@ -118,7 +135,16 @@ export function useTableTyping({
     section(table: IndexedTable): ReactNode {
       const { name } = table;
       const own = name !== undefined && tables.some((each) => each.name === name);
-      if (!own || types.length === 0 || (!canWrite && !typedOf(table))) return null;
+      if (!own) return null;
+      const types = read.data?.types;
+      if (!types) {
+        return read.isError ? (
+          <LoadError onRetry={read.refetch}>{t("form.unread")}</LoadError>
+        ) : (
+          <Loading>{t("form.reading")}</Loading>
+        );
+      }
+      if (types.length === 0 || (!canWrite && !typedOf(types, table))) return null;
       return (
         <TableTypeSection
           table={{ ...table, name }}
@@ -131,18 +157,22 @@ export function useTableTyping({
     },
     /** The writes of the form of a table, its type kept true to its columns. */
     follow: (table: IndexedTable, edits: TableFormEdits): TableFormEdits => ({
-      edit: (edit) => {
+      edit: async (edit) => {
         const column =
           edit.kind === "column-remove"
             ? table.columns.find(({ at }) => at.from === edit.at)?.name
             : undefined;
-        const uses = column === undefined ? [] : usesOf(table, column);
-        return uses.length > 0
-          ? Promise.resolve(t("usedBy", { column, uses: listOf(uses) }))
-          : edits.edit(edit);
+        if (column === undefined) return edits.edit(edit);
+        const types = await readTypes();
+        if (!types) return t("form.usesUnread", { column });
+        const uses = usesOf(types, table, column);
+        return uses.length > 0 ? t("usedBy", { column, uses: listOf(uses) }) : edits.edit(edit);
       },
-      rename: async (column, name) =>
-        (await edits.rename(column, name)) ?? renamed(table, column.name, name),
+      rename: async (column, name) => {
+        const types = await readTypes();
+        if (!types) return t("form.usesUnread", { column: column.name });
+        return (await edits.rename(column, name)) ?? renamed(types, table, column.name, name);
+      },
     }),
   };
 }

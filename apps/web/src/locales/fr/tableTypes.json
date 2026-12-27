@@ -34,7 +34,8 @@
   "step": {
     "users": "Table des utilisateurs",
     "one": "Table {{type}}",
-    "many": "Tables du projet"
+    "many": "Tables du projet",
+    "oneFrom": "Table {{type}} de l'extension {{extension}}"
   },
   "pickUsers": "Choisir ou créer la table des utilisateurs",
   "pickOne": "Choisir ou créer la table du type {{type}}",
@@ -62,5 +63,10 @@
     "kept": "La table, ses colonnes et ses lignes restent.",
     "confirm": "Retirer le type",
     "confirmChange": "Remplacer le type"
+  },
+  "form": {
+    "reading": "Lecture du type de la table…",
+    "unread": "Impossible de lire le type de la table.",
+    "usesUnread": "Impossible de savoir si une extension utilise la colonne {{column}} : rien n'a changé. Réessayez dans un instant."
   }
 }

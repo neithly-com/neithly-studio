@@ -59,6 +59,8 @@ const people = {
 
 /** The service on a branch, whose drafts are its files from then on. */
 function service(files: Record<string, string> = { ...PROJECT }) {
+  /** What another person saved while a change was worked out. */
+  const since: Record<string, string> = {};
   const drafts = {
     shown: async () => ({
       head: "h",
@@ -67,8 +69,15 @@ function service(files: Record<string, string> = { ...PROJECT }) {
           ? { content: files[path], base: "h", baseSha: "s", previous: null }
           : undefined,
     }),
-    saveMany: async (_: string, input: { drafts: { path: string; content: string }[] }) => {
-      for (const { path, content } of input.drafts) files[path] = content;
+    saveMany: async (
+      _: string,
+      input: { drafts: { path: string; content: string; previous?: string | null }[] },
+    ) => {
+      for (const { path, content, previous } of input.drafts) {
+        // As the server does (#1709): a draft saved since it was read refuses them all.
+        if (since[path] !== undefined && previous !== since[path]) throw new Error("saved since");
+        files[path] = content;
+      }
     },
   } as unknown as DraftsService;
   const repositories = {
@@ -86,7 +95,7 @@ function service(files: Record<string, string> = { ...PROJECT }) {
     protectedBranches,
     new BranchChanges(repositories, drafts),
   );
-  return { types, files };
+  return { types, files, since };
 }
 
 describe("the types of the tables of a branch (ADR 0100)", () => {
@@ -149,5 +158,12 @@ describe("the types of the tables of a branch (ADR 0100)", () => {
     await expect(types.set("p", { branch: "production", match: people })).rejects.toThrow(
       "protected",
     );
+  });
+
+  it("are left as they are when a draft they change was saved meanwhile", async () => {
+    const { types, files, since } = service();
+    since[CLIENTS] = "written by someone else";
+    await expect(types.set("p", { branch: "main", match: people })).rejects.toThrow("saved since");
+    expect(files[CLIENTS]).toBe(PROJECT[CLIENTS]);
   });
 });

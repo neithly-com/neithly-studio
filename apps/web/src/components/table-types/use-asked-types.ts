@@ -63,7 +63,14 @@ export function useAskedTypes({
   const enabled = asked.length > 0;
   const read = useTableTypes(projectId, branch, { enabled });
   const index = useIndexWithDrafts(projectId, branch, { enabled });
-  const [chosen, setChosen] = useState<Record<string, Matching>>({});
+  // What was chosen is of the tables of one branch: another one is asked again.
+  const [choices, setChoices] = useState<{ branch: string; of: Record<string, Matching> }>();
+  const chosen = choices?.branch === branch ? choices.of : {};
+  const choose = (type: string, matching: Matching) =>
+    setChoices((now) => ({
+      branch,
+      of: { ...(now?.branch === branch ? now.of : {}), [type]: matching },
+    }));
   const known = read.data?.types ?? [];
   const tables = ownTables(index.data?.elements);
 
@@ -108,7 +115,8 @@ export function useAskedTypes({
     types,
     tables,
     ready,
-    failed: read.isError,
+    failed: (read.isError && !read.data) || index.failed,
+    retry: () => Promise.all([read.refetch(), index.retry()]),
     /** The types that a table of the project has, by table: it takes no other. */
     taken: new Map(known.flatMap((type) => type.tables.map(({ table }) => [table, type] as const))),
     complete: types.every(({ complete }) => complete),
@@ -117,8 +125,7 @@ export function useAskedTypes({
       ({ type, matching, lines, typed, complete }): AddProjectExtensionBodyTableTypesItem[] =>
         matching && complete ? [matchOf(type.type, matching, lines, { own: !typed })] : [],
     ),
-    choose: (type: string, matching: Matching) =>
-      setChosen((now) => ({ ...now, [type]: matching })),
+    choose,
     /** A table of the project, or none to create one, for a type that has no table. */
     pick: ({ type, lines, targetOf }: AskedType, name: string | undefined) => {
       const table = tables.find((each) => each.name === name);
@@ -130,7 +137,7 @@ export function useAskedTypes({
             lines,
             people ? [i18n.t("tableTypes:nameColumn")] : [],
           );
-      setChosen((now) => ({ ...now, [type.type]: matching }));
+      choose(type.type, matching);
     },
   };
 }

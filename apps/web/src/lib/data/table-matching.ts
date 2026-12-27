@@ -173,7 +173,7 @@ const answered = (answer: Answer, optional: boolean) =>
 /** Whether everything needed is answered: what can be sent. */
 export const isComplete = (matching: Matching, lines: readonly NeedLine[]) =>
   matching.id !== undefined &&
-  (!matching.created || isSqlName(matching.table)) &&
+  (!matching.created || [matching.table, ...matching.name].every(isSqlName)) &&
   lines.every(({ key, need }) => answered(matching.answers[key], need.optional));
 
 /** The matching as the API takes it. `own` leaves out what the type itself says, which stays. */
