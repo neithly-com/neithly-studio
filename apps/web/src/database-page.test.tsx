@@ -644,8 +644,7 @@ describe("the rows of a table, written from the tab Données", () => {
     await screen.getByRole("button", { name: "Supprimer 2 lignes" }).click();
 
     const dialog = screen.getByRole("alertdialog", { name: "Supprimer 2 lignes de orders ?" });
-    await expect.element(dialog.getByText(ORDER)).toBeVisible();
-    await expect.element(dialog.getByText(SECOND)).toBeVisible();
+    await expect.element(dialog.getByText(`${ORDER}, ${SECOND}`)).toBeVisible();
     await expect
       .element(dialog.getByText("Elles sont supprimées de la base de Local. Cela ne s'annule pas."))
       .toBeVisible();

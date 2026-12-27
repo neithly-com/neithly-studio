@@ -1,5 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
+import { Database, Info } from "lucide-react";
 import { type RefObject, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -10,17 +11,15 @@ import {
   useReadBlockingMigrations,
 } from "#src/api/generated/api";
 import type { Job } from "#src/api/generated/api.schemas";
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
+import { FoldList } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
 import { Loading } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
+
+const note = "text-sm text-muted-foreground";
 
 /**
  * The migration a deploy of Dev stopped on, by its folder, as the step that applies them says it.
@@ -108,51 +107,62 @@ export function RemoveMigrationsDialog({
       // Its buttons stay on a low screen: what it says scrolls.
       className="flex max-h-[calc(100dvh-2rem)] w-[min(calc(100vw-2rem),32rem)] flex-col gap-4 p-5"
     >
-      <ConfirmHeading
-        title={t("blocking.title", { environment: environment.name })}
-        risk="warning"
-      />
+      <ConfirmHeading plain title={t("blocking.title", { environment: environment.name })} />
       <Consequences>
         {blocking.isPending ? (
           <Loading>{t("blocking.loading")}</Loading>
         ) : blocking.data === undefined ? (
-          <Consequence tone="warning" alert>
+          <p className={note}>
             {t("blocking.readFailed", { why: repositoryRefusal(blocking.error) })}
-          </Consequence>
+          </p>
         ) : count === 0 ? (
-          <Consequence tone="kept">
-            {t("blocking.none", { environment: environment.name })}
-          </Consequence>
+          <p className={note}>{t("blocking.none", { environment: environment.name })}</p>
         ) : (
           <>
-            <Consequence
-              tone={removable ? "lost" : "warning"}
-              listLabel={t("blocking.migrations")}
-              title={removable ? t("blocking.list", { count }) : undefined}
-            >
-              {migrations.map((name) => (
-                <span key={name} className="font-mono text-xs break-all">
-                  {name}
-                </span>
-              ))}
-            </Consequence>
             {removable ? (
-              <>
-                <Consequence tone="kept">
-                  {t("blocking.untouched", { environment: environment.name })}
-                </Consequence>
-                <Consequence tone="note">{[t("blocking.after"), t("blocking.local")]}</Consequence>
-              </>
+              <p className={note}>{t("blocking.intro", { environment: environment.name })}</p>
             ) : (
-              <Consequence tone="warning">
+              <p className={note}>
                 <Trans
                   t={t}
                   i18nKey="blocking.heldBy"
                   values={{ environment: heldBy, dev: environment.name }}
                   components={{ b: <strong className="font-semibold" /> }}
                 />
-              </Consequence>
+              </p>
             )}
+            <FoldList
+              groups={[
+                {
+                  id: "migrations",
+                  label: removable ? t("blocking.removed") : t("blocking.migrations"),
+                  icon: Database,
+                  color: removable ? "red" : "amber",
+                  items: migrations.map((name, index) => ({
+                    key: name,
+                    name,
+                    code: true,
+                    note: removable && index > 0 ? t("blocking.comesAfter") : undefined,
+                    tag: removable && index === 0 ? t("blocking.fails") : undefined,
+                  })),
+                },
+                ...(removable
+                  ? [
+                      {
+                        id: "next",
+                        label: t("blocking.next"),
+                        icon: Info,
+                        color: "slate" as const,
+                        folded: true,
+                        items: [
+                          { key: "after", name: t("blocking.after") },
+                          { key: "local", name: t("blocking.local") },
+                        ],
+                      },
+                    ]
+                  : []),
+              ]}
+            />
           </>
         )}
       </Consequences>
