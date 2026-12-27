@@ -11,6 +11,7 @@ import {
 } from "#src/api/generated/api.msw";
 import type { ExtensionItem, ExtensionPreview } from "#src/api/generated/api.schemas";
 import { linkedRepository, MAIN_API, project, signedIn } from "#src/test-fixtures";
+import { emptyPreview } from "#src/test-preview";
 import { mockApi, renderApp } from "#src/testing";
 
 const AUTH = "acme--auth";
@@ -62,32 +63,12 @@ const loss = {
 
 /** The plan without « reset » loses its table and its variable; with it, nothing. */
 const planOf = (reset: boolean): ExtensionPreview => ({
-  globalPrefix: null,
-  baseAddress: null,
-  addressChanges: [],
-  takenRoutes: [],
+  ...emptyPreview,
   plan: `reset=${reset}`,
   settings: { reset },
   installed: "1.0.0",
-  conflicts: [],
   files: [{ path: `packages/${AUTH}/src/reset.table.ts`, change: "removed" }],
-  tables: [],
-  renamable: [],
-  routes: [],
-  env: [],
-  providers: [],
-  hooks: [],
-  dependencies: [],
-  services: [],
   updates: reset ? [] : [loss],
-  set: [],
-  choices: [],
-  satisfied: [],
-  declaredConflicts: [],
-  adaptations: [],
-  problems: [],
-  warnings: [],
-  said: [],
 });
 
 const branches = [{ name: "dev", head: "1".repeat(40), committedAt: "2026-12-20T00:00:00.000Z" }];
