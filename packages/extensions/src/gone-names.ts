@@ -1,3 +1,4 @@
+import { shapeOf } from "./route-address";
 import { columnsOf } from "./tables";
 
 /**
@@ -8,15 +9,17 @@ import { columnsOf } from "./tables";
 /** A name in the project, and the one the extension gave it when the person changed it. */
 export type OwnedName = { name: string; original: string };
 
-/** The names of a version that hold something of the person: rows, values, choices. */
+/** The names of a version that hold something of the person: rows, values, choices, callers. */
 export type VersionNames = {
   tables: (OwnedName & { columns: OwnedName[] })[];
   env: string[];
   settings: string[];
+  /** Each `GET /orders`: at its address in the project, and as the extension writes it. */
+  routes: OwnedName[];
 };
 
 export type GoneName = OwnedName & {
-  kind: "table" | "column" | "variable" | "setting";
+  kind: "table" | "column" | "variable" | "setting" | "route";
   /** The table of a column, as the project names it. */
   table?: string;
 };
@@ -25,11 +28,16 @@ export type GoneName = OwnedName & {
 export const goneLabel = ({ table, name }: { table?: string | null | undefined; name: string }) =>
   table == null ? name : `${table}.${name}`;
 
-export function goneNames(before: VersionNames, after: VersionNames): GoneName[] {
+/** The next version is known by what its author writes: the address stays the choice of the person. */
+type NextNames = Omit<VersionNames, "routes"> & { routes: string[] };
+
+export function goneNames(before: VersionNames, after: NextNames): GoneName[] {
   const own = (names: readonly string[], kept: readonly string[], kind: "variable" | "setting") =>
     names
       .filter((name) => !kept.includes(name))
       .map((name): GoneName => ({ kind, name, original: name }));
+  // A parameter of another name answers the same requests.
+  const answered = new Set(after.routes.map(shapeOf));
   return [
     ...before.tables.flatMap(({ name, original, columns }): GoneName[] => {
       const now = after.tables.find((table) => table.name === name);
@@ -41,6 +49,9 @@ export function goneNames(before: VersionNames, after: VersionNames): GoneName[]
     }),
     ...own(before.env, after.env, "variable"),
     ...own(before.settings, after.settings, "setting"),
+    ...before.routes
+      .filter(({ original }) => !answered.has(shapeOf(original)))
+      .map((route): GoneName => ({ kind: "route", ...route })),
   ];
 }
 

@@ -420,6 +420,8 @@ describe("installing a module", () => {
               name: "BASIC_AUTH_TOKEN_TTL",
               original: "BASIC_AUTH_TOKEN_TTL",
             },
+            // Who calls it gets a 404 (#2193).
+            { kind: "route", name: "POST /auth/register", original: "POST /auth/register" },
           ],
         },
       ]);

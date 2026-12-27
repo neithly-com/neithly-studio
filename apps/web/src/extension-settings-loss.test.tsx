@@ -55,12 +55,13 @@ const loss = {
   gone: [
     { kind: "table", table: null, name: "auth_reset" },
     { kind: "variable", table: null, name: "AUTH_RESET_URL" },
+    { kind: "route", table: null, name: "POST /auth/reset" },
   ],
   notes: [],
   silent: [],
 } satisfies ExtensionPreview["updates"][number];
 
-/** The plan without « reset » loses its table and its variable; with it, nothing. */
+/** The plan without « reset » loses its table, its variable and its route; with it, nothing. */
 const planOf = (reset: boolean): ExtensionPreview => ({
   globalPrefix: null,
   baseAddress: null,
@@ -166,6 +167,9 @@ describe("what a change of settings takes out", () => {
     await expect
       .element(lost.getByRole("row", { name: /Variable AUTH_RESET_URL/ }))
       .toMatchTextContent(/Sa valeur : elle n'est plus lue/);
+    await expect
+      .element(lost.getByRole("row", { name: /Route POST \/auth\/reset/ }))
+      .toMatchTextContent(/Les applications qui l'appellent reçoivent une erreur 404/);
     // It warns, and stops nothing.
     await expect
       .element(screen.getByRole("button", { name: "Appliquer en brouillons" }))

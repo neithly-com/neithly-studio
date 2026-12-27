@@ -676,15 +676,18 @@
       "table": "Table",
       "column": "Colonne",
       "variable": "Variable",
-      "setting": "Réglage"
+      "setting": "Réglage",
+      "route": "Route"
     },
     "loss": {
       "table": "La table et toutes ses lignes, dans chaque environnement",
       "column": "Ses valeurs, dans chaque environnement",
       "variable": "Sa valeur : elle n'est plus lue",
-      "setting": "Votre choix : il n'est plus lu"
+      "setting": "Votre choix : il n'est plus lu",
+      "route": "Les applications qui l'appellent reçoivent une erreur 404"
     },
     "rename": "Si c'est un renommage, choisissez « Renommage de… » quand l'outil écrira la migration, et copiez la valeur des variables. L'outil ne renomme rien à votre place.",
+    "moved": "Si le chemin d'une route a changé, changez-le aussi dans les applications qui l'appellent. L'outil n'y change rien.",
     "notes": "Notes de l'auteur",
     "speaksOf": "parle de",
     "more": "Afficher la suite",
