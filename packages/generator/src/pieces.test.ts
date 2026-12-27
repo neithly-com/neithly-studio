@@ -96,6 +96,9 @@ describe("projectFiles", () => {
     expect(added.toSorted()).toEqual([
       "apps/api/src/admin/data/people.controller.ts",
       "apps/api/src/admin/data/people.test.ts",
+      "apps/api/src/apps/extension-users.ts",
+      "apps/api/src/apps/project-people.test.ts",
+      "apps/api/src/apps/user.guard.fixture.ts",
       "apps/api/src/apps/user.guard.test.ts",
       "apps/api/src/apps/user.guard.ts",
       "packages/db/src/roles.ts",

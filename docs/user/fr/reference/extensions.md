@@ -122,9 +122,62 @@ export const people = users.with({
 - La personne qui ajoute l'extension dit quelle table contient les utilisateurs, et quelle colonne répond à chaque demande. Une colonne ou une table qui manque peut être créée à ce moment-là.
 - Une nouvelle colonne est toujours facultative dans la base : la table peut avoir des lignes. Une valeur peut donc être `null`.
 - `people.find(db, { email })`, `people.list(db, { where, limit })` et `people.update(db, id, values)` lisent et écrivent avec vos noms. `people.has("blocked")` dit si une colonne facultative a été associée.
+- `blocked` a un sens : le projet refuse toute personne pour qui elle est vraie, sur ses routes et sur celles des extensions. Votre connexion donne l'`id` d'une ligne de cette table ; un identifiant sans ligne est refusé avec un 401.
 - `people.link()` est la colonne d'une table à vous qui désigne une personne : ses lignes partent avec la personne.
 - `tableType("Groups", { unique: true, columns: { … } })`, seul dans `groups.type.ts`, apporte un type à vous. `unique: false` permet à plusieurs tables de l'avoir.
 - Les réponses sont dans `packages/db/src/table-types.ts` du projet. Retirer l'extension les enlève et laisse les colonnes.
+
+### Supprimer les fichiers d'une personne supprimée
+
+Un fichier que votre extension a enregistré pour une personne reste quand la personne est supprimée. Gardez une ligne par fichier, et supprimez les fichiers dont la ligne a perdu sa personne :
+
+```ts
+// receipts.table.ts
+import { table } from "@neithly-com/sdk/table";
+import { text } from "drizzle-orm/pg-core";
+
+import { people } from "./people";
+
+export const receipts = table("receipts", {
+  path: text().primaryKey(),
+  person: people.link({ onDelete: "set null" }),
+});
+```
+
+```ts
+// remove-left.workflow.ts
+import { files, workflow } from "@neithly-com/sdk";
+import { eq, isNull } from "drizzle-orm";
+
+import { receipts } from "./receipts.table";
+
+export default workflow(
+  "Remove the files of deleted people",
+  { every: "hour" },
+  async ({ db, step }) => {
+    await step("Remove the files left behind", async () => {
+      const left = await db.select().from(receipts).where(isNull(receipts.person));
+      let failure: unknown;
+      for (const { path } of left) {
+        try {
+          await files.remove(path);
+          await db.delete(receipts).where(eq(receipts.path, path));
+        } catch (error) {
+          failure = error;
+        }
+      }
+      if (failure) throw failure;
+    });
+  },
+);
+```
+
+- Avec `onDelete: "set null"`, supprimer la personne, de quelque façon que ce soit, garde la ligne avec `person` vide. Sans cela, la ligne partirait avec la personne, et plus rien ne dirait quel fichier supprimer.
+- Écrivez la ligne avant `files.save`, pour qu'aucun fichier n'existe sans ligne.
+- Donnez à chaque fichier son propre chemin, jamais réutilisé, avec par exemple un identifiant aléatoire : `path` est la clé de la ligne, et `files.save` remplace un fichier du même nom.
+- Le fichier ne part pas tout de suite : le workflow le supprime à son passage suivant, ici dans l'heure.
+- Quand la suppression échoue, la ligne reste et un passage suivant réessaie. Les autres fichiers sont quand même supprimés, et l'exécution échoue, pour que la panne se voie.
+- L'extension demande le service `files` et apporte un workflow : voir [Services du projet](extensions.md#services-du-projet) et [Workflows](extensions.md#workflows).
 
 ## Événements
 

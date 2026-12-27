@@ -30,7 +30,7 @@ it("reads the people and the groups in the tables of the project, by the names i
       name: "Léa Morel",
       email: "Lea@Example.fr",
     });
-    expect(people.has("blocked")).toBe(false);
+    expect(people.has("blocked")).toBe(true);
     expect(await groups.find(tx, { id: team!.id })).toMatchObject({ label: "Nord" });
   }));
 

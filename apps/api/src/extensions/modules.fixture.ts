@@ -269,3 +269,18 @@ export function hookModule(folder: string, id: string, name: string) {
   }
   writeFileSync(join(folder, file), "export default 1;\n");
 }
+
+/** A sign-in with accounts of its own: it asks nothing of the people of the project. */
+export function badgeModule(folder: string) {
+  relatedModule(folder, "badge", {});
+  const file = "src/badge.provider.ts";
+  writeFileSync(join(folder, file), "export default 1;\n");
+  const operations = [
+    { op: "files", paths: [file] },
+    { op: "provider", kind: "auth", name: "badge", file },
+  ];
+  writeFileSync(
+    join(folder, "plans/default.json"),
+    JSON.stringify({ plan: 1, settings: {}, operations }),
+  );
+}

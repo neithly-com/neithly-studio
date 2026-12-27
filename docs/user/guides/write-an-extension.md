@@ -2,14 +2,25 @@
 
 This guide follows one extension, `ada/word-tools`, from an empty folder to its release. Every code example is a real file of `fixtures/guide`: the CI type-checks it against the SDK, and a test fails if this page and the file differ.
 
+## Before you start
+
+- `check` and `dev` build a test project with pnpm and the Node version it asks for: they need pnpm, and network access to the npm registry and to the place pnpm downloads Node from (`nodejs.org`, or `unofficial-builds.nodejs.org` for some platforms). Behind a firewall, allow those hosts or install the Node version the message names yourself.
+- `@neithly-com/sdk` and `neithly-studio` are not on npm yet. Until they are, ask the person who gave you this guide for the two `.tgz` files (step 1 says where they go).
+
 ## 1. Start
+
+Until the packages are on npm, run `init` from the repository of the tool, as in [Create an extension](create-an-extension.md):
 
 ```bash
 pnpm neithly-studio extension init word-tools --id ada/word-tools --model nodes
-cd word-tools && npm install
+cd word-tools
 ```
 
-`init` writes `extension.ts`, a placeholder icon and examples. Everything an extension contributes is found by the suffix of its file: `*.route.ts`, `*.node.ts`, `*.table.ts`, `*.provider.ts`, `*.hook.ts`. Any other file is free code. Only `extension.ts` is required.
+Then `npm install` there (until the packages are on npm, `npm install -D` with the two `.tgz` files instead).
+
+Run the commands of this guide as `npx neithly-studio extension <command>` in the folder (the folder's `package.json` also has the scripts `build`, `check` and `test`).
+
+`init` writes `extension.ts`, `neithly.d.ts`, `package.json`, a placeholder icon and example files (`src/make-address.node.ts`, `src/count-words.node.ts`, a test). The examples below replace them: delete the ones you do not keep. `extension.json` and `plans/` are written by `extension build` from your code, so commit them but do not edit them. Everything an extension contributes is found by the suffix of its file: `*.route.ts`, `*.node.ts`, `*.table.ts`, `*.provider.ts`, `*.hook.ts`. Any other file is free code. Only `extension.ts` is required.
 
 ## 2. Say who it is: `extension.ts`
 
@@ -35,7 +46,7 @@ export default defineExtension({
 });
 ```
 
-Write `neithly.d.ts` once: it gives `settings` its type in every handler.
+`init` already wrote `neithly.d.ts`: it gives `settings` its type in every handler. It looks like this.
 
 <!-- example: fixtures/guide/neithly.d.ts -->
 
@@ -112,15 +123,15 @@ export const notes = table("notes", {
 ## 6. Try it
 
 ```bash
-pnpm neithly-studio extension dev
+npx neithly-studio extension dev
 ```
 
-It builds a test project in `.neithly-studio/dev-project`, installs your extension there, restarts when you save, and gives the database of a table extension an embedded Postgres.
+It builds a test project in `.neithly-studio/dev-project`, installs your extension there, restarts when you save, and gives the database of a table extension an embedded Postgres. It prints the address of the application when it is ready: call your route there, for example `curl <address>/word-tools/hello`. `--set perMinute=200` gives a setting a value, and `--port` chooses the port.
 
 ## 7. Check it
 
 ```bash
-pnpm neithly-studio extension check
+npx neithly-studio extension check
 ```
 
 Three levels: the files, a build in a witness project, then your tests (the `test` script of your `package.json`). `--level files|build|tests` runs one.
@@ -130,7 +141,7 @@ Three levels: the files, a build in a witness project, then your tests (the `tes
 Commit and push your repository to GitHub, then:
 
 ```bash
-pnpm neithly-studio extension publish
+npx neithly-studio extension publish
 ```
 
 It checks, shows what it will do, asks `Continue? [y/N]`, then tags the version, makes the release and, the first time, opens a pull request that lists the extension in the registry. `--dry-run` only shows the plan; `--yes` skips the question. Run it again after a failure: it takes up where it stopped.

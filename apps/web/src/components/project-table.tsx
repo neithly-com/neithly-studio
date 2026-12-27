@@ -13,7 +13,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Environment, Project } from "#src/api/generated/api.schemas";
 import { OutageIcon, useDeploying } from "#src/components/environment-outage";
-import { summaryOf } from "#src/components/environment-state";
+import { isUnasked, summaryOf } from "#src/components/environment-state";
 import { LastOpened } from "#src/components/last-opened";
 import { ProjectMark } from "#src/components/place-mark";
 import { QuickLink } from "#src/components/project-card";
@@ -287,9 +287,15 @@ function StateLink({ project, environment }: { project: Project; environment: En
     inView,
   );
   const summary = summaryOf(health.data, health.isError, deploying);
-  const label = t("common:labelled", { label: environment.name, text: summary.text });
+  // Not asked yet (off screen): the name alone, with the room of an icon, and nothing said of a check.
+  const unasked = isUnasked(health);
+  const label = unasked
+    ? environment.name
+    : t("common:labelled", { label: environment.name, text: summary.text });
   let shown: ReactNode;
-  if (summary.kind === "up") {
+  if (unasked) {
+    shown = <span aria-hidden className="size-4 shrink-0" />;
+  } else if (summary.kind === "up") {
     shown =
       summary.failed > 0 ? (
         <>
@@ -335,7 +341,9 @@ function StateLink({ project, environment }: { project: Project; environment: En
           {environment.name}
         </span>
         {shown}
-        <span className="sr-only">{t("common:afterLabel", { text: summary.text })}</span>
+        {!unasked && (
+          <span className="sr-only">{t("common:afterLabel", { text: summary.text })}</span>
+        )}
       </Link>
     </Tooltip>
   );

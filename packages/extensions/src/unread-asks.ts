@@ -15,9 +15,12 @@ function usedOtherwise(tokens: readonly string[], name: string | undefined, meth
     (token, at) =>
       token === name &&
       !read.has(at) &&
-      // `row.users`, `{ users: … }`: not the one of the SDK.
-      tokens[at - 1] !== "." &&
-      tokens[at + 1] !== ":",
+      // `row.users`, `{ users: … }`, `users?: …`, `const users`: not the one of the SDK.
+      !/^(?:\.|const|let|var|function)$/.test(tokens[at - 1] ?? "") &&
+      tokens[at + 1] !== ":" &&
+      !(tokens[at + 1] === "?" && tokens[at + 2] === ":") &&
+      // A method of that name: the one of the SDK is never called so.
+      !(method !== undefined && tokens[at + 1] === "("),
   );
 }
 

@@ -7,6 +7,7 @@ import { rawProjectFiles } from "@repo/generator/starter-raw";
 
 import type { DevInput } from "#src/dev";
 import { chosenSettings, type Loaded, planOf } from "#src/dev-load";
+import type { TestPiece } from "#src/dev-pieces";
 
 /** The name of the application the extension is installed in. */
 export const APP = "api";
@@ -94,7 +95,7 @@ export async function createProject(
   project: string,
   input: DevInput,
   title: string,
-  pieces: readonly "database"[],
+  pieces: readonly TestPiece[],
 ) {
   const { path: base, cleanup } = await input.assets.base();
   try {

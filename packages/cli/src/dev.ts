@@ -1,13 +1,14 @@
 import { spawn } from "node:child_process";
 import { existsSync, watch } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { RuntimeFile } from "@repo/extensions/project-runtime";
 
 import { type Database, type DatabaseInput, startDatabase } from "#src/dev-database";
 import { APP, createProject, installInto } from "#src/dev-install";
-import { hasTables, load, required } from "#src/dev-load";
+import { load, required } from "#src/dev-load";
+import { lackingPiece, piecesIn, piecesOf, queueOf } from "#src/dev-pieces";
 import { type Command, messageOf } from "#src/dev-process";
 import { ExtensionError } from "#src/extension";
 import { cacheFolder } from "#src/postgres-binaries";
@@ -77,29 +78,27 @@ export async function startDev(input: DevInput, place?: Place): Promise<Dev | un
     ignored: true,
   };
   const project = join(base, name);
-  const first = !existsSync(join(project, "package.json"));
+  let first = !existsSync(join(project, "package.json"));
   // The packages are installed at the first install, then when a package.json changes.
   let installed = false;
   await mkdir(base, { recursive: true });
   // What the author must not commit: the project, with its packages.
   if (ignored) await writeFile(join(base, ".gitignore"), "*\n");
-  // The database is a piece of the project: made with it, or not at all (the piece is not added later).
-  const withDatabase = [main, ...(await required(main, input.with))].some((loaded, index) =>
-    hasTables(loaded, index === 0 ? input.settings : []),
-  );
+  // The pieces come with the project, or not at all: none is added later.
+  const pieces = piecesOf(main, await required(main, input.with), input.settings);
+  if (!first && !ignored && lackingPiece(project, base, pieces) !== undefined) {
+    // The witness project of `check` is not the author's to know: made again.
+    await rm(project, { recursive: true, force: true });
+    first = true;
+  }
   if (first) {
     input.out(`Making the test project in ${project}\n`);
-    await createProject(
-      project,
-      input,
-      `${main.extension.name} test`,
-      withDatabase ? ["database"] : [],
-    );
-  } else if (withDatabase && !existsSync(join(project, "packages/db"))) {
-    throw new ExtensionError(
-      `The test project was made before this extension had tables: delete ${base} and run the command again`,
-    );
+    await createProject(project, input, `${main.extension.name} test`, pieces);
+  } else {
+    const lacks = lackingPiece(project, base, pieces);
+    if (lacks !== undefined) throw new ExtensionError(lacks);
   }
+  const withDatabase = piecesIn(project).includes("database");
   let database: Database | undefined;
   let pushed = false;
 
@@ -107,6 +106,11 @@ export async function startDev(input: DevInput, place?: Place): Promise<Dev | un
     // Read again: what was saved since.
     const now = await load(folder);
     const others = await required(now, input.with);
+    const lacks = lackingPiece(project, base, piecesOf(now, others, input.settings));
+    if (lacks !== undefined) {
+      input.err(`✗ ${lacks}\n`);
+      return false;
+    }
     const result = await installInto(project, input, now, others);
     for (const problem of result.problems) input.err(`✗ ${problem}\n`);
     for (const warning of result.warnings) input.out(`! ${warning}\n`);
@@ -195,10 +199,17 @@ const QUIET_MS = 300;
 
 /** The command in a terminal: runs the server of the test project and installs at each save. */
 export async function runDev(input: DevInput): Promise<number> {
+  // Asked first: making the project takes minutes, and its API waits for its Valkey without a word.
+  const queue = await queueOf(input.folder, join(input.folder, DEV_FOLDER, PROJECT), input);
+  if ("problem" in queue) {
+    input.err(`✗ ${queue.problem}\n`);
+    return 1;
+  }
   const dev = await startDev(input);
   if (!dev) return 1;
   const server = spawn("pnpm", ["--filter", APP, "dev"], {
     cwd: dev.project,
+    env: { ...process.env, ...queue.env },
     stdio: "inherit",
   });
   input.out(

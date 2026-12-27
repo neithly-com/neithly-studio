@@ -52,7 +52,7 @@ describe("the project check-project runs", () => {
                 ask("email", "text", { unique: true, ignoreCase: true }),
                 ask("blocked", "boolean", { optional: true }),
               ],
-              answers: { email: { column: "courriel" } },
+              answers: { email: { column: "courriel" }, blocked: { column: "bloque" } },
             },
           ],
         },

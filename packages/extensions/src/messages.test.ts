@@ -156,6 +156,7 @@ describe("messages the console says in its own words (#1730)", () => {
     { code: "serviceTaken", name: "E-mails by SMTP", service: "email" },
     { code: "cannotAnswer", who: "acme--stripe", service: "email" },
     { code: "callsCut" },
+    { code: "signInLeftOut", table: "clients", name: "Basic Auth" },
   ])("reads back what it writes: $code", (message) => {
     expect(readMessage(messageText(message))).toEqual(message);
   });
