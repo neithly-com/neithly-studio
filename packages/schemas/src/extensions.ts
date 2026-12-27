@@ -511,6 +511,8 @@ export const extensionPreviewSchema = z.object({
   /** What the extensions ask of the tables of the project, and what answers it so far (ADR 0100). */
   tableTypes: askedTypesSchema,
   routes: z.array(z.object({ method: z.string(), path: z.string() })),
+  /** The blocks it adds to the editor, by the name of their file and their category: no code is read. */
+  blocks: z.array(z.object({ name: z.string(), category: z.string() })),
   /** The events it sends, by the text of each and the file that says it (ADR 0097). */
   events: z.array(
     z.object({

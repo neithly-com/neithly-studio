@@ -20,6 +20,7 @@ export const emptyPreview: ExtensionPreview = {
   providers: [],
   events: [],
   workflows: [],
+  blocks: [],
   hooks: [],
   dependencies: [],
   set: [],

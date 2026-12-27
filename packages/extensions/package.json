@@ -31,6 +31,7 @@
     "./permissions": "./src/permissions.ts",
     "./secret-columns": "./src/secret-columns.ts",
     "./removal-list": "./src/removal-list.ts",
+    "./listed": "./src/listed.ts",
     "./messages": "./src/messages.ts",
     "./new-person": "./src/new-person.ts",
     "./screens": "./src/screens.ts",
