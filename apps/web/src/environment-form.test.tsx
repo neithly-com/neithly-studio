@@ -268,7 +268,8 @@ describe("the first settings of Staging", () => {
     await screen.getByRole("button", { name: "Enregistrer" }).click();
     const dialog = screen.getByRole("alertdialog", { name: "Enregistrer quand même ?" });
     await expect.element(dialog).toBeVisible();
-    await expect.element(dialog.getByText(/^API principale : Échec · Clé refusée/)).toBeVisible();
+    await expect.element(dialog.getByText("API principale", { exact: true })).toBeVisible();
+    await expect.element(dialog.getByText(/^Échec · Clé refusée/)).toBeVisible();
     expect(dialog.element().textContent).not.toContain("Site");
     await dialog.getByRole("button", { name: "Revenir au formulaire" }).click();
     await expect.element(dialog).not.toBeInTheDocument();
@@ -1054,9 +1055,8 @@ describe("what a protected environment and Production ask", () => {
     await screen.getByRole("button", { name: "Remettre à zéro…" }).click();
 
     const dialog = screen.getByRole("alertdialog", { name: "Remettre la base de Dev à zéro ?" });
-    await expect
-      .element(dialog.getByText("Toutes les lignes des 2 tables de Dev (42 lignes)"))
-      .toBeVisible();
+    await expect.element(dialog.getByText("Lignes de 2 tables", { exact: true })).toBeVisible();
+    await expect.element(dialog.getByText("42 lignes effacées")).toBeVisible();
     await dialog.getByRole("textbox").fill("Dev");
     expect(resets).toBe(0);
     await dialog.getByRole("button", { name: "Remettre à zéro" }).click();

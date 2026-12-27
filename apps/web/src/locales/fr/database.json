@@ -366,6 +366,7 @@
     "copyLabel": "Ce que « {{action}} » a donné à copier",
     "notedLink": "Noté dans <to>l'activité de l'outil</to>",
     "notedPlain": "Noté dans l'activité de l'outil",
-    "maybe": "{{why}}. L'action a peut-être été faite : regardez l'état avant de recommencer."
+    "maybe": "{{why}}. L'action a peut-être été faite : regardez l'état avant de recommencer.",
+    "keptTag": "Inchangé"
   }
 }

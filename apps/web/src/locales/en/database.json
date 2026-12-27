@@ -329,6 +329,7 @@
     "copyLabel": "What “{{action}}” gave to copy",
     "notedLink": "Noted in <to>the activity of the tool</to>",
     "notedPlain": "Noted in the activity of the tool",
-    "maybe": "{{why}}. The action may have been done: look at the status before you start again."
+    "maybe": "{{why}}. The action may have been done: look at the status before you start again.",
+    "keptTag": "Unchanged"
   }
 }

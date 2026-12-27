@@ -1,5 +1,5 @@
 import { sayIn } from "@repo/schemas";
-import { KeyRound } from "lucide-react";
+import { History, KeyRound, ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { useActOnPerson } from "#src/api/generated/api";
@@ -69,15 +69,23 @@ export function PersonActionDialog({
       title={t("person.act", { action: name, person: person.name })}
       name={environment.name}
       asksName={environment.protected}
-      risk="warning"
       tone="warning"
-      lostTitle={t(written ? "person.allows" : "person.unsaidTitle", { extension })}
-      lost={[
-        ...(written ? action.allows.map(said) : [t("person.unsaid", { person: person.name })]),
+      intro={t(written ? "person.allows" : "person.unsaidTitle", { extension })}
+      lines={[
+        ...(written ? action.allows.map(said) : [t("person.unsaid", { person: person.name })]).map(
+          (text, index) => ({ key: `lost-${index}`, icon: KeyRound, name: text }),
+        ),
         // Nothing of Local reaches the server, whose activity it is.
-        ...(environment.readByBrowser ? [] : [t("person.noted")]),
+        ...(environment.readByBrowser
+          ? []
+          : [{ key: "noted", icon: History, name: t("person.noted") }]),
+        ...action.keeps.map((text, index) => ({
+          key: `kept-${index}`,
+          icon: ShieldCheck,
+          name: said(text),
+          tag: t("person.keptTag"),
+        })),
       ]}
-      kept={action.keeps.length > 0 ? action.keeps.map(said) : undefined}
       action={
         <>
           <KeyRound aria-hidden />
