@@ -36,7 +36,7 @@ function manifest(version: string) {
 }
 
 /** The files of the repository at a version. */
-function filesAt(version: string) {
+function filesAt(version: string): Record<string, string> {
   return { "extension.json": manifest(version), "README.md": `# E2E Kind ${version}\n` };
 }
 
@@ -80,7 +80,8 @@ const server = createServer((request, response) => {
   if (url.pathname.startsWith(`${base}/contents/`)) {
     const version = versionOf(url.searchParams.get("ref") ?? "");
     const path = decodeURIComponent(url.pathname.slice(`${base}/contents/`.length));
-    const content = version === undefined ? undefined : filesAt(version)[path as "README.md"];
+    const files = version === undefined ? {} : filesAt(version);
+    const content = Object.hasOwn(files, path) ? files[path] : undefined;
     if (content === undefined) return notFound();
     response.end(content);
     return;
