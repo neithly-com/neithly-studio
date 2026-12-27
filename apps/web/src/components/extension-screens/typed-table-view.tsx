@@ -6,6 +6,7 @@ import { useListProjects } from "#src/api/generated/api";
 import type { Where } from "#src/components/extension-screens/document-field";
 import { useTypedTable } from "#src/components/extension-screens/typed-tables";
 import { SettingsList, SettingsRow } from "#src/components/extensions/settings-rows";
+import { TypeTag } from "#src/components/table-types/type-tag";
 import { cn } from "#src/lib/utils";
 
 type Typed = Extract<ExtensionScreenComponent, { type: "typed-table" }>;
@@ -61,6 +62,7 @@ export function TypedTableView({ component, where }: { component: Typed; where: 
             ) : (
               <span className="font-mono">{table.table}</span>
             )}
+            {typed.type && <TypeTag type={typed.type} />}
             {database && (
               <Link
                 to="/projects/$project/environments/$environment/database"
