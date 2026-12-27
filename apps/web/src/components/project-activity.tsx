@@ -44,12 +44,15 @@ function AddressProjectActivity({ local }: { local: boolean }) {
   );
 }
 
+/** Whether the page is the editor: it draws its own jobs and counts the disk among its problems. */
+function useInEditor() {
+  return useRouterState({ select: (current) => current.location.pathname.includes("/editor") });
+}
+
 /** The rows the bar itself brings: the remote, Local, the disk, the role. Drawn in the menu. */
 function ProjectRows({ project, local }: { project: Project; local: boolean }) {
   // The editor draws the jobs of its branch itself, with what it does to them.
-  const inEditor = useRouterState({
-    select: (current) => current.location.pathname.includes("/editor"),
-  });
+  const inEditor = useInEditor();
   return (
     <>
       {!inEditor && <BranchActivity project={project} />}
@@ -66,9 +69,7 @@ function RepositoryRows({ project }: { project: Project }) {
   const repository = useGetRepository(project.id);
   const { state, fetching, fetchNow } = useFetchRemote(project.id);
   const canWrite = useCanWrite();
-  const inEditor = useRouterState({
-    select: (current) => current.location.pathname.includes("/editor"),
-  });
+  const inEditor = useInEditor();
   const settings = projectSettingsLink(project.slug, "repository");
   const data = repository.data;
   if (!data) return null;
@@ -182,9 +183,7 @@ function DiskRow() {
   const { t } = useTranslation("shell");
   const disk = useToolDisk();
   // The editor lists the disk among its errors and warnings: one counter.
-  const inEditor = useRouterState({
-    select: (current) => current.location.pathname.includes("/editor"),
-  });
+  const inEditor = useInEditor();
   if (disk?.level !== "low" || inEditor) return null;
   return (
     <ActivityNote
