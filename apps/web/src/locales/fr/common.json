@@ -292,5 +292,8 @@
     "requested": "Demandée",
     "installed": "Dans le projet",
     "state": "État"
-  }
+  },
+  "toLookAt_one": "{{count}} à regarder",
+  "toLookAt_many": "{{count}} à regarder",
+  "toLookAt_other": "{{count}} à regarder"
 }

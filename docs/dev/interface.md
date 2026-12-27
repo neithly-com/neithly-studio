@@ -104,6 +104,11 @@ forms; this guide says how they look and respond.
   (`ConfirmHeading`), then its consequences in coloured blocks (`Consequence`: red what is lost,
   amber what to check, green what stays, grey a note), then its buttons (`ConfirmActions`): never a
   wall of sentences. The heading and the buttons keep 24 px from the blocks, set once in the base.
+- Several things to read before an action, whatever the window (what an extension brings, what a removal
+  takes away, what a merge must settle first), are one `FoldList` (`components/fold-list.tsx`): a group
+  for each kind, with its icon, its count and a chevron, and no coloured block. Two or three facts are
+  plain lines, and one alone is a sentence with no frame. Blocks are never stacked in a new window; those
+  that still do move to this list.
 - Replacing a draft saved elsewhere is asked like a deletion, and offers the way that loses nothing
   (merge) before it, in the notice and in the dialog (`saved-elsewhere.tsx`).
 - A problem to put right before going on, in a drawer or a form (the required columns an insert lacks), is the `error` `Consequence`: the red block of a dialog with its circle, a sentence, the names as code chips and one button that opens what is left to fill, empty and marked, never a made-up value (`components/organigram/missing-columns.tsx`). Never a line of amber text.
