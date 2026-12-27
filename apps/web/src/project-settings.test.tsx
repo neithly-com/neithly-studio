@@ -1691,7 +1691,8 @@ describe("the branches of the environments", () => {
         .getByRole("row")
         .filter({ hasText: name })
         .getByRole("cell")
-        .nth(1);
+        // The name of the environment is now the row header, not a cell: the branch is the first cell.
+        .nth(0);
     await expect
       .element(branchOf(screen, "Staging"))
       .toHaveTextContent("staging absente : créée par la première fusion dedans");

@@ -67,11 +67,14 @@ export function EnvironmentBranches({
                 {environment.branch !== null &&
                   names !== null &&
                   !names.has(environment.branch) && (
-                    <span className="block text-xs text-muted-foreground">
-                      {PROMOTED.has(environment.slug)
-                        ? t("branches.absentUntilMerge")
-                        : t("branches.absent")}
-                    </span>
+                    <>
+                      {/* Blocks apart, and the space a reader of the text still hears between them. */}{" "}
+                      <span className="block max-w-64 text-xs text-muted-foreground">
+                        {PROMOTED.has(environment.slug)
+                          ? t("branches.absentUntilMerge")
+                          : t("branches.absent")}
+                      </span>
+                    </>
                   )}
               </Cell>
               <Cell className="align-top">
