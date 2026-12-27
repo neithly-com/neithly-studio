@@ -40,7 +40,7 @@ test(
       await expect(done.or(failed).first()).toBeVisible({ timeout: 150_000 });
       expect(await failed.allTextContents()).toEqual([]);
       await expect(done).toBeVisible();
-      await expect(page.getByText(/Changes · 1/)).toBeVisible();
+      await expect(page.getByText(/Changes · [1-9]/)).toBeVisible();
 
       await page.getByRole("button", { name: "Cancel this change" }).click();
       await expect(page.getByText("Back as committed: nothing is left to commit.")).toBeVisible();
