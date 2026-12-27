@@ -101,6 +101,7 @@ export default route.get(
 - The project exports each table under a name of its own, `export default` included: `users` of Basic Auth is `basicAuthUsers` in `@repo/db`. Your code keeps importing `users` from its file. Write a `pgEnum` in a `*.table.ts` file and export it, or the migration does not make it.
 - When the project has a table of that name already, the window says so before it writes anything: give the table of the extension another name there.
 - The texts are written in the code, in English, or in the language `language: "fr"` of `extension.ts` says. `locales/<language>.json` translates them, by the text itself: `{ "Hash a password": "Hacher un mot de passe" }`. A text with no translation is shown in English, else as you wrote it. `extension check` names a translation that nothing says any more.
+- The sentence of its card is translated the same way, by the key `extension.description` of `locales/<language>.json`: `{ "extension": { "description": "Garde les équipes." } }`. `build` writes the translations as `descriptions` in `extension.json`, and the card shows the one of the language of the console, else `description`. The name of an extension is never translated.
 - A node without `category` is listed under the name of the extension.
 - `settings` takes its types from `neithly.d.ts`, a file beside `extension.ts` that stays with the author: it is not copied into the projects.
 - A route written for `user` keeps asking for a user: opened to a key instead when it is installed, it answers 401.
@@ -130,6 +131,7 @@ export const people = users.with({
 - `tableType("Groups", { unique: true, columns: { … } })`, alone in `groups.type.ts`, brings a type of your own. `unique: false` lets several tables have it.
 - `tableType("Memberships", { unique: true, optional: true, columns: { … } })` is a type a project may have no table of. Adding the extension does not ask for one; give the type to a table later, in the form of that table. Its code reads `memberships.table()`, which gives the rows or `undefined` while no table has the type, and does not compile until it handles that. Nothing points at it: `link()` to such a type is refused when you build the extension. `optional` goes only with `unique: true`.
 - The answers are in `packages/db/src/table-types.ts` of the project. Removing the extension takes them out and leaves the columns.
+- The labels of a type and of its columns are translated by keys of `locales/<language>.json`: `{ "types": { "groups": { "label": "Groupes", "columns": { "name": "Nom" } }, "users": { "columns": { "email": "E-mail" } } } }`. `groups` is the name of `groups.type.ts`; `users` holds what you ask of the people, whose own name is the console's. The string in your code stays the default, shown in a language with no key. `extension check` refuses a key of a type or a column that is gone.
 
 ### On the row of a person
 

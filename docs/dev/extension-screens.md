@@ -34,6 +34,15 @@ Write a key, and put the words in one file per language:
 - The tool also says a text of an extension that brings no screen (the warning of its removal, by
   key): its `locales/*.json` are read whatever the registry says, being plain strings and never
   markup. A file that cannot be read is a problem of that extension, named by its path.
+- Two kinds of text have a key of their own in the same files, nested as the screens' keys are, and are
+  read without any screen (ADR 0100, 0099): `types.<type>.label` and `types.<type>.columns.<need>`
+  for the label of a table type an extension brings and of each column it asks (`<type>` is the name of
+  its `*.type.ts` file, `users` for what it asks of the people; the label of `users` itself is the
+  console's), and `extension.description` for the sentence on its card. The text written in the code
+  stays the default: a language with no key shows it, not the English file. `extension check` accepts these
+  keys while the type and the column exist, and refuses the others; `extension build` writes the
+  description translations as `descriptions` in `extension.json`. The name of an extension is never
+  translated.
 
 ## In the editor
 
