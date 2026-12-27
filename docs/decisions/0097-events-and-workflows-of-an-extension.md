@@ -186,7 +186,9 @@ The tool writes them in `src/extensions.ts` of the application, the file it owns
   `import { stripePaymentReceivedEvent } from "#src/extensions"`. A workflow of the project starts on it as
   on its own events (`event: stripePaymentReceivedEvent.name`, `input: stripePaymentReceivedEvent.schema`),
   or waits for it. The element index reads the event in the package of the extension, as it does a node,
-  so the event is among the triggers in the editor, under the name of its extension.
+  so the event is among the triggers in the editor, under the name of its extension. It reads the workflows
+  of the extension too, as a kind of their own (`extension-workflow`), which the console lists with those of
+  the project (#2195): nothing that edits or versions a workflow of the project sees them.
 
 `emit`, `on` and the constant all find the name of an event from the object the author exported. An
 extension uses only its own events in this version. Those of another extension come with `public.ts`
