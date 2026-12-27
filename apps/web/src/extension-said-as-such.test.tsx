@@ -153,7 +153,7 @@ describe("an extension the project already has", () => {
     const screen = await renderApp(`/extensions/${ORDERS}?project=boutique`);
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     const dialog = screen.getByRole("dialog");
-    await dialog.getByRole("button", { name: "Continuer" }).click();
+    // So small an extension is one window: « Continuer » is there only until its preview is.
     await expect.element(dialog.getByText("Orders s'adapte à Rights.")).toBeVisible();
     expect(dialog.getByText(/s'adapte à/).elements()).toHaveLength(1);
     await expect.element(dialog.getByText(/demande le service Fichiers\./)).toBeVisible();
