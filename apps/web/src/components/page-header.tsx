@@ -13,6 +13,7 @@ import { PageProjectStatus } from "#src/components/project-status";
 import { buttonVariants } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
+import { Tag } from "#src/components/ui/tag";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
 import { isProduction } from "#src/lib/environment";
@@ -96,9 +97,9 @@ export function runsCrumb(ids: EnvironmentPlace): Crumb {
 export function ProductionMark({ name }: { name: string }) {
   const { t } = useTranslation("shell");
   return isProduction(name) ? (
-    <span className="rounded border border-production/50 px-1 font-mono text-[0.68rem] font-medium tracking-wider text-production uppercase">
+    <Tag tone="production" mono>
       {t("production")}
-    </span>
+    </Tag>
   ) : null;
 }
 
@@ -237,9 +238,9 @@ export function PageHeader({
           {/* Production stands out on every page of it; another environment is named by the switch. */}
           {environment && isProduction(environment.name) && (
             <Tooltip content={t("environmentNamed", { name: environment.name })}>
-              <span className="shrink-0 rounded border border-production/50 bg-production/10 px-1.5 py-0.5 font-mono text-[0.7rem] font-medium tracking-wider text-production uppercase">
+              <Tag tone="production" mono className="shrink-0">
                 {t("productionMark")}
-              </span>
+              </Tag>
             </Tooltip>
           )}
           <PageProjectStatus local={local} />

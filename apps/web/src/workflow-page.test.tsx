@@ -146,7 +146,7 @@ describe("the page of a workflow", () => {
       .element(screen.getByRole("heading", { level: 1, name: "Expédier la commande" }))
       .toBeVisible();
     // Its slug in a tag beside the title.
-    await expect.element(screen.getByRole("code").filter({ hasText: "ship-order" })).toBeVisible();
+    await expect.element(screen.getByText("ship-order", { exact: true }).first()).toBeVisible();
     const does = screen.getByRole("region", { name: "Ce qu'il fait" });
     await expect.element(does.getByText(/^Événement order\.paid, émis par/)).toBeVisible();
     await expect

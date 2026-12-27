@@ -9,8 +9,8 @@ import { LoadError } from "#src/components/load-state";
 import { Button } from "#src/components/ui/button";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
+import { Tag } from "#src/components/ui/tag";
 import { useCanWrite } from "#src/lib/rights";
-import { cn } from "#src/lib/utils";
 
 /** What the form holds of the variables of Dev, until it is saved. */
 export interface VariablesDraft {
@@ -42,7 +42,7 @@ export function variablesChange(draft: VariablesDraft) {
   };
 }
 
-const BADGE = "rounded-md border px-1.5 py-px text-xs";
+const STATE_TONES = { missing: "danger", defined: "success", tool: "neutral" } as const;
 
 /**
  * The variables of Dev (ADR 0084): what the code of its APIs expects and what was given. A value
@@ -236,17 +236,7 @@ function VariableRow({
     <li className="flex flex-col gap-1.5 border-b p-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-sm break-all">{name}</span>
-        <span
-          className={cn(
-            BADGE,
-            state === "missing" && "border-status-failed/30 bg-status-failed/10 text-status-failed",
-            state === "defined" &&
-              "border-status-completed/30 bg-status-completed/10 text-status-completed",
-            state === "tool" && "text-muted-foreground",
-          )}
-        >
-          {t(`variables.state.${state}`)}
-        </span>
+        <Tag tone={STATE_TONES[state]}>{t(`variables.state.${state}`)}</Tag>
       </div>
       {tool &&
         locked(

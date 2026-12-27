@@ -52,6 +52,7 @@ import { type PageTab, PageTabs } from "#src/components/ui/page-tabs";
 import { Segmented } from "#src/components/ui/segmented";
 import { Shown } from "#src/components/ui/shown";
 import { Switch } from "#src/components/ui/switch";
+import { Tag } from "#src/components/ui/tag";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
@@ -657,9 +658,7 @@ export function WorkflowView({
           ) : (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <PageHeading className="min-w-0 wrap-anywhere">{name}</PageHeading>
-              <code className="rounded border px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
-                {slug}
-              </code>
+              <Tag mono>{slug}</Tag>
             </div>
           )}
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
