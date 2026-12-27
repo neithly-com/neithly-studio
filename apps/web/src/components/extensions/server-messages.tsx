@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import type { ExtensionPreview } from "#src/api/generated/api.schemas";
@@ -10,6 +11,10 @@ type Said = ExtensionPreview["said"];
 const KEYS = new Set(["needed", "key", "other", "name", "broken"]);
 const keyOf = (value: string) =>
   /^[\w.-]+\/[\w.-]+$/.test(value) ? value.replace("/", "--") : value;
+
+/** A service by the name the window gives it; one of a newer API stays as written. */
+const serviceName = (t: TFunction<"extensions">, service: string) =>
+  t(`services.name.${service}` as "services.name.email", { defaultValue: service });
 
 /** Why an add or a removal was refused, as the body of the error gives it: none without an error. */
 type Refusal = { info?: { problems?: string[]; said?: Said } } | null | undefined;
@@ -35,6 +40,7 @@ export function useServerMessages() {
     for (const [name, value] of Object.entries(message)) {
       if (Array.isArray(value)) values[name] = list(value);
       else if (name === "names") values[name] = list(String(value).split(", ").map(named));
+      else if (name === "service") values[name] = serviceName(t, String(value));
       else values[name] = KEYS.has(name) ? named(String(value)) : String(value);
     }
     // The type of the tool is said by the console, as everywhere; those of extensions by their author.

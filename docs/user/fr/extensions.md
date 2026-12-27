@@ -81,14 +81,14 @@ Les nœuds qu'apporte un module s'appellent depuis le code d'un workflow comme d
 
 ## Les noms qu'une mise à jour n'a plus
 
-Une nouvelle version peut retirer ou renommer une table, une colonne, une variable ou un réglage. La mise à jour a alors l'étape **Noms qui disparaissent** :
+Une nouvelle version peut retirer ou renommer une table, une colonne, une variable, un réglage ou une route. La mise à jour a alors l'étape **Noms qui disparaissent** :
 
 - **Ce que l'outil constate** : chaque nom de votre projet que la nouvelle version n'a plus, et ce qui est perdu si vous ne faites rien. Un nom que vous avez donné vous-même reste, donc il n'est pas listé.
 - **Notes de l'auteur** : son journal pour chaque version entre la vôtre et la nouvelle. La plus récente est ouverte ; une version fermée qui parle d'un nom listé dit lequel. Quand il n'a rien écrit, un lien mène à son dépôt.
 
-L'outil ne renomme rien à votre place. Pour une table ou une colonne renommée, choisissez **Renommage de…** quand l'outil écrit la migration : les lignes sont gardées. Pour une variable, copiez sa valeur sous le nouveau nom dans chaque environnement.
+L'outil ne renomme rien à votre place. Pour une table ou une colonne renommée, choisissez **Renommage de…** quand l'outil écrit la migration : les lignes sont gardées. Pour une variable, copiez sa valeur sous le nouveau nom dans chaque environnement. Pour une route dont le chemin a changé, changez-le aussi dans les applications qui l'appellent : l'ancien chemin répond une erreur 404.
 
-Un changement de réglages peut aussi retirer des noms, dans la même version : éteindre une partie d'une extension peut retirer sa table. La liste **Ce que ce changement retire** est alors sous les réglages, dans la fenêtre et dans l'onglet **Réglages**, avant que rien ne soit écrit. Remettez les réglages comme avant pour les garder.
+Un changement de réglages peut aussi retirer des noms, dans la même version : éteindre une partie d'une extension peut retirer sa table ou ses routes. La liste **Ce que ce changement retire** est alors sous les réglages, dans la fenêtre et dans l'onglet **Réglages**, avant que rien ne soit écrit. Remettez les réglages comme avant pour les garder.
 
 ## Les services qu'une extension demande
 

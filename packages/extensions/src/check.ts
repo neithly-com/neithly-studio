@@ -9,6 +9,7 @@ import { type ImageInfo, imageProblems, readImage } from "./images";
 import { saidBy, secretColumnsIn, settingsIn } from "./manifest";
 import { permissionProblems } from "./permissions";
 import { planSchema, problemsOfPlan } from "./plan";
+import { routesOf } from "./route-address";
 import { screenProblems } from "./screens";
 import { isShortWriting, SHORT_WRITING_SINCE } from "./short-writing";
 import { unusedTexts } from "./unused-texts";
@@ -88,10 +89,11 @@ function relationProblems(extension: Extension): string[] {
 }
 
 /** The names of a version that hold something of the person, whatever the settings: of all its plans. */
-function versionNames(files: Readonly<Record<string, string>>): VersionNames {
+function versionNames(files: Readonly<Record<string, string>>) {
   const tables = new Map<string, VersionNames["tables"][number]>();
   const env = new Set<string>();
   const settings = new Set<string>();
+  const routes = new Set<string>();
   for (const [path, text] of Object.entries(files)) {
     if (!/^plans\/[^/]+\.json$/.test(path)) continue;
     let plan;
@@ -102,6 +104,7 @@ function versionNames(files: Readonly<Record<string, string>>): VersionNames {
       continue;
     }
     for (const name of Object.keys(plan.settings)) settings.add(name);
+    for (const route of routesOf(plan.operations)) routes.add(route);
     for (const each of plan.operations) {
       if (each.op === "env") env.add(each.name);
       if (each.op !== "table") continue;
@@ -109,7 +112,12 @@ function versionNames(files: Readonly<Record<string, string>>): VersionNames {
       tables.set(each.name, { name: each.name, original: each.name, columns });
     }
   }
-  return { tables: [...tables.values()], env: [...env], settings: [...settings] };
+  return {
+    tables: [...tables.values()],
+    env: [...env],
+    settings: [...settings],
+    routes: [...routes],
+  };
 }
 
 /**
@@ -123,7 +131,9 @@ function unexplainedNames(
   previous: NonNullable<CheckInput["previous"]>,
 ) {
   const note = readChangelog(files[changelog] ?? "").find((each) => each.version === version);
-  return goneNames(versionNames(previous.files), versionNames(files))
+  const before = versionNames(previous.files);
+  const routes = before.routes.map((route) => ({ name: route, original: route }));
+  return goneNames({ ...before, routes }, versionNames(files))
     .filter((gone) => !mentions(note?.text ?? "", gone, slug))
     .map(({ kind, table, name }) => {
       const what = `${kind} ${goneLabel({ table, name })}`;

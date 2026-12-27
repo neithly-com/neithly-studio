@@ -551,7 +551,7 @@ export const extensionPreviewSchema = z.object({
       repository: z.string(),
       gone: z.array(
         z.object({
-          kind: z.enum(["table", "column", "variable", "setting"]),
+          kind: z.enum(["table", "column", "variable", "setting", "route"]),
           /** The table of a column. */
           table: z.string().nullable(),
           name: z.string(),

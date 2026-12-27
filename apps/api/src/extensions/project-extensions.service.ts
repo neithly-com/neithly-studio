@@ -188,7 +188,7 @@ export class ProjectExtensionsService {
 
   /** The modules installed on a branch of a project, from its lock file. */
   async list(projectId: string, branch: string): Promise<ProjectExtensions> {
-    const lock = await this.lockOf(projectId, branch);
+    const lock = await this.shownLock(projectId, branch);
     return {
       branch,
       extensions: Object.entries(lock.extensions).map(([slug, locked]) => ({
@@ -442,8 +442,7 @@ export class ProjectExtensionsService {
 
   /** The services the extensions of a branch ask for, who answers and who may use them (ADR 0104). */
   async services(projectId: string, branch: string): Promise<ProjectServices> {
-    const { read } = await this.drafts.shown(projectId, branch);
-    const lock = await this.lockOf(projectId, branch, async (path) => (await read(path))?.content);
+    const lock = await this.shownLock(projectId, branch);
     const services = SERVICES.flatMap((service) => {
       const askedBy = Object.entries(lock.extensions).flatMap(([key, locked]) =>
         servicesAskedBy(lock, key).includes(service)
@@ -1566,6 +1565,12 @@ export class ProjectExtensionsService {
           }
         : {}),
     };
+  }
+
+  /** The lock as the editor shows it, its drafts over the branch: what the next change starts from. */
+  private async shownLock(projectId: string, branch: string) {
+    const { read } = await this.drafts.shown(projectId, branch);
+    return this.lockOf(projectId, branch, async (path) => (await read(path))?.content);
   }
 
   private async lockOf(
