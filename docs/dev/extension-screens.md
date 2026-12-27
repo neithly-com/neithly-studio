@@ -394,6 +394,8 @@ marked with it, whatever it is called, by the bare name of its own type (`groups
   the project has not marked one. The SDK writes it `typedTable("Groups", "groups", ["name"])`.
 
 The type is the extension's own: the key is `<extension>:<type>`, built from the screen's extension.
+A type the extension can do without (`optional: true`, ADR 0100) is read the same way: it gives no row while
+no table has it, and `typed-table` says so.
 Use these before asking the developer for a table name (`docs/user/guides/write-an-extension.md`).
 
 ## Simulation (`simulate`)

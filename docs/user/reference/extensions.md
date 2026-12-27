@@ -128,6 +128,7 @@ export const people = users.with({
 - `blocked` has a meaning: the project refuses whoever it is true of, on its routes and on those of the extensions. Your sign-in gives the `id` of a row of that table; an id with no row is refused with a 401.
 - `people.link()` is the column of a table of yours that points at a person: its rows go with the person.
 - `tableType("Groups", { unique: true, columns: { … } })`, alone in `groups.type.ts`, brings a type of your own. `unique: false` lets several tables have it.
+- `tableType("Memberships", { unique: true, optional: true, columns: { … } })` is a type a project may have no table of. Adding the extension does not ask for one; give the type to a table later, in the form of that table. Its code reads `memberships.table()`, which gives the rows or `undefined` while no table has the type, and does not compile until it handles that. Nothing points at it: `link()` to such a type is refused when you build the extension. `optional` goes only with `unique: true`.
 - The answers are in `packages/db/src/table-types.ts` of the project. Removing the extension takes them out and leaves the columns.
 
 ### On the row of a person

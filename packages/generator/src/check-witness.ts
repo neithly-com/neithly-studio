@@ -45,6 +45,7 @@ export const TEAMS = {
   paths: [
     "src/people.ts",
     "src/groups.type.ts",
+    "src/memberships.type.ts",
     "src/members.table.ts",
     "src/client-id.provider.ts",
     "src/me.route.ts",
