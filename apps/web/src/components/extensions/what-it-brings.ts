@@ -13,7 +13,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import type { ExtensionPreview } from "#src/api/generated/api.schemas";
-import type { BringsKind } from "#src/components/extensions/extension-brings";
+import type { FoldGroup } from "#src/components/fold-list";
 import { cronSaid } from "#src/lib/schedule-said";
 
 /**
@@ -50,7 +50,7 @@ function bringsOf(
   preview: ExtensionPreview,
   t: TFunction<"extensions">,
   saidTime: (schedule: { cron: string; timezone: string }) => string,
-): BringsKind[] {
+): FoldGroup[] {
   // One of an extension that comes along says which.
   const named = ({ label, extension }: Brought) =>
     extension === null ? label : t("add.ofExtension", { label, name: extension });
