@@ -38,7 +38,7 @@ export function useRowFields(component: TableComponent, where: Where, rows: read
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const list = rule && document.data ? readAt(document.data.value, rule.path) : undefined;
-  const items = Array.isArray(list) ? (list as unknown[]) : [];
+  const items: unknown[] = Array.isArray(list) ? list : [];
   // Another extension's document is only read: nothing here writes it.
   const own = rule !== undefined && rule.extension === undefined && document.data !== undefined;
   const paths = rule ? [rule.title, ...(rule.fields ?? []).map((field) => field.path)] : [];
