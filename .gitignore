@@ -28,4 +28,3 @@ apps/desktop/test-results/
 /npm-packages/
 # The images of pnpm screens: taken on one commit, compared with on another (docs/dev/screens.md).
 apps/web/.screens/
-apps/e2e/.workspaces/

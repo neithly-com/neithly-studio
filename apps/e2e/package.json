@@ -19,7 +19,6 @@
     "@axe-core/playwright": "catalog:",
     "@playwright/test": "catalog:",
     "@repo/api": "workspace:*",
-    "@repo/executor": "workspace:*",
     "@repo/tsconfig": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@repo/web": "workspace:*",
