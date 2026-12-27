@@ -4,7 +4,7 @@ Un projet, c'est un dépôt git. L'outil en garde sa propre copie, avec ou sans 
 
 ## Applications
 
-Chaque dossier de `apps/` est une application. Un projet en contient 12 au plus.
+Chaque dossier de `apps/` est une application.
 
 | Genre        | Ce qu'il fait tourner                          |
 | ------------ | ---------------------------------------------- |

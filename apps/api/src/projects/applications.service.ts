@@ -14,7 +14,6 @@ import {
   type ApplicationsRead,
   type createApplicationSchema,
   type CreatedApplication,
-  MAX_APPLICATIONS,
   type UnrecognisedFolder,
   servesAdmin,
 } from "@repo/schemas";
@@ -188,7 +187,6 @@ export class ApplicationsService {
     const names = new Set(rows.map((row) => row.name));
     const unrecognised: UnrecognisedFolder[] = [];
     const found = new Set<string>();
-    let count = rows.length;
     let changed = false;
     let apis = false;
     const now = new Date();
@@ -211,16 +209,11 @@ export class ApplicationsService {
         }
         continue;
       }
-      if (count >= MAX_APPLICATIONS) {
-        unrecognised.push({ folder: folder.folder, reason: "full" });
-        continue;
-      }
       const name = freeName(folder.folder, names);
       names.add(name);
       await tx
         .insert(applicationsTable)
         .values({ projectId, slug: folder.folder, name, type: folder.type });
-      count += 1;
       changed = true;
       apis ||= servesAdmin(folder);
     }
@@ -324,13 +317,6 @@ export class ApplicationsService {
     const row = await this.db.transaction(async (tx) => {
       await lockProject(tx, projectId);
       const rows = await this.rows(tx, projectId);
-      if (rows.length >= MAX_APPLICATIONS) {
-        throw refuse.conflict(
-          "applications_limit",
-          `The project has ${MAX_APPLICATIONS} applications already`,
-          { max: MAX_APPLICATIONS },
-        );
-      }
       if (rows.some((candidate) => candidate.name === body.name)) {
         throw refuse.conflict(
           "application_name_taken",

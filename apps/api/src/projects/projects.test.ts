@@ -2347,16 +2347,15 @@ describe("the projects of the platform and their environments", () => {
       ]);
     });
 
-    it("refuses a project of two applications of one identifier or one name, or of thirteen", async () => {
+    it("refuses a project of two applications of one identifier or one name, and holds many more than twelve", async () => {
       await api()
         .post("/projects")
         .send({ name: "Boutique", applications: [apiApp("api"), webApp("api", "Site")] })
         .expect(400);
-      const twelve = Array.from({ length: 12 }, (_, index) => apiApp(`app${index}`));
-      await projectWith({ name: "Plein", applications: twelve });
-      const tooMany = Array.from({ length: 13 }, (_, index) => apiApp(`app${index}`));
+      const many = Array.from({ length: 30 }, (_, index) => apiApp(`app${index}`));
+      const created = await projectWith({ name: "Plein", applications: many });
 
-      await api().post("/projects").send({ name: "Trop", applications: tooMany }).expect(400);
+      expect(created.applications).toHaveLength(30);
     });
 
     // Applications come from the folders apps/* of the repository: the platform adds none by hand
@@ -5615,30 +5614,25 @@ export const parcelsTable = snakeCase.table("parcels", {
       await api().get(`/projects/${randomUUID()}/applications`).expect(404);
     });
 
-    it("never makes a thirteenth application, nor two rows of one folder read twice at once", async () => {
-      const twelve = [
+    it("reads every folder as an application whatever their number, and never two rows of one folder read twice at once", async () => {
+      const thirty = [
         { slug: "shop", name: "Boutique", type: "api" },
-        ...Array.from({ length: 11 }, (_, index) => ({
+        ...Array.from({ length: 29 }, (_, index) => ({
           slug: `app${index}`,
           name: `App ${index}`,
           type: "api",
         })),
       ];
-      const full = await started(twelve);
+      const full = await started(thirty);
       await push(executor, full, { "apps/extra/package.json": AN_API });
       const id = await started();
       await push(executor, id, { "apps/shipping/package.json": AN_API });
 
-      const refused = await read(full);
+      const more = await read(full);
       const both = await Promise.all([read(id), read(id)]);
 
-      expect(refused.applications).toHaveLength(12);
-      expect(refused.unrecognised).toEqual([
-        {
-          folder: "extra",
-          reason: "full",
-        },
-      ]);
+      expect(more.applications).toHaveLength(31);
+      expect(more.unrecognised).toEqual([]);
       for (const answer of both) {
         expect(answer.applications.map((application) => application.slug)).toEqual([
           "shop",
@@ -6395,11 +6389,11 @@ export const parcelsTable = snakeCase.table("parcels", {
       expect(await draftsOf(id, "release")).toEqual([]);
     });
 
-    it("makes no application without a repository, nor a thirteenth", async () => {
+    it("makes no application without a repository, and one more in a project of thirty", async () => {
       const bare = await newProject();
-      const full = await started([
+      const many = await started([
         { slug: "shop", name: "Boutique", type: "api" },
-        ...Array.from({ length: 11 }, (_, index) => ({
+        ...Array.from({ length: 29 }, (_, index) => ({
           slug: `app${index}`,
           name: `App ${index}`,
           type: "api",
@@ -6410,14 +6404,12 @@ export const parcelsTable = snakeCase.table("parcels", {
         .post(`/projects/${bare}/applications`)
         .send({ ...billing, branch: "main" })
         .expect(404);
-      const refused = await api()
-        .post(`/projects/${full}/applications`)
+      await api()
+        .post(`/projects/${many}/applications`)
         .send({ ...billing, branch: "main" })
-        .expect(409);
+        .expect(201);
 
-      expect(refused.body.message).toBe("The project has 12 applications already");
-      expect((await read(full)).applications).toHaveLength(12);
-      expect(await draftsOf(full, "main")).toEqual([]);
+      expect((await read(many)).applications).toHaveLength(31);
     });
 
     it("deletes an application still to come", async () => {

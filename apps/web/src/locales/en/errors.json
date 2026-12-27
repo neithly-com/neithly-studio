@@ -80,7 +80,6 @@
     "application_folder_exists": "The repository still has the folder apps/{{slug}}: delete the folder first.",
     "application_name_taken": "The project has an application named {{name}} already.",
     "application_slug_taken": "The project has an application whose identifier is {{slug}} already.",
-    "applications_limit": "A project holds {{max}} applications at most, and this one has reached that.",
     "avatar_invalid": "This is not an image of 256 KB or less (PNG, JPEG or WebP).",
     "cannot_disable_yourself": "You cannot disable your own account.",
     "cannot_hand_over_to_yourself": "Choose someone else.",

@@ -29,7 +29,6 @@
     "value": "A value is expected"
   },
   "applications": {
-    "tooMany": "{{max}} applications at most",
     "once": "One application at a time",
     "sameSlug": "Two applications have the same identifier",
     "sameName": "Two applications have the same name"

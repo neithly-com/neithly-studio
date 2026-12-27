@@ -453,14 +453,12 @@ const devSchema = z.object({
   // Pushes the branch, when the repository lacks it and has a remote.
   token: z.string().min(1).max(4096).optional(),
   // An admin key as the generated APIs take it: visible ASCII, no space.
-  apps: z
-    .array(
-      z.object({
-        id: z.string().min(1).max(50),
-        adminKey: z.string().regex(/^[!-~]{32,512}$/),
-      }),
-    )
-    .max(12),
+  apps: z.array(
+    z.object({
+      id: z.string().min(1).max(50),
+      adminKey: z.string().regex(/^[!-~]{32,512}$/),
+    }),
+  ),
   // What a person gave Dev (ADR 0084): those the tool sets win over them.
   variables: z
     .record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,199}$/), z.string().max(8192))

@@ -4,7 +4,7 @@ A project is one git repository. The tool keeps its own copy of it, with or with
 
 ## Applications
 
-Each folder of `apps/` is an application. A project holds 12 at most.
+Each folder of `apps/` is an application.
 
 | Kind        | What it runs                                |
 | ----------- | ------------------------------------------- |

@@ -23,8 +23,7 @@ export function registerProjectTools(server: McpServer, api: Api, { writes }: { 
         slug: slug.optional(),
         applications: z
           .array(z.object({ slug, name, type: z.string().describe("api or web") }))
-          .min(1)
-          .max(12),
+          .min(1),
       },
       annotations,
     },
