@@ -173,6 +173,14 @@ describe("the rows of a table that are rows of a document", () => {
     expect(written[0]?.permissions[1]?.name).toBe("delivery.cancel");
   });
 
+  it("keeps the dropdown of a select with fixed options in normal type", async () => {
+    const screen = await open();
+    await screen.getByRole("button", { name: "Modifier orders.cancel" }).click();
+    const select = screen.getByRole("combobox", { name: "Table" });
+    await expect.element(select).toBeVisible();
+    expect(getComputedStyle(select.element()).fontFamily).not.toMatch(/mono/i);
+  });
+
   it("drops what was typed when the cross is pressed", async () => {
     const screen = await open();
     await screen.getByRole("button", { name: "Modifier orders.cancel" }).click();
