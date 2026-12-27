@@ -42,6 +42,7 @@ import type { z } from "zod";
 import { DB } from "#src/database";
 import { isForeignKeyViolation, isUniqueViolation } from "#src/postgres-errors";
 import { bestEffort, messageOf } from "#src/projects/background";
+import { draftSourcesOf } from "#src/projects/branches/draft-sources";
 import type { ReadShown } from "#src/projects/branches/shown-files";
 import { OneAtATime } from "#src/projects/one-at-a-time";
 import { apisOf } from "#src/projects/project-rows";
@@ -1021,9 +1022,16 @@ export class RepositoryService {
     return { name, bytes: Buffer.from(archive.content, "base64") };
   }
 
-  async index(projectId: string, branch: string) {
+  /**
+   * The element index of a branch; with `withDrafts`, the drafts of the branch over its head, as it
+   * will be once committed (#2093). A branch with no draft has the index of its commit.
+   */
+  async index(projectId: string, branch: string, withDrafts = false) {
     await this.existing(projectId);
-    return this.executor.index(projectId, branch);
+    const drafts = withDrafts ? await draftSourcesOf(this.db, projectId, branch) : [];
+    return drafts.length === 0
+      ? this.executor.index(projectId, branch)
+      : this.executor.indexWithDrafts(projectId, branch, drafts);
   }
 
   async commitDates(projectId: string, shas: string[]) {
