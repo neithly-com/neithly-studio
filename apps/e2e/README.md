@@ -131,3 +131,10 @@ node docs-images/troubles.ts  # a failed run, a refused migration and a flowchar
 
 `DOCS_WEB_URL` and `DOCS_API_URL` point at another tool, `DOCS_THEME=light` takes the light theme,
 `DOCS_IMAGES_DIR` writes somewhere else.
+
+## Tests that need the network
+
+A test tagged `@network` (the journey that adds a package, which makes pnpm read the registry and nodejs.org)
+is left out of the parts of the e2e and run alone by the job `e2e-network` of the CI (`E2E_NETWORK=1`,
+`--project=desktop`). That job is not one `gate` waits for: an outage of those hosts shows red on the
+pull request without stopping the merge queue.

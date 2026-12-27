@@ -18,6 +18,9 @@ import {
 import { STORAGE_STATE } from "#fixtures/session";
 import { leftOut, PROJECTS } from "#tests/projects";
 
+/** Only the tests that need the network. */
+const NETWORK = process.env.E2E_NETWORK === "1";
+
 /** What the API and the executor share: only the two of them know it. */
 const EXECUTOR_SECRET = "ab".repeat(32);
 
@@ -41,7 +44,13 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   // Each leaves out the tests that are not for it (`where`, tests/projects.ts).
-  projects: PROJECTS.map((project) => ({ ...project, grepInvert: leftOut(project.name) })),
+  // The tests tagged @network (they read nodejs.org and the registry) run alone, in their own job of
+  // the CI (E2E_NETWORK), and are left out of the others.
+  projects: PROJECTS.map((project) => ({
+    ...project,
+    ...(NETWORK ? { grep: /@network/ } : {}),
+    grepInvert: NETWORK ? leftOut(project.name) : [leftOut(project.name), /@network/],
+  })),
   // Never one already running: the dev servers have other settings and other data.
   webServer: [
     {

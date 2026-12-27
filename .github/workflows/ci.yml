@@ -283,6 +283,53 @@ jobs:
 
       - *prune
 
+  # The tests of the e2e that read the network (@network): pnpm reads the registry and nodejs.org to
+  # write a lockfile. Apart from the others and outside `gate`: a failure shows red on the pull
+  # request, but an outage of those hosts does not stop the merge queue.
+  e2e-network:
+    needs: [changes, ci]
+    # As the e2e: !cancelled() with the green results, so that a skipped queue-tested skips nothing.
+    if: >-
+      ${{ !cancelled() && needs.changes.result == 'success' && needs.ci.result == 'success'
+      && needs.changes.outputs.e2e == 'true' && github.ref != 'refs/heads/dev'
+      && github.event_name != 'merge_group' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - *env-files
+
+      - *infrastructure
+
+      - *turbo-cache
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-e2e-network-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: playwright-e2e-network-${{ runner.os }}-
+
+      - name: Install Chromium
+        uses: ./.github/actions/install-browsers
+        with:
+          workspace: "@repo/e2e"
+          cli: apps/e2e/node_modules/@playwright/test/cli.js
+          browsers: chromium
+
+      # That of the tests, which the e2e writes in.
+      - name: Migrate the database
+        run: pnpm --filter @repo/db db:migrate:test
+
+      - name: End-to-end tests
+        env:
+          E2E_NETWORK: "1"
+        run: pnpm turbo run e2e -- --project=desktop
+
+      - *prune
+
   # The quick start of the README on a fresh clone: pnpm bootstrap writes the .env files with
   # secrets of its own, starts the infrastructure and migrates. Nothing comes from the job.
   bootstrap:

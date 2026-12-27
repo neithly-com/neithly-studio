@@ -11,6 +11,8 @@
         "E2E_ADMIN_PORT",
         "E2E_API_PORT",
         "E2E_WEB_PORT",
+        // Only the tests that need the network (`e2e-network` of the CI).
+        "E2E_NETWORK",
       ],
     },
   },
