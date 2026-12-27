@@ -407,7 +407,7 @@ describe("merging the branch worked on from its menu", () => {
 
     // One line says what is wrong, with its button at the right; the two ways to settle it unfold.
     await expect
-      .element(dialog.getByText("Permissions a besoin de auth.user@1, que dev n'a plus."))
+      .element(dialog.getByText("Permissions a besoin de Basic Auth, que dev n'a plus."))
       .toBeVisible();
     await dialog.getByRole("button", { name: "Régler" }).click();
     await dialog.getByRole("button", { name: "Remettre Basic Auth" }).click();
@@ -419,6 +419,35 @@ describe("merging the branch worked on from its menu", () => {
       body: { branch: "dev", apps: ["api"] },
     });
     expect(sent).toHaveLength(0);
+  });
+
+  it("says a problem no fix covers on its own line, and a covered one once, and folds Settle again", async () => {
+    reset("fast_forward");
+    const covered = "Permissions needs auth.user@1, which no extension of the project gives";
+    extensionCheck = {
+      problems: [covered, "Another thing the lock breaks"],
+      said: [
+        {
+          text: covered,
+          message: { code: "noGiver", name: "Permissions", capability: "auth.user@1" },
+        },
+      ],
+      conflict: false,
+      fixes: [permissionsLacksAuth],
+    };
+    const screen = await renderApp("/projects/boutique/editor");
+    const dialog = await openDialog(screen);
+
+    await expect.element(dialog.getByText("Another thing the lock breaks")).toBeVisible();
+    expect(dialog.getByText(/Permissions a besoin de/).elements()).toHaveLength(1);
+
+    const settle = dialog.getByRole("button", { name: "Régler" });
+    await settle.click();
+    await expect.element(dialog.getByRole("button", { name: "Remettre Basic Auth" })).toBeVisible();
+    await settle.click();
+    await expect
+      .element(dialog.getByRole("button", { name: "Remettre Basic Auth" }))
+      .not.toBeInTheDocument();
   });
 
   it("brings the target into the source, then writes the removal as drafts of the source", async () => {

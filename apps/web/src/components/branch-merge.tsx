@@ -171,11 +171,17 @@ export function BranchMergeDialog({
   );
   const { say } = useServerMessages();
   // Said in the language of the console, from the codes the API gives; one without a code as written.
-  const extensionProblems = (extensions.data?.problems ?? []).map((problem) =>
-    say(extensions.data?.said, problem),
-  );
-  const extensionConflict = extensions.data?.conflict === true;
   const extensionFixes = extensions.data?.fixes ?? [];
+  // A requirement that no extension gives has a line of its own, with its fixes: not said twice.
+  const fixed = (problem: string) =>
+    extensionFixes.length > 0 &&
+    (extensions.data?.said ?? []).some(
+      (said) => said.text === problem && said.message?.code === "noGiver",
+    );
+  const extensionProblems = (extensions.data?.problems ?? [])
+    .filter((problem) => !fixed(problem))
+    .map((problem) => say(extensions.data?.said, problem));
+  const extensionConflict = extensions.data?.conflict === true;
   const fixing = useMergeFixes({
     project,
     source,
@@ -266,8 +272,7 @@ export function BranchMergeDialog({
         ]
       : []),
     ...fixing.items,
-    // What a fix names is said on its own line; a problem it does not cover stays as written.
-    ...(fixing.status === undefined && extensionProblems.length > fixing.items.length
+    ...(extensionProblems.length > 0
       ? [
           {
             key: "extensions",

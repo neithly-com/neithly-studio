@@ -79,8 +79,8 @@
   },
   "fix": {
     "lacks": "{{name}} a besoin de {{lacks}}, que {{source}} n'a plus.",
-    "keepTitle": "Garder {{name}}",
-    "keepBody": "La remet en brouillons sur {{source}}. Vous relisez, commitez, puis fusionnez.",
+    "keepTitle": "Remettre {{name}} dans le projet",
+    "keepBody": "L'extension revient en brouillons sur {{source}}. Vous relisez, commitez, puis fusionnez.",
     "settle": "Régler",
     "keepShort": "Remettre",
     "removeShort": "Retirer",

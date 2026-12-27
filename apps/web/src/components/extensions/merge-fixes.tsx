@@ -154,7 +154,11 @@ export function useMergeFixes({
     const asked = asking?.broken.key === fix.broken.key;
     return {
       key,
-      name: t("fix.lacks", { name: nameOf(fix.broken.name), lacks: fix.lacks, source }),
+      name: t("fix.lacks", {
+        name: nameOf(fix.broken.name),
+        lacks: fix.keep === null ? fix.lacks : nameOf(fix.keep.id),
+        source,
+      }),
       end: () => (
         <Button
           type="button"
