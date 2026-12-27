@@ -49,6 +49,7 @@ import {
   workflowLink,
   workflowsLink,
 } from "#src/lib/links";
+import { readerSaid } from "#src/lib/reader-said";
 import { useCalls } from "#src/lib/runs/calls";
 import { useRunsOfTheDay } from "#src/lib/runs/day-stats";
 import { hiddenAmong, NONE_HIDDEN, statsWithout, useHiddenStats } from "#src/lib/runs/hidden-stats";
@@ -243,8 +244,10 @@ export function Applications({
                           (state.state !== "up" ? (
                             <>
                               {PROBLEM[state.state]}
-                              {state.message && (
-                                <span className="block text-xs wrap-anywhere">{state.message}</span>
+                              {state.message && readerSaid(state.message) !== undefined && (
+                                <span className="block text-xs wrap-anywhere">
+                                  {readerSaid(state.message)}
+                                </span>
                               )}
                             </>
                           ) : !servesAdmin(application) ? (
