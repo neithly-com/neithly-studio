@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
 
 import type { ExtensionItem } from "#src/api/generated/api.schemas";
+import { SettingsList, SettingsRow } from "#src/components/extensions/settings-rows";
 import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
-import { cn } from "#src/lib/utils";
 
 /** A name of the code said as a word: no label given, the name with a capital. */
 const spoken = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
@@ -36,12 +36,7 @@ export function SettingsFields({
   const { i18n } = useTranslation();
   const french = i18n.language.startsWith("fr");
   return (
-    <ul
-      className={cn(
-        "flex flex-col",
-        framed ? "divide-y overflow-hidden rounded-lg border" : "gap-2",
-      )}
-    >
+    <SettingsList framed={framed}>
       {extension.planSettings.map((setting) => {
         const label =
           setting.label === null
@@ -51,7 +46,7 @@ export function SettingsFields({
               : setting.label.en;
         const value = settings[setting.name];
         return (
-          <li key={setting.name} className={cn(framed && "px-3 py-2.5")}>
+          <SettingsRow key={setting.name} framed={framed}>
             <label className="flex items-center justify-between gap-3 text-sm">
               {label}
               {setting.options.length === 0 ? (
@@ -74,9 +69,9 @@ export function SettingsFields({
                 </Select>
               )}
             </label>
-          </li>
+          </SettingsRow>
         );
       })}
-    </ul>
+    </SettingsList>
   );
 }

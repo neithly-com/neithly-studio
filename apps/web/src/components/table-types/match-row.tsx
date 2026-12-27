@@ -54,11 +54,9 @@ export function Line({
       <th scope="row" className="px-3 py-1.5 text-left align-top font-normal">
         <span className={words}>
           {name}{" "}
-          {needed && (
-            <span className="shrink-0 rounded border px-1.5 text-[11px] leading-4 text-muted-foreground">
-              {t("needed")}
-            </span>
-          )}
+          <span className="shrink-0 rounded border px-1.5 text-[11px] leading-4 text-muted-foreground">
+            {needed ? t("needed") : t("optional")}
+          </span>
         </span>
       </th>
       <td className="px-3 py-1.5 align-top">

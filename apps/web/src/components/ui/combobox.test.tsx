@@ -72,4 +72,28 @@ describe("a list with a search", () => {
       .element(screen.getByRole("combobox", { name: "Event" }))
       .toHaveValue("facture.validee");
   });
+
+  it("wraps a long label instead of cutting it, so names that start alike can be told apart", async () => {
+    const start = "Equipe de maintenance des installations du site de production nord, ";
+    const screen = await render(
+      <Combobox
+        aria-label="Group"
+        options={[
+          { value: "a", label: `${start}atelier A` },
+          { value: "b", label: `${start}atelier B` },
+        ]}
+        value=""
+        onValueChange={() => undefined}
+      />,
+    );
+    await screen.getByRole("combobox", { name: "Group" }).click();
+    const option = screen.getByRole("option", { name: /atelier B/ });
+    await expect.element(option).toBeVisible();
+    const node = option.element();
+    // Cut text overflows its box (`scrollWidth` past `clientWidth`) or hides its end; wrapped, it
+    // all fits in a taller one.
+    expect(node.scrollWidth).toBeLessThanOrEqual(node.clientWidth);
+    expect(node.textContent).toContain("atelier B");
+    expect(node.getBoundingClientRect().height).toBeGreaterThan(40);
+  });
 });

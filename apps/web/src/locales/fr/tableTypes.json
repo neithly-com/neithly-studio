@@ -45,6 +45,7 @@
   "tableName": "Nom de la table",
   "usersTable": "utilisateurs",
   "nameColumn": "nom",
+  "optional": "facultatif",
   "optionalType": "Facultatif : une table peut prendre ce type plus tard, dans son formulaire.",
   "reading": "Lecture des tables du projet…",
   "unread": "Impossible de lire les tables du projet. Réessayez dans un instant.",
