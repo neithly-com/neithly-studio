@@ -128,8 +128,7 @@
       "current": "Mot de passe actuel, pour confirmer le changement",
       "currentHint": "Demandé pour s'assurer que c'est bien vous.",
       "save": "Changer l'adresse",
-      "saved": "Adresse changée.",
-      "same": "C'est déjà votre adresse."
+      "saved": "Adresse changée."
     },
     "edit": "Modifier",
     "cancel": "Annuler",

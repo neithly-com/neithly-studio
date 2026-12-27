@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 
+import { stepsOfRun, type WorkflowStep } from "./extension-workflow-steps";
 import { importsOf } from "./read-file";
 import { fieldsOf, shapeOf } from "./schema-fields";
 import { argumentsOf, children, type Source } from "./syntax";
@@ -22,6 +23,11 @@ export interface IndexedExtensionWorkflow {
   extension: string;
   /** The text its extension shows it by; the same in both languages when it gives one. */
   label?: { en: string; fr: string };
+  /**
+   * What it does, in order, when the reader understood all of it (`step`, `sleep`, `waitFor`,
+   * `emit` and nothing else); absent otherwise, and the preview names it without drawing it.
+   */
+  drawn?: WorkflowStep[];
 }
 
 const SDK = /^(?:@neithly-com\/sdk|@repo\/extension-sdk)(\/table)?$/;
@@ -93,7 +99,10 @@ export function readExtensionWorkflow(path: string, source: Source): IndexedExte
   if (extension === undefined || own === undefined || own.startsWith("kept/") || !found) return [];
   if (source.path(calleeOf(found.call))?.join(".") !== "workflow") return [];
   if (!fromSdk("workflow", source)) return [];
-  const label = labelOf(argumentsOf(found.call)[0], source);
+  const given = argumentsOf(found.call);
+  const label = labelOf(given[0], source);
+  // The function is the last argument: `workflow(name, start, async ({ step }) => …)`.
+  const drawn = stepsOfRun(given.at(-1), source);
   const file = own.slice(own.lastIndexOf("/") + 1).replace(/\.workflow\.ts$/, "");
   return [
     {
@@ -103,6 +112,7 @@ export function readExtensionWorkflow(path: string, source: Source): IndexedExte
       slug: `${extension}--${file}`,
       extension,
       ...(label ? { label } : {}),
+      ...(drawn ? { drawn } : {}),
     },
   ];
 }

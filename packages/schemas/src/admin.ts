@@ -527,8 +527,6 @@ export const adminTestAnswerSchema = z.object({
   ms: z.int(),
 });
 
-export type AdminBreakpoint = z.infer<typeof adminBreakpointSchema>;
-export type AdminEmission = z.infer<typeof adminEmissionSchema>;
 export type AdminTestAnswer = z.infer<typeof adminTestAnswerSchema>;
 
 /** Revision 6: how a filter of the rows compares a column with its value. */
@@ -548,8 +546,6 @@ export const ROW_FILTER_OPS = [
   // `{ with: [other columns of the same uniqueness], ignoreCase: true }`.
   "duplicate",
 ] as const;
-export type RowFilterOp = (typeof ROW_FILTER_OPS)[number];
-
 /** Revision 6: at most this many rows in a page, or deleted at once. */
 export const MAX_ROWS = 100;
 
@@ -649,10 +645,7 @@ export const rowFilterSchema: z.ZodType<RowFilterNode> = z.lazy(() =>
 );
 
 export type AdminTables = z.infer<typeof adminTablesSchema>;
-export type AdminTable = z.infer<typeof adminTableSchema>;
 export type AdminRows = z.infer<typeof adminRowsSchema>;
-export type RowFilter = z.infer<typeof rowFilterSchema>;
-
 /** Revision 6: at most this many filters on a page of rows. */
 export const MAX_ROW_FILTERS = 20;
 
@@ -756,16 +749,6 @@ export type DeleteRows = z.infer<typeof deleteRowsSchema>;
 export const STAT_BUCKETS = ["5m", "1h", "1d"] as const;
 export const statBucketSchema = z.enum(STAT_BUCKETS);
 export type StatBucket = z.infer<typeof statBucketSchema>;
-
-/** The length of each bucket, in milliseconds. */
-export const STAT_BUCKET_MS: Record<StatBucket, number> = {
-  "5m": 5 * 60_000,
-  "1h": 60 * 60_000,
-  "1d": 24 * 60 * 60_000,
-};
-
-/** At most this many buckets in a window: 30 days fit by the hour, not by 5 minutes. */
-export const MAX_STAT_BUCKETS = 750;
 
 /** At most this many rows of a ranking: the slowest steps, the groups of errors. */
 export const MAX_STAT_ROWS = 50;
@@ -1027,14 +1010,6 @@ export const variableNameSchema = z
   .string()
   .regex(/^[A-Za-z_][A-Za-z0-9_]*$/)
   .max(200);
-
-/** Revision 21: the names asked for, separated by commas (`names=DATABASE_URL,APPS_SECRET`). */
-export const adminVariablesQuerySchema = z.object({
-  names: z
-    .string()
-    .transform((value) => value.split(",").filter((name) => name !== ""))
-    .pipe(z.array(variableNameSchema).min(1).max(MAX_VARIABLES)),
-});
 
 /**
  * Revision 21: which of the names asked for the app has no value (not set, or empty), in the order

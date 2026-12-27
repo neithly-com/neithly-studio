@@ -76,8 +76,6 @@ export const askedTypesSchema = z.array(
     ),
   }),
 );
-export type AskedTypes = z.infer<typeof askedTypesSchema>;
-
 /** The types the tables of a branch may have, drafts included: that of the people is always there. */
 export const tableTypesSchema = z.object({ branch: z.string(), types: askedTypesSchema });
 export type TableTypes = z.infer<typeof tableTypesSchema>;

@@ -193,8 +193,6 @@ const requirement = z.union([
   z.strictObject({ extension: extensionRef, range: range.optional() }),
   z.strictObject({ capability: capabilityName }),
 ]);
-export type ExtensionRequirement = z.infer<typeof requirement>;
-
 /** An extension that this one adapts to when it is there, and never needs. */
 const integration = z.strictObject({ extension: extensionRef, range: range.optional() });
 
@@ -202,8 +200,6 @@ const conflict = z.union([
   z.strictObject({ extension: extensionRef, range: range.optional(), reason: label }),
   z.strictObject({ capability: capabilityName, reason: label }),
 ]);
-export type ExtensionConflict = z.infer<typeof conflict>;
-
 const relations = {
   /** What it gives to the extensions that ask for it. */
   provides: z.array(capabilityName).max(10).optional(),
