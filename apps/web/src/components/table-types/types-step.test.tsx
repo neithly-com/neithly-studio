@@ -5,8 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
-import type { AddProjectExtensionBody, TableTypesTypesItem } from "#src/api/generated/api.schemas";
-import { addHandlers } from "#src/components/table-types/add-fixture";
+import { type OpenAdd, openAdd } from "#src/components/table-types/add-fixture";
 import {
   BASIC,
   BLOCKED,
@@ -15,10 +14,9 @@ import {
   need,
   people,
   SCOPE,
-  typedProject,
 } from "#src/components/table-types/fixture";
 import { project } from "#src/test-fixtures";
-import { mockApi, renderApp } from "#src/testing";
+import { mockApi } from "#src/testing";
 
 const worker = mockApi(getListProjectsMockHandler({ projects: [project] }));
 const SOON = { timeout: 5000 };
@@ -28,45 +26,7 @@ beforeEach(async () => {
   await page.viewport(1440, 900);
 });
 
-/** The window that adds an extension, on the step of its tables. */
-async function open(
-  added: typeof BASIC,
-  asked: TableTypesTypesItem[],
-  {
-    there = [],
-    unread,
-  }: {
-    there?: TableTypesTypesItem[];
-    unread?: ReturnType<typeof typedProject>["state"]["unread"];
-  } = {},
-) {
-  const previewed: AddProjectExtensionBody[] = [];
-  const sent: AddProjectExtensionBody[] = [];
-  const { state, handlers } = typedProject(there);
-  if (unread) state.unread = unread;
-  worker.use(...handlers, ...addHandlers(added, asked, { previewed, sent }));
-  const screen = await renderApp(`/extensions/${added.key}?project=boutique`);
-  await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
-  const dialog = screen.getByRole("dialog", { name: `Ajouter ${added.name} à Boutique` });
-  const next = dialog.getByRole("button", { name: "Continuer" });
-  await expect.element(next, SOON).toBeEnabled();
-  await next.click();
-  return {
-    state,
-    previewed,
-    sent,
-    dialog,
-    next,
-    steps: () =>
-      [...dialog.element().querySelectorAll("ol li:not([aria-hidden])")].map((step) =>
-        step.textContent.replace(/^\d/, ""),
-      ),
-    choose: async (field: string, option: RegExp) => {
-      await dialog.getByRole("combobox", { name: field }).click(SOON);
-      await page.getByRole("option", { name: option }).click(SOON);
-    },
-  };
-}
+const open: OpenAdd = (added, asked, options) => openAdd(worker, added, asked, options);
 
 const usersFor = (extension: typeof BASIC, ...columns: ReturnType<typeof need>[]) => ({
   ...people,

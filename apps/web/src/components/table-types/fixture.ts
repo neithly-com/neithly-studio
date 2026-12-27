@@ -137,6 +137,8 @@ export function typedProject(types: TableTypesTypesItem[]) {
     drafts: Map<string, string>;
     /** How many times the types were read. */
     reads: number;
+    /** The index the branch answers with, instead of the one of the fixture. */
+    index?: ElementIndex;
   } = { types, sent: [], reads: 0, drafts: new Map() };
   const draftOf = (path: string, content: string) => ({
     branch: "main",
@@ -151,7 +153,9 @@ export function typedProject(types: TableTypesTypesItem[]) {
   const handlers = [
     getGetRepositoryMockHandler(repository),
     http.get("*/projects/:projectId/repository/index", () =>
-      state.unread === "index" ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(index),
+      state.unread === "index"
+        ? new HttpResponse(null, { status: 500 })
+        : HttpResponse.json(state.index ?? index),
     ),
     http.get("*/projects/:projectId/table-types", ({ request }) => {
       state.reads += 1;
