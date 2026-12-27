@@ -17,6 +17,7 @@ import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { type NamedType, useTypeOfTables } from "#src/components/table-types/table-types";
 import { TypeTag } from "#src/components/table-types/type-tag";
 import { CutText } from "#src/components/ui/cut-text";
+import { extensionLabel, listedAs } from "#src/lib/extensions/workflow-element";
 import { setElementsFolded, usePreference } from "#src/lib/preferences";
 import { cn } from "#src/lib/utils";
 
@@ -35,6 +36,7 @@ const KIND_ICONS: Record<(typeof ORDER)[number], LucideIcon> = {
 const NONE: string[] = [];
 /** What a row says: the name the code gives, else its identifier, else its file. */
 const nameOf = (element: Element) =>
+  (element.kind === "extension-workflow" && extensionLabel(element.label)) ||
   ("name" in element && element.name) ||
   ("slug" in element && element.slug) ||
   element.path.slice(element.path.lastIndexOf("/") + 1);
@@ -94,7 +96,8 @@ export function ElementsExplorer({
   const foldedKinds = usePreference((preferences) => preferences.elementsFolded[projectId]) ?? NONE;
   // Opening a file opens its group, so the viewer sees where they are. Only then: pressing the
   // title of that group folds it, as any other (it did nothing while a file of it was open).
-  const kindOfSelected = elements?.find((element) => element.path === selected)?.kind;
+  const opened = elements?.find((element) => element.path === selected);
+  const kindOfSelected = opened && listedAs(opened);
   useEffect(() => {
     if (kindOfSelected !== undefined && foldedKinds.includes(kindOfSelected)) {
       setElementsFolded(
@@ -114,7 +117,7 @@ export function ElementsExplorer({
       ) : (
         ORDER.map((kind) => {
           const ofKind = elements
-            .filter((element) => element.kind === kind)
+            .filter((element) => listedAs(element) === kind)
             .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
           const rows = rowsOf(ofKind);
           const Icon = KIND_ICONS[kind];

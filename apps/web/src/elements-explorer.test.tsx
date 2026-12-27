@@ -10,6 +10,7 @@ import {
   getReadElementIndexMockHandler,
 } from "#src/api/generated/api.msw";
 import { ElementsExplorer } from "#src/components/elements-explorer";
+import { showLanguage } from "#src/i18n/i18n";
 import { getPreferences, resetPreferences } from "#src/lib/preferences";
 import { project } from "#src/test-fixtures";
 import { mockApi } from "#src/testing";
@@ -43,19 +44,25 @@ const elements = [
   ...file(`${dir}confirm.v2.workflow.ts`, "confirm", "Confirm booking", 2),
   ...file(`${dir}confirm.workflow.ts`, "confirm", "Confirm booking", 3),
 ];
+const ofExtension = (path: string) =>
+  readFile(
+    `packages/acme--stripe/${path}`,
+    `import { workflow } from "@neithly-com/sdk";
+export default workflow({ en: "Thank", fr: "Remercier" }, { every: "hour" }, () => 1);
+`,
+  ).elements;
 
-mockApi(
-  getListProjectsMockHandler({ projects: [project] }),
+const indexOf = (found: readonly unknown[]) =>
   getReadElementIndexMockHandler({
     branch: "dev",
     head: "a".repeat(40),
-    elements: elements as never,
+    elements: found as never,
     problems: [],
     oldVersionColumns: [],
     permissionUses: [],
     truncated: false,
-  }),
-);
+  });
+const worker = mockApi(getListProjectsMockHandler({ projects: [project] }), indexOf(elements));
 
 const explorer = (selected?: string, onOpen: (path: string) => void = () => {}) =>
   render(
@@ -152,4 +159,19 @@ describe("folding a group of the list of elements", () => {
       .toHaveAttribute("aria-expanded", "true");
     await expect.element(screen.getByText("Book appointment")).toBeVisible();
   });
+});
+
+it("lists the workflows of an extension with those of the project, without its old code (#2195)", async () => {
+  const path = "src/thank-customer.workflow.ts";
+  worker.use(
+    indexOf([...elements, ...ofExtension(path), ...ofExtension(`kept/thank-customer.v1/${path}`)]),
+  );
+  await showLanguage("fr");
+  const opened: string[] = [];
+  const screen = await explorer(undefined, (each) => opened.push(each));
+  await expect
+    .element(screen.getByRole("heading", { name: /Workflows/ }))
+    .toMatchTextContent(/· 3/);
+  await screen.getByRole("button", { name: /Remercier/ }).click();
+  expect(opened).toEqual([`packages/acme--stripe/${path}`]);
 });
