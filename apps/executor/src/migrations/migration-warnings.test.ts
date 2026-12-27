@@ -304,6 +304,7 @@ describe("the warnings of a migration written by hand", () => {
         'DO $$ BEGIN DROP TABLE "orders"; DELETE FROM "lines"; END $$;',
         "EXECUTE 'drop table orders';",
         "SELECT cleanup();",
+        "SELECT 1;",
         'CREATE INDEX "orders_total" ON "orders" ("total");',
       ].join("\n"),
     );

@@ -105,10 +105,11 @@ const TRUNCATE_ROWS = /^TRUNCATE\s+(?:TABLE\s+)?(.+)$/is;
 /**
  * What a statement may be without being read: it makes things, or moves no row. A statement
  * outside it and outside what is read above (`DO`, `EXECUTE`, a function called, a `WITH`) may do
- * anything, and is shown as one the person who wrote it should read again (hand-written SQL).
+ * anything, and is shown as one the person who wrote it should read again (hand-written SQL). A
+ * `SELECT` with no parenthesis calls no function and writes nothing.
  */
 const UNREAD_OK =
-  /^(?:CREATE\s|INSERT\s+INTO\s|COMMENT\s+ON\s|GRANT\s|REVOKE\s|ALTER\s+(?:TYPE|SEQUENCE|VIEW|MATERIALIZED\s+VIEW|POLICY|INDEX|EXTENSION)\s|DROP\s+(?:INDEX|TYPE|SEQUENCE|VIEW|MATERIALIZED\s+VIEW|POLICY|TRIGGER|EXTENSION)\s)/i;
+  /^(?:SELECT\b[^(]*$|CREATE\s|INSERT\s+INTO\s|COMMENT\s+ON\s|GRANT\s|REVOKE\s|ALTER\s+(?:TYPE|SEQUENCE|VIEW|MATERIALIZED\s+VIEW|POLICY|INDEX|EXTENSION)\s|DROP\s+(?:INDEX|TYPE|SEQUENCE|VIEW|MATERIALIZED\s+VIEW|POLICY|TRIGGER|EXTENSION)\s)/i;
 
 /** What gives a column added a value on each row already there. */
 const FILLED = /\bDEFAULT\b|\bGENERATED\b|\b(?:small|big)?serial\b/i;
