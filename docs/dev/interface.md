@@ -224,8 +224,19 @@ forms; this guide says how they look and respond.
 
 The forms the owner has validated, with the component to take and one screen that shows each (the
 screenshots are the real console, in French). A form not in this list is asked before it is built,
-then added. The state of a line is said in a word at its right; how that word is drawn (tag, pill) is
-not settled here.
+then added. The state of a line is said in a word at its right, drawn as a `Tag`
+(see "A short label that is read, not pressed").
+
+**A short label that is read, not pressed (a version, a state, a path).** `Tag`
+(`components/ui/tag.tsx`): one height (20.8 px, a text line and its border), one radius
+(`rounded-md`), one text size (`text-xs`), a 1 px border. `tone` says the state (`neutral`, `info`,
+`success`, `warning`, `danger`, `primary` for the current or latest one, `production`; a tinted tone
+is a light background and a border), `mono` is for what comes from the code, `icon` is drawn at 12 px.
+A long text is cut and keeps its whole value. An enum value is a `ValueChip` (a `Tag` in mono). What is
+pressed is never a `Tag`: a choice is a `ToggleChip`, a link keeps a target of 24 px. A new tag drawn by
+hand is refused in review. Reference: the versions of an extension.
+
+![The versions of an extension: latest, revoked and installed as tags](../images/forms/tag-versions.png)
 
 **A confirmation that lists what it takes away (several things to read).** `ConfirmHeading plain`
 (the title and what it concerns, no icon disc), at most one sentence, then one `FoldList` with a group
