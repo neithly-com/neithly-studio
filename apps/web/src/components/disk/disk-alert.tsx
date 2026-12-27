@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { ChevronRight, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -54,7 +54,13 @@ export function DiskCounter() {
   const { t } = useTranslation("shell");
   const disk = useToolDisk();
   const [shown, setShown] = useState(false);
-  if (disk?.level !== "low") return null;
+  // A page of a project, but its editor, has it as a row of its Activity menu.
+  // The header is drawn once per page: the address read now is the page's. Drawn alone, outside
+  // the app (a test of its look), it has none.
+  const pathname = useRouter({ warn: false })?.state.location.pathname ?? "/";
+  const rowInActivity =
+    /^\/projects\/(?!new(\/|$))/.test(pathname) && !pathname.includes("/editor");
+  if (disk?.level !== "low" || rowInActivity) return null;
   return (
     <>
       <Button

@@ -229,6 +229,7 @@
   "activity": {
     "name": "Activité",
     "count": "Activité · {{running, number}}",
-    "header": "Ce que fait l'outil sur cette branche"
+    "header": "Ce que fait l'outil sur ce projet",
+    "problems": "Activité · {{count, number}}"
   }
 }

@@ -226,6 +226,7 @@
   "activity": {
     "name": "Activity",
     "count": "Activity · {{running, number}}",
-    "header": "What the tool is doing on this branch"
+    "header": "What the tool is doing on this project",
+    "problems": "Activity · {{count, number}}"
   }
 }

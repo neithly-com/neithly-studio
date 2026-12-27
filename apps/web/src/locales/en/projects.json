@@ -110,7 +110,9 @@
       "fetched": "Last read",
       "never": "Never",
       "settings": "Repository settings"
-    }
+    },
+    "remoteTitle": "Remote repository",
+    "localTitle": "Local"
   },
   "banner": {
     "title": "Banner",

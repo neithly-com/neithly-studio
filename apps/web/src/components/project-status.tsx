@@ -1,21 +1,12 @@
 import { Popover } from "@base-ui/react/popover";
 import { Link, type LinkProps, useParams, useRouter } from "@tanstack/react-router";
-import {
-  CircleX,
-  CloudCheck,
-  FolderGit2,
-  Laptop,
-  Server,
-  TriangleAlert,
-  Unplug,
-} from "lucide-react";
+import { CircleX, Laptop, Server, Unplug } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useGetRepository, useListProjects } from "#src/api/generated/api";
 import type { Project, Repository } from "#src/api/generated/api.schemas";
 import { useLocalKey } from "#src/components/local-link";
-import { RemoteStateBadge } from "#src/components/remote-state-badge";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { CutText } from "#src/components/ui/cut-text";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
@@ -79,19 +70,9 @@ export function repositoryBadges(
 ): Badge[] {
   // Where each is set: the repository of the project, and the execution server behind it.
   const settings = projectSettingsLink(project.slug, "repository");
-  if (repository.createdAt === null) {
-    // No repository: the execution server holds nothing of the project yet, and is not asked.
-    return [
-      {
-        key: "repository",
-        tone: "warning",
-        icon: <FolderGit2 aria-hidden />,
-        word: i18n.t("projects:status.noRepository"),
-        message: i18n.t("projects:status.noRepositoryHint"),
-        link: settings,
-      },
-    ];
-  }
+  // No repository: the execution server holds nothing of the project yet, and is not asked. The
+  // state of the repository itself is a row of « Activité ».
+  if (repository.createdAt === null) return [];
   // The API cannot tell a server that starts from one that is stopped: both do not answer.
   const server: Badge =
     repository.workspace === null
@@ -111,31 +92,7 @@ export function repositoryBadges(
           link: settings,
           facts: serverFacts(repository, now),
         };
-  const remote = repository.remote;
-  const depot: Badge =
-    remote === null
-      ? {
-          key: "repository",
-          tone: "warning",
-          icon: <TriangleAlert aria-hidden />,
-          word: i18n.t("projects:status.noRemote"),
-          message: i18n.t("projects:status.noRemoteHint"),
-          link: settings,
-        }
-      : {
-          key: "repository",
-          tone: "ok",
-          icon: <CloudCheck aria-hidden />,
-          message:
-            repository.fetchedAt === null
-              ? i18n.t("projects:status.remote", { url: remote.url })
-              : i18n.t("projects:status.remoteRead", {
-                  url: remote.url,
-                  ago: ago(repository.fetchedAt, now),
-                }),
-          link: settings,
-        };
-  return [server, depot];
+  return [server];
 }
 
 /**
@@ -292,7 +249,6 @@ export function ProjectStatus({ project, local }: { project: Project; local: boo
       aria-label={t("status.label")}
       className="flex shrink-0 items-center gap-2 pointer-coarse:gap-3"
     >
-      <RemoteStateBadge project={project} />
       {shown.map((badge) => {
         const worded = badge.word !== undefined && !phone;
         if (badge.facts) {

@@ -7,3 +7,11 @@
 | P     | A server that does not answer is in red.                                                                                                                                                                                    | covered: `web/project-status.test.tsx`, `web/test-mode.test.tsx`                                  |
 | E     | On a phone, only what is wrong is shown.                                                                                                                                                                                    | covered: `web/project-status.test.tsx`                                                            |
 | S     | The address of the remote is text; its token is never in an answer.                                                                                                                                                         | by construction: React text                                                                       |
+
+## The Activity button of the header
+
+| Cond. | Expected                                                                                                                                                       | Status and test                                                         |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| N     | Every page of a project has one « Activity » button that lists the repository, Local (desktop), the disk, the role and, in the editor, the jobs of the branch. | covered: `web/project-activity.test.tsx`                                |
+| B     | A state that is only worth knowing (no remote, tests never run) is listed and does not colour or count the button.                                             | covered: `web/project-activity.test.tsx`                                |
+| P     | A failed job, a remote that does not answer or a rewritten history counts on the button in red, a warning in amber.                                            | covered: `web/project-activity.test.tsx`, `web/project-status.test.tsx` |

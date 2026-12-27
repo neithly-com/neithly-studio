@@ -8,8 +8,8 @@ import { useTranslation } from "react-i18next";
 import { DiskCounter } from "#src/components/disk/disk-alert";
 import { EnvironmentSwitch } from "#src/components/environment-switch";
 import { HelpButton } from "#src/components/guide/help-button";
+import { PageProjectActivity } from "#src/components/project-activity";
 import { PageProjectStatus } from "#src/components/project-status";
-import { ReadOnlyMark } from "#src/components/read-only-mark";
 import { buttonVariants } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
@@ -243,7 +243,7 @@ export function PageHeader({
             </Tooltip>
           )}
           <PageProjectStatus local={local} />
-          <ReadOnlyMark />
+          <PageProjectActivity local={local} />
           <DiskCounter />
           {/* On a touch screen, the targets of 44 px of two buttons of 32 px do not overlap. */}
           {actions && (

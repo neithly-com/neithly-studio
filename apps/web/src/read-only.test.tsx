@@ -361,10 +361,12 @@ describe("a reader", () => {
       as("reader");
       const screen = await renderApp(path);
       await expect.element(holds(screen)).toBeVisible();
-      await expect.element(screen.getByText("Lecture seule", { exact: true })).toBeVisible();
       await expect.poll(() => screen.queryClient.isFetching()).toBe(0);
       for (const write of [...writes, ...admins]) expect(write(screen).elements()).toEqual([]);
       expect(greyed(screen)).toEqual([]);
+      // Said once, as a row of the Activity menu of the header.
+      await screen.getByRole("button", { name: /^Activité/ }).click();
+      await expect.element(screen.getByRole("group", { name: "Lecture seule" })).toBeVisible();
     },
   );
 
@@ -379,7 +381,7 @@ describe("a reader", () => {
       for (const write of writes) await expect.element(write(screen)).toBeVisible();
       await expect.poll(() => screen.queryClient.isFetching()).toBe(0);
       for (const write of admins) expect(write(screen).elements()).toEqual([]);
-      expect(screen.getByText("Lecture seule", { exact: true }).elements()).toEqual([]);
+      expect(screen.getByRole("group", { name: "Lecture seule" }).elements()).toEqual([]);
     },
   );
 
