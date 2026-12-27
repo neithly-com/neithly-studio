@@ -254,8 +254,11 @@ export function keysOf(components: readonly Component[], title: Words, found = n
     }
     if (component.type === "table") {
       take(component.rowTitle);
-      if ("document" in component.rows)
+      if ("document" in component.rows) {
         for (const each of component.rows.subtitle ?? []) take(each.text);
+        keysOf(component.rows.fields ?? [], title, found);
+        take(component.rows.add?.label);
+      }
       for (const step of component.heat?.scale ?? []) take(step.label);
       for (const each of component.legend ?? []) take(each.text);
       take(component.usedBy?.title);
@@ -540,6 +543,17 @@ const component: z.ZodType<Component> = z.lazy(() =>
             .min(1)
             .max(4)
             .optional(),
+          /**
+           * Fields of the row drawn as columns after its title (a name, a table, a description): their
+           * paths are inside the row. Read as text; with `editable`, a pencil turns them into inputs.
+           */
+          fields: z.array(fieldComponent).min(1).max(4).optional(),
+          /** An add button above the table, and the row it makes (`{ "$generate": "id" }` for an id). */
+          add: z.object({ label: text, default: z.json() }).optional(),
+          /** A trash button on each row. */
+          removable: z.boolean().default(false),
+          /** A pencil on each row: its `fields` become inputs, saved together by a check. */
+          editable: z.boolean().default(false),
         }),
       ]),
       rowTitle: text.optional(),
@@ -829,6 +843,10 @@ export type Component =
             key: string;
             title: string;
             subtitle?: { path: string; text?: Words | undefined }[] | undefined;
+            fields?: Extract<Component, { type: "field" }>[] | undefined;
+            add?: { label: Words; default: unknown } | undefined;
+            removable: boolean;
+            editable: boolean;
           };
       rowTitle?: Words | undefined;
       search: boolean;

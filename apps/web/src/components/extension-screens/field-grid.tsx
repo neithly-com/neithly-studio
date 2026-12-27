@@ -1,9 +1,22 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { useTranslation } from "react-i18next";
 
-import { DocumentField, RowExtension } from "#src/components/extension-screens/document-field";
+import {
+  DocumentField,
+  RowExtension,
+  type Where,
+} from "#src/components/extension-screens/document-field";
 import { useFrameRoom } from "#src/components/extension-screens/frame-room";
-import { type TableComponent, useTableData } from "#src/components/extension-screens/table-data";
-import { UsedBy, UsedByLegend } from "#src/components/permission-uses/used-by";
+import {
+  FieldCell,
+  NEW_ROW,
+  NewRow,
+  RowActions,
+  type RowFields,
+} from "#src/components/extension-screens/row-fields";
+import type { TableComponent, useTableData } from "#src/components/extension-screens/table-data";
+import { UsedBy } from "#src/components/permission-uses/used-by";
+import { readAt } from "#src/lib/extension-screens";
 import { cn } from "#src/lib/utils";
 
 /** A key that may stand in a path of a document: letters, digits, `_` and `-`. */
@@ -23,10 +36,18 @@ const FIRST_COLUMN = 176;
 export function FieldGrid({
   component,
   data,
+  edit,
+  where,
 }: {
   component: TableComponent;
   data: ReturnType<typeof useTableData>;
+  edit: RowFields;
+  where: Where;
 }) {
+  const rule = edit.rule;
+  const leading = rule?.fields ?? [];
+  const actions = rule !== undefined && (rule.editable || rule.removable);
+  const { t } = useTranslation("screens");
   const { say, rows, columns } = data;
   const virtual = rows.length * columns.length >= VIRTUAL_FROM;
   const { frame, style } = useFrameRoom(virtual);
@@ -89,6 +110,11 @@ export function FieldGrid({
             >
               {component.rowTitle ? say(component.rowTitle) : null}
             </th>
+            {leading.map((field) => (
+              <th key={field.path} className="px-3 py-2 font-normal">
+                {say(field.label)}
+              </th>
+            ))}
             {columnBefore > 0 && <th style={{ width: columnBefore }} aria-hidden />}
             {columnWindow.map((at) => {
               const column = columns[at];
@@ -122,9 +148,23 @@ export function FieldGrid({
                 {say(component.usedBy.title)}
               </th>
             )}
+            {actions && (
+              <th className="px-3 py-2">
+                <span className="sr-only">{t("row.actions")}</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
+          {edit.editing === NEW_ROW && rule && (
+            <NewRow
+              edit={edit}
+              where={where}
+              title={component.rowTitle ? say(component.rowTitle) : ""}
+              span={Math.max(columns.length, 1)}
+              usedBy={component.usedBy !== undefined}
+            />
+          )}
           {rowAbove > 0 && (
             <tr aria-hidden style={{ height: rowAbove }}>
               <td />
@@ -146,13 +186,42 @@ export function FieldGrid({
                     virtual && "sticky left-0 z-10 border-b bg-background",
                   )}
                 >
-                  {row.title}
+                  {edit.editing === row.key && rule ? (
+                    <FieldCell
+                      title={component.rowTitle ? say(component.rowTitle) : ""}
+                      path={rule.title}
+                      value={undefined}
+                      field={undefined}
+                      edit={edit}
+                      where={where}
+                      mono
+                    />
+                  ) : (
+                    row.title
+                  )}
                   {row.subtitle && (
                     <span className="block font-sans text-xs text-muted-foreground">
                       {row.subtitle}
                     </span>
                   )}
                 </th>
+                {leading.map((field) => (
+                  <td
+                    key={field.path}
+                    className={cn(
+                      "px-3 py-2",
+                      edit.editing !== row.key && "text-xs text-muted-foreground",
+                    )}
+                  >
+                    <FieldCell
+                      field={field}
+                      path={field.path}
+                      value={readAt(row.value, field.path)}
+                      edit={edit.editing === row.key ? edit : undefined}
+                      where={where}
+                    />
+                  </td>
+                ))}
                 {columnBefore > 0 && <td aria-hidden />}
                 {columnWindow.map((at) => {
                   const column = columns[at];
@@ -197,9 +266,16 @@ export function FieldGrid({
                 {component.usedBy && (
                   <td className={cn("border-l px-3 py-2", virtual && "border-b")}>
                     <UsedBy
+                      name={row.title}
                       uses={data.uses.filter((use) => use.name === row.title)}
                       apps={data.apps}
+                      branch={where.branch}
                     />
+                  </td>
+                )}
+                {actions && (
+                  <td className={cn("px-3 py-2", virtual && "border-b")}>
+                    <RowActions edit={edit} row={row} />
                   </td>
                 )}
               </tr>
