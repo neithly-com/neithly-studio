@@ -61,7 +61,7 @@ export function TableNames({
           ))}
         </ul>
       )}
-      <p className="text-xs text-muted-foreground">{t("add.tablesHint")}</p>
+      <p className="text-sm text-muted-foreground">{t("add.tablesHint")}</p>
     </div>
   );
 }
@@ -81,7 +81,7 @@ function NamesForm({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${id}-name`} className="text-xs text-muted-foreground">
+        <label htmlFor={`${id}-name`} className="text-sm">
           {t("add.tableName")}
         </label>
         <Input
@@ -93,43 +93,45 @@ function NamesForm({
           onChange={(event) => onChange({ name: event.target.value })}
         />
       </div>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-xs text-muted-foreground">
-            <th className="pb-1.5 font-normal">{t("add.columnKey")}</th>
-            <th className="pb-1.5 font-normal">{t("add.columnType")}</th>
-            <th className="pb-1.5 font-normal">{t("add.columnName")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {table.columns.map((column) => (
-            <tr key={column.key} className="border-t">
-              <td className="w-2/5 py-1.5 pr-2 font-mono text-xs">
-                <CutText as="span" className="block truncate" title={column.key}>
-                  {column.key}
-                </CutText>
-              </td>
-              <td className="w-1/5 py-1.5 pr-2 font-mono text-xs text-status-completed">
-                {typeWords(column.type)}
-              </td>
-              <td className="py-1.5">
-                <Input
-                  aria-label={column.key}
-                  value={rename?.columns?.[column.key] ?? column.name}
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="h-7 font-mono"
-                  onChange={(event) =>
-                    onChange({
-                      columns: { ...rename?.columns, [column.key]: event.target.value },
-                    })
-                  }
-                />
-              </td>
+      <div className="overflow-hidden rounded-lg border">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-muted-foreground">
+              <th className="px-3 py-1.5 font-normal">{t("add.columnKey")}</th>
+              <th className="px-3 py-1.5 font-normal">{t("add.columnType")}</th>
+              <th className="px-3 py-1.5 font-normal">{t("add.columnName")}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {table.columns.map((column) => (
+              <tr key={column.key} className="border-t">
+                <td className="w-2/5 px-3 py-1.5 font-mono text-xs">
+                  <CutText as="span" className="block truncate" title={column.key}>
+                    {column.key}
+                  </CutText>
+                </td>
+                <td className="w-1/5 px-3 py-1.5 font-mono text-xs text-status-completed">
+                  {typeWords(column.type)}
+                </td>
+                <td className="px-3 py-1.5">
+                  <Input
+                    aria-label={column.key}
+                    value={rename?.columns?.[column.key] ?? column.name}
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="h-7 font-mono"
+                    onChange={(event) =>
+                      onChange({
+                        columns: { ...rename?.columns, [column.key]: event.target.value },
+                      })
+                    }
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
