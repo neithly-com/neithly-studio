@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { applicationTypeSchema } from "./projects";
 import { branchNameSchema } from "./repository";
-import { routeOverrideSchema } from "./route-overrides";
+import { acceptedRoutesSchema, droppedRoutesSchema, routeOverrideSchema } from "./route-overrides";
 import { say } from "./say";
 import { askedTypesSchema, tableMatchSchema } from "./table-types";
 
@@ -404,6 +404,7 @@ export const addExtensionSchema = z.object({
    * goes on. Only the console sends it; an extension a verified author declared stays refused.
    */
   allowDeclared: z.boolean().optional(),
+  dropRoutes: acceptedRoutesSchema.optional(),
   /**
    * The services each extension written may use (ADR 0104), by its key, in place of those it had.
    * One left out keeps what was agreed to, and a new service waits.
@@ -571,6 +572,7 @@ export const extensionPreviewSchema = z.object({
       silent: z.array(z.string()),
     }),
   ),
+  droppedRoutes: droppedRoutesSchema,
   /** The extensions it writes, dependencies first, the one asked for last (ADR 0091). */
   set: z.array(
     z.object({

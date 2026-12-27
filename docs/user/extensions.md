@@ -90,6 +90,8 @@ The tool renames nothing for you. For a table or a column that was renamed, choo
 
 A change of settings can take names out too, in the same version: turning off a part of an extension may remove its table or its routes. The list **What this change takes out** is then under the settings, in the window and in the **Settings** tab, before anything is written. Put the settings back as they were to keep them.
 
+What you changed on a route from **Routes** (its path, who may call it, its rate limit) stays through an update, even when the new version gives its parameters other names. When the new version no longer has that route, or two routes could be it, the last step shows what you had set on it: tick the box of each route to go on without. Until then nothing is written.
+
 ## Services an extension asks for
 
 An extension can ask the project to send an e-mail, keep a file, notify a person or question an AI model. It never knows who does it: the project chooses once, for all its extensions, and agrees to each of them.
@@ -122,7 +124,7 @@ An extension can say what it needs, what it does not go with, and what it adapts
 - Everything is written as one set, all or none: if one of them cannot be added, nothing is.
 - An extension the instance does not have yet is imported first from its dialog, then added again.
 - Removing an extension another one needs is refused. The dialog names those and can remove them together.
-- The tools of an assistant (MCP) never pass an incompatibility an author declared.
+- The tools of an assistant (MCP) never pass an incompatibility an author declared, nor accept for you a route that goes with what you set on it.
 
 ## Change or remove a module
 

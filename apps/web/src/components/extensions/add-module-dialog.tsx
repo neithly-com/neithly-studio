@@ -65,6 +65,7 @@ import {
   PlanProblems,
   PlanWarnings,
 } from "#src/components/extensions/settings/plan-notices";
+import { DroppedRoutes, useDroppedRoutes } from "#src/components/extensions/updates/dropped-routes";
 import {
   GoneNamesStep,
   isSettingsLoss,
@@ -416,6 +417,7 @@ function Choices({
   const replacement = said?.replacement ?? null;
 
   const shown = preview.data;
+  const dropped = useDroppedRoutes(shown);
   // A plan with problems lists no table, but the names stay on the screen to be corrected: the last
   // list the plan gave is kept.
   const [known, setKnown] = useState(shown?.renamable ?? []);
@@ -461,6 +463,7 @@ function Choices({
     apps.length > 0 &&
     shown !== undefined &&
     canWritePlan(shown, stay) &&
+    dropped.ready &&
     !preview.isFetching;
 
   const bringsPane =
@@ -475,6 +478,7 @@ function Choices({
           stay={stay}
           onStay={setStay}
         />
+        <DroppedRoutes preview={shown} {...dropped} />
         <Preview
           extensionName={extension.name}
           preview={shown}
@@ -494,7 +498,7 @@ function Choices({
           if (canContinue) setAt(steps[index + 1]!.id);
           return;
         }
-        if (ready) void onAdd(asked);
+        if (ready) void onAdd({ ...asked, ...dropped.sent });
       }}
     >
       {notice}

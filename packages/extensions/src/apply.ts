@@ -45,6 +45,7 @@ import { packageManifest } from "./package-manifest";
 import { type Plan, planKey } from "./plan";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { addressOf, lockedRoutes, takenRoutes } from "./route-address";
+import { carryOverrides, type DroppedRoute } from "./route-overrides";
 import { readLocales, sayIn, type Words } from "./screens";
 import { answerFile, answerTemplate, PROJECT_ANSWERS, SERVICES, unanswered } from "./services";
 import { asInstalled, databaseNames, isShortWriting } from "./short-writing";
@@ -196,6 +197,8 @@ export type InstallResult = {
   tables: { original: string; name: string; columns: TypedColumn[] }[];
   /** What each extension updated no longer has, by its key: rows and values that would be lost. */
   gone: { key: string; names: GoneName[] }[];
+  /** The routes it takes out whose access or rate limit the project set, by extension. */
+  droppedRoutes: { key: string; routes: DroppedRoute[] }[];
 };
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
@@ -447,7 +450,16 @@ export function planInstall(input: InstallInput): InstallResult {
 
   // Nothing more to say of a module that cannot go where it is asked.
   if (problems.length > 0) {
-    return { changes: [], lock, problems, warnings, merges: [], tables: [], gone: [] };
+    return {
+      changes: [],
+      lock,
+      problems,
+      warnings,
+      merges: [],
+      tables: [],
+      gone: [],
+      droppedRoutes: [],
+    };
   }
 
   // Tables kept by an earlier removal: the package declares them again, under the names they had,
@@ -776,6 +788,8 @@ export function planInstall(input: InstallInput): InstallResult {
   const routes = plan.operations.flatMap((each) =>
     each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
   );
+  const carried = carryOverrides(previous?.overrides ?? {}, routes);
+  warnings.push(...carried.warnings);
   const names =
     // The same version loses a name only with other settings (#2021).
     previous === undefined ||
@@ -805,9 +819,9 @@ export function planInstall(input: InstallInput): InstallResult {
             }),
             env: variables.map(({ name }) => name),
             settings: Object.keys(settings),
-            // The path a person gave a route is lost with the name it was given under.
+            // The path a person gave a route goes with it, unless the new version has it still.
             routes: lockedRoutes({
-              overrides: previous.overrides,
+              overrides: carried.overrides,
               ...baseOf(input.baseAddress ?? previous.baseAddress, []),
               routes,
             }).map(({ name }) => name),
@@ -869,7 +883,7 @@ export function planInstall(input: InstallInput): InstallResult {
     ...(asks.length > 0 ? { asks } : {}),
     ...(allows.length > 0 ? { allows } : {}),
     ...(answers.length > 0 ? { answers } : {}),
-    overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
+    overrides: carried.overrides,
     ...baseOf(input.baseAddress ?? previous?.baseAddress, problems),
   };
   forgetAnswers(lock);
@@ -900,6 +914,7 @@ export function planInstall(input: InstallInput): InstallResult {
       columns: typedColumnsOf(content),
     })),
     gone: names.length > 0 ? [{ key: slug, names }] : [],
+    droppedRoutes: carried.dropped.length > 0 ? [{ key: slug, routes: carried.dropped }] : [],
   };
 }
 
@@ -990,19 +1005,6 @@ function changedPoints(previous: LockedExtension, next: LockedExtension) {
     ...[...after.difference(before)].map((at) => `It now plugs into ${at}`),
     ...[...before.difference(after)].map((at) => `It no longer plugs into ${at}`),
   ];
-}
-
-/** The overrides of the routes the new plan still has; a dropped one is said. */
-function keptOverrides(
-  overrides: Record<string, LockedOverride>,
-  routes: readonly { method: string; path: string }[],
-  warnings: string[],
-) {
-  const known = new Set(routes.map((route) => `${route.method} ${route.path}`));
-  for (const key of Object.keys(overrides)) {
-    if (!known.has(key)) warnings.push(`${key} is gone from this version: its override goes too`);
-  }
-  return Object.fromEntries(Object.entries(overrides).filter(([key]) => known.has(key)));
 }
 
 export type OverridesInput = {
@@ -1144,7 +1146,7 @@ export type RemoveInput = {
   checkServices?: boolean;
 };
 
-export type RemoveResult = Omit<InstallResult, "merges" | "tables" | "gone"> & {
+export type RemoveResult = Omit<InstallResult, "merges" | "tables" | "gone" | "droppedRoutes"> & {
   /** The tables kept, their rows with them, or dropped by the next migration. */
   tables: { name: string; kept: boolean }[];
 };
@@ -1340,6 +1342,7 @@ export function planInstallSet(
   const merges: FileMerge[] = [];
   const tables: InstallResult["tables"] = [];
   const gone: InstallResult["gone"] = [];
+  const droppedRoutes: InstallResult["droppedRoutes"] = [];
   const problems: string[] = [];
   const warnings: string[] = [];
   let lock: Lock = readLock(lockSource(inputs[0]?.projectFile ?? (() => undefined)));
@@ -1361,6 +1364,7 @@ export function planInstallSet(
     for (const change of result.changes) done.set(change.path, change.content);
     merges.push(...result.merges);
     gone.push(...result.gone);
+    droppedRoutes.push(...result.droppedRoutes);
     lock = result.lock;
   }
   if (problems.length === 0) {
@@ -1382,7 +1386,16 @@ export function planInstallSet(
   }
   // The tables stay: a name that is taken is changed there.
   if (problems.length > 0)
-    return { changes: [], lock, problems, warnings, merges: [], tables, gone: [] };
+    return {
+      changes: [],
+      lock,
+      problems,
+      warnings,
+      merges: [],
+      tables,
+      gone: [],
+      droppedRoutes: [],
+    };
   // Once all are there: one of them may answer what another asks for.
   const said = new Set(
     inputs.flatMap(({ extension }) => nowUnanswered(lacking, lock, extension.key)),
@@ -1396,6 +1409,7 @@ export function planInstallSet(
     merges,
     tables,
     gone,
+    droppedRoutes,
   };
 }
 

@@ -95,6 +95,7 @@ import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
 
 import { addressChanges, runtimeRewritten } from "./address-changes";
+import { droppedOf, notAccepted } from "./dropped-routes";
 import {
   ExtensionNotAdded,
   ExtensionNotRemoved,
@@ -244,6 +245,7 @@ export class ProjectExtensionsService {
         dependencies: [],
         services: [],
         updates: [],
+        droppedRoutes: [],
         ...shared,
         problems: resolution.problems,
         said: saidOf([...resolution.problems, ...warnings]),
@@ -320,6 +322,7 @@ export class ProjectExtensionsService {
       ),
       services: this.servicesOf(slug, result.lock, work.lock, set),
       updates: this.updatesOf(result, work.lock, work.versions),
+      droppedRoutes: droppedOf(result, (each) => this.nameOf(each)),
       ...shared,
       problems: result.problems,
       warnings: [...resolution.warnings, ...result.warnings],
@@ -574,6 +577,10 @@ export class ProjectExtensionsService {
         `${installed.extension.name} cannot be added`,
         result?.problems ?? [],
       );
+    }
+    const left = notAccepted(result, body.dropRoutes, (each) => this.nameOf(each));
+    if (left.length > 0) {
+      throw new ExtensionNotAdded(`${installed.extension.name} cannot be added`, left);
     }
     if (result.changes.length === 0) {
       throw new ExtensionNotAdded(

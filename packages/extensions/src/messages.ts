@@ -51,6 +51,9 @@ const TEMPLATES = {
   plugs: "It now plugs into {{point}}",
   unplugs: "It no longer plugs into {{point}}",
   overrideGone: "{{route}} is gone from this version: its override goes too",
+  overrideMoved: "{{route}} is now {{to}}: what the project changed on it is kept",
+  routeToAccept:
+    "{{name}} {{version}} has no route {{route}}, on which the project set {{what}}: accept to go on without it",
   noExtension: "The branch has no extension {{key}}",
   sameObject: "The nodes of {{key}} and of {{other}} would both be called {{object}}",
   sameFunction: "{{file}} and {{other}} would both be called {{name}}",

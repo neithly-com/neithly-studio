@@ -1269,6 +1269,52 @@ describe("overriding the routes of a module", () => {
       },
     });
   });
+
+  it("asks to accept each route an update drops with what the project set on it", async () => {
+    const old = withOldHello("export default 0;\n");
+    const project = {
+      ...old,
+      [LOCK_FILE]: old[LOCK_FILE]!.replace(
+        /"routes":\[.*?\](.*)"overrides":\{\}/,
+        `"routes":[{"method":"GET","path":"/hello/:id","file":"src/hello.route.ts"},{"method":"POST","path":"/hello","file":"src/hello.route.ts"}]$1"overrides":{"GET /hello/:id":{"access":{"role":"staff"}},"POST /hello":{"rateLimit":{"requests":3,"seconds":60}}}`,
+      ),
+    };
+    const body = { branch: "main", apps: ["api"], settings: {} };
+    const { extensions, commits } = service(project);
+    const preview = await extensions.preview("p", "alice--hello", body);
+    expect(preview.problems).toEqual([]);
+    expect(preview.droppedRoutes).toEqual([
+      {
+        extension: "alice--hello",
+        name: "Hello",
+        route: "GET /hello/:id",
+        access: { role: "staff" },
+      },
+      {
+        extension: "alice--hello",
+        name: "Hello",
+        route: "POST /hello",
+        rateLimit: { requests: 3, seconds: 60 },
+      },
+    ]);
+    const accept = (routes: string[]) =>
+      extensions.add("p", "alice--hello", { ...body, dropRoutes: { "alice--hello": routes } });
+    const refused = (...lines: string[]) => ({
+      response: {
+        problem: "extension_not_added",
+        problems: lines.map((line) => expect.stringContaining(line)),
+      },
+    });
+    const id = "no route GET /hello/:id, on which the project set the access (the role staff)";
+    const post = "POST /hello, on which the project set the rate limit (3 requests per 60 s)";
+    await expect(extensions.add("p", "alice--hello", body)).rejects.toMatchObject(
+      refused(id, post),
+    );
+    await expect(accept(["POST /hello"])).rejects.toMatchObject(refused(id));
+    expect(commits).toEqual([]);
+    await accept(["POST /hello", "GET /hello/:id"]);
+    expect(commits).toHaveLength(1);
+  });
 });
 
 describe("another tab writing while a module is added or changed (#1709)", () => {
