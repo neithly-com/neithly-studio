@@ -607,6 +607,7 @@ export const adminTablesSchema = z.object({
 
 /** A row as plain JSON, by column: a date as text, a bigint as its digits. */
 export const adminRowValuesSchema = z.record(z.string(), z.unknown());
+export type AdminRowValues = z.output<typeof adminRowValuesSchema>;
 
 export const adminRowsSchema = z.object({
   rows: z.array(adminRowValuesSchema),

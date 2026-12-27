@@ -1,6 +1,6 @@
 // A project whose own table holds its people (ADR 0100): the tables of its branch, their types, and
 // what the extensions of the tests ask of them.
-import { HttpResponse, http } from "msw";
+import { HttpResponse, http, type JsonBodyType, type PathParams } from "msw";
 
 import { getGetRepositoryMockHandler } from "#src/api/generated/api.msw";
 import type {
@@ -50,6 +50,7 @@ const index: ElementIndex = {
   branch: "main",
   head: HEAD,
   oldVersionColumns: [],
+  permissionUses: [],
   truncated: false,
   problems: [],
   elements: [
@@ -122,13 +123,13 @@ export const groups: TableTypesTypesItem = {
 
 /** The branch, whose types a test sets, and what was asked to change in them. */
 export function typedProject(types: TableTypesTypesItem[]) {
-  const state = {
-    types,
-    sent: [] as SetTableTypeBody[],
+  const state: {
+    types: TableTypesTypesItem[];
+    sent: SetTableTypeBody[];
     /** The refusal of the next change. */
-    refuse: undefined as object | undefined,
-    drafts: new Map<string, string>(),
-  };
+    refuse?: JsonBodyType;
+    drafts: Map<string, string>;
+  } = { types, sent: [], drafts: new Map() };
   const draftOf = (path: string, content: string) => ({
     branch: "main",
     path,
@@ -145,11 +146,14 @@ export function typedProject(types: TableTypesTypesItem[]) {
     http.get("*/projects/:projectId/table-types", () =>
       HttpResponse.json({ branch: "main", types: state.types }),
     ),
-    http.put("*/projects/:projectId/table-types", async ({ request }) => {
-      state.sent.push((await request.json()) as SetTableTypeBody);
-      if (state.refuse) return HttpResponse.json(state.refuse, { status: 409 });
-      return HttpResponse.json({ branch: "main", files: ["packages/db/src/table-types.ts"] });
-    }),
+    http.put<PathParams, SetTableTypeBody>(
+      "*/projects/:projectId/table-types",
+      async ({ request }) => {
+        state.sent.push(await request.json());
+        if (state.refuse) return HttpResponse.json(state.refuse, { status: 409 });
+        return HttpResponse.json({ branch: "main", files: ["packages/db/src/table-types.ts"] });
+      },
+    ),
     http.get("*/projects/:projectId/repository/tree", ({ request }) =>
       HttpResponse.json({
         branch: "main",
@@ -186,15 +190,21 @@ export function typedProject(types: TableTypesTypesItem[]) {
         ? HttpResponse.json({ statusCode: 404, problem: "not_found" }, { status: 404 })
         : HttpResponse.json(draftOf(path, content));
     }),
-    http.put("*/projects/:projectId/repository/drafts", async ({ request }) => {
-      const { path, content } = (await request.json()) as { path: string; content: string };
-      state.drafts.set(path, content);
-      return HttpResponse.json(draftOf(path, content));
-    }),
-    http.post("*/projects/:projectId/repository/format", async ({ request }) => {
-      const { content } = (await request.json()) as { content: string };
-      return HttpResponse.json({ content });
-    }),
+    http.put<PathParams, { path: string; content: string }>(
+      "*/projects/:projectId/repository/drafts",
+      async ({ request }) => {
+        const { path, content } = await request.json();
+        state.drafts.set(path, content);
+        return HttpResponse.json(draftOf(path, content));
+      },
+    ),
+    http.post<PathParams, { content: string }>(
+      "*/projects/:projectId/repository/format",
+      async ({ request }) => {
+        const { content } = await request.json();
+        return HttpResponse.json({ content });
+      },
+    ),
   ];
   return { state, handlers };
 }

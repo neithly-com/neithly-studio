@@ -139,9 +139,7 @@ function AccessDialog({
       onChanged({ ...row, ...written, ...(!own && { role }) });
     } catch (error) {
       // Refused by the tool, to someone who is no longer an admin.
-      setFailure(
-        statusOf(error) === 403 ? errorMessage(error as Error) : writeFailure(error, table),
-      );
+      setFailure(statusOf(error) === 403 ? errorMessage(error) : writeFailure(error, table));
     }
   };
 

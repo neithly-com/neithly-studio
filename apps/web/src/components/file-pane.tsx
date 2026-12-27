@@ -24,6 +24,7 @@ import {
   type Problem,
   walkOutline,
 } from "@repo/element-index";
+import { servesAdmin } from "@repo/extensions";
 import { draftConflicts } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
@@ -85,6 +86,7 @@ import { KnownNodes, useNodesOf } from "#src/components/extension-nodes/known-no
 import type { Constrain } from "#src/components/field-constraints";
 import type { AddField, EditField } from "#src/components/field-table";
 import type { Cursor, FileEditorHandle } from "#src/components/file-editor";
+import { Notice, RetryCountdown } from "#src/components/file-notices";
 import { FileStatusBar, type LanguageServer } from "#src/components/file-status-bar";
 import { FlowCharts } from "#src/components/flow-charts";
 import { GiveUpDraftDialog } from "#src/components/give-up-draft-dialog";
@@ -188,44 +190,11 @@ const FileEditor = lazy(() => import("#src/components/file-editor"));
 /** How long typing pauses before the draft is saved. */
 const SAVE_DELAY_MS = 600;
 
-/** A notice above the tabs: one that warns, or one that informs. */
 /**
  * How long a draft another tab typed in reads as being edited there: past it, that tab is taken to
  * be done, or gone.
  */
 const EDITED_LATELY_MS = 5 * 60_000;
-
-function Notice({ info = false, children }: { info?: boolean; children: ReactNode }) {
-  return (
-    <div
-      className={cn(
-        "border-b px-4 py-1.5 text-sm",
-        info ? "bg-muted/50" : "border-status-waiting/40 bg-status-waiting/10",
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-/** Whole seconds until `at`, one at least: under a second left, it says 1 s until the try. */
-const secondsUntil = (at: number) => Math.max(1, Math.ceil((at - Date.now()) / 1000));
-
-/** The seconds before a save the tool did not answer is tried again, counted down. */
-function RetryCountdown({ at }: { at: number }) {
-  const { t } = useTranslation("editor");
-  // Keyed by `at` where it is drawn: a new try starts a countdown afresh.
-  const [seconds, setSeconds] = useState(() => secondsUntil(at));
-  useEffect(() => {
-    const timer = setInterval(() => setSeconds(secondsUntil(at)), 250);
-    return () => clearInterval(timer);
-  }, [at]);
-  return (
-    <span className="shrink-0 text-xs whitespace-nowrap text-status-waiting">
-      · {t("save.retryIn", { seconds })}
-    </span>
-  );
-}
 
 /** What a workflow shows: its steps, its settings or its documentation (V2-workflow-reglages). */
 type WorkflowTab = "steps" | "settings" | "documentation";
@@ -1215,7 +1184,7 @@ export function FilePane({
   // when what it says does.
   const otherApis = JSON.stringify(
     project.applications
-      .filter((one) => one.type === "api" && one.slug !== /^apps\/([^/]+)\//.exec(path)?.[1])
+      .filter((one) => servesAdmin(one) && one.slug !== /^apps\/([^/]+)\//.exec(path)?.[1])
       .map((one) => ({
         slug: one.slug,
         name: one.name,

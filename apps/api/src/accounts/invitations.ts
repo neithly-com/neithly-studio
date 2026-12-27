@@ -1,4 +1,4 @@
-import { type Db, invitationProjectsTable, invitationsTable, projectsTable } from "@repo/db";
+import { type Tx, invitationProjectsTable, invitationsTable, projectsTable } from "@repo/db";
 import { INVITATION_DAYS, type Role } from "@repo/schemas";
 import { and, eq, gt, sql } from "drizzle-orm";
 
@@ -23,7 +23,7 @@ export function invitationEnd(now = Date.now()) {
  * project, then takes those rows, and the account would wait for the project while holding them. A
  * project whose deletion ends first is no longer read.
  */
-export async function takeInvitation(tx: Db, token: string) {
+export async function takeInvitation(tx: Tx, token: string) {
   const [row] = await tx
     .select({
       id: invitationsTable.id,

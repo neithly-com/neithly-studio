@@ -271,20 +271,16 @@ describe("the tables of the project an extension works on, as it is added", () =
   });
 
   it("goes on without a table for a type made for several, and points links at the people", async () => {
+    const columns = [
+      need("name", "Nom", "text"),
+      need("lead", "Responsable", "link", { to: "users" }),
+    ];
     const teams = {
       type: `${SCOPE.key}:groups`,
       label: "Groupes",
       extension: SCOPE,
       unique: false,
-      asked: [
-        {
-          extension: SCOPE,
-          columns: [
-            need("name", "Nom", "text"),
-            need("lead", "Responsable", "link", { to: "users" }),
-          ],
-        },
-      ],
+      asked: [{ extension: SCOPE, columns }],
       tables: [],
     };
     const { dialog, next, choose, previewed } = await open(SCOPE, [usersFor(SCOPE), teams]);

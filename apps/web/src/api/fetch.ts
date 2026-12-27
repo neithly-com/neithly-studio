@@ -31,3 +31,9 @@ export async function apiFetch<T>(url: string, options: RequestInit = {}): Promi
   }
   return data as T;
 }
+
+/**
+ * What the hooks of the generated client say they throw (orval reads this name): the error above,
+ * not the body of the refusal, which is its `info`.
+ */
+export type ErrorType<Body> = Error & { info?: Body; status?: number };

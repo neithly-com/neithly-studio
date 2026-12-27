@@ -73,6 +73,51 @@ describe("routes", () => {
     });
   });
 
+  it("keeps every optional field of a route when it reads as a workflow, and invents none", () => {
+    const full = {
+      ...route(),
+      label: "One order",
+      description: "Reads an order",
+      uses: ["orders"],
+      response: { ref: "order" },
+    };
+    expect(routeAsWorkflow(full)).toMatchObject({
+      label: "One order",
+      description: "Reads an order",
+      module: "orders",
+      uses: ["orders"],
+      response: { ref: "order" },
+    });
+    const {
+      module: _module,
+      input: _input,
+      access: _access,
+      response: _response,
+      ...bare
+    } = route();
+    const workflow = routeAsWorkflow(bare);
+    for (const key of ["label", "description", "module", "uses", "response", "input"]) {
+      expect(workflow).not.toHaveProperty(key);
+    }
+    expect(workflow.trigger).not.toHaveProperty("access");
+  });
+
+  it("checks the actions of a transaction in a route, as it does those of the route", () => {
+    const inside = {
+      ...route(),
+      actions: [
+        {
+          id: "all",
+          op: "transaction",
+          steps: [{ id: "later", op: "sleep", duration: "1h" }],
+        },
+      ],
+    };
+    expect(issuesOf(inside)).toContainEqual(
+      expect.objectContaining({ code: "action_not_allowed" }),
+    );
+  });
+
   it("deletes rows with a condition, and refuses a delete that would take them all", () => {
     const remove = {
       ...route(),

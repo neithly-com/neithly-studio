@@ -42,16 +42,16 @@ export const people: ProjectPeople = {
     );
   },
   isAskedBy: (extension) => Object.hasOwn(types.users?.columns ?? {}, extension),
-  async find(db, id) {
+  async find(db: Db, id) {
     const { users } = types;
     if (!users || !identifierKind(users.id).accepts(id)) return undefined;
-    const [person]: KnownPerson[] = await (db as Db)
+    const [person]: KnownPerson[] = await db
       .select(selected(users))
       .from(users.table)
       .where(sql`${users.id} = ${id}`);
     return person;
   },
-  async block(db, id, blocked) {
+  async block(db: Db, id, blocked) {
     const { users } = types;
     const columns = users ? blockedOf(users) : [];
     if (!users || columns.length === 0) throw new Error("No column says who is blocked");
@@ -60,7 +60,7 @@ export const people: ProjectPeople = {
     const written = Object.entries(users.table)
       .filter(([, column]) => columns.some((each) => each === column))
       .map(([name]) => [name, blocked]);
-    const [person]: KnownPerson[] = await (db as Db)
+    const [person]: KnownPerson[] = await db
       .update(users.table)
       .set(Object.fromEntries(written))
       .where(sql`${users.id} = ${id}`)
