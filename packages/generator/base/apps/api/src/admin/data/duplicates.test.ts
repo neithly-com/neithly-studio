@@ -20,7 +20,7 @@ describe("the filter duplicate of the data of the admin API (revision 29)", () =
     asAdmin(
       app,
       "get",
-      `/admin/v1/tables/admin_dup_lines/rows?${new URLSearchParams({ filter: JSON.stringify(filter) })}`,
+      `/admin/v1/tables/admin_dup_lines/rows?${new URLSearchParams({ filter: JSON.stringify(filter) }).toString()}`,
     );
   const duplicates = async (value?: unknown, column = "line") =>
     (await rowsOf([{ column, op: "duplicate", ...(value ? { value } : {}) }]).expect(200)).body;
