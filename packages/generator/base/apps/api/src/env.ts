@@ -90,7 +90,7 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
 export type ApiEnv = ReturnType<typeof apiEnv>;
 
 /**
- * Whether the test mode is open, its routes and the breakpoints of the engine: as ADMIN_TEST_MODE
+ * Whether the test mode is open, its routes and its tools in the engine: as ADMIN_TEST_MODE
  * says, or in development only. The Dev of the platform, built and run in production, opens it.
  */
 // piece:engine

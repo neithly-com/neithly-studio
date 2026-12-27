@@ -3,24 +3,11 @@
 // Local before the project is asked. The project checks it again: it says what it refuses.
 import { z } from "zod";
 
-import { adminBreakpointSchema } from "./admin";
-
-/** As many breakpoints as the engine of a project keeps at most. */
-export const MAX_TEST_BREAKPOINTS = 500;
-
 /** At most this many emissions in a page of the test mode, as the project gives them. */
 export const MAX_TEST_EMISSIONS = 100;
 
-/** The breakpoints of an app, all of them at once. */
-export const testBreakpointsSchema = z.object({
-  breakpoints: z.array(adminBreakpointSchema).max(MAX_TEST_BREAKPOINTS),
-});
-
 /** A run of a workflow, with this input: « Relancer avec la même entrée ». */
 export const testStartRunSchema = z.object({ workflow: z.string().min(1), input: z.unknown() });
-
-/** A run stopped at a breakpoint let go on: to its end, or (`step`) to its next step. */
-export const testResumeRunSchema = z.object({ step: z.boolean().optional() });
 
 /** An event emitted as the code of the app would: « Envoyer un événement ». */
 export const testEmitEventSchema = z.object({ event: z.string().min(1), payload: z.unknown() });
@@ -50,8 +37,6 @@ export const testRequestSchema = z.object({
 });
 
 export type TestRequest = z.infer<typeof testRequestSchema>;
-export type TestBreakpoints = z.output<typeof testBreakpointsSchema>;
 export type TestStartRun = z.output<typeof testStartRunSchema>;
-export type TestResumeRun = z.output<typeof testResumeRunSchema>;
 export type TestEmissionsQuery = z.output<typeof testEmissionsQuerySchema>;
 export type TestEmitEvent = z.output<typeof testEmitEventSchema>;

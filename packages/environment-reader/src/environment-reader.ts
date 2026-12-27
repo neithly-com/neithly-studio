@@ -204,7 +204,7 @@ export class EnvironmentReader {
 
   /**
    * Calls `call` once with the admin API of one API of the environment, for its test mode: what
-   * it does happens in that app, its engine and its breakpoints, never in another one. Refused
+   * it does happens in that app, its engine and its runs, never in another one. Refused
    * where the test mode does not run (403), before the app is asked; an app that answers as
    * another application of the project is a `mismatch`. `guard`, the caller's own refusal,
    * comes after that 403 and before the app is asked anything.

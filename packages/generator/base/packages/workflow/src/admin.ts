@@ -487,8 +487,7 @@ export function createAdmin(
     test?: boolean;
     /**
      * Revision 9: this process, as its telemetry names it (`service.instance.id`): several
-     * instances of one app each answer for themselves. When it started: a console of the test mode
-     * sends its breakpoints again after it.
+     * instances of one app each answer for themselves. When it started.
      */
     instance?: { id: string; startedAt: Date };
     /** Revision 26: whether people sign in to the APIs, whose access the app then changes. */

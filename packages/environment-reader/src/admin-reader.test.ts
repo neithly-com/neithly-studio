@@ -310,7 +310,7 @@ describe("the test mode of an app", () => {
       transport: async () => Response.json({ ...meta, revision: 4, features: ["meta"] }),
     });
 
-    await expect(reader.test(target, "breakpoints")).rejects.toMatchObject({
+    await expect(reader.test(target, "events")).rejects.toMatchObject({
       name: "EnvironmentError",
       problem: "outdated",
     });
@@ -341,7 +341,7 @@ describe("the test mode of an app", () => {
       () => new Response(null, { status: 401 }),
     );
 
-    await expect(reader.test(target, "breakpoints")).rejects.toMatchObject({
+    await expect(reader.test(target, "events")).rejects.toMatchObject({
       name: "EnvironmentError",
       problem: "refused",
     });
