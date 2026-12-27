@@ -1,3 +1,4 @@
+import type { TableColumn } from "@repo/element-index";
 import { describe, expect, it } from "vitest";
 
 import { BASIC, GITHUB, need } from "#src/components/table-types/fixture";
@@ -24,5 +25,52 @@ describe("the new columns offered for what is asked", () => {
     });
     expect(Object.values(answers)).toEqual(created);
     expect(Object.values(createdMatching("clients", lines, []).answers)).toEqual(created);
+  });
+});
+
+describe("a link of a table to itself", () => {
+  const AT = { from: 0, to: 1, line: 1, endLine: 1 };
+  const parent = linesOf({
+    type: "groups",
+    asked: [
+      {
+        extension: BASIC,
+        columns: [need("parent", "Parent", "link", { to: "self", optional: true })],
+      },
+    ],
+  });
+  const equipes = (columns: TableColumn[]) => ({
+    name: "equipes",
+    declaredAs: "equipesTable",
+    columns: [{ name: "id", type: "uuid", primaryKey: true as const, at: AT }, ...columns],
+  });
+  const answerFor = (table: ReturnType<typeof equipes>) =>
+    Object.values(
+      matchingOf({
+        table,
+        lines: parent,
+        typed: undefined,
+        targetOf: () => table.columns[0],
+        adds: true,
+      }).answers,
+    );
+
+  it("is matched by the foreign key to the table, whatever the column is called", () => {
+    const table = equipes([
+      {
+        name: "parent_id",
+        type: "uuid",
+        at: AT,
+        references: { table: "equipesTable", column: "id" },
+      },
+    ]);
+    expect(answerFor(table)).toEqual([{ column: "parent_id" }]);
+  });
+
+  it("is not matched by a column that points at another table, which is left for the person to choose", () => {
+    const table = equipes([
+      { name: "owner_id", type: "uuid", at: AT, references: { table: "usersTable", column: "id" } },
+    ]);
+    expect(answerFor(table)).toEqual([null]);
   });
 });
