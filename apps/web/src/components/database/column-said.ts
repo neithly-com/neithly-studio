@@ -52,3 +52,15 @@ function columnNotes(table: AdminTablesTablesItem, column: AdminTablesTablesItem
 export function columnSaid(table: AdminTablesTablesItem, column: AdminTablesTablesItemColumnsItem) {
   return [column.type, ...columnNotes(table, column)].join(" · ");
 }
+
+/**
+ * The width of a column. The first (the frozen key) starts at 144 px, as sheet 7 draws it, not at the
+ * width of its type; a width the person set (the resize, 48 to 800 px) takes over.
+ */
+export function keyStart(
+  sizing: Record<string, number | undefined>,
+  column: { id: string; getSize(): number },
+  first: boolean,
+) {
+  return first && sizing[column.id] === undefined ? 144 : column.getSize();
+}

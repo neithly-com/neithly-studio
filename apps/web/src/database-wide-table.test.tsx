@@ -17,6 +17,8 @@ import { engine, project } from "#src/test-fixtures";
 import { mockApi, renderApp } from "#src/testing";
 
 const LONG_KEY = "ord_2026-12-05_FR-PARIS-000184_a-key-that-is-much-too-long-for-its-column";
+// Only underscores: nothing but them (and a dot) may break it, never the middle of a word.
+const SNAKE_KEY = "customer_reference_number_of_the_order.line_item";
 const LONG_NOTE =
   "Client demande une livraison avant le 24 décembre, appeler le gardien de l'immeuble avant de monter";
 
@@ -47,7 +49,7 @@ function rowsOf(table: AdminTablesTablesItem, total: number, offset: number) {
     total,
     rows: Array.from({ length: Math.min(50, total - offset) }, (_, at) => ({
       ...Object.fromEntries(table.columns.map((item) => [item.name, `${item.name} ${at}`])),
-      id: at === 0 ? LONG_KEY : `ord_${offset + at}`,
+      id: at === 0 ? LONG_KEY : at === 2 ? SNAKE_KEY : `ord_${offset + at}`,
       notes: at === 0 ? LONG_NOTE : "RAS",
     })),
   };
@@ -170,6 +172,60 @@ describe("a long name and a long value", () => {
     expect(getComputedStyle(note).textOverflow).toBe("ellipsis");
     expect(note.scrollWidth).toBeGreaterThan(note.clientWidth);
     expect(pageIsWide()).toBe(false);
+  });
+});
+
+describe("the frozen zone", () => {
+  /** How far the right edge of the key is from the left of the frame: the boxes and the key. */
+  async function zone(screen: Awaited<ReturnType<typeof open>>) {
+    const frame = await frameOf(screen, "big");
+    const key = screen.getByRole("rowheader", { name: "ord_1", exact: true }).element();
+    return { frame, width: () => key.getBoundingClientRect().right - left(frame) };
+  }
+
+  it("is the width of the sheet at 1366 px: the key starts at 144 px, not at the width of its type", async () => {
+    await browser.viewport(1366, 800);
+    const { width } = await zone(await open("big"));
+    // 72 for the boxes and the button, 144 for the key, 1 for the border of the key.
+    expect(width()).toBe(217);
+  });
+
+  it("follows the width the person sets for the key", async () => {
+    await browser.viewport(1366, 800);
+    const screen = await open("big");
+    const { width } = await zone(screen);
+    const before = width();
+    const handle = screen.getByRole("separator", { name: "Largeur de la colonne id" });
+    (handle.element() as HTMLElement).focus();
+    for (let step = 0; step < 4; step += 1) await userEvent.keyboard("{ArrowRight}");
+    await expect.poll(width).toBeGreaterThan(before + 20);
+  });
+});
+
+describe("the key of a row", () => {
+  it("wraps after a dot, a dash or an underscore only, never in the middle of a word", async () => {
+    await browser.viewport(1366, 800);
+    const screen = await open("big");
+    await frameOf(screen, "big");
+    const key = screen.getByRole("rowheader", { name: SNAKE_KEY }).element();
+    // The line of each character: a change of line is a break, which must follow ., - or _.
+    const range = document.createRange();
+    const lines: number[] = [];
+    const walker = document.createTreeWalker(key, NodeFilter.SHOW_TEXT);
+    const characters: string[] = [];
+    for (let at = walker.nextNode(); at; at = walker.nextNode()) {
+      const value = at.textContent ?? "";
+      for (let index = 0; index < value.length; index += 1) {
+        range.setStart(at, index);
+        range.setEnd(at, index + 1);
+        lines.push(Math.round(range.getBoundingClientRect().top));
+        characters.push(value[index]!);
+      }
+    }
+    expect(new Set(lines).size).toBeGreaterThan(1);
+    for (let index = 1; index < lines.length; index += 1) {
+      if (lines[index] !== lines[index - 1]) expect(characters[index - 1]).toMatch(/[._-]/);
+    }
   });
 });
 

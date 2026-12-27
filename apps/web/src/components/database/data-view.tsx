@@ -23,11 +23,10 @@ import {
   useUpdateEnvironmentRow,
 } from "#src/api/generated/api";
 import type { AdminRowsRowsItem, AdminTablesTablesItem } from "#src/api/generated/api.schemas";
-import { breakable } from "#src/components/database/breakable";
 import { BulkRowsDialog } from "#src/components/database/bulk-rows-dialog";
 import { cellText, instantOf } from "#src/components/database/column-kinds";
 import { ColumnMenu } from "#src/components/database/column-menu";
-import { columnSaid, orderSaid, widthOf } from "#src/components/database/column-said";
+import { columnSaid, keyStart, orderSaid, widthOf } from "#src/components/database/column-said";
 import { DeleteRowsDialog } from "#src/components/database/delete-rows-dialog";
 import {
   activeFilters,
@@ -55,7 +54,7 @@ import { SavedViews } from "#src/components/database/saved-views";
 import { TablesHome } from "#src/components/database/tables-home";
 import { ExtensionTag } from "#src/components/extensions/extension-tag";
 import { LoadError, StaleNotice } from "#src/components/load-state";
-import { Cell, HeadCell, RowHead } from "#src/components/table/cells";
+import { breakable, Cell, HeadCell, RowHead } from "#src/components/table/cells";
 import { ColumnsPanel } from "#src/components/table/columns-panel";
 import { ResizeHandle } from "#src/components/table/resize-handle";
 import { TableFrame } from "#src/components/table/table-frame";
@@ -321,7 +320,7 @@ function TableRows({
             if (instant !== undefined) return <InstantValue iso={instant} written={text} />;
             return (
               <CutText title={text} className="block truncate">
-                {text}
+                {breakable(text)}
               </CutText>
             );
           },
@@ -595,6 +594,7 @@ function TableRows({
                     {group.headers.map((header, at) => {
                       const column = table.columns.find((item) => item.name === header.column.id)!;
                       const said = columnSaid(table, column);
+                      const start = keyStart(grid.state.columnSizing, header.column, at === 0);
                       const sorted = sort === column.name;
                       const under = sorted ? `${said} · ${orderSaid(column.type, order)}` : said;
                       return (
@@ -603,7 +603,7 @@ function TableRows({
                           // The first column shown is the key of the row: frozen beside the boxes.
                           frozen={at === 0}
                           aria-sort={ariaSort(sorted, order === "desc")}
-                          width={at === 0 ? keyWidth(header.getSize()) : header.getSize()}
+                          width={at === 0 ? keyWidth(start) : start}
                           // Room above and below its sort button for a finger, 44 px.
                           className={cn(
                             "px-3 py-1.5 align-top font-medium text-foreground pointer-coarse:py-3",
@@ -665,7 +665,7 @@ function TableRows({
                           </span>
                           <ResizeHandle
                             label={column.name}
-                            width={header.getSize()}
+                            width={start}
                             onPointerDown={header.getResizeHandler()}
                             onTouchStart={header.getResizeHandler()}
                             onResize={(width) =>
@@ -732,16 +732,14 @@ function TableRows({
                         </span>
                       </Cell>
                       {row.getVisibleCells().map((cell, at) => {
-                        const size = cell.column.getSize();
-                        const style =
-                          at === 0
-                            ? { width: keyWidth(size), maxWidth: keyWidth(size) }
-                            : { width: size, maxWidth: size };
+                        const size = keyStart(grid.state.columnSizing, cell.column, at === 0);
+                        const fixed = at === 0 ? keyWidth(size) : size;
+                        const style = { width: fixed, maxWidth: fixed };
                         // The key stays at the left, beside the boxes, and wraps rather than is cut.
                         return at === 0 ? (
                           <RowHead
                             key={cell.id}
-                            style={style}
+                            style={{ ...style, minWidth: fixed }}
                             className="left-(--select) py-1.5 font-mono text-xs [&_.truncate]:overflow-visible [&_.truncate]:whitespace-normal"
                           >
                             <grid.FlexRender cell={cell} />
