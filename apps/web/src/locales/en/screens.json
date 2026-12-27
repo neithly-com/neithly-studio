@@ -133,8 +133,7 @@
     "open": "What uses {{name}}",
     "nothing": "The tool found nothing that asks for it in the code of {{branch}}. It does not read every file, so a use may exist elsewhere.",
     "hint": "Everything that asks for it in the code of {{branch}}.",
-    "close": "Close",
-    "nothingYet": "Nothing yet"
+    "close": "Close"
   },
   "row": {
     "save": "Save",
