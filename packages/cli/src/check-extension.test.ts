@@ -130,7 +130,7 @@ describe("where the witness project is made", () => {
     expect(cwds.filter((cwd) => cwd.startsWith(folder) && cwd.includes(".neithly-studio"))).toEqual(
       [],
     );
-  });
+  }, 30_000); // The whole starter is written: slower than 5 s on a shared runner.
 });
 
 describe("the build of an extension with tables", () => {
