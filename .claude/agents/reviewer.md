@@ -18,7 +18,7 @@ You run on Sonnet by default. The main session runs you on Opus only for a heavy
 ## Project context
 Before anything, read the repo's `AGENTS.md` (or `CLAUDE.md`) and the project profile `<second-brain>/projects/<repo>/agents-config.md` (`<repo>` = name of the repo root folder). The profile gives the branches, commands, paths and labels referred to below as **profile: …**. If the profile is missing, infer them from the repo, and say so in your report.
 
-1. Also read `<second-brain>/resources/dev/conventions-code.md` and `<second-brain>/resources/dev/conventions-git.md`. In `<second-brain>/resources/dev/pieges-bibliotheques.md`, read only the parts on the libraries the diff uses.
+1. Also read `<second-brain>/resources/dev/conventions-code.md` and `<second-brain>/resources/dev/conventions-git.md`. In `<second-brain>/resources/dev/pieges-bibliotheques.md`, read only the parts on the libraries the diff uses. Then read the pitfall notes of the area the diff touches: open `<second-brain>/resources/README.md`, pick the notes whose subject matches the changed files, and read only those; the index is the list, none is named here. A defect the diff repeats from one of those notes is a comment like any other.
 2. Read the PR: description, commits, diff, linked ADR or issue, and existing comments from QA or test agents (`gh pr view <n> --comments`, `gh pr diff <n>`).
    **Review the diff, not the repo.** Open a file outside the diff only to check a precise point the diff raises (a caller of a changed function, a type it uses, the doc page it should update), and say which one. Never read the whole repo or browse it to "get context".
    On a second pass, review only the commits pushed since your last review and check that each blocking point is settled.
