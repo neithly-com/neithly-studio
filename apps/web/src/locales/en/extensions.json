@@ -249,7 +249,8 @@
       "tables": "Tables",
       "routes": "Routes",
       "env": "Variables",
-      "packages": "Packages"
+      "packages": "Packages",
+      "blocks": "Blocks"
     },
     "updateTitle": "Update {{name}} from {{from}} to {{to}}",
     "baseAddress": "Base address",
@@ -741,5 +742,39 @@
       "lost": "Lost if you go on",
       "keep": "To keep them, put the settings back as they were."
     }
+  },
+  "bringsTab": {
+    "reading": "Reading what it brings…",
+    "failed": "What it brings could not be read on {{branch}}: {{reason}}",
+    "readOn": "Read on {{branch}}, in {{apps}}",
+    "listLabel": "What it brings",
+    "unavailable": "Preview unavailable: the code of this workflow is too free to be drawn without running it.",
+    "gone": "This element is no longer in what the extension brings.",
+    "noSteps": "This workflow has no step.",
+    "startsOn": "Starts on",
+    "startsAt": "Starts at",
+    "step": "Step",
+    "pause": "Pause",
+    "waits": "Waits for",
+    "sends": "Sends",
+    "wait": "Waits {{duration}}",
+    "steps_one": "{{count}} step",
+    "steps_other": "{{count}} steps",
+    "starts": "Starts",
+    "startsNone": "No workflow of the extension listens to it.",
+    "eventHint": "The fields of an event are read once the extension is added.",
+    "address": "Address",
+    "takenBy": "Taken by",
+    "notTaken": "No route of the project",
+    "column": "Column",
+    "kind": "Kind",
+    "columnsOf_one": "{{count}} column",
+    "columnsOf_other": "{{count}} columns",
+    "noColumns": "Its columns are read once the extension is added.",
+    "block": "Block · {{category}}",
+    "blockHint": "Appears in the palette of the workflow editor, under “{{category}}”. Its fields are not read.",
+    "secret": "secret",
+    "toFill": "To fill in",
+    "toFillValue": "In each environment, before the deployment"
   }
 }

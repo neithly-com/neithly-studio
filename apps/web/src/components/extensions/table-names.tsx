@@ -137,7 +137,7 @@ function NamesForm({
 }
 
 /** The type of a column in words: the function of Drizzle that types it, as « Nouvelle table » says it. */
-function typeWords(type: string) {
+export function typeWords(type: string) {
   const named = TYPE_NAMES[type];
   return named === undefined ? type : wordsOf(named);
 }

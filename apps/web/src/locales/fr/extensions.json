@@ -264,7 +264,8 @@
       "tables": "Tables",
       "routes": "Routes",
       "env": "Variables",
-      "packages": "Paquets"
+      "packages": "Paquets",
+      "blocks": "Blocs"
     },
     "updateTitle": "Mettre à jour {{name}} de {{from}} à {{to}}",
     "baseAddress": "Adresse de base",
@@ -775,5 +776,41 @@
       "lost": "Perdu si vous continuez",
       "keep": "Pour les garder, remettez les réglages comme avant."
     }
+  },
+  "bringsTab": {
+    "reading": "Lecture de ce qu'elle apporte…",
+    "failed": "Ce qu'elle apporte n'a pas pu être lu sur {{branch}} : {{reason}}",
+    "readOn": "Lu sur {{branch}}, dans {{apps}}",
+    "listLabel": "Ce qu'elle apporte",
+    "unavailable": "Aperçu indisponible : le code de ce workflow est trop libre pour être dessiné sans l'exécuter.",
+    "gone": "Cet élément n'est plus dans ce que l'extension apporte.",
+    "noSteps": "Ce workflow n'a aucune étape.",
+    "startsOn": "Se lance sur",
+    "startsAt": "Se lance à",
+    "step": "Étape",
+    "pause": "Pause",
+    "waits": "Attend",
+    "sends": "Envoie",
+    "wait": "Attendre {{duration}}",
+    "steps_one": "{{count}} étape",
+    "steps_many": "{{count}} étapes",
+    "steps_other": "{{count}} étapes",
+    "starts": "Lance",
+    "startsNone": "Aucun workflow de l'extension ne l'écoute.",
+    "eventHint": "Les champs d'un événement ne sont lus qu'une fois l'extension ajoutée.",
+    "address": "Adresse",
+    "takenBy": "Prise par",
+    "notTaken": "Aucune route du projet",
+    "column": "Colonne",
+    "kind": "Genre",
+    "columnsOf_one": "{{count}} colonne",
+    "columnsOf_many": "{{count}} colonnes",
+    "columnsOf_other": "{{count}} colonnes",
+    "noColumns": "Ses colonnes ne sont lues qu'une fois l'extension ajoutée.",
+    "block": "Bloc · {{category}}",
+    "blockHint": "Apparaît dans la palette de l'éditeur de workflows, dans « {{category}} ». Ses champs ne sont pas lus.",
+    "secret": "secrète",
+    "toFill": "À renseigner",
+    "toFillValue": "Dans chaque environnement, avant le déploiement"
   }
 }

@@ -79,4 +79,13 @@ describe("the steps of a workflow that keep what a step gave", () => {
       { kind: "step", label: "Ask" },
     ]);
   });
+
+  it("leave the workflow named only when a result is destructured", () => {
+    expect(
+      read(`async ({ step }) => {
+  const { id } = await step("Find", () => find());
+  await step("Use", () => use(id));
+}`),
+    ).toBeUndefined();
+  });
 });
