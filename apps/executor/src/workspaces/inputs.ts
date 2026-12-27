@@ -17,7 +17,8 @@ export type ToolCodeConflictInput = { path: string; source: string; target: stri
 /**
  * What the API asks of a project's Dev: its branch, and the admin key of each application. A
  * branch the repository lacks is made from its default branch, pushed with the token. `anyway`:
- * deployed though the migration of the branch could not be written, as someone asks by hand.
+ * deployed though the migration of the branch could not be written, as someone asks by hand; a
+ * commit, for that head of the branch alone, and a later one is held as before.
  */
 export type DevInput = {
   branch: string;
@@ -25,7 +26,7 @@ export type DevInput = {
   /** What a person gave Dev (ADR 0084). */
   variables?: Record<string, string>;
   token?: string | undefined;
-  anyway?: boolean;
+  anyway?: boolean | string;
 };
 
 /** What the API asks of a job that commits what it wrote: on its branch, as whom, pushed how. */

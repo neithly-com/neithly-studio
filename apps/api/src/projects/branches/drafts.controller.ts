@@ -1,9 +1,9 @@
 import { Body, Controller, Inject, Param, Query, Req, UseFilters } from "@nestjs/common";
 import { ApiConflictResponse, ApiFailedDependencyResponse, ApiTags } from "@nestjs/swagger";
 import {
+  type AskedCommit,
+  askedCommitSchema,
   type BranchQuery,
-  type CommitDrafts,
-  commitDraftsSchema,
   committedSchema,
   type DraftRef,
   draftRefSchema,
@@ -30,6 +30,7 @@ import {
 import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { error, OnTheDrafts } from "#src/projects/branches/on-the-drafts";
+import { Confirmations } from "#src/projects/confirmations/confirmations.service";
 import { commitAuthorOf } from "#src/projects/repository/commit-author";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 import { Route } from "#src/routes/route";
@@ -42,7 +43,10 @@ import { Route } from "#src/routes/route";
 @UseFilters(ExecutorErrorFilter)
 @Controller("projects/:projectId/repository")
 export class DraftsController {
-  constructor(@Inject(DraftsService) private readonly drafts: DraftsService) {}
+  constructor(
+    @Inject(DraftsService) private readonly drafts: DraftsService,
+    @Inject(Confirmations) private readonly confirmations: Confirmations,
+  ) {}
 
   /** The drafts of a branch, without their text: what the explorer marks. */
   @Route.get("drafts", { returns: { schema: draftsSchema, id: "Drafts" } })
@@ -183,12 +187,20 @@ export class DraftsController {
   })
   commitDrafts(
     @Param({ schema: projectParamsSchema }) { projectId }: ProjectParams,
-    @Body({ schema: commitDraftsSchema }) body: CommitDrafts,
+    @Body({ schema: askedCommitSchema }) body: AskedCommit,
     @Req() request: SignedInRequest,
   ) {
-    return this.drafts.commit(projectId, body, commitAuthorOf(request), {
-      admin: request.account?.role === "admin",
-      viaKey: request.viaKey === true,
-    });
+    return this.confirmations.through(
+      request,
+      { projectId, ...body },
+      {
+        act: (by, key) =>
+          this.drafts.commit(projectId, body, commitAuthorOf(by), {
+            admin: by.account?.role === "admin",
+            key,
+          }),
+        resultOf: ({ commit }) => ({ commit }),
+      },
+    );
   }
 }

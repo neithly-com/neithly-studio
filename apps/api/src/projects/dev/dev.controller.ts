@@ -7,8 +7,8 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import {
-  type DeployDev,
-  deployDevSchema,
+  type AskedDeploy,
+  askedDeploySchema,
   devStateSchema,
   devVariablesSchema,
   type EnvironmentParams,
@@ -18,6 +18,7 @@ import {
 } from "@repo/schemas";
 
 import type { SignedInRequest } from "#src/accounts/signed-in.guard";
+import { Confirmations } from "#src/projects/confirmations/confirmations.service";
 import { DevVariablesService } from "#src/projects/dev/dev-variables.service";
 import { DevService } from "#src/projects/dev/dev.service";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
@@ -57,6 +58,7 @@ export class DevController {
     @Inject(DevService) private readonly dev: DevService,
     @Inject(EnvironmentHealthService) private readonly health: EnvironmentHealthService,
     @Inject(DevVariablesService) private readonly variables: DevVariablesService,
+    @Inject(Confirmations) private readonly confirmations: Confirmations,
   ) {}
 
   /** The commit Dev runs, the head of its branch, its latest deploy, and each application. */
@@ -76,19 +78,26 @@ export class DevController {
   /** Deploys Dev again from the head of its branch: 202, and the job to follow. */
   @Route.post("deploy", { returns: { schema: jobSchema, status: 202 } })
   @OnDev()
-  async deployDev(
+  deployDev(
     @Param({ schema: environmentParamsSchema }) params: EnvironmentParams,
-    @Body({ schema: deployDevSchema }) { anyway }: DeployDev,
+    @Body({ schema: askedDeploySchema }) { anyway, askConfirmation }: AskedDeploy,
     @Req() request: SignedInRequest,
   ) {
-    try {
-      return await this.dev.deployNow(params.projectId, params.environmentId, {
-        anyway,
-        viaKey: request.viaKey === true,
-      });
-    } finally {
-      // Its addresses and keys written again: the health read with the old ones is not shared.
-      this.health.forgetHealth(params.environmentId);
-    }
+    const { projectId, environmentId } = params;
+    return this.confirmations.through(
+      request,
+      { projectId, askConfirmation },
+      {
+        act: async (_by, key) => {
+          try {
+            return await this.dev.deployNow(projectId, environmentId, { anyway, key });
+          } finally {
+            // Its addresses and keys written again: the health read with the old ones is not shared.
+            this.health.forgetHealth(environmentId);
+          }
+        },
+        resultOf: ({ id }) => ({ jobId: id }),
+      },
+    );
   }
 }

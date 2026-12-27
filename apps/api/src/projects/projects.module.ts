@@ -27,6 +27,8 @@ import { ExtensionScreensService } from "#src/projects/branches/extension-screen
 import { ExtensionSimulationService } from "#src/projects/branches/extension-simulation.service";
 import { PiecesService } from "#src/projects/branches/pieces.service";
 import { ViewsService } from "#src/projects/branches/views.service";
+import { ConfirmationsController } from "#src/projects/confirmations/confirmations.controller";
+import { Confirmations } from "#src/projects/confirmations/confirmations.service";
 import { KeyWarnings } from "#src/projects/confirmations/key-warnings.service";
 import { DevVariablesService } from "#src/projects/dev/dev-variables.service";
 import { DevController } from "#src/projects/dev/dev.controller";
@@ -101,6 +103,7 @@ import { ViewsController } from "#src/projects/views.controller";
     EnvironmentStateController,
     ApplicationsController,
     DevController,
+    ConfirmationsController,
     TestModeController,
     RunActionsController,
     PeopleAccessController,
@@ -135,6 +138,7 @@ import { ViewsController } from "#src/projects/views.controller";
     BranchMergesService,
     ToolCodeService,
     KeyWarnings,
+    Confirmations,
     DraftCommitChecks,
     DraftMovesService,
     DraftMigrationsService,

@@ -1157,7 +1157,7 @@ export class FakeExecutor implements Public<ExecutorClient> {
   }
 
   /** Whether each deploy of Dev was asked even without the migration of its branch. */
-  readonly deploysAnyway: boolean[] = [];
+  readonly deploysAnyway: (boolean | string)[] = [];
 
   /** Ports from 4100, each application keeping its own, as the real one gives them. */
   async deployDev(
@@ -1167,7 +1167,7 @@ export class FakeExecutor implements Public<ExecutorClient> {
       apps: { id: string; adminKey: string }[];
       variables: Record<string, string>;
       token?: string | undefined;
-      anyway: boolean;
+      anyway: boolean | string;
     },
   ) {
     this.record("deployDev", projectId, input.token);

@@ -56,7 +56,7 @@ export class ExecutorError extends Error {
     /** Where a commit looks like it holds a secret. */
     readonly findings?: SecretFinding[],
     /** What holds an action asked with an API key (ADR 0111). */
-    readonly held?: { warnings?: HeldWarning[]; jobId?: string },
+    readonly held?: { warnings?: HeldWarning[]; confirmationId?: string; jobId?: string },
   ) {
     super(message);
     this.name = "ExecutorError";
@@ -806,8 +806,8 @@ export class ExecutorClient {
       /** What a person gave Dev (ADR 0084): those the tool sets win over them. */
       variables: Record<string, string>;
       token?: string | undefined;
-      /** Even though the migration of the branch could not be written. */
-      anyway: boolean;
+      /** Even though the migration of the branch could not be written: a commit, for it alone. */
+      anyway: boolean | string;
     },
   ) {
     return this.call<{ apps: { id: string; port: number }[]; job: Job }>("PUT", projectId, "dev", {

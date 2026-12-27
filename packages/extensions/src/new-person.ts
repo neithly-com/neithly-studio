@@ -87,3 +87,60 @@ export class NewPersonWorkflow implements WorkflowRun<Input> {
 }
 `;
 }
+
+/**
+ * The fields an extension sends to the workflow, read from its code without running it: the keys of
+ * the object it gives `callWorkflow("new-person", { … })`. A call whose input is not a literal
+ * object says nothing, and so is not checked.
+ */
+export function sentFields(text: string) {
+  const call = new RegExp(
+    `callWorkflow\\(\\s*["'\\x60]${NEW_PERSON_SLUG}["'\\x60]\\s*,\\s*\\{`,
+    "g",
+  );
+  const found = new Set<string>();
+  for (const match of text.matchAll(call)) {
+    for (const key of topKeys(text, match.index + match[0].length)) found.add(key);
+  }
+  return [...found];
+}
+
+/** The fields the workflow takes: the keys of its `input: z.object({ … })`, or the common ones. */
+export function declaredFields(workflow: string | undefined) {
+  // The schema the tool writes (`newPersonInput = z.object(…)`), or one written in the decorator.
+  const open = workflow?.match(/(?:\binput:|\bnewPersonInput\s*=)\s*z\s*\.object\(\s*\{/);
+  if (workflow === undefined || open === null || open === undefined) return [...NEW_PERSON_FIELDS];
+  return topKeys(workflow, (open.index ?? 0) + open[0].length);
+}
+
+/**
+ * The keys at the first level of an object literal whose `{` is just before `from`. Strings and
+ * comments are not read: a key written there would be taken for one.
+ */
+function topKeys(text: string, from: number) {
+  const keys: string[] = [];
+  let depth = 1;
+  let word = "";
+  for (let at = from; at < text.length && depth > 0; at++) {
+    const char = text.charAt(at);
+    if (depth === 1 && /[A-Za-z0-9_$]/.test(char)) {
+      word += char;
+      continue;
+    }
+    // A key is a word at the first level, after `{` or `,`, followed by `:`, `,` or the closing `}`.
+    if (word !== "") {
+      const next = text.slice(at).trimStart().charAt(0);
+      const before = text
+        .slice(0, at - word.length)
+        .trimEnd()
+        .slice(-1);
+      if ((before === "{" || before === ",") && (next === ":" || next === "," || next === "}")) {
+        keys.push(word);
+      }
+      word = "";
+    }
+    if ("{([".includes(char)) depth++;
+    else if ("})]".includes(char)) depth--;
+  }
+  return keys;
+}

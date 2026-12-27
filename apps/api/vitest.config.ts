@@ -11,6 +11,7 @@ const ALONE = [
   "src/accounts/project-access.test.ts",
   "src/accounts/closed-routes.test.ts",
   "src/projects/branches/kept-runs.test.ts",
+  "src/projects/confirmations/confirmations.test.ts",
   "src/projects/confirmations/key-warnings.test.ts",
   "src/projects/repository/remote-addresses.test.ts",
   "src/projects/environments/people/person-extensions.test.ts",

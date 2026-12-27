@@ -1424,7 +1424,7 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
         .expect(202);
       return ended(id, body.id);
     };
-    const redeploy = async (id: string, anyway?: boolean) => {
+    const redeploy = async (id: string, anyway?: boolean | string) => {
       const { body } = await call("put", `/v1/projects/${id}/dev`)
         .send({ branch: "dev", apps: [{ id: "api", adminKey }], ...(anyway ? { anyway } : {}) })
         .expect(202);
@@ -1461,8 +1461,15 @@ describe("the Dev of a project", { timeout: 60_000 }, () => {
         expect((await dev(id)).commit).toBe(first);
 
         // A commit of something else since: its code still reads what the database lacks.
-        await commit(id, "dev", second, { "README.md": "# Essai\n" });
+        const third = await commit(id, "dev", second, { "README.md": "# Essai\n" });
         expect((await redeploy(id)).job.held).toBe("migration");
+
+        // Past the hold for one commit alone: the branch moved since that one was read.
+        expect((await redeploy(id, second)).job).toMatchObject({
+          held: "migration",
+          commit: third,
+        });
+        expect((await redeploy(id, third)).job).toMatchObject({ status: "passed", commit: third });
       } finally {
         await call("delete", `/v1/projects/${id}/dev`).expect(204);
       }

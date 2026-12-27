@@ -10,7 +10,10 @@ export interface Credentials {
   headers?: Record<string, string>;
 }
 
-/** Why the API refused: its code, the job of the checks it waits for, and the warnings that hold it. */
+/**
+ * Why the API refused: its code, the job of the checks it waits for, the warnings that hold it, and
+ * the request a person answers.
+ */
 export type Refusal = Omit<z.output<typeof refusalSchema>, "message">;
 
 /** A call the API refused or could not answer, in a sentence for the assistant that asked. */
@@ -44,6 +47,7 @@ const refusalSchema = z.object({
   message: z.union([z.string(), z.array(z.string()).transform((all) => all.join("; "))]).optional(),
   problem: z.string().optional(),
   jobId: z.string().optional(),
+  confirmationId: z.string().optional(),
   warnings: z.array(z.object({ kind: z.string(), jobId: z.string().optional() })).optional(),
 });
 

@@ -12,7 +12,7 @@ import type { Account } from "@repo/schemas";
 import { z } from "zod";
 
 import { AccountsService } from "#src/accounts/accounts.service";
-import { ApiKeysService } from "#src/accounts/api-keys.service";
+import { ApiKeysService, type KeyAccount } from "#src/accounts/api-keys.service";
 import { ProjectAccess } from "#src/accounts/project-access";
 import { sessionTokenOf } from "#src/accounts/session-cookie";
 import { missing, refuse } from "#src/refusals";
@@ -59,6 +59,8 @@ export type SignedInRequest = IncomingMessage & {
   account?: Account;
   /** The request came with an API key (ADR 0051), not a session. */
   viaKey?: boolean;
+  /** The name of that key, as its account gave it. */
+  keyName?: string;
 };
 
 /** The account the guard signed the request in with: before the first account, none. */
@@ -91,7 +93,7 @@ export class SessionReader {
    */
   async read(
     request: Pick<IncomingMessage, "headers">,
-  ): Promise<(Account & { viaKey?: true }) | "none yet" | undefined> {
+  ): Promise<Account | KeyAccount | "none yet" | undefined> {
     const key = keyOf(request);
     if (key !== undefined) return this.keys.accountOf(key);
     const account = await this.accounts.accountOf(sessionTokenOf(request));
@@ -134,7 +136,8 @@ export class SignedInGuard implements CanActivate {
     if (who === "none yet") throw refuse.unauthorized("sign_in_first", "Sign in first");
     const admin = this.reflector.getAllAndOverride<boolean>(ADMIN, where);
     request.account = who;
-    request.viaKey = "viaKey" in who && who.viaKey === true;
+    request.viaKey = "viaKey" in who;
+    if ("viaKey" in who) request.keyName = who.keyName;
     if (request.viaKey && this.reflector.getAllAndOverride<boolean>(NO_KEYS, where)) {
       throw refuse.forbidden("api_key_cannot_do_this", "An API key cannot do this");
     }

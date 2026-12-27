@@ -48,6 +48,7 @@ export const MISSING = {
   apiKey: ["no_such_api_key", "No such API key"],
   application: ["no_such_application", "No such application in this project"],
   avatar: ["no_such_avatar", "No image"],
+  confirmation: ["no_such_confirmation", "No such request, or it was asked too long ago"],
   devEnvironment: ["no_dev_environment", "This project has no Dev environment"],
   environment: ["no_such_environment", "No such environment in this project"],
   image: ["no_such_image", "The project has no such image"],

@@ -152,7 +152,10 @@ export function FixMigration({
         </p>
       )}
       {heldBy !== null && (
-        <p role="alert" className="border-warning/40 bg-warning/10 rounded-lg border p-3 text-sm">
+        <p
+          role="alert"
+          className="rounded-lg border border-status-waiting/40 bg-status-waiting/10 p-3 text-sm"
+        >
           {t("heldBy", { environment: heldBy })}
         </p>
       )}

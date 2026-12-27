@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readdir, readlink, rm, stat, utimes } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readlink, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -295,12 +295,30 @@ describe(
       expect((await stat(join(root, id, ".pnpm-store"))).isDirectory()).toBe(true);
     });
 
-    it("removes the own store of a project that has a view, at the daily cleaning, and only that one", async () => {
+    it("forgets what it read of the registry once a job ends, and works from the store without it", async () => {
+      const id = await project();
+      const preview = await change(id, { action: "add", name: "marque" });
+      const cache = join(root, id, ".cache", "pnpm");
+      const metadata = async () =>
+        (await readdir(cache, { recursive: true })).filter((name) => name.includes("metadata"));
+      await mkdir(join(cache, "v12", "metadata", "registry"), { recursive: true });
+      await writeFile(join(cache, "lockfile-verified.jsonl"), "{}\n");
+
+      expect((await installOf(id, preview.files)).status).toBe("passed");
+
+      await expect.poll(metadata, { timeout: 30_000 }).toEqual([]);
+      expect(await readdir(cache)).toContain("lockfile-verified.jsonl");
+      expect((await installOf(id, preview.files)).status).toBe("passed");
+      await expect(stat(join(root, id, ".pnpm-store"))).rejects.toThrow("ENOENT");
+    });
+
+    it("removes the own store and the metadata of a project that has a view, at the daily cleaning, and only that one", async () => {
       const service = app.get(WorkspacesService);
       const withView = randomUUID();
       const withoutView = randomUUID();
       for (const id of [withView, withoutView]) {
         await mkdir(join(root, id, ".pnpm-store", "v10"), { recursive: true });
+        await mkdir(join(root, id, ".cache", "pnpm", "v12", "metadata"), { recursive: true });
       }
       await mkdir(join(root, withView, ".store-view", "v11"), { recursive: true });
 
@@ -308,6 +326,8 @@ describe(
 
       await expect(stat(join(root, withView, ".pnpm-store"))).rejects.toThrow("ENOENT");
       expect((await stat(join(root, withoutView, ".pnpm-store"))).isDirectory()).toBe(true);
+      expect(await readdir(join(root, withView, ".cache", "pnpm", "v12"))).toEqual([]);
+      expect(await readdir(join(root, withoutView, ".cache", "pnpm", "v12"))).toEqual(["metadata"]);
     });
   },
 );

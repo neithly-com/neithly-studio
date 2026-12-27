@@ -101,6 +101,16 @@ ext4, in a container of the image's Node:
   project's own code gains nothing: a dependency it does not declare fails, as in production.
   Declaring `pg` for `drizzle-kit` in the generated projects was rejected: it repairs one package, in
   the projects made or updated since.
+- **What pnpm reads of the registry** (#2267). It keeps it in the home of each project
+  (`.cache/pnpm/v*/metadata*`): 131 MB after the first lockfile, most of what a project linked from
+  the store took. An install from the store reads none of it, so it is removed when a job of the
+  project ends, and by the daily cleaning after a preview that no job followed. The next change of
+  packages reads the registry again: 12 s instead of 10 (five changes each, in the image). One cache
+  for all the projects was rejected: written by the projects, one could change what another resolves;
+  written by the tool alone, it would have to resolve for them. A project never linked from the
+  store keeps its cache, and so does every project while `SHARED_PACKAGES` is `off`. One that was
+  linked and falls back to its own store for an install (a package whose script must run) loses it as
+  the others do: it only reads the registry again.
 
 ## Open risks
 
@@ -108,8 +118,8 @@ ext4, in a container of the image's Node:
   another. Public registry packages only; a package from a registry of the project's own (its
   `.npmrc`) keeps the project's store.
 - A project can fill the disk, through its own folder as today.
-- pnpm keeps what it read of the registry in the home of each project (`.cache/pnpm`): about 130 MB
-  after the first lockfile, on top of the 11 MB measured below.
+- What a preview of a package change reads of the registry (about 90 MB) stays in the home of the
+  project until its next job, or the daily cleaning.
 
 ## Rejected
 

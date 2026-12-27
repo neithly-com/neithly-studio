@@ -145,8 +145,8 @@
     "addUnique": "rendue sans doublon : la migration échoue si deux lignes de « {{table}} » ont la même valeur",
     "rowsRewritten": "valeurs écrites dans les lignes existantes de « {{table}} » : Staging et Production la jouent sur leurs propres lignes, qui peuvent différer",
     "rowsDeleted": "lignes supprimées de « {{table}} », sans retour possible",
-    "handWritten": "SQL que l'outil ne lit pas, qui peut modifier ou perdre des lignes : relis-le avant son déploiement",
-    "migrationRewritten": "réécrite alors qu'elle a pu être appliquée : Dev garde l'ancienne version, mais un Staging ou une Production créés plus tard rejouent celle-ci. Ajoute plutôt une nouvelle migration"
+    "handWritten": "SQL que l'outil ne lit pas, qui peut modifier ou perdre des lignes : relisez-le avant son déploiement",
+    "migrationRewritten": "réécrite alors qu'elle a pu être appliquée : Dev garde l'ancienne version, mais un Staging ou une Production créés plus tard rejouent celle-ci. Ajoutez plutôt une nouvelle migration"
   },
   "rows": {
     "statementGone": "La migration n'a plus cette instruction telle que drizzle-kit l'écrit : corrigez-la dans l'éditeur.",
