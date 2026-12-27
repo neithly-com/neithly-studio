@@ -17,6 +17,9 @@ Valkey from binaries, on the same ports, with the same roles and databases: Post
 `valkey-server` or `redis-server` from the `PATH`. It needs `psql` the first time, to make the roles.
 `pnpm infra:local down` stops them; their data stays in `.infra/` until it is deleted. Then migrate the
 database of the tests: `pnpm --filter @repo/db db:migrate:test`.
+That Postgres, the one of `docker/compose.yaml` and the one of the image all run with `max_connections=400`
+(`apps/supervisor/src/postgres-settings.ts`): each application of a Dev holds 2 to 16 connections, and the
+default of 100 runs out at about thirty applications.
 
 Tests use a database of their own, the one of dev with `_test`. Never run the e2e tests and the API
 tests at the same time: they share it.
