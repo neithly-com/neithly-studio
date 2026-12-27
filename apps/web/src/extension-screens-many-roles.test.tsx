@@ -68,6 +68,47 @@ const screens = {
                   document: "rights.json",
                   path: "table",
                   label: "Table",
+                  control: "select",
+                  from: { tool: "tables" },
+                },
+                {
+                  type: "field",
+                  document: "rights.json",
+                  path: "description",
+                  label: "What it allows",
+                  control: "text",
+                },
+              ],
+            },
+            rowTitle: "Permission",
+            columns: [role],
+          },
+        ],
+      },
+    },
+    {
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "plain",
+        title: "Plain",
+        at: "ui.project-page@1",
+        width: "wide",
+        rank: 75,
+        body: [
+          {
+            type: "table",
+            rows: {
+              document: "rights.json",
+              path: "permissions",
+              key: "id",
+              title: "name",
+              fields: [
+                {
+                  type: "field",
+                  document: "rights.json",
+                  path: "table",
+                  label: "Table",
                   control: "text",
                 },
                 {
@@ -193,7 +234,7 @@ afterEach(() => page.viewport(1280, 800));
 
 /** The screen at 1366 px with `count` permissions and 20 roles. */
 async function open(
-  screen: "named" | "heat" | "rights",
+  screen: "named" | "plain" | "heat" | "rights",
   count: number,
   width = 1366,
   named = (at: number) => `orders-${at}`,
@@ -366,6 +407,16 @@ describe("a table as the sheets of the common table draw it", () => {
     const row = rights.getByRole("rowheader", { name: "orders-0" });
     await expect.element(row).toBeVisible();
     expect(getComputedStyle(row.element()).fontFamily).toMatch(CODE);
+  });
+
+  it("writes a plain text field named table in normal type, the name carrying no rule", async () => {
+    const plain = await open("plain", 6);
+    await expect.element(plain.getByRole("rowheader", { name: /orders.cancel-0/ })).toBeVisible();
+    const cell = plain.getByRole("cell", { name: "orders", exact: true }).first().element();
+    const letters = globalThis.document
+      .createTreeWalker(cell, NodeFilter.SHOW_TEXT)
+      .nextNode()?.parentElement;
+    expect(getComputedStyle(letters ?? cell).fontFamily).not.toMatch(CODE);
   });
 
   it("shows the whole label of a system role beside its name (sheet 1)", async () => {

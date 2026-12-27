@@ -32,13 +32,6 @@ import { cn } from "#src/lib/utils";
 const SAFE_KEY = /^[A-Za-z0-9_-]+$/;
 
 /**
- * The field that names a table of the project is code, as the name of the row is. The Permissions
- * extension declares it as a plain text field at this path, with no `from` to say so; declaring it
- * `select` from the tables would make `FieldCell` draw it in code type with no rule here.
- */
-const TABLE_PATH = "table";
-
-/**
  * The grid of fields. A big one draws only the rows and columns in view: each icon is a menu, a
  * tooltip and a few readers of its documents, so thousands of them took minutes to show (#2073).
  * It then scrolls inside its frame, with the column titles kept in view; the name of the row is kept
@@ -162,7 +155,6 @@ export function FieldGrid({
                       value={value}
                       edit={editing ? edit : undefined}
                       where={where}
-                      mono={field.path === TABLE_PATH}
                     />
                   </Cell>
                 );
