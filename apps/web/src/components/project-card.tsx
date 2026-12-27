@@ -13,7 +13,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Environment, Project } from "#src/api/generated/api.schemas";
 import { OutageIcon, useDeploying } from "#src/components/environment-outage";
-import { type EnvironmentSummary, summaryOf } from "#src/components/environment-state";
+import { type EnvironmentSummary, isUnasked, summaryOf } from "#src/components/environment-state";
 import { LastOpened } from "#src/components/last-opened";
 import { ProjectMark } from "#src/components/place-mark";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
@@ -246,7 +246,11 @@ function EnvironmentPill({ project, environment }: { project: Project; environme
     inView,
   );
   const summary = summaryOf(health.data, health.isError, deploying);
-  const label = t("common:labelled", { label: environment.name, text: summary.text });
+  // Not asked yet (off screen): the name alone, with the room of its mark, and nothing said of a check.
+  const unasked = isUnasked(health);
+  const label = unasked
+    ? environment.name
+    : t("common:labelled", { label: environment.name, text: summary.text });
   return (
     // Grown from nothing, each to its own width at most: the room is shared out evenly, so a long
     // name gives way before a short one, and never past its dot and its mark.
@@ -265,8 +269,14 @@ function EnvironmentPill({ project, environment }: { project: Project; environme
           )}
         />
         <span className="truncate">{environment.name}</span>
-        <SummaryMark summary={summary} />
-        <span className="sr-only">{t("common:afterLabel", { text: summary.text })}</span>
+        {unasked ? (
+          <span aria-hidden className="size-3.5 shrink-0" />
+        ) : (
+          <SummaryMark summary={summary} />
+        )}
+        {!unasked && (
+          <span className="sr-only">{t("common:afterLabel", { text: summary.text })}</span>
+        )}
       </Link>
     </li>
   );
