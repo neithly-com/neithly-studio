@@ -39,6 +39,19 @@ export default event("Paid", { id: z.string() });
     expect(elements).toMatchObject([{ kind: "event", label: { en: "Paid", fr: "Payé" } }]);
   });
 
+  it("are those of its workflows too (#2195)", () => {
+    const thank = {
+      path: `${at}/src/thank.workflow.ts`,
+      text: `import { workflow } from "@repo/extension-sdk";
+export default workflow("Thank", { every: "hour" }, () => 1);
+`,
+    };
+    const { elements } = indexProject([thank, file("locales/fr.json", { Thank: "Remercier" })]);
+    expect(elements).toMatchObject([
+      { kind: "extension-workflow", label: { en: "Thank", fr: "Remercier" } },
+    ]);
+  });
+
   it("stay as written for who reads the language of the author", () => {
     const files = [
       node(`"Hacher"`),

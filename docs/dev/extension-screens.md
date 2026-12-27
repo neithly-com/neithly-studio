@@ -379,7 +379,7 @@ is read only on the left, the table on the right ("12 of 340", and yes / no / de
 Give the screen `"width": "wide"`, or the two columns share the 720 px of a form. The cost of each
 table of that mockup is drawn as soon as a row of the result has a `cost`.
 
-**One person.** With `personFrom`, `"roleFrom": { "table", "user", "value" }` and
+**One person.** With `personFrom` (or with `choose`, for the user the switch picks, never for a group, whose role and profiles are picked; profiles are read only where a list of profiles is given), `"roleFrom": { "table", "user", "value" }` and
 `"profilesFrom": { ... }` read the person's role (the first row) and profiles on Dev, as the rows of
 `table` whose `user` column is the person, asking for the `value` column only (the right of the
 database pages, so a secret column is refused). The role and profile selectors are then not shown and

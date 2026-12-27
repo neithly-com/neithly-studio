@@ -1,5 +1,6 @@
 import type { Translations } from "@repo/words";
 
+import type { IndexedExtensionWorkflow } from "./extension-elements";
 import type { PermissionUse } from "./permission-uses";
 import type { RouteAccess } from "./route-access";
 import type { IndexedRoute } from "./routes";
@@ -889,6 +890,7 @@ export type IndexedElement =
   | IndexedWorkflow
   | IndexedFunction
   | IndexedEvent
+  | IndexedExtensionWorkflow
   | IndexedTable
   | IndexedNode;
 export type ElementKind = IndexedElement["kind"];

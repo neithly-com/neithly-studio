@@ -47,3 +47,9 @@
 | E     | `git` or `gh` missing from the machine says which command failed.                                                                                                                                        | not covered: the commands are faked in the tests                   |
 | S     | The tool holds no token: it only runs the `git` and `gh` of the author.                                                                                                                                  | covered by design (ADR 0108)                                       |
 | N     | A real publication to a real repository and registry.                                                                                                                                                    | not covered: nothing is published by the tests; tried by the owner |
+
+## The schema of a project without a table (#2115)
+
+| Cond. | Expected                                                                                                                     | Status and tests                                |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| N     | The first extension with a table takes the empty export out of `packages/db/src/schema.ts`: the project passes its own lint. | covered: `extensions/src/schema-export.test.ts` |
