@@ -1191,7 +1191,11 @@ export class ProjectExtensionsService {
       const eventUsers = await this.eventUsers(projectId, body.branch, step.key, before, stepPlan);
       if (here || step.action !== "keep") {
         const extension = here ? null : stored.extension.name;
-        written.unshift({ plan: stepPlan, extension, before });
+        const now =
+          before?.version === stored.extension.version
+            ? planSchema.safeParse(readPlan(stored, before.plan)).data
+            : undefined;
+        written.unshift({ plan: stepPlan, extension, before, now });
       }
       installs.push({
         extension: stored.extension,
@@ -1280,8 +1284,11 @@ export class ProjectExtensionsService {
         (problem) => `plans/${key}.json: ${problem}`,
       ),
       ...permissionProblems(read.data, extension, `plans/${key}.json`),
-      ...startProblems(read.data, (path) => readExtensionFile(installed, path)),
     ];
+    // Its files are read once the plan itself holds: none of them is there twice.
+    if (planProblems.length === 0) {
+      planProblems.push(...startProblems(read.data, (path) => readExtensionFile(installed, path)));
+    }
     if (planProblems.length > 0) {
       throw new ExtensionNotAdded(
         messageText({ code: "brokenPlan", extension: extension.name }),

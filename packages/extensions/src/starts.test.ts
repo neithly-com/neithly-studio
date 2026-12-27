@@ -86,6 +86,19 @@ it("says which extension brings each, and what the project has already", () => {
   ]);
 });
 
+it("says a workflow the project has as added when a setting changes its time", () => {
+  const at = (every: string) =>
+    planOf([{ op: "workflow", file: "src/a.workflow.ts", label: "A", every }]);
+  const before = {
+    workflows: [{ file: "src/a.workflow.ts", label: "A", scheduled: true as const }],
+  };
+  const added = (every: string) =>
+    startsOf([{ plan: at(every), extension: null, before, now: at("day at 8:00") }]).workflows[0]
+      ?.added;
+  expect(added("day at 8:00")).toBe(false);
+  expect(added("15 minutes")).toBe(true);
+});
+
 describe("a plan against the files it installs", () => {
   const event = 'export default event("Paid", {});';
   const workflow = (start: string) =>
@@ -115,6 +128,13 @@ describe("a plan against the files it installs", () => {
     ["another text", "{ on: paid }", { on: "paid", label: "Thanks" }],
   ])("names a workflow whose plan says %s", (_, start, planned) => {
     expect(problems(start, planned)).toEqual(said("src/thank.workflow.ts"));
+  });
+
+  it("names a workflow whose option is written with an escape, which is another name", () => {
+    const start = '{ every: "hour", "ev\\u0065ry": "minute" }';
+    expect(problems(start, { every: "hour" })).toEqual([
+      expect.stringContaining("src/thank.workflow.ts: it says what starts it once"),
+    ]);
   });
 
   it("names an event with another text", () => {

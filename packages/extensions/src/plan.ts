@@ -142,7 +142,8 @@ const planSettings = z.record(
 export const planSchema = z.object({
   plan: z.literal(PLAN_VERSION),
   settings: planSettings,
-  operations: z.array(operationSchema),
+  /** Its files are one: a thousand others is more than anyone reads before adding it. */
+  operations: z.array(operationSchema).max(1000),
 });
 export type Plan = z.infer<typeof planSchema>;
 

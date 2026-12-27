@@ -1,9 +1,10 @@
 import { cronOfEvery } from "@repo/extension-sdk/reading";
 
-import { eventLabel, eventName } from "./event-files";
+import { eventLabel, eventName, MAX_EVENT_KB } from "./event-files";
 import type { LockedExtension } from "./lock";
 import type { Plan, PlanOperation } from "./plan";
 import { plannedWorkflows } from "./planned-workflows";
+import { sizeProblem } from "./source-tokens";
 
 /** What is written of one extension: its plan, and what the project has of it already. */
 type Written = {
@@ -11,14 +12,26 @@ type Written = {
   /** The name of an extension written along with the one asked for, null for that one. */
   extension: string | null;
   before?: Pick<LockedExtension, "workflows"> | undefined;
+  /** The plan the project has now, when it is one of the same version. */
+  now?: Pick<Plan, "operations"> | undefined;
 };
 
-function startsOfOne({ plan: { operations }, extension, before }: Written) {
+/** The time each workflow of a plan starts at, by its file. */
+const timesOf = (plan: Written["now"]) =>
+  new Map(
+    plan?.operations.flatMap((each) =>
+      each.op === "workflow" ? [[each.file, `${each.every} ${each.timezone}`] as const] : [],
+    ),
+  );
+
+function startsOfOne({ plan: { operations }, extension, before, now }: Written) {
   const events = operations.flatMap((each) =>
     each.op === "event" ? [{ file: each.file, label: each.label, extension }] : [],
   );
   const labels = new Map(events.map(({ file, label }) => [eventName(file), label]));
   const had = new Map(before?.workflows?.map((each) => [each.file, each.scheduled ?? false]));
+  const times = timesOf(now);
+  const next = timesOf({ operations });
   const workflows = operations.flatMap((each) => {
     if (each.op !== "workflow") return [];
     const { file, label, on, every, timezone = "UTC" } = each;
@@ -30,8 +43,11 @@ function startsOfOne({ plan: { operations }, extension, before }: Written) {
         extension,
         event: on === undefined ? null : (labels.get(on) ?? on),
         schedule: cron === undefined ? null : { cron, timezone },
-        // One the project has, on an event until now, is new to it as one that starts by itself.
-        added: !had.has(file) || (cron !== undefined && had.get(file) === false),
+        // One the project has, on an event or at another time until now, is new to it at this one.
+        added:
+          !had.has(file) ||
+          (cron !== undefined &&
+            (had.get(file) === false || (times.has(file) && times.get(file) !== next.get(file)))),
       },
     ];
   });
@@ -64,6 +80,8 @@ export function startProblems(
     if (each.op !== "event" && each.op !== "workflow") return [];
     const { file } = each;
     const text = read(file) ?? "";
+    const size = each.op === "event" && sizeProblem(file, text, MAX_EVENT_KB, "an event");
+    if (size) return [size];
     const problems: string[] = [];
     const same =
       each.op === "event"
