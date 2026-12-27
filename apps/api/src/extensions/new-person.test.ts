@@ -1,3 +1,4 @@
+import { readFile } from "@repo/element-index";
 import { type InstallResult, LOCK_FILE } from "@repo/extensions/apply";
 import { describe, expect, it } from "vitest";
 
@@ -151,5 +152,24 @@ describe("refusing a field the workflow New person does not take (#2002)", () =>
     });
     await refuseUnknownFields(result, read);
     expect(result.problems).toEqual([]);
+  });
+});
+
+describe("the workflow written is read by the editor (#2002)", () => {
+  it("reads as one insert whose values name the columns it fills, so that a required column left out is marked on its block", async () => {
+    const result = resultOf();
+    await writeNewPerson(result, ["acme--login"], branch(`{ email: "courriel" }`), read);
+    const workflow = result.changes.find((change) => change.path.endsWith(".workflow.ts"));
+    const indexed = readFile(workflow?.path ?? "", workflow?.content ?? "");
+    const step = indexed.elements.flatMap((element) =>
+      element.kind === "workflow" ? (element.outline ?? []) : [],
+    )[0];
+    expect(step).toMatchObject({
+      kind: "step",
+      database: {
+        operation: "insert",
+        values: { fields: [{ name: "courriel" }, { name: "pseudo" }] },
+      },
+    });
   });
 });

@@ -71,6 +71,11 @@ describe("the lock that says the workflow was written (#2002)", () => {
     expect(sentFields(`engine.callWorkflow('new-person', input)`)).toEqual([]);
     expect(declaredFields(undefined)).toEqual(["email", "name"]);
     expect(declaredFields(newPersonSource(table))).toEqual(["email", "name"]);
+    const grown = newPersonSource(table).replace(
+      "name: z.string().min(1) }",
+      "name: z.string().min(1), plan: z.string() }",
+    );
+    expect(declaredFields(grown)).toEqual(["email", "name", "plan"]);
     expect(
       declaredFields(
         `@Workflow({ input: z.object({ email: z.string(), plan: z.string().max(3) }) })`,

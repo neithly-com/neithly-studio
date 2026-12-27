@@ -107,7 +107,8 @@ export function sentFields(text: string) {
 
 /** The fields the workflow takes: the keys of its `input: z.object({ … })`, or the common ones. */
 export function declaredFields(workflow: string | undefined) {
-  const open = workflow?.match(/\binput:\s*z\s*\.object\(\s*\{/);
+  // The schema the tool writes (`newPersonInput = z.object(…)`), or one written in the decorator.
+  const open = workflow?.match(/(?:\binput:|\bnewPersonInput\s*=)\s*z\s*\.object\(\s*\{/);
   if (workflow === undefined || open === null || open === undefined) return [...NEW_PERSON_FIELDS];
   return topKeys(workflow, (open.index ?? 0) + open[0].length);
 }
