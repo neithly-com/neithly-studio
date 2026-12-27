@@ -29,6 +29,8 @@ A version the registry revokes is marked on its card, and its page asks you to u
 
 The list of official extensions is signed. The tool reads it about every hour and checks its signature; a copy that fails the check, or is older than the one it has, is dropped, and with no network it keeps the last good copy. When that copy is past its date, the page of an extension's screen says so.
 
+The **What it brings** tab of a module's page lists what it adds, by kind (workflows, events, routes, tables, blocks, variables), with a preview of the line you pick beside the list. It is read on the working branch of the project in the sidebar, in the applications the module fits, with nothing run: a workflow is drawn (what starts it, then each step, pause, wait and event it sends) only when all its code is understood, and is otherwise named with **Preview unavailable**, never half drawn; a table shows its columns, a route its address and the route of the project that takes it, a block its category, a variable whether it is secret. The fields of an event and of a block are read once the module is added. With no project, no branch or no application the module fits, the tab keeps its summary.
+
 ## An extension that is not maintained
 
 Its author, or the registry when the author no longer answers, can say that an extension is **unmaintained**, with a sentence and the extension to use instead. Then:

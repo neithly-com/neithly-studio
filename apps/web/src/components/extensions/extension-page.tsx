@@ -35,6 +35,7 @@ import {
   type InfoLinkItem,
 } from "#src/components/detail-layout";
 import { AddModuleDialog } from "#src/components/extensions/add-module-dialog";
+import { BringsTab } from "#src/components/extensions/brings/brings-tab";
 import { DependenciesTab } from "#src/components/extensions/dependency-set";
 import { ExtensionMark, TierBadge, UnlistedTag } from "#src/components/extensions/extension-look";
 import { targetsText } from "#src/components/extensions/extension-names";
@@ -204,7 +205,7 @@ function Loaded({
     {
       value: "brings" as const,
       label: t("page.tabs.brings"),
-      content: <Brings extension={extension} listed={listed} />,
+      content: <Brings extension={extension} listed={listed} project={project} />,
     },
     // What the extension has on a branch of the project: its applications, settings and services.
     ...(extension?.type === "module" && project !== undefined
@@ -530,9 +531,11 @@ function Docs({
 function Brings({
   extension,
   listed,
+  project,
 }: {
   extension: ExtensionItem | undefined;
   listed: MarketplaceItem | undefined;
+  project: Project | undefined;
 }) {
   const { t } = useTranslation("extensions");
   const version = listed?.versions.find(
@@ -544,76 +547,82 @@ function Brings({
   const tools = extension?.tools ?? [];
   const module = (extension?.type ?? listed?.kind) === "module";
   return (
-    <div className={detailColumn}>
-      <Part title={t("panel.brings")} icon={Sparkles}>
-        <ul className="flex flex-col gap-1.5 text-sm">
-          <li className="flex items-center gap-2">
-            <Puzzle aria-hidden className="size-4 shrink-0 text-primary" />
-            {extension === undefined
-              ? t(module ? "page.bringsModule" : "page.bringsKind")
-              : extension.language !== null && extension.family !== null
-                ? t("panel.kind", {
-                    language: extension.language,
-                    family: t(`family.${extension.family}`),
-                  })
-                : t("panel.module", { targets: targetsText(extension.targets) })}
-          </li>
-          {/* « New application » creates one of a kind, never of a module. */}
-          {extension !== undefined && !module && (
-            <li className="flex items-center gap-2 text-muted-foreground">
-              <Check
-                aria-hidden
-                className={cn(
-                  "size-4 shrink-0",
-                  extension.model ? "text-status-success" : "opacity-0",
-                )}
-              />
-              {extension.model ? t("panel.model") : t("panel.noModel")}
-            </li>
-          )}
-        </ul>
-      </Part>
-      {listed && (
-        <Part title={t("market.page.asks")} icon={KeyRound}>
-          {asks.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("market.page.asksNothing")}</p>
-          ) : (
-            <ul className="flex flex-col gap-1 text-sm">
-              {asks.map(({ kind, value }) => (
-                <li key={`${kind}:${value}`} className="flex items-baseline gap-2">
-                  <span className="w-24 shrink-0 text-xs text-muted-foreground">
-                    {t(`market.page.permissions.${kind}`)}
-                  </span>
-                  <code className="min-w-0 font-mono text-xs break-all">{value}</code>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Part>
+    <div className="flex flex-col gap-6">
+      {/* What a module brings, element by element, read on a branch of the project. */}
+      {module && extension !== undefined && project !== undefined && (
+        <BringsTab extension={extension} project={project} />
       )}
-      {extension && (
-        <Part title={t("panel.tools")} icon={Wrench}>
-          {tools.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("panel.noTools")}</p>
-          ) : (
-            <>
-              <ul className="flex flex-wrap gap-1.5">
-                {tools.map((tool) => (
-                  <li
-                    key={tool.name}
-                    className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs"
-                  >
-                    <Package aria-hidden className="size-3.5 text-muted-foreground" />
-                    <span className="font-medium">{tool.name}</span>
-                    <span className="font-mono text-muted-foreground">{tool.version}</span>
+      <div className={detailColumn}>
+        <Part title={t("panel.brings")} icon={Sparkles}>
+          <ul className="flex flex-col gap-1.5 text-sm">
+            <li className="flex items-center gap-2">
+              <Puzzle aria-hidden className="size-4 shrink-0 text-primary" />
+              {extension === undefined
+                ? t(module ? "page.bringsModule" : "page.bringsKind")
+                : extension.language !== null && extension.family !== null
+                  ? t("panel.kind", {
+                      language: extension.language,
+                      family: t(`family.${extension.family}`),
+                    })
+                  : t("panel.module", { targets: targetsText(extension.targets) })}
+            </li>
+            {/* « New application » creates one of a kind, never of a module. */}
+            {extension !== undefined && !module && (
+              <li className="flex items-center gap-2 text-muted-foreground">
+                <Check
+                  aria-hidden
+                  className={cn(
+                    "size-4 shrink-0",
+                    extension.model ? "text-status-success" : "opacity-0",
+                  )}
+                />
+                {extension.model ? t("panel.model") : t("panel.noModel")}
+              </li>
+            )}
+          </ul>
+        </Part>
+        {listed && (
+          <Part title={t("market.page.asks")} icon={KeyRound}>
+            {asks.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("market.page.asksNothing")}</p>
+            ) : (
+              <ul className="flex flex-col gap-1 text-sm">
+                {asks.map(({ kind, value }) => (
+                  <li key={`${kind}:${value}`} className="flex items-baseline gap-2">
+                    <span className="w-24 shrink-0 text-xs text-muted-foreground">
+                      {t(`market.page.permissions.${kind}`)}
+                    </span>
+                    <code className="min-w-0 font-mono text-xs break-all">{value}</code>
                   </li>
                 ))}
               </ul>
-              <p className="text-xs text-muted-foreground">{t("panel.toolsHint")}</p>
-            </>
-          )}
-        </Part>
-      )}
+            )}
+          </Part>
+        )}
+        {extension && (
+          <Part title={t("panel.tools")} icon={Wrench}>
+            {tools.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("panel.noTools")}</p>
+            ) : (
+              <>
+                <ul className="flex flex-wrap gap-1.5">
+                  {tools.map((tool) => (
+                    <li
+                      key={tool.name}
+                      className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs"
+                    >
+                      <Package aria-hidden className="size-3.5 text-muted-foreground" />
+                      <span className="font-medium">{tool.name}</span>
+                      <span className="font-mono text-muted-foreground">{tool.version}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-muted-foreground">{t("panel.toolsHint")}</p>
+              </>
+            )}
+          </Part>
+        )}
+      </div>
     </div>
   );
 }

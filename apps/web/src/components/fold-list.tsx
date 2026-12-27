@@ -34,6 +34,10 @@ export type FoldItem = {
   end?: (nameId: string) => ReactNode;
   /** What the line opens under itself: its fields, once its control asks for them. */
   below?: ReactNode;
+  /** Makes the line a choice, for a list that has a pane beside it (the tab of an extension). */
+  onSelect?: () => void;
+  /** The line whose pane is shown. */
+  selected?: boolean;
 };
 
 export const noteOf = (nameId: string) => `${nameId}-note`;
@@ -75,12 +79,14 @@ export function FoldList({ groups }: { groups: readonly FoldGroup[] }) {
   const name = useId();
   const shown = groups.filter((group) => group.items.length > 0);
   const together = linesOf(shown) <= ALL_OPEN_UP_TO;
-  // The one open when not all are: the first with something to look at, else the first not folded.
-  const firstOpen = Math.max(
-    0,
+  // The one open when not all are: the one whose line is chosen, else the first with something to
+  // look at, else the first not folded.
+  const found = [
+    shown.findIndex((group) => group.items.some((item) => item.selected)),
     shown.findIndex((group) => group.folded !== true && alertsOf(group) > 0),
     shown.findIndex((group) => group.folded !== true),
-  );
+  ].find((index) => index >= 0);
+  const firstOpen = found ?? 0;
   return (
     <ul className="flex flex-col gap-2">
       {shown.map((group, index) => {
@@ -132,7 +138,13 @@ export function FoldList({ groups }: { groups: readonly FoldGroup[] }) {
 function FoldRow({ item }: { item: FoldItem }) {
   const name = useId();
   return (
-    <li className="border-b py-2 pr-3 pl-9 last:border-b-0">
+    <li
+      className={cn(
+        "border-b py-2 pr-3 pl-9 last:border-b-0",
+        item.onSelect !== undefined && "relative cursor-pointer hover:bg-muted/50",
+        item.selected && "bg-muted/60 shadow-[inset_2px_0_var(--primary)]",
+      )}
+    >
       <Tooltip content={item.origin}>
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="flex min-w-0 flex-1 flex-col">
@@ -142,7 +154,18 @@ function FoldRow({ item }: { item: FoldItem }) {
                 {item.prefix !== undefined && (
                   <span className="text-muted-foreground">{item.prefix}</span>
                 )}
-                {item.name}
+                {item.onSelect === undefined ? (
+                  item.name
+                ) : (
+                  <button
+                    type="button"
+                    aria-current={item.selected ? "true" : undefined}
+                    className="text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                    onClick={item.onSelect}
+                  >
+                    {item.name}
+                  </button>
+                )}
               </span>
               {/* A tag says it already, in the same colour, and a control is what answers it. */}
               {item.alert && item.tag === undefined && item.end === undefined && (

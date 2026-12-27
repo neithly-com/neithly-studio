@@ -43,6 +43,8 @@ Rien n'est bloqué ni retiré : une extension non maintenue continue de fonction
 
 Une petite puce en pointillé, **Aucune version depuis 14 mois** ou **Aucune version ne convient à cet outil**, est seulement un indice que l'outil voit par lui-même. Elle ne déclare rien et ne change ni l'ordre ni l'avis. L'état est lu dans le registre à chaque ouverture de la page : si le registre ne répond pas, rien n'est affiché plutôt que deviné. Auteurs : voir [Écrire la vôtre](extensions.md#écrire-la-vôtre).
 
+L'onglet **Ce qu'elle apporte** de la page d'un module liste ce qu'il ajoute, par sorte (workflows, événements, routes, tables, blocs, variables), avec à côté de la liste l'aperçu de la ligne choisie. Il est lu sur la branche de travail du projet du menu, dans les applications que le module convient, sans rien exécuter : un workflow est dessiné (ce qui le lance, puis chaque étape, pause, attente et événement qu'il envoie) seulement quand tout son code est compris, sinon il est nommé avec **Aperçu indisponible**, jamais à moitié dessiné ; une table montre ses colonnes, une route son adresse et la route du projet qui la prend, un bloc sa catégorie, une variable si elle est secrète. Les champs d'un événement et d'un bloc ne sont lus qu'une fois le module ajouté. Sans projet, sans branche ou sans application que le module convient, l'onglet garde son résumé.
+
 ## Importer depuis GitHub
 
 Seul un administrateur installe, met à jour et désinstalle des extensions. Toute personne qui écrit ajoute

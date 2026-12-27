@@ -2,6 +2,7 @@ import { normalRoute } from "@repo/element-index";
 import type { TFunction } from "i18next";
 import {
   ArrowLeftRight,
+  Blocks,
   FileText,
   KeyRound,
   Package,
@@ -155,6 +156,17 @@ function bringsOf(
       ],
     },
     {
+      id: "blocks",
+      label: t("add.brings.blocks"),
+      icon: Blocks,
+      color: "sky",
+      items: preview.blocks.map(({ name, category }) => ({
+        key: name,
+        name,
+        note: category,
+      })),
+    },
+    {
       id: "env",
       label: t("add.brings.env"),
       icon: KeyRound,
@@ -184,11 +196,35 @@ function bringsOf(
   ];
 }
 
-/** What an extension brings to a project, by kind, in the language of the console. */
-export function useBringsOf(choice?: RouteChoice) {
+/** One line of the list, by the kind it is under and its key: what a pane beside the list shows. */
+export type Picked = { group: string; key: string };
+
+/**
+ * What an extension brings to a project, by kind, in the language of the console. With a `pick`,
+ * each line can be chosen and the chosen one is marked (the tab of an extension has a pane beside).
+ */
+export function useBringsOf(
+  choice?: RouteChoice,
+  pick?: { value: Picked | undefined; onPick: (to: Picked) => void },
+) {
   const { t, i18n } = useTranslation("extensions");
   const { t: creating } = useTranslation("creating");
   const settled = useSettledRoutes(choice);
-  return (preview: ExtensionPreview) =>
-    bringsOf(preview, t, (schedule) => cronSaid(schedule, creating, i18n.language), settled);
+  return (preview: ExtensionPreview) => {
+    const groups = bringsOf(
+      preview,
+      t,
+      (schedule) => cronSaid(schedule, creating, i18n.language),
+      settled,
+    );
+    if (pick === undefined) return groups;
+    return groups.map((group) => ({
+      ...group,
+      items: group.items.map((item) => ({
+        ...item,
+        selected: pick.value?.group === group.id && pick.value.key === item.key,
+        onSelect: () => pick.onPick({ group: group.id, key: item.key }),
+      })),
+    }));
+  };
 }
