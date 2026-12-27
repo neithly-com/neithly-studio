@@ -45,7 +45,7 @@ Declare tables in a form; the tool writes the Drizzle code and the migrations.
 - **Environments.** Local on your machine, Dev run by the tool at each commit, Staging and
   Production where you host them.
 - **A console for what runs.** Runs, events, database rows, logs and response times.
-- **Teams.** Accounts with three roles, access project by project, passkeys and sign-in with GitHub.
+- **Teams.** Accounts with roles, access project by project, and sign-in with GitHub.
 - **Other languages and building blocks.** [Extensions](docs/user/extensions.md) add FastAPI, Django
   or Go applications, and modules such as sign-in for your own users. Workflows stay in TypeScript.
 - **Your AI assistant.** An [MCP server](docs/user/ai-assistants.md) lets it read your projects and

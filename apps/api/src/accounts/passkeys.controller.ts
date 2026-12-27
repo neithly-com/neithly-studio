@@ -10,6 +10,7 @@ import {
   passkeySignInSchema,
   type PasskeySignIn,
   passkeysSchema,
+  passkeysStatusSchema,
   registerPasskeySchema,
   type RegisterPasskey,
 } from "@repo/schemas";
@@ -17,7 +18,7 @@ import {
 import { PasskeysService } from "#src/accounts/passkeys.service";
 import { agentOf, sessionCookie } from "#src/accounts/session-cookie";
 import { type SignedInRequest, signedInAccount } from "#src/accounts/signed-in.guard";
-import { missing } from "#src/refusals";
+import { missing, refuse } from "#src/refusals";
 import { Route } from "#src/routes/route";
 
 /**
@@ -28,11 +29,28 @@ import { Route } from "#src/routes/route";
 export class PasskeysController {
   constructor(@Inject(PasskeysService) private readonly passkeys: PasskeysService) {}
 
+  /**
+   * Off (`PASSKEYS`, the default), every route but the status answers as if it did not exist. An
+   * account that signs in with nothing but a passkey is let in again by an admin's reset link.
+   */
+  private offered() {
+    if (!this.passkeys.enabled()) throw refuse.notFound("passkeys_off", "Passkeys are not offered");
+  }
+
+  @Route.get("session/passkeys", {
+    access: "open",
+    returns: { schema: passkeysStatusSchema, id: "PasskeysStatus" },
+  })
+  readPasskeySignIn() {
+    return { enabled: this.passkeys.enabled() };
+  }
+
   @Route.post("session/passkeys/options", {
     access: "open",
     returns: { schema: passkeyOptionsSchema, id: "PasskeyOptions", status: 200 },
   })
   async startPasskeySignIn(@Req() request: IncomingMessage) {
+    this.offered();
     return this.passkeys.signInOptions(request);
   }
 
@@ -46,6 +64,7 @@ export class PasskeysController {
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
+    this.offered();
     const { account, token } = await this.passkeys.signIn(request, body);
     response.setHeader("Set-Cookie", sessionCookie(request, token));
     return account;
@@ -56,6 +75,7 @@ export class PasskeysController {
     returns: { schema: passkeysSchema, id: "Passkeys" },
   })
   async listPasskeys(@Req() request: SignedInRequest) {
+    this.offered();
     return { passkeys: await this.passkeys.list(signedInAccount(request)) };
   }
 
@@ -65,6 +85,7 @@ export class PasskeysController {
     returns: { schema: passkeyOptionsSchema, status: 200 },
   })
   async startPasskey(@Req() request: SignedInRequest) {
+    this.offered();
     return this.passkeys.registrationOptions(signedInAccount(request), request);
   }
 
@@ -78,6 +99,7 @@ export class PasskeysController {
     @Body({ schema: registerPasskeySchema }) body: RegisterPasskey,
     @Req() request: SignedInRequest,
   ) {
+    this.offered();
     return this.passkeys.register(signedInAccount(request), request, body);
   }
 
@@ -91,6 +113,7 @@ export class PasskeysController {
     @Param({ schema: passkeyParams }) { passkeyId }: PasskeyParams,
     @Req() request: SignedInRequest,
   ) {
+    this.offered();
     if (!(await this.passkeys.remove(signedInAccount(request), passkeyId, agentOf(request)))) {
       throw missing("passkey");
     }
