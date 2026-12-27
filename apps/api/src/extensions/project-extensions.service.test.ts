@@ -1178,6 +1178,55 @@ describe("updating a module of a project", () => {
     expect((await extensions.preview("p", "alice--pay", body)).updates).toEqual([]);
   });
 
+  it("says the names other settings of the same version take out, with no note (#2021)", async () => {
+    const project = {
+      ...PROJECT,
+      "packages/alice--hello/src/hello.route.ts": "export default 1;\n",
+      [LOCK_FILE]: JSON.stringify({
+        version: 1,
+        extensions: {
+          "alice--hello": {
+            id: "alice/hello",
+            version: "1.0.0",
+            settings: { loud: true },
+            plan: "loud=true",
+            apps: ["api"],
+            source: { repository: "alice/extensions", folder: "hello", commit: "c".repeat(40) },
+            files: ["src/hello.route.ts"],
+            tables: [],
+            env: [{ name: "HELLO_VOLUME", secret: false }],
+            routes: [],
+            providers: [],
+            nodes: [],
+            overrides: {},
+          },
+        },
+      }),
+    };
+    const { extensions } = service(project);
+    const preview = async (loud: boolean) =>
+      (
+        await extensions.preview("p", "alice--hello", {
+          branch: "main",
+          apps: ["api"],
+          settings: { loud },
+        })
+      ).updates;
+    expect(await preview(false)).toEqual([
+      {
+        key: "alice--hello",
+        name: "Hello",
+        from: "1.0.0",
+        to: "1.0.0",
+        repository: "alice/extensions",
+        gone: [{ kind: "variable", table: null, name: "HELLO_VOLUME" }],
+        notes: [],
+        silent: [],
+      },
+    ]);
+    expect(await preview(true)).toEqual([]);
+  });
+
   it("refuses the update when the version installed cannot be read, and writes nothing (#1710)", async () => {
     const { extensions, commits } = service(withOldHello("export default 0; // mine\n"), {
       down: true,
@@ -1880,6 +1929,26 @@ export const clientsTable = snakeCase.table("clients", {
     const kept = of("packages/db/src/kept/alice--teams/members.table.ts");
     expect(kept).toContain("references(() => clientsTable.id");
     expect(kept).toContain("references(() => groupsTable.id");
+  });
+
+  it("goes with what it asked before a change of its settings, which its lock no longer says", async () => {
+    const files = await added();
+    const lock = JSON.parse(files[LOCK_FILE]!) as { extensions: Record<string, object> };
+    const {
+      types: _,
+      people: __,
+      ...asksNothing
+    } = lock.extensions["alice--teams"] as {
+      types?: unknown;
+      people?: unknown;
+    };
+    files[LOCK_FILE] = JSON.stringify({ ...lock, extensions: { "alice--teams": asksNothing } });
+    const { extensions, commits } = service(files);
+    const removal = { branch: "main", deleteTables: true, withDependants: false };
+    await extensions.remove("p", "alice--teams", { ...removal, confirm: "alice--teams" });
+    const types = commits[0]!.changes.find(({ path }) => path === TYPES)?.content;
+    expect(types).toContain("clientsTable");
+    expect(types).not.toContain("alice--teams");
   });
 });
 

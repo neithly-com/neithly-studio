@@ -941,6 +941,7 @@ export const METRIC_WINDOWS = ["1h", "24h"] as const;
 export type MetricWindow = (typeof METRIC_WINDOWS)[number];
 /** Revision 9: the window of the measures, the last hour when not given. */
 export const adminMetricsQuerySchema = z.object({ window: z.enum(METRIC_WINDOWS).optional() });
+export type AdminMetricsQuery = z.output<typeof adminMetricsQuerySchema>;
 
 /** A value by bucket, in the order of `buckets`; none where nothing was measured. */
 const measured = z.array(z.number().nullable());

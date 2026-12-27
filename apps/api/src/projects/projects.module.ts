@@ -29,9 +29,11 @@ import { DevService } from "#src/projects/dev/dev.service";
 import { LOOKUP } from "#src/projects/environments/addresses";
 import { AdminClient } from "#src/projects/environments/admin-client";
 import { ConnectionTestsController } from "#src/projects/environments/connection-tests.controller";
+import { EnvironmentApplicationsController } from "#src/projects/environments/environment-applications.controller";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
 import { EnvironmentRowsController } from "#src/projects/environments/environment-rows.controller";
 import { EnvironmentRunsController } from "#src/projects/environments/environment-runs.controller";
+import { EnvironmentStateController } from "#src/projects/environments/environment-state.controller";
 import { EnvironmentStatsController } from "#src/projects/environments/environment-stats.controller";
 import { EnvironmentTablesController } from "#src/projects/environments/environment-tables.controller";
 import { EnvironmentVariablesService } from "#src/projects/environments/environment-variables.service";
@@ -74,6 +76,8 @@ import { ViewsController } from "#src/projects/views.controller";
     EnvironmentStatsController,
     EnvironmentTablesController,
     EnvironmentRowsController,
+    EnvironmentApplicationsController,
+    EnvironmentStateController,
     ApplicationsController,
     DevController,
     TestModeController,

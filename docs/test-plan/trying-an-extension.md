@@ -27,3 +27,15 @@
 | D     | An extension without a `test` script says there is nothing to run, and passes.                                        | covered: `cli/check-extension.test.ts`           |
 | N     | An extension with tables has its tables made on a database and its migration made, and the database is stopped after. | covered: `cli/check-extension.test.ts`           |
 | E     | Levels 2 and 3 without `pnpm` or the network say which command failed.                                                | not covered: the commands are faked in the tests |
+
+## Publishing an extension in one command (ADR 0108)
+
+| Cond. | Expected                                                                                                                                                                                                 | Status                                                             |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| N     | `extension publish` shows the plan, asks, then tags, makes the release and opens the pull request to the registry.                                                                                       | covered: `cli/publish.test.ts`                                     |
+| I     | Nothing is written when the check fails, when files are not committed, a commit is not pushed, the version is released, the tag is on another commit, `gh` is not signed in or the remote is not GitHub. | covered: `cli/publish.test.ts`                                     |
+| I     | An answer of no, and `--dry-run`, write nothing; `--yes` does not ask.                                                                                                                                   | covered: `cli/publish.test.ts`                                     |
+| X     | A run that stopped goes on: the tag pushed and the entry listed are kept, a failing step says to run it again.                                                                                           | covered: `cli/publish.test.ts`                                     |
+| E     | `git` or `gh` missing from the machine says which command failed.                                                                                                                                        | not covered: the commands are faked in the tests                   |
+| S     | The tool holds no token: it only runs the `git` and `gh` of the author.                                                                                                                                  | covered by design (ADR 0108)                                       |
+| N     | A real publication to a real repository and registry.                                                                                                                                                    | not covered: nothing is published by the tests; tried by the owner |

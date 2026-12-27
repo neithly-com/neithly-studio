@@ -1,6 +1,7 @@
 // The files of the example project the screens are taken from: each one a kind FilePane draws.
 export const ORDERS = "apps/api/src/orders";
 export const RESERVE = `${ORDERS}/workflows/reserve-stock.workflow.ts`;
+export const CONFIRM = `${ORDERS}/confirm-order.workflow.ts`;
 export const SORT = `${ORDERS}/workflows/sort-order.workflow.ts`;
 export const REMIND = `${ORDERS}/workflows/remind-order.workflow.ts`;
 export const SETTLE = `${ORDERS}/workflows/settle-order.workflow.ts`;
@@ -56,6 +57,54 @@ export class ReserveStockWorkflow {
   async notify(orderId: string) {
     const response = await httpRequest({ method: "POST", url: "https://mail.example/send" });
     return response.status;
+  }
+}
+`,
+  [CONFIRM]: `import { Inject } from "@nestjs/common";
+import { type Db, ordersTable } from "@repo/db";
+import { Step } from "@repo/workflow";
+import { httpRequest } from "@repo/workflow/runtime";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+
+import { WORKFLOW_DB } from "#src/workflows/workflows.module";
+import { SendInvoice } from "#src/orders/functions/send-invoice.function";
+import { Workflow, type WorkflowRun } from "#src/workflows/workflow.decorator";
+
+export const confirmOrderInput = z.object({ id: z.uuid(), email: z.email() });
+type Input = z.output<typeof confirmOrderInput>;
+
+@Workflow({
+  slug: "confirm-order",
+  name: "Confirm order",
+  trigger: { type: "http" },
+  route: { method: "POST", path: "/orders/:id/confirm" },
+  input: confirmOrderInput,
+})
+export class ConfirmOrderWorkflow implements WorkflowRun<Input> {
+  constructor(
+    @Inject(WORKFLOW_DB) private readonly db: Db,
+    @Inject(SendInvoice) private readonly sendInvoice: SendInvoice,
+  ) {}
+
+  async run(input: Input) {
+    await this.reserveStock(input.id);
+    await this.sendInvoice.run(input);
+    await this.markInvoiced(input.id);
+  }
+
+  @Step()
+  async reserveStock(orderId: string) {
+    return httpRequest({
+      method: "POST",
+      url: "https://stock.example.com/reservations",
+      body: { order: orderId },
+    });
+  }
+
+  @Step({ transactional: true })
+  async markInvoiced(orderId: string) {
+    await this.db.update(ordersTable).set({ status: "invoiced" }).where(eq(ordersTable.id, orderId));
   }
 }
 `,

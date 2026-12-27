@@ -12,6 +12,7 @@ import {
   PlanProblems,
   PlanWarnings,
 } from "#src/components/extensions/settings/plan-notices";
+import { SettingsLoss } from "#src/components/extensions/updates/gone-names";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 
 type Body = Parameters<typeof previewProjectExtension>[2];
@@ -94,6 +95,7 @@ export function PlanSaid({
   }
   return (
     <div className="flex flex-col gap-2 text-sm empty:hidden">
+      <SettingsLoss updates={shown.updates} />
       {/* Beside a reason to stop, it would speak of an update refused. */}
       {(shown.problems.length === 0 || shown.declaredConflicts.length > 0) && (
         <DependencySet preview={shown} {...choices} />

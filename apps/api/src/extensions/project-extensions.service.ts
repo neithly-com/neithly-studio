@@ -1041,8 +1041,8 @@ export class ProjectExtensionsService {
         ...(files ? { realLinks: realLinksIn(files) } : {}),
       })),
     );
-    if (files && result.problems.length === 0) {
-      result.changes.push(...withoutMatches(files, removes));
+    if (result.problems.length === 0) {
+      result.changes.push(...(await withoutMatches(reader, removes)));
     }
     return { result, removes, shown, lock };
   }

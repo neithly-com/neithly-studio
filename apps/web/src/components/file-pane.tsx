@@ -120,9 +120,6 @@ import type {
   ValuesContext,
 } from "#src/components/organigram/part-values";
 import { partHolding, partName } from "#src/components/organigram/problem-mark";
-import { RouteAccess } from "#src/components/organigram/route-access";
-import { RouteField } from "#src/components/organigram/route-field";
-import { StartField } from "#src/components/organigram/start-field";
 import { StepDrawer } from "#src/components/organigram/step-drawer";
 import { useVisualEdits } from "#src/components/organigram/use-visual-edits";
 import { columnValueType, summable } from "#src/components/organigram/value-types";
@@ -130,10 +127,8 @@ import {
   showsSource,
   WorkflowDocumentation,
 } from "#src/components/organigram/workflow-documentation";
-import {
-  type MakeWorkflowEdit,
-  WorkflowSettings,
-} from "#src/components/organigram/workflow-settings";
+import { type MakeWorkflowEdit } from "#src/components/organigram/workflow-settings";
+import { WorkflowSettingsTab } from "#src/components/organigram/workflow-settings-tab";
 import { type CodeError, type OpenProblems, problemKey } from "#src/components/problems/listed";
 import { riskOf } from "#src/components/problems/runs-at-risk";
 import { ReferencesPanel } from "#src/components/references-panel";
@@ -2567,7 +2562,10 @@ export function FilePane({
               className="min-h-0 flex-1 overflow-auto outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
               data-scroll=""
             >
-              <WorkflowSettings
+              <WorkflowSettingsTab
+                project={project}
+                branch={branch}
+                drafts={index.drafts}
                 workflow={workflow}
                 started={started}
                 events={events}
@@ -2579,44 +2577,6 @@ export function FilePane({
                 onRule={canWrite ? onRule : undefined}
                 onAddRule={canWrite ? onAddRule : undefined}
                 onOpen={onOpen}
-                route={
-                  index.drafts &&
-                  workflow.trigger.type === "http" && (
-                    <RouteField
-                      projectId={project.id}
-                      branch={branch}
-                      drafts={index.drafts}
-                      workflow={workflow}
-                      trigger={workflow.trigger}
-                      locked={locked}
-                      onEdit={onWorkflowEdit}
-                    />
-                  )
-                }
-                start={
-                  index.drafts && (
-                    <StartField
-                      projectId={project.id}
-                      branch={branch}
-                      drafts={index.drafts}
-                      workflow={workflow}
-                      locked={locked}
-                      onEdit={onWorkflowEdit}
-                    />
-                  )
-                }
-                routeAccess={
-                  index.drafts && (
-                    <RouteAccess
-                      project={project}
-                      branch={branch}
-                      drafts={index.drafts}
-                      workflow={workflow}
-                      locked={locked}
-                      onEdit={onWorkflowEdit}
-                    />
-                  )
-                }
               />
             </Tabs.Panel>
             {/* Mounted behind the other tabs: what is typed, and waits to be written, stays. Not
