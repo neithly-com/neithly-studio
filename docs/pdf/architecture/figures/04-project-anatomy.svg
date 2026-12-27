@@ -3,7 +3,7 @@
 <rect x="10" y="14" width="400" height="362" rx="12" fill="#fff" stroke="#16181d" stroke-width="1.4"/>
 <text x="28" y="36" font-family="Inter" font-size="9.5" font-weight="600" letter-spacing="1.4" fill="#4a5bd0">A PROJECT = ONE GIT REPOSITORY</text>
 <text x="28" y="62" font-family="JetBrains Mono" font-size="12" font-weight="600" fill="#16181d">apps/</text>
-<text x="76" y="62" font-family="Inter" font-size="10" fill="#6b7280">one folder per application, 12 at most</text>
+<text x="76" y="62" font-family="Inter" font-size="10" fill="#6b7280">one folder per application</text>
 <rect x="28" y="72" width="112" height="70" rx="8" fill="#e8ebfb" stroke="#4a5bd0"/>
 <text x="40" y="94" font-family="JetBrains Mono" font-size="11" font-weight="600" fill="#16181d">apps/api</text>
 <text x="40" y="112" font-family="Inter" font-size="10" fill="#4a5bd0">API · NestJS</text>
@@ -11,7 +11,7 @@
 <rect x="150" y="72" width="112" height="70" rx="8" fill="#f5f6f9" stroke="#c9cdd6"/>
 <text x="162" y="94" font-family="JetBrains Mono" font-size="11" font-weight="600" fill="#16181d">apps/site</text>
 <text x="162" y="112" font-family="Inter" font-size="10" fill="#6b7280">Website · Vite</text>
-<text x="162" y="126" font-family="Inter" font-size="10" fill="#6b7280">no admin API</text>
+<text x="162" y="126" font-family="Inter" font-size="10" fill="#6b7280">address only</text>
 <rect x="272" y="72" width="124" height="70" rx="8" fill="#f5f6f9" stroke="#c9cdd6"/>
 <text x="284" y="94" font-family="JetBrains Mono" font-size="11" font-weight="600" fill="#16181d">apps/billing</text>
 <text x="284" y="112" font-family="Inter" font-size="10" fill="#6b7280">API · guest language</text>
@@ -31,7 +31,7 @@
 <text x="28" y="296" font-family="Inter" font-size="10" fill="#6b7280">A change moves along the branches by merges.</text>
 <text x="28" y="334" font-family="Inter" font-size="10" fill="#6b7280">Held by the execution server, with an optional</text>
 <text x="28" y="348" font-family="Inter" font-size="10" fill="#6b7280">copy at your git host.</text>
-<text x="470" y="30" font-family="Inter" font-size="9.5" font-weight="600" letter-spacing="1.4" fill="#4a5bd0">FOUR ENVIRONMENTS</text>
+<text x="470" y="30" font-family="Inter" font-size="9.5" font-weight="600" letter-spacing="1.4" fill="#4a5bd0">FOUR ENVIRONMENTS · BRANCH BY DEFAULT</text>
 <rect x="470" y="40" width="280" height="76" rx="8" fill="#fff" stroke="#c9cdd6"/>
 <text x="484" y="62" font-family="Inter" font-size="13" font-weight="600" fill="#16181d">Local</text>
 <text x="484" y="80" font-family="Inter" font-size="10" fill="#6b7280">your machine · you run pnpm dev</text>
@@ -39,18 +39,18 @@
 <text x="736" y="62" text-anchor="end" font-family="JetBrains Mono" font-size="10" fill="#4a5bd0">dev</text>
 <rect x="470" y="128" width="280" height="76" rx="8" fill="#e8ebfb" stroke="#4a5bd0"/>
 <text x="484" y="150" font-family="Inter" font-size="13" font-weight="600" fill="#16181d">Dev</text>
-<text x="484" y="168" font-family="Inter" font-size="10" fill="#4a5bd0">tool's server · deployed at each commit</text>
-<text x="484" y="184" font-family="Inter" font-size="10" fill="#4a5bd0">shared by everyone who edits the project</text>
+<text x="484" y="168" font-family="Inter" font-size="10" fill="#4a5bd0">tool's server · runs the APIs at each commit</text>
+<text x="484" y="184" font-family="Inter" font-size="10" fill="#4a5bd0">websites are not run here</text>
 <text x="736" y="150" text-anchor="end" font-family="JetBrains Mono" font-size="10" fill="#4a5bd0">dev</text>
 <rect x="470" y="216" width="280" height="76" rx="8" fill="#fff" stroke="#c9cdd6"/>
 <text x="484" y="238" font-family="Inter" font-size="13" font-weight="600" fill="#16181d">Staging</text>
 <text x="484" y="256" font-family="Inter" font-size="10" fill="#6b7280">your host · you deploy · protected</text>
-<text x="484" y="272" font-family="Inter" font-size="10" fill="#6b7280">the tool reads it with the admin key</text>
+<text x="484" y="272" font-family="Inter" font-size="10" fill="#6b7280">API: admin key · website: its address</text>
 <text x="736" y="238" text-anchor="end" font-family="JetBrains Mono" font-size="10" fill="#4a5bd0">staging</text>
 <rect x="470" y="304" width="280" height="76" rx="8" fill="#fff" stroke="#c9cdd6"/>
 <text x="484" y="326" font-family="Inter" font-size="13" font-weight="600" fill="#16181d">Production</text>
 <text x="484" y="344" font-family="Inter" font-size="10" fill="#6b7280">your host · you deploy · protected</text>
-<text x="484" y="360" font-family="Inter" font-size="10" fill="#6b7280">the tool reads it with the admin key</text>
+<text x="484" y="360" font-family="Inter" font-size="10" fill="#6b7280">API: admin key · website: its address</text>
 <text x="736" y="326" text-anchor="end" font-family="JetBrains Mono" font-size="10" fill="#4a5bd0">main</text>
 <line x1="410" y1="78" x2="468" y2="78" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
 <line x1="410" y1="166" x2="468" y2="166" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>

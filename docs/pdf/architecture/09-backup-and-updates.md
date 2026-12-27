@@ -17,21 +17,7 @@ Nothing else needs saving. The packages of the projects (`node_modules` and pack
 
 ### Making and restoring a backup by hand
 
-A cold backup is the simplest: stop the tool, archive the volume, start the tool. "Cold" means nothing is writing while you copy, so the copy is consistent.
-
-```bash
-docker stop neithly-studio
-docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim tar czf /backup/neithly-studio-data.tar.gz --exclude='node_modules' --exclude='.pnpm-store' --exclude='.store-view' --exclude='.shared-store' --exclude='./workspaces/*/.cache' --exclude='./workspaces/*/.local' -C /data .
-docker start neithly-studio
-```
-
-To restore it, on an **empty** volume and with the tool stopped:
-
-```bash
-docker run --rm -v neithly-studio-data:/data -v "$PWD":/backup debian:trixie-slim tar xzpf /backup/neithly-studio-data.tar.gz --numeric-owner -C /data
-```
-
-A restore replaces everything the tool holds now, so keep a copy of the present data first. To read `secrets.json` without stopping the tool: `docker exec neithly-studio cat /data/secrets.json`.
+A cold backup is the simplest: stop the tool, archive the volume, start the tool. "Cold" means nothing is writing while you copy, so the copy is consistent. The `tar` commands to make and to restore it, which leave out the rebuildable packages, are in `docs/user/updates.md`. A restore goes onto an **empty** volume with the tool stopped, and replaces everything the tool holds now, so keep a copy of the present data first.
 
 A backup goes with the version that made it. The database inside may be newer than an older image can read, which is why the next section matters.
 
@@ -74,16 +60,9 @@ Only an admin can trigger an update. The tool checks the role, then calls the up
 
 ![The update sequence: the admin asks, the updater pulls, stops, copies, starts the new container and watches it.](figures/09-update-sequence.svg)
 
-The steps, in the order of the figure:
+Healthy means that both the API and the execution server answer, since without the second one the console opens but no project does. Without enough disk space for the copy, the update is refused before the tool is stopped. An update stops the tool for a few minutes.
 
-1. **Pull** the newer image. If it is the one already running, stop here: the tool never went down.
-2. **Stop the tool** and **copy `/data`** as a compressed `.tar.gz` named by date. The tool is stopped so that the copy is consistent. If the copy fails, the old tool is started again and nothing changed. Without enough disk space, the update is refused before the tool is stopped.
-3. **Make the new container** from the same settings the old one had (ports, volumes, variables, network). A container started by Compose is made again as one.
-4. **Wait for health.** Healthy means that both the API and the execution server answer, since without the second one the console opens but no project does. The new version then has to stay healthy for two more minutes.
-
-An update stops the tool for a few minutes.
-
-The copies go to a `backups` folder of the host that you give the updater (`./backups` in the Compose file of the installation guide), not inside `/data`. The three latest are kept, and so is the one made before a failed update until an update succeeds. Restoring one is described in `docs/user/updates.md`: it replaces the volume's content, after you stop the tool.
+The copies go to a `backups` folder of the host that you give the updater (`./backups` in the Compose file of the installation guide), not inside `/data`. The three latest are kept by default (`KEEP_BACKUPS` changes it), and so is the one made before a failed update until an update succeeds. Restoring one is described in `docs/user/updates.md`: it replaces the volume's content, after you stop the tool.
 
 | Case                                                        | What happens                                                                                                        |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -100,25 +79,22 @@ A different kind of update has a similar name. A project holds some code that th
 
 ## When the disk fills up
 
-A full disk is the most common way for this tool to stop working, because copies, repositories and images all live on it.
+Copies, repositories and images all live on the same disk, so the tool watches the free space.
 
 | Free space   | The console shows                                   |
 | ------------ | --------------------------------------------------- |
 | Under 2 GB   | A mark in the top bar                               |
 | Under 500 MB | A banner on every page: the tool may no longer save |
 
-Safe to remove: unused images and build caches (`docker image prune -a`, `docker builder prune`), and old copies in the `backups` folder, keeping the latest. Never remove the volume. Never run `docker system prune` during an update: it would remove the previous version, which is kept until the new one is checked. Size the disk for three compressed copies of `/data`.
+Safe to remove: unused images and build caches (`docker image prune -a`, `docker builder prune`), and old copies in the `backups` folder, keeping the latest. Never remove the volume. Never run `docker system prune` during an update: it would remove the previous version, which is kept until the new one is checked. Size the disk for the compressed copies of `/data` that you keep.
 
 ## The desktop application
 
-The desktop application is the same console in a window of its own (built with Electron, which wraps a web page in an application). It holds no server: the tool must already run, on your machine or on a server, and the application asks for its address. It is also the only client that can read **Local**, the project on your own computer ([chapter 4](04-projects-applications-environments.md)). Download its installer from **Preferences → Desktop application** in the console, or from the latest release at https://github.com/neithly-com/neithly-studio/releases/latest (Windows, macOS and Linux; the installers are not signed yet, so the system warns the first time). It does not update itself: download the new installer after each release.
+The desktop application is the same console in a window of its own (built with Electron, which wraps a web page in an application). It holds no server: the tool must already run, on your machine or on a server, and the application asks for its address. It is also the only client that can read **Local**, the project on your own computer ([chapter 4](04-projects-applications-environments.md)), with a key that only the application holds. Download its installer from **Preferences → Desktop application** in the console, or from the latest release at https://github.com/neithly-com/neithly-studio/releases/latest (Windows, macOS and Linux; the installers are not signed yet, so the system warns the first time). It does not update itself: download the new installer after each release.
 
 ## In the code
 
-- `apps/updater` the updater: Docker calls in `src/docker.ts`, backups in `src/backups.ts`, the update steps and its note on disk, with their tests (ADR 0046).
-- `apps/supervisor/src/guard.ts` the lock on the volume and the check that data is not newer than the image; `apps/supervisor/src/secrets.ts`.
-- `apps/api/src/tool` the version check and the call to the updater (`tool-update.service.ts`).
-- `apps/desktop` the desktop application (ADR 0054).
-- `docs/user/updates.md` and `docs/user/installation.md` the commands for backups, restores and updates.
-- `docs/dev/releases.md` branches, promotions, release tags; `scripts/release.ts`.
-- ADR 0021 (the single image and `/data`), ADR 0030 (updating the code of the tool in a project), ADR 0046 (the update button), in `docs/decisions/`.
+- `apps/updater` the updater (Docker calls, backups, the update steps and their tests); `apps/api/src/tool` the version check and the call to the updater.
+- `apps/supervisor/src/guard.ts` the lock on the volume and the check that data is not newer than the image; `apps/desktop` the desktop application.
+- `docs/user/updates.md` and `docs/user/installation.md` the commands; `docs/dev/releases.md` branches, promotions and release tags.
+- ADR 0046 (the update button) and ADR 0054 (the desktop application), in `docs/decisions/`; the others are in [going further](11-going-further.md).

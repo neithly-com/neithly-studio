@@ -1,4 +1,4 @@
-<svg viewBox="0 0 760 322" xmlns="http://www.w3.org/2000/svg" font-family="Inter, sans-serif">
+<svg viewBox="0 0 760 348" xmlns="http://www.w3.org/2000/svg" font-family="Inter, sans-serif">
 <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5bd0"/></marker><marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8b909c"/></marker></defs>
 <text x="6" y="18" font-family="Inter" font-size="9.5" font-weight="600" letter-spacing="1.4" fill="#4a5bd0">THE LIFE OF ONE RUN</text>
 <!-- starters -->
@@ -35,29 +35,29 @@
 <text x="668" y="127" text-anchor="middle" font-family="Inter" font-size="10" font-weight="600" fill="#4a5bd0">Completed</text>
 <!-- retry loop -->
 <path d="M244 136 V158 H270 V136" fill="none" stroke="#8b909c" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#ag)"/>
-<text x="196" y="176" font-family="Inter" font-size="10" fill="#6b7280">a failed attempt waits 1 s, 2 s, 4 s...</text>
-<text x="196" y="190" font-family="Inter" font-size="10" fill="#6b7280">then tries again (3 attempts at most)</text>
+<text x="196" y="176" font-family="Inter" font-size="10" fill="#6b7280">a failed attempt waits (1 s, then 2 s...)</text>
+<text x="196" y="190" font-family="Inter" font-size="10" fill="#6b7280">then tries again: 3 attempts, 2 waits</text>
 <text x="440" y="152" font-family="Inter" font-size="10" fill="#2b2f38">A resume replays the code from the top:</text>
 <text x="440" y="166" font-family="Inter" font-size="10" fill="#2b2f38">finished steps return their record, and</text>
 <text x="440" y="180" font-family="Inter" font-size="10" fill="#2b2f38">only the first unfinished step runs.</text>
 <text x="440" y="206" font-family="Inter" font-size="10" fill="#6b7280">After the last attempt, the error goes up: Failed.</text>
 <!-- wake path -->
-<rect x="196" y="250" width="150" height="60" rx="8" fill="#f5f6f9" stroke="#c9cdd6"/>
-<text x="210" y="272" font-family="Inter" font-size="12" font-weight="600" fill="#16181d">Catch-up task</text>
-<text x="210" y="288" font-family="Inter" font-size="10" fill="#6b7280">every second, asks</text>
-<text x="210" y="300" font-family="Inter" font-size="10" fill="#6b7280">PostgreSQL: what is due?</text>
-<rect x="392" y="250" width="150" height="60" rx="8" fill="#f5f6f9" stroke="#c9cdd6"/>
-<text x="406" y="272" font-family="Inter" font-size="12" font-weight="600" fill="#16181d">Valkey</text>
-<text x="406" y="288" font-family="Inter" font-size="10" fill="#6b7280">a wake-up message,</text>
-<text x="406" y="300" font-family="Inter" font-size="10" fill="#6b7280">nothing more</text>
-<rect x="588" y="250" width="150" height="60" rx="8" fill="#e8ebfb" stroke="#4a5bd0"/>
-<text x="602" y="272" font-family="Inter" font-size="12" font-weight="600" fill="#16181d">Worker</text>
-<text x="602" y="288" font-family="Inter" font-size="10" fill="#4a5bd0">takes the run with a</text>
-<text x="602" y="300" font-family="Inter" font-size="10" fill="#4a5bd0">lease, resumes it</text>
-<line x1="346" y1="280" x2="390" y2="280" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
-<line x1="542" y1="280" x2="586" y2="280" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
-<text x="6" y="270" font-family="Inter" font-size="10" font-weight="600" fill="#16181d">How a paused run wakes</text>
-<text x="6" y="286" font-family="Inter" font-size="10" fill="#6b7280">(sleep over, event in,</text>
-<text x="6" y="298" font-family="Inter" font-size="10" fill="#6b7280">dead worker)</text>
-<path d="M663 250 V228" fill="none" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
+<rect x="180" y="238" width="574" height="102" rx="12" fill="none" stroke="#c9cdd6" stroke-dasharray="5 4"/>
+<text x="196" y="258" font-family="Inter" font-size="9.5" font-weight="600" letter-spacing="1.4" fill="#4a5bd0">HOW A PAUSED RUN WAKES: SLEEP OVER, EVENT IN, DEAD WORKER</text>
+<rect x="196" y="272" width="150" height="58" rx="8" fill="#f5f6f9" stroke="#c9cdd6"/>
+<text x="210" y="293" font-family="Inter" font-size="12" font-weight="600" fill="#16181d">Catch-up task</text>
+<text x="210" y="309" font-family="Inter" font-size="10" fill="#6b7280">every second, asks</text>
+<text x="210" y="321" font-family="Inter" font-size="10" fill="#6b7280">PostgreSQL: what is due?</text>
+<rect x="392" y="272" width="150" height="58" rx="8" fill="#f5f6f9" stroke="#c9cdd6"/>
+<text x="406" y="293" font-family="Inter" font-size="12" font-weight="600" fill="#16181d">Valkey</text>
+<text x="406" y="309" font-family="Inter" font-size="10" fill="#6b7280">a wake-up message,</text>
+<text x="406" y="321" font-family="Inter" font-size="10" fill="#6b7280">nothing more</text>
+<rect x="588" y="272" width="150" height="58" rx="8" fill="#e8ebfb" stroke="#4a5bd0"/>
+<text x="602" y="293" font-family="Inter" font-size="12" font-weight="600" fill="#16181d">Worker</text>
+<text x="602" y="309" font-family="Inter" font-size="10" fill="#4a5bd0">takes the run with a</text>
+<text x="602" y="321" font-family="Inter" font-size="10" fill="#4a5bd0">lease, resumes it</text>
+<line x1="346" y1="301" x2="390" y2="301" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
+<line x1="542" y1="301" x2="586" y2="301" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M663 272 V226" fill="none" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="673" y="256" font-family="Inter" font-size="10" fill="#4a5bd0">resumes the run</text>
 </svg>

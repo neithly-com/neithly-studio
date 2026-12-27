@@ -15,9 +15,11 @@
   <text x="212" y="72" font-size="13" font-weight="600" fill="#16181d">PostgreSQL</text>
   <text x="212" y="90" font-size="10" fill="#6b7280">projects, accounts</text>
   <!-- repos -->
-  <rect x="436" y="48" width="140" height="58" rx="8" fill="#f5f6f9" stroke="#c9cdd6"/>
-  <text x="452" y="72" font-size="13" font-weight="600" fill="#16181d">Repositories</text>
-  <text x="452" y="90" font-size="10" fill="#6b7280">one git repository each</text>
+  <rect x="436" y="40" width="140" height="84" rx="8" fill="#f5f6f9" stroke="#c9cdd6"/>
+  <text x="452" y="60" font-size="13" font-weight="600" fill="#16181d">Repositories</text>
+  <text x="452" y="75" font-size="10" fill="#6b7280">one git repository each</text>
+  <text x="452" y="94" font-family="JetBrains Mono, monospace" font-size="9" fill="#2b2f38">apps/api · API</text>
+  <text x="452" y="108" font-family="JetBrains Mono, monospace" font-size="9" fill="#2b2f38">apps/site · website</text>
   <!-- api -->
   <rect x="196" y="150" width="140" height="64" rx="8" fill="#e8ebfb" stroke="#4a5bd0"/>
   <text x="212" y="175" font-size="13" font-weight="600" fill="#16181d">API</text>
@@ -29,8 +31,7 @@
   <!-- dev -->
   <rect x="436" y="236" width="140" height="58" rx="8" fill="#f5f6f9" stroke="#c9cdd6"/>
   <text x="452" y="257" font-size="13" font-weight="600" fill="#16181d">Dev</text>
-  <text x="452" y="272" font-size="9.5" fill="#6b7280">the project's APIs, run by</text>
-  <text x="452" y="285" font-size="9.5" fill="#6b7280">the execution server</text>
+  <text x="452" y="274" font-size="10" fill="#6b7280">runs the APIs</text>
   <!-- staging -->
   <rect x="436" y="338" width="140" height="58" rx="8" fill="#fff" stroke="#c9cdd6" stroke-dasharray="4 3"/>
   <text x="452" y="362" font-size="12" font-weight="600" fill="#16181d">Staging, Production</text>
@@ -41,16 +42,19 @@
   <text x="64" y="380" text-anchor="middle" font-size="10" fill="#6b7280">your own machine</text>
   <!-- arrows -->
   <line x1="122" y1="182" x2="194" y2="182" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
-  <text x="150" y="172" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#6b7280">/api</text>
+  <text x="158" y="172" text-anchor="middle" font-size="9" fill="#6b7280">session</text>
+  <text x="158" y="199" text-anchor="middle" font-size="9" fill="#6b7280">cookie</text>
   <line x1="336" y1="182" x2="434" y2="182" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
-  <text x="385" y="172" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#6b7280">secret</text>
+  <text x="385" y="173" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#6b7280">EXECUTOR_SECRET</text>
   <line x1="266" y1="150" x2="266" y2="108" stroke="#8b909c" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#ag)"/>
-  <line x1="506" y1="150" x2="506" y2="108" stroke="#8b909c" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#ag)"/>
+  <line x1="506" y1="150" x2="506" y2="126" stroke="#8b909c" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#ag)"/>
   <line x1="506" y1="214" x2="506" y2="234" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
   <path d="M316 214 V265 H434" fill="none" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
   <text x="324" y="259" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#6b7280">admin key</text>
-  <path d="M240 214 V367 H434" fill="none" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
-  <text x="248" y="361" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#6b7280">admin key</text>
+  <path d="M266 214 V367 H434" fill="none" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
+  <text x="274" y="361" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#6b7280">admin key (APIs)</text>
+  <path d="M216 214 V385 H434" fill="none" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
+  <text x="224" y="380" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#6b7280">address only (website)</text>
   <path d="M64 214 V336" fill="none" stroke="#8b909c" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#ag)"/>
   <text x="72" y="268" font-size="9" fill="#6b7280">read directly by the</text>
   <text x="72" y="280" font-size="9" fill="#6b7280">desktop application,</text>

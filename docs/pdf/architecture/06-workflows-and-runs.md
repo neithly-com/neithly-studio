@@ -19,7 +19,7 @@ A **workflow** is code that the engine can stop and resume. You write it as ordi
 | Wait           | `waitFor`: the run pauses until a matching event arrives, or a timeout ends                                                                     |
 | Sleep          | `sleep`: the run pauses for a duration such as `"30s"` or `"1h"` (units `ms`, `s`, `m`, `h`, `d`), holding no process                           |
 | Schedule       | A trigger of type `cron`: a schedule in the usual five-field _cron_ form (`0 6 * * *` is every day at 06:00) and a time zone start the workflow |
-| Attempt, retry | A step may be tried several times; the delay between tries doubles each time                                                                    |
+| Attempt, retry | A step is tried once unless you ask for more `attempts`; the wait between tries doubles each time, from the `backoff` you give                  |
 | Version        | A number on the workflow; it goes up when a change would break the runs under way (see Versions below)                                          |
 
 A workflow starts in one of three ways:
@@ -31,43 +31,14 @@ A workflow starts in one of three ways:
 | After a crash     | The request fails              | The run resumes   | The run resumes   |
 | Sleep and wait    | Refused: a request cannot wait | Allowed           | Allowed           |
 
-A workflow started by an HTTP request runs inside the request and leaves no run; the console only counts its calls. For long work, let the request emit an event and answer at once. Such a workflow is declared with `trigger: { type: "http" }`, and a controller calls it with `this.workflows.run(MyWorkflow, body)`.
+A workflow started by an HTTP request runs inside the request and leaves no run. For long work, let the request emit an event and answer at once.
 
 ## A tiny real example
 
-This is how a NestJS API of a generated project writes a workflow. NestJS is the Node framework the project uses: a _module_ declares what belongs together, and a class marked `@Injectable` or `@Workflow` can receive other classes in its constructor.
-
-The two events, one file each:
-
-```ts
-// apps/api/src/orders/events/order-paid.event.ts
-import { defineEvent } from "@repo/workflow";
-import { z } from "zod";
-
-export const orderPaid = defineEvent("order.paid", z.object({ orderId: z.int() }));
-```
-
-```ts
-// apps/api/src/orders/events/order-delivered.event.ts
-import { defineEvent } from "@repo/workflow";
-import { z } from "zod";
-
-export const orderDelivered = defineEvent("order.delivered", z.object({ orderId: z.int() }));
-```
-
-The workflow: label the parcel (up to 3 attempts), wait an hour, then wait up to 7 days for the delivery event. `Carrier` is your own class that talks to the carrier's service; it is not shown. If 7 days pass with no matching event, `waitFor` gives back `null` and the workflow carries on.
+A workflow in a generated project is a class of a NestJS API (NestJS: the Node framework of the project; a class marked `@Workflow` can receive other classes in its constructor). This one, `ship-order`, starts when the event `order.paid` arrives: it labels the parcel (up to 3 attempts), waits an hour, then waits up to 7 days for the event `order.delivered`. If 7 days pass with no matching event, `waitFor` gives back `null` and the workflow carries on.
 
 ```ts
 // apps/api/src/orders/workflows/ship-order.workflow.ts
-import { Inject } from "@nestjs/common";
-import { sleep, Step, stepInfo, waitFor } from "@repo/workflow";
-import type { z } from "zod";
-
-import { Carrier } from "#src/orders/carrier";
-import { orderDelivered } from "#src/orders/events/order-delivered.event";
-import { orderPaid } from "#src/orders/events/order-paid.event";
-import { Workflow, type WorkflowRun } from "#src/workflows/workflow.decorator";
-
 @Workflow({
   slug: "ship-order",
   trigger: { type: "event", event: orderPaid.name },
@@ -89,26 +60,7 @@ export class ShipOrderWorkflow implements WorkflowRun<z.output<typeof orderPaid.
 }
 ```
 
-The module that declares it, so the engine finds it when the application starts:
-
-```ts
-// apps/api/src/orders/orders.module.ts
-import { Module } from "@nestjs/common";
-
-import { Carrier } from "#src/orders/carrier";
-import { orderDelivered } from "#src/orders/events/order-delivered.event";
-import { orderPaid } from "#src/orders/events/order-paid.event";
-import { ShipOrderWorkflow } from "#src/orders/workflows/ship-order.workflow";
-import { WorkflowsModule } from "#src/workflows/workflows.module";
-
-@Module({
-  imports: [WorkflowsModule.forFeature({ events: [orderPaid, orderDelivered] })],
-  providers: [Carrier, ShipOrderWorkflow],
-})
-export class OrdersModule {}
-```
-
-There is no list of workflows to keep: the engine discovers every `@Workflow` class of the modules the application imports. To emit the event from anywhere in the application, call `engine.emit("order.paid", { orderId: 1 })`.
+Imports are left out. The two events are one line each in their own files (`defineEvent("order.paid", z.object({ orderId: z.int() }))`), and `Carrier` is your own class that talks to the carrier. A module declares the events and the workflow; there is no list of workflows to keep, since the engine discovers every `@Workflow` class of the modules the application imports. To emit the event from anywhere, call `engine.emit("order.paid", { orderId: 1 })`.
 
 ## Replay: the idea that makes it work
 
@@ -122,45 +74,45 @@ This explains the rules to follow:
 4. **No state on `this`**: one class instance serves all runs.
 5. A step returns plain data (JSON, dates, `BigInt`), 256 KiB at most by default.
 
-Failures are handled where you decide. A step has `attempts` and a `backoff`. When every attempt has failed, the error goes up into the workflow; `onFailure: { action: "skip", value }` continues with a fallback instead. A step can name an `undo` method: when a later step fails, the engine calls the undo methods from the latest to the oldest. An undo may itself run more than once, so it must be safe to repeat.
+Failures are handled where you decide. A step has `attempts` (1 by default) and a `backoff`: three attempts with a backoff of 1 second wait 1 s, then 2 s, so two waits. When every attempt has failed, the error goes up into the workflow; `onFailure: { action: "skip", value }` continues with a fallback instead. A step can name an `undo` method: when a later step fails, the engine calls the undo methods from the latest to the oldest. An undo may itself run more than once, so it must be safe to repeat.
 
 ## The life of a run
 
 ![The life of a run: started, steps recorded, a wait, a resume, a retry and the end.](figures/06-run-life.svg)
 
-A run has a status; the figure shows four of them in bold. In the console they all read: **Queued**, **Running**, **Asleep** (until a date), **Waiting for an event**, **Paused** (by someone), **Blocked, version missing**, **Completed**, **Failed**, **Cancelled**. From a run's page you can **Cancel** it, **Pause** and **Resume** it, **Retry** a failed run from the step that failed (finished steps are not redone), or **Relaunch** it as a new run with the same input (every step runs again).
+A run has a status; the figure shows four of them in bold. In the console they are: **Queued**, **Running**, **Asleep** (until a date), **Waiting for an event**, **Paused** (by someone), **Blocked, version missing**, **Completed**, **Failed**, **Cancelled**. The monitoring page of an environment counts them.
+
+![The monitoring page: the applications of Dev, the runs unfinished or late, and the runs per hour by outcome.](../../user/images/en/runs-monitoring.webp)
+
+Notice the failed runs in red, next to the completed ones. From a run's page you can **Cancel** it, **Pause** and **Resume** it, **Retry** a failed run from the step that failed (finished steps are not redone), or **Relaunch** it as a new run with the same input (every step runs again).
 
 ## How the engine works
 
-PostgreSQL holds all the state, in its own schema called `wf`. Its tables include `runs`, `steps` (the journal), `events`, `workflows` and `workflow_versions`, and `instances` (the running processes).
-
-Valkey, through BullMQ (a Node job queue), holds only wake-up messages: "a run is due". If Valkey is emptied or goes away, the engine loses no run, because the _catch-up task_ looks in PostgreSQL every second for what must go on.
+PostgreSQL holds all the state: the runs, the journal of steps, the events, the versions of workflows. Valkey, through a job queue, holds only wake-up messages such as "a run is due". If Valkey is emptied or goes away, the engine loses no run: it looks in PostgreSQL every second for what must go on.
 
 ![The layers: workflow code, the engine, PostgreSQL that holds the truth, Valkey that only wakes it.](figures/06-layers.svg)
 
-`engine.start()` runs three duties, which can live in one process or many:
+The engine has three duties, which can live in one process or many:
 
-- **The worker** takes a run for a limited time, a _lease_, and extends it while it works. If the worker dies, the lease expires and another worker takes the run. If the application is cut off three times in a row inside one step with nothing recorded in between, that step is failed: it would cut the application off again at each restart.
-- **The dispatcher** delivers events: it creates the runs they start and unblocks the waits. It is woken by a notification that PostgreSQL itself sends, with a periodic sweep in case a notification is lost.
+- **The worker** takes a run for a limited time, a _lease_, and extends it while it works. If the worker dies, the lease expires and another takes the run. A step that cuts the application off several times in a row, with nothing recorded in between, is failed: it would do it again at each restart.
+- **The dispatcher** delivers events: it creates the runs they start and unblocks the waits.
 - **The catch-up task** finds finished sleeps, expired timeouts, dead workers and lost wake-ups.
 
-Delays and leases are compared with the clock of PostgreSQL only, never with that of a worker, so machines with different clocks agree.
-
-Several applications of a project share the database, but each has its engine, its own queue of wake-ups (`wf-wake-<id>`) and one for schedules, and only takes the runs of its own workflows. An event emitted by one application starts the workflows subscribed to it in the others, through the database.
+Several applications of a project share the database, each with its own engine, and each takes only the runs of its own workflows. An event emitted by one application starts the workflows subscribed to it in the others, through the database.
 
 ## Guarantees and limits
 
-| Guarantee or limit | Detail                                                                                                                                                                                                                                                                            |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| External effects   | At least once: a step can repeat, so give it the idempotency key                                                                                                                                                                                                                  |
-| Database steps     | Exactly once: the write, the step record and the events emitted share one transaction                                                                                                                                                                                             |
-| One run at a time  | `oneAtATime: "<field>"` makes runs queue per value of an input field, for a read-decide-write sequence (such as booking a piece of equipment) where two parallel runs would both read "free" (ADR 0031). In a request, a run waits its turn for up to 30 seconds, then is refused |
-| Transaction block  | `transaction(name, fn)` keeps the writes of several steps together or not at all; it refuses `sleep` and `waitFor`                                                                                                                                                                |
-| Idempotency key    | A request carries an `Idempotency-Key` header: the same key and input gives the first answer, for 24 hours (ADR 0060)                                                                                                                                                             |
-| Steps per run      | 10 000 at most (`maxSteps`); past it, the run fails                                                                                                                                                                                                                               |
-| Event chain        | 20 links at most (`maxEventChain`): an event that starts a run that emits an event that starts a run…                                                                                                                                                                             |
-| Retention          | Finished runs are deleted after 90 days (`RUN_RETENTION_DAYS`, `0` keeps all)                                                                                                                                                                                                     |
-| Schedule           | One run when a worker is back after missed times, not one per missed time                                                                                                                                                                                                         |
+| Guarantee or limit | Detail                                                                                                                                                                                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| External effects   | At least once: a step can repeat, so give it the idempotency key                                                                                                                                                                                                    |
+| Database steps     | Exactly once: the write, the step record and the events emitted share one transaction                                                                                                                                                                               |
+| One run at a time  | `oneAtATime: "<field>"` makes runs queue per value of an input field, for a read-decide-write sequence (such as booking a piece of equipment) where two parallel runs would both read "free" . In a request, a run waits its turn for a short time, then is refused |
+| Transaction block  | `transaction(name, fn)` keeps the writes of several steps together or not at all; it refuses `sleep` and `waitFor`                                                                                                                                                  |
+| Idempotency key    | A request carries an `Idempotency-Key` header: the same key and input gives the first answer, for 24 hours, as Stripe does                                                                                                                                          |
+| Steps per run      | 10 000 at most (`maxSteps`); past it, the run fails                                                                                                                                                                                                                 |
+| Event chain        | 20 links at most (`maxEventChain`): an event that starts a run that emits an event that starts a run… Both limits stop a workflow that loops on itself; a workflow can set its own                                                                                  |
+| Retention          | By default, finished runs are deleted after 90 days (`RUN_RETENTION_DAYS`, `0` keeps all), because personal data may not be kept longer than needed (GDPR)                                                                                                          |
+| Schedule           | One run when a worker is back after missed times, not one per missed time                                                                                                                                                                                           |
 
 ### Versions
 
@@ -168,18 +120,15 @@ A durable run keeps the code it started with. Adding a step at the end disturbs 
 
 ## The same code, shown as a flowchart
 
-The console draws a workflow as a flowchart, and edits it, because it reads the TypeScript above. It never keeps a second description: the code is the truth. A step the tool cannot read as a block stays visible as a **Code** block, and is left as written.
+The console draws a workflow as a flowchart, and edits it, because it reads the TypeScript. It never keeps a second description: the code is the truth. A step the tool cannot read as a block stays visible as a **Code** block, and is left as written.
 
-![A workflow shown as a flowchart in the console: its trigger, its steps, a condition and its end.](../../user/images/en/visual-editor-flowchart.webp)
+![A workflow shown as a flowchart in the console. This is another example than ship-order, a vaccination reminder: its trigger, its steps, a condition and its end.](../../user/images/en/visual-editor-flowchart.webp)
 
-On this flowchart, the lightning block is the trigger (here an event), a _Code step_ is an ordinary step method, _If_ splits into _Then_ and _Otherwise_, the moon is a `sleep`, and the flag is the end: this one says there is no response, since an event started it. A step shows its settings, such as _2 attempts_, and the actions it holds. The design of steps as ordinary methods is explained in `docs/nocode/steps-as-methods.md` (ADR 0023).
+On this flowchart, the lightning block is the trigger (here an event), a _Code step_ is an ordinary step method, _If_ splits into _Then_ and _Otherwise_, the moon is a `sleep`, and the flag is the end: this one says there is no response, since an event started it. A step shows its settings, such as _2 attempts_, and the actions it holds.
 
 ## In the code
 
-- `packages/generator/base/packages/workflow/`: the engine, with a `README.md` that explains each primitive. Start at `src/engine.ts`, `runner.ts` and `store.ts`.
-- `packages/generator/base/packages/workflow/src/tables/`: the tables of the schema `wf`.
+- `packages/generator/base/packages/workflow/`: the engine, with a `README.md` that explains each primitive. Start at `src/engine.ts`.
 - `packages/generator/base/apps/api/src/workflows/`: `@Workflow` and `WorkflowsModule`.
-- `packages/queue`: the queues on Valkey.
 - `docs/user/workflows.md`, `runs.md`, `events-and-flow.md`: the user's side.
-- `docs/nocode/design.md` and `docs/nocode/steps-as-methods.md`.
-- ADR 0016, 0023, 0031, 0056, 0060, 0077, 0078, 0082 and 0085 in `docs/decisions/`.
+- `docs/nocode/steps-as-methods.md`: why a step is an ordinary method.
