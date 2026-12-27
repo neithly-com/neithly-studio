@@ -38,6 +38,7 @@ import {
   projectExtensionsSchema,
   projectServicesSchema,
   type RemoveProjectExtension,
+  previewRemovalSchema,
   removeProjectExtensionSchema,
   type SetProjectServices,
   setProjectServicesSchema,
@@ -294,7 +295,7 @@ export class ExtensionsController {
   previewProjectExtensionRemoval(
     @Param({ schema: projectExtensionParams })
     { projectId, extensionId }: ProjectExtensionParams,
-    @Body({ schema: removeProjectExtensionSchema })
+    @Body({ schema: previewRemovalSchema })
     body: RemoveProjectExtension,
   ) {
     return this.projectExtensions.previewRemoval(projectId, extensionId, body);

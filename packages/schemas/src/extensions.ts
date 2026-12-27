@@ -648,21 +648,22 @@ export const extensionPreviewSchema = z.object({
 });
 export type ExtensionPreview = z.infer<typeof extensionPreviewSchema>;
 
+/** What a removal would write is asked before the name is typed: it needs no `confirm`. */
+export const previewRemovalSchema = z.object({
+  branch: branchNameSchema,
+  /** Its tables go too, with their rows, at the next migration. */
+  deleteTables: z.boolean().default(false),
+  /** The slug of the module typed again: needed to delete its tables. */
+  confirm: z.string().max(100).optional(),
+  /** Also remove the extensions that need it, those that need them first (ADR 0091). */
+  withDependants: z.boolean().default(false),
+});
+
 /** Removing a module from a project (ADR 0051), from a branch: its tables kept unless asked. */
-export const removeProjectExtensionSchema = z
-  .object({
-    branch: branchNameSchema,
-    /** Its tables go too, with their rows, at the next migration. */
-    deleteTables: z.boolean().default(false),
-    /** The slug of the module typed again: needed to delete its tables. */
-    confirm: z.string().max(100).optional(),
-    /** Also remove the extensions that need it, those that need them first (ADR 0091). */
-    withDependants: z.boolean().default(false),
-  })
-  .refine((body) => !body.deleteTables || body.confirm !== undefined, {
-    message: "Type the name of the module to delete its tables",
-    path: ["confirm"],
-  });
+export const removeProjectExtensionSchema = previewRemovalSchema.refine(
+  (body) => !body.deleteTables || body.confirm !== undefined,
+  { message: "Type the name of the module to delete its tables", path: ["confirm"] },
+);
 export type RemoveProjectExtension = z.infer<typeof removeProjectExtensionSchema>;
 
 /** What removing a module would write. */
