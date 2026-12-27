@@ -1,8 +1,6 @@
-import { randomUUID } from "node:crypto";
-
 import { expect, test } from "@playwright/test";
 
-import { call } from "#fixtures/platform";
+import { withProject } from "#fixtures/platform";
 
 // The npm packages of a project, end to end (docs/test-plan/npm-packages-of-a-project.md): the
 // real console, API and executor, over a bare repository the executor made, and a fake npm
@@ -19,12 +17,7 @@ test(
     // pnpm resolves the repository's own pnpm and node runtime besides the package: more than the 30 s
     // of a test, which left the project behind for the retry.
     test.setTimeout(180_000);
-    const project = await call<{ id: string }>("POST", "/projects", {
-      name: `Packages journey ${randomUUID().slice(0, 8)}`,
-      applications: [{ slug: "api", name: "API", type: "api" }],
-    });
-    try {
-      await call("PUT", `/projects/${project.id}/repository`, { start: "empty" });
+    await withProject("Packages journey", async (project) => {
       // `dev` accepts changes; the others of a new repository are protected.
       await page.goto(`/projects/${project.id}/editor?branch=dev`);
 
@@ -48,21 +41,12 @@ test(
         timeout: 60_000,
       });
       await expect(page.getByText(/Changes · 0/)).toBeVisible();
-    } finally {
-      await call("DELETE", `/projects/${project.id}`).catch((error: unknown) => {
-        console.warn(`The cleanup after the test failed: ${String(error)}`);
-      });
-    }
+    });
   },
 );
 
 test("warns of a critical flaw before adding a package that has one", async ({ page }) => {
-  const project = await call<{ id: string }>("POST", "/projects", {
-    name: `Packages flaw ${randomUUID().slice(0, 8)}`,
-    applications: [{ slug: "api", name: "API", type: "api" }],
-  });
-  try {
-    await call("PUT", `/projects/${project.id}/repository`, { start: "empty" });
+  await withProject("Packages flaw", async (project) => {
     await page.goto(`/projects/${project.id}/editor?branch=dev`);
 
     await page.getByRole("tab", { name: "Packages" }).click();
@@ -75,9 +59,5 @@ test("warns of a critical flaw before adding a package that has one", async ({ p
     await expect(page.getByText(/has a critical known flaw/)).toBeVisible();
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(page.getByText(/Changes · 0/)).toBeVisible();
-  } finally {
-    await call("DELETE", `/projects/${project.id}`).catch((error: unknown) => {
-      console.warn(`The cleanup after the test failed: ${String(error)}`);
-    });
-  }
+  });
 });

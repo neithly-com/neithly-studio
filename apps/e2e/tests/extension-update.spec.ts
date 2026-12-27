@@ -2,8 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { call, cleaning } from "#fixtures/platform";
 
-// Importing an extension from GitHub and updating it, end to end (docs/test-plan/extensions-of-the-
-// instance.md): the real console and API, over a fake GitHub (fixtures/fake-github.ts) that the API
+// Importing an extension from GitHub and updating it, end to end (docs/test-plan/importing-and-adding-a-module.md): the real console and API, over a fake GitHub (fixtures/fake-github.ts) that the API
 // reads through EXTENSION_GITHUB_API_URL and EXTENSION_GITHUB_CODELOAD_URL, and a folder of
 // extensions of its own. The repository has two versions of one extension, 1.0.0 and 1.1.0.
 

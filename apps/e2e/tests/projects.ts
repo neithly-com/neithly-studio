@@ -9,6 +9,7 @@ const DESKTOP_SPECS = [
   "**/accounts.spec.ts",
   "**/packages.spec.ts",
   "**/extension-update.spec.ts",
+  "**/routes.spec.ts",
 ];
 
 /**

@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { ADMIN_ORIGIN, API_ORIGIN } from "#fixtures/servers";
 import { SESSION_VARIABLE } from "#fixtures/session";
 
@@ -46,6 +48,29 @@ export async function cleaning<T>(
     return await body();
   } finally {
     await forget().catch((error: unknown) => {
+      console.warn(`The cleanup after the test failed: ${String(error)}`);
+    });
+  }
+}
+
+/**
+ * A project of its own with an API and the repository the executor makes of its starter, for the
+ * journeys of the editor: its name is unique to the run, and it is deleted after `body`, whatever
+ * `body` did. A failed deletion only warns, so that it never hides the failure of `body`.
+ */
+export async function withProject<T>(
+  name: string,
+  body: (project: { id: string }) => Promise<T>,
+): Promise<T> {
+  const project = await call<{ id: string }>("POST", "/projects", {
+    name: `${name} ${randomUUID().slice(0, 8)}`,
+    applications: [{ slug: "api", name: "API", type: "api" }],
+  });
+  try {
+    await call("PUT", `/projects/${project.id}/repository`, { start: "empty" });
+    return await body(project);
+  } finally {
+    await call("DELETE", `/projects/${project.id}`).catch((error: unknown) => {
       console.warn(`The cleanup after the test failed: ${String(error)}`);
     });
   }
