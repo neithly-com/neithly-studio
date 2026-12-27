@@ -20,6 +20,16 @@ function shapeOfKey(key: string) {
   return `${method} ${shapeOf(path)}`;
 }
 
+/**
+ * The route of `free` that one of `gone` is under other parameter names, for who calls it the same
+ * one: none when it could be several, or when several could be it.
+ */
+export function renamedRoute(key: string, gone: readonly string[], free: readonly string[]) {
+  const alike = (other: string) => shapeOfKey(other) === shapeOfKey(key);
+  const [to, ...others] = free.filter(alike);
+  return others.length === 0 && gone.filter(alike).length === 1 ? to : undefined;
+}
+
 /** The address the person gave, with the parameters under the names the handler now reads. */
 function withParametersOf(path: string, before: string, after: string) {
   const names = after.match(PARAMETER) ?? [];
@@ -53,9 +63,8 @@ export function carryOverrides(
       next.set(key, override);
       continue;
     }
-    const alike = (other: string) => shapeOfKey(other) === shapeOfKey(key);
-    const [to, ...others] = free.filter(alike);
-    if (to !== undefined && others.length === 0 && gone.filter(alike).length === 1) {
+    const to = renamedRoute(key, gone, free);
+    if (to !== undefined) {
       next.set(to, carried(override, key, to));
       warnings.push(messageText({ code: "overrideMoved", route: key, to }));
       continue;
