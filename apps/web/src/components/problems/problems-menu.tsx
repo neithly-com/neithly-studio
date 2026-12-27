@@ -264,6 +264,7 @@ export function ProblemsMenu({
     combine: drafted,
   });
 
+  const { problems: projectProblems, current: projectCurrent } = index;
   const files = useMemo(() => {
     const byFile = new Map<string, ListedProblem[]>();
     const add = (file: string, problem: ListedProblem) => {
@@ -273,8 +274,11 @@ export function ProblemsMenu({
       }
     };
     const drafts = new Set(changed.map((draft) => draft.path));
-    for (const problem of index.data?.problems ?? []) {
-      if (!drafts.has(problem.path)) add(problem.path, listed(problem as Problem));
+    // The problems of the project made over the drafts say those of a file with a draft too; the
+    // head's do not, a draft may have mended them.
+    for (const problem of projectProblems ?? []) {
+      if (projectCurrent || !drafts.has(problem.path))
+        add(problem.path, listed(problem as Problem));
     }
     const elements = index.data?.elements ?? [];
     for (const draft of read) {
@@ -325,7 +329,18 @@ export function ProblemsMenu({
     return [...byFile].toSorted(
       ([a], [b]) => Number(b === path) - Number(a === path) || a.localeCompare(b),
     );
-  }, [index.data, changed, read, path, open, codeErrors, brought, t]);
+  }, [
+    index.data,
+    projectProblems,
+    projectCurrent,
+    changed,
+    read,
+    path,
+    open,
+    codeErrors,
+    brought,
+    t,
+  ]);
 
   // Asked of a file not open yet: done once its pane says that problem, at that line. A click
   // left unanswered for ten seconds is forgotten: nothing is written long after it.
@@ -417,6 +432,9 @@ export function ProblemsMenu({
           </div>
           <p className="text-sm text-muted-foreground">{t("problems.scope", { branch })}</p>
           <p className="text-xs text-muted-foreground">{t("problems.typescript")}</p>
+          {index.atCommit && (
+            <p className="text-xs text-muted-foreground">{t("problems.atCommit")}</p>
+          )}
           <Segmented
             label={t("problems.filter")}
             size="sm"

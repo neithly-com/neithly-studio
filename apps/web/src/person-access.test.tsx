@@ -244,7 +244,7 @@ describe("the access of a person where the rows are read only", () => {
       people: { id: "id", displayName: ["prenom", "nom"], blocked: ["bloque"] },
     };
     let row = { id: 7, prenom: "Léa", nom: "Morel", role: "acheteur", bloque: false };
-    const open = async (table: object) => {
+    const open = async (table: { name: string; people?: object }) => {
       row = { ...row, bloque: false };
       worker.use(
         ofRevision(30),
@@ -259,7 +259,7 @@ describe("the access of a person where the rows are read only", () => {
       );
       await browser.viewport(1280, 800);
       const screen = await renderApp(
-        "/projects/boutique/environments/production/database?table=clients",
+        `/projects/boutique/environments/production/database?table=${table.name}`,
       );
       await screen.getByRole("button", { name: "Ouvrir la ligne 7" }).click();
       await expect.element(screen.getByRole("group", { name: "Vue de la ligne" })).toBeVisible();
@@ -284,8 +284,11 @@ describe("the access of a person where the rows are read only", () => {
       await expect.element(screen.getByRole("dialog").getByRole("switch")).toBeChecked();
     });
 
-    it("offers nothing where no column says who is blocked", async () => {
-      const screen = await open({ ...clients, people: { ...clients.people, blocked: [] } });
+    it.each([
+      ["on auth_users, left beside it", { ...clients, name: "auth_users", people: undefined }],
+      ["where no column blocks", { ...clients, people: { ...clients.people, blocked: [] } }],
+    ])("offers nothing %s", async (_, table) => {
+      const screen = await open(table);
       await expect
         .element(screen.getByRole("button", { name: "Modifier l'accès" }))
         .not.toBeInTheDocument();

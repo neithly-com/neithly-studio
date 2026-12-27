@@ -334,6 +334,7 @@ describe("the admin API", () => {
         "tables.private",
         "rows.groups",
         "calls",
+        "rows.duplicates",
       ],
       limits: { runs: 100, steps: 2000 },
       now: expect.any(String),

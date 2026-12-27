@@ -94,6 +94,7 @@ function instance() {
   hookModule(join(dir, "guard"), "guard", "Guard");
   bellModule(join(dir, "bell"));
   teamsModule(join(dir, "teams"));
+  badgeModule(join(dir, "badge"));
   servicesModule(join(dir, "invoices"), "invoices", { asks: ["email", "files"] });
   servicesModule(join(dir, "smtp"), "smtp", { answers: "email" });
   relatedModule(join(dir, "needy"), "needy", { requires: [{ extension: "alice/hello" }] });
@@ -253,6 +254,21 @@ export const members = table("members", {
   writeFileSync(join(folder, "plans/default.json"), JSON.stringify(plans[0]!.plan));
 }
 
+/** A sign-in with accounts of its own: it asks nothing of the people of the project. */
+function badgeModule(folder: string) {
+  relatedModule(folder, "badge", {});
+  const file = "src/badge.provider.ts";
+  writeFileSync(join(folder, file), "export default 1;\n");
+  const operations = [
+    { op: "files", paths: [file] },
+    { op: "provider", kind: "auth", name: "badge", file },
+  ];
+  writeFileSync(
+    join(folder, "plans/default.json"),
+    JSON.stringify({ plan: 1, settings: {}, operations }),
+  );
+}
+
 /** A module that asks for services of the project, or answers one (ADR 0104). */
 function servicesModule(
   folder: string,
@@ -261,7 +277,11 @@ function servicesModule(
 ) {
   relatedModule(folder, id, {
     engines: { "neithly-studio": ">=2026.12.28" },
-    permissions: { asks, answers: answers ? [answers] : [] },
+    permissions: {
+      asks,
+      answers: answers ? [answers] : [],
+      env: answers ? [`${id.toUpperCase()}_HOST`] : [],
+    },
   });
   const file = `src/${answers ? `${id}.answer` : id}.ts`;
   writeFileSync(
@@ -278,7 +298,12 @@ function servicesModule(
       operations: [
         { op: "files", paths: [file] },
         ...asks.map((service) => ({ op: "ask", service })),
-        ...(answers ? [{ op: "answer", service: answers, file }] : []),
+        ...(answers
+          ? [
+              { op: "answer", service: answers, file },
+              { op: "env", name: `${id.toUpperCase()}_HOST` },
+            ]
+          : []),
       ],
     }),
   );
@@ -1914,6 +1939,36 @@ export const clientsTable = snakeCase.table("clients", {
     expect(preview.files).toEqual([]);
   });
 
+  it("warns, whichever comes first, that a sign-in with its own accounts lets no one in any more", async () => {
+    const warned = async (files: Record<string, string>, key: string, more = {}) => {
+      const { said } = await service(files).extensions.preview("p", key, { ...body, ...more });
+      return said.map(({ message }) => message).filter(({ code }) => code === "signInLeftOut");
+    };
+    const leftOut = { code: "signInLeftOut", table: "clients", name: "badge" };
+    expect(await warned(await added(), "alice--badge")).toEqual([leftOut]);
+
+    const { extensions, commits } = service(project);
+    await extensions.add("p", "alice--badge", body);
+    const changes = commits[0]!.changes.map(({ path, content }) => [path, content!]);
+    const signed = { ...project, ...Object.fromEntries(changes) };
+    expect(await warned(signed, "alice--teams", { tableTypes })).toEqual([leftOut]);
+    // Another extension has nothing to do with it, and neither has a project with no such table.
+    expect(await warned(await added(), "alice--hello")).toEqual([]);
+    expect(await warned(project, "alice--badge")).toEqual([]);
+  });
+
+  it("no longer uses the people once the version or the settings installed ask nothing of them", async () => {
+    const files = await added();
+    const path = "packages/db/src/table-types.ts";
+    const asking = files[path]!.replace('"alice--teams": { email', '"alice--badge": {}, $&');
+    expect(asking).not.toBe(files[path]);
+    const { extensions, commits } = service({ ...files, [path]: asking });
+    await extensions.add("p", "alice--badge", body);
+    const written = commits[0]!.changes.find((each) => each.path === path)?.content;
+    expect(written).not.toContain("alice--badge");
+    expect(written).toContain('"alice--teams": { email');
+  });
+
   it("goes with its matches, leaves the columns, and keeps its table on those of the project", async () => {
     const files = await added();
     const { extensions, commits } = service(files);
@@ -2019,12 +2074,14 @@ describe("an extension that asks for a service the project answers (ADR 0104)", 
         service: "email",
         who: null,
         options: [CODE],
+        variables: [],
         askedBy: [{ ...asked, allowed: false, unanswered: ["api"] }],
       },
       {
         service: "files",
         who: CODE,
         options: [CODE],
+        variables: [],
         askedBy: [{ ...asked, allowed: true, unanswered: [] }],
       },
     ]);
@@ -2058,6 +2115,27 @@ describe("an extension that asks for a service the project answers (ADR 0104)", 
       // SMTP is in the other application only.
       expect.objectContaining({ allowed: true, unanswered: ["api"] }),
       expect.objectContaining({ allowed: true, unanswered: [] }),
+    ]);
+  });
+
+  it("names the variables of the extension that answers, and none once no one does (#2018)", async () => {
+    let project = await after(PROJECT, (each) => each.add("p", SMTP, add));
+    project = await after(project, (each) => each.add("p", INVOICES, add));
+    project = await after(project, (each) =>
+      each.setServices("p", { branch: "main", services: { email: SMTP } }),
+    );
+    const variables = async () =>
+      (await listed(project)).map((each) => [each.service, each.variables]);
+    expect(await variables()).toEqual([
+      ["email", ["SMTP_HOST"]],
+      ["files", []],
+    ]);
+    project = await after(project, (each) =>
+      each.setServices("p", { branch: "main", services: { email: null } }),
+    );
+    expect(await variables()).toEqual([
+      ["email", []],
+      ["files", []],
     ]);
   });
 

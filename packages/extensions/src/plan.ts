@@ -15,9 +15,9 @@ import { isTimeZone, workflowName } from "./workflow-files";
  * reads this. Browser-safe, as the console shows a plan before it is applied.
  */
 
-/** The version of the plan format this tool reads. */
 export { planKey } from "./plan-key";
 
+/** The version of the plan format this tool reads. */
 export const PLAN_VERSION = 1;
 
 const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;

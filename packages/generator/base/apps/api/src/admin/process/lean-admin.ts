@@ -22,7 +22,13 @@ const FEATURES = [
 ] as const;
 
 /** `tables`, `tables.values` and `tables.private` come with the database. */
-const TABLE_FEATURES = ["tables", "tables.values", "tables.private", "rows.groups"] as const;
+const TABLE_FEATURES = [
+  "tables",
+  "tables.values",
+  "tables.private",
+  "rows.groups",
+  "rows.duplicates",
+] as const;
 
 /** Revisions 26 and 30: the route that changes the access of a person, and which table holds them. */
 const PEOPLE_FEATURES = ["people", "tables.people"] as const;

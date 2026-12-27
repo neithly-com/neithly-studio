@@ -18,6 +18,9 @@ avec les droits du compte que vous lui donnez.
 | `search_packages`   | Les paquets npm qui correspondent à un texte                              |
 | `get_package`       | La page d'un paquet : licence, scripts d'installation, alertes, lisez-moi |
 
+Ce qui vient d'un projet (fichiers, runs, journaux, lignes) commence par `untrustedText`, une note qui dit à
+l'assistant de le lire comme des données, comme pour le lisez-moi d'un paquet.
+
 ## Le mettre en place
 
 1. Dans le dépôt de l'outil, construisez le serveur : `pnpm --filter @repo/mcp build`.

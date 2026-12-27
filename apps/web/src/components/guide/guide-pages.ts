@@ -82,6 +82,7 @@ export const GUIDE_PARTS = [
           "guides/share-code-in-a-package",
           "guides/add-an-extension",
           "guides/create-an-extension",
+          "guides/write-an-extension",
           "guides/connect-an-ai-assistant",
         ],
       },

@@ -62,6 +62,7 @@ import { z } from "zod";
 import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { ForReaders } from "#src/accounts/signed-in.guard";
 import { DraftMigrationsService } from "#src/projects/branches/draft-migrations.service";
+import { DraftMovesService } from "#src/projects/branches/draft-moves.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { PiecesService } from "#src/projects/branches/pieces.service";
 import { commitAuthorOf } from "#src/projects/repository/commit-author";
@@ -100,6 +101,7 @@ const OnTheDrafts = () =>
 export class DraftsController {
   constructor(
     @Inject(DraftsService) private readonly drafts: DraftsService,
+    @Inject(DraftMovesService) private readonly moves: DraftMovesService,
     @Inject(DraftMigrationsService) private readonly migrations: DraftMigrationsService,
     @Inject(PiecesService) private readonly pieces: PiecesService,
   ) {}
@@ -207,7 +209,7 @@ export class DraftsController {
       typeof moveDraftSchema
     >,
   ) {
-    return this.drafts.move(projectId, body);
+    return this.moves.move(projectId, body);
   }
 
   /**
@@ -230,7 +232,7 @@ export class DraftsController {
       typeof deleteFileSchema
     >,
   ) {
-    return this.drafts.deleteFile(projectId, body);
+    return this.moves.deleteFile(projectId, body);
   }
 
   @Delete("drafts")

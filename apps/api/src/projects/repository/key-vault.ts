@@ -28,6 +28,9 @@ export interface Binding {
  */
 export class KeyUnreadable extends Error {}
 
+/** A key sealed for other addresses than the one asked: the row changed outside the platform. */
+export class KeyForAnotherAddress extends Error {}
+
 /**
  * Seals the admin keys of the deployed APIs with ENVIRONMENT_KEYS_SECRET: a copy of the database,
  * a backup, holds no key in clear. Each seal has its own nonce, and its tag refuses a sealed key

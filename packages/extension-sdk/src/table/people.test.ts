@@ -56,6 +56,17 @@ describe("the people of the table of type Users", () => {
     expect(inOwnTable(people)).toBe(false);
   });
 
+  it("leaves the people where they were while no extension asks for them", async () => {
+    types.users = linked(clients, { id: "id", name: ["firstName"] });
+    expect(people.table()).toBeUndefined();
+    expect(inOwnTable(people)).toBe(false);
+    expect(await people.find(db, "7")).toBeUndefined();
+    expect(sent).toEqual([]);
+    // One that asks for no column of it asks for it all the same.
+    types.users = linked(clients, { id: "id", columns: { "acme--notes": {} } });
+    expect(people.table()?.name).toBe("clients");
+  });
+
   it("takes the ids of the extensions that work on that table only", () => {
     expect(people.isAskedBy("acme--notes")).toBe(true);
     expect(people.isAskedBy("acme--other")).toBe(false);

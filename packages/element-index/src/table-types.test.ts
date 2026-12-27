@@ -4,6 +4,7 @@ import {
   readTableTypes,
   tableImport,
   withoutExtension,
+  withoutPeople,
   withoutTypedTable,
   withTypedTable,
 } from "./table-types";
@@ -143,6 +144,16 @@ describe("the types of the tables of a project", () => {
     const none = withoutExtension(text, "acme--login");
     expect(readTableTypes(none)).toEqual([{ ...clients, columns: {} }]);
     expect(withoutExtension(none, "acme--login")).toBe(none);
+  });
+
+  it("lose only the people of an extension that stays and no longer asks for them", () => {
+    const [users, groups] = readTableTypes(BY_HAND)!;
+    const text = withoutPeople(BY_HAND, "acme--teams");
+    expect(readTableTypes(text)).toEqual([
+      { ...users, columns: { "acme--login": { email: "courriel" } } },
+      groups,
+    ]);
+    expect(withoutPeople(text, "acme--teams")).toBe(text);
   });
 
   it("are not changed in a file written in a way the tool does not read", () => {

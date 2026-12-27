@@ -7,13 +7,11 @@
  * Its own Rspack entry (rspack.config.ts); from the sources Node runs it as it is, so it imports
  * only search.ts, which imports nothing.
  */
+import type { ApartAnswer } from "#src/apart";
 import { type SearchInput, type SearchOutput, searchFiles } from "#src/search";
 
-/** What the process sends: what it found, or why it could not search. */
-export type SearchAnswer = { found: SearchOutput } | { failed: string };
-
 process.once("message", (input: SearchInput) => {
-  let answer: SearchAnswer;
+  let answer: ApartAnswer<SearchOutput>;
   try {
     answer = { found: searchFiles(input) };
   } catch (error) {

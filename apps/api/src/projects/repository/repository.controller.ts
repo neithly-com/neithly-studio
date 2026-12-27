@@ -44,6 +44,7 @@ import {
   deleteBranchSchema,
   deletedBranchSchema,
   elementIndexQuerySchema,
+  elementIndexReadQuerySchema,
   elementIndexSchema,
   formatFileSchema,
   formattedFileSchema,
@@ -459,9 +460,11 @@ export class RepositoryController {
   @ApiOkResponse({ standardSchema: elementIndexSchema.meta({ id: "ElementIndex" }) })
   readElementIndex(
     @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
-    @Query({ schema: elementIndexQuerySchema }) query: z.output<typeof elementIndexQuerySchema>,
+    @Query({ schema: elementIndexReadQuerySchema }) query: z.output<
+      typeof elementIndexReadQuerySchema
+    >,
   ) {
-    return this.repositories.index(projectId, query.branch);
+    return this.repositories.index(projectId, query.branch, query.drafts === "true");
   }
 
   /**

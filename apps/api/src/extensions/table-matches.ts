@@ -7,6 +7,7 @@ import {
   typedTablesIn,
   USERS_TYPE,
   withoutExtension,
+  withoutPeople,
   withoutTypedTable,
   withRealLinks,
 } from "@repo/element-index";
@@ -55,6 +56,19 @@ function askedTypes(lock: Lock, keys: readonly string[]): AskedType[] {
     ),
   ];
 }
+
+type Locked = Lock["extensions"][string];
+/** Whether an extension signs people in to accounts of its own, whatever table holds the others. */
+const ownsAccounts = ({ people, providers }: Locked) =>
+  people === undefined && providers.some(({ kind }) => kind === "auth");
+
+/** Whether installing `keys` may leave out who signs in: `warnOfSignIns` then needs the tables read. */
+export const mayLeaveOut = (lock: Lock, keys: readonly string[]) =>
+  Object.values(lock.extensions).some(({ people }) => people !== undefined) &&
+  keys.some((key) => {
+    const extension = lock.extensions[key];
+    return extension !== undefined && ownsAccounts(extension);
+  });
 
 /** Whether installing `keys` needs the tables of the project read. */
 export const asksOfProject = (lock: Lock, keys: readonly string[]) =>
@@ -144,6 +158,62 @@ function matchesOf(
   return { matches, problems };
 }
 
+/** The files that say the tables, as an install leaves them. */
+function afterInstall(branch: Files, { changes }: InstallResult) {
+  const files = new Map(branch);
+  for (const { path, content } of changes) {
+    const saysTables = files.has(path) || path === TABLE_TYPES_PATH || TABLE_FILE.test(path);
+    if (content !== null && saysTables) files.set(path, content);
+  }
+  return files;
+}
+
+/** The table a project whose people sign in had from the tool, before it had one of its own (ADR 0069). */
+const TOOL_PEOPLE_TABLE = "auth_users";
+
+/**
+ * Warns of the sign-ins of the project that let no one in once its own table holds the people: those
+ * that ask nothing of it know people by ids that are not of its rows. `keys` are what is installed.
+ */
+export function warnOfSignIns(
+  result: InstallResult,
+  keys: readonly string[],
+  branch: Files,
+  nameOf: (key: string) => string,
+) {
+  const { extensions } = result.lock;
+  if (!Object.values(extensions).some(({ people }) => people)) return;
+  const files = afterInstall(branch, result);
+  const table = typedTablesIn(files)?.find(({ type }) => type === USERS_TYPE)?.tableName;
+  if (table === undefined || table === TOOL_PEOPLE_TABLE) return;
+  for (const [key, extension] of Object.entries(extensions)) {
+    if (!ownsAccounts(extension)) continue;
+    // Said when it comes, or when an extension that asks for the people does.
+    if (!keys.includes(key) && !keys.some((each) => extensions[each]?.people)) continue;
+    result.warnings.push(messageText({ code: "signInLeftOut", table, name: nameOf(key) }));
+  }
+}
+
+/**
+ * Takes out of the types what the extensions `keys` asked of the people before, when the version or the
+ * settings installed (`result`, completed here) no longer ask it: left there, they would still sign
+ * people in to that table.
+ */
+export async function dropPeople(
+  result: InstallResult,
+  keys: readonly string[],
+  read: (path: string) => Promise<string | undefined>,
+) {
+  const gone = keys.filter((key) => !result.lock.extensions[key]?.people);
+  const change = result.changes.find(({ path }) => path === TABLE_TYPES_PATH);
+  const text = gone.length > 0 ? (change?.content ?? (await read(TABLE_TYPES_PATH))) : undefined;
+  if (text === undefined) return;
+  const content = gone.reduce(withoutPeople, text);
+  if (content === text) return;
+  if (change) change.content = content;
+  else result.changes.push({ path: TABLE_TYPES_PATH, content });
+}
+
 /** The preview of what is asked, with the tables that have each type in `files`. */
 function shownTypes(
   asked: readonly AskedType[],
@@ -187,10 +257,7 @@ export function matchInstalled(
   nameOf: (key: string) => string,
 ): ExtensionPreview["tableTypes"] {
   const asked = askedTypes(result.lock, keys);
-  const files = new Map(branch);
-  for (const { path, content } of result.changes) {
-    if (content !== null && files.has(path)) files.set(path, content);
-  }
+  const files = afterInstall(branch, result);
   const typed = typedTablesIn(files);
   if (!typed) {
     result.problems.push(messageText({ code: "typesUnread", path: TABLE_TYPES_PATH }));

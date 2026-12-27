@@ -96,9 +96,12 @@ import { BranchChanges } from "./branch-changes";
 import { globalPrefixOf } from "./global-prefix";
 import {
   asksOfProject,
+  dropPeople,
   matchInstalled,
+  mayLeaveOut,
   realLinksIn,
   tableFiles,
+  warnOfSignIns,
   withoutMatches,
 } from "./table-matches";
 import { type ProjectRoute, takenByProject } from "./taken-routes";
@@ -454,7 +457,11 @@ export class ProjectExtensionsService {
             ]
           : [],
       );
-      return askedBy.length === 0 ? [] : [{ service, ...this.answersOf(lock, service), askedBy }];
+      if (askedBy.length === 0) return [];
+      const answers = this.answersOf(lock, service);
+      const answerer = answers.who === null ? undefined : lock.extensions[answers.who.key];
+      const variables = (answerer?.env ?? []).map(({ name }) => name);
+      return [{ service, ...answers, variables, askedBy }];
     });
     return { branch, services };
   }
@@ -1180,10 +1187,14 @@ export class ProjectExtensionsService {
       merge: (texts) => this.executor.mergeTexts(projectId, texts),
     });
     let tableTypes = none.tableTypes;
-    if (result.problems.length === 0 && asksOfProject(result.lock, slugs)) {
+    if (result.problems.length === 0) await dropPeople(result, slugs, reader);
+    const asksTables = asksOfProject(result.lock, slugs);
+    if (result.problems.length === 0 && (asksTables || mayLeaveOut(result.lock, slugs))) {
       const files = await this.tableFiles(projectId, body.branch, reader);
       const chosen = body.tableTypes ?? [];
-      tableTypes = matchInstalled(result, slugs, chosen, files, (each) => this.nameOf(each));
+      const nameOf = (each: string) => this.nameOf(each);
+      if (asksTables) tableTypes = matchInstalled(result, slugs, chosen, files, nameOf);
+      warnOfSignIns(result, slugs, files, nameOf);
     }
     if (unread.length > 0) {
       result.problems.push(

@@ -119,6 +119,7 @@ describe("the reads of the admin API", () => {
         "tables.private",
         "rows.groups",
         "calls",
+        "rows.duplicates",
       ],
       limits: { runs: 100, steps: MAX_STEPS },
       now: expect.any(Date),
@@ -129,7 +130,7 @@ describe("the reads of the admin API", () => {
       startedAt: expect.any(Date),
       instance: { id: expect.stringMatching(/^[0-9a-f-]{36}$/) },
     });
-    expect([ADMIN_REVISION, ADMIN_FEATURES.length]).toEqual([30, 38]);
+    expect([ADMIN_REVISION, ADMIN_FEATURES.length]).toEqual([30, 39]);
     // The access of a person, only in a project people sign in to.
     expect(
       (await adminOf(t.db, { app: { id: "shipping" }, people: true }).meta()).features,

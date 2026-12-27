@@ -68,6 +68,7 @@ export {
   type TypedTable,
   USERS_TYPE,
   withoutExtension,
+  withoutPeople,
   withoutTypedTable,
 } from "./table-types";
 export { hiddenEffects } from "./helper-effects";
@@ -215,6 +216,7 @@ export {
   type TableChangeKind,
   type TypeLoss,
 } from "./table-changes";
+export { type DraftSource, MAX_DRAFT_BYTES, overlayDrafts } from "./overlay-drafts";
 export { placeOf } from "./places";
 export {
   combine,

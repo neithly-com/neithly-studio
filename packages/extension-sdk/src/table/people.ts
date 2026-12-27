@@ -28,10 +28,17 @@ const selected = (users: LinkedTable) => ({
   )})`,
 });
 
+/**
+ * The table of type Users once an extension asks for it. Until then the type says what a table is
+ * for and nothing more: the people stay where they were.
+ */
+const typedUsers = () =>
+  Object.keys(types.users?.columns ?? {}).length > 0 ? types.users : undefined;
+
 /** The people of the table of type Users, for what the application asks before it lets one in. */
 export const people: ProjectPeople = {
   table() {
-    const { users } = types;
+    const users = typedUsers();
     return (
       users && {
         name: getTableName(users.table),
@@ -43,7 +50,7 @@ export const people: ProjectPeople = {
   },
   isAskedBy: (extension) => Object.hasOwn(types.users?.columns ?? {}, extension),
   async find(db: Db, id) {
-    const { users } = types;
+    const users = typedUsers();
     if (!users || !identifierKind(users.id).accepts(id)) return undefined;
     const [person]: KnownPerson[] = await db
       .select(selected(users))
@@ -52,7 +59,7 @@ export const people: ProjectPeople = {
     return person;
   },
   async block(db: Db, id, blocked) {
-    const { users } = types;
+    const users = typedUsers();
     const columns = users ? blockedOf(users) : [];
     if (!users || columns.length === 0) throw new Error("No column says who is blocked");
     if (!identifierKind(users.id).accepts(id)) return undefined;

@@ -102,6 +102,7 @@ Une extension peut demander au projet d'envoyer un e-mail, de garder un fichier,
 
 - **Qui répond** est une extension de la branche qui sait le faire (celle qui envoie les e-mails, par exemple), le **Code du projet**, ou **Personne**. Avec le code du projet, l'outil ajoute une seule fois un fichier à compléter, comme `apps/api/src/email.answer.ts`.
 - Un service refusé, ou auquel personne ne répond, n'empêche pas l'ajout : chaque appel échoue avec un message qui renvoie au réglage. Une extension ne répond que dans les applications où elle a été ajoutée.
+- Une variable que lit l'extension qui répond, et qui n'a pas de valeur dans un environnement, est nommée sous elle dans **Réglages du projet**, puis **Services**, avec un lien vers cet environnement. Sa valeur n'est jamais montrée.
 - Une extension ajoutée autrement que par la fenêtre, par un assistant par exemple, attend votre accord.
 - Retirer l'extension qui répond à un service nomme celles qui s'en servent.
 - Quand la branche a une version plus ancienne que l'outil, seuls les services changent dans **Réglages** : mettez l'extension à jour sur la branche pour changer le reste. Pour la retirer d'une seule application, retirez-la, puis ajoutez-la aux autres.

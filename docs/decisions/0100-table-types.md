@@ -175,9 +175,12 @@ create the row first.
 - **A sign-in of the project's own** is one function that returns the identifier of the caller. It
   counts as a provider of `auth.user@1`, so Permissions works with it.
 - **Who may enter is what the table says**, whoever asks: the runtime of the extensions checks the row before
-  their routes and before the guard of the project, so a project whose guard is older than the types is safe too.
+  their routes and before the guard of the project, so one whose row is refused
+  does not enter a project whose guard is older than the types either.
   Only the extensions that ask for the type sign people in there: the id 5 of one that keeps its own accounts
-  is not the row 5 of the project. The version 1 of the sign-in extensions therefore needs `auth_users`.
+  is not the row 5 of the project. The version 1 of the sign-in extensions therefore needs `auth_users`:
+  the preview warns that such an extension lets no one in beside a table of the project. Once no extension asks for the type, the table
+  only says what it is for, and the people are those of `auth_users` again.
 - **Blocked**: a caller is refused when any column matched with the meaning `blocked` is true. A request has
   that meaning by its key, `blocked`, on a boolean column: nothing more for an author to write. The
   action of Production that blocks a person writes all of them. With none matched, that action is
@@ -263,10 +266,11 @@ The format carries the types of extensions from the start, so adding Groups late
   PostgreSQL refuses when the identifiers do not match; no row is lost. The tool warns first.
 - With a table other than `auth_users`, roles need the Permissions extension: there is no `role`
   column to fall back on.
-- `auth_users` is named in the console (people, test mode), the element index, the guard and the
-  admin API of generated projects, and the Permissions extension. All of them read the type instead. The admin
+- `auth_users` is named in the console (people, test mode), the guard and the
+  admin API of generated projects, and the Permissions extension. All of them read the type instead. The element index still
+  warns of code that writes `auth_users` alone: the rows of a table of the project are for its own code to write. The admin
   API says which table holds the people and by which columns (revision 30, `tables[].people`): the console asks
-  it rather than know a name. `auth_users` is assumed for an older project.
+  it rather than know a name. `auth_users` is assumed for a project of an older revision only.
 
 ## What was checked
 

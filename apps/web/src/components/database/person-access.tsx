@@ -19,7 +19,12 @@ import { Input } from "#src/components/ui/input";
 import { Switch } from "#src/components/ui/switch";
 import { statusOf } from "#src/lib/api-error";
 import { writeFailure } from "#src/lib/data/data-writes";
-import { peopleColumns, personSaid, TOOL_PEOPLE_TABLE } from "#src/lib/data/people-table";
+import {
+  peopleColumns,
+  PEOPLE_SAID_REVISION,
+  personSaid,
+  TOOL_PEOPLE_TABLE,
+} from "#src/lib/data/people-table";
 import type { EnvironmentPlace } from "#src/lib/links";
 
 /** The first revision whose admin API changes the access of a person by a route of its own. */
@@ -31,6 +36,7 @@ const PEOPLE_REVISION = 26;
  */
 export const holdsPeople = (table: AdminTablesTablesItem, revision: number) =>
   revision >= PEOPLE_REVISION &&
+  (table.people !== undefined || revision < PEOPLE_SAID_REVISION) &&
   (table.name === TOOL_PEOPLE_TABLE || (peopleColumns(table)?.blocked ?? []).length > 0);
 
 /** What the dialog changes of a person. */

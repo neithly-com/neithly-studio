@@ -115,6 +115,8 @@ export const ADMIN_FEATURES = [
   // last ones were refused or failed (`/admin/v1/calls`, `/admin/v1/calls/problems`); the
   // statistics count the refusals apart from the failures (`stats/runs`, `refused`).
   "calls",
+  // Revision 29: the filter `duplicate` keeps the rows whose value another row holds too.
+  "rows.duplicates",
 ] as const;
 
 /**
