@@ -1,6 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
-import { GitCommitHorizontal } from "lucide-react";
+import { FileText, GitCommitHorizontal } from "lucide-react";
 import { type RefObject, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -209,43 +209,53 @@ function Deletion({
   );
 }
 
-/**
- * What goes with a branch: the commits no other branch holds, as a group of lines. The draft count
- * names no file, so it stays a sentence (a single fact is a sentence, not a group).
- */
+/** What goes with a branch: the commits no other branch holds, and the drafts kept on it, as groups. */
 function Losses({ deletion, remote }: { deletion: BranchDeletion; remote: boolean }) {
   const { t } = useTranslation("repository");
-  const { commits, drafts } = deletion;
+  const { commits, drafts, draftPaths } = deletion;
   const shown = commits.items.slice(0, SHOWN_COMMITS);
   const note = "text-sm text-muted-foreground";
   return (
     <>
       {remote && <p className={note}>{t("branches.deletion.remote")}</p>}
-      {commits.total === 0 ? (
-        <p className={note}>{t("branches.deletion.nothingLost")}</p>
-      ) : (
-        <FoldList
-          groups={[
-            {
-              id: "commits",
-              label: t("branches.deletion.commitsLost"),
-              icon: GitCommitHorizontal,
-              color: "red",
-              count: String(commits.total),
-              foot:
-                commits.total > shown.length
-                  ? t("branches.deletion.more", { count: commits.total - shown.length })
-                  : undefined,
-              items: shown.map((commit) => ({
-                key: commit.sha,
-                name: commit.subject,
-                note: t("branches.deletion.commitNote"),
-              })),
-            },
-          ]}
-        />
-      )}
-      {drafts > 0 && <p className={note}>{t("branches.deletion.drafts", { count: drafts })}</p>}
+      {commits.total === 0 && <p className={note}>{t("branches.deletion.nothingLost")}</p>}
+      <FoldList
+        groups={[
+          {
+            id: "commits",
+            label: t("branches.deletion.commitsLost"),
+            icon: GitCommitHorizontal,
+            color: "red",
+            count: String(commits.total),
+            foot:
+              commits.total > shown.length
+                ? t("branches.deletion.more", { count: commits.total - shown.length })
+                : undefined,
+            items: shown.map((commit) => ({
+              key: commit.sha,
+              name: commit.subject,
+              note: t("branches.deletion.commitNote"),
+            })),
+          },
+          {
+            id: "drafts",
+            label: t("branches.deletion.draftsMoved"),
+            icon: FileText,
+            color: "amber",
+            count: String(drafts),
+            foot:
+              drafts > draftPaths.length
+                ? t("branches.deletion.more", { count: drafts - draftPaths.length })
+                : undefined,
+            items: draftPaths.map((path) => ({
+              key: path,
+              name: path,
+              code: true,
+              note: t("branches.deletion.draftNote"),
+            })),
+          },
+        ]}
+      />
     </>
   );
 }

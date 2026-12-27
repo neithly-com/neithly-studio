@@ -12881,6 +12881,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         head: at,
         commits: { total: 0, items: [] },
         drafts: 0,
+        draftPaths: [],
       });
       expect((await remove(id, "panier").expect(200)).body).toEqual({
         name: "panier",
@@ -12908,6 +12909,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       expect((await preview(id, "essai").expect(200)).body).toMatchObject({
         commits: { total: 1, items: [{ subject: "feat: essai", author: ada }] },
         drafts: 1,
+        draftPaths: ["notes.md"],
       });
       expect((await remove(id, "essai").expect(409)).body.problem).toBe("branch_not_merged");
       expect(head(id, "essai")).not.toBeNull();
