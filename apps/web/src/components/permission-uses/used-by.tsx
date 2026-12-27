@@ -13,6 +13,9 @@ export interface Use {
   kind: "route" | "workflow" | "event" | "schedule" | "code";
   path: string;
   line?: number;
+  /** The path of a route, the slug of a workflow, the name of an event: what tells two places apart. */
+  label?: string;
+  method?: string;
 }
 
 const KINDS: { kind: Use["kind"]; icon: LucideIcon; color: FoldGroup["color"] }[] = [
@@ -55,8 +58,11 @@ export function UsedBy({
       .filter((use) => use.kind === kind)
       .map((use) => ({
         key: `${use.path}:${use.line ?? 0}`,
-        name: shortPath(use.path, apps > 1),
+        // A route is its method and path, a workflow or an event its name; the file is said over the line.
+        name: use.label ?? shortPath(use.path, apps > 1),
         code: true,
+        ...(use.method === undefined ? {} : { method: use.method }),
+        origin: `${shortPath(use.path, apps > 1)}${use.line === undefined ? "" : `:${use.line}`}`,
       })),
   }));
   return (

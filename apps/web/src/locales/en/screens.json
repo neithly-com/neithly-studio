@@ -123,10 +123,10 @@
   "usedBy": {
     "none": "What uses {{name}}: nothing found",
     "kind": {
-      "route": "Route",
-      "workflow": "Workflow",
-      "event": "Event",
-      "schedule": "Scheduled start",
+      "route": "Routes",
+      "workflow": "Workflows",
+      "event": "Events",
+      "schedule": "Scheduled starts",
       "code": "Code"
     },
     "title": "What uses",

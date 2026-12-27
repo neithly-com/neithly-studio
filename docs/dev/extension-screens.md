@@ -134,8 +134,11 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   `{ permission: "…" }` (the check node), in the controllers, the services and the element files of
   the branch; the console reads the drafts of those files too, committed or not. The cell is one
   icon button, with no legend; it opens a dialog, « What uses `orders.cancel` », with the places in
-  the folding list of the add dialog of an extension (`FoldList`): a group per kind (route, workflow,
-  event, scheduled start, code), each with its files and line numbers. A permission for which the
+  the folding list of the add dialog of an extension (`FoldList`): a group per kind (routes,
+  workflows, events, scheduled starts, code). Each line is named by what it is, so that two places of
+  a file are told apart: a route by its method and path, a workflow by its slug, an event by its
+  name, code by its file; the file and the line are said over the line. A file of an event is read
+  as the place of that event, not as code. A permission for which the
   tool found no use has a muted button, and its dialog says so in a sentence, never "unused": the
   tool does not read every file, so a use may exist elsewhere. The names come from strings only: a
   constant or a template with `${}` is not read.
