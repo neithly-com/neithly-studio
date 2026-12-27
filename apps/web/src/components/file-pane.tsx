@@ -22,8 +22,6 @@ import { draftConflicts } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import {
-  CloudCheck,
-  CloudOff,
   Code,
   Columns2,
   Eye,
@@ -32,7 +30,6 @@ import {
   FileX,
   GitMerge,
   List,
-  LoaderCircle,
   Search,
   Table,
   Trash2,
@@ -80,7 +77,8 @@ import type { Constrain } from "#src/components/field-constraints";
 import { fieldEditOf } from "#src/components/field-edit";
 import type { AddField } from "#src/components/field-table";
 import type { Cursor, FileEditorHandle } from "#src/components/file-editor";
-import { Notice, RetryCountdown } from "#src/components/file-notices";
+import { SaveStatus, ViewSwitch } from "#src/components/file-header-parts";
+import { Notice } from "#src/components/file-notices";
 import { FileStatusBar, type LanguageServer } from "#src/components/file-status-bar";
 import { FlowCharts } from "#src/components/flow-charts";
 import { GiveUpDraftDialog } from "#src/components/give-up-draft-dialog";
@@ -131,7 +129,6 @@ import { CutText } from "#src/components/ui/cut-text";
 import { IconButton } from "#src/components/ui/icon-button";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { TabList } from "#src/components/ui/page-tabs";
-import { Segmented } from "#src/components/ui/segmented";
 import { SplitPane } from "#src/components/ui/split-pane";
 import { Status } from "#src/components/ui/status";
 import { textLink } from "#src/components/ui/text-link";
@@ -1629,59 +1626,12 @@ export function FilePane({
           <ElementHeading key={`${element.kind}:${element.at.from}`} element={element} />
         ))}
       </div>
-      {/* The live region says the state once; the countdown beside it is not read out each
-          second (F-editeur-etats). */}
-      <CutText
-        as="p"
-        role="status"
-        className={cn(
-          // Empty, it is a live region and nothing else: `-mr-2` takes back its gap of the row, so
-          // that the names and the tabs beside it do not have a hole between them.
-          "flex shrink-0 items-center gap-1 text-xs whitespace-nowrap empty:-mr-2",
-          retryAt === undefined ? "text-muted-foreground" : "text-status-waiting",
-        )}
-        title={
-          retryAt !== undefined
-            ? t("save.keptHere")
-            : hasDraft || save.state === "saving"
-              ? t("save.automatic")
-              : undefined
-        }
-      >
-        {save.state === "saving" ? (
-          <>
-            <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> {t("common:saving")}
-          </>
-        ) : retryAt !== undefined ? (
-          <>
-            <CloudOff aria-hidden className="size-3.5" /> {t("save.unsaved")}
-          </>
-        ) : hasDraft ? (
-          save.state === "saved" ? (
-            <>
-              <CloudCheck aria-hidden className="size-3.5" /> {t("save.saved")}
-            </>
-          ) : (
-            t("save.draft")
-          )
-        ) : (
-          ""
-        )}
-      </CutText>
-      {retryAt !== undefined && save.state !== "saving" && (
-        <>
-          <RetryCountdown key={retryAt} at={retryAt} />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="shrink-0"
-            title={t("save.now")}
-            onClick={() => queue.retryNow()}
-          >
-            {t("common:actions.retry")}
-          </Button>
-        </>
-      )}
+      <SaveStatus
+        state={save.state}
+        retryAt={retryAt}
+        hasDraft={hasDraft}
+        onRetry={() => queue.retryNow()}
+      />
       {hasDraft && !readOnly && (
         // Before the tabs, in the room the name leaves, and not after them: a draft appearing
         // pushes nothing, so a click meant for « Code » never falls on it (test of 2026-12-26;
@@ -1702,113 +1652,59 @@ export function FilePane({
         row keeps its height, so the tabs under it do not move, and the names get its room.
       */}
       {(workflow !== undefined || flows.length > 0) && (
-        <Segmented
+        <ViewSwitch
           className={stepsHidden ? "invisible -ml-2 max-w-0 overflow-hidden" : undefined}
           label={t("views.workflow")}
-          size="sm"
           value={view}
-          // Their icons only in a wide pane: in a narrow one, the names beside them get the room.
           options={[
-            {
-              value: "organigram",
-              label: t("views.flowchart"),
-              icon: <Workflow aria-hidden className="@max-5xl:hidden" />,
-            },
-            {
-              value: "pile",
-              label: t("views.stack"),
-              icon: <List aria-hidden className="@max-5xl:hidden" />,
-            },
-            {
-              value: "code",
-              label: t("views.code"),
-              icon: <Code aria-hidden className="@max-5xl:hidden" />,
-            },
+            { value: "organigram", label: t("views.flowchart"), icon: Workflow },
+            { value: "pile", label: t("views.stack"), icon: List },
+            { value: "code", label: t("views.code"), icon: Code },
           ]}
           onChange={(next) => setPreferences({ editorView: next })}
         />
       )}
       {event !== undefined && (
-        <Segmented
+        <ViewSwitch
           label={t("views.event")}
-          size="sm"
           value={eventView}
           options={[
-            {
-              value: "form",
-              label: t("views.form"),
-              icon: <List aria-hidden className="@max-5xl:hidden" />,
-            },
-            {
-              value: "code",
-              label: t("views.code"),
-              icon: <Code aria-hidden className="@max-5xl:hidden" />,
-            },
+            { value: "form", label: t("views.form"), icon: List },
+            { value: "code", label: t("views.code"), icon: Code },
           ]}
           onChange={(next) => setPreferences({ eventView: next })}
         />
       )}
       {tablesHere.length > 0 && (
-        <Segmented
+        <ViewSwitch
           label={t("views.table")}
-          size="sm"
           value={tableView}
           options={[
-            {
-              value: "form",
-              label: t("views.form"),
-              icon: <List aria-hidden className="@max-5xl:hidden" />,
-            },
-            {
-              value: "code",
-              label: t("views.code"),
-              icon: <Code aria-hidden className="@max-5xl:hidden" />,
-            },
+            { value: "form", label: t("views.form"), icon: List },
+            { value: "code", label: t("views.code"), icon: Code },
           ]}
           onChange={(next) => setPreferences({ tableView: next })}
         />
       )}
       {language === "csv" && (
-        <Segmented
+        <ViewSwitch
           label={t("views.csv")}
-          size="sm"
           value={csvView}
           options={[
-            {
-              value: "table",
-              label: t("views.rows"),
-              icon: <Table aria-hidden className="@max-5xl:hidden" />,
-            },
-            {
-              value: "source",
-              label: t("views.source"),
-              icon: <Code aria-hidden className="@max-5xl:hidden" />,
-            },
+            { value: "table", label: t("views.rows"), icon: Table },
+            { value: "source", label: t("views.source"), icon: Code },
           ]}
           onChange={(next) => setPreferences({ csvView: next })}
         />
       )}
       {markdown && (
-        <Segmented
+        <ViewSwitch
           label={t("views.markdown")}
-          size="sm"
           value={markdownView}
           options={[
-            {
-              value: "source",
-              label: t("views.source"),
-              icon: <Code aria-hidden className="@max-5xl:hidden" />,
-            },
-            {
-              value: "split",
-              label: t("views.split"),
-              icon: <Columns2 aria-hidden className="@max-5xl:hidden" />,
-            },
-            {
-              value: "preview",
-              label: t("views.preview"),
-              icon: <Eye aria-hidden className="@max-5xl:hidden" />,
-            },
+            { value: "source", label: t("views.source"), icon: Code },
+            { value: "split", label: t("views.split"), icon: Columns2 },
+            { value: "preview", label: t("views.preview"), icon: Eye },
           ]}
           onChange={(next) => setPreferences({ markdownView: next })}
         />
