@@ -251,10 +251,6 @@
       "disabled": "Ce compte est désactivé. Demandez à un administrateur."
     }
   },
-  "desktop": {
-    "download": "Télécharger l'application bureau",
-    "short": "Application bureau"
-  },
   "disk": {
     "server": "Serveur",
     "lowRow": "Le disque du serveur est presque plein : il reste {{free}} Go sur {{total}} Go.",
