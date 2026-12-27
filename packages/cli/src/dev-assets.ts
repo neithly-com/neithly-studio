@@ -5,8 +5,9 @@ import { gunzipSync } from "node:zlib";
 import type { RuntimeFile } from "@repo/extensions/project-runtime";
 import { runtimeFiles } from "@repo/extensions/runtime-files";
 
-import { type DevAssets, temporaryBase } from "#src/dev";
+import { type DevAssets } from "#src/dev";
 import { EMBEDDED_BASE, EMBEDDED_SDK } from "#src/dev-assets-embedded";
+import { temporaryBase } from "#src/dev-process";
 
 /** What `extension dev` makes a project from: carried by the built command, read from the tool's sources otherwise. */
 const SKIPPED = new Set(["node_modules", ".turbo", "dist", ".venv", "__pycache__"]);

@@ -24,6 +24,7 @@ import {
 } from "./lock";
 import { messageText } from "./messages";
 import { eventConstant, nodeFunction, nodesObject } from "./node-names";
+import { packageManifest } from "./package-manifest";
 import { type Plan, planKey } from "./plan";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { readLocales, sayIn, type Words } from "./screens";
@@ -282,26 +283,6 @@ function dbRegistry(
     ...(lines.length === 0 ? ["export {};"] : []),
     "",
   ].join("\n");
-}
-
-/** The package.json of the package of an extension in the project, with a `tsconfig.json` or not. */
-function packageManifest(
-  slug: string,
-  dependencies: Record<string, string>,
-  tsconfig: string | undefined,
-) {
-  return json({
-    name: `@repo/${slug}`,
-    private: true,
-    type: "module",
-    exports: { "./*": "./*.ts" },
-    dependencies: Object.fromEntries(
-      Object.entries(dependencies).sort(([a], [b]) => (a < b ? -1 : 1)),
-    ),
-    ...(tsconfig === undefined
-      ? {}
-      : { devDependencies: { "@repo/tsconfig": "workspace:*", "@types/node": "catalog:" } }),
-  });
 }
 
 /** Whether a file of a plan goes to the project, for the kinds of its applications. */
@@ -762,7 +743,10 @@ export function planInstall(input: InstallInput): InstallResult {
     ...(tables.length > 0 ? { "drizzle-orm": "catalog:" } : {}),
     ...Object.fromEntries([...framework, ...Object.keys(wanted)].map((name) => [name, "catalog:"])),
   };
-  changes.set(`${folder}/package.json`, packageManifest(slug, packageDependencies, tsconfig));
+  changes.set(
+    `${folder}/package.json`,
+    packageManifest(slug, packageDependencies, tsconfig, extension.language),
+  );
   const configPath = `${folder}/tsconfig.json`;
   if (tsconfig !== undefined) {
     changes.set(configPath, json({ extends: tsconfig, include: ["src"] }));

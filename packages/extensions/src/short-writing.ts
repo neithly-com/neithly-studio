@@ -24,6 +24,9 @@ export const isShortWriting = (text: string) =>
 /** `table("users", …)`, not `snakeCase.table("basic_auth_users", …)`, which says its whole name. */
 const SHORT_TABLE = /(?<![.\w$])(table\s*\(\s*)(["'`])([a-z][a-z0-9_]*)\2/g;
 
+/** Whether a file declares its table with the short `table`, whose `secret` columns the tool reads. */
+export const isShortTable = (text: string) => FROM_TABLE.test(text);
+
 /** What starts the name of each table of the extension `slug`: `basic_auth_`. */
 export const tablePrefix = (slug: string) => `${slug.replaceAll("-", "_")}_`;
 

@@ -148,6 +148,23 @@ function applied(
   return next;
 }
 
+describe("the package of an extension in a project", () => {
+  const packageOf = (language?: string) => {
+    const extension = extensionSchema.parse({ ...manifest, ...(language ? { language } : {}) });
+    const { after } = install(PROJECT, SHORT, { extension });
+    return JSON.parse(after[`packages/${KEY}/package.json`]!) as Record<string, unknown>;
+  };
+
+  it("says the language of its texts, which the editor translates its nodes from", () => {
+    expect(packageOf("fr")["neithly-studio"]).toEqual({ language: "fr" });
+  });
+
+  it("stays as it was for an extension in English", () => {
+    expect(packageOf("en")).toEqual(packageOf());
+    expect(packageOf()).not.toHaveProperty("neithly-studio");
+  });
+});
+
 describe("building an extension in short functions", () => {
   it("gives the plans of the same extension in the older writing", () => {
     const short = buildPlans(definition, SHORT);
