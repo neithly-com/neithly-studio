@@ -39,7 +39,7 @@ export class PeopleAccessService {
       const ids: string[] = [];
       for (const event of eventsOf(change, where)) {
         const line = { ...event, accountId: by.id, email: by.email, userAgent };
-        ids.push(await this.log.note(line, tx as unknown as Db));
+        ids.push(await this.log.note(line, tx));
       }
       return ids;
     });

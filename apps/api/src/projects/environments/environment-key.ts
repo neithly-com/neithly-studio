@@ -1,9 +1,7 @@
-import { type Db, environmentsTable } from "@repo/db";
+import { type Db, type Tx, environmentsTable } from "@repo/db";
 import { eq } from "drizzle-orm";
 
 import type { Binding, KeyVault } from "#src/projects/repository/key-vault";
-
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** The key of an environment, opened, with the addresses it may go to and when it was given. */
 export interface EnvironmentKey {
