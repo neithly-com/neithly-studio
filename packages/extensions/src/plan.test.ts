@@ -108,6 +108,28 @@ describe("the plan of an extension", () => {
     ]);
   });
 
+  it("takes an action on a person in a file of its own, and nothing else there", () => {
+    const plan = (at: string, file: string) =>
+      problemsOfPlan(
+        {
+          plan: 1,
+          settings: {},
+          operations: [
+            { op: "files", paths: [file] },
+            { op: "hook", at, file },
+          ],
+        },
+        "basic-auth",
+      );
+    expect(plan("api.person-action@1", "link.action.ts")).toEqual([]);
+    expect(plan("api.person-action@1", "link.hook.ts")).toEqual([
+      "operations.1.file: a hook is in a file ending .action.ts",
+    ]);
+    expect(plan("api.request@1", "link.action.ts")).toEqual([
+      "operations.1.file: a hook is in a file ending .hook.ts",
+    ]);
+  });
+
   it("says a hook in a file that is not one, and a route or table there twice", () => {
     const other = planSchema.parse(
       withOperation({ op: "hook", at: "nestjs.imports@1", file: "src/password.ts" }),

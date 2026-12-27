@@ -48,6 +48,8 @@ export const TEAMS = {
     "src/members.table.ts",
     "src/client-id.provider.ts",
     "src/me.route.ts",
+    "src/invite.action.ts",
+    "src/email.hook.ts",
   ],
 };
 

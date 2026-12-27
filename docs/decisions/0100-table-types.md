@@ -217,7 +217,35 @@ export default action(
   the extension is, and cut again on screen), and set apart from the sentences of the tool.
 - The server checks who may do it and writes the activity, before the code of the extension runs.
 
-The exact names (`action`, `on`, `allows`, `keeps`) are settled when it is built (#1956).
+How it is built (#1956), revision 31 of the admin API:
+
+```mermaid
+sequenceDiagram
+  actor A as Admin of the tool
+  participant T as Neithly Studio
+  participant P as API of the project
+  participant E as Extension
+  A->>T: Opens the row of a person, tab « Extensions »
+  T->>P: GET people/extensions
+  P->>E: What do you know of them?
+  E-->>P: « No password », and its actions
+  P-->>T: One line per extension
+  A->>T: « Create an access link », types « Production »
+  T->>T: Checks the role, writes the activity
+  T->>P: POST people/actions
+  P->>E: Runs the action on the row
+  E-->>A: The link, shown once and kept nowhere
+```
+
+- **Two hook points, not a new kind of operation**: `api.person-status@1` (`hook.personStatus`, in a `*.hook.ts`)
+  and `api.person-action@1` (`action`, in a `*.action.ts`). The permissions, the add window and the lock treat them as
+  any hook, so the format of the lock does not change.
+- **The names stay** `action`, `on`, `allows`, `keeps`. An action gives back `status`, `detail` and `copy`, the value to
+  copy. `throw error(…)` refuses with a sentence for the person who asked.
+- **The texts come from the application that runs**, not from the branch: what is shown is what the code deployed there
+  does. They are written as a string or `{ en, fr }`; `locales/` does not translate them.
+- The name in English makes the address of an action, so two actions of an extension have two names: `build` says it.
+- A status that fails or takes more than 3 seconds says so on its own line, and hides no other.
 
 ### Existing projects
 
