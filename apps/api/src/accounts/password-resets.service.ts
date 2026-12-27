@@ -12,7 +12,7 @@ import { hashPassword } from "#src/accounts/passwords";
 import { makeResetLink } from "#src/accounts/reset-link";
 import { SecurityLog } from "#src/accounts/security-log";
 import { DB } from "#src/database";
-import { refuse } from "#src/refusals";
+import { found } from "#src/refusals";
 
 /**
  * The links that reset a password (ADR 0061). There is no email in the tool yet, so an admin
@@ -39,17 +39,19 @@ export class PasswordResetsService {
 
   /** For the page of the link: whose it is. One answer for a link unknown, used or ended. */
   async read(token: string) {
-    const [row] = await this.db
-      .select({ email: accountsTable.email })
-      .from(passwordResetsTable)
-      .innerJoin(accountsTable, eq(accountsTable.id, passwordResetsTable.accountId))
-      .where(
-        and(
-          eq(passwordResetsTable.tokenHash, invitationHashOf(token)),
-          gt(passwordResetsTable.expiresAt, sql`now()`),
+    const row = found(
+      await this.db
+        .select({ email: accountsTable.email })
+        .from(passwordResetsTable)
+        .innerJoin(accountsTable, eq(accountsTable.id, passwordResetsTable.accountId))
+        .where(
+          and(
+            eq(passwordResetsTable.tokenHash, invitationHashOf(token)),
+            gt(passwordResetsTable.expiresAt, sql`now()`),
+          ),
         ),
-      );
-    if (!row) throw refuse.notFound("reset_invalid", "This link is no longer valid");
+      "resetInvalid",
+    );
     return row;
   }
 
@@ -60,16 +62,18 @@ export class PasswordResetsService {
   async use(body: z.output<typeof resetPasswordSchema>, userAgent: string | null) {
     const passwordHash = await hashPassword(body.password);
     const account = await this.db.transaction(async (tx) => {
-      const [used] = await tx
-        .delete(passwordResetsTable)
-        .where(
-          and(
-            eq(passwordResetsTable.tokenHash, invitationHashOf(body.token)),
-            gt(passwordResetsTable.expiresAt, sql`now()`),
-          ),
-        )
-        .returning();
-      if (!used) throw refuse.notFound("reset_invalid", "This link is no longer valid");
+      const used = found(
+        await tx
+          .delete(passwordResetsTable)
+          .where(
+            and(
+              eq(passwordResetsTable.tokenHash, invitationHashOf(body.token)),
+              gt(passwordResetsTable.expiresAt, sql`now()`),
+            ),
+          )
+          .returning(),
+        "resetInvalid",
+      );
       const [row] = await tx
         .select()
         .from(accountsTable)

@@ -11,9 +11,12 @@ import { Consequence } from "#src/components/confirmation";
 export function AddressChanges({
   changes,
   prefix,
+  cause = "update",
 }: {
   changes: ExtensionPreview["addressChanges"];
   prefix: string | null;
+  /** What rewrites the runtime: the sentences say it, the table does not change. */
+  cause?: "update" | "remove" | "routes";
 }) {
   const { t } = useTranslation("extensions");
   if (changes.length === 0) return null;
@@ -24,7 +27,7 @@ export function AddressChanges({
       title={t("add.addressChanges.title", { count: changes.length })}
     >
       <div className="flex flex-col gap-2">
-        <p>{t("add.addressChanges.why", { prefix: prefix ?? "" })}</p>
+        <p>{t(`add.addressChanges.why_${cause}`, { prefix: prefix ?? "" })}</p>
         <table className="w-full overflow-hidden rounded-lg border text-xs">
           <thead>
             <tr className="border-b text-muted-foreground uppercase">
@@ -62,7 +65,7 @@ export function AddressChanges({
             ))}
           </tbody>
         </table>
-        <p className="text-muted-foreground">{t("add.addressChanges.stay")}</p>
+        <p className="text-muted-foreground">{t(`add.addressChanges.stay_${cause}`)}</p>
       </div>
     </Consequence>
   );

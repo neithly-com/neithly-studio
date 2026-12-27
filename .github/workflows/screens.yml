@@ -1,0 +1,70 @@
+name: Screens
+
+# The screens of the console in images, before and after a change (docs/dev/screens.md). On demand
+# only: it takes two installs and two runs of the console in a browser, and the CI is shared. Run it
+# on a branch that splits or restyles a screen: it takes the images on `base` (dev by default), then
+# compares this branch with them, and keeps the images that differ.
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: The commit or branch that the images are taken on first.
+        default: dev
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  # Outside both checkouts, so that the second one does not delete what the first one took.
+  SCREENS_DIR: ${{ github.workspace }}/../screens
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: head
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.base }}
+          path: base
+
+      - uses: ./head/.github/actions/setup-pnpm
+        with:
+          directory: head
+
+      - name: Install the browsers
+        uses: ./head/.github/actions/install-browsers
+        with:
+          workspace: "@repo/web"
+          cli: apps/web/node_modules/playwright/cli.js
+          browsers: chromium
+
+      # The base may predate the tool that takes the images: it takes them with the one of this branch.
+      - name: Images on the base
+        working-directory: base
+        run: |
+          rm -rf apps/web/src/screens
+          cp -r ../head/apps/web/src/screens apps/web/src/screens
+          cp ../head/apps/web/vitest.screens.config.ts apps/web/
+          pnpm install --frozen-lockfile
+          pnpm turbo run generate --filter=@repo/web
+          pnpm --filter @repo/web screens:update
+
+      - name: Compare this branch with them
+        working-directory: head
+        run: |
+          pnpm turbo run generate --filter=@repo/web
+          pnpm --filter @repo/web screens
+
+      - name: Keep what differs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens-diff
+          path: ${{ env.SCREENS_DIR }}/diff
+          if-no-files-found: ignore

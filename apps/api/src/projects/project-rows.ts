@@ -2,7 +2,7 @@ import { applicationsTable, type Db, environmentsTable, projectsTable } from "@r
 import { servesAdmin } from "@repo/schemas";
 import { and, asc, eq, isNull } from "drizzle-orm";
 
-import { refuse } from "#src/refusals";
+import { found, missing } from "#src/refusals";
 
 // What several services read of a project: one query each, so that they cannot drift apart.
 
@@ -24,7 +24,7 @@ export async function holdProject(tx: Tx, projectId: string) {
 /** As {@link holdProject}, refusing a project that is not there. */
 export async function lockProject(tx: Tx, projectId: string) {
   if (!(await holdProject(tx, projectId))) {
-    throw refuse.notFound("no_such_project", "No such project");
+    throw missing("project");
   }
 }
 
@@ -45,15 +45,15 @@ export async function apisOf(db: Db | Tx, projectId: string) {
 
 /** One environment of a project, by its row: 404 for one that is not there. */
 export async function environmentOf(db: Db, projectId: string, environmentId: string) {
-  const [environment] = await db
-    .select()
-    .from(environmentsTable)
-    .where(
-      and(eq(environmentsTable.id, environmentId), eq(environmentsTable.projectId, projectId)),
-    );
-  if (!environment) {
-    throw refuse.notFound("no_such_environment", "No such environment in this project");
-  }
+  const environment = found(
+    await db
+      .select()
+      .from(environmentsTable)
+      .where(
+        and(eq(environmentsTable.id, environmentId), eq(environmentsTable.projectId, projectId)),
+      ),
+    "environment",
+  );
   return environment;
 }
 
@@ -61,7 +61,7 @@ export async function environmentOf(db: Db, projectId: string, environmentId: st
 export async function devEnvironmentOf(db: Db, projectId: string, environmentId: string) {
   const environment = await environmentOf(db, projectId, environmentId);
   if (!environment.deployedByTool) {
-    throw refuse.notFound("not_deployed_by_tool", "The tool does not deploy this environment");
+    throw missing("notDeployedByTool");
   }
   return environment;
 }

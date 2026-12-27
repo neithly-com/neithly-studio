@@ -1,4 +1,5 @@
 import { normalRoute } from "@repo/element-index";
+import { SDK_FOLDER } from "@repo/extensions/apply";
 
 /** An extension of the project whose routes answer at another address once the runtime is rewritten. */
 export type AddressChange = { extension: string; routes: number; before: string; after: string };
@@ -15,14 +16,15 @@ export function addressChanges(
   options: {
     prefix: string | null;
     rewritten: boolean;
-    added?: string;
+    /** The extensions this operation adds or removes: no address of theirs to say. */
+    except?: readonly string[];
     nameOf: (slug: string) => string;
   },
 ): AddressChange[] {
   const { prefix } = options;
   if (prefix === null || !options.rewritten) return [];
   return Object.entries(extensions).flatMap(([slug, locked]) =>
-    slug === options.added || locked.routes.length === 0
+    options.except?.includes(slug) || locked.routes.length === 0
       ? []
       : [
           {
@@ -32,5 +34,19 @@ export function addressChanges(
             after: normalRoute(prefix, locked.baseAddress ?? ""),
           },
         ],
+  );
+}
+
+/**
+ * Whether an operation rewrites the copy of the runtime that the project holds: its routes file,
+ * which carries the rule of the prefix, is among the files that change and was already there.
+ */
+export function runtimeRewritten(
+  changes: readonly { path: string; content: string | null }[],
+  existing: ReadonlySet<string>,
+) {
+  const routes = `${SDK_FOLDER}/src/nestjs/extension-routes.ts`;
+  return changes.some(
+    (change) => change.path === routes && change.content !== null && existing.has(change.path),
   );
 }

@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { refuse } from "#src/refusals";
+import { found, MISSING, missing, refuse } from "#src/refusals";
 
 const WEB = join(import.meta.dirname, "../../web/src/locales");
 
@@ -26,6 +26,8 @@ function thrown() {
     for (const match of text.matchAll(pattern)) codes.set(match[1]!, path);
     for (const match of text.matchAll(classes)) codes.set(match[1]!, path);
   }
+  // The "not found" with a fixed sentence are said once, in the table of `missing`.
+  for (const [code] of Object.values(MISSING)) codes.set(code, "refusals.ts");
   return codes;
 }
 
@@ -59,5 +61,31 @@ describe("refuse", () => {
       const missing = [...codes.keys()].filter((code) => !(code in words.refusal));
       expect(missing, `${language}: codes the console does not say`).toEqual([]);
     }
+  });
+});
+
+describe("missing and found", () => {
+  it("says a not found the way refuse.notFound does", () => {
+    expect(missing("project").getResponse()).toEqual(
+      refuse.notFound("no_such_project", "No such project").getResponse(),
+    );
+    expect(missing("environment").getStatus()).toBe(404);
+  });
+
+  it("gives the first row of a list, or the value itself", () => {
+    expect(found([{ id: "a" }, { id: "b" }], "project")).toEqual({ id: "a" });
+    expect(found({ id: "c" }, "project")).toEqual({ id: "c" });
+    expect(found(0, "project")).toBe(0);
+  });
+
+  it("refuses an empty list, no value, or a value that is null", () => {
+    expect(() => found([], "image")).toThrow(missing("image"));
+    expect(() => found(undefined, "view")).toThrow(missing("view"));
+    expect(() => found(null, "passkey")).toThrow(missing("passkey"));
+  });
+
+  it("keeps each code once, with its English sentence", () => {
+    const codes = Object.values(MISSING).map(([code]) => code);
+    expect(new Set(codes).size).toBe(codes.length);
   });
 });

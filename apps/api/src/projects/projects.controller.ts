@@ -58,11 +58,7 @@ import {
   adminStepStatsSchema,
   adminTablesSchema,
   adminWorkflowsSchema,
-  applicationSchema,
   callProblemsQuerySchema,
-  applicationsReadSchema,
-  createApplicationSchema,
-  createdApplicationSchema,
   createProjectSchema,
   deleteRowsSchema,
   environmentErrorSchema,
@@ -79,7 +75,6 @@ import {
   projectImageSchema,
   projectSchema,
   projectsSchema,
-  renameApplicationSchema,
   renameProjectSchema,
   LOG_LEVELS,
   METRIC_WINDOWS,
@@ -103,7 +98,6 @@ import { z } from "zod";
 
 import { ProjectAccess } from "#src/accounts/project-access";
 import { AdminRole, ForReaders, type SignedInRequest } from "#src/accounts/signed-in.guard";
-import { ApplicationsService } from "#src/projects/applications.service";
 import { AdminClient, EnvironmentErrorFilter } from "#src/projects/environments/admin-client";
 import { documentationPage } from "#src/projects/environments/documentation-page";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
@@ -113,7 +107,7 @@ import { invalid, OnAProject } from "#src/projects/on-a-project";
 import { ProjectsService } from "#src/projects/projects.service";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
-import { refuse } from "#src/refusals";
+import { missing, refuse } from "#src/refusals";
 
 /** The most runs the platform asks for in a page. */
 const MAX_RUNS_PER_PAGE = 100;
@@ -131,7 +125,6 @@ interface ImageAnswer extends HeadersAnswer {
   status(code: number): unknown;
 }
 const environmentParams = projectParams.extend({ environmentId: z.uuid() });
-const applicationParams = projectParams.extend({ applicationId: z.uuid() });
 const runParams = environmentParams.extend({ runId: z.uuid() });
 const deploymentParams = environmentParams.extend({ applicationId: z.uuid() });
 const stepParams = runParams.extend({ key: z.string().min(1) });
@@ -303,7 +296,6 @@ export class ProjectsController {
     @Inject(AdminClient) private readonly admin: AdminClient,
     @Inject(EnvironmentHealthService) private readonly health: EnvironmentHealthService,
     @Inject(RepositoryService) private readonly repositories: RepositoryService,
-    @Inject(ApplicationsService) private readonly applications: ApplicationsService,
     @Inject(EnvironmentVariablesService)
     private readonly variables: EnvironmentVariablesService,
     @Inject(ProjectAccess) private readonly access: ProjectAccess,
@@ -409,76 +401,6 @@ export class ProjectsController {
   ) {
     const reach = await this.access.reachOf(request.account);
     return this.projects.rename(projectId, body, reach);
-  }
-
-  /**
-   * The applications of the project, read again in the folders `apps/*` of the default branch of
-   * its repository: a new folder takes a row, a row whose folder is gone stays, said missing.
-   * Without a repository, or with no executor answering, they are as last read.
-   */
-  @Get(":projectId/applications")
-  @OnAProject("No such project", "projectId")
-  @SerializeOptions({ schema: applicationsReadSchema })
-  @ApiOkResponse({ standardSchema: applicationsReadSchema.meta({ id: "ApplicationsRead" }) })
-  readApplications(
-    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
-  ) {
-    return this.applications.read(projectId);
-  }
-
-  /**
-   * A new application (« Nouvelle application »): the files of its folder `apps/<slug>`, made from
-   * the model of an API, as drafts of `branch`, all or none, and its row, « À venir » until the
-   * default branch has its folder.
-   */
-  @Post(":projectId/applications")
-  @OnAProject("No such project, repository or branch", "projectId")
-  @SerializeOptions({ schema: createdApplicationSchema })
-  @ApiCreatedResponse({
-    standardSchema: createdApplicationSchema.meta({ id: "CreatedApplication" }),
-  })
-  @ApiConflictResponse({
-    description:
-      "The project has an application of that name or identifier, or 12 already; the branch is a protected environment's (branch_protected), or has the folder or a draft in it (file_exists): nothing is made",
-  })
-  @ApiServiceUnavailableResponse({ description: "The executor does not answer" })
-  createApplication(
-    @Param({ schema: projectParams }) { projectId }: z.output<typeof projectParams>,
-    @Body({ schema: createApplicationSchema }) body: z.output<typeof createApplicationSchema>,
-  ) {
-    return this.applications.create(projectId, body);
-  }
-
-  /** Its name and its group: its identifier and its type are its folder's. */
-  @Patch(":projectId/applications/:applicationId")
-  @OnAProject("No such application in this project", "projectId", "applicationId")
-  @SerializeOptions({ schema: applicationSchema })
-  @ApiOkResponse({ standardSchema: applicationSchema.meta({ id: "Application" }) })
-  @ApiConflictResponse({ description: "The project has an application of that name" })
-  renameApplication(
-    @Param({ schema: applicationParams }) params: z.output<typeof applicationParams>,
-    @Body({ schema: renameApplicationSchema }) body: z.output<typeof renameApplicationSchema>,
-  ) {
-    return this.projects.renameApplication(params.projectId, params.applicationId, body);
-  }
-
-  /** An application whose folder the default branch no longer has. */
-  @Delete(":projectId/applications/:applicationId")
-  @HttpCode(204)
-  @OnAProject("No such application in this project", "projectId", "applicationId")
-  @ApiNoContentResponse({ description: "Removed: every environment forgets its address and key" })
-  @ApiForbiddenResponse({
-    description: "Only an admin removes an application that Production deploys",
-  })
-  @ApiConflictResponse({
-    description: "The default branch has its folder: delete the folder first",
-  })
-  async deleteApplication(
-    @Param({ schema: applicationParams }) params: z.output<typeof applicationParams>,
-    @Req() request: SignedInRequest,
-  ) {
-    const isAdmin = !request.account || request.account.role === "admin";
-    await this.applications.remove(params.projectId, params.applicationId, { isAdmin });
   }
 
   @Delete(":projectId")
@@ -949,7 +871,7 @@ export class ProjectsController {
       (item) => item.applicationId === params.applicationId,
     );
     if (!(deployed && servesAdmin(deployed))) {
-      throw refuse.notFound("no_api_deployed", "No API of this id is deployed in this environment");
+      throw missing("apiDeployed");
     }
     // A production API opens its documentation to its admin key only: sent in the header, as the
     // admin API takes it. None kept (or one that no longer fits the address): asked without, as an
