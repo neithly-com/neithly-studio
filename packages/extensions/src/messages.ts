@@ -151,6 +151,8 @@ export const TEMPLATES = {
   elementLocked: "{{id}} cannot be turned off: {{name}} needs it",
   newPersonField:
     "{{table}} has no column for {{field}}, which every way to sign in sends: choose one, or add it",
+  newPersonSent:
+    "{{file}} sends {{field}} to the workflow New person, which does not take it: add it to the input of the workflow, or stop sending it",
   newPersonNotWritten: "The workflow New person cannot be written: {{reason}}",
 };
 
