@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkNewWorkflow,
   controllerOf,
+  controllerPlaceIn,
   controllerPlaceOf,
   controllersOf,
   createController,
@@ -744,6 +745,35 @@ import { OrdersController } from "#src/orders/orders.controller";
         listed: true,
       },
     ]);
+  });
+
+  it("gives the route of a new workflow its summary, as the documentation of that route alone", () => {
+    const files = written(
+      notify({ ...POST, summary: "Notify the carrier" } as NewWorkflow["trigger"]),
+      { path: ORDERS, text: ordersModule },
+      { ...controllerPlaceOf("apps/api/src/orders", "Refunds")!, text: undefined },
+    );
+    const controller = files.find((file) => file.path.endsWith("refunds.controller.ts"))!;
+    expect(controller.text).toContain('@ApiOperation({ summary: "Notify the carrier" })');
+    expect(controller.text).toContain("import { ApiOperation");
+  });
+
+  it("finds the controller a file declares, with other decorators after @Controller", () => {
+    const path = "apps/api/src/orders/refunds.controller.ts";
+    expect(
+      controllerPlaceIn(path, '@Controller("refunds")\nexport class RefundsController {}'),
+    ).toEqual({
+      path,
+      className: "RefundsController",
+      listed: false,
+    });
+    expect(
+      controllerPlaceIn(
+        path,
+        '@Controller("refunds")\n@ApiTags("refunds")\n@UseGuards(Guard)\nexport class RefundsController {}',
+      )?.className,
+    ).toBe("RefundsController");
+    expect(controllerPlaceIn(path, "export class Plain {}")).toBeUndefined();
   });
 
   it("writes the prefix of a controller made with a new workflow", () => {

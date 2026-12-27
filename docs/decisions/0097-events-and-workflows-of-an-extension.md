@@ -1,7 +1,8 @@
 # 0097. Events and workflows brought by an extension
 
 Date: 26 December 2026. Status: accepted, steps 1 (events, #1938) and 2 (workflows,
-#1939) built but for the lines of the preview, step 3 not yet (#1940; task #1856, feature #1849).
+#1939) built but for the lines of the preview, step 3 (#1940) built. The point
+`workflow.definitions@1` is declared with those lines (task #1856, feature #1849).
 
 The owner approved the writing on the author's side on 25 December 2026, and the diagram below on
 26 December 2026. This record lifts the refusal of the
@@ -80,7 +81,8 @@ workflow off then apply to them with no code of their own.
   });
   ```
 
-  `check` compares each workflow with the last version published. When a key is gone and another
+  `check` compares each workflow with the version before, read in the git history of the author as for the
+  names an update loses (#1970): the command needs no network. When a key is gone and another
   has come in its place, it says so and gives the `key` to paste. An author who does not listen puts no
   run in danger: the change is then a breaking one, and the old code is kept (below).
 
@@ -173,7 +175,8 @@ extension uses only its own events in this version. Those of another extension c
   cover the workflows of the project too, is #1883.
 - **`step`** gives its function `idempotencyKey` and `attempt`, to pass to the service called.
 - **`db`** in a workflow works inside a step only. Outside, it throws: that code runs again at each
-  resume, and would write again.
+  resume, and would write again. So do the services of ADR 0104: `email.send` between two steps would send
+  its e-mail again.
 - **`every`** is a closed list, typed: `"minute"`, `"5 minutes"` (a divisor of 60), `"hour"`, `"day at 8:00"`,
   `"monday at 8:00"`, `"month on 1 at 8:00"`. It becomes the cron expression of ADR 0077. `timezone` is `UTC`
   when left out, and the preview shows it. The type leaves the minutes of a time open (`8:75` compiles): every
@@ -184,21 +187,23 @@ extension uses only its own events in this version. Those of another extension c
 The rule of ADR 0022 holds, and **the tool sets the version, not the author**. The project is the
 right place to decide: it may skip versions of the extension, and may have edited its files.
 
-1. At an update, the tool compares each workflow of the branch as it is, edits of the person
-   included, with the result of the three-way merge. The element index learns to read `workflow(…)` as it
-   reads a class, and `compareVersions` then says what breaks a run: a step removed, moved or changed,
-   a wait changed, a condition changed.
+1. At an update, the tool compares each workflow of the branch as it is committed, edits of the person
+   included, with the result of the three-way merge. What a run does again is compared: all the code around
+   the steps, with the files it uses. A step removed, moved or put under another key, a wait or a
+   condition changed breaks it; what a step does is left out. As built, `packages/extensions`
+   (`workflow-versions.ts`) compares it, not the element index as first written here: a run of an extension
+   replays functions of other files, which `compareVersions` does not follow.
 2. A compatible change, a displayed text included, keeps the version: the runs under way go on.
 3. Otherwise the version goes up by one, and the old code stays in
    `packages/<key>/kept/thank-customer.v1/`: the workflow and the files of the package it
-   imports, but its tables and events, which it goes on importing from the package. The number is in the lock, not in the code, so `keepVersion` gets a second form for it.
+   imports, but its tables and events, which it goes on importing from the package. The number is in the lock, not in the code.
 4. **In doubt, it is breaking**: when the tool cannot follow the code (`step` handed to another function), or
    when a file changed that the workflow uses outside of a step, since that code runs again at each resume.
 5. A workflow that the new release no longer has, or whose file was renamed, is kept at its last version with
    nothing to start it: its runs end, and no new one is created.
 6. The same comparison is made at the commit of a file edited by hand in the project, the resolution of a
-   conflict left by the merge included: the version is decided on what is committed. The checks of the
-   project make it too, for a commit made outside of the tool.
+   conflict left by the merge included: the version is decided on what is committed. The API writes the
+   old code and the number with that commit. A commit made outside of the tool is not checked yet (#1995).
 
 The element index reads no node nor workflow in `kept/`, so that they are not offered twice. It reads the events a
 release dropped (below), to name the triggers that still use one, and the editor does not offer them.
@@ -262,7 +267,7 @@ the same in both. A test will hold it.
 - `settings` are read again when a run resumes: a run may see a setting change between two steps.
 - The content of an event is kept in the database for the duration of ADR 0085, personal data
   included. The guide for authors says to send an id rather than a whole record.
-- Kept code takes room in the project until its runs are over. Removing it is suggested, never done
+- Kept code takes room in the project until its runs are over. Removing it is suggested (#1996), never done
   alone, as ADR 0022 says.
 - Not included: `waitFor` in an extension (#1881), a schedule the person changes after the install (#1882), a
   key on `emit` (#1883), starting on an event of another extension (#1857), running a workflow in `testExtension` (#1858).
@@ -277,8 +282,10 @@ Each is a pull request, once #1851 and #1852 are in `dev`:
    lines). Tested in a generated project whose process is killed during a step and during a sleep. The tool does
    not declare `workflow.definitions@1` yet, so every install of one is still refused, a plan written by hand
    included.
-3. **Updates and removals**: versions, kept code, `check` against the last version published, then the
-   point is declared.
+3. **Updates and removals**: versions, kept code, `check` against the last version published. Tested in a
+   generated project updated while a run waits, then without the extension and with it again. The point is
+   declared with the lines of the preview of step 2: nothing that starts by itself is installed before the
+   preview says so.
 
 ## Decision diagram
 

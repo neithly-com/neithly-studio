@@ -50,10 +50,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
   if (session.isError) {
     return (
       <main className="grid min-h-dvh place-items-center p-6">
-        <PageLoadError
-          detail={errorMessage(session.error as Error)}
-          onRetry={() => session.refetch()}
-        >
+        <PageLoadError detail={errorMessage(session.error)} onRetry={() => session.refetch()}>
           {t("account.unreadable")}
         </PageLoadError>
       </main>
@@ -108,9 +105,9 @@ function useSignedIn() {
 }
 
 /** The key of what a refusal of the session says, in the language of the console. */
-function refusalKeyOf(error: Error & { status?: number }) {
-  if (error.status === 401) return "account.signIn.wrong" as const;
-  if (error.status === 429) return "account.signIn.tooMany" as const;
+function refusalKeyOf(status: number | undefined) {
+  if (status === 401) return "account.signIn.wrong" as const;
+  if (status === 429) return "account.signIn.tooMany" as const;
   return undefined;
 }
 
@@ -176,7 +173,7 @@ function SignIn() {
         await signIn(signInSchema.parse(value));
       } catch (error) {
         const status = statusOf(error);
-        const key = refusalKeyOf(error as Error & { status?: number });
+        const key = refusalKeyOf(status);
         throw key === undefined ? error : Object.assign(new Error(t(key)), { status });
       }
       await signedIn();

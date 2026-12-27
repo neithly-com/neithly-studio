@@ -1,66 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { type InstallInput, LOCK_FILE, planInstall, planRemove, readLock } from "./apply";
-import { buildPlans } from "./build";
-import { extensionSchema } from "./extension";
+import { LOCK_FILE, planRemove, readLock } from "./apply";
 import { withWorkflowsPoint } from "./fixtures";
+import { CLEAN, FILES, KEY, LIST, PROJECT, applied, install } from "./workflows.fixture";
 
 // An extension with workflows (ADR 0097): how the engine of an application is given them.
-
-const KEY = "acme--stripe";
-const SDK = `import { event, workflow } from "@neithly-com/sdk";\n`;
-const PAID = `${SDK}import { z } from "zod";\nexport default event("Payment received", { orderId: z.string() });\n`;
-const THANK = `${SDK}import paid from "./paid.event";\nexport default workflow("Thank", { on: paid }, () => 1);\n`;
-const CLEAN = `${SDK}export default workflow("Clean up", { every: "day at 8:00" }, () => 1);\n`;
-const FILES = { "src/paid.event.ts": PAID, "src/thank.workflow.ts": THANK };
-
-const PROJECT: Record<string, string> = {
-  "pnpm-workspace.yaml": "catalog:\n  zod: ^4.6.7\n",
-  "apps/api/package.json": `{ "name": "api" }\n`,
-  "apps/api/src/app.module.ts": `import { Module } from "@nestjs/common";\n\n@Module({ imports: [] })\nexport class AppModule {}\n`,
-  "apps/api/src/workflows/workflows.module.ts":
-    "export class WorkflowsModule {\n  static forFeature({ events }) {}\n}\n",
-  "packages/workflow/src/registry.ts": "schedule?: string;\n",
-};
-const LIST = "apps/api/src/extensions.ts";
-
-function install(
-  files: Record<string, string>,
-  project = PROJECT,
-  input: Partial<InstallInput> = {},
-) {
-  const result = planInstall({
-    extension: extensionSchema.parse({
-      manifest: 2,
-      kind: "module",
-      id: "acme/stripe",
-      name: "Stripe",
-      version: "1.0.0",
-      targets: ["nestjs"],
-    }),
-    plan: buildPlans({ id: "acme/stripe", targets: ["nestjs"] }, files).plans[0]!.plan,
-    settings: {},
-    apps: [{ folder: "api", kind: "nestjs" }],
-    source: { repository: "acme/stripe", folder: "", commit: "c".repeat(40) },
-    extensionFile: (path) => files[path],
-    projectFile: (path) => project[path],
-    sdkFiles: [{ path: "src/index.ts", content: "export {};\n" }],
-    ...input,
-  });
-  return { ...result, after: applied(project, result.changes) };
-}
-
-function applied(
-  project: Record<string, string>,
-  changes: { path: string; content: string | null }[],
-) {
-  const next = { ...project };
-  for (const { path, content } of changes) {
-    if (content === null) delete next[path];
-    else next[path] = content;
-  }
-  return next;
-}
 
 it("is refused until an update can keep the code of the runs under way", () => {
   const { problems, changes } = install(FILES);

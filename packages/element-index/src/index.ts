@@ -74,8 +74,10 @@ export {
   type ControllerPlace,
   controllerOf,
   controllerPlaceOf,
+  controllerPlaceIn,
   controllersOf,
   createController,
+  listController,
   type Creation,
   createWorkflow,
   routeToWorkflow,
@@ -202,8 +204,10 @@ export {
   indexProject,
   resolveImport,
   serviceProblemsOf,
+  usesWithDrafts,
   withDrafts,
 } from "./project";
+export type { PermissionUse, PermissionUseKind } from "./permission-uses";
 export {
   type FileMove,
   importPattern,
