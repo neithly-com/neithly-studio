@@ -2057,7 +2057,9 @@ describe("adding a module to a project", () => {
     const screen = await renderApp("/extensions?project=boutique&extension=basic-auth");
 
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
-    const dialog = screen.getByRole("dialog", { name: "Mettre à jour Basic Auth dans Boutique" });
+    const dialog = screen.getByRole("dialog", {
+      name: "Mettre à jour Basic Auth de 0.9.0 à 1.0.0",
+    });
     // Picked already: its chip is in the field.
     await expect
       .element(dialog.getByRole("button", { name: "Retirer API principale" }))
@@ -2077,6 +2079,21 @@ describe("adding a module to a project", () => {
       apps: ["api"],
       settings: { registration: false, session: "cookie" },
     });
+
+    // Written, it is still called an update.
+    worker.use(
+      http.post("*/projects/:projectId/extensions/:id", () =>
+        HttpResponse.json(
+          { branch: "main", files: [], extensions: ["basic-auth"] },
+          { status: 201 },
+        ),
+      ),
+    );
+    await dialog.getByRole("button", { name: "Mettre à jour en brouillons" }).click();
+    await expect.element(dialog.getByText(/est ajouté en brouillons sur main/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Fermer" }).last().click();
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    await goOn(dialog);
 
     // No application left: nothing to add, and the sentence that asks for one is said once.
     await dialog.getByRole("button", { name: "Retour" }).click();

@@ -205,8 +205,8 @@ function Loaded({
       label: t("page.tabs.brings"),
       content: <Brings extension={extension} listed={listed} />,
     },
-    // What the extension has on a branch of the project: only when it is a module with settings.
-    ...(extension !== undefined && project !== undefined && extension.planSettings.length > 0
+    // What the extension has on a branch of the project: its applications, settings and services.
+    ...(extension?.type === "module" && project !== undefined
       ? [
           {
             value: "settings" as const,
