@@ -49,8 +49,9 @@ function codeOf(path: string, read: ReadFile) {
 function resolved(file: string, from: string, read: ReadFile) {
   const path = posix.join(posix.dirname(file), from);
   if (path.startsWith("..")) return undefined;
-  const written = path.replace(/\.js$/, ".ts");
-  return [path, `${path}.ts`, `${path}/index.ts`, written].find((each) => read(each) !== undefined);
+  // Without its ending it may be a folder, `./wait` for `wait/index.ts`, which is not to be read.
+  const written = /\.(?:ts|js|json)$/.test(path) ? [path, path.replace(/\.js$/, ".ts")] : [];
+  return [...written, `${path}.ts`, `${path}/index.ts`].find((each) => read(each) !== undefined);
 }
 
 /** The files of the package that `file` runs with, itself included, but its tables and its events. */
@@ -83,8 +84,13 @@ function namesIn(tokens: readonly string[]) {
   const names = new Set<string>();
   for (const [index, token] of tokens.entries()) {
     const field = tokens[index - 1] === "." && tokens[index - 2] !== ".";
-    const words = token.includes("`") ? (token.match(/[\w$]+/g) ?? []) : field ? [] : [token];
-    for (const word of words) if (/^[A-Za-z_$]/.test(word) && !WORDS.has(word)) names.add(word);
+    const words = token.includes("`")
+      ? (token.match(/[\p{ID_Continue}$]+/gu) ?? [])
+      : field
+        ? []
+        : [token];
+    for (const word of words)
+      if (/^[\p{ID_Start}_$]/u.test(word) && !WORDS.has(word)) names.add(word);
   }
   return names;
 }

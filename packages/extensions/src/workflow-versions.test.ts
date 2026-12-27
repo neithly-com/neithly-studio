@@ -125,11 +125,20 @@ describe("the runs under way keep the old code", () => {
     ["in a template", "./wait", "src/wait.ts", "sleep(`${D}d`)"],
     ["spread", "./wait", "src/wait.ts", "sleep(...D)"],
     ["written with the end of its output", "./wait.js", "src/wait.ts", "sleep(D)"],
+    ["of a folder", "./wait", "src/wait/index.ts", "sleep(D)"],
     ["read from data", "./wait.json", "src/wait.json", "sleep(D)"],
   ])("when a value of another file, %s, changed", (_, source, path, use) => {
     const file = `import { D } from "${source}";\n${FILES[FILE]!.replace(`sleep("7d")`, use)}`;
     const at = (value: number) =>
       reader({ ...FILES, [FILE]: file, [path]: `export const D = ${value};\n` });
+    expect(sameRun(FILE, at(1), at(1))).toBe(true);
+    expect(sameRun(FILE, at(1), at(7))).toBe(false);
+  });
+
+  it("when a value named with an accent changed", () => {
+    const file = `import { DÉLAI } from "./wait";\n${FILES[FILE]!.replace(`"7d"`, "DÉLAI")}`;
+    const at = (value: number) =>
+      reader({ ...FILES, [FILE]: file, "src/wait.ts": `export const DÉLAI = ${value};\n` });
     expect(sameRun(FILE, at(1), at(1))).toBe(true);
     expect(sameRun(FILE, at(1), at(7))).toBe(false);
   });
@@ -181,6 +190,15 @@ describe("the code kept for the runs under way", () => {
     expect(kept[`${root}/thank-customer.workflow.ts`]).toContain(`from "./mail/receipt"`);
     expect(kept[`${root}/mail/receipt.ts`]).toContain(`from "../../../../src/orders.table"`);
     expect(kept[`${root}/mail/receipt.ts`]).toContain(`from "./layout"`);
+  });
+
+  it("never reads a folder, which the project refuses to give as a file", () => {
+    const files: Record<string, string> = { [FILE]: `import "./wait";`, "src/wait/index.ts": "" };
+    const read = (path: string) => {
+      if (path === "src/wait") throw new Error("src/wait is not a file");
+      return files[path];
+    };
+    expect(filesOfWorkflow(FILE, read)).toEqual([FILE, "src/wait/index.ts"]);
   });
 
   it("follows a circle of imports once", () => {
