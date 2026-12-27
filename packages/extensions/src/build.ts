@@ -1,7 +1,7 @@
 import { matchesGlob } from "node:path";
 
 import { CODE_TOKENS, isComment } from "./code-text";
-import { eventFileProblem, eventLabel, eventName } from "./event-files";
+import { eventFileProblem, eventLabel } from "./event-files";
 import { slugOf } from "./extension";
 import {
   HOOK_POINT,
@@ -12,10 +12,10 @@ import {
   type PlanOperation,
   planKey,
 } from "./plan";
+import { plannedWorkflows } from "./planned-workflows";
 import { sdkImportProblem, serviceAnswered, servicesAsked } from "./services";
 import { providerName, withTablePrefix } from "./short-writing";
 import { nameProblems } from "./table-names";
-import { readWorkflow } from "./workflow-files";
 
 /**
  * What `neithly-studio extension build` makes of the sources of a module (ADR 0051): a plan per combination
@@ -332,15 +332,7 @@ export function buildPlans(
       } else operations.push({ op: "event", file, label });
       if (problem !== undefined) problems.push(problem);
     }
-    for (const file of of(".workflow.ts")) {
-      const { label, start, problems: found } = readWorkflow(file, files[file]!);
-      problems.push(...found);
-      if (label === undefined || start === undefined) continue;
-      if (!("on" in start)) operations.push({ op: "workflow", file, label, ...start });
-      else if (copied.includes(start.on)) {
-        operations.push({ op: "workflow", file, label, on: eventName(start.on) });
-      } else problems.push(`${file}: it starts on ${start.on}, which is not among its files`);
-    }
+    operations.push(...plannedWorkflows(of(".workflow.ts"), copied, files, problems));
     for (const file of copied) {
       const problem = sdkImportProblem(file, files[file]!);
       if (problem !== undefined) problems.push(problem);
