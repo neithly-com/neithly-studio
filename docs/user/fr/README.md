@@ -23,7 +23,7 @@ son propre code.
 | **Événement**     | Un fait avec un nom et une charge utile, comme `order.shipped`. Il lance ou reprend des runs |
 | **Brouillon**     | Un changement fait dans l'éditeur et pas encore commité                                      |
 
-`Ctrl K` va n'importe où, et `?` liste les raccourcis clavier. Sur une page du guide, `/` y cherche.
+`Ctrl K` va n'importe où (tapez le nom d'un environnement pour atteindre ses pages), et `?` liste les raccourcis clavier. Sur une page du guide, `/` y cherche.
 
 Changer votre mot de passe ou votre adresse, ou supprimer votre compte, redemande votre mot de passe
 actuel. Mot de passe oublié ? Demandez à un administrateur : dans **Administration**, onglet **Personnes**, il vous fait un lien
