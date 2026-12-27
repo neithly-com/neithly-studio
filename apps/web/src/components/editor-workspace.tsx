@@ -36,14 +36,10 @@ import {
 import type { Project, Repository } from "#src/api/generated/api.schemas";
 import { BranchMenu } from "#src/components/branch-menu";
 import { ChangesDialog } from "#src/components/changes-dialog";
-import {
-  ChecksStatus,
-  DevStatus,
-  LockfileStatus,
-  MigrationsStatus,
-} from "#src/components/checks-status";
+import { ChecksStatus, LockfileStatus, MigrationsStatus } from "#src/components/checks-status";
 import { DeleteFileDialog } from "#src/components/delete-file-dialog";
 import { deleteAsDrafts, type DeletionPlan, deletionPlan } from "#src/components/deletion-plan";
+import { DevStatus } from "#src/components/dev-status";
 import { NewPageDialog } from "#src/components/documentation/new-page-dialog";
 import { filesWithDrafts } from "#src/components/documentation/pages";
 import { EditorHome } from "#src/components/editor-home";
