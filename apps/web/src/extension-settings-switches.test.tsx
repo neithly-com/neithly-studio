@@ -151,6 +151,8 @@ describe("the switches of the Settings tab", () => {
     await expect
       .poll(() => applied)
       .toEqual([expect.objectContaining({ off: ["route:POST /auth/forgot"] })]);
+    // Written, it is the new start: nothing is left to apply.
+    await expect.element(apply).toBeDisabled();
   });
 
   it("changes nothing when the switch is put back", async () => {

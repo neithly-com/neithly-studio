@@ -128,6 +128,8 @@ export function BranchSettings({
           ? await addProjectExtension(project.id, extension.id, plan.body)
           : await setProjectServices(project.id, { branch, ...chosen }),
       );
+      // What is written is the new start: the tab is not remounted when only a switch changed.
+      plan.reset();
     } catch (error) {
       const reason = refusal(error, extension.name) ?? repositoryRefusal(error);
       setFailure(t("add.failed", { reason }));
