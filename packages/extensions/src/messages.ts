@@ -91,6 +91,8 @@ const TEMPLATES = {
     "{{name}} {{version}} changes {{field}} in the service {{service}}, which others ask for and answer as it was: it cannot replace the version of the project",
   serviceContent:
     "{{name}} {{version}} changes what the service {{service}} takes or gives, which others ask for and answer as it was: it cannot replace the version of the project",
+  serviceGone:
+    "{{id}} uses the service {{service}}, which its extension would no longer bring: update or remove {{id}} first",
   serviceInUse:
     "{{path}} answers the service {{service}}, which goes with its extension: delete that file first",
   serviceNotRead:

@@ -59,11 +59,28 @@ const isDefaultImport = (tokens: readonly string[], at: number) =>
   /^[\w$]+$/.test(tokens[at] ?? "") &&
   /^(?:from|,)$/.test(tokens[at + 1] ?? "");
 
+/** The names a file imports for their types only: nothing is called by them. */
+function typesOnly(tokens: readonly string[]) {
+  const types = new Set<string>();
+  for (const [at, token] of tokens.entries()) {
+    if (token !== "import" || /^["'(.]/.test(tokens[at + 1] ?? "")) continue;
+    const whole = tokens[at + 1] === "type" && !isDefaultImport(tokens, at + 1);
+    const words = tokens.slice(at + (whole ? 2 : 1), tokens.indexOf("from", at));
+    const said = words.filter((word) => !/^[{}]$/.test(word)).join(" ");
+    for (const each of said.split(",").map((part) => part.trim())) {
+      if (whole || /^type (?!as |$)/.test(each)) types.add(each.split(" ").at(-1) ?? "");
+    }
+  }
+  return types;
+}
+
 /** The names a file imports, each with where from and what it is there. */
 function importedNames(text: string) {
   const tokens = tokensOf(text);
   const defaults = new Set(tokens.filter((_, at) => isDefaultImport(tokens, at)));
-  return [...importsOf(tokens).names].map(([local, from]) => {
+  const types = typesOnly(tokens);
+  const values = [...importsOf(tokens).names].filter(([local]) => !types.has(local));
+  return values.map(([local, from]) => {
     const end = from.lastIndexOf('"#') + 1;
     const name = defaults.has(local) ? "default" : from.slice(end + 1);
     return { local, source: from.slice(0, end), name };
@@ -84,7 +101,7 @@ export function answeredService(path: string, text: string, key: string): string
     const own = ownService(path, taken.source, key);
     if (own !== undefined) return own;
   }
-  const other = keyIn(taken.source);
+  const other = isOwnPublic(path, taken.source) ? key : keyIn(taken.source);
   return other === undefined ? undefined : broughtName(other, dashed(taken.name));
 }
 

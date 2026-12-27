@@ -8,10 +8,10 @@ import type { TableMatch } from "@repo/schemas";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { BranchChanges } from "#src/extensions/branch-changes";
+import { broughtServiceModules } from "#src/extensions/brought-services.fixture";
 import type { GitHub } from "#src/extensions/github";
 import type { MarketplaceService } from "#src/extensions/marketplace.service";
 import {
-  broughtServiceModules,
   badgeModule,
   hashModule,
   hookModule,

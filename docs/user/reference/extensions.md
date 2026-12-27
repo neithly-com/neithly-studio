@@ -346,7 +346,7 @@ export default service("Payments", {
 export { default as payment } from "./src/payment.service";
 ```
 
-Another extension, or yours, asks for it as for those of the tool:
+Another extension asks for it as for those of the tool; yours imports its own file, `import payment from "./payment.service"`:
 
 ```ts
 import { payment } from "#extensions/acme/payment";
@@ -354,7 +354,7 @@ import { payment } from "#extensions/acme/payment";
 const { id } = await payment.charge({ amount: 1200, label: "Order 42" });
 ```
 
-Whoever does it writes a `*.answer.ts` with `export default payment.answer({ … })`, the same import and the same rules as above. The project agrees to it and chooses who answers in the same places, where it reads "Payments" with your extension beside it.
+Whoever does it writes a `*.answer.ts` with `export default payment.answer({ … })`, the import of whoever asks and the same rules as above. The project agrees to it and chooses who answers in the same places, where it reads "Payments" with your extension beside it.
 
 > An extension that brings a service needs `"engines": { "neithly-studio": ">=2026.12.28" }`, and names it in `permissions.services`.
 
@@ -362,7 +362,7 @@ Whoever does it writes a `*.answer.ts` with `export default payment.answer({ …
 - The text and the functions are written in that file, which imports only the SDK and `zod`.
 - Import it by name in each file that uses it. `optional`, `import *` and `export … from` are refused for a service: `payment.available` tells whether someone answers.
 - A new version may only add optional fields. For anything else, bring another service beside it.
-- In a project, it is called `acme--payment.payment`, and its code answers in `src/acme--payment.payment.answer.ts`. The tool writes both.
+- In a project, it is called `acme--payment.payment`, and its code answers in `src/acme--payment.payment.answer.ts`. The tool writes both. An extension that answers it lists that name in `permissions.answers`.
 
 ## Providers, services and the person who calls
 

@@ -42,6 +42,13 @@ export const bringsService = (file: string, text: string) =>
 
 const readService = (text: string) => exportedCall(text, importedAs(text) ?? "service");
 
+/**
+ * What a function or a field may be called: the file to fill in is made of these names. A service
+ * keeps three of them for itself.
+ */
+const isField = (name: string) => /^[A-Za-z_$][\w$]*$/.test(name);
+const isName = (name: string) => isField(name) && !/^(?:answer|available|of)$/.test(name);
+
 /** The functions of a service, each with what it takes and gives; none when its text says otherwise. */
 function functionsOf(content: readonly string[]) {
   const functions = fieldsOf(content);
@@ -51,7 +58,8 @@ function functionsOf(content: readonly string[]) {
     const said = fieldsOf(described);
     const input = said?.get("input");
     const output = said?.get("output");
-    if (!input || !output || said?.size !== 2) return undefined;
+    if (!input || !output || said?.size !== 2 || !isName(name)) return undefined;
+    if (![...(fieldsOf(input)?.keys() ?? [])].every(isField)) return undefined;
     read.set(name, { input, output });
   }
   return read;
@@ -83,7 +91,7 @@ export function serviceFileProblems(file: string, text: string, publicText = "")
   // Its name in a project is the third thing it is given, which the tool writes.
   if (!said?.label || said.more.length > 0 || !functionsOf(said.content)) {
     return [
-      `${file}: no export default service("…", { charge: { input: { … }, output: { … } } }), its text and its functions written there`,
+      `${file}: no export default service("…", { charge: { input: { … }, output: { … } } }), its text and its functions written there, each name a plain word`,
     ];
   }
   const own = ownImport(text);

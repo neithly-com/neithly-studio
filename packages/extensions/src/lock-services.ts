@@ -184,6 +184,13 @@ export function writeAnswers(changes: Changes, lock: Lock, folder: string) {
 }
 
 /**
+ * A file to fill in without the hints of its fields: the service may have gained some since it was
+ * written. Any other comment is of the person.
+ */
+const asWritten = (text: string) =>
+  text.replace(/^\s*\/\/ [\w$]+: async \(\{.*\}\) => \{ … \}$/gm, "").replace(/\s+/g, " ");
+
+/**
  * Lets go of the answers of the project to the services `locked` no longer brings: the file the tool
  * wrote goes, one the person filled in is said, since it would import what is not there any more.
  */
@@ -203,13 +210,24 @@ export function dropAnswers(
         const path = answerFile(folder, service);
         const text = changes.get(path);
         if (text === undefined) return [];
-        if (text === answerTemplate(service, before(`packages/${key}/${file}`))) {
+        const written = answerTemplate(service, before(`packages/${key}/${file}`));
+        if (asWritten(text) === asWritten(written)) {
           changes.set(path, null);
           return [];
         }
         return [messageText({ code: "serviceInUse", service, path })];
       }),
     );
+}
+
+/** The extensions that ask for a service nobody brings any more, or answer it, one line each. */
+export function goneServices(lock: Lock) {
+  const known = new Set(servicesOf(lock));
+  return Object.values(lock.extensions).flatMap(({ id, asks = [], answers = [] }) =>
+    [...new Set([...asks, ...answers.map(({ service }) => service)])]
+      .filter((service) => !known.has(service))
+      .map((service) => messageText({ code: "serviceGone", id, service })),
+  );
 }
 
 /** The extensions whose code takes a service as the tool cannot follow, one line each. */

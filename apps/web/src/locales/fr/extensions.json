@@ -605,6 +605,7 @@
     "notAsked": "{{id}} ne demande pas le service {{service}}.",
     "serviceField": "{{name}} {{version}} change {{field}} dans le service {{service}}, que d'autres demandent et auquel d'autres répondent tel qu'il était : cette version ne peut pas remplacer celle du projet.",
     "serviceContent": "{{name}} {{version}} change ce que le service {{service}} reçoit ou renvoie, que d'autres demandent et auquel d'autres répondent tel qu'il était : cette version ne peut pas remplacer celle du projet.",
+    "serviceGone": "{{id}} se sert du service {{service}}, que son extension n'apporterait plus : mettez à jour ou retirez d'abord {{id}}.",
     "serviceInUse": "{{path}} répond au service {{service}}, qui part avec son extension : supprimez d'abord ce fichier.",
     "serviceNotRead": "{{id}} prend le service {{service}} dans {{file}} d'une façon que l'outil ne sait pas lire, et le projet ne pourrait pas l'autoriser : son auteur doit écrire import { … } depuis l'extension dans chaque fichier qui l'utilise.",
     "serviceTaken": "{{name}} répond maintenant au service {{service}}, auquel personne ne répondait.",

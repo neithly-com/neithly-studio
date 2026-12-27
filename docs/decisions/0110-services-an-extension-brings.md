@@ -37,7 +37,7 @@ choose another. Adding each of them to the tool would make it know the trade of 
 - **What an extension asks of another is known at the install**, not by `build`: the other one is not there to
   read. The lock file says what each extension brings (`brings`, version 12).
 - **It only ever gains optional fields**, as an event (ADR 0097). An update that changes the rest is refused, as is
-  one that turns a shared function into a service while an extension installed takes it as a function.
+  one that turns a shared function into a service while an extension installed takes it as a function, and one that drops a service another still asks for or answers.
 - **The code of the project answers in `src/acme--payment.payment.answer.ts`**, in the applications that have the
   extension. Removing the extension takes the file away as the tool wrote it; filled in, it
   stops the removal, which names it.
