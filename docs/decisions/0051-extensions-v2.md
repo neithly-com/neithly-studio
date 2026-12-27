@@ -138,12 +138,12 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   OpenAPI document leaves it out. It is mounted all the same, so that no other route takes its calls. The
   overrides are kept apart, in `nocode.extensions.json`, never in the package's files, so an update
   keeps them. A route whose parameters alone are renamed is the same route: its override follows it,
-  as long as one new route alone can be it. When a route that goes had an
-  access or a rate limit of the project, the routes that arrive with the same plan are written
+  as long as one new route alone can be it. The settings of a route
+  that goes stay in the lock file, for the day it comes back. As long as an access or a rate limit
+  waits there, or goes with another extension of the same plan, the routes that arrive are written
   `closed`, and nothing asks to be confirmed: the preview says which (`routeSettings`), with the
   route each may replace, and the add may open one at once (`openRoutes`: as the project had set it,
-  or as the extension says). Later, **Routes** opens it. The MCP never sends `openRoutes`. The
-  settings of a route that goes stay in the lock file, for the day it comes back.
+  or as the extension says). Later, **Routes** opens it. The MCP never sends `openRoutes`.
 - Decorators may come later, as sugar over the same `define…()` calls.
 
 ### The marketplace

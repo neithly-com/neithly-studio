@@ -12,6 +12,8 @@ type Settled = ExtensionPreview["routeSettings"][number];
 type Choice = "before" | "extension";
 /** By the key of the extension, then by route: `openRoutes` of the add. */
 type Open = Record<string, Record<string, Choice>>;
+/** What was chosen, and what the menu offered then: a choice does not stand for other settings. */
+type Chosen = Record<string, { choice: Choice; offered: string }>;
 /** What a line of the list says of a route. */
 type Said = Pick<FoldItem, "alert" | "end"> & { note?: string };
 
@@ -19,16 +21,25 @@ type Said = Pick<FoldItem, "alert" | "end"> & { note?: string };
 const settingsIn = (preview: ExtensionPreview | undefined): readonly Settled[] =>
   preview?.routeSettings ?? [];
 
+const idOf = ({ extension, route }: Settled) => `${extension} ${route}`;
+const offeredBy = ({ from, own, access, rateLimit }: Settled) =>
+  JSON.stringify([from, own, access, rateLimit]);
+const chosenFor = (chosen: Chosen, settled: Settled) => {
+  const mine = chosen[idOf(settled)];
+  return mine?.offered === offeredBy(settled) ? mine.choice : undefined;
+};
+
 /**
  * What the person chose for the routes that come closed. Kept apart from the plan: opening one
  * changes no file but the lock and the list of the application, which it writes anyway.
  */
 export function useRouteChoice(preview: ExtensionPreview | undefined) {
-  const [open, setOpen] = useState<Open>({});
+  const [open, setOpen] = useState<Chosen>({});
   // One chosen for a route that no longer comes closed, after another setting, is not sent.
   const sent: Open = {};
-  for (const { state, extension, route } of settingsIn(preview)) {
-    const chosen = open[extension]?.[route];
+  for (const settled of settingsIn(preview)) {
+    const { state, extension, route } = settled;
+    const chosen = chosenFor(open, settled);
     if (state === "closed" && chosen !== undefined) {
       sent[extension] = { ...sent[extension], [route]: chosen };
     }
@@ -36,11 +47,12 @@ export function useRouteChoice(preview: ExtensionPreview | undefined) {
   return {
     choice: {
       open,
-      onOpen: ({ extension, route }: Settled, chosen: Choice | undefined) =>
+      onOpen: (settled: Settled, choice: Choice | undefined) =>
         setOpen((before) => {
-          const { [route]: _, ...others } = before[extension] ?? {};
-          const next = chosen === undefined ? others : { ...others, [route]: chosen };
-          return { ...before, [extension]: next };
+          const { [idOf(settled)]: _, ...others } = before;
+          return choice === undefined
+            ? others
+            : { ...others, [idOf(settled)]: { choice, offered: offeredBy(settled) } };
         }),
     },
     sent: Object.keys(sent).length > 0 ? { openRoutes: sent } : {},
@@ -128,7 +140,7 @@ function AccessMenu({
 }) {
   const { t } = useTranslation("extensions");
   const said = useSettingsSaid();
-  const chosen = open[route.extension]?.[route.route];
+  const chosen = chosenFor(open, route);
   // Closed already before: the first choice says it.
   const choices: (Choice | "closed")[] =
     route.access === "closed" ? ["closed", "extension"] : ["closed", "before", "extension"];

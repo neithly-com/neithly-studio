@@ -65,7 +65,13 @@ import {
 } from "./project-changes";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { addressProblems, lockedRoutes } from "./route-address";
-import { carryOverrides, type ClosedRoute, type OpenRoute } from "./route-overrides";
+import {
+  carryOverrides,
+  type ClosedRoute,
+  type OpenRoute,
+  routesOf,
+  settingsLost,
+} from "./route-overrides";
 import { withExtensionsExport } from "./schema-export";
 import { readLocales, sayIn, type Words } from "./screens";
 import { broughtName, serviceName } from "./service-files";
@@ -171,6 +177,8 @@ export type InstallInput = {
   allow?: readonly string[];
   /** What the person chose for the routes that come closed (`closedRoutes`): the others stay so. */
   openRoutes?: Readonly<Record<string, OpenRoute>>;
+  /** What the project loses on the routes of the others: `planInstallSet` gives it. */
+  lostElsewhere?: ReturnType<typeof settingsLost>;
   /**
    * Whether the lock as it would be is judged as a whole: what each extension needs is there and
    * none refuses another. `planInstallSet` turns it off for each step and judges the last.
@@ -813,14 +821,13 @@ export function planInstall(input: InstallInput): InstallResult {
     }
     seen.add(now);
   }
-  const routes = plan.operations.flatMap((each) =>
-    each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
-  );
+  const routes = routesOf(plan);
   const carried = carryOverrides(previous?.overrides ?? {}, {
     routes,
     installed: previous?.routes ?? [],
     textOf: input.extensionFile,
     ...(input.openRoutes ? { open: input.openRoutes } : {}),
+    ...(input.lostElsewhere ? { elsewhere: input.lostElsewhere } : {}),
   });
   warnings.push(...carried.warnings);
   const names =
@@ -1335,6 +1342,14 @@ export function planInstallSet(
   let lock: Lock = readLock(lockSource(inputs[0]?.projectFile ?? (() => undefined)));
   const lacking = unanswered(lock);
   const together = new Map(inputs.map((each) => [each.extension.key, askedBy(each.plan)]));
+  // A route may go from one of them to another.
+  const losses = inputs.map(({ extension: { key }, plan }) => {
+    const installed = lock.extensions[key];
+    return {
+      key,
+      lost: settingsLost(installed?.overrides ?? {}, installed?.routes ?? [], routesOf(plan)),
+    };
+  });
   for (const input of inputs) {
     const allow = options.allows?.[input.extension.key] ?? input.allow;
     const openRoutes = options.openRoutes?.[input.extension.key];
@@ -1342,6 +1357,10 @@ export function planInstallSet(
       ...input,
       ...(allow ? { allow } : {}),
       ...(openRoutes ? { openRoutes } : {}),
+      lostElsewhere: Object.assign(
+        {},
+        ...losses.flatMap(({ key, lost }) => (key === input.extension.key ? [] : [lost])),
+      ),
       together,
       projectFile: overlay(input.projectFile, done),
       checkRelations: false,

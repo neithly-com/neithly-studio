@@ -71,6 +71,7 @@ describe("messages the console says in its own words (#1730)", () => {
     { code: "plugs", point: "Some point" },
     { code: "unplugs", point: "Some point" },
     { code: "overrideGone", route: "GET /a" },
+    { code: "overrideBack", route: "GET /a" },
     { code: "noExtension", key: "Some key" },
     { code: "sameObject", key: "Some key", other: "Some other", object: "Some object" },
     { code: "sameFunction", file: "Some file", other: "Some other", name: "Basic Auth" },

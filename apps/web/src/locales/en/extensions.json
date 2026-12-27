@@ -513,6 +513,7 @@
     "columnNotRenamable": "{{table}}: The column {{column}} is not written the way modules do, so it cannot be renamed.",
     "plugs": "It now plugs into {{point}}.",
     "unplugs": "It no longer plugs into {{point}}.",
+    "overrideBack": "{{route}} is back, with the settings you had made on it.",
     "overrideGone": "{{route}} is gone from this version: your settings on it are kept, in case it comes back.",
     "overrideMoved": "{{route}} is now {{to}}: what you changed on it is kept.",
     "noExtension": "The branch has no extension {{key}}.",

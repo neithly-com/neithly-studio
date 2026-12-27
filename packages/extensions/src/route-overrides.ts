@@ -1,5 +1,7 @@
+import { withoutComments } from "./code-text";
 import type { LockedOverride } from "./lock";
 import { messageText } from "./messages";
+import type { Plan } from "./plan";
 import { shapeOf } from "./route-address";
 import { given, ownKeys } from "./written-keys";
 
@@ -22,9 +24,10 @@ export type ClosedRoute = Settings & {
 
 /** Who may call a route, read in its file without running it. */
 function accessWritten(text: string): ClosedRoute["own"] {
-  const call = /\b(?:defineRoute|route\.[a-z]+)(?=\s*\()/.exec(text)?.[0];
+  const written = withoutComments(text);
+  const call = /\b(?:defineRoute|route\.[a-z]+)(?=\s*\()/.exec(written)?.[0];
   if (call === undefined) return null;
-  const access = given(ownKeys(text, call), "access");
+  const access = given(ownKeys(written, call), "access");
   return access === "public" || access === "key" || access === "user" ? access : null;
 }
 
@@ -32,6 +35,12 @@ function accessWritten(text: string): ClosedRoute["own"] {
 export type OpenRoute = "before" | "extension";
 
 const PARAMETER = /:[A-Za-z0-9_]+/g;
+
+/** The routes a plan brings. */
+export const routesOf = ({ operations }: Pick<Plan, "operations">) =>
+  operations.flatMap((each) =>
+    each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
+  );
 
 const keyOf = ({ method, path }: Route) => `${method} ${path}`;
 
@@ -89,9 +98,42 @@ export type CarriedRoutes = {
   installed: readonly Route[];
   /** What a person chose for the routes that come closed, by `METHOD /path`. */
   open?: Readonly<Record<string, OpenRoute>>;
+  /** The settings the project loses on other extensions by the same change, by `METHOD /path`. */
+  elsewhere?: Readonly<Record<string, Settings>>;
   /** The text of a file of the extension. */
   textOf: (file: string) => string | undefined;
 };
+
+/** The routes that go, those that come, and those that only change the names of their parameters. */
+function changeOf(installed: readonly Route[], routes: readonly Route[]) {
+  const known = new Set(routes.map(keyOf));
+  const had = new Set(installed.map(keyOf));
+  const gone = [...had].filter((key) => !known.has(key));
+  const fresh = [...known].filter((key) => !had.has(key));
+  const renames = new Map<string, string>();
+  for (const key of gone) {
+    const to = renamedRoute(key, gone, fresh);
+    if (to !== undefined) renames.set(key, to);
+  }
+  const taken = new Set(renames.values());
+  return { known, had, renames, arriving: fresh.filter((key) => !taken.has(key)) };
+}
+
+/** The access and the limits the project set on routes that go with this very change. */
+export function settingsLost(
+  overrides: Readonly<Record<string, LockedOverride>>,
+  installed: readonly Route[],
+  routes: readonly Route[],
+): Record<string, Settings> {
+  const { known, had, renames } = changeOf(installed, routes);
+  return Object.fromEntries(
+    Object.entries(overrides).flatMap(([key, override]) => {
+      const settings = settingsOf(override);
+      const goes = had.has(key) && !known.has(key) && !renames.has(key);
+      return goes && Object.keys(settings).length > 0 ? [[key, settings]] : [];
+    }),
+  );
+}
 
 /**
  * What the project changed on the routes of an extension, over the routes of its new plan. A route
@@ -99,51 +141,65 @@ export type CarriedRoutes = {
  * one route alone can be it.
  *
  * The settings of a route that goes stay in the lock, for the day a version or a setting brings it
- * back. When it had an access or a rate limit, the routes that arrive with this plan come closed,
- * each beside the one it is most like, until a person opens it.
+ * back. As long as an access or a limit waits there, or goes with another extension of the same
+ * change, a route that arrives comes closed, beside the one it is most like, until a person opens it.
  */
 export function carryOverrides(
   overrides: Readonly<Record<string, LockedOverride>>,
-  { routes, installed, open = {}, textOf }: CarriedRoutes,
+  { routes, installed, open = {}, elsewhere = {}, textOf }: CarriedRoutes,
 ) {
-  const known = new Set(routes.map(keyOf));
-  const had = new Set(installed.map(keyOf));
-  const keys = Object.keys(overrides);
-  const gone = keys.filter((key) => !known.has(key));
-  const free = [...known].filter((key) => overrides[key] === undefined);
+  const { known, had, renames, arriving } = changeOf(installed, routes);
+  const waiting = Object.keys(overrides).filter((key) => !had.has(key));
   const next = new Map<string, LockedOverride>();
+  const back = new Map<string, LockedOverride>();
+  const lost = new Map<string, Settings>();
   const warnings: string[] = [];
-  const lost: string[] = [];
+  const stays = (key: string, override: LockedOverride) => {
+    next.set(key, override);
+    const settings = settingsOf(override);
+    if (Object.keys(settings).length > 0) lost.set(key, settings);
+  };
   for (const [key, override] of Object.entries(overrides)) {
-    const to = known.has(key) ? key : renamedRoute(key, gone, free);
-    if (to !== undefined && to !== key) {
-      next.set(to, carried(override, key, to));
-      warnings.push(messageText({ code: "overrideMoved", route: key, to }));
+    if (!had.has(key)) {
+      const to = known.has(key) ? key : renamedRoute(key, waiting, arriving);
+      if (to === undefined) stays(key, override);
+      // Unless a route installed takes its name: what was set on that one is the more recent.
+      else if (arriving.includes(to)) back.set(to, carried(override, key, to));
       continue;
     }
-    next.set(key, override);
-    // One that went with an earlier plan was said then.
-    if (to === key || !had.has(key)) continue;
-    warnings.push(messageText({ code: "overrideGone", route: key }));
-    if (Object.keys(settingsOf(override)).length > 0) lost.push(key);
+    const to = renames.get(key);
+    if (known.has(key)) next.set(key, override);
+    else if (to === undefined) {
+      stays(key, override);
+      warnings.push(messageText({ code: "overrideGone", route: key }));
+    } else {
+      next.set(to, carried(override, key, to));
+      warnings.push(messageText({ code: "overrideMoved", route: key, to }));
+    }
+  }
+  for (const [key, settings] of Object.entries(elsewhere)) {
+    if (!lost.has(key)) lost.set(key, settings);
   }
   const closed: ClosedRoute[] = [];
-  if (lost.length > 0) {
-    const left = [...had].filter((key) => !known.has(key));
-    const arriving = [...known].filter((key) => !had.has(key) && !next.has(key));
-    // One the project had set nothing on, whose parameters alone are renamed, does not arrive.
-    const renamed = new Set(
-      left.filter((key) => !lost.includes(key)).map((key) => renamedRoute(key, left, arriving)),
-    );
-    for (const route of arriving) {
-      if (renamed.has(route)) continue;
-      const from = mostAlike(route, lost);
-      const settings = settingsOf(overrides[from] ?? {});
-      const file = routes.find((each) => keyOf(each) === route)?.file ?? "";
-      closed.push({ route, from, own: accessWritten(textOf(file) ?? ""), ...settings });
-      if (open[route] === "extension") continue;
-      next.set(route, open[route] === "before" ? settings : { access: "closed" });
+  for (const route of arriving) {
+    const was = back.get(route);
+    if (lost.size === 0) {
+      if (was === undefined) continue;
+      next.set(route, was);
+      warnings.push(messageText({ code: "overrideBack", route }));
+      continue;
     }
+    // Its own settings, when it had some, say more than those of a route it is like.
+    const own = settingsOf(was ?? {});
+    const itself = Object.keys(own).length > 0 || lost.has(route);
+    const from = itself ? route : mostAlike(route, [...lost.keys()]);
+    const settings = Object.keys(own).length > 0 ? own : (lost.get(from) ?? {});
+    const file = routes.find((each) => keyOf(each) === route)?.file ?? "";
+    closed.push({ route, from, own: accessWritten(textOf(file) ?? ""), ...settings });
+    const path = was?.path === undefined ? {} : { path: was.path };
+    if (open[route] === "before") next.set(route, { ...path, ...settings });
+    else if (open[route] !== "extension") next.set(route, { ...path, access: "closed" });
+    else if (was?.path !== undefined) next.set(route, path);
   }
   return { overrides: Object.fromEntries(next), warnings, closed };
 }

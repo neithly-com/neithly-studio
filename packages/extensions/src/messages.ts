@@ -52,6 +52,7 @@ export const TEMPLATES = {
   unplugs: "It no longer plugs into {{point}}",
   overrideGone:
     "{{route}} is gone from this version: what the project changed on it is kept, in case it comes back",
+  overrideBack: "{{route}} is back, with what the project had changed on it",
   overrideMoved: "{{route}} is now {{to}}: what the project changed on it is kept",
   noExtension: "The branch has no extension {{key}}",
   sameObject: "The nodes of {{key}} and of {{other}} would both be called {{object}}",
