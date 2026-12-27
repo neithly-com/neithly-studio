@@ -12,6 +12,7 @@ import {
   type PlanOperation,
   planKey,
 } from "./plan";
+import { plannedWorkflows } from "./planned-workflows";
 import { sdkImportProblem, serviceAnswered, servicesAsked } from "./services";
 import { providerName, withTablePrefix } from "./short-writing";
 import { nameProblems } from "./table-names";
@@ -331,6 +332,7 @@ export function buildPlans(
       } else operations.push({ op: "event", file, label });
       if (problem !== undefined) problems.push(problem);
     }
+    operations.push(...plannedWorkflows(of(".workflow.ts"), copied, files, problems));
     for (const file of copied) {
       const problem = sdkImportProblem(file, files[file]!);
       if (problem !== undefined) problems.push(problem);

@@ -22,6 +22,7 @@ import {
   moduleOf,
   readLock,
 } from "./lock";
+import { lockedParts, lockedWorkflows } from "./locked-parts";
 import { messageText } from "./messages";
 import { eventConstant, nodeFunction, nodesObject } from "./node-names";
 import { packageManifest } from "./package-manifest";
@@ -46,6 +47,7 @@ import {
   type TypedColumn,
   typedColumnsOf,
 } from "./tables";
+import { workflowSizeProblem } from "./workflow-files";
 
 /**
  * What installing an extension writes in a project (ADR 0051), worked out from its plan and the
@@ -67,7 +69,7 @@ export { eventName } from "./event-files";
 export { type PluggedHook, pluggedHooks } from "./hook-points";
 export { eventConstant } from "./node-names";
 export { answerFile } from "./services";
-export { appRegistry, ENGINE_SOURCE, engineFile, withExtensionsModule } from "./sockets/nestjs";
+export { appRegistry, engineFiles, withExtensionsModule } from "./sockets/nestjs";
 
 /** The name of the lock before the rename: read, and replaced at the next change. */
 export const OLD_LOCK_FILE = "nocode.extensions.json";
@@ -587,6 +589,10 @@ export function planInstall(input: InstallInput): InstallResult {
           );
         }
       }
+      if (path.endsWith(".workflow.ts")) {
+        const problem = workflowSizeProblem(path, theirs);
+        if (problem !== undefined) problems.push(problem);
+      }
       const table = plan.operations.find((each) => each.op === "table" && each.file === path);
       if (table?.op === "table") {
         const before = kept.get(path);
@@ -669,7 +675,6 @@ export function planInstall(input: InstallInput): InstallResult {
   const events = plan.operations.flatMap((each) =>
     each.op === "event" ? [{ file: each.file, label: each.label }] : [],
   );
-  const calls = plan.operations.flatMap((each) => (each.op === "call" ? [each.workflow] : []));
   const sent = new Set(events.map(({ file }) => eventName(file)));
   const movedToKept = new Set<string>();
   for (const [name, { file, label, text }] of eventsBefore) {
@@ -852,14 +857,7 @@ export function planInstall(input: InstallInput): InstallResult {
   const routes = plan.operations.flatMap((each) =>
     each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
   );
-  const hooks = plan.operations.flatMap((each) =>
-    each.op === "hook"
-      ? [{ at: each.at, file: each.file, ...(each.order ? { order: each.order } : {}) }]
-      : [],
-  );
-  const checks = plan.operations.flatMap((each) =>
-    each.op === "check" ? [{ file: each.file }] : [],
-  );
+  const workflows = lockedWorkflows(plan);
   const asks = plan.operations.flatMap((each) => (each.op === "ask" ? [each.service] : []));
   const answers = plan.operations.flatMap((each) =>
     each.op === "answer" ? [{ service: each.service, file: each.file }] : [],
@@ -907,13 +905,12 @@ export function planInstall(input: InstallInput): InstallResult {
     nodes: plan.operations.flatMap((each) =>
       each.op === "node" ? [{ file: each.file, category: each.category }] : [],
     ),
-    ...(hooks.length > 0 ? { hooks } : {}),
-    ...(checks.length > 0 ? { checks } : {}),
+    ...lockedParts(plan),
     ...(events.length > 0 ? { events } : {}),
+    ...(workflows.length > 0 ? { workflows } : {}),
     ...(asks.length > 0 ? { asks } : {}),
     ...(allows.length > 0 ? { allows } : {}),
     ...(answers.length > 0 ? { answers } : {}),
-    ...(calls.length > 0 ? { calls } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
     ...baseOf(input.baseAddress ?? previous?.baseAddress, problems),
   };

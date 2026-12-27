@@ -130,6 +130,17 @@ const lockedExtension = z.object({
    * `kept/` is one a release dropped and the project still used: declared, and sent by nobody.
    */
   events: z.array(z.object({ file: z.string(), label: z.string() })).optional(),
+  /** Its workflows, by their file, with the text each is shown by; absent when none (ADR 0097). */
+  workflows: z
+    .array(
+      z.object({
+        file: z.string(),
+        label: z.string(),
+        /** It starts at a time: the engine of the project has to know schedules. */
+        scheduled: z.literal(true).optional(),
+      }),
+    )
+    .optional(),
   /**
    * The workflows of the project it runs in the request, by slug; absent when none (ADR 0097). An
    * application that has it needs the workflow engine.
@@ -171,7 +182,7 @@ export type LockedExtension = z.infer<typeof lockedExtension>;
 export const lockSchema = z.object({
   /**
    * 2 as soon as an extension has a hook, 3 with relations, 4 with a check, 5 with variables, 6 with an
-   * event (ADR 0097), 7 with a base address (ADR 0103), 8 with a workflow call (ADR 0097), 9 with a
+   * event or a workflow (ADR 0097), 7 with a base address (ADR 0103), 8 with a workflow call (ADR 0097), 9 with a
    * service (ADR 0104): a tool from before them refuses the file, where it would drop what it does
    * not know as it writes it back.
    */
@@ -240,7 +251,9 @@ export function lockText(lock: Lock) {
       ? 8
       : extensions.some((locked) => locked.baseAddress !== undefined)
         ? 7
-        : extensions.some((locked) => (locked.events ?? []).length > 0)
+        : extensions.some((locked) =>
+              [locked.events, locked.workflows].some((list) => (list ?? []).length > 0),
+            )
           ? 6
           : extensions.some((locked) => locked.variables !== undefined)
             ? 5
