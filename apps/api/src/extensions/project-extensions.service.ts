@@ -51,6 +51,7 @@ import { permissionProblems } from "@repo/extensions/permissions";
 import { type Plan, planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
 import { FORMER_RUNTIME_FILES, RUNTIME_TURBO } from "@repo/extensions/project-runtime";
 import { closedRows } from "@repo/extensions/removal-list";
+import { routeWritten } from "@repo/extensions/route-written";
 import {
   answerersOf,
   answerFile,
@@ -73,6 +74,7 @@ import type {
   ExtensionPreview,
   ExtensionRemoval,
   MovedAddresses,
+  RoutesPreview,
   ProjectExtensions,
   ProjectServices,
   RemoveProjectExtension,
@@ -629,7 +631,10 @@ export class ProjectExtensionsService {
         change:
           change.content === null ? "removed" : existing.has(change.path) ? "changed" : "added",
       })),
-      tables: result.tables,
+      tables: result.tables.map((table) => ({
+        ...table,
+        own: lock.extensions[slug]?.tables.some(({ name }) => name === table.name) ?? false,
+      })),
       problems: result.problems,
       warnings,
       said: saidOf([...result.problems, ...warnings]),
@@ -683,21 +688,40 @@ export class ProjectExtensionsService {
     return { branch: body.branch, files, extensions: [slug] };
   }
 
-  /** The extensions whose address moves under the prefix of the project if these routes change. */
+  /**
+   * The extensions whose address moves under the prefix of the project if these routes change, and
+   * what the author of each route wrote, which the project changes.
+   */
   async previewOverrides(
     projectId: string,
     slug: string,
     body: SetRouteOverrides,
-  ): Promise<MovedAddresses> {
+  ): Promise<RoutesPreview> {
     await this.branchCommits.refuseProtected(projectId, body.branch);
-    const { result } = await this.overridesPlan(projectId, slug, body);
+    const { reader, result } = await this.overridesPlan(projectId, slug, body);
     const lock = await this.lockOf(projectId, body.branch);
     const existing = await this.existingOf(
       projectId,
       body.branch,
       result.changes.filter((change) => change.content !== null).map((change) => change.path),
     );
-    return this.movedAddresses(projectId, body.branch, lock, slug, result.changes, existing, []);
+    const moved = await this.movedAddresses(
+      projectId,
+      body.branch,
+      lock,
+      slug,
+      result.changes,
+      existing,
+      [],
+    );
+    const written = await Promise.all(
+      // Those of the drafts, as the window lists them.
+      (result.lock.extensions[slug]?.routes ?? []).map(async ({ method, path, file }) => [
+        `${method} ${path}`,
+        routeWritten((await reader(`packages/${slug}/${file}`)) ?? ""),
+      ]),
+    );
+    return { ...moved, written: Object.fromEntries(written) };
   }
 
   private async overridesPlan(projectId: string, slug: string, body: SetRouteOverrides) {

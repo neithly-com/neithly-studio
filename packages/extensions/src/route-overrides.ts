@@ -1,9 +1,8 @@
-import { withoutComments } from "./code-text";
 import type { LockedOverride } from "./lock";
 import { messageText } from "./messages";
 import type { Plan } from "./plan";
 import { shapeOf } from "./route-address";
-import { given, ownKeys } from "./written-keys";
+import { type RouteAccess, routeWritten } from "./route-written";
 
 type Route = { method: string; path: string };
 
@@ -19,17 +18,8 @@ export type ClosedRoute = Settings & {
   /** The route it may replace, whose access and rate limit are those beside. */
   from: string;
   /** Who may call it as its author wrote it; null when that is not one word (`{ role }`, a constant). */
-  own: "public" | "key" | "user" | null;
+  own: RouteAccess | null;
 };
-
-/** Who may call a route, read in its file without running it. */
-function accessWritten(text: string): ClosedRoute["own"] {
-  const written = withoutComments(text);
-  const call = /\b(?:defineRoute|route\.[a-z]+)(?=\s*\()/.exec(written)?.[0];
-  if (call === undefined) return null;
-  const access = given(ownKeys(written, call), "access");
-  return access === "public" || access === "key" || access === "user" ? access : null;
-}
 
 /** What a person chose for such a route: the settings of the one it may replace, or its author's. */
 export type OpenRoute = "before" | "extension";
@@ -195,7 +185,7 @@ export function carryOverrides(
     const from = itself ? route : mostAlike(route, [...lost.keys()]);
     const settings = Object.keys(own).length > 0 ? own : (lost.get(from) ?? {});
     const file = routes.find((each) => keyOf(each) === route)?.file ?? "";
-    closed.push({ route, from, own: accessWritten(textOf(file) ?? ""), ...settings });
+    closed.push({ route, from, own: routeWritten(textOf(file) ?? "").access, ...settings });
     const path = was?.path === undefined ? {} : { path: was.path };
     if (open[route] === "before") next.set(route, { ...path, ...settings });
     else if (open[route] !== "extension") {

@@ -62,7 +62,7 @@ export function useRouteChoice(preview: ExtensionPreview | undefined) {
 export type RouteChoice = ReturnType<typeof useRouteChoice>["choice"];
 
 /** Who may call a route and its limit, in a few words: "a user signed in, 3 per 60 s". */
-function useSettingsSaid() {
+export function useSettingsSaid() {
   const { t } = useTranslation("extensions");
   return ({ access, rateLimit }: Pick<Settled, "access" | "rateLimit">) =>
     [

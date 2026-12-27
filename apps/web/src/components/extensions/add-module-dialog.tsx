@@ -23,7 +23,7 @@ import type {
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
 import { Consequence } from "#src/components/confirmation";
-import { AddressChanges } from "#src/components/extensions/address-changes";
+import { useAddressChanges } from "#src/components/extensions/address-changes";
 import { CommunityNotice } from "#src/components/extensions/community-notice";
 import { DependencySet } from "#src/components/extensions/dependency-set";
 import {
@@ -134,6 +134,7 @@ export function AddModuleDialog({
         pane === undefined && added === undefined
           ? "h-[min(44rem,calc(100dvh-2rem))] has-[[data-fit]]:h-auto has-[[data-fit]]:max-h-[min(44rem,calc(100dvh-2rem))] has-[[data-fit]]:w-[min(47rem,calc(100vw-2rem))]"
           : "max-h-[min(44rem,calc(100dvh-2rem))]",
+        pane?.kind === "remove" && "w-[min(47rem,calc(100vw-2rem))]",
       )}
     >
       {/* The removal form draws its own heading, with its risk and what it concerns. */}
@@ -797,6 +798,7 @@ function Preview({
 }) {
   const { t } = useTranslation("extensions");
   const kindsOf = useBringsOf(choice);
+  const addressesOf = useAddressChanges("update");
   if (preview.problems.length > 0) {
     return <PlanProblems preview={preview} extensionName={extensionName} />;
   }
@@ -810,8 +812,7 @@ function Preview({
         </p>
       )}
       <PlanConflicts preview={preview} />
-      <AddressChanges changes={preview.addressChanges} prefix={preview.globalPrefix} />
-      <FoldList groups={kindsOf(preview)} />
+      <FoldList groups={[...kindsOf(preview), addressesOf(preview)]} />
       <PlanWarnings preview={preview} extensionName={extensionName} />
     </div>
   );

@@ -1,22 +1,17 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { previewProjectExtensionRemoval, removeProjectExtension } from "#src/api/generated/api";
 import type { AddedExtension, ExtensionItem, Project } from "#src/api/generated/api.schemas";
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
-import { AddressChanges } from "#src/components/extensions/address-changes";
+import { ConfirmActions } from "#src/components/confirmation";
+import { useRemovalGroups } from "#src/components/extensions/removal-groups";
 import { useServerMessages } from "#src/components/extensions/server-messages";
+import { FoldList } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Button } from "#src/components/ui/button";
-import { Checkbox } from "#src/components/ui/checkbox";
 import { Input } from "#src/components/ui/input";
 
 /**
@@ -37,9 +32,9 @@ export function RemoveModuleForm({
   onRemoved: (result: AddedExtension) => void;
   onBack: () => void;
 }) {
-  const { t, i18n } = useTranslation(["extensions", "common"]);
+  const { t } = useTranslation(["extensions", "common"]);
   const typed = useId();
-  const { say, refusal } = useServerMessages();
+  const { refusal } = useServerMessages();
   const [deleteTables, setDeleteTables] = useState(false);
   const [confirm, setConfirm] = useState("");
   // The extensions that need it go with it when the person says so (ADR 0091).
@@ -55,11 +50,23 @@ export function RemoveModuleForm({
         withDependants,
       }),
     retry: false,
+    placeholderData: keepPreviousData,
   });
   const shown = preview.data;
-  const removed = shown?.files.filter((file) => file.change === "removed").length ?? 0;
+  const groupsOf = useRemovalGroups({
+    deleteTables,
+    onDeleteTables: (next) => {
+      setDeleteTables(next);
+      setConfirm("");
+    },
+    withDependants,
+    onWithDependants: setWithDependants,
+    busy,
+  });
   const ready =
     shown !== undefined &&
+    // The list shown is that of what is sent, not the one before it.
+    !preview.isPlaceholderData &&
     shown.problems.length === 0 &&
     (!deleteTables || confirm === extension.id);
 
@@ -83,7 +90,6 @@ export function RemoveModuleForm({
     }
   };
 
-  const tables = shown?.tables.map((table) => table.name).join(", ") ?? "";
   return (
     <form
       className="flex min-h-0 flex-col gap-4"
@@ -92,131 +98,23 @@ export function RemoveModuleForm({
         if (ready) void remove();
       }}
     >
-      <ConfirmHeading
-        risk="warning"
-        title={t("remove.question", { name: extension.name, project: project.name })}
-        target={extension.id}
-      />
-      <Consequences>
+      <Dialog.Title className="text-base font-semibold">
+        {t("remove.question", { name: extension.name, project: project.name })}
+      </Dialog.Title>
+      <Dialog.Description className="text-sm text-muted-foreground">
+        {t("remove.intro", { branch })}
+      </Dialog.Description>
+      <div className="-m-1 min-h-0 overflow-y-auto p-1">
         {shown === undefined ? (
-          <p
-            className="px-1 text-sm text-muted-foreground"
-            role={preview.isError ? "alert" : undefined}
-          >
+          <p className="text-sm text-muted-foreground" role={preview.isError ? "alert" : undefined}>
             {preview.isError
               ? t("add.previewFailed", { reason: repositoryRefusal(preview.error as Error) })
               : t("add.previewing")}
           </p>
-        ) : shown.problems.length > 0 ? (
-          <Consequence tone="lost" alert label={t("remove.problems")}>
-            {shown.problems.map((problem) => say(shown.said, problem))}
-          </Consequence>
         ) : (
-          <>
-            {/* What the extension says of its own removal (ADR 0091), in the language of the console. */}
-            {shown.notices.map((notice) => (
-              <Consequence
-                key={notice.key}
-                tone="warning"
-                title={notice.title[i18n.language] ?? notice.title.en ?? ""}
-              >
-                {notice.text[i18n.language] ?? notice.text.en ?? ""}
-              </Consequence>
-            ))}
-            {shown.notices.map(
-              (notice) =>
-                notice.list !== undefined &&
-                notice.list.rows.length > 0 && (
-                  <div key={`${notice.key}-list`} className="overflow-hidden rounded-lg border">
-                    <table
-                      className="w-full text-sm"
-                      aria-label={notice.title[i18n.language] ?? notice.title.en ?? notice.name}
-                    >
-                      <thead className="sr-only">
-                        <tr>
-                          {notice.list.columns.map((title, index) => (
-                            <th key={index}>{title[i18n.language] ?? title.en ?? ""}</th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {notice.list.rows.map((row, line) => (
-                          <tr key={line} className="border-b last:border-b-0">
-                            {row.map((cell, index) => (
-                              <td
-                                key={index}
-                                className={index === 0 ? "px-3 py-1.5 font-mono" : "px-3 py-1.5"}
-                              >
-                                {typeof cell === "string"
-                                  ? cell
-                                  : (cell[i18n.language] ?? cell.en ?? "")}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ),
-            )}
-            <AddressChanges
-              cause="remove"
-              changes={shown.addressChanges}
-              prefix={shown.globalPrefix}
-            />
-            <Consequence tone="lost" title={t("remove.leaves")}>
-              {[
-                t("remove.files", { count: removed, branch }),
-                ...(deleteTables && shown.tables.length > 0
-                  ? [t("remove.tablesDropped", { tables })]
-                  : []),
-              ]}
-            </Consequence>
-            {shown.tables.length > 0 && !deleteTables && (
-              <Consequence tone="kept" title={t("remove.stays")}>
-                {t("remove.tablesKept", { tables })}
-              </Consequence>
-            )}
-            {shown.warnings.length > 0 && (
-              <Consequence tone="note" label={t("remove.warnings")}>
-                {shown.warnings.map((warning) => say(shown.said, warning))}
-              </Consequence>
-            )}
-          </>
+          <FoldList groups={groupsOf(shown)} />
         )}
-      </Consequences>
-      {shown !== undefined && shown.neededBy.length > 0 && (
-        <div className="flex flex-col gap-1.5 text-sm">
-          <p>
-            <span className="text-muted-foreground">{t("remove.neededBy")} </span>
-            {shown.neededBy.map((each) => each.name).join(", ")}
-          </p>
-          <p className="text-xs text-muted-foreground">{t("remove.neededByHint")}</p>
-          <label className="flex items-center gap-2">
-            <Checkbox
-              checked={withDependants}
-              disabled={busy}
-              onChange={(event) => setWithDependants(event.target.checked)}
-            />
-            {t("remove.withDependants", {
-              names: shown.neededBy.map((each) => each.name).join(", "),
-            })}
-          </label>
-        </div>
-      )}
-      {(shown?.tables.length ?? 0) > 0 && (
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox
-            checked={deleteTables}
-            disabled={busy}
-            onChange={(event) => {
-              setDeleteTables(event.target.checked);
-              setConfirm("");
-            }}
-          />
-          {t("remove.deleteTables")}
-        </label>
-      )}
+      </div>
       {deleteTables && (
         <div className="flex flex-col gap-1.5">
           <label htmlFor={typed} className="sr-only">
