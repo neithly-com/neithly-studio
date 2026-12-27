@@ -9,6 +9,8 @@ import { WorkflowStrip } from "#src/components/extensions/brings/workflow-strip"
 import { typeWords } from "#src/components/extensions/table-names";
 import type { Picked } from "#src/components/extensions/what-it-brings";
 import { MethodPill } from "#src/components/routes";
+import { Cell, HeadCell, RowHead } from "#src/components/table/cells";
+import { TableFrame } from "#src/components/table/table-frame";
 import { cronSaid } from "#src/lib/schedule-said";
 import { PLACE_COLOR } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
@@ -184,24 +186,28 @@ export function BringsPane({ preview, pick }: { preview: ExtensionPreview; pick:
         {table === undefined ? (
           <p className="text-sm text-muted-foreground">{t("bringsTab.noColumns")}</p>
         ) : (
-          <table className="w-full text-sm">
+          <TableFrame
+            label={t("bringsTab.columnsTable", { table: pick.key })}
+            room="content"
+            firstWidth="11rem"
+          >
             <thead>
-              <tr className="text-left text-xs text-muted-foreground">
-                <th className="py-1.5 font-normal">{t("bringsTab.column")}</th>
-                <th className="py-1.5 font-normal">{t("bringsTab.kind")}</th>
+              <tr>
+                <HeadCell frozen>{t("bringsTab.column")}</HeadCell>
+                <HeadCell width="8rem">{t("bringsTab.kind")}</HeadCell>
               </tr>
             </thead>
             <tbody>
               {table.columns.map((column) => (
-                <tr key={column.key} className="border-t">
-                  <td className="py-1.5 font-mono text-xs">{column.name}</td>
-                  <td className="py-1.5 font-mono text-xs text-status-completed">
+                <tr key={column.key}>
+                  <RowHead className="font-mono text-xs">{column.name}</RowHead>
+                  <Cell className="font-mono text-xs text-status-completed">
                     {typeWords(column.type)}
-                  </td>
+                  </Cell>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </TableFrame>
         )}
       </div>
     );

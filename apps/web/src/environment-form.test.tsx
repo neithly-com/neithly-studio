@@ -271,6 +271,8 @@ describe("the first settings of Staging", () => {
     await expect.element(dialog.getByText("API principale", { exact: true })).toBeVisible();
     await expect.element(dialog.getByText(/^Échec · Clé refusée/)).toBeVisible();
     expect(dialog.element().textContent).not.toContain("Site");
+    // The reader's English sentence is not repeated after the problem it already names.
+    expect(dialog.element().textContent).not.toContain("The admin API");
     await dialog.getByRole("button", { name: "Revenir au formulaire" }).click();
     await expect.element(dialog).not.toBeInTheDocument();
     expect(puts).toBe(0);

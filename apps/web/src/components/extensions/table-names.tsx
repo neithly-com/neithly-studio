@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 
 import type { ExtensionPreview } from "#src/api/generated/api.schemas";
 import { TYPE_NAMES } from "#src/components/column-type";
-import { CutText } from "#src/components/ui/cut-text";
+import { Cell, HeadCell, RowHead } from "#src/components/table/cells";
+import { TableFrame } from "#src/components/table/table-frame";
 import { Summary } from "#src/components/ui/disclosure";
 import { Input } from "#src/components/ui/input";
 import { wordsOf } from "#src/lib/data/type-words";
@@ -93,45 +94,39 @@ function NamesForm({
           onChange={(event) => onChange({ name: event.target.value })}
         />
       </div>
-      <div className="overflow-hidden rounded-lg border">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs text-muted-foreground">
-              <th className="px-3 py-1.5 font-normal">{t("add.columnKey")}</th>
-              <th className="px-3 py-1.5 font-normal">{t("add.columnType")}</th>
-              <th className="px-3 py-1.5 font-normal">{t("add.columnName")}</th>
+      <TableFrame label={t("add.namesOf", { table: table.name })} room="content" firstWidth="11rem">
+        <thead>
+          <tr>
+            <HeadCell frozen>{t("add.columnKey")}</HeadCell>
+            <HeadCell width="7rem">{t("add.columnType")}</HeadCell>
+            <HeadCell width="10rem">{t("add.columnName")}</HeadCell>
+          </tr>
+        </thead>
+        <tbody>
+          {table.columns.map((column) => (
+            <tr key={column.key}>
+              <RowHead className="font-mono text-xs">{column.key}</RowHead>
+              <Cell className="font-mono text-xs text-status-completed">
+                {typeWords(column.type)}
+              </Cell>
+              <Cell>
+                <Input
+                  aria-label={column.key}
+                  value={rename?.columns?.[column.key] ?? column.name}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="h-7 font-mono"
+                  onChange={(event) =>
+                    onChange({
+                      columns: { ...rename?.columns, [column.key]: event.target.value },
+                    })
+                  }
+                />
+              </Cell>
             </tr>
-          </thead>
-          <tbody>
-            {table.columns.map((column) => (
-              <tr key={column.key} className="border-t">
-                <td className="w-2/5 px-3 py-1.5 font-mono text-xs">
-                  <CutText as="span" className="block truncate" title={column.key}>
-                    {column.key}
-                  </CutText>
-                </td>
-                <td className="w-1/5 px-3 py-1.5 font-mono text-xs text-status-completed">
-                  {typeWords(column.type)}
-                </td>
-                <td className="px-3 py-1.5">
-                  <Input
-                    aria-label={column.key}
-                    value={rename?.columns?.[column.key] ?? column.name}
-                    autoComplete="off"
-                    spellCheck={false}
-                    className="h-7 font-mono"
-                    onChange={(event) =>
-                      onChange({
-                        columns: { ...rename?.columns, [column.key]: event.target.value },
-                      })
-                    }
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </TableFrame>
     </div>
   );
 }

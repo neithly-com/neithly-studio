@@ -21,6 +21,14 @@ function hostOf(entry: string) {
     .replace(/\.$/, "");
 }
 
+/** An address of GitHub's, with no final slash: the paths are added after it with one. */
+function githubOrigin(fallback: string) {
+  return z
+    .url()
+    .transform((address) => address.replace(/\/+$/, ""))
+    .default(fallback);
+}
+
 export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
   const keysSecret = z
     .string({ error: "Required in production: openssl rand -hex 32, kept apart from the database" })
@@ -73,6 +81,10 @@ export function apiEnv(runtimeEnv: RuntimeEnv = process.env) {
       // copy is kept beside EXTENSIONS_DIR. `off` reads nothing from the network.
       EXTENSION_REGISTRY_KEY: z.string().min(1).default(OFFICIAL_REGISTRY_KEY),
       EXTENSION_REGISTRY_URL: z.union([z.literal("off"), z.url()]).default(OFFICIAL_REGISTRY_URL),
+      // Where the extensions are read from GitHub (ADR 0032): its API and its archives, without a token.
+      // Only the e2e changes them, to read a fake GitHub; a trailing slash is taken off.
+      EXTENSION_GITHUB_API_URL: githubOrigin("https://api.github.com"),
+      EXTENSION_GITHUB_CODELOAD_URL: githubOrigin("https://codeload.github.com"),
       // A copy that comes with the image: used until a fresher one was read. Optional.
       EXTENSION_REGISTRY_BUNDLED: z.string().min(1).optional(),
       // Reads this file and nothing else (an air-gapped installation, tests): no fetch, no kept copy.
