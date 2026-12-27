@@ -98,8 +98,10 @@ import { globalPrefixOf } from "./global-prefix";
 import {
   asksOfProject,
   matchInstalled,
+  mayLeaveOut,
   realLinksIn,
   tableFiles,
+  warnOfSignIns,
   withoutMatches,
 } from "./table-matches";
 import { type ProjectRoute, takenByProject } from "./taken-routes";
@@ -1255,10 +1257,13 @@ export class ProjectExtensionsService {
       merge: (texts) => this.executor.mergeTexts(projectId, texts),
     });
     let tableTypes = none.tableTypes;
-    if (result.problems.length === 0 && asksOfProject(result.lock, slugs)) {
+    const asksTables = asksOfProject(result.lock, slugs);
+    if (result.problems.length === 0 && (asksTables || mayLeaveOut(result.lock, slugs))) {
       const files = await this.tableFiles(projectId, body.branch, reader);
       const chosen = body.tableTypes ?? [];
-      tableTypes = matchInstalled(result, slugs, chosen, files, (each) => this.nameOf(each));
+      const nameOf = (each: string) => this.nameOf(each);
+      if (asksTables) tableTypes = matchInstalled(result, slugs, chosen, files, nameOf);
+      warnOfSignIns(result, slugs, files, nameOf);
     }
     if (unread.length > 0) {
       result.problems.push(

@@ -509,6 +509,7 @@
     "noAppModule": "apps/{{folder}} has no src/app.module.ts, which lists its extensions.",
     "noModuleImports": "{{path}} has no @Module({ imports: [...] }): add ExtensionsModule.forRoot(EXTENSIONS) to it by hand.",
     "tableNotThere": "{{path}} is not there: the table {{table}} cannot be kept.",
+    "signInLeftOut": "{{table}} holds the people who sign in, and {{name}} keeps accounts of its own: whoever signs in through it is refused.",
     "typeUnmatched": "{{name}} works on a table of the project: choose the one of the type {{type}}.",
     "typeUnknown": "{{name}} does not ask for the type {{type}}.",
     "needUnknown": "{{key}} asks for no column {{asked}} in the type {{type}}.",

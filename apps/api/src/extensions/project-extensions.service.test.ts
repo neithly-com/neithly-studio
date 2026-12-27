@@ -93,6 +93,7 @@ function instance() {
   hookModule(join(dir, "guard"), "guard", "Guard");
   bellModule(join(dir, "bell"));
   teamsModule(join(dir, "teams"));
+  badgeModule(join(dir, "badge"));
   servicesModule(join(dir, "invoices"), "invoices", { asks: ["email", "files"] });
   servicesModule(join(dir, "smtp"), "smtp", { answers: "email" });
   relatedModule(join(dir, "needy"), "needy", { requires: [{ extension: "alice/hello" }] });
@@ -250,6 +251,21 @@ export const members = table("members", {
   for (const [path, content] of Object.entries(files)) writeFileSync(join(folder, path), content);
   const { plans } = buildPlans({ id: "alice/teams", targets: ["nestjs"] }, files);
   writeFileSync(join(folder, "plans/default.json"), JSON.stringify(plans[0]!.plan));
+}
+
+/** A sign-in with accounts of its own: it asks nothing of the people of the project. */
+function badgeModule(folder: string) {
+  relatedModule(folder, "badge", {});
+  const file = "src/badge.provider.ts";
+  writeFileSync(join(folder, file), "export default 1;\n");
+  const operations = [
+    { op: "files", paths: [file] },
+    { op: "provider", kind: "auth", name: "badge", file },
+  ];
+  writeFileSync(
+    join(folder, "plans/default.json"),
+    JSON.stringify({ plan: 1, settings: {}, operations }),
+  );
 }
 
 /** A module that asks for services of the project, or answers one (ADR 0104). */
@@ -1917,6 +1933,24 @@ export const clientsTable = snakeCase.table("clients", {
       "alice--teams": { email: "courriel" },
     });
     expect(preview.files).toEqual([]);
+  });
+
+  it("warns, whichever comes first, that a sign-in with its own accounts lets no one in any more", async () => {
+    const warned = async (files: Record<string, string>, key: string, more = {}) => {
+      const { said } = await service(files).extensions.preview("p", key, { ...body, ...more });
+      return said.map(({ message }) => message).filter(({ code }) => code === "signInLeftOut");
+    };
+    const leftOut = { code: "signInLeftOut", table: "clients", name: "badge" };
+    expect(await warned(await added(), "alice--badge")).toEqual([leftOut]);
+
+    const { extensions, commits } = service(project);
+    await extensions.add("p", "alice--badge", body);
+    const changes = commits[0]!.changes.map(({ path, content }) => [path, content!]);
+    const signed = { ...project, ...Object.fromEntries(changes) };
+    expect(await warned(signed, "alice--teams", { tableTypes })).toEqual([leftOut]);
+    // Another extension has nothing to do with it, and neither has a project with no such table.
+    expect(await warned(await added(), "alice--hello")).toEqual([]);
+    expect(await warned(project, "alice--badge")).toEqual([]);
   });
 
   it("goes with its matches, leaves the columns, and keeps its table on those of the project", async () => {
