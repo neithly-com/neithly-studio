@@ -1,8 +1,9 @@
 import { useTranslation } from "react-i18next";
 
 import type { TestEmissionsEmissionsItem as Emission } from "#src/api/generated/api.schemas";
+import { Cell, HeadCell, RowHead } from "#src/components/table/cells";
+import { TableFrame } from "#src/components/table/table-frame";
 import { Time } from "#src/components/time";
-import { CutText } from "#src/components/ui/cut-text";
 import { i18n } from "#src/i18n/i18n";
 import { cn } from "#src/lib/utils";
 
@@ -22,47 +23,61 @@ function directionClass(emission: Emission, sent: Set<string>) {
   return emission.sourceRunId === null ? "text-status-waiting" : "text-status-completed";
 }
 
-/** The emissions of the environment tested, the latest first. `sent` holds the ones this console sent. */
+/**
+ * The emissions of the environment tested, the latest first. `sent` holds the ones this console sent.
+ * The dock scrolls itself, so the frame grows with its rows and the titles do not stay in view; the
+ * time is the frozen column, as it is the one value that is never the same twice.
+ */
 export function EmissionsTable({ emissions, sent }: { emissions: Emission[]; sent: Set<string> }) {
   const { t } = useTranslation("testMode");
   return (
-    <table className="w-full table-fixed text-left">
-      <thead className="text-xs text-muted-foreground">
+    <TableFrame label={t("emissions.table")} room="content" firstWidth="5rem">
+      <thead>
         <tr>
-          <th scope="col" className="w-24 py-1 font-medium">
+          <HeadCell frozen className="py-1.5 text-xs font-medium">
             {t("emissions.time")}
-          </th>
-          <th scope="col" className="w-32 py-1 font-medium">
+          </HeadCell>
+          <HeadCell width="9rem" className="py-1.5 text-xs font-medium">
             {t("emissions.direction")}
-          </th>
-          <th scope="col" className="w-44 py-1 font-medium">
+          </HeadCell>
+          <HeadCell width="11rem" className="py-1.5 text-xs font-medium">
             {t("emissions.event")}
-          </th>
-          <th scope="col" className="py-1 font-medium">
+          </HeadCell>
+          <HeadCell className="min-w-64 py-1.5 text-xs font-medium">
             {t("emissions.payload")}
-          </th>
+          </HeadCell>
         </tr>
       </thead>
       <tbody>
-        {emissions.toReversed().map((emission) => (
-          <tr key={emission.id} className="border-t align-top">
-            <td className="py-1 text-xs text-muted-foreground">
-              <Time value={emission.createdAt} />
-            </td>
-            <td className={cn("py-1", directionClass(emission, sent))}>
-              {directionOf(emission, sent)}
-            </td>
-            <td className="truncate py-1 font-mono text-xs">{emission.event}</td>
-            <CutText
-              as="td"
-              className="truncate py-1 font-mono text-xs"
-              title={JSON.stringify(emission.payload)}
-            >
-              {JSON.stringify(emission.payload)}
-            </CutText>
-          </tr>
-        ))}
+        {emissions.toReversed().map((emission) => {
+          const payload = JSON.stringify(emission.payload);
+          return (
+            <tr key={emission.id} className="align-top">
+              <RowHead className="py-1 text-xs whitespace-nowrap text-muted-foreground">
+                <Time value={emission.createdAt} />
+              </RowHead>
+              <Cell className={cn("py-1 whitespace-nowrap", directionClass(emission, sent))}>
+                {directionOf(emission, sent)}
+              </Cell>
+              {/* 11 rem, a name of the code being cut on one line, whole in its title. */}
+              <Cell
+                cut={emission.event}
+                className="w-44 min-w-44 py-1 font-mono text-xs whitespace-nowrap [--cut:11rem]"
+              >
+                {emission.event}
+              </Cell>
+              {/* All the room that is left: a zero maximum keeps a long value from widening the
+                  table, which the width of 100% then fills; 16 rem at least when the frame scrolls. */}
+              <Cell
+                cut={payload}
+                className="w-full max-w-0 min-w-64 py-1 font-mono text-xs [--cut:100%]"
+              >
+                {payload}
+              </Cell>
+            </tr>
+          );
+        })}
       </tbody>
-    </table>
+    </TableFrame>
   );
 }

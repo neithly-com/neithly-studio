@@ -46,6 +46,7 @@
     "received": "received",
     "emitted": "emitted",
     "none": "No emissions for now.",
+    "table": "Emissions",
     "time": "Time",
     "direction": "Direction",
     "event": "Event",
