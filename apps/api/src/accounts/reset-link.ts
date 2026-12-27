@@ -6,7 +6,7 @@ import { invitationHashOf } from "#src/accounts/invitations";
 import { NO_PASSWORD } from "#src/accounts/passwords";
 import { SecurityLog } from "#src/accounts/security-log";
 import { newToken } from "#src/accounts/token-hash";
-import { refuse } from "#src/refusals";
+import { found } from "#src/refusals";
 
 /**
  * Makes the link that resets the password of an account, and writes it in the log of the
@@ -22,8 +22,10 @@ export async function makeResetLink(
   const token = newToken();
   const expiresAt = new Date(Date.now() + PASSWORD_RESET_MINUTES * 60 * 1000);
   await db.transaction(async (tx) => {
-    const [row] = await tx.select().from(accountsTable).where(eq(accountsTable.id, accountId));
-    if (!row) throw refuse.notFound("no_such_person", "No such person");
+    const row = found(
+      await tx.select().from(accountsTable).where(eq(accountsTable.id, accountId)),
+      "person",
+    );
     await tx.delete(passwordResetsTable).where(eq(passwordResetsTable.accountId, accountId));
     await tx
       .insert(passwordResetsTable)

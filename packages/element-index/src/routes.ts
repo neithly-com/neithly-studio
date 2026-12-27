@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 
+import { EXTENSION_TEXTS } from "./extension-texts";
 import {
   classes,
   classInfoOf,
@@ -31,6 +32,7 @@ export const isIndexSource = (path: string) =>
   CONTROLLER_FILE.test(path) ||
   SERVICE_FILE.test(path) ||
   EXTENSIONS_FILE.test(path) ||
+  EXTENSION_TEXTS.test(path) ||
   // The rules of the Permissions extension, and the roles of the code they are read against (ADR 0092).
   path === "packages/neithly-com--permissions/data/permissions.json" ||
   path === "packages/db/src/roles.ts";

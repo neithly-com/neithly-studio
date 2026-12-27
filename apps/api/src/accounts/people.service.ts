@@ -38,7 +38,7 @@ import { newToken } from "#src/accounts/token-hash";
 import { DB } from "#src/database";
 import { isUniqueViolation } from "#src/postgres-errors";
 import { invitationBinding, KeyVault } from "#src/projects/repository/key-vault";
-import { refuse } from "#src/refusals";
+import { found, missing, refuse } from "#src/refusals";
 
 /** How many project names a link tells: past them, the page says how many more there are. */
 const INVITATION_PROJECT_NAMES = 3;
@@ -107,8 +107,10 @@ export class PeopleService {
   ) {
     return this.db.transaction(async (tx) => {
       await tx.execute(sql`lock table ${accountsTable} in exclusive mode`);
-      const [row] = await tx.select().from(accountsTable).where(eq(accountsTable.id, accountId));
-      if (!row) throw refuse.notFound("no_such_person", "No such person");
+      const row = found(
+        await tx.select().from(accountsTable).where(eq(accountsTable.id, accountId)),
+        "person",
+      );
       const [count] = await tx
         .select({ admins: sql<number>`count(*)::int` })
         .from(accountsTable)
@@ -335,7 +337,7 @@ export class PeopleService {
         .delete(invitationsTable)
         .where(eq(invitationsTable.id, invitationId))
         .returning({ id: invitationsTable.id, role: invitationsTable.role });
-      if (gone.length === 0) throw refuse.notFound("no_such_invitation", "No such invitation");
+      if (gone.length === 0) throw missing("invitation");
       await this.log.note(
         {
           accountId: by.id,
@@ -355,21 +357,23 @@ export class PeopleService {
    * projects they are invited to, nothing else of either.
    */
   async previewOf(token: string) {
-    const [row] = await this.db
-      .select({
-        id: invitationsTable.id,
-        role: invitationsTable.role,
-        by: accountsTable.name,
-      })
-      .from(invitationsTable)
-      .innerJoin(accountsTable, eq(accountsTable.id, invitationsTable.createdBy))
-      .where(
-        and(
-          eq(invitationsTable.tokenHash, invitationHashOf(token)),
-          gt(invitationsTable.expiresAt, sql`now()`),
+    const row = found(
+      await this.db
+        .select({
+          id: invitationsTable.id,
+          role: invitationsTable.role,
+          by: accountsTable.name,
+        })
+        .from(invitationsTable)
+        .innerJoin(accountsTable, eq(accountsTable.id, invitationsTable.createdBy))
+        .where(
+          and(
+            eq(invitationsTable.tokenHash, invitationHashOf(token)),
+            gt(invitationsTable.expiresAt, sql`now()`),
+          ),
         ),
-      );
-    if (!row) throw refuse.notFound("invitation_invalid", "This invitation is no longer valid");
+      "invitationInvalid",
+    );
     const projects = await this.db
       .select({ name: projectsTable.name })
       .from(invitationProjectsTable)
@@ -394,8 +398,7 @@ export class PeopleService {
     try {
       const account = await this.db.transaction(async (tx) => {
         const used = await takeInvitation(tx as unknown as Db, body.token);
-        if (!used)
-          throw refuse.notFound("invitation_invalid", "This invitation is no longer valid");
+        if (!used) throw missing("invitationInvalid");
         const [row] = await tx
           .insert(accountsTable)
           .values({ email: body.email, name: body.name, passwordHash, role: used.role })

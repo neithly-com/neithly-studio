@@ -25,14 +25,23 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import type { Documents } from "@repo/definition";
-import { type Change, planInstall, planRemove } from "@repo/extensions/apply";
-import { buildPlans } from "@repo/extensions/build";
-import { extensionSchema } from "@repo/extensions/extension";
+import { planServices } from "@repo/extensions/apply";
 import { withWorkflowsPoint } from "@repo/extensions/fixtures";
 import { runtimeFiles } from "@repo/extensions/runtime-files";
 
 import { blockDocument, type BlockDocument, blockFilesOf, importBlock } from "./blocks";
 import { checkRestarts } from "./check-restarts";
+import {
+  addExtension,
+  fileOf,
+  LETTERS,
+  removeExtension,
+  TEAMS,
+  TICKETS,
+  WITNESS,
+  witnessFile,
+  write,
+} from "./check-witness";
 import { projectName } from "./monorepo";
 import { ALL_PIECES, type Piece } from "./pieces";
 import { generateInto } from "./project";
@@ -417,88 +426,6 @@ async function checkSmall(pieces: Piece[], api = false, table = true) {
   removeProject(SMALL);
 }
 
-/** The witness extensions: what each is made of is in `fixtures/<folder>`. */
-const WITNESS = {
-  folder: "witness",
-  id: "nocode/witness",
-  paths: ["src/stop.hook.ts", "src/witness.hook.ts", "src/witness.module.ts"],
-};
-/** It has events and workflows (ADR 0097): only an application with the engine takes it. */
-const TICKETS = {
-  folder: "witness-events",
-  id: "nocode/tickets",
-  paths: [
-    "src/ticket-sold.event.ts",
-    "src/ticket-printed.event.ts",
-    "src/sell.route.ts",
-    "src/print-ticket.workflow.ts",
-    "src/count-seats.workflow.ts",
-    "src/say.ts",
-  ],
-};
-
-/** It works on tables of the project, matched as the tool writes it (ADR 0100). */
-const TEAMS = {
-  folder: "witness-tables",
-  id: "nocode/teams",
-  paths: ["src/people.ts", "src/groups.type.ts", "src/members.table.ts"],
-};
-
-/** The files of a witness extension, by their path in it. */
-const witnessFile = (folder: string) => (path: string) =>
-  readFileSync(join(FIXTURES, folder, path.replace(/^src\//, "")), "utf8");
-
-const fileOf = (project: string) => (path: string) => {
-  const file = join(project, path);
-  return existsSync(file) ? readFileSync(file, "utf8") : undefined;
-};
-
-/** Writes the changes of an extension in `project`, and gives the files it wrote. */
-function write(project: string, { changes, problems }: { changes: Change[]; problems: string[] }) {
-  if (problems.length > 0) throw new Error(`The witness extension: ${problems.join(", ")}`);
-  for (const { path, content } of changes) {
-    const file = join(project, path);
-    mkdirSync(dirname(file), { recursive: true });
-    if (content === null) rmSync(file, { force: true });
-    else writeFileSync(file, content);
-  }
-  return changes.filter((change) => change.content !== null).map((change) => change.path);
-}
-
-/** Adds a witness extension to applications of `project`, by what the tool uses for it. */
-function addExtension(
-  project: string,
-  { folder, id, paths }: typeof WITNESS,
-  apps: readonly string[] = ["api"],
-) {
-  const extensionFile = witnessFile(folder);
-  const extension = extensionSchema.parse({
-    manifest: 2,
-    kind: "module",
-    id,
-    name: "Witness",
-    version: "1.0.0",
-    targets: ["nestjs"],
-  });
-  const built = buildPlans(
-    { id, targets: ["nestjs"] },
-    Object.fromEntries(paths.map((path) => [path, extensionFile(path)])),
-  );
-  const sdkFiles = runtimeFiles(join(PLATFORM, "packages/extension-sdk"));
-  const added = planInstall({
-    extension,
-    plan: built.plans[0]!.plan,
-    settings: {},
-    apps: apps.map((each) => ({ folder: each, kind: "nestjs" })),
-    source: { repository: id, folder: "", commit: "0".repeat(40) },
-    extensionFile,
-    projectFile: fileOf(project),
-    sdkFiles,
-  });
-  const written = write(project, { ...added, problems: [...built.problems, ...added.problems] });
-  return { slug: extension.key, sdkFiles, written };
-}
-
 /**
  * An extension that hooks into the API of the small project (ADR 0076), added then removed by what
  * the tool uses for it: the code it writes passes the check of the project, and its hooks run.
@@ -518,7 +445,7 @@ function checkExtension() {
   run("pnpm turbo run lint typecheck test build", SMALL);
 
   rmSync(test);
-  write(SMALL, planRemove({ slug, deleteTables: false, projectFile: fileOf(SMALL), sdkFiles }));
+  removeExtension(SMALL, { slug, sdkFiles });
   install();
   run("pnpm turbo run typecheck", SMALL);
 }
@@ -603,6 +530,19 @@ async function check(keep: boolean) {
   cpSync(
     join(FIXTURES, TICKETS.folder, "witness-events.test.ts"),
     join(PROJECT, "apps/api/src/witness-events.test.ts"),
+  );
+  // One that asks for services, and the file the project is given to answer one itself.
+  written.push(...addExtension(PROJECT, LETTERS).written);
+  const chosen = planServices({
+    services: { email: "project" },
+    allows: { "nocode--letters": ["email", "files"] },
+    projectFile: fileOf(PROJECT),
+    sdkFiles: runtimeFiles(join(PLATFORM, "packages/extension-sdk")),
+  });
+  written.push(...write(PROJECT, chosen));
+  cpSync(
+    join(FIXTURES, LETTERS.folder, "witness-services.test.ts"),
+    join(PROJECT, "apps/api/src/witness-services.test.ts"),
   );
   moveToOwnPorts();
 
