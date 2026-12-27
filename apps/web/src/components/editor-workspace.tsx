@@ -36,7 +36,7 @@ import {
 import type { Project, Repository } from "#src/api/generated/api.schemas";
 import { BranchMenu } from "#src/components/branch-menu";
 import { ChangesDialog } from "#src/components/changes-dialog";
-import { ChecksStatus, LockfileStatus, MigrationsStatus } from "#src/components/checks-status";
+import { ChecksStatus, MigrationsStatus } from "#src/components/checks-status";
 import { DeleteFileDialog } from "#src/components/delete-file-dialog";
 import { deleteAsDrafts, type DeletionPlan, deletionPlan } from "#src/components/deletion-plan";
 import { DevStatus } from "#src/components/dev-status";
@@ -49,6 +49,7 @@ import { FilePane } from "#src/components/file-pane";
 import { FormError } from "#src/components/form";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { QueryState } from "#src/components/load-state";
+import { LockfileStatus } from "#src/components/lockfile-status";
 import {
   importersOf,
   importRewrites,
