@@ -522,6 +522,20 @@ export const extensionPreviewSchema = z.object({
       schedule: z.object({ cron: z.string(), timezone: z.string() }).nullable(),
       /** The project does not have it yet. */
       added: z.boolean(),
+      /**
+       * What it does, in order, when the reader understood all of its code; null when it did not,
+       * or the file could not be read: the console then names it and draws nothing.
+       */
+      drawn: z
+        .array(
+          z.discriminatedUnion("kind", [
+            z.object({ kind: z.literal("step"), label: z.string() }),
+            z.object({ kind: z.literal("sleep"), duration: z.string() }),
+            z.object({ kind: z.literal("wait"), event: z.string() }),
+            z.object({ kind: z.literal("emit"), event: z.string() }),
+          ]),
+        )
+        .nullable(),
     }),
   ),
   env: z.array(z.object({ name: z.string(), secret: z.boolean() })),

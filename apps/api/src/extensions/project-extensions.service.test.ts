@@ -1600,12 +1600,15 @@ describe("an extension that sends events (ADR 0097)", () => {
         event: "Struck",
         schedule: null,
         added: true,
+        // `() => 1` is not a block of calls to the engine: named, not drawn.
+        drawn: null,
       },
       {
         file: "src/wind.workflow.ts",
         label: "Wind up",
         extension: null,
         added: true,
+        drawn: null,
         event: null,
         schedule: { cron: "0 8 * * *", timezone: "UTC" },
       },

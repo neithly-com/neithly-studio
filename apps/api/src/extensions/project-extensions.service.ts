@@ -95,6 +95,7 @@ import { refuse } from "#src/refusals";
 
 import { addressChanges, runtimeRewritten } from "./address-changes";
 import { BranchChanges } from "./branch-changes";
+import { drawnStarts } from "./drawn-starts";
 import { droppedOf, notAccepted } from "./dropped-routes";
 import {
   ExtensionNotAdded,
@@ -237,7 +238,7 @@ export class ProjectExtensionsService {
         tableTypes: [],
         routes,
         blocks,
-        ...startsOf(work.written),
+        ...drawnStarts(work.written, (message) => this.logger.warn(message)),
         env: [],
         providers: [],
         hooks: [],
@@ -301,7 +302,7 @@ export class ProjectExtensionsService {
           : plan.operations.flatMap((each) => (each.op === "table" ? [each.name] : [])),
       renamable: result.tables,
       tableTypes: work.tableTypes,
-      ...startsOf(work.written),
+      ...drawnStarts(work.written, (message) => this.logger.warn(message)),
       ...listedOf(plan.operations),
       hooks: pluggedHooks(result.lock, installed.extension.key).map(({ at, before, after }) => ({
         at,
@@ -1061,7 +1062,7 @@ export class ProjectExtensionsService {
       installed,
       previous,
       conflicts: [] as string[],
-      written: [{ plan, extension: null, before: previous }],
+      written: [{ plan, extension: null, before: previous, stored: installed }],
       tableTypes: [] as ExtensionPreview["tableTypes"],
     };
 
@@ -1094,7 +1095,7 @@ export class ProjectExtensionsService {
     const project = await this.projectFiles(projectId, body.branch, slugs, inApps, reader);
     const installs: InstallInput[] = [];
     /** The plans written, that of the extension asked for first; not those it leaves as they are. */
-    const written: Parameters<typeof startsOf>[0][number][] = [];
+    const written: (Parameters<typeof startsOf>[0][number] & { stored: InstalledExtension })[] = [];
     // The versions installed that could not be read: what the person changed cannot be told apart.
     const unread: string[] = [];
     for (const { step, stored } of inputs) {
@@ -1110,7 +1111,7 @@ export class ProjectExtensionsService {
       const eventUsers = await this.eventUsers(projectId, body.branch, step.key, before, stepPlan);
       if (here || step.action !== "keep") {
         const extension = here ? null : stored.extension.name;
-        written.unshift({ plan: stepPlan, extension, before });
+        written.unshift({ plan: stepPlan, extension, before, stored });
       }
       installs.push({
         extension: stored.extension,
