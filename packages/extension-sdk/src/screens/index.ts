@@ -19,6 +19,7 @@ export type { Cell, ChoiceOption, Icon, SlotId, Tone } from "./fields";
 export {
   badge,
   callout,
+  typedTable,
   columns,
   heading,
   iff,

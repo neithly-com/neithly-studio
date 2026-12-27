@@ -6,9 +6,9 @@ import { useTranslation } from "react-i18next";
 import {
   generated,
   useExtensionDocument,
-  useProjectNames,
   type Where,
 } from "#src/components/extension-screens/document-field";
+import { useProjectNames } from "#src/components/extension-screens/project-names";
 import type { TableComponent } from "#src/components/extension-screens/table-data";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";

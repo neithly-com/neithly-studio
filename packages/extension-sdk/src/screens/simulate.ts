@@ -3,8 +3,14 @@ import { choicesOf } from "./fields";
 import { made, type Part } from "./json";
 import { DOCUMENT } from "./refs";
 
-/** The rows a picker lists: a table of the app, or the people of the project (ADR 0100). */
-export type PickerRows = { table: string; label: string; value: string } | { tool: "people" };
+/**
+ * The rows a picker lists: a table of the app, the people of the project, or the table marked with a
+ * type of the extension, by its name (ADR 0100).
+ */
+export type PickerRows =
+  | { table: string; label: string; value: string }
+  | { tool: "people" }
+  | { tool: "type"; type: string };
 
 /** Rows of a table of the app that tell what a person has: their role, their profiles. */
 export type PersonRows = { table: string; user: string; value: string };
@@ -16,7 +22,10 @@ export type PersonRows = { table: string; user: string; value: string };
 export function picker(
   name: string,
   label: string,
-  rows: { table: string; label: string; value?: string } | { tool: "people" },
+  rows:
+    | { table: string; label: string; value?: string }
+    | { tool: "people" }
+    | { tool: "type"; type: string },
   placeholder?: string,
 ): Part {
   return {
@@ -25,9 +34,7 @@ export function picker(
     label,
     ...(placeholder === undefined ? {} : { placeholder }),
     rows:
-      "tool" in rows
-        ? { tool: rows.tool }
-        : { table: rows.table, label: rows.label, value: rows.value ?? "id" },
+      "tool" in rows ? rows : { table: rows.table, label: rows.label, value: rows.value ?? "id" },
   };
 }
 

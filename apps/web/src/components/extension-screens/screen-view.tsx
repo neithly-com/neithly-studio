@@ -28,6 +28,7 @@ import { PickerView } from "#src/components/extension-screens/screen-picker";
 import { SimulateView } from "#src/components/extension-screens/screen-simulate";
 import { TableView } from "#src/components/extension-screens/screen-table";
 import { TreeView } from "#src/components/extension-screens/screen-tree";
+import { TypedTableView } from "#src/components/extension-screens/typed-table-view";
 import { Button } from "#src/components/ui/button";
 import { IconButton } from "#src/components/ui/icon-button";
 import { filling, isInstalled, readAt } from "#src/lib/extension-screens";
@@ -154,6 +155,8 @@ function Part({
           {say(component.text)}
         </div>
       );
+    case "typed-table":
+      return <TypedTableView component={component} where={where} />;
     case "list":
       return <ListView component={component} where={where} />;
     case "simulate":
