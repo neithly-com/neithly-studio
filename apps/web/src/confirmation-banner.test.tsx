@@ -196,6 +196,26 @@ describe("what an assistant asks of the person of its key", () => {
     await expect.element(dialog().getByRole("button", { name: "Refuser" })).toHaveFocus();
   });
 
+  it("says that what the checks wrote is being read, then that it could not be", async () => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    worker.use(
+      http.get(`*/repository/jobs/${JOB}`, async () => {
+        await held;
+        return HttpResponse.json({ code: "no_such_job", message: "gone" }, { status: 404 });
+      }),
+    );
+    asked({ warnings: [{ kind: "checks_failed", jobId: JOB, step: "checks" }] });
+    await openRequest();
+    await expect.element(dialog().getByText("Lecture de ce qu'ils ont écrit…")).toBeVisible();
+    answer();
+    await expect
+      .element(dialog().getByText("Ce qu'ils ont écrit n'a pas pu être lu."))
+      .toBeVisible();
+  });
+
   it("asks to deploy Dev without the migration it lacks", async () => {
     asked({
       action: { kind: "deploy", branch: "dev", commit: "a".repeat(40) },

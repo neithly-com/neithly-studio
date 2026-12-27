@@ -35,7 +35,8 @@
     "branch": "Les contrôles de la branche ont échoué",
     "files": "Les contrôles de ces fichiers ont échoué",
     "step": "L'étape en échec : {{step}}.",
-    "unknown": "Ce qu'ils ont écrit ne peut plus être lu.",
+    "reading": "Lecture de ce qu'ils ont écrit…",
+    "unknown": "Ce qu'ils ont écrit n'a pas pu être lu.",
     "output": "Ce que les contrôles ont écrit"
   },
   "secretStays": "Un secret committé reste dans l'historique pour toujours.",

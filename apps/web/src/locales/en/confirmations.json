@@ -35,7 +35,8 @@
     "branch": "The checks of the branch failed",
     "files": "The checks of these files failed",
     "step": "The step that failed: {{step}}.",
-    "unknown": "What they wrote can no longer be read.",
+    "reading": "Reading what they wrote…",
+    "unknown": "What they wrote could not be read.",
     "output": "What the checks wrote"
   },
   "secretStays": "A committed secret stays in the history for good.",

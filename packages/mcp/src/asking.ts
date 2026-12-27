@@ -24,7 +24,7 @@ export async function orAsked(call: () => Promise<unknown>) {
       status: "asked",
       confirmationId: error.refusal.confirmationId,
       message: error.message,
-      next: "Nothing is done yet. Tell the person that a request waits for them in the console (a banner at the top, for 15 minutes), then call get_confirmation. Once authorised the tool does it itself: do not call again.",
+      next: "Nothing is done by this call. Call get_confirmation now. `waiting`: tell the person that a request waits for them in the console (a banner at the top, for 15 minutes), then read it again; once authorised the tool does it itself, do not call again. `refused`: they already said no to this very action, so do not ask again; settle what holds it instead.",
     };
   }
 }

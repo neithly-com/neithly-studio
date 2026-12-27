@@ -20,7 +20,9 @@ export const losesData = (warnings: readonly Warning[]) =>
 /** What the checks wrote where they failed, read from their job while the executor keeps it. */
 function ChecksFailed({ request, jobId }: { request: Request; jobId: string }) {
   const { t } = useTranslation("confirmations");
-  const job = useReadJob(request.projectId, jobId, { query: { retry: false } }).data;
+  const { data: job, isPending } = useReadJob(request.projectId, jobId, {
+    query: { retry: false },
+  });
   const output = job?.steps.find((step) => step.status === "failed")?.output;
   const step = job && failedStepOf(job);
   return (
@@ -29,7 +31,11 @@ function ChecksFailed({ request, jobId }: { request: Request; jobId: string }) {
       title={t(request.action.kind === "commit" ? "checks.files" : "checks.branch")}
     >
       <>
-        <p>{step === undefined ? t("checks.unknown") : t("checks.step", { step })}</p>
+        <p>
+          {step !== undefined
+            ? t("checks.step", { step })
+            : t(isPending ? "checks.reading" : "checks.unknown")}
+        </p>
         {output !== undefined && output !== "" && (
           <pre
             role="group"
