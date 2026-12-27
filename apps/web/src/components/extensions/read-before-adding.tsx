@@ -52,7 +52,7 @@ export function ReadBeforeAdding({
       name: t("maintenance.title"),
       alert: true,
       note: (
-        <>
+        <span role="alert">
           {said.since === undefined
             ? t(`maintenance.by.${said.by}`)
             : t(`maintenance.by.${said.by}On`, {
@@ -60,7 +60,7 @@ export function ReadBeforeAdding({
               })}
           {said.message !== undefined && <> {t("maintenance.quote", { message: said.message })}</>}{" "}
           {t("maintenance.stillWorks")}
-        </>
+        </span>
       ),
     });
   }

@@ -982,9 +982,7 @@ export class AppModule {}
     const menu = await menuOf(screen, "label-order.ts, modifié");
     await menu.getByRole("menuitem", { name: "Supprimer…" }).click();
     const dialog = screen.getByRole("alertdialog", { name: "Supprimer label-order.ts ?" });
-    await expect
-      .element(dialog.getByText("Changements pas commités", { exact: true }))
-      .toBeVisible();
+    await expect.element(dialog.getByText("Pas commités, perdus", { exact: true })).toBeVisible();
     await dialog.getByRole("button", { name: "Annuler" }).click();
     await expect.element(dialog).not.toBeInTheDocument();
     expect(deletions).toEqual([]);
@@ -1072,9 +1070,7 @@ export class AppModule {}
       await expect
         .element(dialog.getByText(/^Ses 3 fichiers seront supprimés de main/), SOON)
         .toBeVisible();
-      await expect
-        .element(dialog.getByText("Changements pas commités", { exact: true }))
-        .toBeVisible();
+      await expect.element(dialog.getByText("Pas commités, perdus", { exact: true })).toBeVisible();
       const changed = dialog.getByText("Modifiés avec lui", { exact: true });
       await expect.element(changed, SOON).toBeVisible();
       await changed.click();

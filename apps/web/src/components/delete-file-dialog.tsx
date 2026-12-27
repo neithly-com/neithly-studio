@@ -239,7 +239,7 @@ export function DeleteFileDialog({
             </p>
           ))}
         {needed.map(({ code, left }) => (
-          <p key={`${code.slug}@${code.version}`} className="text-sm">
+          <p key={`${code.slug}@${code.version}`} role="alert" className="text-sm text-destructive">
             <RunsLeftSaid {...code} left={left} />
           </p>
         ))}

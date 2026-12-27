@@ -253,7 +253,7 @@
     "delete": "Supprimer",
     "deleteAnyway": "Supprimer quand même",
     "line": "Ligne {{line}}",
-    "uncommitted": "Changements pas commités",
+    "uncommitted": "Pas commités, perdus",
     "dropsName": "La table et ses lignes",
     "groupGone": "Supprimés",
     "groupNamed": "Fichiers qui l'utilisent encore",

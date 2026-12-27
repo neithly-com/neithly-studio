@@ -239,7 +239,7 @@
     "delete": "Delete",
     "deleteAnyway": "Delete anyway",
     "line": "Line {{line}}",
-    "uncommitted": "Changes not committed",
+    "uncommitted": "Not committed, lost",
     "dropsName": "The table and its rows",
     "groupGone": "Deleted",
     "groupNamed": "Files that still use it",

@@ -37,6 +37,7 @@ export function deletionGroups({
       name: folder ? file.slice(path.length + 1) : fileName(file),
       code: true,
       tag: drafts.has(file) ? t("deletion.uncommitted") : undefined,
+      alert: drafts.has(file),
     })),
     ...plan.deletes.map((deleted) => ({
       key: `with:${deleted.path}`,

@@ -28,7 +28,8 @@ export function MigrationWarnings({
 }) {
   const { t } = useTranslation(["requests", "common"]);
   const lost = losesRows(warnings);
-  const line = (warning: Warning) => ({
+  const line = (warning: Warning, alert = false) => ({
+    alert,
     key: `${warning.path}:${warning.kind}:${warning.table}:${warning.column ?? ""}:${warning.constraint ?? ""}`,
     name: warning.column === undefined ? warning.table : `${warning.table}.${warning.column}`,
     code: true,
@@ -40,26 +41,31 @@ export function MigrationWarnings({
       label: t("warnings.groupLost"),
       icon: Trash2,
       color: "red",
-      items: warnings.filter(({ kind }) => LOSSES.has(kind)).map(line),
+      items: warnings.filter(({ kind }) => LOSSES.has(kind)).map((warning) => line(warning, true)),
     },
     {
       id: "sql",
       label: t("warnings.groupSql"),
       icon: ScrollText,
       color: "amber",
-      items: warnings.filter(({ kind }) => UNREAD.has(kind)).map(line),
+      items: warnings.filter(({ kind }) => UNREAD.has(kind)).map((warning) => line(warning)),
     },
     {
       id: "rows",
       label: t("warnings.groupRows"),
       icon: Database,
       color: "amber",
-      items: warnings.filter(({ kind }) => !LOSSES.has(kind) && !UNREAD.has(kind)).map(line),
+      items: warnings
+        .filter(({ kind }) => !LOSSES.has(kind) && !UNREAD.has(kind))
+        .map((warning) => line(warning)),
     },
   ];
   return (
     <>
-      <p className="text-sm text-muted-foreground">
+      <p
+        role={lost ? "alert" : undefined}
+        className={lost ? "text-sm text-destructive" : "text-sm text-muted-foreground"}
+      >
         {t(lost ? "warnings.rowsLost" : "warnings.rows", { target })}
       </p>
       <FoldList groups={groups} />
