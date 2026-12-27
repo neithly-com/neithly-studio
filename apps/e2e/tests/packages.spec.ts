@@ -1,0 +1,64 @@
+import { expect, test } from "@playwright/test";
+
+import { call } from "#fixtures/platform";
+
+// The npm packages of a project, end to end (docs/test-plan/npm-packages-of-a-project.md): the
+// real console, API and executor, over a bare repository the executor made, and a fake npm
+// registry (fixtures/fake-npm-registry.ts) that the executor reads through NPM_REGISTRY.
+
+test("finds a package on npm, reads its page, adds it to the changes and takes it back", async ({
+  page,
+}) => {
+  const project = await call<{ id: string }>("POST", "/projects", {
+    name: "Packages journey",
+    applications: [{ slug: "api", name: "API", type: "api" }],
+  });
+  try {
+    await call("PUT", `/projects/${project.id}/repository`, { start: "empty" });
+    // `dev` accepts changes; the others of a new repository are protected.
+    await page.goto(`/projects/${project.id}/editor?branch=dev`);
+
+    await page.getByRole("tab", { name: "Packages" }).click();
+    await page.getByRole("searchbox", { name: "Search npm for a package" }).fill("e2e-clean");
+    await page.getByRole("button", { name: /e2e-clean/ }).click();
+    await expect(page.getByRole("heading", { name: /e2e-clean/ })).toBeVisible();
+
+    await page.getByRole("button", { name: "Add to apps/api" }).click();
+    await expect(page.getByText("Added to your changes", { exact: false })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Changes · 1/ })).toBeVisible();
+
+    await page.getByRole("button", { name: "Cancel this change" }).click();
+    await expect(page.getByText("Back as committed: nothing is left to commit.")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Changes · 0/ })).toBeVisible();
+  } finally {
+    await call("DELETE", `/projects/${project.id}`).catch((error: unknown) => {
+      console.warn(`The cleanup after the test failed: ${String(error)}`);
+    });
+  }
+});
+
+test("warns of a critical flaw before adding a package that has one", async ({ page }) => {
+  const project = await call<{ id: string }>("POST", "/projects", {
+    name: "Packages flaw",
+    applications: [{ slug: "api", name: "API", type: "api" }],
+  });
+  try {
+    await call("PUT", `/projects/${project.id}/repository`, { start: "empty" });
+    await page.goto(`/projects/${project.id}/editor?branch=dev`);
+
+    await page.getByRole("tab", { name: "Packages" }).click();
+    await page.getByRole("searchbox", { name: "Search npm for a package" }).fill("e2e-flawed");
+    await page.getByRole("button", { name: /e2e-flawed/ }).click();
+    await page.getByRole("tab", { name: "Security" }).click();
+    await expect(page.getByRole("link", { name: "A critical flaw" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Add to apps/api" }).click();
+    await expect(page.getByText(/has a critical known flaw/)).toBeVisible();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(page.getByRole("button", { name: /Changes · 0/ })).toBeVisible();
+  } finally {
+    await call("DELETE", `/projects/${project.id}`).catch((error: unknown) => {
+      console.warn(`The cleanup after the test failed: ${String(error)}`);
+    });
+  }
+});
