@@ -82,6 +82,9 @@ since moves to "In progress". The change goes through a pull request to `dev`, t
 that it is part of the promotion. The Roadmap project says what is done; the order of what comes
 next is the choice of the owner.
 
+After the release, run `pnpm pdf` on `main` and attach the manuals to the GitHub Release
+([PDF manuals](pdf-manuals.md)).
+
 Three jobs follow, none of which waits for another: the image, the installers of the desktop
 application, and the changelog. The last one (`scripts/release-changelog.ts`,
 [ADR 0065](../decisions/0065-changelog-by-pull-request.md)) opens a pull request to `dev` from the

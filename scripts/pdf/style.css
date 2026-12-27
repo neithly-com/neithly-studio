@@ -1,0 +1,353 @@
+/* The manuals of Neithly Studio: one stylesheet for every manual (cover, contents, chapters). The
+   build adds the fonts (those of the console) and the footer text of the manual it prints. */
+:root {
+  --ink: #16181d;
+  --text: #2b2f38;
+  --muted: #6b7280;
+  --line: #e3e5ea;
+  --soft: #f5f6f9;
+  --accent: #4a5bd0;
+  --accent-soft: #e8ebfb;
+  --accent-light: #8fa3f0;
+  --sans: "Geist Variable", "Geist", "DejaVu Sans", sans-serif;
+  --mono: "Geist Mono Variable", "Geist Mono", "DejaVu Sans Mono", monospace;
+}
+@page {
+  size: A4;
+  margin: 24mm 22mm 24mm 22mm;
+  @bottom-left {
+    content: var(--footer);
+    font: 400 8.5pt var(--sans);
+    color: #6b7280;
+    border-top: 0.5pt solid #e3e5ea;
+    padding-top: 4mm;
+    width: 140mm;
+    vertical-align: top;
+    text-align: left;
+  }
+  @bottom-right {
+    content: counter(page);
+    font: 500 8.5pt var(--sans);
+    color: #6b7280;
+    border-top: 0.5pt solid #e3e5ea;
+    padding-top: 4mm;
+    vertical-align: top;
+    width: 26mm;
+    text-align: right;
+  }
+}
+@page cover {
+  margin: 0;
+  @bottom-left {
+    content: none;
+    border: 0;
+  }
+  @bottom-right {
+    content: none;
+    border: 0;
+  }
+}
+html {
+  font: 400 10pt/1.6 var(--sans);
+  color: var(--text);
+  -webkit-print-color-adjust: exact;
+}
+body {
+  margin: 0;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+p a,
+li a,
+td a {
+  color: var(--accent);
+}
+code {
+  font-family: var(--mono);
+  font-size: 0.88em;
+  background: var(--soft);
+  padding: 0.1em 0.35em;
+  border-radius: 3px;
+  overflow-wrap: break-word;
+}
+section.page {
+  break-after: page;
+}
+
+/* Cover */
+.cover {
+  page: cover;
+  height: 297mm;
+  width: 210mm;
+  box-sizing: border-box;
+  background: var(--ink);
+  color: #e9eaee;
+  padding: 30mm 24mm;
+  position: relative;
+  overflow: hidden;
+}
+.cover img.logo {
+  width: 26mm;
+  height: 26mm;
+  border-radius: 6mm;
+  display: block;
+}
+.cover .brand {
+  margin-top: 8mm;
+  font: 600 11pt var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-light);
+}
+.cover h1 {
+  margin: 70mm 0 0;
+  font: 600 36pt/1.12 var(--sans);
+  letter-spacing: -0.02em;
+  color: #fff;
+  max-width: 150mm;
+}
+.cover .rule {
+  width: 18mm;
+  height: 1.2mm;
+  background: var(--accent-light);
+  margin: 9mm 0 7mm;
+  border-radius: 1mm;
+}
+.cover .subtitle {
+  font: 400 14pt/1.4 var(--sans);
+  color: #b9bdc8;
+  max-width: 150mm;
+}
+.cover .meta {
+  position: absolute;
+  left: 24mm;
+  right: 24mm;
+  bottom: 26mm;
+  font-size: 9.5pt;
+  line-height: 1.7;
+  color: #9aa0ad;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+.cover .meta b {
+  color: #e9eaee;
+  font-weight: 500;
+}
+.cover .meta .url {
+  font-family: var(--mono);
+  font-size: 8.5pt;
+  color: var(--accent-light);
+}
+
+/* Contents */
+.toc-title {
+  font: 600 24pt/1.2 var(--sans);
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  margin: 0 0 3mm;
+}
+.toc-lead {
+  color: var(--muted);
+  margin: 0 0 12mm;
+}
+.toc {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.toc a {
+  display: flex;
+  align-items: baseline;
+  padding: 3.2mm 0;
+  border-bottom: 0.5pt solid var(--line);
+}
+.toc .n {
+  flex: none;
+  width: 11mm;
+  font: 500 10pt var(--mono);
+  color: var(--accent);
+}
+.toc .t {
+  flex: none;
+  max-width: 125mm;
+  font: 500 11pt var(--sans);
+  color: var(--ink);
+}
+.toc .dots {
+  flex: 1;
+  margin: 0 2.5mm;
+  border-bottom: 1.2pt dotted #b8bcc6;
+  transform: translateY(-1mm);
+}
+.toc .p {
+  flex: none;
+  font: 500 10pt var(--mono);
+  color: var(--muted);
+}
+
+/* Chapter */
+.chapter {
+  break-before: page;
+}
+.eyebrow {
+  font: 600 8.5pt var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 3mm;
+}
+h1.chapter-title {
+  font: 600 26pt/1.15 var(--sans);
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin: 0 0 5mm;
+}
+.intro {
+  font-size: 11.5pt;
+  line-height: 1.55;
+  color: var(--text);
+  margin: 0 0 6mm;
+}
+.intro b {
+  color: var(--ink);
+  font-weight: 600;
+}
+h2 {
+  font: 600 14pt/1.3 var(--sans);
+  color: var(--ink);
+  margin: 9mm 0 3mm;
+  break-after: avoid;
+}
+h3 {
+  font: 600 11pt/1.3 var(--sans);
+  color: var(--ink);
+  margin: 6mm 0 2mm;
+  break-after: avoid;
+}
+p {
+  margin: 0 0 3.2mm;
+  orphans: 3;
+  widows: 3;
+}
+ul,
+ol {
+  margin: 0 0 3.5mm;
+  padding-left: 6mm;
+}
+li {
+  margin: 0 0 1.2mm;
+}
+strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+pre {
+  background: var(--soft);
+  border: 0.5pt solid var(--line);
+  border-radius: 2mm;
+  padding: 3.5mm 4mm;
+  margin: 0 0 4mm;
+  font: 400 8pt/1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  orphans: 4;
+  widows: 4;
+}
+pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+}
+
+/* Figure */
+figure {
+  margin: 0 0 5mm;
+  break-inside: avoid;
+}
+figure .frame {
+  border: 0.5pt solid var(--line);
+  border-radius: 3mm;
+  overflow: hidden;
+  background: #fff;
+}
+figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+figure img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 105mm;
+  margin: 0 auto;
+}
+figcaption {
+  margin-top: 3mm;
+  font-size: 8.5pt;
+  color: var(--muted);
+}
+figcaption b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Callout */
+.callout {
+  display: flex;
+  gap: 4mm;
+  background: var(--accent-soft);
+  border-left: 1.2mm solid var(--accent);
+  border-radius: 0 2mm 2mm 0;
+  padding: 3.5mm 5mm;
+  margin: 0 0 5mm;
+  break-inside: avoid;
+}
+.callout .k {
+  flex: none;
+  font: 600 8pt var(--sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+  padding-top: 0.5mm;
+  width: 15mm;
+}
+.callout .body > :last-child {
+  margin-bottom: 0;
+}
+.callout .body {
+  color: var(--ink);
+}
+
+/* Table */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9pt;
+  line-height: 1.45;
+  margin: 0 0 5mm;
+}
+tr {
+  break-inside: avoid;
+}
+th {
+  text-align: left;
+  font: 600 7.8pt var(--sans);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0 3mm 2.2mm 0;
+  border-bottom: 1pt solid var(--ink);
+}
+td {
+  padding: 2mm 3mm 2mm 0;
+  border-bottom: 0.5pt solid var(--line);
+  vertical-align: top;
+}
+td:first-child {
+  font-weight: 600;
+  color: var(--ink);
+}
