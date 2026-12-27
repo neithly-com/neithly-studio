@@ -17,6 +17,26 @@ const TOOL_COLUMNS: PeopleColumns = { id: "id", displayName: ["name"], blocked: 
 export const peopleColumns = (table: AdminTablesTablesItem) =>
   table.people ?? (table.name === TOOL_PEOPLE_TABLE ? TOOL_COLUMNS : undefined);
 
+/**
+ * Whether the table of the people is known. When the tables could not be read, a project older than
+ * revision 30 still has them in `auth_users`; one that did not answer is not known to be older.
+ */
+export function findsPeople(
+  tables: { data: unknown; isError: boolean },
+  health: {
+    data: { applications: readonly { revision: number | null }[] } | undefined;
+    isPending: boolean;
+  },
+): "found" | "unread" | "waiting" {
+  if (tables.data !== undefined) return "found";
+  if (!tables.isError) return "waiting";
+  const revisions = (health.data?.applications ?? []).flatMap(({ revision }) => revision ?? []);
+  if (revisions.length > 0 && revisions.every((revision) => revision < PEOPLE_SAID_REVISION)) {
+    return "found";
+  }
+  return health.isPending ? "waiting" : "unread";
+}
+
 /** The table of the people: that of the project, whatever its name, else that of the tool. */
 export function peopleTableOf(tables: readonly AdminTablesTablesItem[]) {
   const own = tables.find((table) => table.people);
