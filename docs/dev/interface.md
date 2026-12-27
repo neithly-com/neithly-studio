@@ -52,7 +52,7 @@ forms; this guide says how they look and respond.
 - Every page that is not a list or a dashboard has one width, `PageBody width="form"` (a column of 45rem,
   675 px; its cards, `formContent`, 42rem, 630 px, about the column less the two 24 px gutters of the body), and
   is centred beside the sidebar. Sizes in `rem` are read at the console's root font, 15 px at the
-  default text size (14 px small, 16 px large and on a touch screen): a figure in pixels in a
+  default text size (14 px small and 16 px large with a mouse, 15, 16 and 17 px on a touch screen): a figure in pixels in a
   mockup or a report is the `rem` times 15, never 16. A form in a tab of a wide page (an application's settings, an
   extension's tabs) takes the same column (`pageColumn.form`): a form is never stuck to the left. The exception is the settings tab of an installed extension, which the owner approved aligned to the left under the tabs (mockups R1 to R3): its form shares the left edge of the tabs and the title.
 - A settings page is cut into cards, one per subject (identity, appearance, branch…), each with its
