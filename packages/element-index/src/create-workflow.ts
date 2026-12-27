@@ -67,6 +67,8 @@ export type NewTrigger =
       access?: NewRouteAccess;
       /** The roles `@ForUser()` accepts, those of the project; any signed-in user without one. */
       roles?: readonly string[];
+      /** What the route is for, in a line: the `summary` of its `@ApiOperation`, for this route alone. */
+      summary?: string;
     }
   | {
       type: "event";
@@ -321,6 +323,36 @@ export function controllerPlaceOf(
 }
 
 /**
+ * The module as it is once it lists the controller `place` (its import, and its entry in
+ * `controllers`): for a controller that exists and the module does not list yet, or a new one.
+ */
+export function listController(
+  module: { path: string; text: string },
+  place: ControllerPlace,
+): { moduleText: string } | { refused: string } {
+  const alias = aliasOf(place.path);
+  if (alias === undefined) return { refused: say("create.notInApplication", { path: place.path }) };
+  try {
+    let [moduleText] = edited(module.path, module.text, (writer) =>
+      syncImports(writer, [], [place.className], alias),
+    );
+    [moduleText] = edited(module.path, moduleText, (writer) =>
+      addToModule(writer, moduleIn(writer), "controllers", place.className),
+    );
+    return { moduleText };
+  } catch (error) {
+    if (error instanceof Refusal) return { refused: error.message };
+    throw error;
+  }
+}
+
+/** The controller a file declares, when it is one the module may list: its first `@Controller` class. */
+export function controllerPlaceIn(path: string, text: string): ControllerPlace | undefined {
+  const className = /@Controller\([^)]*\)\s*(?:export\s+)?class\s+(\w+)/.exec(text)?.[1];
+  return className === undefined ? undefined : { path, className, listed: false };
+}
+
+/**
  * A new, empty controller `place` for the routes of `module`, with the `prefix` its paths start
  * with, and the module as it is once it lists it: where a route goes when the module has no
  * controller to hold it, or another is wanted. The routes are added to it as to any controller.
@@ -344,12 +376,9 @@ export function createController(
       `export class ${place.className} {}`,
       "",
     ].join("\n");
-    let [moduleText] = edited(module.path, module.text, (writer) =>
-      syncImports(writer, [], [place.className], alias),
-    );
-    [moduleText] = edited(module.path, moduleText, (writer) =>
-      addToModule(writer, moduleIn(writer), "controllers", place.className),
-    );
+    const listed = listController(module, place);
+    if ("refused" in listed) return listed;
+    const { moduleText } = listed;
     return { moduleText, controller: { path: place.path, text, added: true } };
   } catch (error) {
     if (error instanceof Refusal) return { refused: error.message };
@@ -798,36 +827,8 @@ export function routeToWorkflow(
     controller,
     { ...options, again: true },
   );
-  const said = summary?.trim();
-  if ("refused" in made || !said) return made;
-  // The summary of this route alone: the workflow's own documentation stays for the others. The
-  // route just written is the last of its class.
-  const { className } = namesOf(named[2]!);
-  const text = made.controller.text;
-  const documented = `@ApiOperation(operationOf(${className}))`;
-  const at = text.lastIndexOf(documented);
-  if (at >= 0) {
-    const own = `@ApiOperation({ ...operationOf(${className}), summary: ${quoted(said)} })`;
-    return {
-      ...made,
-      controller: {
-        ...made.controller,
-        text: text.slice(0, at) + own + text.slice(at + documented.length),
-      },
-    };
-  }
-  const verb = `@${method[0]}${method.slice(1).toLowerCase()}(`;
-  const lastRoute = text.lastIndexOf(verb);
-  if (lastRoute < 0) return made;
-  const lineStart = text.lastIndexOf("\n", lastRoute) + 1;
-  const indent = text.slice(lineStart, lastRoute);
-  let [withSummary] = [
-    `${text.slice(0, lineStart)}${indent}@ApiOperation({ summary: ${quoted(said)} })\n${text.slice(lineStart)}`,
-  ];
-  [withSummary] = edited(made.controller.path, withSummary, (writer) =>
-    syncImports(writer, [], ["ApiOperation"], "@nestjs/swagger"),
-  );
-  return { ...made, controller: { ...made.controller, text: withSummary } };
+  if ("refused" in made) return made;
+  return withRouteSummary(made, { className: namesOf(named[2]!).className, method, summary });
 }
 
 /**
@@ -884,7 +885,13 @@ export function createWorkflow(
       });
       if ("refused" in served) return served;
       moduleText = served.moduleText;
-      files.push(served.controller);
+      files.push(
+        withRouteSummary(served, {
+          className,
+          method: workflow.trigger.method,
+          summary: workflow.trigger.summary,
+        }).controller,
+      );
     }
     files.splice(1, 0, { path: module.path, text: moduleText, added: false });
     return forUser ? askingForUser(files, className, roles) : { files };
@@ -892,4 +899,42 @@ export function createWorkflow(
     if (error instanceof Refusal) return { refused: error.message };
     throw error;
   }
+}
+
+/**
+ * A route just written, with `summary` as the summary of its `@ApiOperation`: that of this route
+ * alone, the workflow's own documentation staying for the others. The route written is the last of
+ * its class in the controller. Unchanged without a summary.
+ */
+function withRouteSummary<Made extends { controller: WrittenFile }>(
+  made: Made,
+  { className, method, summary }: { className: string; method: NewRouteMethod; summary?: string },
+): Made {
+  const said = summary?.trim();
+  if (!said) return made;
+  const text = made.controller.text;
+  const documented = `@ApiOperation(operationOf(${className}))`;
+  const at = text.lastIndexOf(documented);
+  if (at >= 0) {
+    const own = `@ApiOperation({ ...operationOf(${className}), summary: ${quoted(said)} })`;
+    return {
+      ...made,
+      controller: {
+        ...made.controller,
+        text: text.slice(0, at) + own + text.slice(at + documented.length),
+      },
+    };
+  }
+  const verb = `@${method[0]}${method.slice(1).toLowerCase()}(`;
+  const lastRoute = text.lastIndexOf(verb);
+  if (lastRoute < 0) return made;
+  const lineStart = text.lastIndexOf("\n", lastRoute) + 1;
+  const indent = text.slice(lineStart, lastRoute);
+  let [withSummary] = [
+    `${text.slice(0, lineStart)}${indent}@ApiOperation({ summary: ${quoted(said)} })\n${text.slice(lineStart)}`,
+  ];
+  [withSummary] = edited(made.controller.path, withSummary, (writer) =>
+    syncImports(writer, [], ["ApiOperation"], "@nestjs/swagger"),
+  );
+  return { ...made, controller: { ...made.controller, text: withSummary } };
 }

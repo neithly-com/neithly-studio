@@ -1654,6 +1654,83 @@ export class RefundsController {
     expect(batches.flat().some((draft) => draft.path === CONTROLLER)).toBe(false);
   });
 
+  it("proposes the controller open in the editor, where the module lists it", async () => {
+    const SECOND = "apps/api/src/orders/refunds.controller.ts";
+    const before = files[MODULE]!;
+    files[MODULE] = before
+      .replace(
+        "import { OrdersController }",
+        'import { RefundsController } from "#src/orders/refunds.controller";\nimport { OrdersController }',
+      )
+      .replace(
+        "controllers: [OrdersController]",
+        "controllers: [OrdersController, RefundsController]",
+      );
+    files[SECOND] = `import { Controller, Get } from "@nestjs/common";
+
+@Controller("refunds")
+export class RefundsController {
+  @Get()
+  list() {
+    return [];
+  }
+}
+`;
+    trees["apps/api/src/orders"]!.push(file(SECOND));
+    onTestFinished(() => {
+      files[MODULE] = before;
+      delete files[SECOND];
+      trees["apps/api/src/orders"] = trees["apps/api/src/orders"]!.filter(
+        (entry) => entry.path !== SECOND,
+      );
+    });
+    const screen = await renderApp(`${editor}?path=${SECOND}`);
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
+    await expect
+      .element(
+        screen
+          .getByRole("dialog", { name: "Nouvelle route" })
+          .getByRole("combobox", { name: "Contrôleur" }),
+        SOON,
+      )
+      .toHaveValue("refunds.controller.ts · apps/api/src/orders");
+  });
+
+  it("proposes the open controller that the module does not list, and lists it with the route", async () => {
+    const OPEN = "apps/api/src/orders/catalog.controller.ts";
+    files[OPEN] = `import { Controller } from "@nestjs/common";
+
+@Controller("catalog")
+export class CatalogController {}
+`;
+    trees["apps/api/src/orders"]!.push(file(OPEN));
+    onTestFinished(() => {
+      delete files[OPEN];
+      trees["apps/api/src/orders"] = trees["apps/api/src/orders"]!.filter(
+        (entry) => entry.path !== OPEN,
+      );
+    });
+    const screen = await renderApp(`${editor}?path=${OPEN}`);
+    await screen.getByRole("button", { name: "Créer un élément" }).click();
+    await screen.getByRole("menuitem", { name: "Nouvelle route" }).click();
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle route" });
+    await expect
+      .element(dialog.getByRole("combobox", { name: "Contrôleur" }), SOON)
+      .toHaveValue("catalog.controller.ts · apps/api/src/orders");
+    await dialog.getByRole("button", { name: "Vide" }).click();
+    await dialog.getByLabelText("Chemin").fill("ping");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+    await expect
+      .poll(() => batches.flat().find((draft) => draft.path === OPEN), SOON)
+      .toBeDefined();
+    expect(batches.flat().find((draft) => draft.path === OPEN)!.content).toContain('@Get("ping")');
+    // The module lists it now: Nest serves it.
+    const module = batches.flat().find((draft) => draft.path === MODULE)!;
+    expect(module.content).toContain("controllers: [OrdersController, CatalogController]");
+    expect(batches.flat().some((draft) => draft.path === CONTROLLER)).toBe(false);
+  });
+
   it("makes a new controller, listed in its module, with the route in it", async () => {
     const screen = await renderApp(`${editor}?path=${CHECKOUT}`);
     await screen.getByRole("button", { name: "Créer un élément" }).click();
@@ -1768,12 +1845,17 @@ export class RefundsController {
       .element(dialog.getByRole("combobox", { name: "Contrôleur" }), SOON)
       .toHaveValue("orders.controller.ts · apps/api/src/orders");
     await dialog.getByLabelText("Nom").fill("Notify carrier");
+    await dialog.getByLabelText("Résumé").fill("Notify the carrier of a shipment");
     await dialog.getByRole("button", { name: "Créer" }).click();
     await expect
       .poll(() => batches.flat().find((draft) => draft.path === CONTROLLER), SOON)
       .toBeDefined();
     const controller = batches.flat().find((draft) => draft.path === CONTROLLER)!;
     expect(controller.content).toContain('@Post("/notify-carrier")');
+    // The summary is the route's own: the one of the checkout is as it was.
+    expect(controller.content).toContain(
+      '@ApiOperation({ summary: "Notify the carrier of a shipment" })',
+    );
     expect(controller.content).toContain('@Post("/checkout")');
     expect(batches.flat().some((draft) => draft.path.endsWith("notify-carrier.workflow.ts"))).toBe(
       true,

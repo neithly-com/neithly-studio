@@ -3,6 +3,7 @@ import {
   controllerPlaceOf,
   controllersOf,
   createController,
+  listController,
   decoratorPathOf,
   editWorkflow,
   guardPathOf,
@@ -14,8 +15,7 @@ import {
   servesOperations,
 } from "@repo/element-index";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Drafts } from "#src/api/generated/api.schemas";
@@ -29,23 +29,19 @@ import {
 import { NewWorkflowDialog } from "#src/components/new-workflow-dialog";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import {
+  ControllerField,
+  NEW_CONTROLLER,
+  nameOfController,
+  useRouteControllers,
+} from "#src/components/route-controller";
+import {
   NewRouteDialog,
   type RouteEdit,
   RouteKinds,
   type WorkflowLink,
   WorkflowChoice,
 } from "#src/components/route-dialogs";
-import { Combobox } from "#src/components/ui/combobox";
-import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
-import { Input } from "#src/components/ui/input";
-import { RequiredLabel } from "#src/components/ui/required-label";
-import { fileName, folderOf } from "#src/lib/editor/files";
-
-/** The choice of the field that makes a controller instead of picking one. */
-const NEW_CONTROLLER = "\u0000new";
-
-/** The name of a controller as typed: `catalog`, `catalog.controller` or `catalog.controller.ts`. */
-const nameOfController = (typed: string) => typed.trim().replace(/(\.controller)?(\.ts)?$/, "");
+import { folderOf } from "#src/lib/editor/files";
 
 /**
  * « Nouvelle route » from a folder (the « + » menu, the right click of a folder): the window of a
@@ -57,6 +53,7 @@ function RouteInFolder({
   project,
   branch,
   folder,
+  openPath,
   drafts,
   open,
   onOpenChange,
@@ -65,6 +62,8 @@ function RouteInFolder({
   project: { id: string; slug: string };
   branch: string;
   folder: string;
+  /** The file open in the editor: its controller is the one proposed. */
+  openPath?: string | undefined;
   drafts: Drafts;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -73,7 +72,6 @@ function RouteInFolder({
 }) {
   const { t } = useTranslation("editor");
   const queryClient = useQueryClient();
-  const controllerId = useId();
   const index = useIndexWithDrafts(project.id, branch, { enabled: open });
   const elements = index.data?.elements ?? [];
   // The folder of a controller to make: that of the click, which it may change.
@@ -96,7 +94,14 @@ function RouteInFolder({
       ? controllersOf({ path: nearest.modulePath, text: module.text })
       : undefined;
   // One to create (the module lists none) is a later step: nothing is offered to write in yet.
-  const controllers = Array.isArray(found) ? found.filter((place) => place.listed) : [];
+  const { controllers, unlisted } = useRouteControllers({
+    projectId: project.id,
+    branch,
+    open,
+    openPath,
+    modulePath: nearest.modulePath,
+    listed: Array.isArray(found) ? found.filter((place) => place.listed) : [],
+  });
   // Why there is nothing to choose, said under the field, not only once Create is pressed.
   const problem =
     nearest.placeProblem ?? (found && !Array.isArray(found) ? found.refused : undefined);
@@ -111,31 +116,47 @@ function RouteInFolder({
   const chosen = making
     ? undefined
     : (controllers.find((place) => place.path === picked) ?? controllers[0]);
-  const nameId = useId();
-  const prefixId = useId();
-  const folderId = useId();
 
   const onEdit: RouteEdit = async (edit) => {
     if (making) return makeController(edit);
     if (!chosen) return t("flows.new.noController");
     try {
-      const settled = await settledFile(project.id, branch, chosen.path);
+      const [settled, settledModule] = await Promise.all([
+        settledFile(project.id, branch, chosen.path),
+        nearest.modulePath ? settledFile(project.id, branch, nearest.modulePath) : undefined,
+      ]);
       if ("failure" in settled) return settled.failure;
+      if (settledModule && "failure" in settledModule) return settledModule.failure;
       if (!settled.shown) return t("flows.new.noController");
       const done = editWorkflow(chosen.path, settled.shown.text, edit, elements);
       if ("refused" in done) return done.refused;
+      // A controller the module does not list yet is listed with its first route: unlisted, Nest
+      // would not serve it.
+      const listing =
+        chosen.path === unlisted && nearest.modulePath && settledModule?.shown
+          ? listController({ path: nearest.modulePath, text: settledModule.shown.text }, chosen)
+          : undefined;
+      if (listing && "refused" in listing) return listing.refused;
       await saveCreation({
         projectId: project.id,
         branch,
         drafts,
         files: [
+          ...(listing && nearest.modulePath
+            ? [{ path: nearest.modulePath, text: listing.moduleText, added: false }]
+            : []),
           {
             path: chosen.path,
             text: applyChanges(settled.shown.text, done.changes),
             added: false,
           },
         ],
-        read: new Map([[chosen.path, settled.shown]]),
+        read: new Map([
+          [chosen.path, settled.shown],
+          ...(listing && nearest.modulePath && settledModule?.shown
+            ? [[nearest.modulePath, settledModule.shown] as const]
+            : []),
+        ]),
         queryClient,
       });
       onCreated(chosen.path);
@@ -217,6 +238,10 @@ function RouteInFolder({
         controllerText = made.controller.text;
       } else if (controllerText === undefined) {
         return t("flows.new.noController");
+      } else if (place.path === unlisted) {
+        const listing = listController({ path: modulePath, text: moduleText }, place);
+        if ("refused" in listing) return listing.refused;
+        moduleText = listing.moduleText;
       }
       const done = routeToWorkflow(
         {
@@ -255,58 +280,17 @@ function RouteInFolder({
   };
 
   const controllerField = (
-    <Field>
-      <RequiredLabel htmlFor={controllerId}>{t("flows.new.controller")}</RequiredLabel>
-      <Combobox
-        id={controllerId}
-        mono
-        options={[
-          ...controllers.map((place) => ({
-            value: place.path,
-            label: fileName(place.path),
-            fieldLabel: `${fileName(place.path)} · ${folderOf(place.path)}`,
-            hint: folderOf(place.path),
-          })),
-          { value: NEW_CONTROLLER, label: t("flows.new.newController"), icon: <Plus /> },
-        ]}
-        value={making ? NEW_CONTROLLER : (chosen?.path ?? "")}
-        onValueChange={setPicked}
-      />
-      {problem && <FieldError>{problem}</FieldError>}
-      {making && (
-        <div className="mt-3 grid grid-cols-2 gap-3 rounded-lg border border-dashed p-3">
-          <Field>
-            <RequiredLabel htmlFor={nameId}>{t("flows.new.controllerName")}</RequiredLabel>
-            <Input
-              id={nameId}
-              className="font-mono"
-              value={newName}
-              placeholder="catalog.controller.ts"
-              onChange={(event) => setNewName(event.target.value)}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={prefixId}>{t("flows.new.controllerPrefix")}</FieldLabel>
-            <Input
-              id={prefixId}
-              className="font-mono"
-              value={prefix}
-              placeholder="/catalog"
-              onChange={(event) => setPrefix(event.target.value)}
-            />
-          </Field>
-          <Field className="col-span-2">
-            <RequiredLabel htmlFor={folderId}>{t("flows.new.controllerFolder")}</RequiredLabel>
-            <Input
-              id={folderId}
-              className="font-mono"
-              value={controllerFolder}
-              onChange={(event) => setTypedFolder(event.target.value)}
-            />
-          </Field>
-        </div>
-      )}
-    </Field>
+    <ControllerField
+      controllers={controllers}
+      unlisted={unlisted}
+      value={chosen?.path ?? ""}
+      making={making}
+      problem={problem}
+      name={{ value: newName, onChange: setNewName }}
+      prefix={{ value: prefix, onChange: setPrefix }}
+      folder={{ value: controllerFolder, onChange: setTypedFolder }}
+      onPick={setPicked}
+    />
   );
   const backToRoute = (workflow: boolean) => {
     setNewWorkflow(false);

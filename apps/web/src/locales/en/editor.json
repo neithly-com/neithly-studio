@@ -993,6 +993,7 @@
       "controllerPrefix": "Path prefix",
       "controllerFolder": "Folder",
       "controllerNameMissing": "Name the controller.",
+      "controllerUnlisted": "not in the module yet",
       "controllerExists": "{{path}} already exists.",
       "workflowChoice": "Workflow",
       "workflowExisting": "Existing workflow",

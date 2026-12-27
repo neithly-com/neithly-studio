@@ -746,6 +746,17 @@ import { OrdersController } from "#src/orders/orders.controller";
     ]);
   });
 
+  it("gives the route of a new workflow its summary, as the documentation of that route alone", () => {
+    const files = written(
+      notify({ ...POST, summary: "Notify the carrier" } as NewWorkflow["trigger"]),
+      { path: ORDERS, text: ordersModule },
+      { ...controllerPlaceOf("apps/api/src/orders", "Refunds")!, text: undefined },
+    );
+    const controller = files.find((file) => file.path.endsWith("refunds.controller.ts"))!;
+    expect(controller.text).toContain('@ApiOperation({ summary: "Notify the carrier" })');
+    expect(controller.text).toContain("import { ApiOperation");
+  });
+
   it("writes the prefix of a controller made with a new workflow", () => {
     const place = controllerPlaceOf("apps/api/src/orders", "Refunds", "/refunds/")!;
     expect(place.prefix).toBe("refunds");
