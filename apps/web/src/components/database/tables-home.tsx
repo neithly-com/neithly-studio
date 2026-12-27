@@ -93,9 +93,12 @@ function TableCard({
       onClick={onOpen}
       className="hit-area flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border bg-card text-left transition-colors outline-none hover:border-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      <span className="flex items-center gap-2 px-3 py-2.5">
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2.5">
         <Table2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 font-mono text-sm font-medium break-all">{table.name}</span>
+        {/* The tag goes under a name that does not fit beside it, rather than cutting the name mid-word. */}
+        <span className="min-w-[40%] flex-1 font-mono text-sm font-medium break-words">
+          {table.name}
+        </span>
         {extension !== undefined && <ExtensionTag id={extension} />}
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
           {t("home.columns", { count: table.columns.length })}

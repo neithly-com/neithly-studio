@@ -162,7 +162,7 @@ function RunsAndCalls({
   }
   return (
     <>
-      <PageTitle parts={[t("nav.runs"), environment.name]} />
+      <PageTitle parts={[t("nav.runs"), environment.name, project.name]} />
       <PageHeader
         crumbs={environmentCrumbs(
           place,
@@ -388,7 +388,7 @@ function RunsList({
 
   return (
     <>
-      <PageTitle parts={[t("common:nav.runs"), environment.name]} />
+      <PageTitle parts={[t("common:nav.runs"), environment.name, projectName]} />
       <PageHeader
         crumbs={crumbs}
         environment={environment}
