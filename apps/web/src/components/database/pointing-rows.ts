@@ -127,32 +127,30 @@ export function usePointingRows({
 }
 
 /**
- * What deleting the rows does to those that point at them, in a sentence: refused, deleted with
- * them, emptied, set to their default, or unknown before revision 15.
+ * What links the rows to those that point at them, in a short note under the table's name: the
+ * group of the line already says whether they go, change or oppose. A column that is emptied,
+ * reset, or of unknown fate (before revision 15) says it, for the group does not.
  */
-export function pointingSaid(pointing: Pointing, deleted: number) {
+export function pointingSaid(pointing: Pointing) {
   const values = {
     count: pointing.count,
     table: pointing.table,
     columns: pointing.columns.join(", "),
   };
-  const them = deleted === 1 ? "one" : "several";
   switch (pointing.onDelete) {
-    case "no action":
-    case "restrict": {
-      return i18n.t(`database:pointing.${them}.refused`, values);
-    }
-    case "cascade": {
-      return i18n.t(`database:pointing.${them}.deleted`, values);
-    }
     case "set null": {
-      return i18n.t(`database:pointing.${them}.emptied`, values);
+      return i18n.t("database:pointing.emptied", values);
     }
     case "set default": {
-      return i18n.t(`database:pointing.${them}.reset`, values);
+      return i18n.t("database:pointing.reset", values);
+    }
+    case "no action":
+    case "restrict":
+    case "cascade": {
+      return i18n.t("database:pointing.here", values);
     }
     default: {
-      return i18n.t(`database:pointing.${them}.unknown`, values);
+      return i18n.t("database:pointing.unknown", values);
     }
   }
 }

@@ -214,30 +214,14 @@
     "decimal": "A number: 25 or 25.5."
   },
   "pointing": {
-    "one": {
-      "refused_one": "{{count, number}} row of {{table}} points to it by {{columns}}: the project will refuse the deletion. Change it or delete it first.",
-      "refused_other": "{{count, number}} rows of {{table}} point to it by {{columns}}: the project will refuse the deletion. Change them or delete them first.",
-      "deleted_one": "{{count, number}} row of {{table}} points to it by {{columns}}: it will be deleted with it.",
-      "deleted_other": "{{count, number}} rows of {{table}} point to it by {{columns}}: they will be deleted with it.",
-      "emptied_one": "{{count, number}} row of {{table}} points to it by {{columns}}: its column {{columns}} will be emptied.",
-      "emptied_other": "{{count, number}} rows of {{table}} point to it by {{columns}}: their column {{columns}} will be emptied.",
-      "reset_one": "{{count, number}} row of {{table}} points to it by {{columns}}: its column {{columns}} will go back to its default value.",
-      "reset_other": "{{count, number}} rows of {{table}} point to it by {{columns}}: their column {{columns}} will go back to its default value.",
-      "unknown_one": "{{count, number}} row of {{table}} points to it by {{columns}}. Depending on what the code declares, the project will refuse the deletion, or delete or change it with it.",
-      "unknown_other": "{{count, number}} rows of {{table}} point to it by {{columns}}. Depending on what the code declares, the project will refuse the deletion, or delete or change them with it."
-    },
-    "several": {
-      "refused_one": "{{count, number}} row of {{table}} points to them by {{columns}}: the project will refuse the deletion. Change it or delete it first.",
-      "refused_other": "{{count, number}} rows of {{table}} point to them by {{columns}}: the project will refuse the deletion. Change them or delete them first.",
-      "deleted_one": "{{count, number}} row of {{table}} points to them by {{columns}}: it will be deleted with them.",
-      "deleted_other": "{{count, number}} rows of {{table}} point to them by {{columns}}: they will be deleted with them.",
-      "emptied_one": "{{count, number}} row of {{table}} points to them by {{columns}}: its column {{columns}} will be emptied.",
-      "emptied_other": "{{count, number}} rows of {{table}} point to them by {{columns}}: their column {{columns}} will be emptied.",
-      "reset_one": "{{count, number}} row of {{table}} points to them by {{columns}}: its column {{columns}} will go back to its default value.",
-      "reset_other": "{{count, number}} rows of {{table}} point to them by {{columns}}: their column {{columns}} will go back to its default value.",
-      "unknown_one": "{{count, number}} row of {{table}} points to them by {{columns}}. Depending on what the code declares, the project will refuse the deletion, or delete or change it with them.",
-      "unknown_other": "{{count, number}} rows of {{table}} point to them by {{columns}}. Depending on what the code declares, the project will refuse the deletion, or delete or change them with them."
-    }
+    "here_one": "{{count, number}} row points here by {{columns}}",
+    "here_other": "{{count, number}} rows point here by {{columns}}",
+    "emptied_one": "{{count, number}} row points here by {{columns}}: its column will be emptied",
+    "emptied_other": "{{count, number}} rows point here by {{columns}}: their column will be emptied",
+    "reset_one": "{{count, number}} row points here by {{columns}}: its column will go back to its default",
+    "reset_other": "{{count, number}} rows point here by {{columns}}: their column will go back to its default",
+    "unknown_one": "{{count, number}} row points here by {{columns}}: refused, deleted or changed, as the code says",
+    "unknown_other": "{{count, number}} rows point here by {{columns}}: refused, deleted or changed, as the code says"
   },
   "order": {
     "time": {
