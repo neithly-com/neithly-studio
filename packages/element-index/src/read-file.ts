@@ -18,12 +18,12 @@ import {
   readExtensionWorkflow,
 } from "./extension-elements";
 import { readTexts } from "./extension-texts";
+import { elementLabel, routeLabel } from "./permission-use-labels";
 import { readPermissionUses, type PermissionUseKind, type UseLabel } from "./permission-uses";
 import {
   CONTROLLER_FILE,
   hasUnreadRoute,
   readRouteFlows,
-  type IndexedRoute,
   readRoutes,
   SERVICE_FILE,
 } from "./routes";
@@ -1081,6 +1081,7 @@ export function readFile(path: string, text: string): IndexedFile {
       ...usersWritten(path, source),
       ...inRouteTransactions(path, source, importsOf(source)),
     );
+    const routes = readRoutes(path, source);
     const aliases = aliasesOf(source);
     const serviceCalls = serviceCallsInRouteTransactions(source, importsOf(source)).map((call) => ({
       ...call,
@@ -1096,10 +1097,10 @@ export function readFile(path: string, text: string): IndexedFile {
       modules: [],
       imports: importsOf(source),
       problems,
-      routes: readRoutes(path, source),
+      routes,
       unreadRoute: hasUnreadRoute(source),
       flows: readRouteFlows(path, source, importsOf(source)),
-      ...usesOf(path, source, "route", routeLabel(readRoutes(path, source))),
+      ...usesOf(path, source, "route", routeLabel(routes)),
     };
   }
   if (kind === undefined && SERVICE_FILE.test(path)) {
@@ -1186,25 +1187,3 @@ function usesOf(path: string, source: Source, kind: PermissionUseKind, label?: U
   }));
   return permissionUses.length > 0 ? { permissionUses } : {};
 }
-
-/** The route a call is in, by the lines of its method (its decorators included). */
-const routeLabel =
-  (routes: readonly IndexedRoute[]): UseLabel =>
-  (line) => {
-    const route = routes.find(({ at }) => at.line <= line && line <= at.endLine);
-    return route ? { label: route.route, method: route.method } : undefined;
-  };
-
-/** The workflow or event a file declares, by its name, else its slug, else what it is declared as. */
-const elementLabel =
-  (elements: readonly IndexedElement[]): UseLabel =>
-  () => {
-    const named = elements.find(
-      (element) => element.kind === "workflow" || element.kind === "event",
-    );
-    const label =
-      named === undefined
-        ? undefined
-        : (("slug" in named ? named.slug : undefined) ?? named.name ?? named.declaredAs);
-    return label === undefined ? undefined : { label };
-  };
