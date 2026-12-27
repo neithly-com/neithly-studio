@@ -74,6 +74,13 @@ describe("gate", () => {
     expect(job("bootstrap")).toContain("needs: [changes, ci]");
   });
 
+  // pnpm reads nodejs.org and the registry for the journey of the packages: an outage there shows
+  // red on the pull request, and must not stop the merge queue, which `gate` stands for.
+  it("leaves the e2e that need the network out of what it waits for", () => {
+    expect(job("e2e-network")).toContain("E2E_NETWORK");
+    expect(job("gate")).not.toContain("e2e-network");
+  });
+
   // The jobs of `changes` come after `ci`, which comes after the `queue-tested` a pull request
   // skips: without the status function in their condition, GitHub skipped them all, and `gate`
   // passed them as "not concerned" (the e2e did not run on a pull request for a day).

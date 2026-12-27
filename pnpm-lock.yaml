@@ -719,6 +719,9 @@ importers:
       '@repo/api':
         specifier: workspace:*
         version: link:../api
+      '@repo/executor':
+        specifier: workspace:*
+        version: link:../executor
       '@repo/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/tsconfig
