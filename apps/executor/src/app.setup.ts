@@ -7,6 +7,14 @@ import { Logger } from "nestjs-pino";
  */
 export const MAX_BODY = "64mb";
 
+/**
+ * The most files one request may carry: a commit, the drafts of a branch, the files a tool writes.
+ * A project's code grows with its applications (about 90 files each), so a count near a thousand
+ * refused the starter of a project made with 11 applications. This only bounds a request: the body
+ * above bounds its size.
+ */
+export const MAX_FILES = 20_000;
+
 /** Application-level settings, shared by the server and the tests. */
 export function configureApp(app: NestExpressApplication) {
   app.useLogger(app.get(Logger));

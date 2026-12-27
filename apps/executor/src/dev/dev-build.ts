@@ -1,7 +1,8 @@
+import { TURBO_CONCURRENCY } from "#src/dev/turbo-concurrency";
+
 /**
- * The command that builds the applications of a Dev deploy. turbo runs ten builds at once by
- * default; with thirty applications that took all the cores and pushed the host into swap. Two
- * at a time keep it responsive, and the builds still overlap their waits on disk and install.
+ * The command that builds the applications of a Dev deploy, a few at a time (see
+ * `TURBO_CONCURRENCY`: with thirty applications, ten at once pushed the host into swap).
  */
 export function devBuildArgs(appIds: string[]): string[] {
   return [
@@ -9,7 +10,7 @@ export function devBuildArgs(appIds: string[]): string[] {
     "run",
     "build",
     ...appIds.map((id) => `--filter=${id}`),
-    "--concurrency=2",
+    TURBO_CONCURRENCY,
     "--output-logs=errors-only",
   ];
 }
