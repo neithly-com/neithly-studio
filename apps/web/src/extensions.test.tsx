@@ -290,6 +290,10 @@ describe("the extensions page", () => {
     await expect
       .element(screen.getByRole("button", { name: "Origine tous" }))
       .not.toBeInTheDocument();
+    // One « Importer », at the top: the empty list does not repeat it.
+    expect(screen.getByRole("button", { name: "Importer une extension" }).elements()).toHaveLength(
+      1,
+    );
     await screen.getByRole("button", { name: "Découvrir" }).click();
     await expect
       .element(screen.getByRole("tab", { name: "Découvrir" }))

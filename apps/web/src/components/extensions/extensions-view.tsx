@@ -230,15 +230,11 @@ function Installed({
           className="py-10"
           icon={Puzzle}
           heading={<h2 className="text-base font-semibold">{t("none.title")}</h2>}
+          // « Importer » is already at the top of the list, whatever it holds.
           actions={
-            <>
-              <AdminsOnly>
-                <Button onClick={onImport}>{t("import")}</Button>
-              </AdminsOnly>
-              <Button variant="outline" onClick={onDiscover}>
-                {t("tabs.discover")}
-              </Button>
-            </>
+            <Button variant="outline" onClick={onDiscover}>
+              {t("tabs.discover")}
+            </Button>
           }
         >
           <p className="text-sm">{t("none.text")}</p>
