@@ -21,7 +21,7 @@ It also warns of a possible secret: an environment file that gives a value to a 
 
 ## Run the tests
 
-At the top of every page of a project, **Activity** gathers what the tool does and says: the repository and its remote, the disk, Local, and, in the editor, the checks, tests, packages, database migration and deployment of Dev. What failed counts on the button in red, a warning in amber; the execution server and the errors of your code keep their own badge.
+At the top of every page of a project, **Activity** gathers what the tool does and says: the repository and its remote, the disk, Local, and the checks, tests, packages and deployment of Dev of the branch (the database migration too, in the editor). Each line has a dot for its state (red for a failure, amber for a warning, green when all is well, hollow when it never ran) and, when something can be done, a button at its right: **Run again** on failed checks or tests, **Retry the installation** on failed packages, **Link a repository** without a remote, **Run** on tests never run. What failed counts on the button in red, a warning in amber; the execution server and the errors of your code keep their own badge.
 
 The line of the tests runs the tests of the branch. They run on what is committed, not on drafts, on an empty database made for the run and removed after it.
 
