@@ -101,6 +101,16 @@ describe("the remote a project is linked to", () => {
     expect(executor.workspaces.has(id)).toBe(false);
   });
 
+  it("is not made empty and then linked to such a remote either", async () => {
+    const id = await newProject("public");
+    const { status, body } = await api("public")
+      .put(`/projects/${id}/repository`)
+      .send({ start: "empty", remote: { url: "https://10.0.0.5/team/shop.git", token: TOKEN } });
+    expect(status).toBe(424);
+    expect(body.problem).toBe("remote_unreachable");
+    expect(executor.workspaces.has(id)).toBe(false);
+  });
+
   it("still goes to an internal git server when the setting lets private addresses through", async () => {
     for (const url of ["https://10.0.0.5/shop.git", "https://git.internal.test/shop.git"]) {
       expect((await link("any", url)).status).toBe(200);

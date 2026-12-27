@@ -483,11 +483,12 @@ export class RepositoryService {
     if (await this.row(projectId)) {
       throw new ExecutorError(409, "workspace_exists", "The project has a repository already");
     }
+    // Whether it is cloned (`start: remote`) or linked to a repository made from scratch.
+    if (body.remote) await this.addresses.allow(body.remote.url);
     let workspace: ExecutorWorkspace;
     // A core with no database has no migration to write.
     let coreOnly = false;
     if (body.start === "remote") {
-      await this.addresses.allow(body.remote!.url);
       workspace = await this.newWorkspace(projectId, {
         defaultBranch: body.defaultBranch,
         remote: body.remote!,
