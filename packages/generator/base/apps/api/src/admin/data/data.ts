@@ -2,6 +2,9 @@ import { type Db, isPrivateColumn } from "@repo/db";
 import { is, type SQL, sql } from "drizzle-orm";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 
+import { duplicateCondition } from "#src/admin/data/duplicates";
+import { codeOf, reasonOf } from "#src/admin/data/postgres-error";
+
 // The data of the project (revision 6 of the admin API): its tables, as its code declares them in
 // `@repo/db`, described, read a page at a time, and written, for the page « Base de données » of
 // Neithly Studio or any client of the project's own. The tables of the schema `public` only:
@@ -36,13 +39,14 @@ export const FILTER_OPS = [
   "notNull",
   // Revision 15: one of a list of values, the rows a page of another table points at.
   "in",
+  "duplicate", // Revision 29
 ] as const;
 export type FilterOp = (typeof FILTER_OPS)[number];
 
 export interface Filter {
   column: string;
   op: FilterOp;
-  /** None for `null` and `notNull`; a list of values for `in`. */
+  /** None for `null` and `notNull`; a list of values for `in`; see `duplicates.ts` for `duplicate`. */
   value?: unknown;
 }
 
@@ -180,23 +184,6 @@ function escapeLike(text: string) {
   return text.replaceAll(/[\\%_]/g, (match) => `\\${match}`);
 }
 
-/** The code Postgres gave an error, which Drizzle wraps. */
-function codeOf(error: unknown): string | undefined {
-  for (let current = error; current instanceof Error; current = current.cause) {
-    const code = (current as { code?: unknown }).code;
-    if (typeof code === "string") return code;
-  }
-  return undefined;
-}
-
-/** What Postgres said, under what Drizzle wraps it in (the statement and its parameters). */
-function reasonOf(error: unknown): string {
-  for (let current = error; current instanceof Error; current = current.cause) {
-    if (typeof (current as { code?: unknown }).code === "string") return current.message;
-  }
-  return error instanceof Error ? error.message : String(error);
-}
-
 /**
  * Runs `statement`, a refusal when Postgres refuses a value (class 22: a uuid that is not one) or
  * a constraint (class 23: a foreign key, a NOT NULL, a unique key): the client's to fix.
@@ -246,6 +233,8 @@ function param(column: TableColumn, value: unknown): SQL {
 /** The condition of a filter on its column. */
 function condition(column: TableColumn, { op, value }: Filter): SQL {
   const name = sql.identifier(column.name);
+  // `conditionOf` reads `duplicate`, which needs the table.
+  if (op === "duplicate") throw new DataRefusal(400, "The filter duplicate needs its table");
   if (op === "null") return sql`${name} is null`;
   if (op === "notNull") return sql`${name} is not null`;
   if (value === undefined || value === null) {
@@ -278,7 +267,10 @@ function conditionOf(
   columnOf: (table: TableDescription, name: string) => TableColumn,
   depth = 1,
 ): SQL {
-  if (!("all" in node) && !("any" in node)) return condition(columnOf(table, node.column), node);
+  if (!("all" in node) && !("any" in node)) {
+    if (node.op === "duplicate") return duplicateCondition(table, node, columnOf);
+    return condition(columnOf(table, node.column), node);
+  }
   if (depth > MAX_FILTER_DEPTH) {
     throw new DataRefusal(400, `Filters grouped over ${MAX_FILTER_DEPTH} levels deep`);
   }

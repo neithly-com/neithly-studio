@@ -108,20 +108,31 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
 - `when: { "extension": "profiles" }` on a component, a field or an option shows it only where that
   extension (its folder) is installed. A value already saved that is no longer offered is still
   shown on its cell, with "no longer offered".
+- A table of 400 cells or more (rows times columns) is drawn by window: only the rows and columns in
+  view, plus a few around them, are in the page, the rest is empty space so the bars stay true; its
+  frame takes the height the window leaves and scrolls inside, with the row names and the column
+  names kept in view. A smaller one is drawn whole.
 - `search: true` on a table adds a search over the titles of its rows. `heat: { "scale": [{ "max",
   "tone", "label",
-  "icon"? }] }` draws each cell as one tinted block instead of its fields: the strongest
+  "icon"? }] }` draws the table as a grid of tinted blocks of the same width instead of its fields: the strongest
   `weight` (0 to 100, on the options of its fields) picks the first step whose `max` is not below it,
-  and the scale is the legend. Give each step an `icon` (`eye`, `plus`, `pencil`, `trash`, `check`,
-  `circle`, `minus`), drawn in its cells and its legend, so that the tint is not the only sign.
+  and the scale is the legend. A step may have an `icon` (`eye`, `plus`, `pencil`, `trash`, `check`,
+  `circle`, `minus`), drawn in its legend only: a cell is a block of colour with no icon, and says
+  its step in its name and in its tooltip (the rights it holds, one per line). Columns need a
+  minimum width of 5 rem, so a wide map scrolls inside its frame, never the page, with the row names
+  and the column names kept in view; the frame takes the height the window leaves. Roles are named
+  as written; a column another extension brings (the profiles) is tinted. A column whose role goes
+  beyond every right is drawn as the strongest step. Give the four steps of a map a ramp (none,
+  read, create, change, all): the tones `success`, `info`, `warning` and `danger` are drawn as
+  dark green, green, olive and brown, never red, which is kept for what is refused.
 - `usedBy: { "title", "tool": "permissions" }` on a table adds a last column, « Used by »: where the
   code of the project asks for the permission each row names (its title, `orders.cancel`). The tool
   reads it, as it reads the rest of the code (`permissionUses` of the element index, ADR 0020): the
   names written as strings in `@Requires("…")`, `can("…")`, `canSome("…")`, `assertCan("…")` or
-  `{ permission: "…" }` (the check node), in the controllers and the element files of the branch (a
-  service is not read). The cell draws one icon per kind of place, with a shape of its own: route,
+  `{ permission: "…" }` (the check node), in the controllers, the services and the element files of
+  the branch; the console reads the drafts of those files too, committed or not. The cell draws one icon per kind of place, with a shape of its own: route,
   workflow, event (a workflow an event starts), scheduled start (a workflow the clock starts) and code
-  (any other file the index reads: a function, an event, a table, a module). Over an icon, a tooltip
+  (any other file the index reads: a function, an event, a table, a module, a service). Over an icon, a tooltip
   says the kind and how many files, lists the first three and counts the others ("and 6 others"). A
   row for which the tool found no use shows a dash that says so, never "unused": the tool does not
   read every file, so a use may exist elsewhere. The names come from strings only: a constant or a

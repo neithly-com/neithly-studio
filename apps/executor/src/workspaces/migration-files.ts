@@ -2,6 +2,7 @@ import { CommandError } from "#src/command";
 import { fixStatements } from "#src/migrations/migration-fix";
 import { engineDrops } from "#src/migrations/migration-warnings";
 import { Repository } from "#src/repository";
+import type { Fill, WrittenFile } from "#src/workspaces/workspace-types";
 
 /**
  * Puts the fixes in the SQL of the migrations drizzle-kit wrote: each in the first migration that
@@ -11,7 +12,11 @@ import { Repository } from "#src/repository";
 export function fillMigrations(changes: WrittenFile[], fills: Fill[]): WrittenFile[] {
   const sqls = changes.map((change) => change.content);
   for (const { fix, blocker } of fills) {
-    if (fix.action === "undo" || (fix.action === "optional" && blocker.kind !== "reference"))
+    if (
+      blocker.kind === "duplicate" ||
+      fix.action === "undo" ||
+      (fix.action === "optional" && blocker.kind !== "reference")
+    )
       continue;
     const at = sqls.findIndex((sql, place) => {
       if (!changes[place]?.path.endsWith("/migration.sql")) return false;
@@ -51,8 +56,6 @@ export function refuseEngineDrops(changes: WrittenFile[]): WrittenFile[] {
 }
 
 /** drizzle-kit generate of a project, as its package has it. */
-import type { Fill, WrittenFile } from "#src/workspaces/workspace-types";
-
 export const GENERATE = ["--filter", "@repo/db", "db:generate"];
 /** drizzle-kit generate reads the schema only: the address it is given is never reached. */
 export const GENERATE_ENV = { DATABASE_URL: "postgres://generate@127.0.0.1:1/generate" };

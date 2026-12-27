@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { applicationsTable, type Db, draftsTable, projectsTable } from "@repo/db";
-import { SDK_FOLDER } from "@repo/extensions/apply";
+import { asksTables, SDK_FOLDER } from "@repo/extensions/apply";
+import { LOCK_FILE, readLock } from "@repo/extensions/lock";
 import { projectRuntime } from "@repo/extensions/project-runtime";
 import { type Piece, projectName } from "@repo/generator";
 import type { addPieceSchema } from "@repo/schemas";
@@ -225,9 +226,12 @@ export class PiecesService {
     givenUp: { path: string; previous: string | null }[],
   ) {
     if (!(await read(`${SDK_FOLDER}/package.json`))) return [];
+    // The types of the tables stay those an extension works on (ADR 0100).
+    const lock = readLock((await read(LOCK_FILE))?.content);
+    const types = Object.values(lock.extensions).some(asksTables);
     // The signed-in users come with the database they are kept in.
     const files = await Promise.all(
-      projectRuntime(sdkFiles(), { database: true }).map(async (file) => {
+      projectRuntime(sdkFiles(), { database: true, types }).map(async (file) => {
         const path = `${SDK_FOLDER}/${file.path}`;
         if (file.content === null) {
           const former = await read(path);

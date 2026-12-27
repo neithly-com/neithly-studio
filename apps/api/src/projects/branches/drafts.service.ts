@@ -1,26 +1,18 @@
-import { createHash } from "node:crypto";
-
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { type Db, accountsTable, draftsTable } from "@repo/db";
 import { afterDeletion, type DeletedFile, deletedFile } from "@repo/element-index";
-import { SDK_FOLDER } from "@repo/extensions/apply";
-import { LOCK_FILE, readLock } from "@repo/extensions/lock";
 import {
   type commitDraftsSchema,
   commitTitleProblem,
   type Draft,
-  type DraftSummary,
   draftConflicts,
   findSecrets,
-  MAX_DRAFT_LENGTH,
   type deleteFileSchema,
-  type moveDraftSchema,
   type RepositorySearch,
   type saveDraftSchema,
   type saveDraftsSchema,
   type startChecksSchema,
 } from "@repo/schemas";
-import { scriptRuleRefusal } from "@repo/schemas/builds";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 
@@ -28,62 +20,27 @@ import { DB } from "#src/database";
 import { messageOf } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { composeRenames } from "#src/projects/branches/column-renames";
+import { DraftCommitChecks } from "#src/projects/branches/draft-commit-checks.service";
+import { DraftMovesService } from "#src/projects/branches/draft-moves.service";
+import { type Row, type Tx, draftOf, draftWhere, kindOf } from "#src/projects/branches/draft-rows";
 import { keptRuns } from "#src/projects/branches/kept-runs";
+import {
+  LOCKFILE,
+  PACKAGE_FILE,
+  PACKAGE_FILE_SQL,
+  packageDraftsOf,
+  textOnBranch,
+} from "#src/projects/branches/package-drafts";
 import { type ReadShown, shownFiles } from "#src/projects/branches/shown-files";
 import { DevService } from "#src/projects/dev/dev.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
-import {
-  ExecutorClient,
-  ExecutorError,
-  ifUnreadable,
-  isMissing,
-} from "#src/projects/repository/executor-client";
-import { isIgnored } from "#src/projects/repository/ignored-paths";
+import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
-import { refuse } from "#src/refusals";
-
-type Row = typeof draftsTable.$inferSelect;
-
-const kindOf = (row: Row): DraftSummary["kind"] =>
-  row.content === null ? "deleted" : row.baseSha === null ? "added" : "modified";
-
-const draftOf = (row: Row): Draft => ({
-  branch: row.branch,
-  path: row.path,
-  content: row.content,
-  encoding: row.encoding,
-  base: row.base,
-  baseSha: row.baseSha,
-  updatedAt: row.updatedAt.toISOString(),
-  savedBy: row.savedBy,
-  renames: row.renames,
-});
-
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-
-/** A file whose imports the editor wrote again, as the API receives it. */
-type Rewrite = z.output<typeof moveDraftSchema>["rewrites"][number];
-
-/** What a draft holds, as a commit writes it: its text, or its bytes. */
-const bytesOf = (content: string, encoding: Row["encoding"]) =>
-  encoding === "base64" ? Buffer.from(content, "base64") : Buffer.from(content);
-
-/** The id git gives a file as a blob: equal to the branch's, the file is the branch's. */
-const blobOf = (bytes: Buffer) =>
-  createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
 
 /**
  * The drafts of the editor (ADR 0019): kept by the platform, by branch and path, saved as they
  * are typed; merged with what the branch committed since; committed together, after which they go.
  */
-/**
- * What a package change writes (ADR 0089): the manifests, the decision on install scripts and the
- * lockfile. Drafts of these written by one call are one change: given up and committed together.
- */
-const PACKAGE_FILE = /(?:^|\/)package\.json$|^pnpm-(?:workspace|lock)\.yaml$/;
-const PACKAGE_FILE_SQL = "(^|/)package\\.json$|^pnpm-(workspace|lock)\\.yaml$";
-const LOCKFILE = "pnpm-lock.yaml";
-
 @Injectable()
 export class DraftsService {
   private readonly logger = new Logger(DraftsService.name);
@@ -94,6 +51,8 @@ export class DraftsService {
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
     @Inject(DevService) private readonly dev: DevService,
     @Inject(BranchCommits) private readonly branchCommits: BranchCommits,
+    @Inject(DraftCommitChecks) private readonly checks: DraftCommitChecks,
+    @Inject(DraftMovesService) private readonly moves: DraftMovesService,
   ) {}
 
   /**
@@ -111,11 +70,7 @@ export class DraftsService {
   }
 
   private where(projectId: string, branch: string, path: string) {
-    return and(
-      eq(draftsTable.projectId, projectId),
-      eq(draftsTable.branch, branch),
-      eq(draftsTable.path, path),
-    );
+    return draftWhere(projectId, branch, path);
   }
 
   /** The row as it was read: unchanged since, by its text and base (a timestamp read in
@@ -580,281 +535,9 @@ export class DraftsService {
     });
   }
 
-  /**
-   * A file of the branch as a draft holds it: its text, or its bytes in base64 (a binary file, or
-   * a text git does not read as UTF-8). Null content past the 2 MB a draft holds.
-   */
-  private async asDraft(projectId: string, branch: string, path: string) {
-    let file;
-    try {
-      file = await this.executor.file(projectId, branch, path);
-    } catch (error) {
-      // The executor reads no file past 2 MB, text or bytes: too large for a draft.
-      if (error instanceof ExecutorError && error.statusCode === 413) {
-        return { content: null, encoding: "base64" as const };
-      }
-      throw error;
-    }
-    if (file.content !== null) return { content: file.content, encoding: "utf-8" as const };
-    if (file.size > MAX_DRAFT_LENGTH) return { content: null, encoding: "base64" as const };
-    const raw = await this.executor.raw(projectId, branch, path);
-    return { content: raw.content, encoding: "base64" as const };
-  }
-
-  /**
-   * Moves a file as drafts (F-deplacer), all or none. `to` gets the text the editor shows at
-   * `from` (its draft's, or the branch's), or the bytes of a binary file; `from` is deleted from
-   * the head, or its draft given up when only a draft added it. `to` must be free: no file of the branch, no draft, unless a draft
-   * deletes the branch's file there; the move then puts it back with the text moved, as the
-   * branch's when it is the same text. So the same move the other way undoes it.
-   *
-   * With it, the imports it breaks (F-deplacer), as the editor named them again: the text `to`
-   * gets instead, and the files that import it, saved as they are typed, the last save winning.
-   * One that the same move the other way puts back as the head has it has its draft given up.
-   */
-  async move(projectId: string, body: z.output<typeof moveDraftSchema>) {
-    await this.repositories.existing(projectId);
-    await this.branchCommits.refuseProtected(projectId, body.branch);
-    const { branch, from, to, rewrites } = body;
-    const rewritten = rewrites.map((rewrite) => rewrite.path);
-    const status = await this.executor.status(projectId, {
-      branch,
-      paths: [from, to, ...rewritten],
-    });
-    const shaOf = (path: string) => status.files.find((file) => file.path === path)?.sha ?? null;
-    const [fromSha, toSha] = [shaOf(from), shaOf(to)];
-    // Read before the transaction, which holds no lock while the executor answers.
-    const onBranch = fromSha === null ? undefined : await this.asDraft(projectId, branch, from);
-    return this.db.transaction(async (tx) => {
-      const rows = await tx
-        .select()
-        .from(draftsTable)
-        .where(
-          and(
-            eq(draftsTable.projectId, projectId),
-            eq(draftsTable.branch, branch),
-            inArray(draftsTable.path, [from, to, ...rewritten]),
-          ),
-        )
-        .for("update");
-      const fromRow = rows.find((row) => row.path === from);
-      const toRow = rows.find((row) => row.path === to);
-
-      let content: string;
-      let encoding: Row["encoding"];
-      if (fromRow) {
-        if (fromRow.content === null) {
-          throw new ExecutorError(404, "not_found", `${from} is deleted by a draft on ${branch}`);
-        }
-        ({ content, encoding } = fromRow);
-      } else if (onBranch) {
-        if (onBranch.content === null) {
-          throw new ExecutorError(
-            413,
-            "too_large",
-            `${from} is too large for a draft: more than 2 MB`,
-          );
-        }
-        ({ content, encoding } = onBranch);
-      } else {
-        throw new ExecutorError(404, "not_found", `No file ${from} on ${branch}`);
-      }
-      if (body.content !== undefined) {
-        if (encoding === "base64") {
-          throw new ExecutorError(
-            400,
-            "invalid",
-            `${from} is no text: it has no imports to rewrite`,
-          );
-        }
-        content = body.content;
-      }
-      const taken = (by: string) =>
-        new ExecutorError(409, "file_exists", `${to} ${by} on ${branch} already`);
-      if (toRow && toRow.content !== null) throw taken("has a draft");
-      if (!toRow && toSha !== null) throw taken("is");
-
-      // `to`: new, or the branch's file a draft deleted, put back.
-      let moved: Draft | null = null;
-      const renames = fromRow?.renames ?? [];
-      if (toRow && toSha !== null && blobOf(bytesOf(content, encoding)) === toSha) {
-        await tx.delete(draftsTable).where(this.where(projectId, branch, to));
-      } else if (toRow) {
-        const [row] = await tx
-          .update(draftsTable)
-          .set({
-            content,
-            encoding,
-            base: status.head,
-            baseSha: toSha,
-            savedBy: null,
-            savedByAccount: null,
-            renames,
-            updatedAt: sql`now()`,
-          })
-          .where(this.where(projectId, branch, to))
-          .returning();
-        moved = draftOf(row!);
-      } else {
-        // No row to lock: a draft saved there meanwhile is not written over.
-        const [row] = await tx
-          .insert(draftsTable)
-          .values({
-            projectId,
-            branch,
-            path: to,
-            content,
-            encoding,
-            base: status.head,
-            baseSha: null,
-            renames,
-          })
-          .onConflictDoNothing()
-          .returning();
-        if (!row) throw taken("has a draft");
-        moved = draftOf(row);
-      }
-
-      // `from`: deleted from the head, or, not on the branch, its draft given up.
-      const left = await this.deleteIn(tx, projectId, branch, from, status.head, fromSha);
-      // The files whose imports name it at its new place.
-      const saved = await this.rewriteIn(tx, projectId, branch, rewrites, shaOf);
-      return { from: left, to: moved, rewritten: saved };
-    });
-  }
-
-  /**
-   * Deletes a file as a draft (F-deplacer), all or none: from the head, or, not on the branch, its
-   * draft given up; a draft that changed it gives way to the deletion. With it, the files that
-   * listed it, as the editor wrote them again without it, saved as {@link move} saves the files it
-   * rewrote. A file that is not there, or that a draft deletes already, is not found.
-   */
+  /** Deletes a file as a draft: the drafts moved to `DraftMovesService`, this stays for the callers that hold only this service. */
   async deleteFile(projectId: string, body: z.output<typeof deleteFileSchema>) {
-    await this.repositories.existing(projectId);
-    await this.branchCommits.refuseProtected(projectId, body.branch);
-    const { branch, path, rewrites, deletes } = body;
-    const status = await this.executor.status(projectId, {
-      branch,
-      paths: [path, ...deletes, ...rewrites.map((rewrite) => rewrite.path)],
-    });
-    const shaOf = (file: string) => status.files.find((one) => one.path === file)?.sha ?? null;
-    return this.db.transaction(async (tx) => {
-      // Each there, from the branch or a draft, before any is deleted: all or none.
-      for (const file of [path, ...deletes]) {
-        await this.refuseGone(tx, projectId, branch, file, shaOf(file));
-      }
-      const file = await this.deleteIn(tx, projectId, branch, path, status.head, shaOf(path));
-      const deleted: { path: string; draft: Draft | null }[] = [];
-      for (const other of deletes) {
-        const draft = await this.deleteIn(tx, projectId, branch, other, status.head, shaOf(other));
-        deleted.push({ path: other, draft });
-      }
-      const rewritten = await this.rewriteIn(tx, projectId, branch, rewrites, shaOf);
-      return { file, rewritten, deleted };
-    });
-  }
-
-  /**
-   * A 404 for a file a deletion cannot take: one a draft deletes already, or one neither the
-   * branch (`sha` null) nor a draft has. Its draft is locked until the transaction ends.
-   */
-  private async refuseGone(
-    tx: Tx,
-    projectId: string,
-    branch: string,
-    path: string,
-    sha: string | null,
-  ) {
-    const [row] = await tx
-      .select()
-      .from(draftsTable)
-      .where(this.where(projectId, branch, path))
-      .for("update");
-    if (row?.content === null) {
-      throw new ExecutorError(404, "not_found", `${path} is deleted by a draft on ${branch}`);
-    }
-    if (!row && sha === null) {
-      throw new ExecutorError(404, "not_found", `No file ${path} on ${branch}`);
-    }
-  }
-
-  /**
-   * A file deleted as a draft, in a transaction: from the head (`sha`, its blob there), or, not on
-   * the branch (`sha` null), its draft given up. Its draft then, none for one given up.
-   */
-  private async deleteIn(
-    tx: Tx,
-    projectId: string,
-    branch: string,
-    path: string,
-    head: string,
-    sha: string | null,
-  ): Promise<Draft | null> {
-    if (sha === null) {
-      await tx.delete(draftsTable).where(this.where(projectId, branch, path));
-      return null;
-    }
-    const values = {
-      content: null,
-      encoding: "utf-8" as const,
-      base: head,
-      baseSha: sha,
-      savedBy: null,
-      savedByAccount: null,
-      renames: [],
-      updatedAt: sql`now()`,
-    };
-    const [row] = await tx
-      .insert(draftsTable)
-      .values({ projectId, branch, path, ...values })
-      .onConflictDoUpdate({
-        target: [draftsTable.projectId, draftsTable.branch, draftsTable.path],
-        set: values,
-      })
-      .returning();
-    return draftOf(row!);
-  }
-
-  /**
-   * Files whose imports the editor wrote again, saved in a transaction as they are typed, the last
-   * save winning; one that comes back to the text of the head (`shaOf` its blob there) has its
-   * draft given up. Their drafts, in the order given, null for one given up.
-   */
-  private async rewriteIn(
-    tx: Tx,
-    projectId: string,
-    branch: string,
-    rewrites: readonly Rewrite[],
-    shaOf: (path: string) => string | null,
-  ) {
-    const saved: { path: string; draft: Draft | null }[] = [];
-    for (const rewrite of rewrites) {
-      const headSha = shaOf(rewrite.path);
-      if (headSha !== null && blobOf(bytesOf(rewrite.content, "utf-8")) === headSha) {
-        await tx.delete(draftsTable).where(this.where(projectId, branch, rewrite.path));
-        saved.push({ path: rewrite.path, draft: null });
-        continue;
-      }
-      const values = {
-        content: rewrite.content,
-        encoding: "utf-8" as const,
-        base: rewrite.base,
-        baseSha: rewrite.baseSha,
-        savedBy: null,
-        savedByAccount: null,
-        updatedAt: sql`now()`,
-      };
-      const [row] = await tx
-        .insert(draftsTable)
-        .values({ projectId, branch, path: rewrite.path, ...values })
-        .onConflictDoUpdate({
-          target: [draftsTable.projectId, draftsTable.branch, draftsTable.path],
-          set: values,
-        })
-        .returning();
-      saved.push({ path: rewrite.path, draft: draftOf(row!) });
-    }
-    return saved;
+    return this.moves.deleteFile(projectId, body);
   }
 
   /**
@@ -930,20 +613,7 @@ export class DraftsService {
 
   /** The texts of the drafts of the manifests, the workspace file and the lockfile of a branch. */
   async packageDrafts(projectId: string, branch: string) {
-    const rows = await this.db
-      .select({
-        path: draftsTable.path,
-        content: draftsTable.content,
-        encoding: draftsTable.encoding,
-        updatedAt: draftsTable.updatedAt,
-      })
-      .from(draftsTable)
-      .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)));
-    return rows.flatMap((row) =>
-      PACKAGE_FILE.test(row.path) && row.content !== null && row.encoding === "utf-8"
-        ? [{ path: row.path, content: row.content, updatedAt: row.updatedAt }]
-        : [],
-    );
+    return packageDraftsOf(this.db, projectId, branch);
   }
 
   /** Gives up the drafts of the manifests, the workspace file and the lockfile of a branch. */
@@ -988,137 +658,6 @@ export class DraftsService {
       })),
     });
     return saved.drafts;
-  }
-
-  /**
-   * A package change is committed whole (ADR 0089): when the branch holds a draft of the lockfile,
-   * the commit takes every draft of the manifests, of the workspace file and of that lockfile, and
-   * the lockfile must be the one the manifests ask, or the branch would refuse every install.
-   * True when it did the check, so that the tool does not write the lockfile again after it.
-   */
-  private async checkPackageCommit(projectId: string, branch: string, paths: readonly string[]) {
-    if (!paths.some((path) => PACKAGE_FILE.test(path))) return false;
-    const held = await this.packageDrafts(projectId, branch);
-    if (!held.some((draft) => draft.path === LOCKFILE)) return false;
-    const apart = held.filter((draft) => !paths.includes(draft.path));
-    if (apart.length > 0) {
-      throw new ExecutorError(
-        400,
-        "invalid",
-        `A package change is committed whole: also take ${apart.map((draft) => draft.path).join(", ")}`,
-      );
-    }
-    const checked = await this.executor.verifyPackages(
-      projectId,
-      branch,
-      held.map(({ path, content }) => ({ path, content })),
-    );
-    if (!checked.consistent) {
-      throw new ExecutorError(
-        400,
-        "invalid",
-        "The lockfile does not hold what the manifests ask: change the package again, or give up its drafts",
-      );
-    }
-    return true;
-  }
-
-  /**
-   * A new version of an extension is committed whole (#1711): the lock file alone would say the
-   * project has it, and adding it again would find nothing to change. Its `data/` folder is the
-   * person's, committed when they like.
-   */
-  private async checkExtensionCommit(
-    projectId: string,
-    branch: string,
-    paths: readonly string[],
-    rows: readonly { path: string; content: string | null }[],
-  ) {
-    const next = rows.find((row) => row.path === LOCK_FILE);
-    if (next === undefined) return;
-    const head = await this.textOnBranch(projectId, branch, LOCK_FILE);
-    let before, after;
-    try {
-      before = readLock(head).extensions;
-      after = readLock(next.content ?? undefined).extensions;
-    } catch {
-      // A lock file the tool cannot read says nothing of what goes with it.
-      return;
-    }
-    const changed = Object.keys({ ...before, ...after }).filter(
-      (slug) => before[slug]?.version !== after[slug]?.version,
-    );
-    if (changed.length === 0) return;
-    const apps = new Set(
-      changed.flatMap((slug) => [...(before[slug]?.apps ?? []), ...(after[slug]?.apps ?? [])]),
-    );
-    const prefixes = [
-      ...changed.flatMap((slug) => [`packages/${slug}/`, `packages/db/src/kept/${slug}/`]),
-      // The runtime the extensions run on is written with them.
-      `${SDK_FOLDER}/`,
-    ];
-    const shared = new Set([
-      "pnpm-workspace.yaml",
-      "pnpm-lock.yaml",
-      "packages/db/package.json",
-      "packages/db/src/extensions.ts",
-      "packages/db/src/schema.ts",
-      ...[...apps].flatMap((app) =>
-        [
-          "package.json",
-          ".env.example",
-          "src/app.module.ts",
-          "src/database.ts",
-          "src/extensions.ts",
-        ].map((file) => `apps/${app}/${file}`),
-      ),
-    ]);
-    const held = await this.db
-      .select({ path: draftsTable.path })
-      .from(draftsTable)
-      .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)));
-    const apart = held.filter(
-      ({ path }) =>
-        !paths.includes(path) &&
-        (shared.has(path) ||
-          (prefixes.some((prefix) => path.startsWith(prefix)) &&
-            !changed.some((slug) => path.startsWith(`packages/${slug}/data/`)))),
-    );
-    if (apart.length > 0) {
-      throw new ExecutorError(
-        400,
-        "invalid",
-        `An extension change is committed whole: also take ${apart
-          .map((draft) => draft.path)
-          .toSorted()
-          .join(", ")}`,
-      );
-    }
-  }
-
-  /**
-   * Only an admin allows the install script of a package (ADR 0089): the screen of the packages says
-   * so, and a commit of `pnpm-workspace.yaml` that allows one it did not must say the same, or the
-   * rule would hold only for the screen.
-   */
-  private async refuseScriptAllowance(
-    projectId: string,
-    branch: string,
-    rows: readonly { path: string; content: string | null; encoding: string }[],
-    admin: boolean,
-  ) {
-    const row = rows.find((one) => one.path === "pnpm-workspace.yaml");
-    if (admin || row === undefined || row.content === null || row.encoding !== "utf-8") return;
-    const reason = scriptRuleRefusal(
-      await this.textOnBranch(projectId, branch, "pnpm-workspace.yaml"),
-      row.content,
-    );
-    if (reason !== undefined) {
-      throw refuse.forbidden(
-        "admin_only",
-        `Only an admin allows the install script of a package, and pnpm-workspace.yaml cannot be checked otherwise (${reason}): change it back, or ask an admin`,
-      );
-    }
   }
 
   /**
@@ -1254,8 +793,7 @@ export class DraftsService {
 
   /** The text of a file at the head of the branch; undefined when it has none to read. */
   private async textOnBranch(projectId: string, branch: string, path: string) {
-    const file = await this.executor.file(projectId, branch, path).catch(ifUnreadable);
-    return file?.content ?? undefined;
+    return textOnBranch(this.executor, projectId, branch, path);
   }
 
   /** The files of the branch that stay deleted, as `afterDeletion` reads them. */
@@ -1347,54 +885,6 @@ export class DraftsService {
   }
 
   /**
-   * Refuses a commit of a file the `.gitignore` of the project leaves out and the branch does not
-   * track yet: the draft writes it whatever git would say, and `.env` went in this way. A file
-   * already tracked is committed, as git itself does. The draft of `.gitignore` counts, as the
-   * next commit would hold it. Only the root `.gitignore` is read: a nested one is not (a known
-   * limit, left to the next time a project needs it).
-   */
-  private async refuseIgnored(
-    projectId: string,
-    branch: string,
-    rows: { path: string }[],
-    tracked: ReadonlyMap<string, string | null>,
-  ) {
-    const [draft] = await this.db
-      .select({ content: draftsTable.content })
-      .from(draftsTable)
-      .where(
-        and(
-          eq(draftsTable.projectId, projectId),
-          eq(draftsTable.branch, branch),
-          eq(draftsTable.path, ".gitignore"),
-        ),
-      );
-    let text: string | null | undefined = draft?.content;
-    if (text === undefined) {
-      try {
-        text = (await this.executor.file(projectId, branch, ".gitignore")).content;
-      } catch (error) {
-        if (!isMissing(error)) throw error;
-      }
-    }
-    const patterns = (text ?? "")
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line !== "" && !line.startsWith("#"));
-    const left = rows.filter(
-      (row) => (tracked.get(row.path) ?? null) === null && isIgnored(row.path, patterns),
-    );
-    if (left.length > 0) {
-      throw new ExecutorError(
-        409,
-        "draft_ignored",
-        `${left.map((row) => row.path).join(", ")} ${left.length === 1 ? "is" : "are"} left out by the .gitignore of the project, so ${left.length === 1 ? "it is" : "they are"} not committed. Discard the draft${left.length === 1 ? "" : "s"}, or remove the line of the .gitignore that takes ${left.length === 1 ? "it" : "them"} if it should be in the repository.`,
-        left.map((row) => row.path),
-      );
-    }
-  }
-
-  /**
    * Commits drafts of a branch on its head, if none is behind the branch nor holds conflict
    * markers; then they go, unless one was saved again meanwhile.
    */
@@ -1452,10 +942,10 @@ export class DraftsService {
         `The branch changed ${stale.map((row) => row.path).join(", ")} since: merge first`,
       );
     }
-    await this.refuseIgnored(projectId, body.branch, rows, current);
-    await this.refuseScriptAllowance(projectId, body.branch, rows, admin);
-    await this.checkExtensionCommit(projectId, body.branch, paths, rows);
-    const lockfileChecked = await this.checkPackageCommit(projectId, body.branch, paths);
+    await this.checks.refuseIgnored(projectId, body.branch, rows, current);
+    await this.checks.refuseScriptAllowance(projectId, body.branch, rows, admin);
+    await this.checks.checkExtensionCommit(projectId, body.branch, paths, rows);
+    const lockfileChecked = await this.checks.checkPackageCommit(projectId, body.branch, paths);
     const found = findSecrets(
       rows.flatMap((row) =>
         row.encoding === "utf-8" && row.content !== null

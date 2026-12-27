@@ -2,7 +2,8 @@ import { Menu } from "@base-ui/react/menu";
 import { type ExtensionScreenComponent, type Messages, sayIn } from "@repo/schemas";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Circle, Eye, Minus, Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -13,6 +14,7 @@ import {
 import type { ExtensionScreens } from "#src/api/generated/api.schemas";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { readShown } from "#src/components/new-element";
+import { Button } from "#src/components/ui/button";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
@@ -70,6 +72,10 @@ export function documentQuery(
   return {
     queryKey: ["extension-document", where.projectId, where.branch, path],
     enabled: path !== undefined,
+    // Every icon of a grid reads the same few documents: with a stale time of zero each one that
+    // mounts (as the grid scrolls) read them again and woke the others (#2073). Writes refresh the
+    // document themselves (`useWriteDocument`).
+    staleTime: 30_000,
     queryFn: async (): Promise<ReadDocument> => {
       const shown = await readShown(where.projectId, where.branch, path ?? "");
       // `previous`: the draft the value comes from, said by the next write (#1713).
@@ -414,6 +420,14 @@ const TONE_CLASS = {
   danger: "border-status-failed/50 bg-status-failed/10 text-status-failed",
 } as const;
 
+// One colour per scope, as in the mockup: all green, group orange, own blue. The shape says it too, so
+// the colour is never the only sign.
+export const MARK_COLORS = {
+  dot: "bg-status-completed",
+  triangle: "bg-status-waiting",
+  square: "bg-status-running",
+} as const;
+
 export const MARKS = {
   dot: "rounded-full",
   triangle: "[clip-path:polygon(50%_0,100%_100%,0_100%)]",
@@ -444,6 +458,16 @@ function ChoiceIcon({
 }) {
   const { t, i18n } = useTranslation("screens");
   const write = useWriteDocument();
+  // A grid holds thousands of these icons: each one is a plain button until the viewer comes to it
+  // (hover, focus or click), and only then the one he came to gets its menu and its tooltip. Base UI
+  // costs over a millisecond of render per menu and tooltip, a second and a half for a big grid
+  // (#2073).
+  const [armed, setArmed] = useState<false | "hover" | "focus">(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    // The viewer came with the keyboard: the real button takes the focus the plain one had.
+    if (armed === "focus") trigger.current?.focus();
+  }, [armed]);
   const say = (words: Parameters<typeof sayIn>[1], from: Pick<Where, "messages"> = where) =>
     sayIn(i18n.language, words, from.messages);
   const allOptions = component.options ?? [];
@@ -495,35 +519,54 @@ function ChoiceIcon({
     (marked ? `, ${say(marked.label, groups[0]?.from)}` : "") +
     // A value saved while its extension was there, no longer offered: still shown, and said.
     (kept ? `, ${t("field.notOffered")}` : "");
+  const name = [context, said ? `${label}: ${said}${scoped}` : label].filter(Boolean).join(", ");
+  const look = cn(
+    "relative",
+    chosen?.state === "none" || !chosen
+      ? "border-dashed text-muted-foreground/60"
+      : TONE_CLASS[chosen.tone ?? "neutral"],
+    // Refused: the action stays readable, in a muted red; its tooltip and its name say it.
+    chosen?.state === "denied" && DENIED_CLASS,
+  );
+  const corner = mark && (
+    <span
+      aria-hidden
+      className={cn("absolute right-0.5 bottom-0.5 size-1.5", MARK_COLORS[mark], MARKS[mark])}
+    />
+  );
+  if (armed === false)
+    return (
+      <Button
+        variant="outline"
+        size="icon-xs"
+        aria-label={name}
+        aria-haspopup="menu"
+        disabled={disabled}
+        className={look}
+        // Drawn before the press that follows it, which would fall on the plain button.
+        onPointerEnter={() => flushSync(() => setArmed("hover"))}
+        onFocus={() => flushSync(() => setArmed("focus"))}
+      >
+        <Icon aria-hidden />
+        {corner}
+      </Button>
+    );
   return (
     <MenuRoot>
       <Menu.Trigger
         disabled={disabled}
         render={
           <IconButton
-            label={[context, said ? `${label}: ${said}${scoped}` : label]
-              .filter(Boolean)
-              .join(", ")}
+            ref={trigger}
+            label={name}
             title={hint ? `${label} : ${hint}${scoped}` : label}
             variant="outline"
-            className={cn(
-              "relative",
-              chosen?.state === "none" || !chosen
-                ? "border-dashed text-muted-foreground/60"
-                : TONE_CLASS[chosen.tone ?? "neutral"],
-              // Refused: the action stays readable, in a muted red; its tooltip and its name say it.
-              chosen?.state === "denied" && DENIED_CLASS,
-            )}
+            className={look}
           />
         }
       >
         <Icon aria-hidden />
-        {mark && (
-          <span
-            aria-hidden
-            className={cn("absolute right-0.5 bottom-0.5 size-1.5 bg-current", MARKS[mark])}
-          />
-        )}
+        {corner}
       </Menu.Trigger>
       <MenuPopup className="min-w-44">
         {options.map((each) => (
@@ -654,7 +697,11 @@ function GroupButton({
         {chosen?.mark && (
           <span
             aria-hidden
-            className={cn("absolute right-0.5 bottom-0.5 size-1.5 bg-current", MARKS[chosen.mark])}
+            className={cn(
+              "absolute right-0.5 bottom-0.5 size-1.5",
+              MARK_COLORS[chosen.mark],
+              MARKS[chosen.mark],
+            )}
           />
         )}
       </Menu.Trigger>

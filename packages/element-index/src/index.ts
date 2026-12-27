@@ -52,6 +52,23 @@ export {
   TABLES_FOLDER,
   tableVariableOf,
 } from "./create-elements";
+export type { AskedColumn } from "./match-columns";
+export type { MatchProblem } from "./matched-project";
+export { withRealLinks } from "./real-links";
+export {
+  type ColumnAnswer,
+  matchTables,
+  type TypedTableIn,
+  typedTablesIn,
+  type TypeMatch,
+} from "./match-tables";
+export {
+  readTableTypes,
+  TABLE_TYPES_PATH,
+  type TypedTable,
+  USERS_TYPE,
+  withoutExtension,
+} from "./table-types";
 export { hiddenEffects } from "./helper-effects";
 export { controllerFilesOf, reregisterMovedFile } from "./move-registrations";
 export { checkNewModule, createModule, moduleClassOf, modulePathOf } from "./create-module";
@@ -173,6 +190,7 @@ export {
 } from "./keep-version";
 export {
   CONTROLLER_FILE,
+  SERVICE_FILE,
   captures,
   capturedRoutes,
   type IndexedRoute,
@@ -196,6 +214,7 @@ export {
   type TableChangeKind,
   type TypeLoss,
 } from "./table-changes";
+export { type DraftSource, MAX_DRAFT_BYTES, overlayDrafts } from "./overlay-drafts";
 export { placeOf } from "./places";
 export {
   combine,

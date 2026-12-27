@@ -88,6 +88,8 @@ Une nouvelle version peut retirer ou renommer une table, une colonne, une variab
 
 L'outil ne renomme rien à votre place. Pour une table ou une colonne renommée, choisissez **Renommage de…** quand l'outil écrit la migration : les lignes sont gardées. Pour une variable, copiez sa valeur sous le nouveau nom dans chaque environnement.
 
+Un changement de réglages peut aussi retirer des noms, dans la même version : éteindre une partie d'une extension peut retirer sa table. La liste **Ce que ce changement retire** est alors sous les réglages, dans la fenêtre et dans l'onglet **Réglages**, avant que rien ne soit écrit. Remettez les réglages comme avant pour les garder.
+
 ## Les services qu'une extension demande
 
 Une extension peut demander au projet d'envoyer un e-mail, de garder un fichier, de prévenir une personne ou d'interroger un modèle d'IA. Elle ne sait jamais qui le fait : le projet choisit une fois, pour toutes ses extensions, et donne son accord à chacune.
@@ -100,6 +102,7 @@ Une extension peut demander au projet d'envoyer un e-mail, de garder un fichier,
 
 - **Qui répond** est une extension de la branche qui sait le faire (celle qui envoie les e-mails, par exemple), le **Code du projet**, ou **Personne**. Avec le code du projet, l'outil ajoute une seule fois un fichier à compléter, comme `apps/api/src/email.answer.ts`.
 - Un service refusé, ou auquel personne ne répond, n'empêche pas l'ajout : chaque appel échoue avec un message qui renvoie au réglage. Une extension ne répond que dans les applications où elle a été ajoutée.
+- Une variable que lit l'extension qui répond, et qui n'a pas de valeur dans un environnement, est nommée sous elle dans **Réglages du projet**, puis **Services**, avec un lien vers cet environnement. Sa valeur n'est jamais montrée.
 - Une extension ajoutée autrement que par la fenêtre, par un assistant par exemple, attend votre accord.
 - Retirer l'extension qui répond à un service nomme celles qui s'en servent.
 - Quand la branche a une version plus ancienne que l'outil, seuls les services changent dans **Réglages** : mettez l'extension à jour sur la branche pour changer le reste. Pour la retirer d'une seule application, retirez-la, puis ajoutez-la aux autres.
@@ -157,6 +160,8 @@ Pour voir les écrans de ton extension pendant que tu les écris, lance `pnpm ne
 Pour essayer ton extension là où elle vit vraiment, lance `pnpm neithly-studio extension dev <dossier>`. La commande fait un projet de test dans `<dossier>/.neithly-studio` (caché, et hors de git), y installe ton extension comme le fait l'outil, et lance son API ; à chaque fichier enregistré, l'extension est installée de nouveau et l'API redémarre. Les extensions que la tienne requiert sont installées aussi, depuis les dossiers voisins ou donnés avec `--with <dossier>` (à répéter pour plusieurs). `--set nom=valeur` choisit le réglage d'un plan, et `--port` le port de l'API (3000). Elle demande `pnpm` et le réseau. Une extension à tables tourne sur un Postgres que la commande démarre pour elle, sans Docker : il est téléchargé une fois dans un cache de ta machine (environ 60 Mo sous Linux), et ses données restent dans `.neithly-studio`. Une erreur dans `extension.ts` est dite avec sa ligne.
 
 `check` passe trois niveaux, dans l'ordre, et dit chacun par son nom : niveau 1, les fichiers (ce qui est listé ci-dessous) ; niveau 2, la compilation, où votre extension est installée dans un projet témoin (`neithly-studio-check/<clé>/check-project` dans le dossier temporaire de votre machine, avec sa propre base si elle a des tables), puis le projet est vérifié par le lint, les types et la compilation, et la migration de ses tables est faite ; niveau 3, les tests, `pnpm run test` de votre dossier si son `package.json` a un script `test`. Un niveau qui échoue arrête les suivants, avec chaque problème sous la forme `src/fichier.ts:12 …` et ce qu'il faut faire. `--level files|build|tests` ne passe qu'un niveau. Il faut `pnpm` et le réseau pour les niveaux 2 et 3.
+
+Pour lister votre extension, lancez `pnpm neithly-studio extension publish <dossier>`. La commande passe les trois niveaux de `check` et s'arrête si l'un échoue. Elle lit ensuite votre dépôt (un arbre git propre, un commit poussé, une version pas encore publiée, `git` et `gh` connectés), montre ce qu'elle va faire (le tag `v<version>`, la release GitHub et, la première fois, une pull request au registre depuis un fork à vous) et demande avant d'écrire quoi que ce soit : `--yes` saute la question, `--dry-run` s'arrête après le plan. Si une étape échoue, relancez-la : elle reprend là où elle s'était arrêtée et ne fait jamais un second tag. Les versions suivantes n'ont rien à envoyer au registre : son index lit vos tags dans l'heure. Rien n'est publié sur npm.
 
 Un fichier `LICENSE` à la racine de ton module est copié dans chaque projet qui l'ajoute, pour que sa
 mention suive ton code.

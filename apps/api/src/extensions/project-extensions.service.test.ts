@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { LOCK_FILE, readLock } from "@repo/extensions/apply";
+import { buildPlans } from "@repo/extensions/build";
 import { ExtensionStore } from "@repo/extensions/store";
+import type { TableMatch } from "@repo/schemas";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { GitHub } from "#src/extensions/github";
@@ -90,6 +92,7 @@ function instance() {
   hookModule(join(dir, "audit"), "audit", "Audit");
   hookModule(join(dir, "guard"), "guard", "Guard");
   bellModule(join(dir, "bell"));
+  teamsModule(join(dir, "teams"));
   servicesModule(join(dir, "invoices"), "invoices", { asks: ["email", "files"] });
   servicesModule(join(dir, "smtp"), "smtp", { answers: "email" });
   relatedModule(join(dir, "needy"), "needy", { requires: [{ extension: "alice/hello" }] });
@@ -213,6 +216,42 @@ function bellModule(folder: string) {
   );
 }
 
+/** A module that works on the tables of the project (ADR 0100), with a table of its own. */
+function teamsModule(folder: string) {
+  const files = {
+    "src/people.ts": `import { column, users } from "@neithly-com/sdk/table";
+import { boolean, text } from "drizzle-orm/pg-core";
+
+export const people = users.with({
+  email: column("E-mail", text(), { unique: true, ignoreCase: true }),
+  blocked: column("Blocked account", boolean(), { optional: true }),
+});
+`,
+    "src/groups.type.ts": `import { column, tableType } from "@neithly-com/sdk/table";
+import { text } from "drizzle-orm/pg-core";
+
+export const groups = tableType("Groups", { unique: true, columns: { name: column("Name", text()) } });
+`,
+    "src/members.table.ts": `import { table } from "@neithly-com/sdk/table";
+
+import { groups } from "./groups.type";
+import { people } from "./people";
+
+export const members = table("members", {
+  person: people.link().primaryKey(),
+  group: groups.link().notNull(),
+});
+`,
+  };
+  relatedModule(folder, "teams", {
+    permissions: { tables: ["teams_members"] },
+    engines: { "neithly-studio": ">=2026.12.27" },
+  });
+  for (const [path, content] of Object.entries(files)) writeFileSync(join(folder, path), content);
+  const { plans } = buildPlans({ id: "alice/teams", targets: ["nestjs"] }, files);
+  writeFileSync(join(folder, "plans/default.json"), JSON.stringify(plans[0]!.plan));
+}
+
 /** A module that asks for services of the project, or answers one (ADR 0104). */
 function servicesModule(
   folder: string,
@@ -221,7 +260,11 @@ function servicesModule(
 ) {
   relatedModule(folder, id, {
     engines: { "neithly-studio": ">=2026.12.28" },
-    permissions: { asks, answers: answers ? [answers] : [] },
+    permissions: {
+      asks,
+      answers: answers ? [answers] : [],
+      env: answers ? [`${id.toUpperCase()}_HOST`] : [],
+    },
   });
   const file = `src/${answers ? `${id}.answer` : id}.ts`;
   writeFileSync(
@@ -238,7 +281,12 @@ function servicesModule(
       operations: [
         { op: "files", paths: [file] },
         ...asks.map((service) => ({ op: "ask", service })),
-        ...(answers ? [{ op: "answer", service: answers, file }] : []),
+        ...(answers
+          ? [
+              { op: "answer", service: answers, file },
+              { op: "env", name: `${id.toUpperCase()}_HOST` },
+            ]
+          : []),
       ],
     }),
   );
@@ -456,6 +504,7 @@ function service(
       if (searchDown) throw new ExecutorError(503, "executor_unavailable", "The search is down");
       return searchIn(project, query);
     },
+    fileList: async () => ({ paths: Object.keys(project) }),
     describeWorkspace: async () => ({ branches: [{ name: "main" }, { name: "ext/alice--hello" }] }),
     // As the fake executor of the projects: one side's change, or both in markers.
     mergeTexts: async (_: string, input: { ours: string; ancestor: string; theirs: string }) =>
@@ -1134,6 +1183,55 @@ describe("updating a module of a project", () => {
     expect((await extensions.preview("p", "alice--pay", body)).updates).toEqual([]);
   });
 
+  it("says the names other settings of the same version take out, with no note (#2021)", async () => {
+    const project = {
+      ...PROJECT,
+      "packages/alice--hello/src/hello.route.ts": "export default 1;\n",
+      [LOCK_FILE]: JSON.stringify({
+        version: 1,
+        extensions: {
+          "alice--hello": {
+            id: "alice/hello",
+            version: "1.0.0",
+            settings: { loud: true },
+            plan: "loud=true",
+            apps: ["api"],
+            source: { repository: "alice/extensions", folder: "hello", commit: "c".repeat(40) },
+            files: ["src/hello.route.ts"],
+            tables: [],
+            env: [{ name: "HELLO_VOLUME", secret: false }],
+            routes: [],
+            providers: [],
+            nodes: [],
+            overrides: {},
+          },
+        },
+      }),
+    };
+    const { extensions } = service(project);
+    const preview = async (loud: boolean) =>
+      (
+        await extensions.preview("p", "alice--hello", {
+          branch: "main",
+          apps: ["api"],
+          settings: { loud },
+        })
+      ).updates;
+    expect(await preview(false)).toEqual([
+      {
+        key: "alice--hello",
+        name: "Hello",
+        from: "1.0.0",
+        to: "1.0.0",
+        repository: "alice/extensions",
+        gone: [{ kind: "variable", table: null, name: "HELLO_VOLUME" }],
+        notes: [],
+        silent: [],
+      },
+    ]);
+    expect(await preview(true)).toEqual([]);
+  });
+
   it("refuses the update when the version installed cannot be read, and writes nothing (#1710)", async () => {
     const { extensions, commits } = service(withOldHello("export default 0; // mine\n"), {
       down: true,
@@ -1679,6 +1777,166 @@ describe("an extension that sends events (ADR 0097)", () => {
   });
 });
 
+describe("an extension that works on the tables of the project (ADR 0100)", () => {
+  const TYPES = "packages/db/src/table-types.ts";
+  const CLIENTS = "packages/db/src/tables/clients.table.ts";
+  const project = {
+    ...PROJECT,
+    "pnpm-workspace.yaml": "catalog:\n  drizzle-orm: 1.0.0\n  zod: ^4.6.7\n",
+    "packages/db/package.json": '{ "name": "@repo/db", "dependencies": {} }\n',
+    "packages/db/src/schema.ts": 'export * from "./tables/clients.table";\n',
+    [CLIENTS]: `import { snakeCase, text, uuid } from "drizzle-orm/pg-core";
+
+export const clientsTable = snakeCase.table("clients", {
+  id: uuid().primaryKey(),
+  courriel: text().notNull(),
+  prenom: text(),
+});
+`,
+  };
+  const body = { branch: "main", apps: ["api"], settings: {} };
+  const tableTypes: TableMatch[] = [
+    {
+      type: "users",
+      table: { name: "clients" },
+      name: ["prenom"],
+      columns: { "alice--teams": { email: { column: "courriel" } } },
+    },
+    {
+      type: "alice--teams:groups",
+      table: { create: "groups" },
+      columns: { "alice--teams": { name: { create: "name" } } },
+    },
+  ];
+  /** The project once the extension is added, its drafts committed. */
+  const added = async () => {
+    const { extensions, commits } = service(project);
+    await extensions.add("p", "alice--teams", { ...body, tableTypes });
+    const changes = commits[0]!.changes.map(({ path, content }) => [path, content!]);
+    return { ...project, ...Object.fromEntries(changes) } as Record<string, string>;
+  };
+
+  it("says what it asks for in the preview, and refuses to be added with nothing chosen", async () => {
+    const { extensions, commits } = service(project);
+    const preview = await extensions.preview("p", "alice--teams", body);
+    expect(preview.tableTypes).toEqual([
+      {
+        type: "users",
+        label: "Users",
+        extension: null,
+        unique: true,
+        asked: [
+          {
+            extension: { key: "alice--teams", name: "teams" },
+            columns: [
+              {
+                name: "email",
+                label: "E-mail",
+                kind: "text",
+                optional: false,
+                unique: true,
+                ignoreCase: true,
+              },
+              {
+                name: "blocked",
+                label: "Blocked account",
+                kind: "boolean",
+                optional: true,
+                unique: false,
+                ignoreCase: false,
+              },
+            ],
+          },
+        ],
+        tables: [],
+      },
+      expect.objectContaining({
+        type: "alice--teams:groups",
+        label: "Groups",
+        extension: { key: "alice--teams", name: "teams" },
+        tables: [],
+      }),
+    ]);
+    expect(preview.said.map(({ message }) => message.code)).toEqual([
+      "typeUnmatched",
+      "typeUnmatched",
+    ]);
+    await expect(extensions.add("p", "alice--teams", body)).rejects.toMatchObject({
+      response: { problem: "extension_not_added" },
+    });
+    expect(commits).toEqual([]);
+  });
+
+  it("writes the types, the column and the table chosen with its files", async () => {
+    const preview = await service(project).extensions.preview("p", "alice--teams", {
+      ...body,
+      tableTypes,
+    });
+    expect(preview.problems).toEqual([]);
+    expect(preview.tableTypes.map(({ tables }) => tables)).toEqual([
+      [
+        {
+          table: "clients",
+          id: "id",
+          name: ["prenom"],
+          columns: { "alice--teams": { email: "courriel" } },
+        },
+      ],
+      [{ table: "groups", id: "id", name: [], columns: { "alice--teams": { name: "name" } } }],
+    ]);
+    const files = await added();
+    expect(files[TYPES]).toContain('email: "courriel"');
+    expect(files[CLIENTS]).toContain("uniqueIndex(");
+    // Its own tables and the one created are both in the schema.
+    expect(files["packages/db/src/schema.ts"]).toContain("groups.table");
+    expect(files["packages/db/src/schema.ts"]).toContain("./extensions");
+  });
+
+  it("says which required column nothing answers, and what it did not ask for", async () => {
+    const { extensions } = service(project);
+    const preview = await extensions.preview("p", "alice--teams", {
+      ...body,
+      tableTypes: [
+        { ...tableTypes[0]!, columns: { "alice--teams": { phone: { column: "prenom" } } } },
+        tableTypes[1]!,
+        { type: "bob--clubs:clubs", table: { name: "clients" }, columns: {} },
+      ],
+    });
+    expect(preview.said.map(({ message }) => message.code).toSorted()).toEqual([
+      "columnUnmatched",
+      "needUnknown",
+      "typeUnknown",
+    ]);
+  });
+
+  it("asks again for nothing once it is there", async () => {
+    const { extensions } = service(await added());
+    const preview = await extensions.preview("p", "alice--teams", body);
+    expect(preview.problems).toEqual([]);
+    expect(preview.tableTypes[0]!.tables[0]!.columns).toEqual({
+      "alice--teams": { email: "courriel" },
+    });
+    expect(preview.files).toEqual([]);
+  });
+
+  it("goes with its matches, leaves the columns, and keeps its table on those of the project", async () => {
+    const files = await added();
+    const { extensions, commits } = service(files);
+    const removal = { branch: "main", deleteTables: false, withDependants: false };
+    expect(await extensions.previewRemoval("p", "alice--teams", removal)).toMatchObject({
+      problems: [],
+    });
+    await extensions.remove("p", "alice--teams", removal);
+    const of = (path: string) => commits[0]!.changes.find((each) => each.path === path)?.content;
+    expect(of(TYPES)).not.toContain("alice--teams");
+    expect(of(TYPES)).toContain("clientsTable");
+    expect(of(CLIENTS)).toBeUndefined();
+    const kept = of("packages/db/src/kept/alice--teams/members.table.ts");
+    expect(kept).toContain("references(() => clientsTable.id");
+    expect(kept).toContain("references(() => groupsTable.id");
+  });
+});
+
 describe("an extension that asks for a service the project answers (ADR 0104)", () => {
   it("leaves the file of the project as it is, a draft included", async () => {
     const file = "apps/api/src/email.answer.ts";
@@ -1746,12 +2004,14 @@ describe("an extension that asks for a service the project answers (ADR 0104)", 
         service: "email",
         who: null,
         options: [CODE],
+        variables: [],
         askedBy: [{ ...asked, allowed: false, unanswered: ["api"] }],
       },
       {
         service: "files",
         who: CODE,
         options: [CODE],
+        variables: [],
         askedBy: [{ ...asked, allowed: true, unanswered: [] }],
       },
     ]);
@@ -1785,6 +2045,27 @@ describe("an extension that asks for a service the project answers (ADR 0104)", 
       // SMTP is in the other application only.
       expect.objectContaining({ allowed: true, unanswered: ["api"] }),
       expect.objectContaining({ allowed: true, unanswered: [] }),
+    ]);
+  });
+
+  it("names the variables of the extension that answers, and none once no one does (#2018)", async () => {
+    let project = await after(PROJECT, (each) => each.add("p", SMTP, add));
+    project = await after(project, (each) => each.add("p", INVOICES, add));
+    project = await after(project, (each) =>
+      each.setServices("p", { branch: "main", services: { email: SMTP } }),
+    );
+    const variables = async () =>
+      (await listed(project)).map((each) => [each.service, each.variables]);
+    expect(await variables()).toEqual([
+      ["email", ["SMTP_HOST"]],
+      ["files", []],
+    ]);
+    project = await after(project, (each) =>
+      each.setServices("p", { branch: "main", services: { email: null } }),
+    );
+    expect(await variables()).toEqual([
+      ["email", []],
+      ["files", []],
     ]);
   });
 

@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { promisify } from "node:util";
 
@@ -8,7 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { type Updating, updaterServer } from "#src/server";
 
 const SECRET = "a-secret-of-some-length";
-const servers: ReturnType<typeof updaterServer>[] = [];
+const servers: Server[] = [];
 
 afterEach(() => {
   for (const server of servers.splice(0)) server.close();
@@ -103,6 +104,14 @@ describe("the server of the updater", () => {
   });
 });
 
+/** What Docker runs in a container of the image to know its health. */
+function healthCheckOfTheImage() {
+  const dockerfile = readFileSync(new URL("../../../Dockerfile", import.meta.url), "utf8");
+  const [, command] = /HEALTHCHECK [^\n]*\\\n\s*CMD (\[.*\])/.exec(dockerfile) ?? [];
+  const [, , script] = JSON.parse(command ?? "[]") as string[];
+  return script!;
+}
+
 describe("the health of the updater", () => {
   it("answers without the secret, and says nothing else", async () => {
     const call = await start({ run: async () => ({}) });
@@ -115,16 +124,14 @@ describe("the health of the updater", () => {
 
   // The updater runs the tool's image, so Docker asks it the health check of that image.
   it("passes the health check of the image, which fails when neither it nor the tool answers", async () => {
-    const dockerfile = readFileSync(new URL("../../../Dockerfile", import.meta.url), "utf8");
-    const [, command] = /HEALTHCHECK [^\n]*\\\n\s*CMD (\[.*\])/.exec(dockerfile) ?? [];
-    const [, , script] = JSON.parse(command ?? "[]") as string[];
+    const script = healthCheckOfTheImage();
     const server = updaterServer(SECRET, { run: async () => ({}) });
     servers.push(server);
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const { port } = server.address() as AddressInfo;
     // No tool in the container of the updater: port 1 stands for the closed port 3000.
     const check = () =>
-      promisify(execFile)(process.execPath, ["-e", script!.replace("ok(3000)", "ok(1)")], {
+      promisify(execFile)(process.execPath, ["-e", script.replace("ok(3000)", "ok(1)")], {
         env: { PORT: String(port) },
       });
 
@@ -132,5 +139,29 @@ describe("the health of the updater", () => {
     server.close();
     server.closeAllConnections();
     await expect(check()).rejects.toMatchObject({ code: 1 });
+  });
+
+  // A new version is kept when it is healthy: one whose executor does not run opens no project.
+  it.each([
+    { api: 200, executor: 200, healthy: true },
+    { api: 200, executor: 503, healthy: false },
+    { api: 200, executor: undefined, healthy: false },
+    { api: 503, executor: 200, healthy: false },
+  ])("is that of the API ($api) and of the executor ($executor)", async (one) => {
+    const portOf = async (status: number | undefined) => {
+      // Port 1 stands for a service that does not listen.
+      if (status === undefined) return 1;
+      const server = createServer((_, response) => response.writeHead(status).end());
+      servers.push(server);
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      return (server.address() as AddressInfo).port;
+    };
+    const script = healthCheckOfTheImage()
+      .replace("ok(3000)", `ok(${await portOf(one.api)})`)
+      .replace("ok(3200)", `ok(${await portOf(one.executor)})`);
+    // The updater is not in the container of the tool: its port is closed.
+    const check = promisify(execFile)(process.execPath, ["-e", script], { env: { PORT: "1" } });
+    if (one.healthy) await expect(check).resolves.toBeDefined();
+    else await expect(check).rejects.toMatchObject({ code: 1 });
   });
 });

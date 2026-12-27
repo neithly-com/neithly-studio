@@ -121,9 +121,6 @@ import type {
   ValuesContext,
 } from "#src/components/organigram/part-values";
 import { partHolding, partName } from "#src/components/organigram/problem-mark";
-import { RouteAccess } from "#src/components/organigram/route-access";
-import { RouteField } from "#src/components/organigram/route-field";
-import { StartField } from "#src/components/organigram/start-field";
 import { StepDrawer } from "#src/components/organigram/step-drawer";
 import { useVisualEdits } from "#src/components/organigram/use-visual-edits";
 import { columnValueType, summable } from "#src/components/organigram/value-types";
@@ -131,10 +128,8 @@ import {
   showsSource,
   WorkflowDocumentation,
 } from "#src/components/organigram/workflow-documentation";
-import {
-  type MakeWorkflowEdit,
-  WorkflowSettings,
-} from "#src/components/organigram/workflow-settings";
+import { type MakeWorkflowEdit } from "#src/components/organigram/workflow-settings";
+import { WorkflowSettingsTab } from "#src/components/organigram/workflow-settings-tab";
 import { type CodeError, type OpenProblems, problemKey } from "#src/components/problems/listed";
 import { riskOf } from "#src/components/problems/runs-at-risk";
 import { ReferencesPanel } from "#src/components/references-panel";
@@ -154,6 +149,7 @@ import { Status } from "#src/components/ui/status";
 import { textLink } from "#src/components/ui/text-link";
 import { type CodeTarget, useCodeCommands } from "#src/components/use-code-commands";
 import { GUEST_LANGUAGE_IDS, LANGUAGE_IDS } from "#src/components/use-language-server";
+import { useWaitingSave } from "#src/components/use-waiting-save";
 import { WritersOnly } from "#src/components/writers-only";
 import { answeredProblem } from "#src/lib/api-error";
 import { useFrameworkOf } from "#src/lib/applications-read";
@@ -324,11 +320,11 @@ export function FilePane({
   const [merged, setMerged] = useState<string>();
   // « Abandonner le brouillon » asked, waiting for its confirmation.
   const [askGiveUp, setAskGiveUp] = useState(false);
-  /** What is typed waits to be saved. */
-  const [queued, setQueued] = useState(false);
   const [cursor, setCursor] = useState<Cursor>({ line: 1, column: 1 });
   const [errors, setErrors] = useState(0);
   const queue = draftQueue(project.id, branch, path);
+  /** What is typed waits to be saved. */
+  const [queued, setQueued] = useState(false);
   // Opened again while a save of it waits, or is to be tried again: from its text, not from the
   // server's draft, which lacks it and which the next keystroke would save over it.
   const [typed, setTyped] = useState<string | undefined>(queue.unsavedText);
@@ -443,8 +439,8 @@ export function FilePane({
     [workflow, index.data, path],
   );
   const ofProject =
-    index.drafts?.drafts.length === 0
-      ? (index.data?.problems ?? []).filter(
+    index.current && !index.atCommit
+      ? (index.problems ?? []).filter(
           (problem) =>
             problem.path === path &&
             !/^(?:(?:un)?declared-|read-then-write$|one-at-a-time-)/.test(problem.code) &&
@@ -1563,19 +1559,12 @@ export function FilePane({
     latest.current = { base, original, fileSha: file.data?.sha ?? null, persist, typed };
   });
 
-  // Typing waits a moment before it is saved; leaving the file saves what waits, through the
-  // queue: after the save on its way.
-  const pending = useRef<string | undefined>(undefined);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current);
-      if (pending.current !== undefined) {
-        queue.save(latest.current.persist(pending.current), pending.current);
-      }
-    },
-    [queue],
-  );
+  const {
+    pending,
+    wait,
+    flush: saveNow,
+    drop: dropWaiting,
+  } = useWaitingSave(queue, (text) => latest.current.persist(text), SAVE_DELAY_MS, setQueued);
   // Closing the tab while a save waits, or an edit on its way, asks first.
   useHoldUnload(unsaved || visual.editing);
 
@@ -1630,9 +1619,7 @@ export function FilePane({
   useEffect(() => {
     if (seenDiscards.current === discarded) return;
     seenDiscards.current = discarded;
-    clearTimeout(timer.current);
-    pending.current = undefined;
-    setQueued(false);
+    dropWaiting();
     setTyped(undefined);
     setReplaced(undefined);
     setMerged(undefined);
@@ -1641,7 +1628,7 @@ export function FilePane({
     setGivenUp(true);
     queue.moveOn(null);
     queryClient.removeQueries({ queryKey: draftKey });
-  }, [discarded, queryClient, draftKey, queue]);
+  }, [discarded, queryClient, draftKey, queue, dropWaiting]);
 
   const onChange = (text: string) => {
     // What the page shows already: the editor says it again when the text it shows is replaced.
@@ -1650,28 +1637,8 @@ export function FilePane({
     setMerged(undefined);
     setFailure(undefined);
     commands.clearNotice();
-    pending.current = text;
-    setQueued(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      pending.current = undefined;
-      setQueued(false);
-      queue.save(persist(text), text);
-    }, SAVE_DELAY_MS);
+    wait(text);
   };
-
-  /** What waits is saved at once; with nothing waiting, a save that failed is tried again. */
-  function saveNow() {
-    const waiting = pending.current;
-    if (waiting === undefined) {
-      queue.retryNow();
-      return;
-    }
-    clearTimeout(timer.current);
-    pending.current = undefined;
-    setQueued(false);
-    queue.save(persist(waiting), waiting);
-  }
 
   // Ctrl S saves what waits at once, wherever the focus is in the page: never the browser's « save
   // the page ». With nothing waiting, it tries again at once a save the tool did not answer.
@@ -1681,13 +1648,6 @@ export function FilePane({
     if (formatOnSave) void commands.formatBeforeSave().then(saveNow);
     else saveNow();
   });
-
-  /** What waits to be saved is dropped: it goes with the draft, or was typed before a merge. */
-  const dropWaiting = () => {
-    clearTimeout(timer.current);
-    pending.current = undefined;
-    setQueued(false);
-  };
 
   /**
    * An image replaced by other bytes, in base64: saved as its draft through the queue, as a text
@@ -2618,7 +2578,10 @@ export function FilePane({
               className="min-h-0 flex-1 overflow-auto outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
               data-scroll=""
             >
-              <WorkflowSettings
+              <WorkflowSettingsTab
+                project={project}
+                branch={branch}
+                drafts={index.drafts}
                 workflow={workflow}
                 started={started}
                 events={events}
@@ -2630,44 +2593,6 @@ export function FilePane({
                 onRule={canWrite ? onRule : undefined}
                 onAddRule={canWrite ? onAddRule : undefined}
                 onOpen={onOpen}
-                route={
-                  index.drafts &&
-                  workflow.trigger.type === "http" && (
-                    <RouteField
-                      projectId={project.id}
-                      branch={branch}
-                      drafts={index.drafts}
-                      workflow={workflow}
-                      trigger={workflow.trigger}
-                      locked={locked}
-                      onEdit={onWorkflowEdit}
-                    />
-                  )
-                }
-                start={
-                  index.drafts && (
-                    <StartField
-                      projectId={project.id}
-                      branch={branch}
-                      drafts={index.drafts}
-                      workflow={workflow}
-                      locked={locked}
-                      onEdit={onWorkflowEdit}
-                    />
-                  )
-                }
-                routeAccess={
-                  index.drafts && (
-                    <RouteAccess
-                      project={project}
-                      branch={branch}
-                      drafts={index.drafts}
-                      workflow={workflow}
-                      locked={locked}
-                      onEdit={onWorkflowEdit}
-                    />
-                  )
-                }
               />
             </Tabs.Panel>
             {/* Mounted behind the other tabs: what is typed, and waits to be written, stays. Not

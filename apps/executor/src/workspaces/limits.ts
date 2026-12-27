@@ -1,3 +1,4 @@
+import { INDEX_LIMITS } from "#src/branch-index";
 import { MIGRATIONS } from "#src/workspaces/migration-files";
 
 /** The largest file the editor gets: larger ones are refused. */
@@ -18,19 +19,10 @@ export const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024;
 /** The most files a migrations job commits at once: drizzle-kit writes two per migration. */
 export const MAX_MIGRATION_FILES = 1000;
 
-/** What the element index reads of a branch: its element files and modules, each this small. */
-export const INDEX_LIMITS = { files: 2000, bytes: 512 * 1024 };
 /** The most paths the list of a branch's files gives: the palette's, not a copy of the repository. */
 export const FILES_LIMIT = 20_000;
-/**
- * How far back the index looks for where the version of each workflow started (ADR 0022): the
- * last commits that touched a workflow file, and of those, the last ones of each file.
- */
-export const HISTORY_LIMITS = { commits: 500, perFile: 50, bytes: INDEX_LIMITS.bytes };
 /** How far back the code of a version is looked for, and how many files are read at a time. */
 export const SOURCE_LIMITS = { commits: 2000, bytes: INDEX_LIMITS.bytes, batch: 100 };
-/** The indexes kept, by project and commit: a commit's index never changes. */
-export const KEPT_INDEXES = 32;
 /**
  * What a search reads of a branch: its text files, each up to 1 MiB, the first 5,000 by path and
  * 32 MiB in all. A larger file is rarely code, and a project past these is left partly unread.

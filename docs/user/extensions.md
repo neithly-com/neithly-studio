@@ -88,6 +88,8 @@ A new version may remove or rename a table, a column, a variable or a setting. T
 
 The tool renames nothing for you. For a table or a column that was renamed, choose **Rename of…** when the tool writes the migration: the rows are kept. For a variable, copy its value under the new name in each environment.
 
+A change of settings can take names out too, in the same version: turning off a part of an extension may remove its table. The list **What this change takes out** is then under the settings, in the window and in the **Settings** tab, before anything is written. Put the settings back as they were to keep them.
+
 ## Services an extension asks for
 
 An extension can ask the project to send an e-mail, keep a file, notify a person or question an AI model. It never knows who does it: the project chooses once, for all its extensions, and agrees to each of them.
@@ -100,6 +102,7 @@ An extension can ask the project to send an e-mail, keep a file, notify a person
 
 - **Who answers** is an extension of the branch that can (one that sends e-mails, for instance), **Code of the project**, or **No one**. With the code of the project, the tool adds a file to fill in, such as `apps/api/src/email.answer.ts`, once.
 - A service you refuse, or that no one answers, does not stop the add: each call fails with a message that points to the setting. An extension answers only in the applications it was added to.
+- A variable that the extension that answers reads, and that an environment has no value for, is named under it in **Project settings**, then **Services**, with a link to that environment. Its value is never shown.
 - An extension added in another way than the window, by an assistant for instance, waits for your agreement.
 - Removing the extension that answers a service names those that use it.
 - When the branch has an older version than the tool, only the services change in **Settings**: update the extension on the branch to change the rest. To take it out of a single application, remove it, then add it to the others.
@@ -157,6 +160,8 @@ To see the screens of your extension while you write them, run `pnpm neithly-stu
 To try your extension where it really lives, run `pnpm neithly-studio extension dev <folder>`. It makes a test project in `<folder>/.neithly-studio` (hidden, and out of git), installs your extension in it the way the tool does, and runs its API; each time you save a file, the extension is installed again and the API restarts. The extensions yours requires are installed too, from the folders beside it or given with `--with <folder>` (repeat it for several). `--set name=value` picks the setting a plan is for, and `--port` the port of the API (3000). It needs `pnpm` and the network. An extension with tables runs on a Postgres the command starts for it, with no Docker: it is fetched once into a cache of your machine (about 60 MB on Linux), and its data stays in `.neithly-studio`. A mistake in `extension.ts` is told with its line.
 
 `check` runs three levels, in order, and says each by name: level 1, the files (what is listed below); level 2, the build, where your extension is installed in a witness project (`neithly-studio-check/<key>/check-project` in the temporary folder of your machine, on its own database when it has tables) and the project is linted, type-checked and built, its tables' migration made; level 3, the tests, `pnpm run test` of your folder when its `package.json` has a `test` script. A level that fails stops the next ones, with each problem as `src/file.ts:12 …` and what to do. `--level files|build|tests` runs one level only. It needs `pnpm` and the network for levels 2 and 3.
+
+To list your extension, run `pnpm neithly-studio extension publish <folder>`. It runs the three levels of `check` and stops if one fails. It then reads your repository (a clean git tree, a pushed commit, a version not already released, `git` and `gh` signed in), shows what it will do (the tag `v<version>`, the GitHub release and, the first time, a pull request to the registry from a fork of yours) and asks before writing anything: `--yes` skips the question, `--dry-run` stops after the plan. If a step fails, run it again: it goes on from there and never makes a second tag. The next versions need nothing at the registry: its index reads your tags within the hour. Nothing is published on npm.
 
 A `LICENSE` file at the root of your module is copied into each project that adds it, so that its
 notice goes with your code.
