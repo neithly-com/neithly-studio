@@ -167,17 +167,13 @@ flowchart LR
 - **An event is locked for now.** It is to be always turnable off, the file staying so the code still builds and
   `emit` of an event that is off doing nothing (the engine refuses an event it does not know, in three places): that
   is a task of its own, and the switch of an event waits for it.
-- **What an element that is off takes with it**: turning off a route turns off the files and the variable that only it
-  served, and the screen says why. The tool reads the links from the code and the author declares nothing: the static
-  imports between the files of the package (`element-links.ts`) and the names of the variables found in their text.
-  Only a free file and a variable follow; a table, a workflow, a route or an event is never turned off for the
-  developer. An import with a literal path is read, `import("./x")` included, and `./x.js` stands for `x.ts`. What the
-  reading misses (a name built in code, an import by a computed path) leaves the element on, so it is never
-  turned off wrongly. The lock keeps only what the developer chose: the rest is read again at each add and update.
-- **What the console reads**: the preview of an extension returns `elements` (`element-view.ts`): each element with its
-  name, its lock (`required`, `called`, `event`), whether it is off and, when it follows others, which. The add and the
-  update take `off`, the ids turned off, and the engine refuses a locked or unknown one with its reason.
-- **Left for later tasks**: turning off a table already created while keeping its data, and the screens.
+- **Not retained (owner, 27 December 2026).** The choice element by element, in the window that adds an extension and in
+  the Settings tab, is withdrawn: whoever wants to pick what to keep can do it in the code of the project. What stays is
+  the engine side, which no screen reaches any more: `optional` in the manifest, the `off` list of the lock and the
+  update that reads it, so that a project that already has an element off keeps it off and no route is reopened by an
+  update. No version released on `main` could write `off`; once nothing needs it, that rest can go in a small change.
+  Gone with the screens: the links between elements, the `elements` and `off` of the preview and the add, and the
+  switches of the console.
 
 ### How they reach the engine
 
