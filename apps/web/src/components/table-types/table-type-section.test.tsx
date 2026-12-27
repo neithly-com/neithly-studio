@@ -67,9 +67,9 @@ describe("the type of a table, in its form", () => {
     ]);
     expect(lines).toEqual([
       ["Identifiant obligatoire", "uuidentiertexte", "id", "Type Utilisateurs"],
-      ["Nom affiché", "texte", "", "Type Utilisateurs"],
+      ["Nom affiché facultatif", "texte", "", "Type Utilisateurs"],
       ["E-mail obligatoire", "texte", "courriel", "basic-authgithub-auth"],
-      ["Compte bloqué", "booléen", "bloque", "basic-authgithub-auth"],
+      ["Compte bloqué facultatif", "booléen", "bloque", "basic-authgithub-auth"],
     ]);
     // Its two parts, in the order they are read.
     await expect.element(match.getByText("prenom")).toBeVisible();
