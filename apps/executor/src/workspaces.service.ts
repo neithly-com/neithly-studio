@@ -3384,13 +3384,15 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    * The same index with the drafts of the branch over its head (#2093): what the branch will be
    * once committed. Said so when it cannot be made (`atCommit`) and how long it took (`tookMs`).
    */
-  indexWithDrafts(projectId: string, branch: string, drafts: DraftSource[]) {
-    return this.locks.read(projectId, async () => {
+  async indexWithDrafts(projectId: string, branch: string, drafts: DraftSource[]) {
+    // The lock is held to read the head, not while the index is made: a commit is immutable, and a
+    // writer of the project would wait for seconds behind a computation it does not touch.
+    const { repository, head } = await this.locks.read(projectId, async () => {
       const { repository } = await this.repository(projectId);
-      const head = await repository.requireHead(branch);
-      const made = await this.indexes.withDrafts(projectId, repository, branch, head, drafts);
-      return { branch, ...made };
+      return { repository, head: await repository.requireHead(branch) };
     });
+    const made = await this.indexes.withDrafts(projectId, repository, branch, head, drafts);
+    return { branch, ...made };
   }
 
   /**

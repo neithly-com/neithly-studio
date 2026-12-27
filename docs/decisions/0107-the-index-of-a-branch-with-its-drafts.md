@@ -41,4 +41,5 @@ flowchart LR
 
 - The warnings of the project follow the drafts. On a big project the update comes seconds after typing stops; the cost is a computation per pause, in a process that blocks nothing.
 - The contract of `GET /index` gains a query parameter and two optional fields; the executor gains one internal route.
+- Memory: the files of the two newest commits of each project are kept (at most 2,000 files, the limit of the index, so a few tens of MiB for a big project) and let go for older commits; an index with drafts of a commit whose files were let go reads them again. The lock of the project is held to read the head only, not while the index is made.
 - The gain of the worker is measured here on a throttled cloud machine, to confirm on the server.

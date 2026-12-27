@@ -132,4 +132,70 @@ describe("BranchIndexes", () => {
     expect(two.problems.map((problem) => problem.message)).toEqual(["three"]);
     expect(three).toBe(two);
   });
+
+  it("does not fail the executor when a commit that is let go fails afterwards (no unhandled rejection)", async () => {
+    const unhandled: unknown[] = [];
+    const listener = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", listener);
+    try {
+      const { repo } = repository();
+      let release: (() => void) | undefined;
+      const run = vi.fn(async (files: { path: string; text: string }[]) => {
+        if (files[0]?.text === "slow") {
+          await new Promise<void>((resolve) => (release = resolve));
+          throw new Error("read failed");
+        }
+        return emptyIndex();
+      });
+      const slowRepo = {
+        ...repo,
+        elementSources: vi.fn(async (head: string) => ({
+          files: [{ path: "a.workflow.ts", text: head === "h1" ? "slow" : "fast" }],
+          truncated: false,
+        })),
+      };
+      const indexes = new BranchIndexes(asLogger(), run);
+      const first = indexes.commit("p", slowRepo as never, "h1").catch(() => undefined);
+      await vi.waitFor(() => expect(release).toBeDefined());
+      await indexes.commit("p", slowRepo as never, "h2");
+      await indexes.commit("p", slowRepo as never, "h3");
+      release?.();
+      await first;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", listener);
+    }
+  });
+
+  it("keeps the files of the newest commits of each project, not of the executor", async () => {
+    const { repo, elementSources } = repository();
+    const run = vi.fn(async () => emptyIndex());
+    const indexes = new BranchIndexes(asLogger(), run);
+    for (const project of ["a", "b", "c"]) await indexes.commit(project, repo as never, "h1");
+    expect(elementSources).toHaveBeenCalledTimes(3);
+    // The three projects each still hold the files of their only commit: no read again.
+    for (const project of ["a", "b", "c"]) {
+      await indexes.withDrafts(project, repo as never, "dev", "h1", [
+        { path: "b.workflow.ts", text: "draft" },
+      ]);
+    }
+    expect(elementSources).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps no slot for a branch that is idle, and says when the drafts took too long", async () => {
+    const { repo } = repository();
+    let calls = 0;
+    const run = vi.fn(async () => {
+      calls += 1;
+      return calls === 1 ? emptyIndex() : undefined;
+    });
+    const indexes = new BranchIndexes(asLogger(), run);
+    const answer = await indexes.withDrafts("p", repo as never, "dev", "h1", [
+      { path: "b.workflow.ts", text: "draft" },
+    ]);
+    expect(answer.atCommit).toBe(true);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("took more than"));
+    expect(Reflect.get(indexes, "slots")).toHaveProperty("size", 0);
+  });
 });

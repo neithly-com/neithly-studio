@@ -12,7 +12,7 @@ import {
 } from "@repo/element-index";
 
 import { messageOf } from "#src/failures";
-import { runIndex } from "#src/index-runner";
+import { INDEX_TIMEOUT_MS, runIndex } from "#src/index-runner";
 import type { Repository } from "#src/repository";
 
 /** What the element index reads of a branch: its element files and modules, each this small. */
@@ -96,11 +96,7 @@ export class BranchIndexes {
       this.commits.set(key, index);
       index.catch(() => this.commits.delete(key));
       this.forget(this.commits, KEPT_INDEXES);
-      this.forget(this.commits, KEPT_SOURCES, (entry) =>
-        entry.then((kept) => {
-          kept.files = undefined;
-        }),
-      );
+      this.releaseSources(projectId);
     }
     return index.then(({ summary }) => summary);
   }
@@ -155,7 +151,12 @@ export class BranchIndexes {
     try {
       const files = overlayDrafts(committed.files, drafts);
       const index = await this.run(files);
-      if (!index) return undefined;
+      if (!index) {
+        this.logger.warn(
+          `The index with drafts of ${committed.summary.head} took more than ${INDEX_TIMEOUT_MS} ms: the commit's is given`,
+        );
+        return undefined;
+      }
       index.problems.push(...committed.versions);
       return summaryOf(committed.summary.head, index, committed.summary.truncated);
     } catch (error) {
@@ -184,6 +185,8 @@ export class BranchIndexes {
     const start = (next: () => Promise<DraftedSummary>) => {
       const running = next().finally(() => {
         slot.running = undefined;
+        // An idle branch keeps no slot: the map holds the branches that are being worked on.
+        if (!slot.waiting && this.slots.get(branchKey) === slot) this.slots.delete(branchKey);
       });
       slot.running = running;
       return running;
@@ -197,6 +200,7 @@ export class BranchIndexes {
     const waiting: { job: () => Promise<DraftedSummary>; promise?: Promise<DraftedSummary> } = {
       job,
     };
+    // A failure of the computation before is reported to those who asked for it, not to this one.
     const promise = slot.running
       .catch(() => undefined)
       .then(() => {
@@ -208,18 +212,29 @@ export class BranchIndexes {
     return promise;
   }
 
-  /** The oldest entries go, the newest `keep` stay. */
-  private forget<Value>(
-    kept: Map<string, Promise<Value>>,
-    keep: number,
-    release?: (entry: Promise<Value>) => unknown,
-  ) {
-    const keys = [...kept.keys()];
-    for (const old of keys.slice(0, Math.max(0, keys.length - keep))) {
-      const entry = kept.get(old);
-      if (release && entry) void release(entry);
-      else kept.delete(old);
+  /**
+   * The files of a project's commits are kept for its newest `KEPT_SOURCES` only (each project, not
+   * the executor: three active projects would otherwise read their files again at every request).
+   * What is let go is read again when an index with drafts needs it.
+   */
+  private releaseSources(projectId: string) {
+    const ofProject = [...this.commits].filter(([key]) => key.startsWith(`${projectId}\n`));
+    for (const [, entry] of ofProject.slice(0, Math.max(0, ofProject.length - KEPT_SOURCES))) {
+      // A commit still being read is let go when it is read; one that failed is not kept at all,
+      // and its error is the one of those who asked for it: nothing more to say here.
+      entry.then(
+        (kept) => {
+          kept.files = undefined;
+        },
+        () => undefined,
+      );
     }
+  }
+
+  /** The oldest entries go, the newest `keep` stay. */
+  private forget<Value>(kept: Map<string, Promise<Value>>, keep: number) {
+    const keys = [...kept.keys()];
+    for (const old of keys.slice(0, Math.max(0, keys.length - keep))) kept.delete(old);
   }
 
   /**
