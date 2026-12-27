@@ -95,6 +95,8 @@ describe("the overview of a project and the deploy of Dev", () => {
   });
 });
 
+const NEXT = "Voir l’environnement suivant";
+
 it("keeps the gear of each environment in its cell when the state has no room (#2196)", async () => {
   await page.viewport(1440, 900);
   const environments = ["Local", "Dev", "Staging", "Production"].map((name, index) => ({
@@ -118,6 +120,8 @@ it("keeps the gear of each environment in its cell when the state has no room (#
   await expect
     .element(screen.getByRole("columnheader", { name: /Production.*Sans application/ }))
     .toBeVisible();
+  // Nothing is hidden at the right: the arrow that brings the next column would show.
+  expect(screen.getByRole("button", { name: NEXT }).elements()).toHaveLength(0);
   for (const { name } of environments) {
     const cell = screen.getByRole("columnheader", { name: new RegExp(`^${name}`) }).element();
     const gear = screen.getByRole("link", { name: `Réglages de ${name}`, exact: true }).element();

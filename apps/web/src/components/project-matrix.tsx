@@ -481,7 +481,8 @@ function EnvironmentHead({
             )}
           >
             {outage && <OutageIcon kind={outage.kind} className="size-3 shrink-0" />}
-            <span className="truncate">{look.short}</span>
+            {/* Not `truncate`: a text that cannot wrap would widen the column, and scroll the table. */}
+            <span className="line-clamp-1 break-all">{look.short}</span>
             {detail !== look.short && <span className="sr-only">{` : ${detail}`}</span>}
           </span>
         </Tooltip>
