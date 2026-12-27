@@ -21,7 +21,7 @@ extension under `/billing` has to move each of them, and again after each update
 - The lock keeps it (`baseAddress`, lock version 7: a tool from before refuses a lock that holds
   one), an update keeps it when none is given, and an empty string takes it away.
 - The clash between two extensions of an application is judged on the final addresses.
-- `/health`, `/swagger`, `/docs`, `/admin/v1` and what is below them are reserved: the project answers there.
+- `/health`, `/swagger` and `/docs` (their `-json` and `-yaml` included), `/admin/v<n>` and what is below them are reserved: the project answers there.
   A route that ends up on one is refused, whatever put it there: its author, a base address or a path given by hand.
 - API contract: `baseAddress` in the body of the add and the update of an extension, and
   `baseAddress` in its preview (null when none).
