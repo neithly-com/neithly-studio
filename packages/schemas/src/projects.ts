@@ -1,7 +1,13 @@
 import { APPLICATION_FAMILIES } from "@repo/extensions";
 import { z } from "zod";
 
-import { adminAppSchema, runStatusSchema, variableNameSchema } from "./admin";
+import {
+  adminAppSchema,
+  RUN_SORTS,
+  runConditionsSchema,
+  runStatusSchema,
+  variableNameSchema,
+} from "./admin";
 import { branchNameSchema } from "./repository";
 import { say } from "./say";
 
@@ -813,6 +819,36 @@ export const saveViewSchema = z
   });
 
 export type SavedView = z.infer<typeof savedViewSchema>;
+export type NewSavedView = z.output<typeof newSavedViewSchema>;
+export type SaveView = z.output<typeof saveViewSchema>;
+
+/** The address of a route on one project. */
+export const projectParamsSchema = z.object({ projectId: z.uuid() });
+export type ProjectParams = z.output<typeof projectParamsSchema>;
+
+/** The address of a route on one environment of a project. */
+export const environmentParamsSchema = projectParamsSchema.extend({ environmentId: z.uuid() });
+export type EnvironmentParams = z.output<typeof environmentParamsSchema>;
+
+export const runParamsSchema = environmentParamsSchema.extend({ runId: z.uuid() });
+export type RunParams = z.output<typeof runParamsSchema>;
+
+export const stepParamsSchema = runParamsSchema.extend({ key: z.string().min(1) });
+export type StepParams = z.output<typeof stepParamsSchema>;
+
+/** The most runs the platform asks for in a page. */
+export const MAX_RUNS_PER_PAGE = 100;
+
+export const runsQuerySchema = runConditionsSchema.extend({
+  sort: z.enum(RUN_SORTS).optional(),
+  order: z.enum(["asc", "desc"]).optional(),
+  after: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(MAX_RUNS_PER_PAGE).optional(),
+});
+export type RunsQuery = z.output<typeof runsQuerySchema>;
+
+export const viewParamsSchema = projectParamsSchema.extend({ viewId: z.uuid() });
+export type ViewParams = z.output<typeof viewParamsSchema>;
 
 /** At most this many workflows hidden from the statistics of a project. */
 export const MAX_HIDDEN_STATS = 200;
@@ -829,6 +865,9 @@ export const workflowSlugSchema = z
  */
 export const hiddenStatsSchema = z.object({ workflows: z.array(z.string()) });
 export type HiddenStats = z.infer<typeof hiddenStatsSchema>;
+
+export const hiddenParamsSchema = projectParamsSchema.extend({ workflow: workflowSlugSchema });
+export type HiddenParams = z.output<typeof hiddenParamsSchema>;
 
 /** A JSON Schema, as the OpenAPI of an API gives it: read by the console, never checked. */
 const jsonSchema = z.record(z.string(), z.unknown());
@@ -986,6 +1025,11 @@ export type Project = z.infer<typeof projectSchema>;
 export type Application = z.infer<typeof applicationSchema>;
 export type ApplicationsRead = z.infer<typeof applicationsReadSchema>;
 export type CreatedApplication = z.infer<typeof createdApplicationSchema>;
+export type CreateApplication = z.output<typeof createApplicationSchema>;
+export type RenameApplication = z.output<typeof renameApplicationSchema>;
+
+export const applicationParamsSchema = projectParamsSchema.extend({ applicationId: z.uuid() });
+export type ApplicationParams = z.output<typeof applicationParamsSchema>;
 export type Environment = z.infer<typeof environmentSchema>;
 export type ConnectionResult = z.infer<typeof connectionResultSchema>;
 export type ApplicationHealth = z.infer<typeof applicationHealthSchema>;

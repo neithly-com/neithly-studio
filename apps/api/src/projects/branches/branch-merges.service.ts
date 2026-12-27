@@ -11,7 +11,7 @@ import type { z } from "zod";
 
 import { bestEffort, inBackground, messageOf } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
-import { DraftsService } from "#src/projects/branches/drafts.service";
+import { DraftMigrationsService } from "#src/projects/branches/draft-migrations.service";
 import { lockFixes } from "#src/projects/branches/lock-fixes";
 import { DevService } from "#src/projects/dev/dev.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
@@ -36,7 +36,7 @@ export class BranchMergesService {
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
     @Inject(BranchCommits) private readonly branchCommits: BranchCommits,
     @Inject(DevService) private readonly dev: DevService,
-    @Inject(DraftsService) private readonly drafts: DraftsService,
+    @Inject(DraftMigrationsService) private readonly migrations: DraftMigrationsService,
   ) {}
 
   /** The branches as the remote has them now, when there is one: a project without it is local. */
@@ -74,7 +74,7 @@ export class BranchMergesService {
     );
     if (rewritten.length === 0) return comparison;
     // What Dev says is a help: when it cannot be read, the warning stays, as before.
-    const blocking = await this.drafts
+    const blocking = await this.migrations
       .blockingMigrations(projectId, target)
       .catch((error: unknown) => {
         this.logger.warn(

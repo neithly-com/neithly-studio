@@ -1,6 +1,8 @@
 import { type BuildDefinition, buildPlans } from "./build";
+import { CHANGELOG, mentions, readChangelog } from "./changelog";
 import { planElements } from "./elements";
 import { engineVersion, type Extension, extensionSchema, slugOf, toolEngine } from "./extension";
+import { columnNames, goneLabel, goneNames, type VersionNames } from "./gone-names";
 import { missingHookPoints } from "./hook-points";
 import { type ImageInfo, imageProblems, readImage } from "./images";
 import { saidBy, secretColumnsIn, settingsIn } from "./manifest";
@@ -25,6 +27,8 @@ export interface CheckInput {
   files: Readonly<Record<string, string>>;
   /** Its images, by their path: what its icon and its banner name. */
   images: Readonly<Record<string, ImageInfo>>;
+  /** The version before this one: its files, for what this one no longer has. */
+  previous?: { version: string; files: Readonly<Record<string, string>> } | undefined;
   /** The texts its nodes show, read from their code: what its `locales/` may translate. */
   texts?: readonly string[];
 }
@@ -82,6 +86,50 @@ function relationProblems(extension: Extension): string[] {
   return problems;
 }
 
+/** The names of a version that hold something of the person, whatever the settings: of all its plans. */
+function versionNames(files: Readonly<Record<string, string>>): VersionNames {
+  const tables = new Map<string, VersionNames["tables"][number]>();
+  const env = new Set<string>();
+  const settings = new Set<string>();
+  for (const [path, text] of Object.entries(files)) {
+    if (!/^plans\/[^/]+\.json$/.test(path)) continue;
+    let plan;
+    try {
+      plan = planSchema.parse(JSON.parse(text));
+    } catch {
+      // Said by the check of the plans themselves.
+      continue;
+    }
+    for (const name of Object.keys(plan.settings)) settings.add(name);
+    for (const each of plan.operations) {
+      if (each.op === "env") env.add(each.name);
+      if (each.op !== "table") continue;
+      const columns = columnNames(files[each.file] ?? "");
+      tables.set(each.name, { name: each.name, original: each.name, columns });
+    }
+  }
+  return { tables: [...tables.values()], env: [...env], settings: [...settings] };
+}
+
+/**
+ * The names gone since the version before that the changelog does not explain (#1970): the person
+ * who updates loses what they hold, and only the author knows whether they were renamed.
+ */
+function unexplainedNames(
+  { slug, version }: Extension,
+  changelog: string,
+  files: CheckInput["files"],
+  previous: NonNullable<CheckInput["previous"]>,
+) {
+  const note = readChangelog(files[changelog] ?? "").find((each) => each.version === version);
+  return goneNames(versionNames(previous.files), versionNames(files))
+    .filter((gone) => !mentions(note?.text ?? "", gone, slug))
+    .map(({ kind, table, name }) => {
+      const what = `${kind} ${goneLabel({ table, name })}`;
+      return `${changelog}: the ${what} of ${previous.version} is gone, say under ## ${version} whether it is renamed, with \`${name}\` written as code`;
+    });
+}
+
 /**
  * What the code says and `extension.json` does not (ADR 0099): each field `extension.ts` gives, and
  * each secret column, which a manifest left behind would let the tool show.
@@ -111,6 +159,7 @@ export function checkExtension({
   definition,
   files,
   images,
+  previous,
   texts = [],
 }: CheckInput): string[] {
   if (manifest === undefined) return ["extension.json is missing, or is not JSON"];
@@ -127,7 +176,7 @@ export function checkExtension({
     license?: string;
     icon?: string;
     banner?: string;
-    docs?: { readme?: string };
+    docs?: { readme?: string; changelog?: string };
   };
 
   // What presents it on the marketplace: a card and a page.
@@ -229,6 +278,11 @@ export function checkExtension({
     }
     // What it touches is asked before it is installed: nothing it does is left out of that.
     for (const problem of permissionProblems(plan, extension, path)) problems.push(problem);
+  }
+  if (previous !== undefined) {
+    problems.push(
+      ...unexplainedNames(extension, present.docs?.changelog ?? CHANGELOG, files, previous),
+    );
   }
   return [...new Set(problems)];
 }

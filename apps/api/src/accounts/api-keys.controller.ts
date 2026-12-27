@@ -11,7 +11,7 @@ import {
 
 import { ApiKeysService } from "#src/accounts/api-keys.service";
 import { type SignedInRequest, signedInAccount } from "#src/accounts/signed-in.guard";
-import { refuse } from "#src/refusals";
+import { missing, refuse } from "#src/refusals";
 import { Route } from "#src/routes/route";
 
 /**
@@ -68,7 +68,7 @@ export class ApiKeysController {
     @Req() request: SignedInRequest,
   ) {
     if (!(await this.keys.revoke(ownerOf(request), apiKeyId))) {
-      throw refuse.notFound("no_such_api_key", "No such API key");
+      throw missing("apiKey");
     }
   }
 }

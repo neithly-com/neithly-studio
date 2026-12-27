@@ -112,8 +112,8 @@ describe("the elements of a plan", () => {
 
   it("locks a workflow a call runs, whatever the author says, and an event", () => {
     const withWorkflow = plan([
-      { op: "workflow", file: "src/new-person.workflow.ts" },
-      { op: "workflow", file: "src/other.workflow.ts" },
+      { op: "workflow", file: "src/new-person.workflow.ts", label: "New person" },
+      { op: "workflow", file: "src/other.workflow.ts", label: "Other" },
       { op: "event", file: "src/paid.event.ts", label: "Paid" },
       { op: "call", workflow: "new-person" },
     ]);
@@ -206,7 +206,7 @@ describe("turning elements off at the install", () => {
   it("goes up to the lock version that says what is off, which a tool from before refuses", () => {
     const off = ["route:POST /auth/register"];
     const lock = readLock(applied(PROJECT, install(PROJECT, { off }).changes)[LOCK_FILE]);
-    expect(JSON.parse(lockText(lock)).version).toBe(9);
+    expect(JSON.parse(lockText(lock)).version).toBe(10);
     expect(
       JSON.parse(lockText(readLock(applied(PROJECT, install(PROJECT).changes)[LOCK_FILE]))).version,
     ).toBeLessThan(9);
