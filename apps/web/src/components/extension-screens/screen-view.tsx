@@ -30,6 +30,7 @@ import { TableView } from "#src/components/extension-screens/screen-table";
 import { TreeView } from "#src/components/extension-screens/screen-tree";
 import { TypedTableView } from "#src/components/extension-screens/typed-table-view";
 import { Button } from "#src/components/ui/button";
+import { FieldError } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
 import { filling, isInstalled, readAt } from "#src/lib/extension-screens";
 import { useCanWrite } from "#src/lib/rights";
@@ -296,11 +297,7 @@ function ListView({ component, where }: { component: ListComponent; where: Where
   const above = component.add?.position === "top";
   return (
     <div className="flex flex-col gap-2">
-      {document.isError && (
-        <span role="alert" className="text-xs text-status-failed">
-          {t("field.loadFailed")}
-        </span>
-      )}
+      {document.isError && <FieldError>{t("field.loadFailed")}</FieldError>}
       {above && add && <div className="flex justify-end">{add}</div>}
       {table ? (
         <div className="overflow-x-auto rounded-md border">

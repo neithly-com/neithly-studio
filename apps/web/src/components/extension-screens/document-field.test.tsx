@@ -1,9 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import { renderHook } from "vitest-browser-react";
+import { render, renderHook } from "vitest-browser-react";
 
-import { useExtensionDocument, type Where } from "#src/components/extension-screens/document-field";
+import {
+  DocumentField,
+  useExtensionDocument,
+  type Where,
+} from "#src/components/extension-screens/document-field";
 import { mockApi } from "#src/testing";
 
 const worker = mockApi();
@@ -48,5 +52,33 @@ describe("writing a document of an extension twice before it is read back (#1713
       { value: { a: 1 }, previous: "t0" },
       { value: { a: 1, b: 2 }, previous: "t1" },
     ]);
+  });
+});
+
+describe("a field whose document cannot be read", () => {
+  it("says it as every field says an error: a FieldError, under the same rule", async () => {
+    worker.use(
+      http.get("*/repository/drafts/file", () => HttpResponse.json({}, { status: 500 })),
+      http.get("*/repository/file", () => HttpResponse.json({}, { status: 500 })),
+    );
+    const screen = await render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <DocumentField
+          where={where}
+          component={{
+            type: "field",
+            control: "toggle",
+            label: "Strict",
+            document: "menu.json",
+            path: "strict",
+          }}
+        />
+      </QueryClientProvider>,
+    );
+    const alert = screen.getByRole("alert");
+    await expect.element(alert).toHaveTextContent("Cette valeur n'a pas pu être lue.");
+    expect(alert.element().getAttribute("data-slot")).toBe("field-error");
   });
 });

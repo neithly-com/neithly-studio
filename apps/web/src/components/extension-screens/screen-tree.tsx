@@ -13,6 +13,7 @@ import {
 } from "#src/components/extension-screens/document-field";
 import { useOpener } from "#src/components/extension-screens/screen-open";
 import { Button } from "#src/components/ui/button";
+import { FieldError } from "#src/components/ui/field";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { MenuPopup, MenuRoot, menuItem } from "#src/components/ui/menu";
@@ -343,11 +344,7 @@ export function TreeView({ component, where }: { component: TreeComponent; where
   return (
     <div className="flex flex-wrap items-start gap-6">
       <div className="flex min-w-72 flex-1 flex-col gap-3">
-        {document.isError && (
-          <span role="alert" className="text-xs text-status-failed">
-            {t("field.loadFailed")}
-          </span>
-        )}
+        {document.isError && <FieldError>{t("field.loadFailed")}</FieldError>}
         {(component.views || (canWrite && (component.movable || canAdd))) && (
           <div className="flex items-center justify-between gap-3">
             {component.views ? (
