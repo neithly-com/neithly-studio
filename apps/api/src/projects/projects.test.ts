@@ -12394,6 +12394,8 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         .send({ name: "mcp/orders", from: "dev" })
         .expect(201);
       await change(id, "mcp/orders", { "orders.md": "orders\n" }, "Add orders");
+      const checks = await executor.startChecks(id, "mcp/orders");
+      Object.assign(checks, { status: "passed", commit: head(id, "mcp/orders") });
       answered(await merge(id, "mcp/orders", "dev"), 200);
     } finally {
       asKey.mockRestore();

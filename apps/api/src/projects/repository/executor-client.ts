@@ -17,6 +17,7 @@ import {
   type PopularPackageHit,
   type ElementIndex,
   FAILED_DEPENDENCY,
+  type HeldWarning,
   type Job,
   type MergeConflict,
   type MergeConflicts,
@@ -54,6 +55,8 @@ export class ExecutorError extends Error {
     readonly said?: string,
     /** Where a commit looks like it holds a secret. */
     readonly findings?: SecretFinding[],
+    /** What holds an action asked with an API key (ADR 0111). */
+    readonly held?: { warnings?: HeldWarning[]; jobId?: string },
   ) {
     super(message);
     this.name = "ExecutorError";
@@ -110,6 +113,7 @@ export class ExecutorErrorFilter implements ExceptionFilter {
       ...(error.paths ? { paths: error.paths } : {}),
       ...(error.said ? { said: error.said } : {}),
       ...(error.findings ? { findings: error.findings } : {}),
+      ...error.held,
     });
   }
 }

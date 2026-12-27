@@ -45,6 +45,7 @@ import {
 import { elementViews } from "@repo/extensions/element-view";
 import { extensionSchema } from "@repo/extensions/extension";
 import { goneLabel } from "@repo/extensions/gone-names";
+import { listedOf } from "@repo/extensions/listed";
 import { bringerOf, servicesOf as allServicesOf } from "@repo/extensions/lock-services";
 import { messageText, saidOf } from "@repo/extensions/messages";
 import { permissionProblems } from "@repo/extensions/permissions";
@@ -221,6 +222,7 @@ export class ProjectExtensionsService {
             ]
           : []),
       ];
+      const { routes, blocks } = listedOf(plan.operations);
       return {
         plan: key,
         settings,
@@ -235,9 +237,8 @@ export class ProjectExtensionsService {
         renamable: [],
         elements: [],
         tableTypes: [],
-        routes: plan.operations.flatMap((each) =>
-          each.op === "route" ? [{ method: each.method, path: each.path }] : [],
-        ),
+        routes,
+        blocks,
         ...startsOf(work.written),
         env: [],
         providers: [],
@@ -308,24 +309,13 @@ export class ProjectExtensionsService {
         read: (path) => readExtensionFile(installed, path),
       }),
       tableTypes: work.tableTypes,
-      routes: plan.operations.flatMap((each) =>
-        each.op === "route" ? [{ method: each.method, path: each.path }] : [],
-      ),
       ...startsOf(work.written),
-      env: plan.operations.flatMap((each) =>
-        each.op === "env" ? [{ name: each.name, secret: each.secret ?? false }] : [],
-      ),
-      providers: plan.operations.flatMap((each) =>
-        each.op === "provider" ? [{ kind: each.kind, name: each.name }] : [],
-      ),
+      ...listedOf(plan.operations),
       hooks: pluggedHooks(result.lock, installed.extension.key).map(({ at, before, after }) => ({
         at,
         before: before.map((key) => this.nameOf(key)),
         after: after.map((key) => this.nameOf(key)),
       })),
-      dependencies: plan.operations.flatMap((each) =>
-        each.op === "dependency" ? Object.keys(each.catalog) : [],
-      ),
       services: this.servicesOf(slug, result.lock, work.lock, set),
       updates: this.updatesOf(result, work.lock, work.versions),
       droppedRoutes: droppedOf(result, (each) => this.nameOf(each)),

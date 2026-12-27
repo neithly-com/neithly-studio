@@ -186,11 +186,9 @@ export class DraftsController {
     @Body({ schema: commitDraftsSchema }) body: CommitDrafts,
     @Req() request: SignedInRequest,
   ) {
-    return this.drafts.commit(
-      projectId,
-      body,
-      commitAuthorOf(request),
-      request.account?.role === "admin",
-    );
+    return this.drafts.commit(projectId, body, commitAuthorOf(request), {
+      admin: request.account?.role === "admin",
+      viaKey: request.viaKey === true,
+    });
   }
 }
