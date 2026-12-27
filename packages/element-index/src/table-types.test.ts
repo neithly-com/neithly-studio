@@ -82,6 +82,34 @@ describe("the types of the tables of a project", () => {
     );
   });
 
+  it("change one column at a time: comments, and what is no longer asked, stay", () => {
+    const own = `"acme--login": {
+      // the one of the invoices
+      email: "courriel",
+      old: "ancien",
+      phone: "tel",
+    }`;
+    const text = withTypedTable(undefined, { ...clients, columns: { "acme--login": {} } })!.replace(
+      '"acme--login": {  }',
+      own,
+    );
+    expect(text).toContain(own);
+    const same = { ...clients, columns: { "acme--login": { email: "courriel" } } };
+    expect(withTypedTable(text, same)).toBe(text);
+
+    const next = withTypedTable(text, {
+      ...clients,
+      columns: { "acme--login": { email: "adresse", name: "nom" } },
+      unanswered: { "acme--login": ["phone"] },
+    })!;
+    expect(next).toContain("// the one of the invoices");
+    expect(readTableTypes(next)![0]!.columns["acme--login"]).toEqual({
+      email: "adresse",
+      old: "ancien",
+      name: "nom",
+    });
+  });
+
   it("give a type for several tables to one more", () => {
     const more = {
       type: "acme--teams:groups",
