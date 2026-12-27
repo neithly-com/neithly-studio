@@ -1,4 +1,4 @@
-import { applyDecorators, Body, Controller, Inject, Param, UseFilters } from "@nestjs/common";
+import { applyDecorators, Body, Controller, Inject, Param, Req, UseFilters } from "@nestjs/common";
 import {
   ApiBadRequestResponse,
   ApiNotFoundResponse,
@@ -17,6 +17,7 @@ import {
   repositoryErrorSchema,
 } from "@repo/schemas";
 
+import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { DevVariablesService } from "#src/projects/dev/dev-variables.service";
 import { DevService } from "#src/projects/dev/dev.service";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
@@ -78,9 +79,13 @@ export class DevController {
   async deployDev(
     @Param({ schema: environmentParamsSchema }) params: EnvironmentParams,
     @Body({ schema: deployDevSchema }) { anyway }: DeployDev,
+    @Req() request: SignedInRequest,
   ) {
     try {
-      return await this.dev.deployNow(params.projectId, params.environmentId, { anyway });
+      return await this.dev.deployNow(params.projectId, params.environmentId, {
+        anyway,
+        viaKey: request.viaKey === true,
+      });
     } finally {
       // Its addresses and keys written again: the health read with the old ones is not shared.
       this.health.forgetHealth(params.environmentId);

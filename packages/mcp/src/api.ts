@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 /** What the server needs to reach the tool: its address, and the API key it acts with. */
 export interface Credentials {
   /** The address of the API of the tool, with no trailing slash. */
@@ -8,12 +10,16 @@ export interface Credentials {
   headers?: Record<string, string>;
 }
 
+/** Why the API refused: its code, the job of the checks it waits for, and the warnings that hold it. */
+export type Refusal = Omit<z.output<typeof refusalSchema>, "message">;
+
 /** A call the API refused or could not answer, in a sentence for the assistant that asked. */
 export class ApiError extends Error {
   /** The status the API answered, when it answered. */
   constructor(
     message: string,
     readonly status?: number,
+    readonly refusal: Refusal = {},
   ) {
     super(message);
   }
@@ -34,15 +40,21 @@ export interface Api {
 /** Longer than the 35 s the API gives the test mode, or a call that acted reads as unanswered. */
 const TIMEOUT_MS = 40_000;
 
-async function messageOf(response: Response) {
-  try {
-    const body = (await response.json()) as { message?: unknown };
-    if (typeof body.message === "string") return body.message;
-    if (Array.isArray(body.message)) return body.message.join("; ");
-  } catch {
-    // Not JSON: the status says enough.
-  }
-  return response.statusText;
+const refusalSchema = z.object({
+  message: z.union([z.string(), z.array(z.string()).transform((all) => all.join("; "))]).optional(),
+  problem: z.string().optional(),
+  jobId: z.string().optional(),
+  warnings: z.array(z.object({ kind: z.string(), jobId: z.string().optional() })).optional(),
+});
+
+/** What a refusal of the API says: nothing more than its status when it is not one of its own. */
+async function refusalOf(response: Response) {
+  const body: unknown = await response.json().catch(() => {
+    // Not JSON: a proxy in front of the tool, whose status says enough.
+    return undefined;
+  });
+  const { message = response.statusText, ...refusal } = refusalSchema.safeParse(body).data ?? {};
+  return { message, refusal };
 }
 
 /**
@@ -88,9 +100,11 @@ export function createApi(credentials: Credentials, fetchImpl: typeof fetch = fe
       );
     }
     if (!response.ok) {
+      const { message, refusal } = await refusalOf(response);
       throw new ApiError(
-        `The tool answered ${response.status}: ${await messageOf(response)}`,
+        `The tool answered ${response.status}: ${message}`,
         response.status,
+        refusal,
       );
     }
     return response.json();

@@ -2,7 +2,7 @@
 
 Date: 20 December 2026. Status: accepted on 20 December 2026 (the owner approved the official SDK as
 a dependency and a start read only). The read tools, the write tools, the code and element tools and
-the guide are built (#574); the assistant inside the console is not.
+the guide are built (#574); the assistant inside the console is not. Completed by 0111: the API holds a key to its warnings.
 
 ## Context
 

@@ -52,6 +52,10 @@ async function connect(routes: Record<string, (seen: Seen) => Response>, writes 
   return { client, seen };
 }
 
+/** As the API refuses a key whose checks did not run on this code. */
+const checksNeeded = () =>
+  json({ statusCode: 409, problem: "checks_needed", message: "The checks did not run" }, 409);
+
 const textOf = (result: Awaited<ReturnType<Client["callTool"]>>) =>
   (result.content as { text: string }[])[0]!.text;
 
@@ -401,7 +405,7 @@ export class AppModule {}
     expect(rewrites[0]!.content.split("\n")[named!.line - 1]).toBe(named!.text);
   });
 
-  it("does not merge migrations that may fail on existing rows, unless told to", async () => {
+  it("does not merge migrations that may fail on existing rows, and has no way past them", async () => {
     const warnings = [{ kind: "not_null_without_default", path: "m.sql", table: "t", column: "c" }];
     const { client, seen } = await connect({
       [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
@@ -423,20 +427,15 @@ export class AppModule {}
     // A later migration does not undo the first: the advice names the file to change (D4).
     expect(textOf(refused)).toContain("change that migration's own migration.sql");
     expect(seen.some((call) => call.path === `/projects/${P}/branch-merges`)).toBe(false);
-    const accepted = await client.callTool({
-      name: "merge_branches",
-      arguments: {
-        projectId: P,
-        source: "feature/x",
-        target: "main",
-        acceptMigrationWarnings: true,
-      },
-    });
-    expect(accepted.isError).not.toBe(true);
-    expect(seen.some((call) => call.path === `/projects/${P}/branch-merges`)).toBe(true);
+    expect(textOf(refused)).toContain("Only a person merges it as it is");
+    const { tools } = await client.listTools();
+    const parameters = tools.flatMap((tool) => Object.keys(tool.inputSchema.properties ?? {}));
+    for (const past of ["skipChecks", "acceptMigrationWarnings", "acceptSecrets", "anyway"]) {
+      expect(parameters).not.toContain(past);
+    }
   });
 
-  it("commits nothing when the checks of the drafts fail, and goes on when told to", async () => {
+  it("commits nothing when the checks of the drafts fail, and gives what they wrote", async () => {
     const { client, seen } = await connect({
       [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
       [`POST ${REPO}/checks`]: () =>
@@ -445,19 +444,65 @@ export class AppModule {}
           status: "failed",
           steps: [{ name: "checks", status: "failed", output: "TS2307: Cannot find module" }],
         }),
-      [`POST ${REPO}/commits`]: () => json({ commit: HEAD }),
+      [`POST ${REPO}/commits`]: checksNeeded,
     });
-    const args = { projectId: P, branch: "feature/x", message: "x", paths: ["a.md"] };
-    const refused = await client.callTool({ name: "commit_changes", arguments: args });
+    const refused = await client.callTool({
+      name: "commit_changes",
+      arguments: { projectId: P, branch: "feature/x", message: "x", paths: ["a.md"] },
+    });
     expect(refused.isError).toBe(true);
     expect(textOf(refused)).toContain("TS2307");
-    expect(seen.some((call) => call.path.endsWith("/commits"))).toBe(false);
-    const forced = await client.callTool({
-      name: "commit_changes",
-      arguments: { ...args, skipChecks: true },
+    // Not asked again: the API would refuse it.
+    expect(seen.filter((call) => call.path.endsWith("/commits"))).toHaveLength(1);
+  });
+
+  it("commits once the checks it started passed", async () => {
+    const { client, seen } = await connect({
+      [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
+      [`POST ${REPO}/commits`]: () =>
+        seen.some((call) => call.path === `${REPO}/checks`)
+          ? json({ commit: HEAD })
+          : checksNeeded(),
     });
-    expect(forced.isError).not.toBe(true);
-    expect(seen.some((call) => call.path.endsWith("/commits"))).toBe(true);
+    const result = await client.callTool({
+      name: "commit_changes",
+      arguments: { projectId: P, branch: "feature/x", message: "x", paths: ["a.md"] },
+    });
+    expect(JSON.parse(textOf(result))).toMatchObject({ commit: HEAD });
+    expect(seen.find((call) => call.path === `${REPO}/checks`)!.body).toEqual({
+      branch: "feature/x",
+      drafts: true,
+      paths: ["a.md"],
+    });
+  });
+
+  it("gives what the checks wrote when they failed before the call", async () => {
+    const { client, seen } = await connect({
+      [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
+      [`GET ${REPO}/jobs/j1`]: () =>
+        json({
+          id: "j1",
+          status: "failed",
+          steps: [{ name: "checks", status: "failed", output: "TS2307: Cannot find module" }],
+        }),
+      [`POST ${REPO}/commits`]: () =>
+        json(
+          {
+            statusCode: 409,
+            problem: "confirmation_required",
+            message: "Not committed: the checks did not pass",
+            warnings: [{ kind: "checks_failed", jobId: "j1" }],
+          },
+          409,
+        ),
+    });
+    const refused = await client.callTool({
+      name: "commit_changes",
+      arguments: { projectId: P, branch: "feature/x", message: "x", paths: ["a.md"] },
+    });
+    expect(refused.isError).toBe(true);
+    expect(textOf(refused)).toContain("TS2307");
+    expect(seen.some((call) => call.path === `${REPO}/checks`)).toBe(false);
   });
 
   const clockWorkflow = `import { Workflow } from "#src/workflows/workflow.decorator";
@@ -509,12 +554,6 @@ export class AWorkflow {
     expect(refused.isError).toBe(true);
     expect(textOf(refused)).toContain("effect-outside-step");
     expect(seen.some((call) => call.path.endsWith("/commits"))).toBe(false);
-    const forced = await client.callTool({
-      name: "commit_changes",
-      arguments: { ...args, skipChecks: true },
-    });
-    expect(forced.isError).not.toBe(true);
-    expect(textOf(forced)).toContain("effect-outside-step");
   });
 
   it("warns, without refusing, when a commit opens a route that was guarded (test 14, D2)", async () => {
@@ -550,7 +589,6 @@ ${guard}  async create() {
         branch: "feature/x",
         message: "x",
         paths: [path],
-        skipChecks: true,
       },
     });
     expect(answer.isError).not.toBe(true);
@@ -597,7 +635,6 @@ ${extra}});
           branch: "feature/x",
           message: "feat: phone",
           paths: [PATH],
-          skipChecks: true,
         },
       });
       expect(committed.isError).not.toBe(true);
@@ -674,7 +711,7 @@ ${extra}});
     expect(seen.filter((call) => call.path === `${REPO}/file`)).toHaveLength(1);
   });
 
-  it("does not take a failed install for an error of the code", async () => {
+  it("says that an install failed, not that the code is wrong", async () => {
     const { client, seen } = await connect({
       [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
       [`POST ${REPO}/checks`]: () =>
@@ -683,27 +720,26 @@ ${extra}});
           status: "failed",
           steps: [{ name: "install", status: "failed", output: "ERR_PNPM_FETCH" }],
         }),
-      [`POST ${REPO}/commits`]: () => json({ commit: HEAD }),
+      [`POST ${REPO}/commits`]: checksNeeded,
     });
     const result = await client.callTool({
       name: "commit_changes",
       arguments: { projectId: P, branch: "feature/x", message: "x", paths: ["a.md"] },
     });
-    expect(result.isError).not.toBe(true);
-    expect(JSON.parse(textOf(result))).toMatchObject({ checks: { status: "not_verified" } });
-    expect(seen.some((call) => call.path.endsWith("/commits"))).toBe(true);
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain(
+      "the install step failed before the checks could read the code",
+    );
+    expect(textOf(result)).toContain("ERR_PNPM_FETCH");
+    expect(seen.filter((call) => call.path.endsWith("/commits"))).toHaveLength(1);
   });
 
-  it("checks the commit by a new job when the checks of the drafts do not end in time", async () => {
-    const checked: unknown[] = [];
-    const { client } = await connect({
+  it("waits for the checks that run already, and gives their job when they outlast the call", async () => {
+    const { client, seen } = await connect({
       [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
-      [`POST ${REPO}/checks`]: (call) => {
-        checked.push(call.body);
-        return json({ id: `j${checked.length}`, status: "running", steps: [] });
-      },
       [`GET ${REPO}/jobs/j1`]: () => json({ id: "j1", status: "running", steps: [] }),
-      [`POST ${REPO}/commits`]: () => json({ commit: HEAD }),
+      [`POST ${REPO}/commits`]: () =>
+        json({ statusCode: 409, problem: "checks_needed", message: "They run", jobId: "j1" }, 409),
     });
     // A wait of 40 s would stretch the test: the clock is moved instead.
     const realNow = Date.now;
@@ -715,17 +751,14 @@ ${extra}});
         name: "commit_changes",
         arguments: { projectId: P, branch: "feature/x", message: "x", paths: ["a.md"] },
       });
-      expect(JSON.parse(textOf(result))).toMatchObject({
-        checks: { status: "not_verified", jobId: "j2" },
-      });
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain("Call get_job j1 until it has ended");
     } finally {
       clearInterval(timer);
       Date.now = realNow;
     }
-    expect(checked).toEqual([
-      { branch: "feature/x", drafts: true },
-      { branch: "feature/x", drafts: false },
-    ]);
+    // No second job beside the one that runs.
+    expect(seen.some((call) => call.path === `${REPO}/checks`)).toBe(false);
   });
 
   it("does not merge a branch whose committed checks fail", async () => {
@@ -733,15 +766,13 @@ ${extra}});
       [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
       [`GET /projects/${P}/branch-merges/comparison`]: () =>
         json({ source: { head: HEAD }, target: { head: SHA }, files: { total: 0, items: [] } }),
-      [`POST ${REPO}/checks`]: (call) =>
+      [`POST ${REPO}/checks`]: () =>
         json({
           id: "j3",
           status: "failed",
-          steps: [
-            { name: "checks", status: "failed", output: "TS2307 for " + JSON.stringify(call.body) },
-          ],
+          steps: [{ name: "checks", status: "failed", output: "TS2307" }],
         }),
-      [`POST /projects/${P}/branch-merges`]: () => json({ commit: HEAD, method: "merge_commit" }),
+      [`POST /projects/${P}/branch-merges`]: checksNeeded,
     });
     const refused = await client.callTool({
       name: "merge_branches",
@@ -753,13 +784,7 @@ ${extra}});
       branch: "feature/x",
       drafts: false,
     });
-    expect(seen.some((call) => call.path === `/projects/${P}/branch-merges`)).toBe(false);
-    const forced = await client.callTool({
-      name: "merge_branches",
-      arguments: { projectId: P, source: "feature/x", target: "main", skipChecks: true },
-    });
-    expect(forced.isError).not.toBe(true);
-    expect(seen.some((call) => call.path === `/projects/${P}/branch-merges`)).toBe(true);
+    expect(seen.filter((call) => call.path === `/projects/${P}/branch-merges`)).toHaveLength(1);
   });
 
   it("sees the clock behind a helper of another file, and runs the checks when asked", async () => {
