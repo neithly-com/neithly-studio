@@ -12,7 +12,10 @@ export type Row = {
   access: string;
   requests: string;
   seconds: string;
-  /** The project took the limit of its author away, which no field says: kept until one is typed. */
+  /**
+   * The project took the limit of its author away, which no field says: kept until something is
+   * typed. Emptied after that, the fields mean the limit of the author, as any other.
+   */
   unlimited: boolean;
 };
 
@@ -94,7 +97,9 @@ export function RouteFields({
           value={row.requests}
           disabled={disabled}
           className="w-20"
-          onChange={(event) => onChange({ ...row, requests: digits(event.target.value) })}
+          onChange={(event) =>
+            onChange({ ...row, requests: digits(event.target.value), unlimited: false })
+          }
         />
         <span className="text-muted-foreground">{t("routes.per")}</span>
         <Input
@@ -103,7 +108,9 @@ export function RouteFields({
           value={row.seconds}
           disabled={disabled}
           className="w-20"
-          onChange={(event) => onChange({ ...row, seconds: digits(event.target.value) })}
+          onChange={(event) =>
+            onChange({ ...row, seconds: digits(event.target.value), unlimited: false })
+          }
         />
         <span className="text-muted-foreground">{t("routes.secondsUnit")}</span>
       </div>

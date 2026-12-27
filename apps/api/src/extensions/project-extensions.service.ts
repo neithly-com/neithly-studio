@@ -631,7 +631,10 @@ export class ProjectExtensionsService {
         change:
           change.content === null ? "removed" : existing.has(change.path) ? "changed" : "added",
       })),
-      tables: result.tables,
+      tables: result.tables.map((table) => ({
+        ...table,
+        own: lock.extensions[slug]?.tables.some(({ name }) => name === table.name) ?? false,
+      })),
       problems: result.problems,
       warnings,
       said: saidOf([...result.problems, ...warnings]),
@@ -712,7 +715,8 @@ export class ProjectExtensionsService {
       [],
     );
     const written = await Promise.all(
-      (lock.extensions[slug]?.routes ?? []).map(async ({ method, path, file }) => [
+      // Those of the drafts, as the window lists them.
+      (result.lock.extensions[slug]?.routes ?? []).map(async ({ method, path, file }) => [
         `${method} ${path}`,
         routeWritten((await reader(`packages/${slug}/${file}`)) ?? ""),
       ]),

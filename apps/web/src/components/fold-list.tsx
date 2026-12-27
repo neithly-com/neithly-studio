@@ -29,11 +29,14 @@ export type FoldItem = {
   tag?: string;
   /** A class that colours the name (a file added, changed or removed). */
   tone?: string;
-  /** What ends the line: a control, or a value. It names itself by `nameId`, the id of the name. */
+  /** What ends the line: a control, or a value. It names itself by `nameId`, the id of the name,
+   *  and may be described by the note, whose id is `noteOf(nameId)`. */
   end?: (nameId: string) => ReactNode;
   /** What the line opens under itself: its fields, once its control asks for them. */
   below?: ReactNode;
 };
+
+export const noteOf = (nameId: string) => `${nameId}-note`;
 
 /** The lines of one kind, under one heading. */
 export type FoldGroup = {
@@ -147,7 +150,9 @@ function FoldRow({ item }: { item: FoldItem }) {
               )}
             </span>
             {item.note !== undefined && (
-              <span className="text-xs text-muted-foreground">{item.note}</span>
+              <span id={noteOf(name)} className="text-xs text-muted-foreground">
+                {item.note}
+              </span>
             )}
           </div>
           {item.tag !== undefined && (

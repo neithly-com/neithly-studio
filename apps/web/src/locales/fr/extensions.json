@@ -322,6 +322,7 @@
     "tablesKept_one": "Gardée avec ses lignes. Ajoutée de nouveau, l'extension la retrouve.",
     "tablesKept_many": "Gardées avec leurs lignes. Ajoutée de nouveau, l'extension les retrouve.",
     "tablesKept_other": "Gardées avec leurs lignes. Ajoutée de nouveau, l'extension les retrouve.",
+    "tableOther": "D'une extension retirée avec elle : gardée avec ses lignes.",
     "tablesDropped_one": "La prochaine migration la supprime, avec ses lignes.",
     "tablesDropped_many": "La prochaine migration les supprime, avec leurs lignes.",
     "tablesDropped_other": "La prochaine migration les supprime, avec leurs lignes.",

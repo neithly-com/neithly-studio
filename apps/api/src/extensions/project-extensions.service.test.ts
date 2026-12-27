@@ -1260,6 +1260,10 @@ describe("overriding the routes of a module", () => {
     expect((await drafted.extensions.list("p", "main")).extensions).toMatchObject([
       { slug: "alice--hello" },
     ]);
+    // Its window of routes lists those of the drafts: each is read there.
+    const body = { branch: "main", overrides: {} };
+    const { written } = await drafted.extensions.previewOverrides("p", "alice--hello", body);
+    expect(Object.keys(written)).toEqual(["GET /hello"]);
   });
 
   it("writes the overrides as drafts of the branch, and lists them", async () => {
@@ -1527,6 +1531,32 @@ describe("extensions that need or exclude each other (ADR 0091)", () => {
       response: { problem: "extension_not_removed", said },
     });
     expect(commits).toEqual([]);
+
+    // Asked to drop its tables, those of the other extension stay.
+    const tabled = JSON.parse(written[LOCK_FILE]!);
+    for (const [key, name] of [
+      ["alice--hello", "greetings"],
+      ["alice--needy", "needs"],
+    ]) {
+      const file = `src/${name}.table.ts`;
+      tabled.extensions[key!].tables = [{ name, file }];
+      tabled.extensions[key!].files.push(file);
+      written[`packages/${key}/${file}`] = "export const rows = 1;\n";
+    }
+    const both = await service({
+      ...PROJECT,
+      ...written,
+      [LOCK_FILE]: JSON.stringify(tabled),
+    }).extensions.previewRemoval("p", "alice--hello", {
+      branch: "main",
+      deleteTables: true,
+      withDependants: true,
+    });
+    expect(both.problems).toEqual([]);
+    expect(both.tables.toSorted((a, b) => a.name.localeCompare(b.name))).toEqual([
+      { name: "greetings", kept: false, own: true },
+      { name: "needs", kept: true, own: false },
+    ]);
 
     const removed = await extensions.remove("p", "alice--hello", {
       ...alone,

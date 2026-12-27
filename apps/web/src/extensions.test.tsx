@@ -2271,7 +2271,10 @@ describe("adding a module to a project", () => {
             { path: "packages/basic-auth/package.json", change: "removed" },
             { path: "neithly-studio.extensions.json", change: "changed" },
           ],
-          tables: [{ name: "basic_auth_users", kept: !deleteTables }],
+          tables: [
+            { name: "basic_auth_users", kept: !deleteTables, own: true },
+            { name: "magic_links", kept: true, own: false },
+          ],
           neededBy: [],
           globalPrefix: "/api",
           addressChanges: [
@@ -2328,6 +2331,11 @@ describe("adding a module to a project", () => {
 
     await dialog.getByRole("combobox", { name: "basic_auth_users" }).selectOptions("Supprimer");
     await expect.element(dialog.getByText(/La prochaine migration la supprime/)).toBeVisible();
+    // The choice says what it does, and the table of another extension stays.
+    await expect
+      .element(dialog.getByRole("combobox", { name: "basic_auth_users" }))
+      .toHaveAccessibleDescription(/La prochaine migration la supprime/);
+    await expect.element(dialog.getByText(/retirée avec elle : gardée/)).toBeVisible();
     const confirm = dialog.getByRole("button", { name: "Retirer en brouillons" });
     await expect.element(confirm).toBeDisabled();
     await dialog

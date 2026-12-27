@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { ExtensionRemoval } from "#src/api/generated/api.schemas";
 import { useAddressChanges } from "#src/components/extensions/address-changes";
 import { useServerMessages } from "#src/components/extensions/server-messages";
-import type { FoldGroup, FoldItem } from "#src/components/fold-list";
+import { type FoldGroup, type FoldItem, noteOf } from "#src/components/fold-list";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { Select } from "#src/components/ui/select";
 
@@ -45,15 +45,20 @@ export function useRemovalGroups(choice: RemovalChoice) {
       }),
     ]);
 
-  /** They stay or go together: with several, one line above them holds the choice. */
+  /**
+   * Its own stay or go together: with several, one line above them holds the choice. Those of the
+   * extensions removed along with it are always kept.
+   */
   const tablesOf = ({ tables }: ExtensionRemoval): FoldItem[] => {
-    const count = tables.length;
+    const own = tables.filter((table) => table.own);
+    const count = own.length;
     const { deleteTables, onDeleteTables, busy } = choice;
     const together = {
       note: t(deleteTables ? "remove.tablesDropped" : "remove.tablesKept", { count }),
       end: (name: string) => (
         <Select
           aria-labelledby={name}
+          aria-describedby={noteOf(name)}
           className="w-36 shrink-0"
           value={deleteTables ? "delete" : "keep"}
           disabled={busy}
@@ -64,10 +69,14 @@ export function useRemovalGroups(choice: RemovalChoice) {
         </Select>
       ),
     };
-    const lines = tables.map(({ name }): FoldItem => ({ key: name, name, code: true }));
+    const lines = own.map(({ name }): FoldItem => ({ key: name, name, code: true }));
+    const others = tables
+      .filter((table) => !table.own)
+      .map(({ name }): FoldItem => ({ key: name, name, code: true, note: t("remove.tableOther") }));
     const [only] = lines;
-    if (count === 1 && only) return [{ ...only, ...together }];
-    return [{ key: "", name: t("remove.tablesAll", { count }), ...together }, ...lines];
+    if (only === undefined) return others;
+    if (count === 1) return [{ ...only, ...together }, ...others];
+    return [{ key: "", name: t("remove.tablesAll", { count }), ...together }, ...lines, ...others];
   };
 
   return (removal: ExtensionRemoval): FoldGroup[] => {
@@ -118,7 +127,7 @@ export function useRemovalGroups(choice: RemovalChoice) {
         icon: Table2,
         color: "green",
         count: String(removal.tables.length),
-        items: removal.tables.length === 0 ? [] : tablesOf(removal),
+        items: tablesOf(removal),
       },
       {
         id: "warnings",

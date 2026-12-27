@@ -19,6 +19,15 @@ it.each([
   ],
   ['// limit: "10/min"\nroute.get("/a", { access }, () => 1)', null, null],
   ['route.get("/a", { access: "key", limit: "10/week" }, () => 1)', "key", null],
+  // The words of a text say nothing, and a spread may change what is before it.
+  [
+    `route.get("/a", { summary: "access: 'user', limit: '10/min'", access: "public" }, () => 1)`,
+    "public",
+    null,
+  ],
+  ['route.get("/a", { access: "user", ...shared }, () => 1)', null, null],
+  ['route.get("/a", { ...shared, access: "user", limit: "10/min" }, () => 1)', "user", LIMIT],
+  ['route.get("/a", { access: open ? "public" : "user" }, () => 1)', null, null],
   ["export const a = 1;", null, null],
 ])("reads who may call a route and its limit: %s", (text, access, rateLimit) => {
   expect(routeWritten(text)).toEqual({ access, rateLimit });

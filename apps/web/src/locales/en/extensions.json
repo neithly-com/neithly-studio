@@ -303,6 +303,7 @@
     "tablesAll_other": "Its {{count}} tables",
     "tablesKept_one": "Kept with its rows. Added again, the extension finds it.",
     "tablesKept_other": "Kept with their rows. Added again, the extension finds them.",
+    "tableOther": "Of an extension removed with it: kept with its rows.",
     "tablesDropped_one": "The next migration drops it, with its rows.",
     "tablesDropped_other": "The next migration drops them, with their rows.",
     "keep": "Keep",

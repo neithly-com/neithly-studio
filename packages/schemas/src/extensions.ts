@@ -688,7 +688,8 @@ export const extensionRemovalSchema = z.object({
   /** The extensions that go, in the order they go. */
   removes: z.array(z.string()),
   files: z.array(z.object({ path: z.string(), change: z.enum(["added", "changed", "removed"]) })),
-  tables: z.array(z.object({ name: z.string(), kept: z.boolean() })),
+  /** Those of the extensions removed along with it are not its `own`: they are always kept. */
+  tables: z.array(z.object({ name: z.string(), kept: z.boolean(), own: z.boolean() })),
   problems: z.array(z.string()),
   warnings: z.array(z.string()),
   said: saidSchema,
