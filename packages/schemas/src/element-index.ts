@@ -338,6 +338,4 @@ export const elementIndexSchema = z.object({
 });
 
 export type ElementIndex = z.output<typeof elementIndexSchema>;
-export type PermissionUseSummary = z.output<typeof permissionUseSchema>;
 export type OldVersionColumn = z.output<typeof oldVersionColumnSchema>;
-export type IndexedElementSummary = z.output<typeof indexedElementSchema>;

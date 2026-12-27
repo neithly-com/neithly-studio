@@ -45,7 +45,6 @@
     "unused": "Not used"
   },
   "panel": {
-    "width": "Width of the extension panel",
     "brings": "What it brings",
     "kind": "{{language}} application type ({{family}})",
     "module": "Blocks added to {{targets}} applications",
@@ -61,7 +60,6 @@
     "commit": "Commit",
     "installedAt": "Installed",
     "root": "(root)",
-    "uses": "Applications concerned",
     "noUses": "No application uses it.",
     "openProject": "Open {{name}}",
     "update": "Update to {{version}}",
@@ -385,16 +383,12 @@
         "env": "Variable",
         "network": "Address"
       },
-      "versions": "Versions",
-      "revoked": "Revoked",
       "screenshots": "Screenshots",
       "screenshot": "Screenshot {{number}}",
-      "readme": "Documentation",
       "readmeLoading": "Reading its README…",
       "readmeFailed": "Its README could not be read.",
       "noReadme": "It has no README.",
       "changelog": "Changelog",
-      "source": "From {{repository}}, folder {{path}}",
       "installing": "Installing {{version}}…",
       "retry": "Try again"
     },

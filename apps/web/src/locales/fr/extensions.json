@@ -48,7 +48,6 @@
     "unused": "Pas utilisée"
   },
   "panel": {
-    "width": "Largeur du panneau de l'extension",
     "brings": "Ce qu'elle apporte",
     "kind": "Type d'application {{language}} ({{family}})",
     "module": "Des blocs ajoutés aux applications {{targets}}",
@@ -64,7 +63,6 @@
     "commit": "Commit",
     "installedAt": "Installée",
     "root": "(racine)",
-    "uses": "Applications concernées",
     "noUses": "Aucune application ne l'utilise.",
     "openProject": "Ouvrir {{name}}",
     "update": "Mettre à jour vers {{version}}",
@@ -407,16 +405,12 @@
         "env": "Variable",
         "network": "Adresse"
       },
-      "versions": "Versions",
-      "revoked": "Retirée",
       "screenshots": "Captures d'écran",
       "screenshot": "Capture {{number}}",
-      "readme": "Documentation",
       "readmeLoading": "Lecture de son README…",
       "readmeFailed": "Son README n'a pas pu être lu.",
       "noReadme": "Elle n'a pas de README.",
       "changelog": "Journal des changements",
-      "source": "Depuis {{repository}}, dossier {{path}}",
       "installing": "Installation de {{version}}…",
       "retry": "Réessayer"
     },

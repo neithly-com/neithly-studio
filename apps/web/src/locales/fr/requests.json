@@ -21,8 +21,7 @@
     "failed": "Les deux branches n'ont pas pu se comparer : le serveur d'exécution n'a pas répondu.",
     "conflicts": "Fichiers en conflit",
     "writing": {
-      "migrations": "L'outil met à jour les migrations de {{branch}} : la fusion attend qu'il ait fini, et la page se relira toute seule.",
-      "lockfile": "L'outil met à jour les versions des paquets de {{branch}} : la page se relira toute seule."
+      "migrations": "L'outil met à jour les migrations de {{branch}} : la fusion attend qu'il ait fini, et la page se relira toute seule."
     }
   },
   "files": {

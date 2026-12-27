@@ -110,7 +110,6 @@
     "usedIn_other": "Used in {{count}} files",
     "advisories": {
       "title": "Known vulnerabilities",
-      "none": "No known vulnerability for this version.",
       "unknown": "The registry could not say whether this version has a known vulnerability.",
       "severity": {
         "info": "Info",

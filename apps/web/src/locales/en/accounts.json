@@ -126,8 +126,7 @@
       "current": "Current password, to confirm the change",
       "currentHint": "Asked to be sure it is you.",
       "save": "Change the address",
-      "saved": "Address changed.",
-      "same": "This is already your address."
+      "saved": "Address changed."
     },
     "edit": "Edit",
     "cancel": "Cancel",

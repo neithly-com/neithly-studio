@@ -71,9 +71,3 @@ export const SCOPE_EN = `{
   "own": "Own rows"
 }
 `;
-
-/** The slot Permissions opens in its own screen, for the others to fill (not read by the tool yet). */
-export const PERMISSIONS_SLOTS = `{
-  "slots": [{ "id": "permissions#matrix.column@1", "mode": "multiple" }]
-}
-`;

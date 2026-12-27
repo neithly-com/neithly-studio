@@ -19,8 +19,7 @@
     "failed": "The two branches could not be compared: the execution server did not respond.",
     "conflicts": "Files in conflict",
     "writing": {
-      "migrations": "The tool is updating the migrations of {{branch}}: the merge waits until it is done, and the page will refresh on its own.",
-      "lockfile": "The tool is updating the package versions of {{branch}}: the page will refresh on its own."
+      "migrations": "The tool is updating the migrations of {{branch}}: the merge waits until it is done, and the page will refresh on its own."
     }
   },
   "files": {

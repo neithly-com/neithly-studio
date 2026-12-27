@@ -131,11 +131,6 @@ export function versionInRange(text: string, rangeText: string) {
   return version !== undefined && range !== undefined && satisfies(version, range);
 }
 
-/** Whether a range sets an upper bound: a way to hold an extension back on an old version. */
-export function hasUpperBound(range: Range) {
-  return range.comparators.some(({ op }) => op === "<" || op === "<=" || op === "=");
-}
-
 /** The lowest version of a range: the bound it starts at. */
 const lowest = (range: Range) =>
   range.comparators.find(({ op }) => op === ">=" || op === ">" || op === "=")?.version;
