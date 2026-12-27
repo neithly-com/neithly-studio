@@ -9,13 +9,20 @@ What an extension is written with (ADR 0051), and what runs it once installed in
 - `@repo/extension-sdk/nestjs`: `ExtensionsModule.forRoot(EXTENSIONS, { services })`, which the tool
   imports in the `app.module.ts` of an application when it installs a first extension there.
 
-- `@repo/extension-sdk/table`: `table` and `secret`, apart because they need Drizzle.
+- `@repo/extension-sdk/workflow`: what gives the events and the workflows of an extension to the engine of the application
+  (ADR 0097). The list the tool writes, `src/extensions.ts`, is the only one to import it, and hands it the
+  parts of the engine: this package never depends on `@repo/workflow`, which a project may not have.
+- `@repo/extension-sdk/reading`: what the text of a workflow means, the time of `every` and the key of a
+  step, for the application that runs it and for the tool that only reads it.
+- `@repo/extension-sdk/table`: `table` and `secret`, `users`, `tableType` and `column`, apart because they
+  need Drizzle.
+- `@repo/extension-sdk/table-types`: `linked` and `tableTypes`, what a project says of its tables with.
 
-`src` has a folder per subject (`route`, `node`, `table`, `settings`, `provider`, `hook`, `check`,
+`src` has a folder per subject (`route`, `node`, `event`, `table`, `settings`, `provider`, `hook`, `check`,
 `extension`), with the function an author calls beside what runs it, and `nestjs` for what mounts it all.
 
 The short functions (ADR 0096) make the same objects as `define…()`: `route.post(…)`, `node(…)`,
-`table(…)`, `toggle(…)`. `fixtures/author` is an extension written with them: `typecheck` checks its
+`table(…)`, `toggle(…)`, `signIn(…)`, `roles(…)`, `hook.beforeRequest(…)`, `check(…)`. `fixtures/author` is an extension written with them: `typecheck` checks its
 types, and `src/editor.test.ts` what the editor offers in it. `settings` is typed there by
 `neithly.d.ts`, which an author writes once.
 
@@ -60,6 +67,73 @@ of the extension, so an update keeps them.
 A handler that throws answers a 500 that says nothing of its inside. The rate limit counts in the
 process: an application on several instances counts on each.
 
+## The tables of the project
+
+An extension works on the tables the project has, whatever their columns are called (ADR 0100). It says
+what it needs; whoever installs it says which columns those are:
+
+```ts
+import { column, table, users } from "@neithly-com/sdk/table";
+import { boolean, text } from "drizzle-orm/pg-core";
+
+export const people = users.with({
+  email: column("E-mail", text(), { unique: true, ignoreCase: true }),
+  blocked: column("Blocked account", boolean(), { optional: true }),
+});
+
+const person = await people.find(db, { email }); // person.id, person.name, person.email
+export const passwords = table("passwords", { person: people.link().primaryKey() });
+```
+
+- `find` takes the id or one unique column. An empty value, two values or an optional column linked to
+  nothing throws, as does a value two rows have: it never gives any row of the table. An id of the wrong
+  form is that of nobody; writing one in a column that points at a row throws.
+- `list` takes values and a limit, `update` an id and values, `has` says whether an optional column is
+  linked. Reading a row while a required column is linked to nothing throws `NotLinked`. `people.columns.email` and `people.table` are for a query of your own.
+- An id is a text, whatever its type is in the project, and a value may be `null`: a table that had rows has
+  some with nothing in a new column. `name` may be several columns: it is only read.
+- `link()` makes a column that points at the row, and goes with it. With `{ onDelete: "set null" }` the row
+  of your table stays and points at nothing. Nothing else: an extension never stops the project from
+  deleting a row of its own.
+- Give the transaction in place of `db`, and all of it is in the transaction.
+
+An extension brings a type of its own with `tableType("Groups", { unique: true, columns: { … } })`, for one
+table of the project, or with `unique: false` for as many as it wants (`.tables()`). Two extensions may each
+bring a type of the same name: they are two types, told apart by the extension.
+
+Ask for a type before you make a table of your own. What the project may already hold, or wants to show
+and edit (people, groups, products), is a type: the project keeps its table, or lets the tool create one.
+Make a table with `table()` for what only your extension knows, such as a password or the state of a sync.
+
+What installs it does not ask for these columns yet (#1951): nothing is linked outside of the tests.
+
+## What an extension asks of the project
+
+`email`, `files`, `notify` and `ai` (ADR 0104) are services an extension calls and the project has someone
+answer: another extension, or its own code. Each is made by `service(…)` in `src/service/service.ts`, which checks
+what goes in and what comes back.
+
+```ts
+import { email } from "@neithly-com/sdk";
+
+await email.send({ to: "ada@example.com", subject: "Your receipt", text: "Thank you." });
+if (!email.available) return reply(202); // nobody answers it in this project
+
+// smtp.answer.ts
+export default email.answer({ send: async ({ to, subject, text }, { settings }) => { … } });
+
+// in a test
+const sent: string[] = [];
+const answers = [email.answer({ send: ({ to }) => void sent.push(to) })];
+await callRoute(receipt, { body }, { answers });
+await withAnswers(answers, () => sendReceipt.run(input, context)); // a node, a function
+```
+
+A call nobody answers throws a 503, `service_missing`; one the project did not agree to for this extension,
+`service_not_allowed`: the tool writes `.of("<key>")` in the code it installs, by which it knows who calls. That of who answers goes
+up without what was sent: its message, where the texts of the input are redacted, its code and its
+stack. One made with `error(…)` goes up as it is.
+
 ## Roles and services between extensions
 
 - `defineProvider({ kind: "roles", roleOf, roleRefOf?, setRole? })` (hook point `api.roles@1`) answers which role a person has; the Permissions extension is the one that does.
@@ -92,6 +166,50 @@ fields: { password: { label: { en: "Password", fr: "Mot de passe" } } },
 
 A tool older than `fields` refuses it at the type check of the project: an extension that uses it says in its
 `engines.neithly-studio` the first version of the tool that has it.
+
+## Sending an event
+
+`event(name, content)` in a `*.event.ts` file is an event of the extension, and the `emit` a handler is given
+sends it to the engine of the application (ADR 0097), under the key of the extension and the name of
+the file: `acme--stripe.payment-received`. Only its own events: `emit` throws on another one. A test
+finds what was sent in the `emitted` of its context.
+
+```ts
+import paymentReceived from "./payment-received.event";
+
+export default route.post("/webhook", { access: "public", body }, async ({ body, emit }) => {
+  await emit(paymentReceived, body);
+  return { received: true };
+});
+```
+
+## Bringing a workflow
+
+`workflow(name, { on }, handler)` in a `*.workflow.ts` file is a workflow of the extension, which the engine of
+the application runs (ADR 0097): `run-workflow.ts` makes it a class with the `@Workflow` of the application, known as
+`acme--stripe--thank-customer`. The tool refuses to install one yet: an update has to keep the code
+of the runs under way first (#1940).
+
+```ts
+import paymentReceived from "./payment-received.event";
+
+export default workflow(
+  "Thank the customer",
+  { on: paymentReceived },
+  async ({ input, step, sleep }) => {
+    await step("Send the receipt", () => sendReceipt(input.orderId), { attempts: 3 });
+    await sleep("7d");
+  },
+);
+```
+
+- `{ every: "day at 8:00", timezone: "Europe/Paris" }` in place of `on` starts it at a time, in UTC without
+  `timezone`. Also `"minute"`, `"15 minutes"` (a divisor of 60), `"hour"`, `"monday at 8:00"`, `"month on 1 at 8:00"`.
+- A run goes on after a restart: its code runs again from the top, past the steps already done. So `db` works
+  in a step only, and throws elsewhere.
+- A step is known by a key made from its name. To change that name later, keep the former key beside it:
+  `{ key: "send-the-receipt" }`. Two names that make one key are refused.
+- The work of a step is given `idempotencyKey`, the same at each attempt, to pass to the service it calls.
 
 ## Hooking into the application
 
@@ -162,5 +280,26 @@ const answer = await callRoute(
 const user = await authenticate(basic, { authorization: `Bearer ${token}` }, { env });
 ```
 
+To test the whole extension, with no project, `testExtension` finds its routes by their suffix as the
+tool does (from the folder the tests run in, or `root`), and answers calls to them:
+
+```ts
+import { testExtension } from "@repo/extension-sdk/testing";
+
+import extension from "./extension";
+
+const app = await testExtension(extension, { services: { db }, settings: { tokenTtl: 60 } });
+const answer = await app.post("/auth/login", { email: "ada@example.com", password: "wrong" });
+// answer.status is 401. `app.as({ id: "u1", roles: ["admin"] }).get("/admin")` calls as that user.
+```
+
+The access, the rate limit (kept across the calls), the check of the input and of the output run as
+in an application. A secret the tool generates is there with a fixed value, and a variable is read
+from `env`. What the extension sends as events cannot be read yet (#1856).
+
 A route its settings leave out answers 404. Pass the same `RateLimiter` to several calls to see
 its rate limit at work.
+
+- `@repo/extension-sdk/screens`: the screens of an extension written in TypeScript (`screen`, `data`,
+  `grid`, `heatmap`, `tree`, `rowList`, `dialog`, `simulate`, `section`, `columns`, `extend`, …) and built into the `*.screen.json` the tool reads.
+  See `docs/dev/extension-screens.md`.

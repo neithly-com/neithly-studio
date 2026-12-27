@@ -1,10 +1,13 @@
 import { Tabs } from "@base-ui/react/tabs";
 import {
+  aliasOf,
   type ColumnRename,
   constraintsOf,
   declarationGaps,
   editWorkflow,
+  eventsOfApp,
   fieldKindOf,
+  type IndexedEvent,
   type IndexedTable,
   type IndexedWorkflow,
   KEPT_VERSION,
@@ -22,11 +25,11 @@ import {
   type Problem,
   walkOutline,
 } from "@repo/element-index";
+import { servesAdmin } from "@repo/extensions";
 import { draftConflicts } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import {
-  CircleX,
   CloudCheck,
   CloudOff,
   Code,
@@ -38,7 +41,6 @@ import {
   GitMerge,
   List,
   LoaderCircle,
-  RefreshCw,
   Search,
   Table,
   Trash2,
@@ -85,11 +87,12 @@ import { KnownNodes, useNodesOf } from "#src/components/extension-nodes/known-no
 import type { Constrain } from "#src/components/field-constraints";
 import type { AddField, EditField } from "#src/components/field-table";
 import type { Cursor, FileEditorHandle } from "#src/components/file-editor";
+import { Notice, RetryCountdown } from "#src/components/file-notices";
+import { FileStatusBar, type LanguageServer } from "#src/components/file-status-bar";
 import { FlowCharts } from "#src/components/flow-charts";
 import { GiveUpDraftDialog } from "#src/components/give-up-draft-dialog";
 import { useHiddenEffects } from "#src/components/hidden-effects";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
-import { InstallFailure } from "#src/components/install-failure";
 import { LoadError, Loading, StateBlock } from "#src/components/load-state";
 import { MarkdownPreview, pageLinks } from "#src/components/markdown-preview";
 import {
@@ -107,6 +110,7 @@ import {
   valueStart,
 } from "#src/components/organigram/expression-completion";
 import { routesOf } from "#src/components/organigram/http-routes";
+import { missingRequired } from "#src/components/organigram/missing-columns";
 import { useChosenParts } from "#src/components/organigram/moving/use-chosen-parts";
 import { useUndoKeys } from "#src/components/organigram/moving/use-undo-keys";
 import { type OpenFor } from "#src/components/organigram/node-menu";
@@ -136,6 +140,7 @@ import { riskOf } from "#src/components/problems/runs-at-risk";
 import { ReferencesPanel } from "#src/components/references-panel";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { SavedElsewhere } from "#src/components/saved-elsewhere";
+import { useServiceProblems } from "#src/components/service-problems";
 import { keyOffset, TableForm, type TableFormEdits } from "#src/components/table-form";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
@@ -147,38 +152,25 @@ import { Segmented } from "#src/components/ui/segmented";
 import { SplitPane } from "#src/components/ui/split-pane";
 import { Status } from "#src/components/ui/status";
 import { textLink } from "#src/components/ui/text-link";
-import { Tooltip } from "#src/components/ui/tooltip";
 import { type CodeTarget, useCodeCommands } from "#src/components/use-code-commands";
-import {
-  GUEST_LANGUAGE_IDS,
-  LANGUAGE_IDS,
-  PYTHON_STATUS_TEXT,
-  RECONNECTS,
-  STATUS_TEXT,
-  type useLanguageServer,
-} from "#src/components/use-language-server";
+import { GUEST_LANGUAGE_IDS, LANGUAGE_IDS } from "#src/components/use-language-server";
 import { WritersOnly } from "#src/components/writers-only";
 import { answeredProblem } from "#src/lib/api-error";
 import { useFrameworkOf } from "#src/lib/applications-read";
-import { parseCsv } from "#src/lib/data/csv";
 import { wordsOf } from "#src/lib/data/type-words";
 import { isIdentifier, positionIn } from "#src/lib/editor/code-locations";
 import { draftQueue } from "#src/lib/editor/draft-queue";
 import {
-  type FileLanguage,
   fileName,
   formatOf,
   folderOf,
   isMarkdown,
-  LANGUAGE_NAMES,
   languageOf,
-  lineEndings,
   migrationNote,
   readOnlyReason,
 } from "#src/lib/editor/files";
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
 import { countable } from "#src/lib/editor/install-due";
-import type { LanguageServerClient } from "#src/lib/editor/language-server";
 import { mergeAncestor } from "#src/lib/editor/merge-ancestor";
 import { partAtLine } from "#src/lib/editor/part-at";
 import { movedKey } from "#src/lib/key-places";
@@ -200,49 +192,11 @@ const FileEditor = lazy(() => import("#src/components/file-editor"));
 /** How long typing pauses before the draft is saved. */
 const SAVE_DELAY_MS = 600;
 
-/** A notice above the tabs: one that warns, or one that informs. */
 /**
  * How long a draft another tab typed in reads as being edited there: past it, that tab is taken to
  * be done, or gone.
  */
 const EDITED_LATELY_MS = 5 * 60_000;
-
-function Notice({ info = false, children }: { info?: boolean; children: ReactNode }) {
-  return (
-    <div
-      className={cn(
-        "border-b px-4 py-1.5 text-sm",
-        info ? "bg-muted/50" : "border-status-waiting/40 bg-status-waiting/10",
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-/** Whole seconds until `at`, one at least: under a second left, it says 1 s until the try. */
-const secondsUntil = (at: number) => Math.max(1, Math.ceil((at - Date.now()) / 1000));
-
-/** The seconds before a save the tool did not answer is tried again, counted down. */
-function RetryCountdown({ at }: { at: number }) {
-  const { t } = useTranslation("editor");
-  // Keyed by `at` where it is drawn: a new try starts a countdown afresh.
-  const [seconds, setSeconds] = useState(() => secondsUntil(at));
-  useEffect(() => {
-    const timer = setInterval(() => setSeconds(secondsUntil(at)), 250);
-    return () => clearInterval(timer);
-  }, [at]);
-  return (
-    <span className="shrink-0 text-xs whitespace-nowrap text-status-waiting">
-      · {t("save.retryIn", { seconds })}
-    </span>
-  );
-}
-
-type LanguageServer = ReturnType<typeof useLanguageServer> & {
-  /** The linter of the project, for the files of the branch's own code. */
-  lint?: LanguageServerClient | null;
-};
 
 /** What a workflow shows: its steps, its settings or its documentation (V2-workflow-reglages). */
 type WorkflowTab = "steps" | "settings" | "documentation";
@@ -447,14 +401,21 @@ export function FilePane({
   // Drafts included: what a creation just saved is known before its commit.
   const index = useIndexWithDrafts(project.id, branch);
   const read = useElementFile(path, shown);
+  const serviceProblems = useServiceProblems(project.id, branch, read, index.drafts?.drafts ?? []);
   // Once per reading: what reads the outline reads it again only when it changes.
   const elementFile = useMemo(
     () =>
       read && {
         ...read,
         elements: read.elements.map((element) => withKnownTrigger(element, index.data)),
+        problems: [
+          ...read.problems,
+          ...serviceProblems.filter(
+            (problem) => !read.problems.some((own) => own.message === problem.message),
+          ),
+        ],
       },
-    [read, index.data],
+    [read, index.data, serviceProblems],
   );
   const workflow = elementFile?.elements.find((element) => element.kind === "workflow");
   const hidden = useHiddenEffects(
@@ -496,7 +457,11 @@ export function FilePane({
   // An event file with no workflow opens on its form (V3-evenement-table), or on its code.
   const event = workflow
     ? undefined
-    : elementFile?.elements.find((element) => element.kind === "event");
+    : elementFile?.elements.find(
+        // That of an extension is written another way than the form does: it shows its code.
+        (element): element is IndexedEvent =>
+          element.kind === "event" && element.extension === undefined,
+      );
   // A table file opens on the form of its tables (J3), or on its code.
   const tablesHere = useMemo(
     () =>
@@ -1134,27 +1099,16 @@ export function FilePane({
   // The events of its application it can wait for or emit, as the file would import them: once
   // per index, not at each keystroke.
   const events = useMemo(() => {
-    return (index.data?.elements ?? [])
-      .flatMap((element): KnownEvent[] =>
-        element.kind === "event" &&
-        element.name !== undefined &&
-        element.declaredAs !== undefined &&
-        appSource !== undefined &&
-        element.path.startsWith(appSource)
-          ? [
-              {
-                name: element.name,
-                local: element.declaredAs,
-                from: "#src/" + element.path.slice(appSource.length).replace(/\.ts$/, ""),
-                fields: element.fields,
-                schema: element.schema,
-                path: element.path,
-              },
-            ]
-          : [],
-      )
-      .toSorted((a, b) => a.name.localeCompare(b.name));
-  }, [index.data, appSource]);
+    const events = (index.data?.elements ?? []).filter((element) => element.kind === "event");
+    return eventsOfApp(events, path).map(({ name, variable, path: from, element }): KnownEvent => ({
+      name,
+      local: variable,
+      from: aliasOf(from)!,
+      fields: element.fields,
+      schema: element.schema,
+      path: from,
+    }));
+  }, [index.data, path]);
 
   // The workflows a part can launch from here (V3-ajouter-etape, ST-13): the others of the
   // application, however they start, launched directly by their slug. Not one that leads back to
@@ -1285,7 +1239,7 @@ export function FilePane({
   // when what it says does.
   const otherApis = JSON.stringify(
     project.applications
-      .filter((one) => one.type === "api" && one.slug !== /^apps\/([^/]+)\//.exec(path)?.[1])
+      .filter((one) => servesAdmin(one) && one.slug !== /^apps\/([^/]+)\//.exec(path)?.[1])
       .map((one) => ({
         slug: one.slug,
         name: one.name,
@@ -1468,6 +1422,19 @@ export function FilePane({
               ]),
             )
           : {};
+      },
+      missingColumns: (node) => {
+        if (node.kind !== "step" || !node.database) return [];
+        const table = tableOf(path, node.database.table, elements);
+        if (table?.kind !== "table") return [];
+        const facts = Object.fromEntries(
+          table.columns.map((column) => [column.name, { required: column.required }]),
+        );
+        return missingRequired(
+          node.database,
+          table.columns.map((column) => column.name),
+          facts,
+        );
       },
       // What a value of one of them is: a yes or no, one of its values, a moment (P15).
       columnType: (node, name) => {
@@ -1946,6 +1913,74 @@ export function FilePane({
           <ElementHeading key={`${element.kind}:${element.at.from}`} element={element} />
         ))}
       </div>
+      {/* The live region says the state once; the countdown beside it is not read out each
+          second (F-editeur-etats). */}
+      <CutText
+        as="p"
+        role="status"
+        className={cn(
+          // Empty, it is a live region and nothing else: `-mr-2` takes back its gap of the row, so
+          // that the names and the tabs beside it do not have a hole between them.
+          "flex shrink-0 items-center gap-1 text-xs whitespace-nowrap empty:-mr-2",
+          retryAt === undefined ? "text-muted-foreground" : "text-status-waiting",
+        )}
+        title={
+          retryAt !== undefined
+            ? t("save.keptHere")
+            : hasDraft || save.state === "saving"
+              ? t("save.automatic")
+              : undefined
+        }
+      >
+        {save.state === "saving" ? (
+          <>
+            <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> {t("common:saving")}
+          </>
+        ) : retryAt !== undefined ? (
+          <>
+            <CloudOff aria-hidden className="size-3.5" /> {t("save.unsaved")}
+          </>
+        ) : hasDraft ? (
+          save.state === "saved" ? (
+            <>
+              <CloudCheck aria-hidden className="size-3.5" /> {t("save.saved")}
+            </>
+          ) : (
+            t("save.draft")
+          )
+        ) : (
+          ""
+        )}
+      </CutText>
+      {retryAt !== undefined && save.state !== "saving" && (
+        <>
+          <RetryCountdown key={retryAt} at={retryAt} />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="shrink-0"
+            title={t("save.now")}
+            onClick={() => queue.retryNow()}
+          >
+            {t("common:actions.retry")}
+          </Button>
+        </>
+      )}
+      {hasDraft && !readOnly && (
+        // Before the tabs, in the room the name leaves, and not after them: a draft appearing
+        // pushes nothing, so a click meant for « Code » never falls on it (test of 2026-12-26;
+        // before, with it last in the row, the tabs moved left under the pointer when it came, and
+        // a draft was nearly lost, test of 2026-12-13). Asked once. Its icon alone in a narrow
+        // pane, its name kept for a screen reader and on hover: the names beside it get the room.
+        <Button
+          variant="ghost"
+          size="sm"
+          title={t("drafts.discardOne")}
+          onClick={() => setAskGiveUp(true)}
+        >
+          <Undo2 aria-hidden /> <span className="@max-3xl:sr-only">{t("drafts.discardOne")}</span>
+        </Button>
+      )}
       {/*
         Kept in the row off the steps, hidden and with no width (`-ml-2` takes back the gap): the
         row keeps its height, so the tabs under it do not move, and the names get its room.
@@ -2062,57 +2097,6 @@ export function FilePane({
           onChange={(next) => setPreferences({ markdownView: next })}
         />
       )}
-      {/* The live region says the state once; the countdown beside it is not read out each
-          second (F-editeur-etats). */}
-      <CutText
-        as="p"
-        role="status"
-        className={cn(
-          "flex shrink-0 items-center gap-1 text-xs whitespace-nowrap",
-          retryAt === undefined ? "text-muted-foreground" : "text-status-waiting",
-        )}
-        title={
-          retryAt !== undefined
-            ? t("save.keptHere")
-            : hasDraft || save.state === "saving"
-              ? t("save.automatic")
-              : undefined
-        }
-      >
-        {save.state === "saving" ? (
-          <>
-            <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> {t("common:saving")}
-          </>
-        ) : retryAt !== undefined ? (
-          <>
-            <CloudOff aria-hidden className="size-3.5" /> {t("save.unsaved")}
-          </>
-        ) : hasDraft ? (
-          save.state === "saved" ? (
-            <>
-              <CloudCheck aria-hidden className="size-3.5" /> {t("save.saved")}
-            </>
-          ) : (
-            t("save.draft")
-          )
-        ) : (
-          ""
-        )}
-      </CutText>
-      {retryAt !== undefined && save.state !== "saving" && (
-        <>
-          <RetryCountdown key={retryAt} at={retryAt} />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="shrink-0"
-            title={t("save.now")}
-            onClick={() => queue.retryNow()}
-          >
-            {t("common:actions.retry")}
-          </Button>
-        </>
-      )}
       {shown !== undefined && shown !== null && !codeHidden && !stepsHidden && (
         // The main commands of the code, their keys in their tooltips (F-raccourcis).
         <div className="flex shrink-0 items-center gap-1">
@@ -2137,20 +2121,6 @@ export function FilePane({
             </IconButton>
           )}
         </div>
-      )}
-      {hasDraft && !readOnly && (
-        // Last in the row, away from the tabs of the views, and asked once: a click meant for
-        // « Code » fell on it as the row moved, and lost a draft (test of 2026-12-13). Its icon
-        // alone in a narrow pane, its name kept for a screen reader and on hover: the names beside
-        // it get the room.
-        <Button
-          variant="ghost"
-          size="sm"
-          title={t("drafts.discardOne")}
-          onClick={() => setAskGiveUp(true)}
-        >
-          <Undo2 aria-hidden /> <span className="@max-3xl:sr-only">{t("drafts.discardOne")}</span>
-        </Button>
       )}
       <GiveUpDraftDialog
         file={fileName(path)}
@@ -2373,6 +2343,7 @@ export function FilePane({
           view={organigram ? "organigram" : "pile"}
           nodes={nodes}
           problems={elementFile?.problems ?? []}
+          missingColumns={values?.missingColumns}
           constants={named}
           moves={moves}
           writes={readOnly === undefined}
@@ -2719,118 +2690,5 @@ export function FilePane({
         )}
       </Tabs.Root>
     </>
-  );
-}
-
-/** The bar under the editor: the language and its server, the line endings, the caret, the lines. */
-function FileStatusBar({
-  projectId,
-  branch,
-  text,
-  table = false,
-  language,
-  languageServer,
-  cursor,
-  errors,
-  onGoToError,
-  readAt,
-  onReread,
-}: {
-  projectId: string;
-  branch: string;
-  text: string;
-  /** A CSV shown as its table: its rows are counted, and there is no caret to say. */
-  table?: boolean;
-  language: FileLanguage;
-  /** The language server, for a file of code only. */
-  languageServer: LanguageServer | undefined;
-  cursor: Cursor;
-  /** The errors TypeScript found in the file: a red line alone was easy to miss (J35). */
-  errors: number;
-  onGoToError: () => void;
-  /** The commit the file was read at: none for a file only its draft has. */
-  readAt: string | undefined;
-  onReread: () => void;
-}) {
-  const { t } = useTranslation("editor");
-  // Counted once per text, not at each move of the caret.
-  const { lines, endings, rows } = useMemo(
-    () => ({
-      lines: text.split("\n").length,
-      endings: lineEndings(text),
-      // The lines of the table: the rows under the one that names the columns.
-      rows: table ? Math.max(0, parseCsv(text).length - 1) : undefined,
-    }),
-    [text, table],
-  );
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t px-4 py-1 font-mono text-xs text-muted-foreground">
-      <span>{LANGUAGE_NAMES[language]}</span>
-      {languageServer && (
-        <span role="status" className="flex items-center gap-1 font-sans">
-          {languageServer.status === "install-failed" ? (
-            <InstallFailure
-              projectId={projectId}
-              branch={branch}
-              onRetry={() => languageServer.reconnect(true)}
-            />
-          ) : languageServer.status === "installing" ? (
-            <span className="flex items-center gap-1.5">
-              <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
-              {STATUS_TEXT.installing}
-            </span>
-          ) : (
-            <span>
-              {(language === "python" ? PYTHON_STATUS_TEXT : STATUS_TEXT)[languageServer.status]}
-            </span>
-          )}
-          {RECONNECTS[languageServer.status] && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-6 px-1.5 text-xs"
-              onClick={() => languageServer.reconnect()}
-            >
-              {t("bar.reconnect")}
-            </Button>
-          )}
-        </span>
-      )}
-      {errors > 0 && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-6 px-1.5 font-sans text-xs text-destructive hover:text-destructive"
-          aria-label={t("bar.goToError", { count: errors })}
-          onClick={onGoToError}
-        >
-          <CircleX aria-hidden /> {t("bar.errors", { count: errors })}
-        </Button>
-      )}
-      <span>UTF-8 · {endings}</span>
-      {rows === undefined ? (
-        <>
-          <span>{t("bar.cursor", { line: cursor.line, column: cursor.column })}</span>
-          <span>{t("bar.lines", { count: lines })}</span>
-        </>
-      ) : (
-        <span>{t("bar.lines", { count: rows })}</span>
-      )}
-      {readAt !== undefined && (
-        <Tooltip content={readAt}>
-          <span className="ml-auto whitespace-nowrap">
-            {t("bar.readAt", { commit: readAt.slice(0, 7) })}
-          </span>
-        </Tooltip>
-      )}
-      <Button
-        variant="ghost"
-        size="sm"
-        className="h-6 shrink-0 px-1.5 text-xs whitespace-nowrap"
-        onClick={onReread}
-      >
-        <RefreshCw aria-hidden /> {t("bar.readAgain")}
-      </Button>
-    </div>
   );
 }

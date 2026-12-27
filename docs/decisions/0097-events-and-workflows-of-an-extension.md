@@ -1,6 +1,7 @@
 # 0097. Events and workflows brought by an extension
 
-Date: 26 December 2026. Status: accepted, not built (#1856, feature #1849).
+Date: 26 December 2026. Status: accepted, steps 1 (events, #1938) and 2 (workflows,
+#1939) built but for the lines of the preview, step 3 not yet (#1940; task #1856, feature #1849).
 
 The owner approved the writing on the author's side on 25 December 2026, and the diagram below on
 26 December 2026. This record lifts the refusal of the
@@ -18,7 +19,7 @@ The writing was approved on 25 December 2026 and does not change here:
 
 ```ts
 // src/payment-received.event.ts
-import { event } from "@neithly/sdk";
+import { event } from "@neithly-com/sdk";
 import { z } from "zod";
 
 export default event("Payment received", { orderId: z.string(), amount: z.number() });
@@ -26,7 +27,7 @@ export default event("Payment received", { orderId: z.string(), amount: z.number
 
 ```ts
 // src/thank-customer.workflow.ts
-import { workflow } from "@neithly/sdk";
+import { workflow } from "@neithly-com/sdk";
 
 import paymentReceived from "./payment-received.event";
 import { sendReceipt } from "./send-receipt";
@@ -83,8 +84,10 @@ workflow off then apply to them with no code of their own.
   has come in its place, it says so and gives the `key` to paste. An author who does not listen puts no
   run in danger: the change is then a breaking one, and the old code is kept (below).
 
+- `build` reads the steps written in the handler given to `workflow(…)`. Those that a function declared apart
+  does, in its file or in another, are held to the same rules as they run.
 - `build` refuses a step whose name is not a plain string, and two different names that make one
-  key. The same step met again in a loop is numbered by the engine, as today (`send-the-receipt#2`).
+  key, that of `sleep()` included. The same step met again in a loop is numbered by the engine, as today (`send-the-receipt#2`).
 
 ### Two hook points, and what the plan says
 
@@ -106,6 +109,35 @@ the code of the tool.
 - `*.event.ts` leaves the `workflow` operation, and `*.function.ts` with it: a function is free code.
 - `engines` must name the first version of the tool that has these points.
 
+### A workflow of the project called by an extension
+
+Settled on 26 December 2026 with ADR 0100 (the people of the project), which is the first to need it: Basic
+Auth and GitHub Auth run the workflow « New person » of the project, in the request and in their own
+transaction (`engine.callWorkflow(slug, input, { tx })`), and wait for its answer.
+
+```mermaid
+flowchart LR
+  subgraph before["BEFORE"]
+    direction LR
+    b1["Extension"] -->|"emits an event"| b2["Workflows of the project<br/>start later, apart"]
+  end
+  subgraph after["AFTER"]
+    direction LR
+    a1["Extension, in its transaction"] ==>|"calls by slug,<br/>waits for the answer"| a2["Workflow of the project,<br/>in the same transaction"]
+    a2 ==>|"its answer"| a1
+  end
+  before ~~~ after
+```
+
+- **A new operation `call`**, `{ "op": "call", "workflow": "new-person" }`, announced by `permissions.workflows` and
+  taken by the point `workflow.call@1`, first in the tool version 2026.12.27, so that an older tool does not offer the extension.
+- **The lock** records it in `calls` and goes to version 8, which a tool from before refuses rather than drop.
+- **The same refusal as events**: an application with no engine, or whose engine does not have `callWorkflow` yet
+  (the code of the tool is older), is refused at the add, and the message says to add the engine or to update the
+  code of the tool. An API with no engine keeps Basic Auth 1.
+- **The engine side** refuses a field the workflow does not declare, a workflow that runs one at a time, `sleep`
+  and `waitFor`; it runs the call in a savepoint, and writes nothing in `wf`.
+
 ### How they reach the engine
 
 The tool writes them in `src/extensions.ts` of the application, the file it owns whole:
@@ -115,8 +147,9 @@ The tool writes them in `src/extensions.ts` of the application, the file it owns
   finds them there as it finds those of the project.
 - **`app.module.ts` and the engine do not change**, in new projects or existing ones:
   `ExtensionsModule.forRoot(EXTENSIONS, …)` receives them in the list it has already.
-- What binds them is an entry of its own of the runtime, `./workflow`, copied only where the engine is
-  (ADR 0096).
+- What binds them is an entry of its own of the runtime, `./workflow`. As built, it imports nothing of the
+  engine: `src/extensions.ts` hands it `WorkflowsModule`, `ENGINE` and `emit`. It is then copied in every project
+  and compiles in those without the engine, where the first design had it left out of them.
 - **One constant per event** is exported for the code of the project:
   `import { stripePaymentReceivedEvent } from "#src/extensions"`. A workflow of the project starts on it as
   on its own events (`event: stripePaymentReceivedEvent.name`, `input: stripePaymentReceivedEvent.schema`),
@@ -141,9 +174,10 @@ extension uses only its own events in this version. Those of another extension c
 - **`step`** gives its function `idempotencyKey` and `attempt`, to pass to the service called.
 - **`db`** in a workflow works inside a step only. Outside, it throws: that code runs again at each
   resume, and would write again.
-- **`every`** is a closed list, typed: `"5 minutes"` (a divisor of 60), `"hour"`, `"day at 8:00"`,
+- **`every`** is a closed list, typed: `"minute"`, `"5 minutes"` (a divisor of 60), `"hour"`, `"day at 8:00"`,
   `"monday at 8:00"`, `"month on 1 at 8:00"`. It becomes the cron expression of ADR 0077. `timezone` is `UTC`
-  when left out, and the preview shows it.
+  when left out, and the preview shows it. The type leaves the minutes of a time open (`8:75` compiles): every
+  time of a month would make a type of 44,640 members. `build`, the plan and the application refuse them.
 
 ### Updating: a run ends with the code it started with
 
@@ -177,7 +211,9 @@ code.
 The lock file keeps, for each workflow, its version and the versions kept, and `src/extensions.ts`
 gives them to the engine.
 
-**An event never changes in a breaking way.** The engine reads the content of an event again, with its
+**An event never changes in a breaking way.** To compare two of them without running their code, the
+file of an event says its whole content: `build` and the install refuse one that imports another file of the
+package. The engine reads the content of an event again, with its
 schema, each time a run it started resumes, in the workflows of the project too. So an optional field may be added,
 and nothing else: a field removed, renamed, of another type or newly required is a new event, in a
 new file. `check` refuses such a release against the last one published, and the tool refuses to install

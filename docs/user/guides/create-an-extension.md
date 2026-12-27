@@ -8,23 +8,34 @@ From the repository of the tool:
 pnpm neithly-studio extension init <folder> --id <owner>/<name>
 ```
 
+`--model` says what you start from:
+
+| Model     | Gives                                                             |
+| --------- | ----------------------------------------------------------------- |
+| `screens` | A screen, its texts in two languages and a route; the default one |
+| `nodes`   | Two nodes of the editor, a setting and their tests                |
+| `sign-in` | Sign-in with an email and a password: its table, routes and tests |
+
+The folder has its `package.json`: `npm install` there, and your editor completes what you write.
+
+> `@neithly-com/sdk` and `neithly-studio` are not on npm yet. Until they are, run `pnpm turbo run build --filter=@repo/cli --filter=@repo/extension-sdk` then `node scripts/npm-packages.ts` in the repository of the tool, and give `npm install` the two files it writes in `npm-packages`.
+
 ## 2. Change its route
 
-`init` wrote `src/hello.route.ts` in it. Change what it answers:
+The model `screens` has `src/hello.route.ts`. Change what it answers:
 
 ```ts
-import { defineRoute } from "@repo/extension-sdk";
+import { route } from "@neithly-com/sdk";
+import { z } from "zod";
 
-export default defineRoute({
-  method: "GET",
-  path: "/<name>",
-  summary: "Says hello",
-  access: "public",
-  handle: () => ({ status: 200, body: { text: "Hello" } }),
-});
+export default route.get(
+  "/<name>",
+  { access: "public", summary: "Says hello", output: { text: z.string() } },
+  () => ({ text: "Hello" }),
+);
 ```
 
-The path is also listed in `permissions` of `extension.json`: change both together.
+`npm run build` lists the path in `extension.json`, which it writes from your code: what the person reads before adding your extension is always what it does.
 
 ## 3. Build and check
 
@@ -46,6 +57,19 @@ pnpm neithly-studio extension check <folder>
 ```
 
 `check` says what is missing before you publish. Then push it to a public GitHub repository and import it in the tool.
+
+### When a version drops or renames something
+
+The tool renames nothing in the projects of others. Before an update, it lists the tables, columns, variables and settings the new version no longer has, beside what your changelog says of them. So write a `CHANGELOG.md` (or the file `docs.changelog` names), one heading by version, and name each of them as code:
+
+```md
+## 2.0.0 - 2026-12-26
+
+- The table `users` is now `accounts`: rename it, the rows are kept.
+- `BASIC_AUTH_TOKEN_TTL` is replaced by `BASIC_AUTH_SESSION_LENGTH`, same value in seconds.
+```
+
+`check` compares your extension with its version before, in the history of git, and refuses a name that is gone and that your changelog does not explain. It needs the whole history: `check` says when a shallow clone holds no version before.
 
 ## Next
 

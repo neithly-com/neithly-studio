@@ -1,5 +1,9 @@
+import { eventName, KEPT_IN_PACKAGE } from "../event-files";
 import { type Lock, moduleOf } from "../lock";
-import { nodeFunction, nodeName, nodesObject } from "../node-names";
+import { messageText } from "../messages";
+import { eventConstant, nodeFunction, nodeName, nodesObject } from "../node-names";
+import { PROJECT_ANSWERS } from "../services";
+import { workflowName } from "../workflow-files";
 import type { Socket } from "./index";
 
 /**
@@ -32,11 +36,34 @@ function usedBy(lock: Lock, locked: Lock["extensions"][string], folder: string) 
   return [...keys].sort();
 }
 
+/** Where the project keeps its engine, a copy of the package of the base of the generator. */
+const ENGINE_SOURCE = "packages/workflow/src/engine.ts";
+
+/** The workflow engine in an API the generator wrote, and its file. */
+const ENGINE_MODULE = "#src/workflows/workflows.module";
+const engineFile = (folder: string) => `apps/${folder}/src/workflows/workflows.module.ts`;
+
+/** Where the engine of the project says what may start a workflow. */
+const ENGINE_REGISTRY = "packages/workflow/src/registry.ts";
+
+/**
+ * The files that say what the engine of the project can do for an extension: whether each application
+ * has it, whether it starts a workflow at a time, and whether it runs one for an extension. The code
+ * of the tool in the project may be older.
+ */
+export const engineFiles = (folders: Iterable<string>) => [
+  ...Array.from(folders, engineFile),
+  ENGINE_REGISTRY,
+  ENGINE_SOURCE,
+];
+
 /** The list of the extensions of an application, which it hands to `ExtensionsModule`. */
 export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
   const imports: string[] = [];
   const entries: string[] = [];
   const calls: string[] = [];
+  const constants: string[] = [];
+  let runs = false;
   for (const [slug, locked] of Object.entries(lock.extensions).sort(([a], [b]) =>
     a < b ? -1 : 1,
   )) {
@@ -65,6 +92,35 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
       functions.push(`  ${nodeFunction(node.file)}: ${name},`);
       return `${JSON.stringify(nodeName(node.file))}: ${name}`;
     });
+    const events: string[] = [];
+    const declared = (locked.events ?? []).map(({ file, label }) => {
+      const name = local();
+      const constant = eventConstant(slug, file);
+      const key = `${slug}.${eventName(file)}`;
+      imports.push(`import ${name} from "${moduleOf(slug, file)}";`);
+      // One a release dropped is no longer sent: only the workflows still on it need it declared.
+      if (!file.startsWith(KEPT_IN_PACKAGE)) {
+        events.push(`${JSON.stringify(eventName(file))}: ${name}`);
+      }
+      constants.push(
+        `/** ${label.replaceAll("*/", "* /")}: sent by ${locked.id}. */`,
+        `export const ${constant} = engineEvent(${JSON.stringify(key)}, ${name});`,
+      );
+      return constant;
+    });
+    const workflows = (locked.workflows ?? []).map(({ file }) => {
+      const name = local();
+      imports.push(`import ${name} from "${moduleOf(slug, file)}";`);
+      return `${JSON.stringify(workflowName(file))}: ${name}`;
+    });
+    runs ||= workflows.length > 0;
+    const answers = (locked.answers ?? [])
+      .filter(({ service }) => lock.services?.[service] === slug)
+      .map(({ file }) => {
+        const name = local();
+        imports.push(`import ${name} from "${moduleOf(slug, file)}";`);
+        return name;
+      });
     if (functions.length > 0) {
       calls.push(
         "",
@@ -86,19 +142,64 @@ export function appRegistry(lock: Lock, folder: string, hasDatabase: boolean) {
         `    providers: [${providers.join(", ")}],`,
         ...(nodes.length > 0 ? [`    nodes: { ${nodes.join(", ")} },`] : []),
         ...(hooks.length > 0 ? [`    hooks: [${hooks.join(", ")}],`] : []),
+        ...(events.length > 0 ? [`    events: { ${events.join(", ")} },`] : []),
+        ...(answers.length > 0 ? [`    answers: [${answers.join(", ")}],`] : []),
+        ...(locked.allows?.length ? [`    allows: ${JSON.stringify(locked.allows)},`] : []),
+        ...(declared.length > 0
+          ? [`    modules: [eventsModule([${declared.join(", ")}], ENGINE_PARTS)],`]
+          : []),
+        ...(workflows.length > 0
+          ? [
+              `    workflows: (own) => workflowsModule(own, { ${workflows.join(", ")} }, WORKFLOW_PARTS),`,
+            ]
+          : []),
         `    overrides: ${JSON.stringify(locked.overrides)},`,
+        ...(locked.baseAddress ? [`    baseAddress: ${JSON.stringify(locked.baseAddress)},`] : []),
         ...(uses.length > 0 ? [`    uses: ${JSON.stringify(uses)},`] : []),
         "  },",
       ].join("\n"),
     );
   }
+  // What the code of the project answers, beside the extensions: it is given to them the same way.
+  const own = Object.entries(lock.services ?? {})
+    .filter(([, who]) => who === PROJECT_ANSWERS && entries.length > 0)
+    .map(([service]) => service)
+    .sort();
+  for (const service of own) {
+    imports.push(`import ${service}Answer from "#src/${service}.answer";`);
+  }
+  if (own.length > 0) {
+    const answers = own.map((service) => `${service}Answer`).join(", ");
+    entries.push(
+      `  { slug: ${JSON.stringify(PROJECT_ANSWERS)}, settings: {}, answers: [${answers}] },`,
+    );
+  }
+  const bound = constants.length > 0;
+  const fromSdk = [
+    ...(bound ? ["engineEvent", "eventsModule"] : []),
+    ...(runs ? ["workflowsModule"] : []),
+  ];
+  const fromEngine = [...(bound ? ["emit"] : []), ...(runs ? ["sleep", "step", "stepInfo"] : [])];
   return [
     "// Written by the tool from neithly-studio.extensions.json (ADR 0051), again on each install, update",
     "// or removal of an extension: change the extensions from the console, not here.",
     `import { type InstalledExtension, ${calls.length > 0 ? "nodeCalls, " : ""}nodeRunner } from "@repo/extension-sdk/nestjs";`,
+    ...(bound || runs
+      ? [
+          `import { ${fromSdk.join(", ")} } from "@repo/extension-sdk/workflow";`,
+          `import { ${fromEngine.join(", ")} } from "@repo/workflow";`,
+        ]
+      : []),
     ...(hasDatabase ? [`import { DB } from "#src/database";`] : []),
+    ...(runs ? [`import { Workflow } from "#src/workflows/workflow.decorator";`] : []),
+    ...(bound ? [`import { ENGINE, WorkflowsModule } from "${ENGINE_MODULE}";`] : []),
     ...imports,
     "",
+    // Before the list, whose modules declare them to the engine.
+    ...(runs ? ["const WORKFLOW_PARTS = { Workflow, sleep, step, stepInfo };", ""] : []),
+    ...(bound
+      ? ["const ENGINE_PARTS = { ENGINE, WorkflowsModule, emit };", "", ...constants, ""]
+      : []),
     "export const EXTENSIONS: InstalledExtension[] = [",
     ...entries,
     "];",
@@ -141,6 +242,31 @@ export const nestjsSocket: Socket = (lock, folder, read) => {
     path: `apps/${folder}/src/extensions.ts`,
     content: appRegistry(lock, folder, hasDatabase),
   };
+  // What a kind alone cannot tell: an API may have been made without the engine, or before it.
+  const here = Object.values(lock.extensions).filter((locked) => locked.apps.includes(folder));
+  const calls = here.some((locked) => (locked.calls ?? []).length > 0);
+  const needs = here.find((locked) =>
+    [locked.events, locked.workflows, locked.calls].some((list) => (list ?? []).length > 0),
+  );
+  // The engine of the project is its own copy of `packages/workflow`: a call needs `callWorkflow`,
+  // which a project generated before it lacks, though it has `forFeature`.
+  if (
+    needs &&
+    (!read(engineFile(folder))?.includes("static forFeature(") ||
+      (calls && !read(ENGINE_SOURCE)?.includes("callWorkflow")))
+  ) {
+    return {
+      files: [list],
+      problem: messageText({ code: "noEngine", folder, id: needs.id }),
+    };
+  }
+  const scheduled = here.find((locked) =>
+    (locked.workflows ?? []).some(({ scheduled }) => scheduled),
+  );
+  // An engine from before ADR 0077: its type refuses `schedule`, and nothing would start it.
+  if (scheduled && !/\bschedule\?:\s*string/.test(read(ENGINE_REGISTRY) ?? "")) {
+    return { files: [list], problem: messageText({ code: "noSchedules", id: scheduled.id }) };
+  }
   const path = `apps/${folder}/src/app.module.ts`;
   const module = read(path);
   if (module === undefined) {

@@ -34,7 +34,7 @@ import type {
   repositoryHostChoiceSchema,
   remoteSchema,
 } from "@repo/schemas";
-import { FAILED_DEPENDENCY, FIXED_ENVIRONMENTS, REPOSITORY_HOSTS } from "@repo/schemas";
+import { FAILED_DEPENDENCY, FIXED_ENVIRONMENTS } from "@repo/schemas";
 import { and, eq, ne } from "drizzle-orm";
 import type { FormatConfig } from "oxfmt";
 import type { z } from "zod";
@@ -60,7 +60,8 @@ import { Formatter } from "#src/projects/repository/formatter";
 import { ignorePatternsOf, isIgnored } from "#src/projects/repository/ignored-paths";
 import { KeyVault, repositoryBinding } from "#src/projects/repository/key-vault";
 import { HostClient, recognizeHost } from "#src/projects/repository/repository-hosts";
-import { refuse } from "#src/refusals";
+import { conventionOf, hostOf, type Row } from "#src/projects/repository/repository-row";
+import { found, missing } from "#src/refusals";
 
 /**
  * The base of the generator, which the bundled API ships next to itself (rspack.config.ts). From
@@ -113,8 +114,6 @@ const isFormatted = (path: string) =>
 
 type FormatSettings = { options: FormatConfig; ignored: string[] };
 
-type Row = typeof repositoriesTable.$inferSelect;
-
 export const PIECE_MARKS: readonly (readonly [Piece, string])[] = [
   ["api", "tooling/rspack-config/package.json"],
   ["database", "packages/db/package.json"],
@@ -123,20 +122,6 @@ export const PIECE_MARKS: readonly (readonly [Piece, string])[] = [
   ["github", CI_FILES.github],
   ["gitlab", CI_FILES.gitlab],
 ];
-
-/** What a row keeps, read back; a pattern lost meanwhile reads as no convention. */
-const conventionOf = (row: Row): CommitConvention =>
-  row.commitConvention === "conventional"
-    ? { kind: "conventional" }
-    : row.commitConvention === "pattern" && row.commitPattern !== null
-      ? { kind: "pattern", pattern: row.commitPattern }
-      : { kind: "none" };
-
-/** The host a row keeps, read back; one this version does not know reads as not recognized. */
-const hostOf = (row: Row) =>
-  (REPOSITORY_HOSTS as readonly string[]).includes(row.host ?? "")
-    ? { kind: row.host as RepositoryHost, chosen: row.hostChosen }
-    : null;
 
 /**
  * The repository of each project: the executor holds it, the platform keeps its address and its
@@ -185,11 +170,13 @@ export class RepositoryService {
   ) {}
 
   private async project(projectId: string) {
-    const [project] = await this.db
-      .select({ id: projectsTable.id, name: projectsTable.name, slug: projectsTable.slug })
-      .from(projectsTable)
-      .where(eq(projectsTable.id, projectId));
-    if (!project) throw refuse.notFound("no_such_project", "No such project");
+    const project = found(
+      await this.db
+        .select({ id: projectsTable.id, name: projectsTable.name, slug: projectsTable.slug })
+        .from(projectsTable)
+        .where(eq(projectsTable.id, projectId)),
+      "project",
+    );
     return project;
   }
 
@@ -216,12 +203,20 @@ export class RepositoryService {
     return { ...row, remoteUrl: row.remoteUrl };
   }
 
+  /** Takes back a workspace made for a request that failed; one left behind is logged. */
+  private async forgetWorkspace(projectId: string) {
+    await this.executor.deleteWorkspace(projectId).catch((error: unknown) => {
+      this.logger.warn(`The workspace of ${projectId} was not deleted: ${messageOf(error)}`);
+    });
+  }
+
   /** The token of the remote, opened for the one request that needs it. */
   private token(row: Row) {
     if (row.token === null || row.remoteUrl === null) return undefined;
     try {
       return this.vault.open(row.token, repositoryBinding(row.projectId, row.remoteUrl));
-    } catch {
+    } catch (error) {
+      this.logger.warn(`The token of ${row.projectId} does not open: ${messageOf(error)}`);
       throw new ExecutorError(
         FAILED_DEPENDENCY,
         "remote_auth",
@@ -544,7 +539,7 @@ export class RepositoryService {
           ? await this.executor.linkRemote(projectId, body.remote)
           : await this.executor.describeWorkspace(projectId);
       } catch (error) {
-        await this.executor.deleteWorkspace(projectId).catch(() => undefined);
+        await this.forgetWorkspace(projectId);
         throw error;
       }
     }
@@ -615,9 +610,9 @@ export class RepositoryService {
       if (isUniqueViolation(error)) {
         throw new ExecutorError(409, "workspace_exists", "The project has a repository already");
       }
-      await this.executor.deleteWorkspace(projectId).catch(() => undefined);
+      await this.forgetWorkspace(projectId);
       // The project went meanwhile, and its workspace with it.
-      if (isForeignKeyViolation(error)) throw refuse.notFound("no_such_project", "No such project");
+      if (isForeignKeyViolation(error)) throw missing("project");
       throw error;
     }
   }

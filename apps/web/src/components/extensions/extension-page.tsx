@@ -1,3 +1,4 @@
+import { readChangelog } from "@repo/extensions/changelog";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
@@ -36,6 +37,7 @@ import {
 import { AddModuleDialog } from "#src/components/extensions/add-module-dialog";
 import { DependenciesTab } from "#src/components/extensions/dependency-set";
 import { ExtensionMark, TierBadge, UnlistedTag } from "#src/components/extensions/extension-look";
+import { targetsText } from "#src/components/extensions/extension-names";
 import {
   Part,
   Row,
@@ -45,8 +47,13 @@ import {
   useExtensionsChanged,
 } from "#src/components/extensions/extension-parts";
 import { extensionRefusal } from "#src/components/extensions/extension-refusal";
+import { ExtensionSettingsTab } from "#src/components/extensions/extension-settings-tab";
 import { Install, InstallingTag } from "#src/components/extensions/listed-install";
-import { listingOf, type MarketplaceItem } from "#src/components/extensions/listing";
+import {
+  listingOf,
+  type MarketplaceItem,
+  withListedIcon,
+} from "#src/components/extensions/listing";
 import {
   MaintenanceNotice,
   MaintenanceTag,
@@ -69,6 +76,7 @@ import { Tooltip } from "#src/components/ui/tooltip";
 import { VersionList, type VersionRow } from "#src/components/version-list";
 import { AdminsOnly, WritersOnly } from "#src/components/writers-only";
 import { type ExtensionPageTab } from "#src/lib/address/tabs";
+import { apiAddress } from "#src/lib/api-address";
 import { extensionsLink } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
 import { day } from "#src/lib/time";
@@ -198,6 +206,16 @@ function Loaded({
       label: t("page.tabs.brings"),
       content: <Brings extension={extension} listed={listed} />,
     },
+    // What the extension has on a branch of the project: its applications, settings and services.
+    ...(extension?.type === "module" && project !== undefined
+      ? [
+          {
+            value: "settings" as const,
+            label: t("page.tabs.settings"),
+            content: <ExtensionSettingsTab extension={extension} project={project} />,
+          },
+        ]
+      : []),
     {
       value: "dependencies" as const,
       label: t("page.tabs.dependencies"),
@@ -252,7 +270,7 @@ function Loaded({
       <header className="flex min-w-0 flex-col gap-3">
         {banner !== undefined && !bannerBroken && (
           <img
-            src={banner}
+            src={apiAddress(banner)}
             alt=""
             onError={() => setBannerBroken(true)}
             className="aspect-[4/1] w-full rounded-lg border object-cover"
@@ -261,7 +279,7 @@ function Loaded({
         <div className={cn("flex min-w-0 flex-wrap items-start gap-4", withBanner && "-mt-8")}>
           {extension ? (
             <ExtensionMark
-              extension={extension}
+              extension={withListedIcon(extension, listing)}
               className={cn(
                 "size-14 [&_svg]:size-7",
                 withBanner && "size-16 rounded-xl border-4 border-background",
@@ -538,7 +556,7 @@ function Brings({
                     language: extension.language,
                     family: t(`family.${extension.family}`),
                   })
-                : t("panel.module", { targets: extension.targets.join(", ") })}
+                : t("panel.module", { targets: targetsText(extension.targets) })}
           </li>
           {extension !== undefined && (
             <li className="flex items-center gap-2 text-muted-foreground">
@@ -599,6 +617,36 @@ function Brings({
   );
 }
 
+const NoNotes = () => {
+  const { t } = useTranslation("extensions");
+  return <span className="text-muted-foreground">{t("page.versionDetail.noNotes")}</span>;
+};
+
+/** What the changelog says of one version: the registry gives its address, the API its text. */
+function VersionNotes({ listed, version }: { listed: MarketplaceItem; version: string }) {
+  const { t, i18n } = useTranslation("extensions");
+  const docs = useReadMarketplaceDocs(
+    listed.key,
+    { version, language: i18n.language.slice(0, 2) },
+    { query: { retry: false } },
+  );
+  if (docs.data === undefined) {
+    return (
+      <span className="text-muted-foreground">
+        {t(docs.isError ? "page.versionDetail.notesFailed" : "page.versionDetail.notesLoading")}
+      </span>
+    );
+  }
+  const note = readChangelog(docs.data.changelog ?? "").find((each) => each.version === version);
+  if (note === undefined) return <NoNotes />;
+  return (
+    <Readme
+      source={note.text}
+      repository={githubRepository(`https://github.com/${listed.repository}`)}
+    />
+  );
+}
+
 /** The versions the marketplace lists, with the one installed; the update of one it does not list. */
 function Versions({
   extension,
@@ -647,12 +695,9 @@ function Versions({
         <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
           <Fact term={t("page.versionDetail.notes")} stacked>
             {version.docs.changelog ? (
-              <Readme
-                source={version.docs.changelog}
-                repository={githubRepository(`https://github.com/${listed.repository}`)}
-              />
+              <VersionNotes listed={listed} version={version.version} />
             ) : (
-              <span className="text-muted-foreground">{t("page.versionDetail.noNotes")}</span>
+              <NoNotes />
             )}
           </Fact>
           {installed !== undefined && version.version !== installed && (

@@ -78,10 +78,13 @@ describe("building the plans of a module", () => {
     );
   });
 
-  it("leaves the types of the author's editor in their folder", () => {
+  it("leaves what the author's folder has for itself in it: its types, its lockfile, its tests' settings", () => {
     const built = buildPlans(definition, {
       ...BASIC_AUTH,
-      "neithly.d.ts": "declare module '@neithly/sdk' {}\n",
+      "package-lock.json": "{}\n",
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+      "vitest.config.ts": "export default {};\n",
+      "neithly.d.ts": "declare module '@neithly-com/sdk' {}\n",
     });
     expect(built.plans).toEqual(buildPlans(definition, BASIC_AUTH).plans);
   });
@@ -132,6 +135,48 @@ describe("building the plans of a module", () => {
     ]);
   });
 
+  it("asks for the packages of the author's package.json, but the SDK and what only they use", () => {
+    const built = (manifest: unknown) =>
+      buildPlans(
+        { id: "alice/mails" },
+        {
+          "package.json": typeof manifest === "string" ? manifest : JSON.stringify(manifest),
+          "src/a.ts": "",
+        },
+      );
+    const { plans, problems } = built({
+      dependencies: { nodemailer: "^7.0.0", "@neithly-com/sdk": "^1.0.0", "@aws/sign": "~1.2.0" },
+      devDependencies: { vitest: "^5.0.0" },
+    });
+    expect(plans[0]!.plan.operations).toEqual([
+      { op: "files", paths: ["src/a.ts"] },
+      { op: "dependency", catalog: { "@aws/sign": "~1.2.0", nodemailer: "^7.0.0" } },
+    ]);
+    expect(planSchema.safeParse(plans[0]!.plan).success).toBe(true);
+    expect(problems).toEqual([]);
+    expect(built({ devDependencies: { vitest: "^5.0.0" } }).plans[0]!.plan.operations).toHaveLength(
+      1,
+    );
+
+    for (const range of [
+      "file:../mails",
+      "workspace:*",
+      "*",
+      "latest",
+      ">=1.0.0 <2.0.0",
+      "^1.0.0\n",
+      7,
+    ]) {
+      expect(built({ dependencies: { nodemailer: range } }).problems).toEqual([
+        `package.json: nodemailer is asked as ${JSON.stringify(range)}; write its versions as ^1.2.0, ~1.2.0 or 1.2.0`,
+      ]);
+    }
+    expect(built({ dependencies: { NodeMailer: "^7.0.0" } }).problems).toEqual([
+      "package.json: NodeMailer is not the name of an npm package",
+    ]);
+    expect(built("{").problems).toEqual(["package.json cannot be read"]);
+  });
+
   it("plans a check for each file ending .check.ts", () => {
     const { plans, problems } = buildPlans(
       { id: "alice/rules" },
@@ -162,6 +207,83 @@ describe("building the plans of a module", () => {
       "src/basic.provider.ts: its kind and its name are not written as strings",
       "src/shout.node.ts: its category is not written as a string",
       "src/hello.route.ts: its method and its path are not written as strings",
+    ]);
+  });
+});
+
+describe("the events of an extension", () => {
+  const built = (text: string) => buildPlans({ id: "acme/stripe" }, { "src/paid.event.ts": text });
+  const PAID = `import { event } from "@neithly-com/sdk";
+import { z } from "zod";
+export default event("Payment received", { label: z.string() });
+`;
+
+  it("are in the plan with the text shown", () => {
+    const { plans, problems } = built(PAID);
+    expect(problems).toEqual([]);
+    expect(plans[0]!.plan.operations).toContainEqual({
+      op: "event",
+      file: "src/paid.event.ts",
+      label: "Payment received",
+    });
+  });
+
+  it("are said when they cannot be read, or lean on another file", () => {
+    expect(built(PAID.replace('"Payment received"', "TITLE")).problems).toEqual([
+      expect.stringMatching(/^src\/paid\.event\.ts: no export default event/),
+    ]);
+    expect(built(`import { money } from "./money";\n${PAID}`).problems).toEqual([
+      expect.stringMatching(/^src\/paid\.event\.ts: it imports \.\/money/),
+    ]);
+  });
+});
+
+describe("the workflows of an extension", () => {
+  const FILES = {
+    "src/events/paid.event.ts": `import { event } from "@neithly-com/sdk";
+import { z } from "zod";
+export default event("Payment received", { label: z.string() });
+`,
+    "src/thank-customer.workflow.ts": `import { workflow } from "@neithly-com/sdk";
+import paid from "./events/paid.event";
+export default workflow("Thank the customer", { on: paid }, async ({ step }) => {
+  await step("Send the receipt", () => 1);
+});
+`,
+  };
+
+  it("are in the plan with what starts them", () => {
+    const { plans, problems } = buildPlans(
+      { id: "acme/stripe" },
+      {
+        ...FILES,
+        "src/clean.workflow.ts": `import { workflow } from "@neithly-com/sdk";
+export default workflow("Clean up", { every: "day at 8:00", timezone: "Europe/Paris" }, () => 1);
+`,
+      },
+    );
+    expect(problems).toEqual([]);
+    expect(plans[0]!.plan.operations.filter(({ op }) => op === "workflow")).toEqual([
+      {
+        op: "workflow",
+        file: "src/clean.workflow.ts",
+        label: "Clean up",
+        every: "day at 8:00",
+        timezone: "Europe/Paris",
+      },
+      {
+        op: "workflow",
+        file: "src/thank-customer.workflow.ts",
+        label: "Thank the customer",
+        on: "paid",
+      },
+    ]);
+  });
+
+  it("are said when the event that starts them is left out of the plan", () => {
+    const { problems } = buildPlans({ id: "acme/stripe", exclude: ["src/events/**"] }, FILES);
+    expect(problems).toEqual([
+      "src/thank-customer.workflow.ts: it starts on src/events/paid.event.ts, which is not among its files",
     ]);
   });
 });

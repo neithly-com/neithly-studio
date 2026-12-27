@@ -115,6 +115,7 @@
       "built_in": "L'outil a déjà ce type d'application.",
       "id_taken": "Une extension de cet identifiant vient d'un autre dépôt.",
       "kind_taken": "Un type d'application de ce nom vient d'une autre extension.",
+      "registry_unavailable": "Le registre des extensions ne répond pas. Réessayez dans un instant.",
       "tool_too_old": "Cette extension demande une version plus récente de l'outil : mettez d'abord l'outil à jour."
     },
     "compatible": "Installer plutôt la {{version}}, que cette version de l'outil accepte",
@@ -128,11 +129,31 @@
       "other": "L'import a échoué : {{reason}}"
     }
   },
+  "settingsTab": {
+    "protectedTag": "protégée",
+    "installedOn": "Installée sur {{branch}}",
+    "read": "Version {{version}} · réglages lus sur la branche",
+    "notThere": "{{name}} n'est pas sur {{branch}} : choisissez la branche où elle est ajoutée.",
+    "protected": "{{branch}} est protégée : ses réglages se lisent ici, ils se modifient sur une autre branche.",
+    "changed_one": "{{count}} réglage modifié.",
+    "changed_many": "{{count}} réglages modifiés.",
+    "changed_other": "{{count}} réglages modifiés.",
+    "pending_one": "{{count}} réglage modifié · {{files}} fichiers seraient réécrits en brouillons sur {{branch}}, rien n'est commité.",
+    "pending_many": "{{count}} réglages modifiés · {{files}} fichiers seraient réécrits en brouillons sur {{branch}}, rien n'est commité.",
+    "pending_other": "{{count}} réglages modifiés · {{files}} fichiers seraient réécrits en brouillons sur {{branch}}, rien n'est commité.",
+    "done": "Appliqué en brouillons sur {{branch}}.",
+    "apply": "Appliquer en brouillons",
+    "installedVersion": "Cette branche a la version {{installed}}, et cet outil la {{version}} : mettez-la à jour sur la branche pour changer ses applications et ses réglages.",
+    "unread": "Les extensions de la branche n'ont pas pu être lues.",
+    "services": "Services autorisés",
+    "kept": "Pour la retirer d'une application, retirez-la du projet, puis ajoutez-la à celles qui la gardent."
+  },
   "add": {
     "pickApps": "Choisissez au moins une application pour voir ce que le module écrit.",
     "open": "Ajouter aux applications de {{project}}",
     "openProject": "Ouvrez un projet pour ajouter ce module à ses applications.",
     "title": "Ajouter {{name}} à {{project}}",
+    "titleUpdate": "Mettre à jour {{name}} dans {{project}}",
     "reading": "Lecture des applications du projet…",
     "unread": "Les applications du projet n'ont pas pu être lues. Réessayez dans un instant.",
     "apps": "Applications ({{targets}})",
@@ -144,9 +165,15 @@
     "preview": "Ce qu'il écrit",
     "previewing": "Lecture de ce que le module écrirait…",
     "previewFailed": "Ce que le module écrirait n'a pas pu être lu : {{reason}}",
-    "files": "{{added}} fichiers ajoutés, {{changed}} modifiés et {{removed}} retirés, en brouillons sur {{branch}}.",
-    "hooks": "Se branche sur :",
-    "hookDetails": "{{hook}} ({{details}})",
+    "filesAdded_one": "{{count}} fichier ajouté",
+    "filesAdded_many": "{{count}} fichiers ajoutés",
+    "filesAdded_other": "{{count}} fichiers ajoutés",
+    "filesChanged_one": "{{count}} modifié",
+    "filesChanged_many": "{{count}} modifiés",
+    "filesChanged_other": "{{count}} modifiés",
+    "filesRemoved_one": "{{count}} retiré",
+    "filesRemoved_many": "{{count}} retirés",
+    "filesRemoved_other": "{{count}} retirés",
     "hookAfter": "après {{names}}",
     "hookBefore": "avant {{names}}",
     "hookPoints": {
@@ -154,11 +181,6 @@
       "nestjsModuleNote": "peut tout modifier dans l'API",
       "apiRequest": "chaque requête de l'API"
     },
-    "tables": "Tables :",
-    "routes": "Routes :",
-    "env": "Variables :",
-    "dependencies": "Paquets :",
-    "allFiles": "Voir tous les fichiers",
     "change": {
       "added": "+",
       "changed": "~",
@@ -170,14 +192,18 @@
     "done": "{{name}} est ajouté en brouillons sur {{branch}}. Rien n'est commité : relisez les changements dans l'éditeur, puis commitez-les. Une table qu'il ajoute est créée par la migration que l'outil écrit à la fusion.",
     "openBranch": "Ouvrir la branche dans l'éditeur",
     "noRepository": "Reliez d'abord un dépôt au projet : un module s'ajoute sur une de ses branches.",
+    "allProtected": "Toutes les branches du dépôt sont protégées, et une branche protégée ne reçoit pas de module : créez d'abord une autre branche.",
     "confirmUpdate": "Mettre à jour en brouillons",
     "update": "La version {{from}} est sur {{branch}} : ceci la met à jour en {{to}}. Les fichiers que vous avez modifiés gardent vos changements.",
     "sameVersion": "La version {{version}} est déjà sur {{branch}} : ceci applique les réglages choisis.",
     "conflicts_one": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichier : il est écrit avec les deux, à régler dans l'éditeur avant de fusionner la branche.",
     "conflicts_other": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichiers : ils sont écrits avec les deux, à régler dans l'éditeur avant de fusionner la branche.",
     "conflicts_many": "Vous et la nouvelle version avez modifié les mêmes lignes de {{count}} fichiers : ils sont écrits avec les deux, à régler dans l'éditeur avant de fusionner la branche.",
-    "tablesHint": "Renommez une table ou une colonne si son nom est pris ou ne vous convient pas. Seul le nom dans la base change : le code du module continue de fonctionner.",
-    "tableName": "Nom dans la base",
+    "tablesHint": "Seul le nom dans la base change : le code de l'extension continue de fonctionner.",
+    "tableName": "Nom de la table",
+    "columnKey": "Colonne",
+    "columnType": "Genre",
+    "columnName": "Nom dans la base",
     "columns_one": "{{count}} colonne",
     "columns_many": "{{count, number}} colonnes",
     "columns_other": "{{count}} colonnes",
@@ -215,7 +241,60 @@
     "updateTogetherHint": "{{names}}. Un seul jeu de brouillons.",
     "stay": "Rester sur la version {{version}}",
     "stayHint": "Aucun changement.",
-    "updateRefused": "Mise à jour refusée. Rien n'est écrit : la version {{version}} reste dans le projet, la raison est ci-dessous."
+    "updateRefused": "Mise à jour refusée. Rien n'est écrit : la version {{version}} reste dans le projet, la raison est ci-dessous.",
+    "steps": {
+      "where": "Où l'ajouter",
+      "settings": "Réglages",
+      "tables": "Tables",
+      "brings": "Ce qu'elle apporte"
+    },
+    "stepsLabel": "Étapes de l'ajout",
+    "back": "Retour",
+    "next": "Continuer",
+    "brings": {
+      "files": "Fichiers",
+      "hooks": "Se branche sur",
+      "tables": "Tables",
+      "routes": "Routes",
+      "env": "Variables",
+      "packages": "Paquets"
+    },
+    "updateTitle": "Mettre à jour {{name}} de {{from}} à {{to}}",
+    "baseAddress": "Adresse de base",
+    "baseHint": "Toutes les routes de l'extension répondent sous cette adresse, après le préfixe du projet. L'adresse d'une seule route reste modifiable ensuite.",
+    "baseWrong": "Une adresse de base commence par une barre oblique et contient des lettres, des chiffres, des tirets et des tirets bas, séparés par des barres obliques, par exemple /facturation.",
+    "alerts_one": "{{count}} à regarder",
+    "alerts_many": "{{count}} à regarder",
+    "alerts_other": "{{count}} à regarder",
+    "taken": {
+      "title_one": "Une route du projet répond déjà à cette adresse",
+      "title_many": "Des routes du projet répondent déjà à ces adresses",
+      "title_other": "Des routes du projet répondent déjà à ces adresses",
+      "line": "{{route}} est déjà servie par le projet, dans {{file}} : celle de l'extension ne serait jamais appelée. Changez l'adresse de base, par exemple /stripe.",
+      "tag": "Déjà prise",
+      "note": "Déjà servie par {{file}}"
+    },
+    "baseHintPrefix": "Toutes les routes de l'extension répondent sous cette adresse, après le préfixe {{prefix}} du projet. L'adresse d'une seule route reste modifiable ensuite.",
+    "baseKept": "Conservée depuis l'ajout : une mise à jour ne la change pas. L'adresse d'une seule route reste modifiable.",
+    "addressChanges": {
+      "title_one": "L'adresse des routes de {{count}} extension change",
+      "title_many": "L'adresse des routes de {{count}} extensions change",
+      "title_other": "L'adresse des routes de {{count}} extensions change",
+      "extension": "Extension",
+      "before": "Avant",
+      "after": "Après",
+      "routes_one": "{{count}} route",
+      "routes_many": "{{count}} routes",
+      "routes_other": "{{count}} routes",
+      "why_update": "Ce projet a le préfixe {{prefix}} : en mettant à jour, les routes de toutes ses extensions répondent sous ce préfixe. Les applications qui les appellent doivent changer d'adresse.",
+      "stay_update": "Vous pouvez rester sur la version actuelle : rien n'est écrit.",
+      "why_remove": "Ce projet a le préfixe {{prefix}} : une fois l'extension retirée, les routes des autres extensions répondent sous ce préfixe. Les applications qui les appellent doivent changer d'adresse.",
+      "why_routes": "Ce projet a le préfixe {{prefix}} : une fois les routes changées, les routes de toutes ses extensions répondent sous ce préfixe. Les applications qui les appellent doivent changer d'adresse.",
+      "stay_remove": "Vous pouvez renoncer : rien n'est écrit tant que vous ne confirmez pas.",
+      "stay_routes": "Vous pouvez renoncer : rien n'est écrit tant que vous ne confirmez pas.",
+      "unchecked": "Le changement d'adresse des autres extensions n'a pas pu être vérifié."
+    },
+    "baseExample": "Exemple : {{route}}"
   },
   "remove": {
     "open": "Retirer de {{project}}",
@@ -326,6 +405,7 @@
       "label": "Parties de la page de {{name}}",
       "docs": "Documentation",
       "brings": "Ce qu'elle apporte",
+      "settings": "Réglages",
       "versions": "Versions",
       "uses": "Applications",
       "source": "Source",
@@ -356,8 +436,15 @@
       "requires": "Extensions demandées",
       "noChange": "Comme la version installée",
       "needs": "Demande",
-      "checks": "Contrôle"
+      "checks": "Contrôle",
+      "notesLoading": "Lecture des notes…",
+      "notesFailed": "Les notes n'ont pas pu être lues."
     }
+  },
+  "community": {
+    "title": "Extension communautaire, écrite par {{author}}",
+    "body": "Son code tourne dans votre application : il peut lire toutes vos données et vos variables secrètes, et les envoyer ailleurs. Ajoutez-la seulement si vous faites confiance à {{author}}.",
+    "read": "Lire son code"
   },
   "maintenance": {
     "chip": "Non maintenue",
@@ -426,8 +513,11 @@
     "scopeUnmarked": "{{path}} est illisible : Portée est installée sans sa marque (scoped).",
     "removedWithChanges": "{{path}} est supprimé avec vos modifications : la nouvelle version ne l'a plus.",
     "catalogKept": "{{package}} : la version {{kept}} du projet est gardée, l'extension demande {{asked}}.",
+    "otherMajor": "{{package}} : le projet utilise {{kept}} et {{extension}} a besoin de {{asked}}, une autre version majeure. Changez d'abord la version du projet.",
+    "settingElsewhere": "Le réglage {{setting}} passe aussi de {{before}} à {{after}} dans {{apps}} : une extension a les mêmes réglages dans tout le projet.",
     "noManifest": "apps/{{folder}} n'a pas de fichier package.json : ajoutez-le d'abord.",
     "tableTaken": "La table {{table}} appartient déjà à {{other}} : choisissez un autre nom.",
+    "tableInProject": "Le projet a déjà une table {{table}}, dans {{path}} : donnez un autre nom à celle de l'extension.",
     "tableTwice": "Deux tables de l'extension s'appellent {{table}} : donnez-leur des noms différents.",
     "notRenamable": "{{table}} : cette table ne peut pas être renommée, car elle n'est pas déclarée comme celles des extensions.",
     "badTableName": "{{table}} : {{name}} n'est pas un nom de table. Utilisez des minuscules, des chiffres et _.",
@@ -472,9 +562,117 @@
     "typedCallsCut": "Certains appels de runExtensionNode peuvent garder cette forme : la recherche dans le projet a été interrompue.",
     "stepStillCalls": "{{path}}, étape {{step}}, appelle encore {{call}} : cet appel échouera sans l'extension.",
     "stillCalls": "{{path}} appelle encore {{call}} : cet appel échouera sans l'extension.",
+    "noEngine": "apps/{{folder}} n'a pas de moteur de workflows, dont {{id}} a besoin pour ses événements ou ses workflows. Ajoutez-lui d'abord les workflows, ou mettez à jour le code de l'outil.",
+    "noSchedules": "Le moteur de workflows du projet ne sait pas démarrer un workflow à heure fixe, ce que demande {{id}}. Mettez d'abord à jour le code de l'outil.",
+    "eventField": "{{name}} {{version}} change {{field}} dans l'événement {{event}}. Un workflow en cours peut encore le lire comme avant : cette version ne peut pas remplacer celle du projet.",
+    "eventContent": "{{name}} {{version}} change le contenu de l'événement {{event}}. Un workflow en cours peut encore le lire comme avant : cette version ne peut pas remplacer celle du projet.",
+    "eventKept": "{{name}} {{version}} n'envoie plus l'événement {{event}}, encore utilisé dans {{files}}. Il reste déclaré, mais ne démarre plus rien.",
+    "eventMaybeKept": "{{name}} {{version}} n'envoie plus l'événement {{event}}, que le projet utilise peut-être encore. Il reste déclaré, mais ne démarre plus rien.",
+    "serviceMissing": "{{id}} demande le service {{service}}, et personne n'y répond dans apps/{{folder}}. Chaque appel échoue tant que vous n'avez pas choisi qui répond dans Réglages du projet, Services.",
+    "serviceNotAllowed": "{{id}} demande le service {{service}}. Chaque appel échoue tant que vous ne l'avez pas autorisé dans Réglages du projet, Services.",
+    "notAsked": "{{id}} ne demande pas le service {{service}}.",
+    "serviceTaken": "{{name}} répond maintenant au service {{service}}, auquel personne ne répondait.",
+    "cannotAnswer": "{{who}} ne répond pas au service {{service}}.",
+    "stillUses": "{{path}} utilise encore l'événement {{event}} : il échouera sans l'extension.",
     "callsCut": "Des appels peuvent manquer à cette liste : la recherche dans le projet a été interrompue.",
     "spellingDropped": "Le projet écrit le même rôle de deux façons : « {{kept}} » est gardée, « {{dropped}} » ne l'est pas. Les personnes qui ont « {{dropped}} » n'auront aucun rôle.",
     "sameRoute": "{{key}} et {{other}} répondraient toutes les deux à {{route}} : donnez-leur des chemins différents.",
     "noRoute": "{{key}} n'a pas de route {{route}}."
+  },
+  "services": {
+    "title": "Services",
+    "name": {
+      "email": "E-mails",
+      "files": "Fichiers",
+      "notify": "Notifications",
+      "ai": "Modèle d'IA"
+    },
+    "does": {
+      "email": "Envoyer un e-mail",
+      "files": "Garder un fichier et le relire",
+      "notify": "Prévenir une personne",
+      "ai": "Poser une question à un modèle"
+    },
+    "allows": {
+      "email": "Envoyer un e-mail depuis votre adresse",
+      "files": "Garder un fichier et le relire",
+      "notify": "Prévenir une personne par votre service de messages",
+      "ai": "Interroger votre modèle, à vos frais"
+    },
+    "refused": {
+      "email": "Refusé : ses e-mails ne partiront pas, et l'erreur renverra à ce réglage.",
+      "files": "Refusé : elle ne pourra ni garder ni relire de fichier.",
+      "notify": "Refusé : ses messages ne partiront pas, et l'erreur renverra à ce réglage.",
+      "ai": "Refusé : ses questions au modèle échoueront."
+    },
+    "nobody": {
+      "email": "Personne n'envoie les e-mails dans ce projet. Vous pouvez ajouter {{name}} quand même, mais ce qui a besoin d'un e-mail échouera, avec un message qui renvoie à ce réglage.",
+      "files": "Personne ne garde les fichiers dans ce projet. Vous pouvez ajouter {{name}} quand même, mais ce qui a besoin d'un fichier échouera, avec un message qui renvoie à ce réglage.",
+      "notify": "Personne n'envoie les notifications dans ce projet. Vous pouvez ajouter {{name}} quand même, mais ce qui a besoin de prévenir une personne échouera, avec un message qui renvoie à ce réglage.",
+      "ai": "Aucun modèle d'IA ne répond dans ce projet. Vous pouvez ajouter {{name}} quand même, mais ce qui a besoin d'un modèle échouera, avec un message qui renvoie à ce réglage."
+    },
+    "before": {
+      "email": "La version {{version}} n'envoyait pas d'e-mail.",
+      "files": "La version {{version}} ne gardait pas de fichier.",
+      "notify": "La version {{version}} n'envoyait pas de notification.",
+      "ai": "La version {{version}} ne se servait pas de votre modèle d'IA."
+    },
+    "intro": "Ce que {{name}} pourra faire avec les services du projet.",
+    "introMany": "Ce que {{names}} pourront faire avec les services du projet.",
+    "more_one": "{{name}} {{version}} demande un service de plus",
+    "more_many": "{{name}} {{version}} demande {{count}} services de plus",
+    "more_other": "{{name}} {{version}} demande {{count}} services de plus",
+    "new": "Nouveau",
+    "by": "Par {{name}}",
+    "byProject": "Par le code du projet",
+    "byNobody": "Personne ne répond",
+    "forExtension": "pour {{name}}",
+    "allow": "{{name}} : {{service}}",
+    "answers": "{{service}} : qui répond",
+    "nobodyChoice": "Personne",
+    "projectChoice": "Code du projet",
+    "elsewhere": "{{name}} répond, mais n'est pas dans {{apps}} : ajoutez-la à cette application, ou choisissez qui répond.",
+    "projectFile": "Votre code répond : complétez {{file}}, ajouté en brouillon.",
+    "page": {
+      "intro": "Ce que les extensions demandent au projet. Choisissez une fois qui répond : toutes les extensions passent par ce choix.",
+      "branch": "Branche",
+      "service": "Service",
+      "who": "Qui répond",
+      "askedBy": "Demandé par",
+      "refused": "Refusé",
+      "loading": "Lecture des services…",
+      "failed": "Les services n'ont pas pu être lus.",
+      "none": "Aucune extension de {{branch}} ne demande de service.",
+      "saved": "C'est écrit en brouillons sur {{branch}} : rien n'est commité.",
+      "open": "Relire dans l'éditeur",
+      "notSaved": "Le choix n'a pas été écrit : {{reason}}",
+      "nobody": "Personne ne répond : chaque appel échoue."
+    }
+  },
+  "updates": {
+    "title": "Noms qui disparaissent",
+    "found": "Ce que l'outil constate",
+    "gone": "N'existe plus en {{version}}",
+    "lost": "Perdu si vous ne faites rien",
+    "kind": {
+      "table": "Table",
+      "column": "Colonne",
+      "variable": "Variable",
+      "setting": "Réglage"
+    },
+    "loss": {
+      "table": "La table et toutes ses lignes, dans chaque environnement",
+      "column": "Ses valeurs, dans chaque environnement",
+      "variable": "Sa valeur : elle n'est plus lue",
+      "setting": "Votre choix : il n'est plus lu"
+    },
+    "rename": "Si c'est un renommage, choisissez « Renommage de… » quand l'outil écrira la migration, et copiez la valeur des variables. L'outil ne renomme rien à votre place.",
+    "notes": "Notes de l'auteur",
+    "speaksOf": "parle de",
+    "more": "Afficher la suite",
+    "silent_one": "L'auteur n'a écrit aucune note pour la version {{versions}}. Demandez-lui si ces noms ont été renommés ou supprimés.",
+    "silent_many": "L'auteur n'a écrit aucune note pour les versions {{versions}}. Demandez-lui si ces noms ont été renommés ou supprimés.",
+    "silent_other": "L'auteur n'a écrit aucune note pour les versions {{versions}}. Demandez-lui si ces noms ont été renommés ou supprimés.",
+    "report": "Signaler un problème"
   }
 }

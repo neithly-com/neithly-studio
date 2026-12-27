@@ -37,7 +37,7 @@ Write a key, and put the words in one file per language:
 
 ## In the editor
 
-`neithly-studio extension init <folder> --id <owner/name>` writes an example that passes `check`: a
+`neithly-studio extension init <folder> --id <owner/name>` (its model `screens`) writes an example that passes `check`: a
 screen, the document it edits, `locales/en.json` and `fr.json` with the same keys, and
 `screens/screen.schema.json` (kept out of the plans: it is for your editor). Start from it.
 
@@ -114,6 +114,18 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   `weight` (0 to 100, on the options of its fields) picks the first step whose `max` is not below it,
   and the scale is the legend. Give each step an `icon` (`eye`, `plus`, `pencil`, `trash`, `check`,
   `circle`, `minus`), drawn in its cells and its legend, so that the tint is not the only sign.
+- `usedBy: { "title", "tool": "permissions" }` on a table adds a last column, « Used by »: where the
+  code of the project asks for the permission each row names (its title, `orders.cancel`). The tool
+  reads it, as it reads the rest of the code (`permissionUses` of the element index, ADR 0020): the
+  names written as strings in `@Requires("…")`, `can("…")`, `canSome("…")`, `assertCan("…")` or
+  `{ permission: "…" }` (the check node), in the controllers and the element files of the branch (a
+  service is not read). The cell draws one icon per kind of place, with a shape of its own: route,
+  workflow, event (a workflow an event starts), scheduled start (a workflow the clock starts) and code
+  (any other file the index reads: a function, an event, a table, a module). Over an icon, a tooltip
+  says the kind and how many files, lists the first three and counts the others ("and 6 others"). A
+  row for which the tool found no use shows a dash that says so, never "unused": the tool does not
+  read every file, so a use may exist elsewhere. The names come from strings only: a constant or a
+  template with `${}` is not read.
 - `layout: "table"` on a `list` draws its items as the rows of a table: the fields of an item side by
   side, their `label` written once as the header of their column (and kept as the accessible name of
   each field), the remove button at the end of the row. The default, `stack`, shows each item as a
@@ -211,7 +223,79 @@ the signed files of its version (`hidden[].version`, from the lock) as drafts of
 a commit, and marks the extra signed-kind files deleted. The bytes come from the copy of the
 extension the tool holds (`EXTENSIONS_DIR`), and a file is written only if its hash is the one the
 registry signs: the registry decides what is official, the store only carries the files. Without a
-registry, a copy of that version or a matching file, it answers 404 and writes nothing.
+registry, a copy of that version or a matching file, it answers 404 and writes nothing. A registry
+past its `validUntil` still vouches for what is shown, but not for a restore: that waits for a fresh
+one. The highest `sequence` accepted is kept in `extension-registry-sequence`, beside the
+extensions directory (`/data` in the image), so that a restart does not let an older signed registry
+back; if the file cannot be written the tool says so in its log and keeps the number in memory. The
+registry, the lock and the files are read by their own keys, so a folder or version named
+`constructor` is unknown, not an error.
+
+## Writing a screen in TypeScript
+
+`@repo/extension-sdk/screens` builds the JSON above from code, with the names of the documents
+checked by the compiler. Both forms give the same screen; `*.screen.json` stays accepted.
+
+```ts
+import {
+  boolean,
+  byColumn,
+  byRow,
+  choice,
+  column,
+  data,
+  grid,
+  list,
+  project,
+  record,
+  screen,
+  shape,
+  string,
+} from "@repo/extension-sdk/screens";
+
+// The file `permissions.json` of the extension: its shape gives the first content and the names.
+const permissions = data("permissions", {
+  roles: list(shape({ id: string(), name: string(), system: boolean() })),
+  rules: record(byRow, record(byColumn, shape({ read: string() }))),
+});
+
+const read = choice(
+  "Read",
+  { icon: "eye", value: ({ row, column }) => permissions.rules[row][column].read },
+  {
+    none: { name: "No rule", state: "none" },
+    granted: { name: "Allowed", tone: "success", weight: 25 },
+  },
+);
+
+export default screen("Permissions", { at: "project", width: "wide" }, [
+  grid(project.tables, { rowTitle: "Table" }, [
+    column(permissions.roles, { badges: { system: "System" } }, [read]),
+  ]),
+]);
+```
+
+- Texts are written as they are shown, in the language of the author; `locales/<language>.json`
+  translates them by their text.
+- `column(list, options, cells)` takes `key` and `title` (fields of the row that hold text) when the
+  rows have no `id` and `name`; `badges` and `bypass` name fields that hold a yes or no.
+- `grid` and `heatmap` take the tables of the project (`project.tables`) or a list with `id` and `name`.
+- `section(title, { description, tone }, children)` and `columns([[...], [...]], { widths: [2, 1] })`.
+- `extend(slot, { title, rank }, body)` is a screen that fills a slot another extension opened.
+- `screenFiles(name, definition)` gives the files the tool reads: the screen and one
+  `<id>.document.json` for each document it uses.
+- Every component of the format can be written this way: `tree(list, { title, detail: (node) => [...] })`
+  (cards nested by a `parent` field, with `removeAlso`, `apart`, `lock`, `menu`), `rowList(list, { item })`
+  (rows of fields, `layout: "table"`), `picker`, `simulate`, `button`, `menu`, `dialog`, `drawer`,
+  `stack({ columns, panel }, children)`, `iff`, `cards`, `multiselect`, `selectFrom` and `choiceGroup`.
+  A new row's id is `generated("p_")`; `byId` and `every` write the `{id}` and `*` of `removeAlso`;
+  `both` is a place with named fields and values by row, column or field.
+- The screens of the permissions extensions (PRs 23 to 26 of the extensions repository) are written again
+  in `packages/extensions/src/written-screens/fixtures/ts/`, and `pr-screens.test.ts` checks that each gives
+  the console the same screen as the JSON written by hand (`fixtures/pr/`, with their English texts). What
+  the format does not know yet (`table.usedBy`) is written by the SDK and dropped by the schema, as it is
+  from the hand-written JSON: the test lists that key, so it fails the day the format learns it and the
+  list has to shrink.
 
 ## Layout and project options
 
@@ -219,7 +303,9 @@ registry, a copy of that version or a matching file, it answers 404 and writes n
   columns; the default (`form`) is a narrow column.
 - `tabs.extend.at` names a slot: each screen another extension plugs there adds one tab after the
   tabs of the component, titled by that screen's own title.
-- `stack` takes `columns` (1 to 3, a grid) and `panel` (drawn as a card). `if` shows its children
+- `stack` takes `columns` (1 to 3, a grid), `widths` (one share per column: `[2, 1]` makes the first
+  twice as wide, from the medium width up) and `panel` (drawn as a card). `section` is a titled
+  block with an optional `description` and a `tone` (`neutral` by default) that colors its edge. `if` shows its children
   only where a document holds the value asked at a path (`document`, `path`, `equals`).
 - A `field` of control `cards` shows its options as cards to choose from (label and hint).
 - `rows: { "tool": "tables" }` leaves out the tables an extension brings (those whose code lives in
@@ -227,8 +313,22 @@ registry, a copy of that version or a matching file, it answers 404 and writes n
 - A `select` field may read its options from the project: `from: { "tool": "tables" }`, or
   `from: { "tool": "columns", "table": "<path of the field that holds the table>" }`. A saved name
   that the database no longer has stays in the list, so that nothing is dropped unsaid.
-- A column made by `each` may carry `badges` (shown where the element holds `true` at `when`), and
-  `startsGroup` draws a line before it, where roles end and profiles begin.
+- A column made by `each` says its `badge` (a path of the element) or, when that gives none, the
+  `badge` of the column, the same for every element (« profile »). Its `badges` entries are shown
+  where the element holds `true` at `when`, or where its key is the value at `keyAt` in the root of
+  the same document (the default role); one of the two, never both.
+- `rows: { document, path, key, title, subtitle }` draws under each title one muted line: the
+  non-empty texts at the paths of `subtitle` joined by `·`. An entry may carry a `text` with
+  `{value}` to say a word before its value (`table {value}`).
+- A table lists, under its own `legend`, the corner marks that other extensions give to its icons
+  through a `choice-group`, once each, with the label of the option that carries them.
+- A `choice` option with `state: "denied"` draws its icon in a muted red, and its tooltip and its
+  name for a screen reader say « refused »: the colour is never the only sign.
+- A column made by `each` may carry `startsGroup`, which draws a line before it, where roles end and
+  profiles begin, and
+  `bypass: { when, text, with? }` replaces its cells with a sentence where the element holds `true` at
+  `when` (a role that passes every rule); `with` names a field of the root of the same document that
+  must hold `true` too (`adminBypass`), so that switching the option off draws the cells again.
 
 - A `tree` with `views: true` offers a switch between the tree and a flat list of the same cards.
 
@@ -277,6 +377,17 @@ update?, delete? }` (`"role"`, or the id of the profile that grants it) and `ref
 turns down]`: the console then draws a "Comes from" column, naming a profile by the label of its
 `profiles` list. Both fields are optional, like `cost`, and the result schema stays closed.
 
+**A user or a group.** `"choose": { "person": { "label", "rows" }, "group"?: { "when", "label", "rows" } }`
+puts a two-position switch "User | Group" above the list under "Who?" (`rows` is a `picker`'s, a
+table of Dev with its label and value columns); `group` is drawn only while the extension its `when`
+names is installed. A group sends `group` in the body of the route and `input.group` to the simulator.
+With a user the counts are exact. With a group a simulator can tell `count: "at-most"` (the rows of
+the members, which the group does not settle) and the table's `scopes: { read?, create?, update?,
+delete?: "group" | "own" }`. With nobody chosen a right the role and profiles do not settle is
+never told in a sentence: the console draws the scope's mark (triangle for the group, square for
+their own rows) and the total (`▲ of 340`), with the explanation in a tooltip and in the accessible
+name. `count: "depends"` is what an older simulator still says; it reads as the same mark.
+
 **Scenarios.** `"scenarios": { "document": "scenarios.json", "path": "scenarios" }` on the `simulate`
 component keeps answers to replay. The document is one per extension, in `data/` and declared as any
 document; the array at `path` holds, in the order they were made, `{ "id", "name", "role",
@@ -314,12 +425,27 @@ node scripts/registry.ts sign --key D:\keys\neithly-registry.key --out registry.
 `--add <key>@<version>=<folder>` signs the screen, document and language files of the package folder
 (`packages/<key>`, the folder an installed extension has in a project) and replaces that version;
 `--previous` keeps the extensions and revocations of the last registry and raises its sequence by one;
-`--revoke <key|key@version>` stops one being official. The output is the file the tool reads,
+`--repository <key>=<owner/repository>:<number>` notes the repository of an extension already added and the
+number GitHub gives it (`gh api repos/<owner>/<repository> --jq .id`), which the tool compares; `--revoke <key|key@version>` stops one being official. The output is the file the tool reads,
 `{ payload, signature }`, and the command prints the public key that verifies it. A file with Windows
 line ends is refused: the tool hashes the text as the project holds it, and every screen would be hidden.
 `archive` is asked by the format but the tool decides by the screen hashes alone and does not check it
 yet: the script writes the hash of the signed list.
 
-The tool reads `EXTENSION_REGISTRY_FILE` (the signed file) and `EXTENSION_REGISTRY_KEY` (the public key,
-base64); with neither, no extension is official. The key is a pair made once: a lost private key means
-a new pair, a new public key in the tool and a new release.
+The public key is in the code of the tool (`packages/extensions/src/official-key.ts`), and an installation
+needs no setting: about every hour it reads `registry.json` beside the index of the marketplace
+(`EXTENSION_REGISTRY_URL`, `off` to read nothing), checks the signature, and keeps the copy as
+`extension-registry.json` beside `EXTENSIONS_DIR`. A read that fails, does not check out or has a lower
+sequence never replaces the kept copy. With no copy yet, `EXTENSION_REGISTRY_BUNDLED` (the registry that
+comes with the image, once one is signed) is used. `EXTENSION_REGISTRY_FILE` reads one file and nothing
+else (no fetch, no kept copy); `EXTENSION_REGISTRY_KEY` replaces the key (tests). To publish: put the
+signed `registry.json` at the root of `neithly-studio-registry`; its Index Action serves it. A lost
+private key means a new pair, a new public key in the tool and a new release.
+
+## Trying an extension in a project (ADR 0105)
+
+`neithly-studio extension dev` (`packages/cli/src/dev.ts`) makes the starter of the tool in
+`.neithly-studio/dev-project`, installs the extension with `planInstallSet` and watches the folder.
+The base of the generator and the runtime files are carried by the bundle (`dev-assets-embedded.ts`,
+swapped by `build.ts`); from the sources they are read from the repository. To run it from the
+repository, the tests call `startDev` with a fake `Command`; `src/bin.ts` needs the bundle.

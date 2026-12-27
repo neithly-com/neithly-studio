@@ -18,6 +18,12 @@ database and of the settings. The SDK itself was three files, one of them of mor
 - **They make the objects `define…()` makes.** What runs a route or a node does not know which
   writing it came from, and the extensions already published keep working unchanged. `define…()`
   stays.
+- **Sign-in, hooks and checks the same way**: `signIn("Email and password", handler)`,
+  `hook.beforeRequest`, `hook.personCreated`, `hook.nestModule(module)` and
+  `check("Rules point to existing roles", handler)`. `signIn` makes an `auth` provider and its name
+  becomes the plan's, in lower case (`email-and-password`); a hook is named by what it is for, and the
+  point (`api.request@1`) is the tool's to know; a check says each fault with `problem(file, message)`
+  rather than returning a list. `build` reads the text of these calls as it reads the others.
 - **The types come from the code.** `body`, `params`, `input` and `output` are typed by what the
   file says. `settings` is typed by `extension.ts`, through one file of the author's folder
   (`neithly.d.ts`, which fills `Register`), and `db` by the import of a table. In a project,
@@ -26,6 +32,13 @@ database and of the settings. The SDK itself was three files, one of them of mor
 - **An error is thrown**, `throw error(404, "No such order")`, and answers with a message and a code
   that stays when the message changes. **What a route gives back is checked** against its `output`
   and cut to it: a column that is not in it never leaves.
+- **A route asks for no role** (#1973): `access` is `public`, `key` or `user`. An author cannot know
+  the names of the roles of a project, so a route that asked for `admin` would refuse everybody
+  where the role is called otherwise. The developer may ask for one in the project, route by route,
+  and `defineRoute` still takes one, for the extensions already published.
+- **Another extension is imported by its id** (#1972):
+  `import { sendMail } from "#extensions/neithly-com/mail"`, and `optional()` takes the same text.
+  Not built yet: #1857.
 - **A folder per subject** in `packages/extension-sdk/src`, with the function an author calls beside
   what runs it. What needs a package a project may lack is an entry of its own (`./table` needs
   Drizzle, `./nestjs` needs Nest), and is copied only where that package is.
@@ -47,6 +60,8 @@ flowchart LR
 - The method and the path in one text, `route("POST /auth/login")`: nothing completes it.
 - Chained calls (`route.post().body().handle()`) and classes with decorators: longer to read, and
   each step is one more thing to know.
+- `@neithly/mail` for the import of another extension: it is not its id, and it is the name of a
+  package of npm, which could belong to somebody else.
 - Types written by a command at each change: one more thing to run, wrong until it is run again.
 
 ## Consequences
@@ -56,7 +71,7 @@ flowchart LR
 - The tool reads sources without running them: `build`, the install and the editor read both
   writings, and make the same plan of the same extension.
 - Two things change in a file as it enters a project: `table("users")` takes its whole name,
-  `basic_auth_users`, and `@neithly/sdk`, the name an author installs the SDK by, becomes
+  `basic_auth_users`, and `@neithly-com/sdk`, the name an author installs the SDK by, becomes
   `@repo/extension-sdk`, the copy the project has. An alias of the package was rejected: the
   applications bundle `@repo/*` only, and would look for the other name once running.
 - The lock says how to read the settings kept in a variable (`variables`, version 5 of the lock). An

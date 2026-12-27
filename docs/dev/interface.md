@@ -51,7 +51,7 @@ forms; this guide says how they look and respond.
   made (`NoWorkflowState`, `components/no-workflow-state.tsx`).
 - Every page that is not a list or a dashboard has one width, `PageBody width="form"` (720 px), and
   is centred beside the sidebar. A form in a tab of a wide page (an application's settings, an
-  extension's tabs) takes the same column (`pageColumn.form`): a form is never stuck to the left.
+  extension's tabs) takes the same column (`pageColumn.form`): a form is never stuck to the left. The exception is the settings tab of an installed extension, which the owner approved aligned to the left under the tabs (mockups R1 to R3): its form shares the left edge of the tabs and the title.
 - A settings page is cut into cards, one per subject (identity, appearance, branch…), each with its
   title; a toggle with its explanation is a bordered row, the switch on the right. A text that only
   says what everyone knows (what an identifier is) is left out.
@@ -105,6 +105,7 @@ forms; this guide says how they look and respond.
   wall of sentences. The heading and the buttons keep 24 px from the blocks, set once in the base.
 - Replacing a draft saved elsewhere is asked like a deletion, and offers the way that loses nothing
   (merge) before it, in the notice and in the dialog (`saved-elsewhere.tsx`).
+- A problem to put right before going on, in a drawer or a form (the required columns an insert lacks), is the `error` `Consequence`: the red block of a dialog with its circle, a sentence, the names as code chips and one button that opens what is left to fill, empty and marked, never a made-up value (`components/organigram/missing-columns.tsx`). Never a line of amber text.
 - The files of a commit are grouped by folder, each one folded or open by a chevron at the right
   of its row (no word beside it, as in the elements), and a file with errors says how many; the
   errors are listed under the message with their file and line (`commit-files.tsx`,

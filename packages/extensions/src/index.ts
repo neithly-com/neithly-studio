@@ -5,6 +5,8 @@
  * languages (FastAPI) come from extensions (`./extension`), which the servers read at startup and
  * pass to the functions here.
  */
+import { CALL_POINT, EVENTS_POINT } from "./event-files";
+import { ANSWERS_POINT } from "./services";
 
 /**
  * What an application is to the console: an API or a web app. It is what the platform keeps of an
@@ -82,7 +84,16 @@ export type AppKind = {
  */
 export type HookPoint = {
   id: `${string}@${number}`;
-  operation: "route" | "provider" | "node" | "table" | "hook";
+  operation:
+    | "route"
+    | "provider"
+    | "node"
+    | "event"
+    | "workflow"
+    | "call"
+    | "answer"
+    | "table"
+    | "hook";
   /** For the operation `provider`, the kind of provider it takes. */
   provider?: string;
   /** The first version of the tool that has it: what an extension that needs it asks for. */
@@ -145,6 +156,9 @@ const nestjs: AppKind = {
     { id: "api.roles@1", operation: "provider", provider: "roles" },
     { id: "api.services@1", operation: "provider", provider: "service" },
     { id: "workflow.nodes@1", operation: "node" },
+    { id: EVENTS_POINT, operation: "event", since: "2026.12.27" },
+    { id: ANSWERS_POINT, operation: "answer", since: "2026.12.28" },
+    { id: CALL_POINT, operation: "call", since: "2026.12.27" },
     {
       id: "nestjs.imports@1",
       operation: "hook",

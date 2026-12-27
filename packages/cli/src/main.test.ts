@@ -1,5 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -432,8 +433,107 @@ describe("neithly-studio extension", () => {
 
     // H11: `init` then `check` said the icon it had named was not there.
     const checked = output();
-    expect(await run(["extension", "check", folder], {}, checked)).toBe(0);
-    expect(checked.text).toBe("The extension passes the first level of the check.\n");
+    expect(await run(["extension", "check", folder, "--level", "files"], {}, checked)).toBe(0);
+    expect(checked.text).toBe("✓ Level 1, the files: passes\n");
+  });
+
+  it.each(["nodes", "sign-in"])(
+    "starts from the model %s, by the names of its author",
+    async (model) => {
+      const folder = join(root, "my-shop");
+      const args = ["extension", "init", folder, "--id", "bob/my-shop", "--model", model];
+      expect(await run(args, {}, output())).toBe(0);
+      const checked = output();
+      expect(await run(["extension", "check", folder, "--level", "files"], {}, checked)).toBe(0);
+
+      const read = (path: string) => readFile(join(folder, path), "utf8");
+      const sources = await readdir(folder, { recursive: true, withFileTypes: true });
+      for (const file of sources.filter((each) => each.isFile() && !each.name.endsWith(".png"))) {
+        const text = await readFile(join(file.parentPath, file.name), "utf8");
+        expect(text, file.name).not.toMatch(/my[-_ ]extension|ada\//i);
+      }
+      // What the author's folder has for itself never enters a project.
+      for (const plan of await readdir(join(folder, "plans"))) {
+        const { paths } = JSON.parse(await read(`plans/${plan}`)).operations[0];
+        expect(paths.every((path: string) => /^src\/(?!.*\.test\.)/.test(path))).toBe(true);
+      }
+      if (model === "sign-in") {
+        expect(JSON.parse(await read("extension.json")).permissions).toEqual({
+          tables: ["my_shop_users"],
+          routes: ["POST /auth/login", "GET /auth/me", "POST /auth/register"],
+          env: ["MY_SHOP_TOKEN_TTL", "MY_SHOP_SECRET"],
+        });
+      }
+    },
+  );
+
+  it("names what is gone since the version before in git, until the changelog explains it", async () => {
+    const folder = join(root, "shop");
+    const read = (path: string) => readFile(join(folder, path), "utf8");
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: folder });
+    const save = () => {
+      git("add", "-A");
+      git("-c", "user.name=a", "-c", "user.email=a@b.c", "commit", "-qm", "a version");
+    };
+    const check = async () => {
+      const io = output();
+      const code = await run(["extension", "check", folder, "--level", "files"], {}, io);
+      return { code, text: io.text };
+    };
+    const args = ["extension", "init", folder, "--id", "bob/shop", "--model", "sign-in"];
+    expect(await run(args, {}, output())).toBe(0);
+    git("init", "-q");
+    save();
+
+    // The version and the tables are those of the code: `build` writes them in the manifest.
+    const module = await read("extension.ts");
+    expect(module).toContain('version: "0.1.0"');
+    await writeFile(join(folder, "extension.ts"), module.replace("0.1.0", "2.0.0"));
+    const file = "src/users.table.ts";
+    await writeFile(join(folder, file), (await read(file)).replace('"users"', '"accounts"'));
+    expect(await run(["extension", "build", folder], {}, output())).toBe(0);
+    // Committed or not, the version compared with is the other one.
+    for (const commit of [() => undefined, save]) {
+      commit();
+      const { code, text } = await check();
+      expect(code).toBe(1);
+      expect(text).toBe(
+        "✗ Level 1, the files: fails\n  ✗ CHANGELOG.md: the table shop_users of 0.1.0 is gone, say under ## 2.0.0 whether it is renamed, with `shop_users` written as code\n",
+      );
+    }
+    await writeFile(
+      join(folder, "CHANGELOG.md"),
+      "## 2.0.0 - 2026-12-26\n\n- The table `users` is now `accounts`: rename it.\n",
+    );
+    expect(await check()).toMatchObject({ code: 0 });
+
+    // A part of the history only, as a CI clones it: said, not taken for a first version.
+    save();
+    execFileSync("git", ["clone", "-q", "--depth=1", `file://${folder}`, join(root, "part")]);
+    const io = output();
+    const checked = ["extension", "check", join(root, "part"), "--level", "files"];
+    expect(await run(checked, {}, io)).toBe(0);
+    expect(io.text).toContain("The git history is shallow");
+  });
+
+  it("names a module whose name holds that of the model", async () => {
+    const folder = join(root, "pro");
+    const args = ["extension", "init", folder, "--id", "bob/my-extension-pro"];
+    expect(await run([...args, "--model", "sign-in"], {}, output())).toBe(0);
+    const { id, permissions } = JSON.parse(await readFile(join(folder, "extension.json"), "utf8"));
+    expect(id).toBe("bob/my-extension-pro");
+    expect(permissions.env).toContain("MY_EXTENSION_PRO_SECRET");
+    expect(await readFile(join(folder, "extension.ts"), "utf8")).toContain(`"${id}"`);
+    expect(await readFile(join(folder, "src/token.provider.ts"), "utf8")).toContain(
+      `"MY_EXTENSION_PRO_SECRET"`,
+    );
+  });
+
+  it("names the models it has when asked for another", async () => {
+    const io = output();
+    const args = ["extension", "init", join(root, "y"), "--id", "bob/y", "--model", "toString"];
+    expect(await run(args, {}, io)).toBe(2);
+    expect(io.errors).toBe("There is no model toString: screens, nodes, sign-in\n");
   });
 
   it("starts with a screen, a document and two languages that the check reads and the editor completes", async () => {
@@ -453,11 +553,11 @@ describe("neithly-studio extension", () => {
       "screens/screen.schema.json",
     );
     const checked = output();
-    expect(await run(["extension", "check", folder], {}, checked)).toBe(0);
+    expect(await run(["extension", "check", folder, "--level", "files"], {}, checked)).toBe(0);
     // A key the screen uses and the English file lacks is named, with the file to write it in.
     await writeFile(join(folder, "locales", "en.json"), "{}\n");
     const broken = output();
-    expect(await run(["extension", "check", folder], {}, broken)).toBe(1);
+    expect(await run(["extension", "check", folder, "--level", "files"], {}, broken)).toBe(1);
     expect(broken.text).toContain("locales/en.json");
   });
 
@@ -502,19 +602,40 @@ describe("neithly-studio extension", () => {
     expect(io.text).not.toContain("✗");
     const read = async (path: string) => JSON.parse(await readFile(join(folder, path), "utf8"));
     const { operations } = await read("plans/hashing=scrypt,registration=true.json");
+    const daily = { every: "day at 8:00", timezone: "Europe/Paris" };
+    const workflow = (name: string, label: string, start: object) => {
+      return { op: "workflow", file: `src/${name}.workflow.ts`, label, ...start };
+    };
     expect(operations.slice(1)).toEqual([
       { op: "table", name: "basic_auth_users", file: "src/users.table.ts" },
       { op: "env", name: "BASIC_AUTH_TOKEN_TTL", default: "3600" },
       { op: "env", name: "BASIC_AUTH_SECRET", secret: true },
       { op: "node", file: "src/hash-password.node.ts", category: "basic-auth" },
       { op: "route", method: "POST", path: "/auth/login", file: "src/login.route.ts" },
+      { op: "route", method: "GET", path: "/auth/me", file: "src/me.route.ts" },
       { op: "route", method: "POST", path: "/auth/register", file: "src/register.route.ts" },
+      { op: "route", method: "GET", path: "/auth/key", file: "src/secret-key.route.ts" },
+      { op: "route", method: "POST", path: "/webhook", file: "src/webhook.route.ts" },
+      { op: "event", file: "src/payment-received.event.ts", label: "Payment received" },
+      workflow("clean-up", "Forget the old accounts", daily),
+      workflow("thank-customer", "Thank the customer", { on: "payment-received" }),
     ]);
     expect(operations[0].paths).not.toContain("neithly.d.ts");
     expect((await read("extension.json")).settings.secret).toMatchObject({
       env: "BASIC_AUTH_SECRET",
       generate: 32,
     });
+
+    // The text of an event is one of the code: its translation is not one too many.
+    await mkdir(join(folder, "locales"), { recursive: true });
+    await writeFile(
+      join(folder, "locales", "fr.json"),
+      JSON.stringify({ "Payment received": "Paiement reçu", "Payment lost": "Paiement perdu" }),
+    );
+    const checked = output();
+    await run(["extension", "check", folder], {}, checked);
+    expect(checked.text).toContain('nothing says "Payment lost" any more');
+    expect(checked.text).not.toContain('nothing says "Payment received"');
   });
 
   it("builds the plans from extension.ts, its conditions run, and the check sees them out of date", async () => {
@@ -541,7 +662,7 @@ export default defineExtension({
       `export default defineRoute({ method: "POST", path: "/greet/shout" });\n`,
     );
     const stale = output();
-    expect(await run(["extension", "check", folder], {}, stale)).toBe(1);
+    expect(await run(["extension", "check", folder, "--level", "files"], {}, stale)).toBe(1);
     expect(stale.text).toContain(
       "✗ plans/loud=false.json is missing: run neithly-studio extension build\n",
     );
@@ -557,7 +678,7 @@ export default defineExtension({
       loud: { type: "boolean", default: false },
     });
     const rebuilt = output();
-    await run(["extension", "check", folder], {}, rebuilt);
+    await run(["extension", "check", folder, "--level", "files"], {}, rebuilt);
     expect(rebuilt.text).not.toContain("settings are not what extension.ts says");
     expect(rebuilt.text).not.toContain("default.json");
     const plan = (key: string) =>

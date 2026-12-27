@@ -24,6 +24,17 @@ class ThingsController {
     return body;
   }
 
+  @Route.get("go", { returns: { redirect: "To elsewhere" } })
+  go() {}
+
+  @Route.get("image", { returns: { raw: "The image" }, errors: { 404: "No image" } })
+  image() {}
+
+  @Route.get("relay", { returns: { relayed: item, id: "Relayed" } })
+  relay() {
+    return { name: "a", more: 1 };
+  }
+
   @Route.delete(":id", { returns: { none: "Gone" }, errors: { 404: "No such thing" } })
   remove() {}
 }
@@ -41,6 +52,15 @@ describe("Route", () => {
     expect(Object.keys(read ?? {})).toEqual(["200"]);
     const make = paths["/things"]?.post?.responses;
     expect(Object.keys(make ?? {}).sort()).toEqual(["201", "403"]);
+    // A redirect says its 302 and no body; a raw answer says its 200 and no schema.
+    expect(Object.keys(paths["/things/go"]?.get?.responses ?? {})).toEqual(["302"]);
+    expect(Object.keys(paths["/things/image"]?.get?.responses ?? {}).sort()).toEqual([
+      "200",
+      "404",
+    ]);
+    // A relayed answer says its 200 and the name of its schema, like a body, without serializing it.
+    const relayed = paths["/things/relay"]?.get?.responses?.["200"];
+    expect(JSON.stringify(relayed)).toContain("#/components/schemas/Relayed");
     const remove = paths["/things/{id}"]?.delete?.responses;
     expect(Object.keys(remove ?? {}).sort()).toEqual(["204", "404"]);
   });

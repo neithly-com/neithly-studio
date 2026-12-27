@@ -8,6 +8,7 @@
 | End to end            | `apps/e2e`, in Chromium, WebKit and Firefox      | `pnpm infra:up`, a build      |
 | Generated project     | `check-project`                                  | Docker, several minutes       |
 | Linux only            | `pnpm test:linux`                                | `pnpm infra:up`               |
+| Screens in images     | `pnpm screens` in `apps/web`, on demand          | Playwright's Chromium         |
 | Desktop application   | `apps/desktop/launch`, Playwright for Electron   | The Electron binary, a screen |
 
 Without Docker (a cloud session, a machine without it), `pnpm infra:local` starts the same Postgres and
@@ -88,9 +89,14 @@ the updater, the user guide, the `Dockerfile` and the files it copies. `bootstra
 reads, goes in the lists of the script. `generated-project` and `check-project` run when the generator,
 the definition, the extensions (`packages/extensions`, `packages/extension-sdk`) or the contract of
 the admin API (`packages/schemas/src/admin.ts`) changes. A change of
-the CI, of `package.json`, of the catalog or of the lockfile runs everything. On `dev`, `ci` and
-`web-tests` run, to fill the cache, and `generated-project` and `check-project`, to check together the
-pull requests that passed apart; on `main`, everything runs.
+the CI, of `package.json`, of the catalog or of the lockfile runs everything. On `dev`, `ci`,
+`web-tests` and `generated-project` run, to fill the cache, unless the merge queue already passed that
+very commit: the job `queue-tested` (`scripts/queue-tested.ts`) looks for a green run of this workflow
+on the branch the queue made for the commit, and finding one skips those three, which the queue ran
+on the same merge. Any other push (a commit the queue did not make, a run still going or red, a lookup
+that fails) runs everything. `check-project` always runs on `dev`, to check together the pull requests
+that passed apart: the queue never runs it. The cache that a skipped run does not save is the price:
+the queue saves its own on a branch that pull requests cannot read. On `main`, everything runs.
 
 The browsers of `web-tests` and `e2e` come with `.github/actions/install-browsers`. Their system
 libraries are Ubuntu packages: when the mirror of the runner does not bring them in 5 minutes, the

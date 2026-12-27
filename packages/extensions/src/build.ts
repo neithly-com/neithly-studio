@@ -1,8 +1,21 @@
 import { matchesGlob } from "node:path";
 
+import { CODE_TOKENS, isComment } from "./code-text";
+import { eventFileProblem, eventLabel } from "./event-files";
 import { slugOf } from "./extension";
-import { HOOK_POINT, type Plan, PLAN_VERSION, type PlanOperation, planKey } from "./plan";
-import { withTablePrefix } from "./short-writing";
+import {
+  HOOK_POINT,
+  npmName,
+  npmRange,
+  type Plan,
+  PLAN_VERSION,
+  type PlanOperation,
+  planKey,
+} from "./plan";
+import { plannedWorkflows } from "./planned-workflows";
+import { sdkImportProblem, serviceAnswered, servicesAsked } from "./services";
+import { providerName, withTablePrefix } from "./short-writing";
+import { nameProblems } from "./table-names";
 
 /**
  * What `neithly-studio extension build` makes of the sources of a module (ADR 0051): a plan per combination
@@ -23,9 +36,13 @@ type Condition = (context: { settings: Record<string, unknown>; target: string }
 /** What `defineExtension` gives, as far as the plans need it. */
 export interface BuildDefinition {
   id: string;
+  /** The language of its texts: English when not said. */
+  language?: string;
   targets?: readonly string[];
   settings?: Record<string, SettingDefinition>;
   include?: Record<string, Condition>;
+  engines?: Record<string, unknown>;
+  permissions?: Record<string, unknown>;
   exclude?: readonly string[];
 }
 
@@ -47,6 +64,13 @@ const NOT_COPIED = [
   "*.md",
   "package.json",
   "tsconfig.json",
+  "vite.config.ts",
+  "vitest.config.ts",
+  // What the install of its author's packages leaves beside them.
+  "package-lock.json",
+  "npm-shrinkwrap.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
   // The types of its author's editor: several extensions compile together in a project, and each
   // would say its own settings (ADR 0096).
   "neithly.d.ts",
@@ -94,11 +118,12 @@ function settingsFor(
 export function manifestSettings(
   settings: BuildDefinition["settings"] = {},
   written: unknown = {},
+  translated: (label: Label) => Label = (label) => label,
 ): Record<string, unknown> {
   const labels = (written ?? {}) as Record<string, { label?: unknown } | undefined>;
   return Object.fromEntries(
     Object.entries(settings).map(([name, definition]) => {
-      const label = definition.label ?? labels[name]?.label;
+      const label = definition.label ? translated(definition.label) : labels[name]?.label;
       return [
         name,
         { ...definition, ...(label === undefined ? {} : { label }) } as Record<string, unknown>,
@@ -117,14 +142,12 @@ function given(text: string, key: string) {
  * values hold (`run: () => ({ body: { order: "last" } })`), nor its comments.
  */
 function ownKeys(text: string, call: string) {
-  const tokens =
-    /\/\/.*|\/\*[^]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|[^]/g;
   let depth = 0;
   let own = "";
-  for (const [token] of text.slice(Math.max(0, text.indexOf(call))).matchAll(tokens)) {
+  for (const [token] of text.slice(Math.max(0, text.indexOf(call))).matchAll(CODE_TOKENS)) {
     if (/^[)\]}]$/.test(token)) depth -= 1;
     // Inside the parenthesis of the call, then the brace of its object.
-    if (depth === 2 && !/^\/[/*]/.test(token)) own += token;
+    if (depth === 2 && !isComment(token)) own += token;
     if (/^[([{]$/.test(token)) depth += 1;
     // Its object ends: what follows, the handler of a short function, says nothing of it.
     if (depth <= 1 && own !== "") break;
@@ -156,6 +179,71 @@ function categoryOf(text: string, slug: string) {
     : (given(ownKeys(text, short), "category") ?? slug);
 }
 
+/**
+ * What `export default signIn("Email and password", …)` (or `roles(…)`) says: the kind of provider
+ * and its name.
+ */
+function shortSignIn(text: string) {
+  const name = /\bexport\s+default\s+(signIn|roles)\s*\(\s*(?:["'`]([^"'`]+)["'`])?/.exec(text);
+  return name
+    ? {
+        kind: name[1] === "roles" ? "roles" : "auth",
+        name: name[2] === undefined ? undefined : providerName(name[2]),
+      }
+    : undefined;
+}
+
+/** The hook point each function of `hook` is for. */
+const SHORT_HOOKS: Record<string, string> = {
+  beforeRequest: "api.request@1",
+  personCreated: "api.person-created@1",
+  nestModule: "nestjs.imports@1",
+};
+
+/**
+ * What `export default hook.beforeRequest({ order: "first" }, …)` says: its point, and the object of
+ * its own keys, the one the call is given (not what its handler holds).
+ */
+function shortHook(text: string) {
+  const call = /\bexport\s+default\s+hook\s*\.\s*(\w+)\s*\(/.exec(text);
+  if (!call) return undefined;
+  // A handler as the only argument is no options object: its body would be read as one.
+  const rest = text.slice(call.index + call[0].length);
+  const options = call[1] === "nestModule" || /^\s*\{/.test(rest);
+  return { at: SHORT_HOOKS[call[1]!], own: options ? ownKeys(text, call[0]) : "" };
+}
+
+/** The names the SDK has: a project holds its own copy, which an install links by itself. */
+const SDK_PACKAGES = new Set(["@neithly-com/sdk", "@repo/extension-sdk"]);
+
+/**
+ * The npm packages the code of an extension needs in a project: the `dependencies` of its author's
+ * `package.json`. What only the author uses is in the `devDependencies`.
+ */
+function neededPackages(text: string | undefined, problems: string[]) {
+  if (text === undefined) return {};
+  let dependencies: unknown;
+  try {
+    ({ dependencies } = JSON.parse(text) as { dependencies?: unknown });
+  } catch {
+    problems.push("package.json cannot be read");
+    return {};
+  }
+  const needed = Object.entries((dependencies ?? {}) as Record<string, unknown>)
+    .filter(([name]) => !SDK_PACKAGES.has(name))
+    .sort(([a], [b]) => byPath(a, b));
+  for (const [name, asked] of needed) {
+    if (!npmName.safeParse(name).success) {
+      problems.push(`package.json: ${name} is not the name of an npm package`);
+    } else if (!npmRange.safeParse(asked).success) {
+      problems.push(
+        `package.json: ${name} is asked as ${JSON.stringify(asked)}; write its versions as ^1.2.0, ~1.2.0 or 1.2.0`,
+      );
+    }
+  }
+  return Object.fromEntries(needed.map(([name, asked]) => [name, String(asked)]));
+}
+
 /** A licence file at the root of a module, whatever its extension. */
 const LICENCE = /^(LICEN[CS]E|COPYING|NOTICE)([-.].*)?$/;
 
@@ -181,6 +269,7 @@ export function buildPlans(
     }
   }
 
+  const catalog = neededPackages(files["package.json"], problems);
   const plans = planCombinations(definition.settings).map((combination): BuiltPlan => {
     const settings = settingsFor(definition.settings, combination);
     const copied = sources.filter((path) =>
@@ -188,8 +277,12 @@ export function buildPlans(
         ([pattern, condition]) => !matchesGlob(path, pattern) || condition({ settings, target }),
       ),
     );
+    problems.push(
+      ...nameProblems(Object.fromEntries(copied.map((path) => [path, files[path]!])), slug),
+    );
     const of = (suffix: string) => copied.filter((path) => path.endsWith(suffix));
     const operations: PlanOperation[] = [{ op: "files", paths: copied }];
+    if (Object.keys(catalog).length > 0) operations.push({ op: "dependency", catalog });
     for (const file of of(".table.ts")) {
       const name = tableName(withTablePrefix(files[file]!, slug));
       if (name === undefined) problems.push(`${file}: no table name written as a string`);
@@ -208,8 +301,9 @@ export function buildPlans(
       }
     }
     for (const file of of(".provider.ts")) {
-      const kind = given(files[file]!, "kind");
-      const name = given(files[file]!, "name");
+      const short = shortSignIn(files[file]!);
+      const kind = short ? short.kind : given(files[file]!, "kind");
+      const name = short ? short.name : given(files[file]!, "name");
       if (kind === undefined || name === undefined) {
         problems.push(`${file}: its kind and its name are not written as strings`);
       } else operations.push({ op: "provider", kind, name, file });
@@ -230,10 +324,32 @@ export function buildPlans(
         operations.push({ op: "route", method: method as "GET", path, file });
       }
     }
+    for (const file of of(".event.ts")) {
+      const label = eventLabel(files[file]!);
+      const problem = eventFileProblem(file, files[file]!);
+      if (label === undefined || label === "") {
+        problems.push(`${file}: no export default event("…", …), its text written as a string`);
+      } else operations.push({ op: "event", file, label });
+      if (problem !== undefined) problems.push(problem);
+    }
+    operations.push(...plannedWorkflows(of(".workflow.ts"), copied, files, problems));
+    for (const file of copied) {
+      const problem = sdkImportProblem(file, files[file]!);
+      if (problem !== undefined) problems.push(problem);
+    }
+    const asked = new Set(copied.flatMap((file) => servicesAsked(file, files[file]!)));
+    for (const service of [...asked].sort()) operations.push({ op: "ask", service });
+    for (const file of of(".answer.ts")) {
+      const service = serviceAnswered(files[file]!);
+      if (service === undefined) {
+        problems.push(`${file}: no export default email.answer({ … }), of a service of the SDK`);
+      } else operations.push({ op: "answer", service, file });
+    }
     for (const file of of(".check.ts")) operations.push({ op: "check", file });
     for (const file of of(".hook.ts")) {
-      const text = ownKeys(files[file]!, "defineHook(");
-      const at = given(text, "at");
+      const short = shortHook(files[file]!);
+      const text = short ? short.own : ownKeys(files[file]!, "defineHook(");
+      const at = short ? short.at : given(text, "at");
       const order = given(text, "order");
       if (at === undefined || !HOOK_POINT.test(at)) {
         problems.push(`${file}: its hook point is not written as a string, as nestjs.imports@1`);

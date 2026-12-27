@@ -50,6 +50,7 @@ import { DEV_MEMORY, DevProcess, killProcessesIn } from "#src/dev/dev-process";
 import { allocatePorts, appId, type DevConfig, devPassword, DevStore } from "#src/dev/dev-store";
 import { type AppEnv, ENV } from "#src/env";
 import { runExtensionChecks } from "#src/extension-checks";
+import { messageOf } from "#src/failures";
 import { Isolation, isolationEnabled, projectUser } from "#src/isolation";
 import {
   holdDeploy,
@@ -92,6 +93,8 @@ import {
   type PackagesInput,
   packagePaths,
   packagesChange,
+  sameManifest,
+  sameWorkspace,
   pnpmArguments,
   scriptDecisions,
   staleDecisions,
@@ -425,9 +428,6 @@ function failureOutput(error: unknown) {
   }
   return messageOf(error);
 }
-
-/** What an error says, for a log or an answer. */
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
  * The workspaces of the projects: a folder each, with a bare git repository. What moves the
@@ -1378,7 +1378,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     });
     const job = newJob(branch);
     const work = this.draftsFolder(projectId, branch);
-    return this.locks.run(`${projectId}#work`, async () => {
+    const worked = await this.locks.run(`${projectId}#work`, async () => {
       await this.checkout(projectId, job, work, input.drafts.length > 0 ? input.drafts : undefined);
       await this.useServerRegistry(work);
       const paths = packagePaths(change);
@@ -1414,6 +1414,45 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         output:
           installed.exitCode === 0 ? done.output : tail(`${done.output}\n${installed.output}`),
       };
+    });
+    return { ...worked, restored: await this.matchesBranch(projectId, branch, worked.files) };
+  }
+
+  /**
+   * Whether a change brought the files back to what the branch holds (a package added and removed
+   * before any commit): every manifest and the workspace file it wrote are the committed ones,
+   * apart from what pnpm drops by itself. Whole files, not only the dependencies: a script or a
+   * setting edited by hand among the drafts is not a change that came back. The lockfile follows
+   * from the manifests and is not compared as text, which pnpm does not write back byte for byte.
+   * False with no manifest among the files.
+   */
+  private async matchesBranch(
+    projectId: string,
+    branch: string,
+    files: readonly { path: string; content: string }[],
+  ) {
+    const compared = files.filter(
+      (file) => file.path.endsWith("package.json") || file.path === "pnpm-workspace.yaml",
+    );
+    if (!compared.some((file) => file.path.endsWith("package.json"))) return false;
+    return this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      for (const file of compared) {
+        const workspace = file.path === "pnpm-workspace.yaml";
+        let held: string | null;
+        try {
+          held = (await repository.readFile(branch, file.path, MAX_FILE_BYTES)).content;
+        } catch {
+          // A workspace file the branch lacks is an empty one; a missing manifest is no match.
+          if (!workspace) return false;
+          held = null;
+        }
+        const same = workspace
+          ? sameWorkspace(held, file.content)
+          : held !== null && sameManifest(held, file.content);
+        if (!same) return false;
+      }
+      return true;
     });
   }
 
@@ -2028,8 +2067,9 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       const unresolved = unresolvedOf(await explain(hints));
       if (!unresolved) return undefined;
       return questionsOf(unresolved, await explain([...hints, ...unresolved.map(asNew)]));
-    } catch {
+    } catch (error) {
       // Stopped, or out of time: the step failed all the same, with drizzle-kit's own report.
+      this.logger.warn(`The questions of a migration are not read: ${messageOf(error)}`);
       return undefined;
     }
   }
@@ -2653,7 +2693,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   private async hasDev(projectId: string) {
     try {
       return (await this.devStore.read(projectId)) !== undefined;
-    } catch {
+    } catch (error) {
+      this.logger.warn(`The Dev of ${projectId} is not read, taken as there: ${messageOf(error)}`);
       return true;
     }
   }
@@ -3875,6 +3916,7 @@ function summaryOf(head: string, index: ProjectIndex, truncated: boolean) {
         oldVersionUses(index.elements).map(({ at: _at, ...use }) => [JSON.stringify(use), use]),
       ).values(),
     ],
+    permissionUses: index.permissionUses,
     truncated,
   };
 }

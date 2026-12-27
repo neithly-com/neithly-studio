@@ -65,6 +65,7 @@ export const EXTENSION_REFUSALS = [
   "built_in",
   "id_taken",
   "kind_taken",
+  "registry_unavailable",
   "tool_too_old",
 ] as const;
 
@@ -128,6 +129,7 @@ export const extensionSourceQuerySchema = z.object({
   repository: githubRepositorySchema,
   ref: gitRef.optional(),
 });
+export type ExtensionSourceQuery = z.output<typeof extensionSourceQuerySchema>;
 
 /** What a repository offers at a ref: each folder with an `extension.json`. */
 export const extensionSourcesSchema = z.object({
@@ -294,6 +296,7 @@ export const marketplaceDocsQuerySchema = z.object({
     .regex(/^[a-z]{2}$/)
     .optional(),
 });
+export type MarketplaceDocsQuery = z.output<typeof marketplaceDocsQuerySchema>;
 
 /** The README of a version, in the language asked when it has it, and its changelog. */
 export const marketplaceDocsSchema = z.object({
@@ -302,6 +305,52 @@ export const marketplaceDocsSchema = z.object({
   language: z.string().nullable(),
   changelog: z.string().nullable(),
 });
+
+// ----- The services the extensions ask of a project (ADR 0104) -----
+
+export const serviceNameSchema = z.enum(["email", "files", "notify", "ai"]);
+export type ServiceName = z.infer<typeof serviceNameSchema>;
+
+/** Who answers each service named: the key of an extension of the branch, `project`, or null for nobody. */
+const serviceAnswersSchema = z.partialRecord(serviceNameSchema, z.string().max(100).nullable());
+
+/** The services each extension named may use, by its key. */
+const allowedServicesSchema = z.record(z.string().max(100), z.array(serviceNameSchema).max(4));
+
+/** Who can answer a service: an extension by its key, or the code of the project, with no name. */
+const answererSchema = z.object({ key: z.string(), name: z.string().nullable() });
+
+/** Choosing who answers the services of a branch, and who may use them: written as drafts. */
+export const setProjectServicesSchema = z.object({
+  branch: branchNameSchema,
+  services: serviceAnswersSchema.optional(),
+  /** In place of those it had: an extension left out keeps them. */
+  allow: allowedServicesSchema.optional(),
+});
+export type SetProjectServices = z.infer<typeof setProjectServicesSchema>;
+
+/** The services asked for on a branch, its drafts included. */
+export const projectServicesSchema = z.object({
+  branch: z.string(),
+  services: z.array(
+    z.object({
+      service: serviceNameSchema,
+      who: answererSchema.nullable(),
+      options: z.array(answererSchema),
+      askedBy: z.array(
+        z.object({
+          key: z.string(),
+          id: z.string(),
+          name: z.string(),
+          allowed: z.boolean(),
+          /** Its applications where no one answers: who is chosen is not in them. */
+          unanswered: z.array(z.string()),
+        }),
+      ),
+    }),
+  ),
+});
+export type ProjectServices = z.infer<typeof projectServicesSchema>;
 
 // ----- The modules of a project (ADR 0051) -----
 
@@ -315,6 +364,14 @@ export const addExtensionSchema = z.object({
     .max(20),
   /** The booleans and choices that pick its plan; a setting left out takes its default. */
   settings: z.record(z.string(), z.union([z.boolean(), z.string()])).default({}),
+  /**
+   * The address all its routes are mounted under, after the prefix of the project (`/billing`). Left
+   * out, an update keeps the one it has; an empty string takes it away.
+   */
+  baseAddress: z
+    // Same rule as `BASE_ADDRESS` of `@repo/extensions` (lock.ts): this package cannot import it.
+    .union([z.literal(""), z.string().regex(/^\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/)])
+    .optional(),
   /**
    * What is renamed of its tables, by the name the module gives them: the name in the database, and
    * the name of columns by their key in the code. Taken on a first add; an update keeps what the project has.
@@ -338,6 +395,13 @@ export const addExtensionSchema = z.object({
    * goes on. Only the console sends it; an extension a verified author declared stays refused.
    */
   allowDeclared: z.boolean().optional(),
+  /**
+   * The services each extension written may use (ADR 0104), by its key, in place of those it had.
+   * One left out keeps what was agreed to, and a new service waits.
+   */
+  allow: allowedServicesSchema.optional(),
+  /** Who answers a service from now on: see `setProjectServicesSchema`. */
+  services: serviceAnswersSchema.optional(),
 });
 export type AddExtension = z.infer<typeof addExtensionSchema>;
 
@@ -353,6 +417,21 @@ const saidSchema = z.array(
   }),
 );
 
+/**
+ * The extensions whose routes answer at another address once an operation rewrites the runtime of
+ * the project (the prefix of the project is then applied to all of them): before and after.
+ */
+export const addressChangesSchema = z.array(
+  z.object({ extension: z.string(), routes: z.number(), before: z.string(), after: z.string() }),
+);
+
+/** What changing the routes of a module moves, for the other extensions of the project. */
+export const movedAddressesSchema = z.object({
+  globalPrefix: z.string().nullable(),
+  addressChanges: addressChangesSchema,
+});
+export type MovedAddresses = z.infer<typeof movedAddressesSchema>;
+
 /** What adding a module would write, before anything is: what the console shows. */
 export const extensionPreviewSchema = z.object({
   /** The key of the plan the settings pick. */
@@ -360,6 +439,26 @@ export const extensionPreviewSchema = z.object({
   settings: z.record(z.string(), z.union([z.boolean(), z.string()])),
   /** The version on the branch, for an update; null when the module is not there yet. */
   installed: z.string().nullable(),
+  /** The address all its routes are mounted under, null when it has none. */
+  baseAddress: z.string().nullable(),
+  /**
+   * The extensions of the project whose routes answer at another address once this operation has
+   * rewritten the runtime of the project (the prefix of the project is then applied to them all).
+   */
+  addressChanges: addressChangesSchema,
+  /** The prefix the project gives to all its routes (`/api`), read from its code; null when it has none. */
+  globalPrefix: z.string().nullable(),
+  /**
+   * The routes of the extension that a route of the project answers already (in the applications
+   * it is added to): the extension's would never be called. A warning, not a refusal.
+   */
+  takenRoutes: z.array(
+    z.object({
+      method: z.string(),
+      path: z.string(),
+      project: z.object({ method: z.string(), path: z.string(), file: z.string() }),
+    }),
+  ),
   /**
    * The files both the person and the new version changed on the same lines: written with
    * conflict markers, to solve in the editor before the branch is merged.
@@ -372,7 +471,10 @@ export const extensionPreviewSchema = z.object({
     z.object({
       original: z.string(),
       name: z.string(),
-      columns: z.array(z.object({ key: z.string(), name: z.string() })),
+      columns: z.array(
+        // `type` is the Drizzle function of the column (`uuid`, `text`): the console says it in words.
+        z.object({ key: z.string(), name: z.string(), type: z.string() }),
+      ),
     }),
   ),
   routes: z.array(z.object({ method: z.string(), path: z.string() })),
@@ -388,6 +490,50 @@ export const extensionPreviewSchema = z.object({
     }),
   ),
   dependencies: z.array(z.string()),
+  /** The services the extensions written ask for (ADR 0104), as they would be. */
+  services: z.array(
+    z.object({
+      extension: z.string(),
+      extensionName: z.string(),
+      service: serviceNameSchema,
+      /** What the branch says now of its use; null for a service it does not ask for yet. */
+      allowed: z.boolean().nullable(),
+      who: answererSchema.nullable(),
+      options: z.array(answererSchema),
+      /** Its applications where no one answers. */
+      unanswered: z.array(z.string()),
+    }),
+  ),
+  /** The updates among them that lose a name the project has (#1970): rows, values or choices with it. */
+  updates: z.array(
+    z.object({
+      key: z.string(),
+      name: z.string(),
+      from: z.string(),
+      to: z.string(),
+      /** `owner/repository`, where a problem is reported to the author. */
+      repository: z.string(),
+      gone: z.array(
+        z.object({
+          kind: z.enum(["table", "column", "variable", "setting"]),
+          /** The table of a column. */
+          table: z.string().nullable(),
+          name: z.string(),
+        }),
+      ),
+      /** The changelog of the versions gone through, the newest first; `names` are those of `gone` it says, a column as `table.column`. */
+      notes: z.array(
+        z.object({
+          version: z.string(),
+          date: z.string().nullable(),
+          text: z.string(),
+          names: z.array(z.string()),
+        }),
+      ),
+      /** The versions gone through of which the changelog says nothing. */
+      silent: z.array(z.string()),
+    }),
+  ),
   /** The extensions it writes, dependencies first, the one asked for last (ADR 0091). */
   set: z.array(
     z.object({
@@ -470,6 +616,9 @@ export type RemoveProjectExtension = z.infer<typeof removeProjectExtensionSchema
 
 /** What removing a module would write. */
 export const extensionRemovalSchema = z.object({
+  /** The prefix the project gives to its routes, and the extensions left whose address moves under it. */
+  globalPrefix: z.string().nullable(),
+  addressChanges: addressChangesSchema,
   /** The extensions of the project that need it, with their names: removed too with `withDependants`. */
   neededBy: z.array(z.object({ key: z.string(), name: z.string() })),
   /** The extensions that go, in the order they go. */

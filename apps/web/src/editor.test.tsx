@@ -355,6 +355,48 @@ describe("the editor of a project", () => {
 
   // Scrolled sideways, the code passed under the line numbers and showed through them: they had
   // no background (test of 2026-12-13).
+  it("warns of an HTTP call in a transaction through a service that is only a draft", async () => {
+    const CONTROLLER = "apps/api/src/mail/notify.controller.ts";
+    files[CONTROLLER] = `import { Controller, Inject, Post } from "@nestjs/common";
+import { type Db } from "@repo/db";
+import { DB } from "#src/database";
+import { Mailer } from "./mailer.service";
+
+@Controller("notify")
+export class NotifyController {
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly mailer: Mailer,
+  ) {}
+
+  @Post()
+  async send() {
+    return this.db.transaction(async () => {
+      await this.mailer.send("a@example.com");
+    });
+  }
+}
+`;
+    resetDrafts();
+    serverDrafts.set("apps/api/src/mail/mailer.service.ts", {
+      content: `export class Mailer {
+  async send(to: string) {
+    await fetch("https://mail.example.com/send", { method: "POST", body: to });
+  }
+}
+`,
+    });
+    onTestFinished(() => {
+      delete files[CONTROLLER];
+      resetDrafts();
+    });
+    const screen = await renderApp(`${editor}?path=${CONTROLLER}`);
+    // The index of the branch knows no service of the drafts: the file shown says it.
+    await expect
+      .element(screen.getByRole("button", { name: /Alertes et erreurs : .*1 alerte/ }), SOON)
+      .toBeVisible();
+  });
+
   it("hides under the line numbers the code scrolled sideways", async () => {
     files["wide.ts"] = `export const words = "${"mot ".repeat(200)}";\n`;
     onTestFinished(() => {
@@ -3449,7 +3491,8 @@ describe("the checks of the branch", () => {
     expect(box.width).toBe(1);
     expect(box.height).toBeGreaterThanOrEqual(16);
     expect(box.height).toBeLessThan(header.getBoundingClientRect().height);
-    // Each badge of the bar is as tall as the button, and two badges a quarter of a rem apart.
+    // Each badge of the bar is as tall as the button, and two badges half a rem apart, as every block
+    // of the bar is (the owner, 2026-12-26: one gap; `header-gaps.test.tsx` measures them all).
     const height = tester.getBoundingClientRect().height;
     const badges = [
       ...header.querySelectorAll<HTMLElement>('[role="group"] > a, [role="group"] > button'),
@@ -3460,7 +3503,7 @@ describe("the checks of the branch", () => {
     }
     const group = header.querySelector<HTMLElement>('[role="group"]')!;
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-    expect(Number.parseFloat(getComputedStyle(group).columnGap)).toBe(rem / 4);
+    expect(Number.parseFloat(getComputedStyle(group).columnGap)).toBe(rem / 2);
   });
 
   it("says which step failed, and what it wrote", async () => {

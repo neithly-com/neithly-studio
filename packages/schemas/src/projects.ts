@@ -986,6 +986,7 @@ export type Project = z.infer<typeof projectSchema>;
 export type Application = z.infer<typeof applicationSchema>;
 export type ApplicationsRead = z.infer<typeof applicationsReadSchema>;
 export type CreatedApplication = z.infer<typeof createdApplicationSchema>;
+
 export type Environment = z.infer<typeof environmentSchema>;
 export type ConnectionResult = z.infer<typeof connectionResultSchema>;
 export type ApplicationHealth = z.infer<typeof applicationHealthSchema>;

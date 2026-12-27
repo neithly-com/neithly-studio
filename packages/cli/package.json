@@ -1,5 +1,6 @@
 {
   "name": "@repo/cli",
+  "version": "0.1.0",
   "private": true,
   "license": "LicenseRef-PolyForm-Internal-Use-1.0.0",
   "bin": {
@@ -10,17 +11,21 @@
   "imports": {
     "#src/*": "./src/*.ts"
   },
+  "exports": {
+    "./postgres-binaries": "./src/postgres-binaries.ts"
+  },
   "scripts": {
     "build": "node build.ts",
     "lint": "oxlint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p templates/tsconfig.screens.json && tsc --noEmit -p templates/tsconfig.nodes.json && tsc --noEmit -p templates/tsconfig.sign-in.json"
   },
   "dependencies": {
     "@repo/element-index": "workspace:*",
     "@repo/environment-reader": "workspace:*",
     "@repo/extension-sdk": "workspace:*",
     "@repo/extensions": "workspace:*",
+    "@repo/generator": "workspace:*",
     "@repo/schemas": "workspace:*",
     "zod": "catalog:"
   },
@@ -28,7 +33,9 @@
     "@repo/tsconfig": "workspace:*",
     "@rspack/core": "catalog:",
     "@types/node": "catalog:",
+    "drizzle-orm": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "yaml": "catalog:"
   }
 }

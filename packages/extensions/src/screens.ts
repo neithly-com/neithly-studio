@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { flattenTexts } from "./flatten-texts";
 import { lineOf } from "./json-lines";
 import { removalListSchema } from "./removal-list";
 
@@ -56,8 +57,10 @@ export type ColumnComponent = {
         key: string;
         title: string;
         badge?: string | undefined;
-        badges?: { when: string; text: Words }[] | undefined;
-        bypass?: { when: string; text: Words } | undefined;
+        badges?:
+          | { when?: string | undefined; keyAt?: string | undefined; text: Words }[]
+          | undefined;
+        bypass?: { when: string; text: Words; with?: string | undefined } | undefined;
       }
     | undefined;
   title?: Words | undefined;
@@ -72,7 +75,7 @@ export type Words = string | { key: string } | Record<string, string>;
 /** The texts of an extension by language, then by key: its `locales/<language>.json` files. */
 export type Messages = Record<string, Record<string, string>>;
 
-function keyOf(said: Words): string | undefined {
+export function keyOf(said: Words): string | undefined {
   if (typeof said === "string") return undefined;
   const key = (said as { key?: unknown }).key;
   return typeof key === "string" ? key : undefined;
@@ -165,38 +168,16 @@ export function readLocales(files: Record<string, string>): {
       continue;
     }
     const flat: Record<string, string> = {};
-    const bad = flatten(parsed, "", flat, 0);
+    const bad = flattenTexts(parsed, "", flat, 0);
     if (bad) problems.push({ file, message: bad });
     else messages[language] = flat;
   }
   return { messages, problems };
 }
 
-function flatten(
-  value: unknown,
-  prefix: string,
-  out: Record<string, string>,
-  depth: number,
-): string | undefined {
-  if (typeof value !== "object" || value === null || Array.isArray(value) || depth > 4)
-    return "A language file is an object of texts, at most four levels deep";
-  for (const [name, item] of Object.entries(value)) {
-    const key = prefix ? `${prefix}.${name}` : name;
-    if (typeof item === "string") {
-      if (item.length === 0 || item.length > 200)
-        return `The text of "${key}" must hold 1 to 200 characters`;
-      out[key] = item;
-    } else {
-      const bad = flatten(item, key, out, depth + 1);
-      if (bad) return bad;
-    }
-  }
-  return undefined;
-}
-
 type ChoicesSource = z.output<typeof choicesSource>;
 
-function keysOf(components: readonly Component[], title: Words, found = new Set<string>()) {
+export function keysOf(components: readonly Component[], title: Words, found = new Set<string>()) {
   const take = (said: Words | undefined) => {
     if (said === undefined) return;
     const key = keyOf(said);
@@ -220,7 +201,11 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
         take(one.hint);
       }
     }
-    if (component.type === "stack" || component.type === "if")
+    if (component.type === "section") {
+      take(component.title);
+      take(component.description);
+    }
+    if (component.type === "stack" || component.type === "if" || component.type === "section")
       keysOf(component.children, title, found);
     if (component.type === "list") {
       keysOf(component.item, title, found);
@@ -234,7 +219,11 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
       take(component.label);
     }
     if (component.type === "button") take(component.label);
-    if (component.type === "simulate") take(component.title);
+    if (component.type === "simulate") {
+      take(component.title);
+      take(component.choose?.person.label);
+      take(component.choose?.group?.label);
+    }
     if (component.type === "picker") {
       take(component.label);
       take(component.placeholder);
@@ -265,8 +254,11 @@ function keysOf(components: readonly Component[], title: Words, found = new Set<
     }
     if (component.type === "table") {
       take(component.rowTitle);
+      if ("document" in component.rows)
+        for (const each of component.rows.subtitle ?? []) take(each.text);
       for (const step of component.heat?.scale ?? []) take(step.label);
       for (const each of component.legend ?? []) take(each.text);
+      take(component.usedBy?.title);
       keysOf(
         component.columns.filter((one): one is ColumnComponent => one.type === "column"),
         title,
@@ -326,7 +318,7 @@ const option = z.object({
   hint: text.optional(),
   /** A corner mark on the icon of a `choice`: the scope of a right, say. */
   mark: z.enum(["dot", "triangle", "square"]).optional(),
-  /** `none`: dotted, nothing said; `denied`: struck through in red. */
+  /** `none`: dotted, nothing said; `denied`: the icon in a muted red. */
   state: z.enum(["none", "denied"]).optional(),
 });
 
@@ -349,6 +341,15 @@ const personRows = z.object({
 /** What names a picker in the address of the page, and what names a table or a column of the app. */
 const pickerName = z.string().regex(/^[a-z][a-z0-9_]{0,29}$/);
 const columnName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/);
+
+/** The rows a picker lists (and the simulation chooses among): a table, its label column and its value. */
+const pickedRows = z.object({
+  table: columnName,
+  /** The column that names a row: it is searched, and it may not be secret or private. */
+  label: columnName,
+  /** The column whose value is what is chosen. */
+  value: columnName.default("id"),
+});
 
 const fieldComponent = z.object({
   when,
@@ -415,11 +416,32 @@ const column = z.object({
       badge: z.string().min(1).max(100).optional(),
       /** Badges beside the title, each shown where the element holds `true` at its `when` field. */
       badges: z
-        .array(z.object({ when: z.string().min(1).max(100), text }))
+        .array(
+          z
+            .object({
+              when: z.string().min(1).max(100).optional(),
+              /** Shown where the key of the element is the value at this path of the root (the default role). */
+              keyAt: z.string().min(1).max(100).optional(),
+              text,
+            })
+            .refine((one) => (one.when === undefined) !== (one.keyAt === undefined), {
+              message: "a badge has one of when and keyAt",
+            }),
+        )
         .max(5)
         .optional(),
-      /** Where the element holds `true` at `when`, its cells give way to this text (« bypasses »). */
-      bypass: z.object({ when: z.string().min(1).max(100), text }).optional(),
+      /**
+       * Where the element holds `true` at `when`, its cells give way to this text (« bypasses »). With
+       * `with`, only while the root of the same document also holds `true` there: an option that can
+       * be switched off (`adminBypass`) must not leave the text saying a role still passes.
+       */
+      bypass: z
+        .object({
+          when: z.string().min(1).max(100),
+          text,
+          with: z.string().min(1).max(100).optional(),
+        })
+        .optional(),
     })
     .optional(),
   title: text.optional(),
@@ -446,13 +468,29 @@ const component: z.ZodType<Component> = z.lazy(() =>
   z.discriminatedUnion("type", [
     z.object({ when, type: z.literal("text"), text }),
     z.object({ type: z.literal("heading"), text, level: z.int().min(1).max(3).default(2) }),
+    z
+      .object({
+        type: z.literal("stack"),
+        direction: z.enum(["row", "column"]).default("column"),
+        /** Side by side in this many equal columns (a grid), instead of one after the other. */
+        columns: z.int().min(1).max(3).default(1),
+        /** Relative widths of those columns (`[2, 1]`: the first twice as wide); one per column. */
+        widths: z.array(z.int().min(1).max(12)).min(2).max(3).optional(),
+        /** Drawn as a card of its own: a bordered panel. */
+        panel: z.boolean().default(false),
+        children: z.array(component).max(50),
+      })
+      // A share missing or left over would be dropped without a word by the console.
+      .refine((one) => one.widths === undefined || one.widths.length === one.columns, {
+        message: "`widths` needs one share for each column",
+        path: ["widths"],
+      }),
     z.object({
-      type: z.literal("stack"),
-      direction: z.enum(["row", "column"]).default("column"),
-      /** Side by side in this many equal columns (a grid), instead of one after the other. */
-      columns: z.int().min(1).max(3).default(1),
-      /** Drawn as a card of its own: a bordered panel. */
-      panel: z.boolean().default(false),
+      // A titled block, with a line of explanation and a tone for its edge.
+      type: z.literal("section"),
+      title: text,
+      description: text.optional(),
+      tone: tone().default("neutral"),
       children: z.array(component).max(50),
     }),
     z.object({
@@ -482,6 +520,15 @@ const component: z.ZodType<Component> = z.lazy(() =>
           path: z.string().min(1).max(200),
           key: z.string().min(1).max(100),
           title: z.string().min(1).max(100),
+          /**
+           * Under the title of each row, one muted line: the non-empty texts at these paths of the row,
+           * joined by « · ». A `text` with `{value}` says the word before a value (`table {value}`).
+           */
+          subtitle: z
+            .array(z.object({ path: z.string().min(1).max(100), text: text.optional() }))
+            .min(1)
+            .max(4)
+            .optional(),
         }),
       ]),
       rowTitle: text.optional(),
@@ -524,6 +571,8 @@ const component: z.ZodType<Component> = z.lazy(() =>
         .array(z.object({ text, tone: tone().optional() }))
         .max(10)
         .optional(),
+      // A last column, « Used by »: where the code asks for what each row names (docs/dev/extension-screens.md).
+      usedBy: z.object({ title: text, tool: z.literal("permissions") }).optional(),
     }),
     z.object({ when, type: z.literal("badge"), text, tone: tone().default("neutral") }),
     z.object({ when, type: z.literal("callout"), text, tone: tone().default("info") }),
@@ -570,6 +619,18 @@ const component: z.ZodType<Component> = z.lazy(() =>
         roleFrom: personRows.optional(),
         profilesFrom: personRows.optional(),
         /**
+         * Whom the counts are for, chosen in the panel itself: a user, and where an extension that
+         * brings groups is installed (`group.when`), a group, with a switch between the two. A user
+         * counts the rows that person reaches; a group, the rows of its members. Nothing chosen,
+         * the totals and the scope that narrows each action.
+         */
+        choose: z
+          .object({
+            person: z.object({ label: text, rows: pickedRows }),
+            group: z.object({ when, label: text, rows: pickedRows }).optional(),
+          })
+          .optional(),
+        /**
          * Answers the author kept to replay: an array of a document of the extension, one scenario per
          * element (`{ id, name, role, profiles, person?, expect }`, see `docs/dev/extension-screens.md`).
          * Only the id of a person is kept, never their name or e-mail.
@@ -593,13 +654,7 @@ const component: z.ZodType<Component> = z.lazy(() =>
       name: pickerName,
       label: text,
       placeholder: text.optional(),
-      rows: z.object({
-        table: columnName,
-        /** The column that names a row: it is searched, and it may not be secret or private. */
-        label: columnName,
-        /** The column whose value is what is chosen. */
-        value: columnName.default("id"),
-      }),
+      rows: pickedRows,
     }),
     z.object({
       type: z.literal("tabs"),
@@ -726,7 +781,15 @@ export type Component =
       type: "stack";
       direction: "row" | "column";
       columns: number;
+      widths?: number[] | undefined;
       panel: boolean;
+      children: Component[];
+    }
+  | {
+      type: "section";
+      title: Words;
+      description?: Words | undefined;
+      tone: Tone;
       children: Component[];
     }
   | { type: "if"; document: string; path: string; equals: unknown; children: Component[] }
@@ -760,6 +823,7 @@ export type Component =
             path: string;
             key: string;
             title: string;
+            subtitle?: { path: string; text?: Words | undefined }[] | undefined;
           };
       rowTitle?: Words | undefined;
       search: boolean;
@@ -770,6 +834,7 @@ export type Component =
         | undefined;
       columns: (ColumnComponent | { type: "slot"; at: string; mode: "multiple" | "single" })[];
       legend?: { text: Words; tone?: Tone | undefined }[] | undefined;
+      usedBy?: { title: Words; tool: "permissions" } | undefined;
     }
   | { type: "badge"; text: Words; tone: Tone; when?: When }
   | { type: "callout"; text: Words; tone: Tone; when?: When }
@@ -790,6 +855,14 @@ export type Component =
       profiles?: ChoicesSource | undefined;
       person: boolean;
       personFrom?: string | undefined;
+      choose?:
+        | {
+            person: { label: Words; rows: { table: string; label: string; value: string } };
+            group?:
+              | { when?: When; label: Words; rows: { table: string; label: string; value: string } }
+              | undefined;
+          }
+        | undefined;
       roleFrom?: { table: string; user: string; value: string } | undefined;
       profilesFrom?: { table: string; user: string; value: string } | undefined;
       scenarios?: { document: string; path: string } | undefined;

@@ -11,7 +11,7 @@ import { DraftsService } from "#src/projects/branches/drafts.service";
 import { ExtensionScreensService } from "#src/projects/branches/extension-screens.service";
 import { AdminClient } from "#src/projects/environments/admin-client";
 import { ProjectsService } from "#src/projects/projects.service";
-import { refuse } from "#src/refusals";
+import { missing, refuse } from "#src/refusals";
 
 /** What the app of Dev gives back: the rows, and nothing else. */
 const appAnswer = z.object({ rows: z.array(simulatedRowSchema).max(500) });
@@ -50,10 +50,7 @@ export class ExtensionSimulationService {
       (item) => item.extension === body.extension && holdsSimulation(item.screen),
     );
     if (!declared) {
-      throw refuse.notFound(
-        "no_simulation",
-        "No official extension of this name simulates here: its screen must be signed and hold a simulation",
-      );
+      throw missing("simulation");
     }
     const changes = await this.drafts.list(projectId, body.branch);
     const draftChanges = changes.drafts.filter((draft) =>
@@ -65,7 +62,7 @@ export class ExtensionSimulationService {
       servesAdmin,
     );
     // The apps of Dev that serve it: the first that holds a simulator of this extension answers.
-    const { person, role, profiles } = body;
+    const { person, group, role, profiles } = body;
     for (const app of deployed) {
       const target = await app.target();
       const meta = await this.admin.meta(target);
@@ -75,7 +72,12 @@ export class ExtensionSimulationService {
         answer = await this.admin.simulate(
           target,
           body.extension,
-          { role, profiles, ...(person === undefined ? {} : { person }) },
+          {
+            role,
+            profiles,
+            ...(person === undefined ? {} : { person }),
+            ...(group === undefined ? {} : { group }),
+          },
           appAnswer,
         );
       } catch (error) {

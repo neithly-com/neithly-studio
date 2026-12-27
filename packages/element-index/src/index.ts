@@ -73,8 +73,14 @@ export {
   checkNewWorkflow,
   type ControllerPlace,
   controllerOf,
+  controllerPlaceOf,
+  controllerPlaceIn,
+  controllersOf,
+  createController,
+  listController,
   type Creation,
   createWorkflow,
+  routeToWorkflow,
   ENGINE_INDEX_PATH,
   ENGINE_REGISTRY_PATH,
   namesMissingFromEngine,
@@ -102,7 +108,7 @@ export {
   workflowsModulePathOf,
   type WrittenFile,
 } from "./create-workflow";
-export { isEngineModule } from "./edit-module";
+export { aliasOf, isEngineModule } from "./edit-module";
 export { editRoute } from "./edit-route";
 export { changeStart, type StartChange } from "./edit-start";
 export type { WorkflowRoute } from "./edit-route-setting";
@@ -190,14 +196,18 @@ export {
   type TableChangeKind,
   type TypeLoss,
 } from "./table-changes";
+export { placeOf } from "./places";
 export {
   combine,
   type DeclarationGap,
   declarationGaps,
   indexProject,
   resolveImport,
+  serviceProblemsOf,
+  usesWithDrafts,
   withDrafts,
 } from "./project";
+export type { PermissionUse, PermissionUseKind } from "./permission-uses";
 export {
   type FileMove,
   importPattern,
@@ -207,8 +217,9 @@ export {
   namesFile,
   readsImports,
 } from "./move-imports";
+export { type EventOfApp, eventsOfApp } from "./events-of-app";
 export { extensionCalls, type ExtensionCall, withTypedNodeCalls } from "./node-calls";
-export { kindOfPath, readFile } from "./read-file";
+export { EXTENSIONS_FILE, kindOfPath, readFile } from "./read-file";
 export {
   keyBefore,
   keyChanges,

@@ -8,23 +8,34 @@ Depuis le dépôt de l'outil :
 pnpm neithly-studio extension init <folder> --id <owner>/<name>
 ```
 
+`--model` dit de quoi vous partez :
+
+| Modèle    | Donne                                                                      |
+| --------- | -------------------------------------------------------------------------- |
+| `screens` | Un écran, ses textes en deux langues et une route ; celui par défaut       |
+| `nodes`   | Deux nœuds de l'éditeur, un réglage et leurs tests                         |
+| `sign-in` | La connexion par email et mot de passe : sa table, ses routes et ses tests |
+
+Le dossier a son `package.json` : lancez-y `npm install`, et votre éditeur complète ce que vous écrivez.
+
+> `@neithly-com/sdk` et `neithly-studio` ne sont pas encore sur npm. En attendant, lancez `pnpm turbo run build --filter=@repo/cli --filter=@repo/extension-sdk` puis `node scripts/npm-packages.ts` dans le dépôt de l'outil, et donnez à `npm install` les deux fichiers écrits dans `npm-packages`.
+
 ## 2. Modifier sa route
 
-`init` y a écrit `src/hello.route.ts`. Changez ce qu'elle répond :
+Le modèle `screens` a `src/hello.route.ts`. Changez ce qu'elle répond :
 
 ```ts
-import { defineRoute } from "@repo/extension-sdk";
+import { route } from "@neithly-com/sdk";
+import { z } from "zod";
 
-export default defineRoute({
-  method: "GET",
-  path: "/<name>",
-  summary: "Says hello",
-  access: "public",
-  handle: () => ({ status: 200, body: { text: "Hello" } }),
-});
+export default route.get(
+  "/<name>",
+  { access: "public", summary: "Says hello", output: { text: z.string() } },
+  () => ({ text: "Hello" }),
+);
 ```
 
-Le chemin figure aussi dans `permissions` de `extension.json` : changez les deux ensemble.
+`npm run build` inscrit le chemin dans `extension.json`, qu'il écrit d'après votre code : ce que la personne lit avant d'ajouter votre extension est toujours ce qu'elle fait.
 
 ## 3. Construire et vérifier
 
@@ -46,6 +57,19 @@ pnpm neithly-studio extension check <folder>
 ```
 
 `check` dit ce qui manque avant de publier. Poussez-la ensuite sur un dépôt GitHub public et importez-la dans l'outil.
+
+### Quand une version retire ou renomme quelque chose
+
+L'outil ne renomme rien dans les projets des autres. Avant une mise à jour, il liste les tables, les colonnes, les variables et les réglages que la nouvelle version n'a plus, à côté de ce que votre journal des versions en dit. Écrivez donc un `CHANGELOG.md` (ou le fichier que nomme `docs.changelog`), un titre par version, et nommez chacun d'eux comme du code :
+
+```md
+## 2.0.0 - 2026-12-26
+
+- The table `users` is now `accounts`: rename it, the rows are kept.
+- `BASIC_AUTH_TOKEN_TTL` is replaced by `BASIC_AUTH_SESSION_LENGTH`, same value in seconds.
+```
+
+`check` compare votre extension à sa version précédente, dans l'historique de git, et refuse un nom disparu que votre journal n'explique pas. Il lui faut tout l'historique : `check` le dit quand un clone partiel ne contient pas la version précédente.
 
 ## Ensuite
 

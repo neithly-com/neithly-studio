@@ -1,4 +1,11 @@
-import { type IndexedElement, kindOfPath, readFile, withDrafts } from "@repo/element-index";
+import {
+  EXTENSIONS_FILE,
+  type IndexedElement,
+  kindOfPath,
+  readFile,
+  usesWithDrafts,
+  withDrafts,
+} from "@repo/element-index";
 import { type UseQueryResult, useQueries } from "@tanstack/react-query";
 import { useMemo } from "react";
 
@@ -21,8 +28,8 @@ export const drafted = (results: UseQueryResult<Draft, unknown>[]) =>
 /**
  * The index of a branch with its drafts over it (V3-ajouter-etape): what a creation saved as
  * drafts (a table, an event, a function and its module), or a file changed and not committed, is
- * known as the branch will know it once committed. Only the drafts of element files and modules
- * are read: the others declare nothing. A draft not read yet leaves its file as the branch has it.
+ * known as the branch will know it once committed. Only the drafts of element files, of modules and
+ * of the lists of extensions are read: the others declare nothing. A draft not read yet leaves its file as the branch has it.
  * Nothing is read while it is not `enabled`: a dialog that is closed.
  */
 export function useIndexWithDrafts(
@@ -37,7 +44,10 @@ export function useIndexWithDrafts(
   );
   const drafts = useListDrafts(projectId, { branch }, { query: { enabled, staleTime: 10_000 } });
   const declaring = useMemo(
-    () => (drafts.data?.drafts ?? []).filter((draft) => kindOfPath(draft.path) !== undefined),
+    () =>
+      (drafts.data?.drafts ?? []).filter(
+        ({ path }) => kindOfPath(path) !== undefined || EXTENSIONS_FILE.test(path),
+      ),
     [drafts.data],
   );
   const read = useQueries({
@@ -65,7 +75,12 @@ export function useIndexWithDrafts(
       ...declaring.flatMap((draft) => (draft.kind === "deleted" ? [draft.path] : [])),
       ...read.flatMap((draft) => (draft && draft.content === null ? [draft.path] : [])),
     ];
-    return { ...index.data, elements: withDrafts(index.data.elements, files, deleted) };
+    return {
+      ...index.data,
+      elements: withDrafts(index.data.elements, files, deleted),
+      // The permissions a draft of an element file asks for: those of a draft of a controller are not read.
+      permissionUses: usesWithDrafts(index.data.permissionUses, files, deleted),
+    };
   }, [index.data, declaring, read]);
   return {
     data,

@@ -236,6 +236,11 @@ const common = {
   id: z.string().regex(QUALIFIED_ID).max(81),
   name: z.string().min(1).max(60),
   version: z.string().regex(SEMVER).max(40),
+  /** The language its code writes its texts in, English when not said (ADR 0099). */
+  language: z
+    .string()
+    .regex(/^[a-z]{2}$/)
+    .optional(),
   /** One sentence, shown on its card. */
   description: z.string().min(1).max(200).optional(),
   categories: z.array(z.string().regex(ID)).max(5).optional(),
@@ -304,6 +309,17 @@ const common = {
       network: z.array(z.string().regex(/^[a-z0-9.-]+$/)).optional(),
       /** The hook points it plugs into, by name (ADR 0076). */
       hooks: z.array(z.string().regex(HOOK_POINT)).optional(),
+      /** The events it sends, by the name of their file (ADR 0097): `payment-received`. */
+      events: z.array(z.string().regex(ID)).optional(),
+      /** The services it asks of the project, by name (ADR 0104): `email`. */
+      asks: z.array(z.string().regex(ID)).optional(),
+      /** The services it can answer. */
+      answers: z.array(z.string().regex(ID)).optional(),
+      /**
+       * The workflows it runs (ADR 0097): its own, by the name of their file (`thank-customer`), and
+       * those of the project it runs in the request, by slug (`new-person`).
+       */
+      workflows: z.array(z.string().regex(ID)).optional(),
       /**
        * Where its screens plug in, shown before it is installed: a page of the project
        * (`ui.project-page@1`) or a slot another extension opens (`permissions#matrix.column@1`).
@@ -380,11 +396,15 @@ export function keyOf(owner: string, id: string) {
 }
 
 /**
- * The extension, with its key from the owner of the repository it comes from: a manifest 1 does
- * not say its owner, a manifest 2 says it (and the import refuses one that says another).
+ * The extension, with its key from its owner: a manifest 2 says it in its id, fixed at the first
+ * publication (ADR 0101), even when the repository has moved to another account since; a manifest 1
+ * does not say it, so it takes the owner of the repository it comes from.
  */
 export function ownedBy(extension: Extension, repository: string): Extension {
-  return { ...extension, key: keyOf(repository.split("/")[0]!, extension.id) };
+  const owner = extension.id.includes("/")
+    ? extension.id.split("/")[0]!
+    : repository.split("/")[0]!;
+  return { ...extension, key: keyOf(owner, extension.id) };
 }
 
 /**

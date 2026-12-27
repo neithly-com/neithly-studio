@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
 import { useReconnectWhenInstalled } from "#src/components/use-language-server";
@@ -9,6 +9,22 @@ import { createQueryClient } from "#src/query-client";
 import { mockApi } from "#src/testing";
 
 const worker = mockApi();
+
+// The hook waits (1.5 s, 3 s) before it connects again: the tests let those pauses run out on a
+// clock they advance, and wait for no real second. The clock still moves by itself, so the
+// requests and the renders that the pauses wait for are not held.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** Past every pause of the hook, once the reads that were asked have been answered. */
+async function afterThePauses(client?: ReturnType<typeof createQueryClient>) {
+  if (client) await expect.poll(() => client.isFetching()).toBe(0);
+  await vi.advanceTimersByTimeAsync(4_000);
+}
 
 const job = (install: "passed" | "failed") => ({
   id: "0198f0b2-0000-7000-8000-0000000000d2",
@@ -77,7 +93,7 @@ describe("the language server and the checks that install the branch", () => {
     );
     const reconnect = vi.fn();
     await render(probe("not-installed", reconnect));
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await afterThePauses();
     expect(reconnect).not.toHaveBeenCalled();
 
     worker.use(
@@ -87,7 +103,7 @@ describe("the language server and the checks that install the branch", () => {
     );
     const other = vi.fn();
     await render(probe("ready", other));
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await afterThePauses();
     expect(other).not.toHaveBeenCalled();
   });
 
@@ -105,7 +121,7 @@ describe("the language server and the checks that install the branch", () => {
         <Probe status="ready" reconnect={reconnect} />
       </QueryClientProvider>,
     );
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await afterThePauses(client);
     expect(reconnect).not.toHaveBeenCalled();
 
     jobs = [job("passed"), { ...job("passed"), id: "0198f0b2-0000-7000-8000-0000000000d3" }];
@@ -138,11 +154,12 @@ describe("the language server and the checks that install the branch", () => {
       const reconnect = vi.fn();
       const client = createQueryClient();
       const { rerender } = await render(at(client, "a".repeat(40), reconnect));
-      await new Promise((resolve) => setTimeout(resolve, 3500));
+      await afterThePauses(client);
       expect(reconnect).not.toHaveBeenCalled();
 
       await rerender(at(client, "b".repeat(40), reconnect));
-      await expect.poll(() => reconnect.mock.calls.length, { timeout: 6000 }).toBe(1);
+      await vi.advanceTimersByTimeAsync(3_000);
+      await expect.poll(() => reconnect.mock.calls.length).toBe(1);
     });
 
     it("waits for the job of a commit of this page, whose install connects it again", async () => {
@@ -156,7 +173,7 @@ describe("the language server and the checks that install the branch", () => {
       const client = createQueryClient();
       const { rerender } = await render(at(client, "a".repeat(40), reconnect));
       await rerender(at(client, "b".repeat(40), reconnect));
-      await new Promise((resolve) => setTimeout(resolve, 3500));
+      await afterThePauses(client);
       expect(reconnect).not.toHaveBeenCalled();
     });
   });
@@ -189,18 +206,20 @@ describe("the language server and the checks that install the branch", () => {
       const reconnect = vi.fn();
       await render(probe("installing", reconnect));
       // Past the pause it takes once the jobs are quiet, and the two seconds between two reads.
-      await new Promise((resolve) => setTimeout(resolve, 3_500));
+      await afterThePauses();
       expect(reconnect).not.toHaveBeenCalled();
 
       jobs = [installJob("failed")];
-      await expect.poll(() => reconnect.mock.calls.length, { timeout: 6_000 }).toBeGreaterThan(0);
-    }, 20_000);
+      await vi.advanceTimersByTimeAsync(6_000);
+      await expect.poll(() => reconnect.mock.calls.length).toBeGreaterThan(0);
+    });
 
     it("connects again a server told « installing » when no job of the branch runs", async () => {
       worker.use(jobsOf([installJob("passed")]));
       const reconnect = vi.fn();
       await render(probe("installing", reconnect));
-      await expect.poll(() => reconnect.mock.calls.length, { timeout: 5_000 }).toBeGreaterThan(0);
+      await vi.advanceTimersByTimeAsync(2_000);
+      await expect.poll(() => reconnect.mock.calls.length).toBeGreaterThan(0);
     });
 
     it("does not connect again a server that is ready, nor one that failed to install", async () => {
@@ -209,7 +228,7 @@ describe("the language server and the checks that install the branch", () => {
       for (const status of ["ready", "install-failed"] as const) {
         await render(probe(status, reconnect));
       }
-      await new Promise((resolve) => setTimeout(resolve, 2_500));
+      await afterThePauses();
       expect(reconnect).not.toHaveBeenCalled();
     });
   });

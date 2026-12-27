@@ -11,6 +11,7 @@ import { z } from "zod";
 
 import { type ApiEnv, ENV } from "#src/env";
 import type { Fetch } from "#src/extensions/github";
+import { messageOf } from "#src/projects/background";
 import { refuse } from "#src/refusals";
 
 /** How long the index of the registry is kept before it is read again: it is rebuilt hourly. */
@@ -28,6 +29,8 @@ const listedSchema = z.object({
   license: z.string().nullable(),
   homepage: z.string().nullable(),
   repository: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
+  // An index of before the number was noted says nothing of it.
+  repositoryId: z.number().int().positive().nullable().default(null),
   path: z.string(),
   icon: z.string().nullable(),
   badges: z.array(z.string()),
@@ -108,9 +111,38 @@ export class MarketplaceService {
   async entries(): Promise<readonly Listed[]> {
     try {
       return (await this.listed()).extensions;
-    } catch {
+    } catch (error) {
+      this.logger.warn(`The registry's extensions are not listed: ${messageOf(error)}`);
       return [];
     }
+  }
+
+  /**
+   * Where the registry says the extension `id` lives (ADR 0101): the id is fixed at its first
+   * publication and only this link moves, whoever owns the account behind it today. `unlisted` is
+   * an extension the registry does not know, `unknown` is a registry that does not answer.
+   */
+  async listingOf(
+    id: string,
+  ): Promise<
+    | { state: "listed"; repository: string; repositoryId: number | null; path: string }
+    | { state: "unlisted" | "unknown" }
+  > {
+    let extensions: Listed[];
+    try {
+      ({ extensions } = await this.listed());
+    } catch {
+      return { state: "unknown" };
+    }
+    const found = extensions.find((each) => each.id.toLowerCase() === id.toLowerCase());
+    return found
+      ? {
+          state: "listed",
+          repository: found.repository,
+          repositoryId: found.repositoryId,
+          path: found.path,
+        }
+      : { state: "unlisted" };
   }
 
   async list() {
@@ -124,11 +156,12 @@ export class MarketplaceService {
 
   private itemOf(listed: Listed, all: Listed[]): MarketplaceItem {
     const installed = this.store.find(listed.key);
-    // Installed from the folder this listing names: another of the same key is not this one.
+    // A repository other than the listed one is not compared by folder: it is the id that counts. The key is that of the id, so one of the same key is this extension, even if its repository
+    // was another before the registry moved the id (ADR 0101): its update brings it to the new one.
     const fromHere =
       installed !== undefined &&
-      sameRepository(installed.source.repository, listed.repository) &&
-      installed.source.folder === listed.path;
+      (!sameRepository(installed.source.repository, listed.repository) ||
+        installed.source.folder === listed.path);
     const offered = listed.versions.find(
       (version) =>
         !version.revoked && toolAccepts(toolEngine(version.engines), this.env.TOOL_VERSION),
@@ -187,7 +220,8 @@ export class MarketplaceService {
         signal: AbortSignal.timeout(20_000),
       });
       return response.ok ? await response.text() : undefined;
-    } catch {
+    } catch (error) {
+      this.logger.warn(`${url} not read: ${messageOf(error)}`);
       return undefined;
     }
   }

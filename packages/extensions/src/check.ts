@@ -1,11 +1,15 @@
-import { type BuildDefinition, buildPlans, manifestSettings } from "./build";
+import { type BuildDefinition, buildPlans } from "./build";
+import { CHANGELOG, mentions, readChangelog } from "./changelog";
 import { engineVersion, type Extension, extensionSchema, slugOf, toolEngine } from "./extension";
+import { columnNames, goneLabel, goneNames, type VersionNames } from "./gone-names";
 import { missingHookPoints } from "./hook-points";
 import { type ImageInfo, imageProblems, readImage } from "./images";
+import { saidBy, secretColumnsIn, settingsIn } from "./manifest";
 import { permissionProblems } from "./permissions";
 import { planSchema, problemsOfPlan } from "./plan";
 import { screenProblems } from "./screens";
 import { isShortWriting, SHORT_WRITING_SINCE } from "./short-writing";
+import { unusedTexts } from "./unused-texts";
 
 /**
  * The first level of `neithly-studio extension check` (ADR 0051): what can be told of an extension from its
@@ -22,6 +26,10 @@ export interface CheckInput {
   files: Readonly<Record<string, string>>;
   /** Its images, by their path: what its icon and its banner name. */
   images: Readonly<Record<string, ImageInfo>>;
+  /** The version before this one: its files, for what this one no longer has. */
+  previous?: { version: string; files: Readonly<Record<string, string>> } | undefined;
+  /** The texts its nodes show, read from their code: what its `locales/` may translate. */
+  texts?: readonly string[];
 }
 
 export { type ImageInfo, readImage };
@@ -77,7 +85,82 @@ function relationProblems(extension: Extension): string[] {
   return problems;
 }
 
-export function checkExtension({ manifest, definition, files, images }: CheckInput): string[] {
+/** The names of a version that hold something of the person, whatever the settings: of all its plans. */
+function versionNames(files: Readonly<Record<string, string>>): VersionNames {
+  const tables = new Map<string, VersionNames["tables"][number]>();
+  const env = new Set<string>();
+  const settings = new Set<string>();
+  for (const [path, text] of Object.entries(files)) {
+    if (!/^plans\/[^/]+\.json$/.test(path)) continue;
+    let plan;
+    try {
+      plan = planSchema.parse(JSON.parse(text));
+    } catch {
+      // Said by the check of the plans themselves.
+      continue;
+    }
+    for (const name of Object.keys(plan.settings)) settings.add(name);
+    for (const each of plan.operations) {
+      if (each.op === "env") env.add(each.name);
+      if (each.op !== "table") continue;
+      const columns = columnNames(files[each.file] ?? "");
+      tables.set(each.name, { name: each.name, original: each.name, columns });
+    }
+  }
+  return { tables: [...tables.values()], env: [...env], settings: [...settings] };
+}
+
+/**
+ * The names gone since the version before that the changelog does not explain (#1970): the person
+ * who updates loses what they hold, and only the author knows whether they were renamed.
+ */
+function unexplainedNames(
+  { slug, version }: Extension,
+  changelog: string,
+  files: CheckInput["files"],
+  previous: NonNullable<CheckInput["previous"]>,
+) {
+  const note = readChangelog(files[changelog] ?? "").find((each) => each.version === version);
+  return goneNames(versionNames(previous.files), versionNames(files))
+    .filter((gone) => !mentions(note?.text ?? "", gone, slug))
+    .map(({ kind, table, name }) => {
+      const what = `${kind} ${goneLabel({ table, name })}`;
+      return `${changelog}: the ${what} of ${previous.version} is gone, say under ## ${version} whether it is renamed, with \`${name}\` written as code`;
+    });
+}
+
+/**
+ * What the code says and `extension.json` does not (ADR 0099): each field `extension.ts` gives, and
+ * each secret column, which a manifest left behind would let the tool show.
+ */
+function notWritten(
+  said: Record<string, unknown> & { secretColumns: Record<string, string[]> },
+  manifest: Record<string, unknown>,
+) {
+  const { id: _id, secretColumns, ...presented } = said;
+  const differs = (left: unknown, right: unknown) =>
+    JSON.stringify(canonical(left)) !== JSON.stringify(canonical(right));
+  const problems = Object.entries(presented)
+    .filter(([field, value]) => differs(value, manifest[field]))
+    .map(([field]) => `extension.json: ${field} is not what extension.ts says`);
+  const declared = (manifest.secretColumns ?? {}) as Record<string, string[] | undefined>;
+  for (const [file, columns] of Object.entries(secretColumns)) {
+    const missing = columns.filter((column) => !declared[file]?.includes(column));
+    if (missing.length > 0) {
+      problems.push(`extension.json: secretColumns does not name ${missing.join(", ")} of ${file}`);
+    }
+  }
+  return problems.map((problem) => `${problem}: run neithly-studio extension build`);
+}
+
+export function checkExtension({
+  manifest,
+  definition,
+  files,
+  images,
+  previous,
+  texts = [],
+}: CheckInput): string[] {
   if (manifest === undefined) return ["extension.json is missing, or is not JSON"];
   const parsed = extensionSchema.safeParse(manifest);
   if (!parsed.success) {
@@ -92,7 +175,7 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
     license?: string;
     icon?: string;
     banner?: string;
-    docs?: { readme?: string };
+    docs?: { readme?: string; changelog?: string };
   };
 
   // What presents it on the marketplace: a card and a page.
@@ -131,13 +214,22 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
     );
   }
 
+  // Only of the short writing: its texts are in the code, where a word that changes leaves its
+  // translations behind. The keys of an older extension are its own.
+  if (short) {
+    const labels = Object.values(definition.settings ?? {}).flatMap((each) => each.label?.en ?? []);
+    problems.push(...unusedTexts(files, extension.removal, [...labels, ...texts]));
+  }
+
   const built = buildPlans(definition, files);
   problems.push(...built.problems);
+  const said = { ...saidBy(definition), secretColumns: secretColumnsIn(files, built.plans) };
+  problems.push(...notWritten(said, manifest as Record<string, unknown>));
   // The settings are written twice, in `extension.ts` and in `extension.json`: they must agree.
   const written = (manifest as { settings?: unknown }).settings;
   if (
     JSON.stringify(canonical(written ?? {})) !==
-    JSON.stringify(canonical(manifestSettings(definition.settings, written)))
+    JSON.stringify(canonical(settingsIn(definition, files, written)))
   ) {
     problems.push(
       "extension.json: settings are not what extension.ts says: run neithly-studio extension build",
@@ -179,6 +271,11 @@ export function checkExtension({ manifest, definition, files, images }: CheckInp
     }
     // What it touches is asked before it is installed: nothing it does is left out of that.
     for (const problem of permissionProblems(plan, extension, path)) problems.push(problem);
+  }
+  if (previous !== undefined) {
+    problems.push(
+      ...unexplainedNames(extension, present.docs?.changelog ?? CHANGELOG, files, previous),
+    );
   }
   return [...new Set(problems)];
 }
