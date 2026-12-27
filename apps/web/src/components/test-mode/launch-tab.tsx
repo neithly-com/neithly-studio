@@ -446,10 +446,10 @@ function CallerField({
   });
   const health = useEnvironmentHealth(tested);
   // An older project has its people in `auth_users`; another one says where, which could not be read.
-  const known =
-    tables.data !== undefined ||
-    (tables.isError &&
-      health.data?.applications.every(({ revision }) => (revision ?? 0) < PEOPLE_SAID_REVISION));
+  const revisions = (health.data?.applications ?? []).flatMap(({ revision }) => revision ?? []);
+  const isOlder =
+    revisions.length > 0 && revisions.every((revision) => revision < PEOPLE_SAID_REVISION);
+  const known = tables.data !== undefined || (tables.isError && isOlder);
   const { name, columns, table } = peopleTableOf(tables.data?.tables ?? []);
   // A table of the project may not say when a row was made.
   const dated = !table || table.columns.some((column) => column.name === "created_at");
@@ -458,7 +458,7 @@ function CallerField({
     tested.environmentId,
     name,
     { limit: LISTED, sort: dated ? "created_at" : columns.id, order: "desc" },
-    { query: { retry: false, enabled: known === true } },
+    { query: { retry: false, enabled: known } },
   );
   const rows = people.data?.rows ?? [];
   return (
@@ -477,7 +477,7 @@ function CallerField({
         ]}
         onValueChange={onChange}
       />
-      {((people.isError && !people.data) || (tables.isError && !known)) && (
+      {((people.isError && !people.data) || (tables.isError && !known && !health.isPending)) && (
         <FieldError errors={[{ message: t("request.asFailed") }]} />
       )}
     </Field>
