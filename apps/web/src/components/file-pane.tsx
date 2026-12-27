@@ -443,8 +443,8 @@ export function FilePane({
     [workflow, index.data, path],
   );
   const ofProject =
-    index.drafts?.drafts.length === 0
-      ? (index.data?.problems ?? []).filter(
+    index.current && !index.atCommit
+      ? (index.problems ?? []).filter(
           (problem) =>
             problem.path === path &&
             !/^(?:(?:un)?declared-|read-then-write$|one-at-a-time-)/.test(problem.code) &&
