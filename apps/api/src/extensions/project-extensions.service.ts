@@ -11,8 +11,7 @@ import {
 } from "@repo/element-index";
 import { PERMISSIONS_FILE, ROLES_FILE } from "@repo/extensions/adopt-roles";
 import {
-  ENGINE_SOURCE,
-  engineFile,
+  engineFiles,
   eventConstant,
   eventName,
   type InstallInput,
@@ -1437,12 +1436,9 @@ export class ProjectExtensionsService {
           "src/extensions.ts",
         ].map((file) => `apps/${folder}/${file}`),
       ),
-      // Whether the application has the engine the events of an extension go to.
-      ...[...folders].map(engineFile),
+      ...engineFiles(folders),
       // What the project answers itself: a file that is there is never written again.
       ...[...folders].flatMap((folder) => SERVICES.map((service) => answerFile(folder, service))),
-      // Whether that engine can run a workflow for an extension: the code of the tool may be older.
-      ENGINE_SOURCE,
     ];
     const read = reader ?? ((path: string) => this.read(projectId, branch, path));
     const files = new Map<string, string>();

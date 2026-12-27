@@ -61,6 +61,8 @@ const TEMPLATES = {
   noAppModule: "apps/{{folder}} has no src/app.module.ts, which lists its extensions",
   noEngine:
     "apps/{{folder}} has no workflow engine, which {{id}} needs for its events or its workflows: add the workflows to it, or update the code of the tool, first",
+  noSchedules:
+    "The workflow engine of the project does not start a workflow at a time, which {{id}} asks: update the code of the tool first",
   eventField:
     "{{name}} {{version}} changes {{field}} in the event {{event}}, which a workflow under way may still read as it was: it cannot replace the version of the project",
   eventContent:

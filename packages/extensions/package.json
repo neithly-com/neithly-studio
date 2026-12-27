@@ -39,6 +39,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@repo/extension-sdk": "workspace:*",
     "@repo/words": "workspace:*",
     "zod": "catalog:"
   },

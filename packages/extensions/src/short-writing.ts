@@ -13,7 +13,7 @@ const PUBLIC_NAME = /from\s*["']@neithly-com\/sdk["'/]/;
 const FROM_TABLE = new RegExp(`${FROM_SDK}/table["']`);
 const FROM_ROOT = new RegExp(`\\bimport\\s*\\{([^{}]*)\\}\\s*${FROM_SDK}["']`, "g");
 const SHORT_NAME =
-  /\b(?:route|node|event|field|reply|error|signIn|roles|hook|check|email|files|notify|ai)\b/;
+  /\b(?:route|node|event|workflow|field|reply|error|signIn|roles|hook|check|email|files|notify|ai)\b/;
 
 /** Whether a file needs the short functions: an older tool has none to give it. */
 export const isShortWriting = (text: string) =>
