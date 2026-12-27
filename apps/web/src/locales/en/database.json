@@ -80,6 +80,7 @@
     "more_other": "and {{count, number}} others",
     "looking_one": "Looking for the rows that point to it…",
     "looking_other": "Looking for the rows that point to them…",
+    "seeShort": "See",
     "show_one": "See this row",
     "show_other": "See these rows",
     "forGood_one": "It is deleted from the database of {{environment}}. This cannot be undone.",
