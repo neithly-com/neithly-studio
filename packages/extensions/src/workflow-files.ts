@@ -4,7 +4,16 @@
  */
 import { cronOfEvery, stepKey } from "@repo/extension-sdk/reading";
 
-import { bracketsOf, fieldsOf, importsOf, partsIn, tokensOf, sizeProblem } from "./source-tokens";
+import {
+  bracketsOf,
+  fieldsOf,
+  importedFile,
+  importsOf,
+  partsIn,
+  sizeProblem,
+  stringOf,
+  tokensOf,
+} from "./source-tokens";
 
 /**
  * The point of an application that takes the workflows of an extension. No kind declares it yet: an
@@ -26,18 +35,6 @@ export const workflowName = (file: string) =>
 /** What starts a workflow: an event of its extension, by the file of that event, or a time. */
 export type WorkflowStart = { on: string } | { every: string; timezone?: string };
 
-/** The string its only token is; none when it is anything else. */
-export const textOf = (tokens: readonly string[] | undefined) => {
-  const [token, ...more] = tokens ?? [];
-  if (token === undefined || more.length > 0 || !token.startsWith('"')) return undefined;
-  try {
-    const value: unknown = JSON.parse(token);
-    return typeof value === "string" ? value : undefined;
-  } catch {
-    return undefined;
-  }
-};
-
 /** Whether the time zone is one the engine knows: it stops as it starts on another. */
 export function isTimeZone(name: string) {
   try {
@@ -46,16 +43,6 @@ export function isTimeZone(name: string) {
   } catch {
     return false;
   }
-}
-
-/** The file `from` imports, both by their path in the package: `./paid.event` is `src/paid.event.ts`. */
-function imported(file: string, from: string) {
-  const path = file.split("/").slice(0, -1);
-  for (const part of from.split("/")) {
-    if (part === "..") path.pop();
-    else if (part !== ".") path.push(part);
-  }
-  return `${path.join("/").replace(/\.ts$/, "")}.ts`;
 }
 
 function startOf(
@@ -69,21 +56,21 @@ function startOf(
   if (on && !every) {
     const [name = "", ...more] = on;
     const source = more.length === 0 ? imports.get(name) : undefined;
-    const from = textOf(source?.split("#").slice(0, 1));
+    const from = stringOf(source?.split("#").slice(0, 1));
     return from?.startsWith(".") && /\.event(?:\.ts)?$/.test(from)
-      ? { on: imported(file, from) }
+      ? { on: importedFile(file, from) }
       : `${file}: it starts on an event it imports from its file, such as "./payment-received.event"`;
   }
   if (!fields || !every || on) {
     return `${file}: it says what starts it once, { on: anEvent } or { every: "day at 8:00" }`;
   }
-  const time = textOf(every);
+  const time = stringOf(every);
   if (time === undefined || cronOfEvery(time) === undefined) {
     return `${file}: ${every.join("")} is not a time it can start at: "15 minutes", "hour", "day at 8:00", "monday at 8:00", "month on 1 at 8:00"`;
   }
   const said = fields.get("timezone");
   if (said === undefined) return { every: time };
-  const timezone = textOf(said);
+  const timezone = stringOf(said);
   return timezone !== undefined && isTimeZone(timezone)
     ? { every: time, timezone }
     : `${file}: ${said.join("")} is not a time zone: "Europe/Paris"`;
@@ -122,13 +109,13 @@ export function stepCalls(handler: readonly string[]): StepCall[] {
     const { end, commas } = call;
     // Its name is its first token alone: the work beside it is not copied, a step may be in it.
     const name =
-      (commas[0] ?? end) === open + 2 ? textOf(handler.slice(open + 1, open + 2)) : undefined;
+      (commas[0] ?? end) === open + 2 ? stringOf(handler.slice(open + 1, open + 2)) : undefined;
     if (name === undefined) return [{ at, end }];
     const beside = commas[1] === undefined ? [] : [commas[1] + 1, commas[2] ?? end];
     const [from = 0, to = 0] = beside;
     if (to - from > MAX_ASIDE) return [{ at, end, name }];
     const said = fieldsOf(handler.slice(from, to))?.get("key");
-    const key = said === undefined ? stepKey(name) : textOf(said);
+    const key = said === undefined ? stepKey(name) : stringOf(said);
     return [{ at, end, name, ...(key && key === stepKey(key) ? { key } : {}) }];
   });
 }
@@ -179,7 +166,7 @@ export function readWorkflow(
       rest[index + 3] === "(",
   );
   const [name, options, handler] = (at < 0 ? undefined : partsIn(rest, at + 3))?.parts ?? [];
-  const label = textOf(name);
+  const label = stringOf(name);
   if (!label || !options || !handler) {
     return {
       problems: [

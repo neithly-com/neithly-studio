@@ -11,7 +11,7 @@ const pathsOf = (files: { path: string }[]) => files.map((file) => file.path);
 
 describe("the runtime of the extensions in a project", () => {
   it("has the tables, and the package they are made with, where the project has a database", () => {
-    const files = projectRuntime(FILES, { database: true });
+    const files = projectRuntime(FILES, { database: true, types: false });
 
     expect(pathsOf(files)).toContain("src/table/index.ts");
     const manifest = files.find((file) => file.path === "package.json")!;
@@ -22,14 +22,14 @@ describe("the runtime of the extensions in a project", () => {
   });
 
   it("asks for no package a project without a database lacks", () => {
-    const files = projectRuntime(FILES, { database: false });
+    const files = projectRuntime(FILES, { database: false, types: false });
 
     expect(pathsOf(files)).not.toContain("src/table/index.ts");
     expect(files.find((file) => file.path === "package.json")!.content).not.toContain("drizzle");
   });
 
   it("removes the files it had before its folders, which would no longer compile", () => {
-    expect(projectRuntime(FILES, { database: true })).toContainEqual({
+    expect(projectRuntime(FILES, { database: true, types: false })).toContainEqual({
       path: "src/runtime.ts",
       content: null,
     });

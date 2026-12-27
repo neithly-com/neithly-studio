@@ -366,6 +366,18 @@ describe("what the short functions need", () => {
     );
   });
 
+  it("writes the key in what a file asks of a table and of a service alike", () => {
+    const text = [
+      'import { email } from "@neithly-com/sdk";',
+      'import { column, text, users } from "@neithly-com/sdk/table";',
+      'export const people = users.with({ email: column("E-mail", text()) });',
+      "",
+    ].join("\n");
+    const installed = asInstalled("src/people.ts", text, OWNED);
+    expect(installed).toContain('}, "neithly-com--basic-auth");');
+    expect(installed).toContain('.of("neithly-com--basic-auth");');
+  });
+
   it("is a recent tool, which the check asks the manifest to say", () => {
     const saying = (engines?: Record<string, string>) =>
       checkExtension({

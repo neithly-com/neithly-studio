@@ -137,6 +137,7 @@ const planOf = (given: Partial<ExtensionPreview>): ExtensionPreview => ({
   globalPrefix: null,
   baseAddress: null,
   addressChanges: [],
+  tableTypes: [],
   takenRoutes: [],
   plan: "test=true",
   settings: { test: true },
