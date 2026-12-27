@@ -30,6 +30,11 @@ export type EnvironmentParams = z.output<typeof environmentParamsSchema>;
 export const deploymentParamsSchema = environmentParamsSchema.extend({ applicationId: z.uuid() });
 export type DeploymentParams = z.output<typeof deploymentParamsSchema>;
 
+/** The address of a run of the test mode of one API of an environment. */
+export const testRunParamsSchema = deploymentParamsSchema.extend({ runId: z.uuid() });
+
+export type TestRunParams = z.output<typeof testRunParamsSchema>;
+
 export const tableParamsSchema = environmentParamsSchema.extend({ table: tableNameSchema });
 
 export type TableParams = z.output<typeof tableParamsSchema>;
