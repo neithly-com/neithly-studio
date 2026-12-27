@@ -26,6 +26,7 @@ export type TagTone = keyof typeof TONES;
  */
 export function Tag({
   tone = "neutral",
+  palette,
   mono = false,
   icon: Icon,
   clamp = false,
@@ -34,6 +35,11 @@ export function Tag({
   ...rest
 }: Omit<ComponentProps<"span">, "title" | "children" | "className"> & {
   tone?: TagTone;
+  /**
+   * A colour that is not a state: the one of an extension among those of a project (`tagColorOf`).
+   * It stands for the tone, on a border that does not show, so that the Tag keeps its one height.
+   */
+  palette?: { tint: string; text: string };
   /** What comes from the code (a version, a path, an identifier, an enum value). */
   mono?: boolean;
   icon?: ComponentType<SVGProps<SVGSVGElement>>;
@@ -53,7 +59,7 @@ export function Tag({
       className={cn(
         "inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 align-middle text-xs leading-5",
         mono && "font-mono",
-        TONES[tone],
+        palette ? ["border-transparent font-medium", palette.tint, palette.text] : TONES[tone],
         className,
       )}
     >

@@ -9,10 +9,8 @@ import { BranchSettings } from "#src/components/extensions/settings/branch-setti
 import { NoDraftBranch, useDraftBranch } from "#src/components/extensions/settings/draft-branch";
 import { LoadError } from "#src/components/load-state";
 import { Field, FieldLabel } from "#src/components/ui/field";
+import { Tag } from "#src/components/ui/tag";
 import { useApplicationsRead } from "#src/lib/applications-read";
-
-const TAG =
-  "rounded-full border border-status-completed/60 px-2 font-sans text-xs leading-5 text-status-completed";
 
 /**
  * The tab « Réglages » of an installed extension (mockups R1 to R3): the applications, the settings
@@ -61,7 +59,7 @@ export function ExtensionSettingsTab({
     <div className="flex max-w-3xl flex-col gap-4">
       {installed !== undefined && (
         <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <span className={TAG}>{t("settingsTab.installedOn", { branch })}</span>
+          <Tag tone="success">{t("settingsTab.installedOn", { branch })}</Tag>
           {t("settingsTab.read", { version: installed.version })}
         </p>
       )}
@@ -74,7 +72,7 @@ export function ExtensionSettingsTab({
           disabled={busy}
           badge={
             isProtected(branch) ? (
-              <span className={TAG}>{t("settingsTab.protectedTag")}</span>
+              <Tag tone="success">{t("settingsTab.protectedTag")}</Tag>
             ) : undefined
           }
           onValueChange={(next) => {

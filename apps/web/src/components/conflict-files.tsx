@@ -13,6 +13,7 @@ import { DiffTable } from "#src/components/diff-table";
 import { LoadError } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Segmented } from "#src/components/ui/segmented";
+import { Tag } from "#src/components/ui/tag";
 import { diffLines } from "#src/lib/editor/diff";
 import { fileName, folderOf, languageOf } from "#src/lib/editor/files";
 import { cn } from "#src/lib/utils";
@@ -150,21 +151,13 @@ export function ConflictFiles({
                     {folderOf(file.path) || t("conflicts.root")}
                   </span>
                   <span className="mt-1 text-xs text-muted-foreground">{kindOf(file)}</span>
-                  <span
-                    className={cn(
-                      "mt-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
-                      isSettled(file, choices, sides)
-                        ? "border-status-completed/30 bg-status-completed/10 text-status-completed"
-                        : "border-status-failed/30 bg-status-failed/10 text-status-failed",
-                    )}
+                  <Tag
+                    tone={isSettled(file, choices, sides) ? "success" : "danger"}
+                    icon={isSettled(file, choices, sides) ? Check : CircleAlert}
+                    className="mt-1.5"
                   >
-                    {isSettled(file, choices, sides) ? (
-                      <Check aria-hidden className="size-3" />
-                    ) : (
-                      <CircleAlert aria-hidden className="size-3" />
-                    )}
                     {statusOf(file)}
-                  </span>
+                  </Tag>
                 </button>
               </li>
             ))}
