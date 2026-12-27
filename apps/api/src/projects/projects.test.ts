@@ -11418,7 +11418,6 @@ describe("the test mode of an environment, relayed by the platform", () => {
   });
 
   it("relays each route to the API of Dev, with its key, its method and its body, and answers as it did", async () => {
-    const breakpoints = { breakpoints: [{ workflow: "ship-order", step: "label" }] };
     const emissions = {
       emissions: [
         {
@@ -11442,10 +11441,7 @@ describe("the test mode of an environment, relayed by the platform", () => {
       ms: 12,
     };
     devAnswers = {
-      "GET /admin/v1/test/breakpoints": { status: 200, body: breakpoints },
-      "PUT /admin/v1/test/breakpoints": { status: 200, body: breakpoints },
       "POST /admin/v1/test/runs": { status: 201, body: { id: RUN } },
-      [`POST /admin/v1/test/runs/${RUN}/resume`]: { status: 204 },
       [`POST /admin/v1/test/runs/${RUN}/advance`]: { status: 204 },
       "GET /admin/v1/test/events": { status: 200, body: emissions },
       "POST /admin/v1/test/events": { status: 201, body: { id: EMISSION } },
@@ -11453,10 +11449,6 @@ describe("the test mode of an environment, relayed by the platform", () => {
       "POST /admin/v1/test/request": { status: 200, body: answer },
     };
 
-    expect((await api().get(testOf("dev", "breakpoints")).expect(200)).body).toEqual(breakpoints);
-    expect(
-      (await api().put(testOf("dev", "breakpoints")).send(breakpoints).expect(200)).body,
-    ).toEqual(breakpoints);
     expect(
       (
         await api()
@@ -11465,10 +11457,6 @@ describe("the test mode of an environment, relayed by the platform", () => {
           .expect(201)
       ).body,
     ).toEqual({ id: RUN });
-    await api()
-      .post(testOf("dev", `runs/${RUN}/resume`))
-      .send({ step: true })
-      .expect(204);
     await api()
       .post(testOf("dev", `runs/${RUN}/advance`))
       .expect(204);
@@ -11495,24 +11483,11 @@ describe("the test mode of an environment, relayed by the platform", () => {
 
     const bearer = `Bearer ${DEV_KEY}`;
     expect(devReceived).toEqual([
-      { method: "GET", path: "/admin/v1/test/breakpoints", authorization: bearer },
-      {
-        method: "PUT",
-        path: "/admin/v1/test/breakpoints",
-        authorization: bearer,
-        body: breakpoints,
-      },
       {
         method: "POST",
         path: "/admin/v1/test/runs",
         authorization: bearer,
         body: { workflow: "ship-order", input: { order: 7 } },
-      },
-      {
-        method: "POST",
-        path: `/admin/v1/test/runs/${RUN}/resume`,
-        authorization: bearer,
-        body: { step: true },
       },
       {
         method: "POST",

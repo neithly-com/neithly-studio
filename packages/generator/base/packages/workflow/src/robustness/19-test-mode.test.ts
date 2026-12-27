@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { TestTools } from "../test-tools";
 import { testEvent, testWorkflow } from "../testing/fixtures";
 import { useHarness, waitUntil } from "../testing/harness";
 
@@ -32,89 +31,7 @@ function counted(slug: string) {
   return { ran, workflow };
 }
 
-describe("a breakpoint of the test mode", () => {
-  it("stops the run before its step, with what the step is about to work on, until it is let go on", async () => {
-    const tools = new TestTools();
-    const { ran, workflow } = counted("break");
-    tools.setBreakpoints([{ workflow: workflow.slug, step: "first" }]);
-    const engine = await t.engine({ workflows: [workflow], testTools: tools });
-    const runId = await engine.trigger(workflow.slug, {});
-
-    const paused = await t.waitForRun(runId, "paused");
-    expect(paused.wakeAt).toBeNull();
-    expect(paused.leaseOwner).toBeNull();
-    const step = await t.stepOf(runId, "first");
-    expect(step).toMatchObject({ status: "pending", input: { order: 7 }, wakeAt: null });
-    expect(ran).toEqual([]);
-
-    expect(await engine.test!.resume(runId)).toBe(true);
-    const run = await t.waitForRun(runId, "completed");
-    expect(run.output).toBe("done");
-    expect(ran).toEqual(["first", "label", "last"]);
-    // Once: a run that is not paused is not let go on.
-    expect(await engine.test!.resume(runId)).toBe(false);
-  });
-
-  it("goes step by step: each one stops the run before the next", async () => {
-    const tools = new TestTools();
-    const { ran, workflow } = counted("step-by-step");
-    tools.setBreakpoints([{ workflow: workflow.slug, step: "first" }]);
-    const engine = await t.engine({ workflows: [workflow], testTools: tools });
-    const runId = await engine.trigger(workflow.slug, {});
-    await t.waitForRun(runId, "paused");
-
-    expect(await engine.test!.resume(runId, { step: true })).toBe(true);
-    await waitUntil(
-      "the stop before label",
-      async () => (await t.runOf(runId)).status === "paused" && ran.length === 1,
-    );
-    expect((await t.stepOf(runId, "label")).status).toBe("pending");
-
-    expect(await engine.test!.resume(runId)).toBe(true);
-    await t.waitForRun(runId, "completed");
-    expect(ran).toEqual(["first", "label", "last"]);
-  });
-
-  it("stops the runs of its workflow only, and no more once it is taken away", async () => {
-    const tools = new TestTools();
-    const one = counted("one");
-    const other = counted("other");
-    tools.setBreakpoints([{ workflow: one.workflow.slug, step: "label" }]);
-    const engine = await t.engine({
-      workflows: [one.workflow, other.workflow],
-      testTools: tools,
-    });
-    const stopped = await engine.trigger(one.workflow.slug, {});
-    const free = await engine.trigger(other.workflow.slug, {});
-
-    await t.waitForRun(free, "completed");
-    await t.waitForRun(stopped, "paused");
-    tools.setBreakpoints([]);
-    const next = await engine.trigger(one.workflow.slug, {});
-    await t.waitForRun(next, "completed");
-    expect(tools.listBreakpoints()).toEqual([]);
-  });
-
-  it("keeps the run paused when the app restarts, and the app that starts again lets it go on", async () => {
-    const tools = new TestTools();
-    const { ran, workflow } = counted("restart");
-    tools.setBreakpoints([{ workflow: workflow.slug, step: "label" }]);
-    const before = await t.engine({ workflows: [workflow], testTools: tools });
-    const runId = await before.trigger(workflow.slug, {});
-    await t.waitForRun(runId, "paused");
-    await before.stop();
-
-    // A new process: its breakpoints are those the console sends again.
-    const again = new TestTools();
-    again.setBreakpoints([{ workflow: workflow.slug, step: "label" }]);
-    const after = await t.engine({ workflows: [workflow], testTools: again });
-    expect((await t.runOf(runId)).status).toBe("paused");
-
-    expect(await after.test!.resume(runId)).toBe(true);
-    await t.waitForRun(runId, "completed");
-    expect(ran).toEqual(["first", "label", "last"]);
-  });
-
+describe("the test mode of an engine", () => {
   it("is not in an engine made without the tools", async () => {
     const { workflow } = counted("production");
     const engine = await t.engine({ workflows: [workflow] });
@@ -130,7 +47,7 @@ describe("« Avancer le temps »", () => {
       await ctx.sleep("cool_down", "1h");
       return "woke";
     });
-    const engine = await t.engine({ workflows: [workflow], testTools: new TestTools() });
+    const engine = await t.engine({ workflows: [workflow], testMode: true });
     const runId = await engine.trigger(workflow.slug, {});
     await t.waitForRun(runId, "sleeping");
 
@@ -150,7 +67,7 @@ describe("« Avancer le temps »", () => {
     const engine = await t.engine({
       workflows: [workflow],
       events: [ping],
-      testTools: new TestTools(),
+      testMode: true,
     });
     const runId = await engine.trigger(workflow.slug, {});
     await t.waitForRun(runId, "waiting");
@@ -162,7 +79,7 @@ describe("« Avancer le temps »", () => {
 
   it("does nothing to a run that does not sleep nor wait", async () => {
     const { workflow } = counted("busy");
-    const engine = await t.engine({ workflows: [workflow], testTools: new TestTools() });
+    const engine = await t.engine({ workflows: [workflow], testMode: true });
     const runId = await engine.trigger(workflow.slug, {});
     await t.waitForRun(runId, "completed");
 
@@ -174,7 +91,7 @@ describe("the runs an engine owns", () => {
   it("are those of its workflows, at a version it has the code for", async () => {
     const { workflow } = counted("mine");
     const theirs = counted("theirs");
-    const engine = await t.engine({ workflows: [workflow], testTools: new TestTools() });
+    const engine = await t.engine({ workflows: [workflow], testMode: true });
     const other = await t.engine({ workflows: [theirs.workflow], roles: false });
     const mine = await engine.trigger(workflow.slug, {});
     const notMine = await other.trigger(theirs.workflow.slug, {});

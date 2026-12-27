@@ -32,8 +32,8 @@ go out twice.
 
 What already exists in the engine:
 
-- **The test mode pauses a run** at a breakpoint (ADR 0019, revision 5): the run goes to `paused`
-  before the step, which `resume` then lets through.
+- **The test mode** used to pause a run at a breakpoint (ADR 0019, revision 5). The breakpoints
+  were removed on 27 December 2026; a run they left `paused` is resumed like any paused run.
 - **A run is replayed** at each wake-up. The steps done are read again, not done again. A sleep
   resumes until its time. A wait first looks for the emission it waits for among those that have
   come since the start of the run.
@@ -81,8 +81,6 @@ now accepts `paused` and `cancelled` in addition to `running`.
   - a wait finds the emission that came during the pause, if it arrived before its time limit, and
     keeps waiting otherwise;
   - a wait whose time limit passed during the pause ends as timed out.
-- A run stopped at a breakpoint of the test mode is resumed as the test mode would: it goes past
-  that breakpoint.
 
 ### Retrying a failed run
 

@@ -61,11 +61,9 @@ import {
   statsQuerySchema,
   stepStatsQuerySchema,
   tableNameSchema,
-  testBreakpointsSchema,
   testEmissionsQuerySchema,
   testEmitEventSchema,
   testRequestSchema,
-  testResumeRunSchema,
   testStartRunSchema,
   updateRowSchema,
   workflowEnabledBodySchema,
@@ -378,7 +376,7 @@ const OF_ITSELF = {
 
 /** The routes of the test mode of an API (`TestModeController` of the API of the tool). */
 const TEST_ROUTE =
-  /\/projects\/([0-9a-f-]{36})\/environments\/([0-9a-f-]{36})\/applications\/([0-9a-f-]{36})\/test\/(breakpoints|runs|runs\/([0-9a-f-]{36})\/(resume|advance)|events|reset|request)$/;
+  /\/projects\/([0-9a-f-]{36})\/environments\/([0-9a-f-]{36})\/applications\/([0-9a-f-]{36})\/test\/(runs|runs\/([0-9a-f-]{36})\/advance|events|reset|request)$/;
 
 /**
  * A route of the test mode of an API of Local, as the API of the tool answers it for Dev: the
@@ -396,29 +394,8 @@ async function testAnswer(
   const call = <T>(fn: (target: AdminTarget) => Promise<T>) =>
     reader.test(params, applicationId, fn);
   const write = { timeoutMs: TEST_TIMEOUT_MS };
-  const run = /^runs\/([^/]+)\/(resume|advance)$/.exec(route);
-  switch (`${method} ${run ? `runs/:runId/${run[2]}` : route}`) {
-    case "GET breakpoints":
-      return json(
-        200,
-        await call((target) =>
-          admin.test(target, "breakpoints", { schema: testBreakpointsSchema }),
-        ),
-      );
-    case "PUT breakpoints": {
-      const given = testBreakpointsSchema.parse(jsonOf(body));
-      return json(
-        200,
-        await call((target) =>
-          admin.test(target, "breakpoints", {
-            method: "PUT",
-            body: given,
-            schema: testBreakpointsSchema,
-            ...write,
-          }),
-        ),
-      );
-    }
+  const run = /^runs\/([^/]+)\/advance$/.exec(route);
+  switch (`${method} ${run ? "runs/:runId/advance" : route}`) {
     case "POST runs": {
       const given = testStartRunSchema.parse(jsonOf(body));
       return json(
@@ -432,11 +409,6 @@ async function testAnswer(
           }),
         ),
       );
-    }
-    case "POST runs/:runId/resume": {
-      const given = testResumeRunSchema.parse(jsonOf(body) ?? {});
-      await call((target) => admin.test(target, route, { method: "POST", body: given, ...write }));
-      return new Response(null, { status: 204 });
     }
     case "POST runs/:runId/advance":
       await call((target) => admin.test(target, route, { method: "POST", ...write }));

@@ -125,40 +125,21 @@ describe("the test mode of the admin API, in development", () => {
     expect(body.features).toContain("test");
   });
 
-  it("stops a run at a breakpoint, with what its step is about to send, and lets it go on", async () => {
-    const breakpoints = [{ workflow: "test-mode-probe-ship", step: "label" }];
-    const { body: set } = await call("put", "/admin/v1/test/breakpoints")
-      .send({ breakpoints })
-      .expect(200);
-    expect(set).toEqual({ breakpoints });
-    expect((await call("get", "/admin/v1/test/breakpoints").expect(200)).body).toEqual({
-      breakpoints,
-    });
-
+  it("starts a run, and ends its sleep when the time is moved on", async () => {
     const { body: started } = await call("post", "/admin/v1/test/runs")
       .send({ workflow: "test-mode-probe-ship", input: { order: 7 } })
       .expect(201);
     expect(await engine.execute(started.id)).toBe("suspended");
-    const paused = await runOf(started.id);
-    expect(paused.status).toBe("paused");
-    expect(paused.steps).toEqual([expect.objectContaining({ key: "label", status: "pending" })]);
+    expect((await runOf(started.id)).status).toBe("sleeping");
     const { body: step } = await call("get", `/admin/v1/runs/${started.id}/steps/label`).expect(
       200,
     );
     expect(step.input).toEqual({ carrier: "https://carrier.example/labels", order: 7 });
 
-    // No body at all: to its end.
-    await call("post", `/admin/v1/test/runs/${started.id}/resume`).expect(204);
-    expect(await engine.execute(started.id)).toBe("suspended");
-    expect((await runOf(started.id)).status).toBe("sleeping");
-    // Not paused any more.
-    await call("post", `/admin/v1/test/runs/${started.id}/resume`).send({}).expect(409);
-
     // « Avancer le temps »: the hour of sleep ends now.
     await call("post", `/admin/v1/test/runs/${started.id}/advance`).expect(204);
     expect(await engine.execute(started.id)).toBe("completed");
     await call("post", `/admin/v1/test/runs/${started.id}/advance`).expect(409);
-    await call("put", "/admin/v1/test/breakpoints").send({ breakpoints: [] }).expect(200);
   });
 
   // It answered 500, which the console says « L'action a échoué. » of (test of 2026-12-15, L11).
@@ -191,16 +172,9 @@ describe("the test mode of the admin API, in development", () => {
       .expect(400);
     // The field named: the console shows this sentence.
     expect(refused.message).toMatch(/^order: /);
-    await call("post", "/admin/v1/test/runs/0198f0b2-0000-7000-8000-000000000999/resume")
-      .send({})
-      .expect(404);
-    // Refused for the field, before the run is looked for.
-    await call("post", "/admin/v1/test/runs/0198f0b2-0000-7000-8000-000000000999/resume")
-      .send({ steps: true })
-      .expect(400);
-    await call("put", "/admin/v1/test/breakpoints")
-      .send({ breakpoints: Array.from({ length: 501 }, () => ({ workflow: "a", step: "b" })) })
-      .expect(400);
+    await call("post", "/admin/v1/test/runs/0198f0b2-0000-7000-8000-000000000999/advance").expect(
+      404,
+    );
   });
 
   it("emits an event it knows, and lists it with the emissions of the project", async () => {
@@ -307,11 +281,11 @@ describe("the test mode of the admin API, in development", () => {
   });
 
   it("takes the writes of the console from another site, but not the other writes", async () => {
-    await call("put", "/admin/v1/test/breakpoints")
+    await call("post", "/admin/v1/test/events")
       .set("Origin", "https://outil.example.fr")
       .set("Sec-Fetch-Site", "cross-site")
-      .send({ breakpoints: [] })
-      .expect(200);
+      .send({ event: paid.name, payload: { order: 13 } })
+      .expect(201);
     await request(app.getHttpServer())
       .post("/health")
       .set("Origin", "https://outil.example.fr")
@@ -341,7 +315,7 @@ describe("the test mode of the admin API, in development", () => {
   });
 
   it("needs the key, as the rest of the admin API", async () => {
-    await request(app.getHttpServer()).get("/admin/v1/test/breakpoints").expect(401);
+    await request(app.getHttpServer()).get("/admin/v1/test/events").expect(401);
   });
 });
 
@@ -350,7 +324,7 @@ async function expectClosed(app: INestApplication, message: RegExp) {
   const meta = await asAdmin(app, "get", "/admin/v1/meta").expect(200);
   expect(meta.body.test).toBe(false);
   for (const [method, path] of [
-    ["get", "/admin/v1/test/breakpoints"],
+    ["get", "/admin/v1/test/events"],
     ["post", "/admin/v1/test/reset"],
     ["post", "/admin/v1/test/events"],
   ] as const) {
@@ -370,7 +344,7 @@ describe("the test mode of the admin API, in production", () => {
   });
 
   // The Dev of the platform: built and run in production, tested from the console.
-  it("is there with ADMIN_TEST_MODE=on, its breakpoints in the engine, its writes cross-site refused", async () => {
+  it("is there with ADMIN_TEST_MODE=on, its tools in the engine, its writes cross-site refused", async () => {
     const app = await startApp({
       env: { ADMIN_API_KEY: ADMIN_TEST_KEY, NODE_ENV: "production", ADMIN_TEST_MODE: "on" },
       imports: [ProbeModule],
@@ -379,17 +353,15 @@ describe("the test mode of the admin API, in production", () => {
       const meta = await asAdmin(app, "get", "/admin/v1/meta").expect(200);
       expect(meta.body).toMatchObject({ test: true, branch: null });
       expect(app.get<Engine>(ENGINE).test).toBeDefined();
-      const breakpoints = [{ workflow: "test-mode-probe-ship", step: "label" }];
-      await asAdmin(app, "put", "/admin/v1/test/breakpoints").send({ breakpoints }).expect(200);
-      expect((await asAdmin(app, "get", "/admin/v1/test/breakpoints").expect(200)).body).toEqual({
-        breakpoints,
-      });
+      await asAdmin(app, "post", "/admin/v1/test/events")
+        .send({ event: paid.name, payload: { order: 14 } })
+        .expect(201);
       // The console reaches it through the server of the tool, never from a page of its own:
       // in production, a write from another site stays refused.
-      await asAdmin(app, "put", "/admin/v1/test/breakpoints")
+      await asAdmin(app, "post", "/admin/v1/test/events")
         .set("Origin", "https://outil.example.fr")
         .set("Sec-Fetch-Site", "cross-site")
-        .send({ breakpoints: [] })
+        .send({ event: paid.name, payload: { order: 15 } })
         .expect(403);
     } finally {
       await app.close();

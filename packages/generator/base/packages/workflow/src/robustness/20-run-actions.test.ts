@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { defineWorkflow } from "../registry";
-import { TestTools } from "../test-tools";
 import { testEvent, testWorkflow } from "../testing/fixtures";
 import { useHarness, waitUntil } from "../testing/harness";
 
@@ -249,43 +248,6 @@ describe("a cancellation that meets what stops a run on its own", () => {
     expect(await engine.execute(runId)).toBe("completed");
     expect((await t.runOf(runId)).output).toBeNull();
     expect((await t.stepOf(runId, "delivered")).matchedOccurrenceId).toBeNull();
-  });
-
-  it("lets a run stopped at a breakpoint of the test mode go past it when resumed", async () => {
-    const gate = t.gate();
-    gate.release();
-    const { ran, workflow } = parcel("resume-at-breakpoint", gate);
-    const tools = new TestTools();
-    tools.setBreakpoints([{ workflow: workflow.slug, step: "ship" }]);
-    const engine = await t.engine({ workflows: [workflow], roles: false, testTools: tools });
-    const runId = await engine.trigger(workflow.slug, {});
-    expect(await engine.execute(runId)).toBe("suspended");
-    expect((await t.runOf(runId)).status).toBe("paused");
-    expect(ran).toEqual(["label"]);
-
-    expect(await engine.actions.resume(runId)).toEqual({ status: "pending", stopping: false });
-    expect(await engine.execute(runId)).toBe("completed");
-    expect(await t.runOf(runId)).toMatchObject({ status: "completed", output: "shipped" });
-    expect(ran).toEqual(["label", "ship"]);
-  });
-
-  it("stays cancelled when its next step has a breakpoint of the test mode", async () => {
-    const gate = t.gate();
-    const { ran, workflow } = parcel("cancel-before-breakpoint", gate);
-    const tools = new TestTools();
-    tools.setBreakpoints([{ workflow: workflow.slug, step: "ship" }]);
-    const engine = await t.engine({ workflows: [workflow], roles: false, testTools: tools });
-    const runId = await engine.trigger(workflow.slug, {});
-
-    const execution = engine.execute(runId);
-    await gate.reached;
-    await engine.actions.cancel(runId);
-    gate.release();
-
-    expect(await execution).toBe("stopped");
-    expect(await t.runOf(runId)).toMatchObject({ status: "cancelled", leaseOwner: null });
-    await expect(engine.actions.resume(runId)).rejects.toMatchObject({ status: 409 });
-    expect(ran).toEqual(["label"]);
   });
 });
 
