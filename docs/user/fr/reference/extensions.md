@@ -404,7 +404,9 @@ Importez ce qu'une autre partage par son propriétaire et son nom, jamais comme 
 import { sendMail } from "#extensions/neithly-com/mail";
 ```
 
-`build` écrit dans `extension.json` que vous en avez besoin : ajouter votre extension ajoute l'autre. Une extension dont vous pouvez vous passer se lit avec `optional`, qui rend `undefined` là où elle n'est pas installée :
+`npx neithly-studio extension add neithly-com/mail` récupère ses types et ses commentaires : votre éditeur la complète. Ils restent hors de git : après un clone, `npx neithly-studio extension add` seul les ramène tous, dans les versions d'où part `extension.json`. Avec un nom, la commande récupère la dernière version qui n'est pas un aperçu, et dit laquelle elle remplace : `build` demande ensuite au moins cette version. `--from <folder>` en lit une que vous n'avez pas encore publiée.
+
+`build` écrit dans `extension.json` que vous en avez besoin, et à partir de quelle version : ajouter votre extension ajoute l'autre. Une extension dont vous pouvez vous passer se lit avec `optional`, qui rend `undefined` là où elle n'est pas installée :
 
 ```ts
 import { optional } from "@neithly-com/sdk";
@@ -413,6 +415,7 @@ const mail = optional("#extensions/neithly-com/mail");
 await mail?.sendMail({ to, subject, text });
 ```
 
+- `check` nomme une extension absente du marketplace, et une fonction disparue ou changée dans la dernière version que la vôtre accepte. Sans réseau, il dit ce qu'il n'a pas comparé. `MARKETPLACE_URL` fait lire un autre index que celui du marketplace officiel.
 - L'outil refuse de mettre à jour une extension vers une version sans une fonction qu'une autre utilise.
 - Deux extensions ne peuvent pas s'importer l'une l'autre, même avec `optional` : mettez ce qu'elles partagent dans une troisième.
 - Une extension lue avec `optional` ne s'importe nulle part ailleurs, pas même avec `import type` : votre code ne compilerait plus sans elle.

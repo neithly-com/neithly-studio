@@ -4,20 +4,19 @@ import {
   type Account,
   type ActOnPerson,
   actOnPersonSchema,
+  type EnvironmentParams,
+  environmentParamsSchema,
   personActionDoneSchema,
   personExtensionsQuerySchema,
   personExtensionsSchema,
 } from "@repo/schemas";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { type SignedInRequest, signedInAccount } from "#src/accounts/signed-in.guard";
 import { EnvironmentErrorFilter } from "#src/projects/environments/admin-client";
 import { OnAnEnvironment } from "#src/projects/environments/on-an-environment";
 import { PersonExtensionsService } from "#src/projects/environments/people/person-extensions.service";
 import { Owner, Route } from "#src/routes/route";
-
-const environmentParams = z.object({ projectId: z.uuid(), environmentId: z.uuid() });
-type EnvironmentParams = z.output<typeof environmentParams>;
 
 @ApiTags("projects")
 @UseFilters(EnvironmentErrorFilter)
@@ -31,7 +30,7 @@ export class PersonExtensionsController {
   @Route.get("extensions", { returns: { relayed: personExtensionsSchema, id: "PersonExtensions" } })
   @OnAnEnvironment()
   readPersonExtensions(
-    @Param({ schema: environmentParams }) params: EnvironmentParams,
+    @Param({ schema: environmentParamsSchema }) params: EnvironmentParams,
     @Query({ schema: personExtensionsQuerySchema })
     { id }: z.output<typeof personExtensionsQuerySchema>,
     @Owner() account: Account,
@@ -49,7 +48,7 @@ export class PersonExtensionsController {
   })
   @OnAnEnvironment()
   actOnPerson(
-    @Param({ schema: environmentParams }) params: EnvironmentParams,
+    @Param({ schema: environmentParamsSchema }) params: EnvironmentParams,
     @Body({ schema: actOnPersonSchema }) body: ActOnPerson,
     @Req() request: SignedInRequest,
   ) {

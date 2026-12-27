@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { isCapability } from "./capabilities";
+import { EXTENSION_ID, keyOfId } from "./extension-id";
 import { APPLICATION_FAMILIES, type AppKind, CAPABILITIES } from "./index";
 import { HOOK_POINT } from "./plan";
 import { removalMessageSchema } from "./screens";
@@ -98,7 +99,7 @@ const manifest1 = z.object({
 });
 
 /** The owner of its GitHub repository, then its name: `neithly-com/fastapi`. */
-const QUALIFIED_ID = /^[A-Za-z0-9-]{1,39}\/[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+const QUALIFIED_ID = new RegExp(`^${EXTENSION_ID}$`);
 /** SemVer, as its release is tagged. */
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
 const label = z.object({ en: z.string().min(1).max(80), fr: z.string().min(1).max(80) });
@@ -398,7 +399,7 @@ export function slugOf(id: string) {
  * nor a name, so the key reads back as one owner and one name.
  */
 export function keyOf(owner: string, id: string) {
-  return `${owner.toLowerCase()}--${slugOf(id)}`;
+  return keyOfId(`${owner}/${slugOf(id)}`);
 }
 
 /**
