@@ -1,13 +1,10 @@
 import { Dialog } from "@base-ui/react/dialog";
+import { History, ShieldCheck, Trash2 } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
+import { type FoldGroup, FoldList } from "#src/components/fold-list";
 import { errorMessage, FormError } from "#src/components/form";
 import { TypeAllHint } from "#src/components/type-all-hint";
 import { Button } from "#src/components/ui/button";
@@ -29,6 +26,12 @@ function typeHint(name: string) {
  * of a dialog, the usual tint leaves its text at 4.49:1.
  */
 const onDialog = "dark:bg-destructive/15 dark:hover:bg-destructive/25";
+
+/** One line of what a deletion takes: what it is, and a few words on it. */
+export type DeletionLine = { name: string; note?: string };
+
+const linesOf = (lines: readonly DeletionLine[]) =>
+  lines.map((line, index) => ({ key: String(index), ...line }));
 
 /**
  * A deletion asked twice, as GitHub does: first what the tool will forget, then the name typed
@@ -52,12 +55,12 @@ export function ConfirmDeletion({
   kind: "project" | "application";
   name: string;
   /** What is gone for good, one item each, said first: none when nothing is. */
-  deletes?: ReactNode[];
+  deletes?: DeletionLine[];
   /** What the tool forgets, one item each. */
-  forgets: ReactNode[];
+  forgets: DeletionLine[];
   /** What stays where it is. */
-  keeps: ReactNode;
-  /** What making it again takes. */
+  keeps: DeletionLine;
+  /** What making it again takes, said once under what the tool forgets. */
   again?: ReactNode;
   /** The button that opens it: « Supprimer l'environnement… ». */
   label: string;
@@ -116,6 +119,30 @@ export function ConfirmDeletion({
   };
 
   const title = t(`confirmDeletion.${kind}.title`, { name });
+  const groups: FoldGroup[] = [
+    {
+      id: "deletes",
+      label: t("confirmDeletion.groupDeletes"),
+      icon: Trash2,
+      color: "red",
+      items: linesOf(deletes),
+    },
+    {
+      id: "forgets",
+      label: t("confirmDeletion.groupForgets"),
+      icon: History,
+      color: "amber",
+      foot: again,
+      items: linesOf(forgets),
+    },
+    {
+      id: "kept",
+      label: t("confirmDeletion.groupKept"),
+      icon: ShieldCheck,
+      color: "green",
+      items: linesOf([keeps]),
+    },
+  ];
   return (
     <>
       <Button variant={triggerVariant} aria-label={triggerLabel} onClick={() => close(true)}>
@@ -136,22 +163,16 @@ export function ConfirmDeletion({
         finalFocus={() => !deleted.current}
       >
         <div className="flex min-h-0 flex-col gap-4">
-          <ConfirmHeading title={title} target={name} step={t("confirmDeletion.step", { step })} />
+          <ConfirmHeading
+            plain
+            title={title}
+            target={name}
+            step={t("confirmDeletion.step", { step })}
+          />
           {step === 1 ? (
             <>
               <Consequences>
-                {deletes.length > 0 && (
-                  <Consequence tone="lost" title={t("confirmDeletion.deletes")}>
-                    {deletes}
-                  </Consequence>
-                )}
-                <Consequence tone="warning" title={t("confirmDeletion.forgets")}>
-                  {forgets}
-                </Consequence>
-                <Consequence tone="kept" title={t("confirmation.kept")}>
-                  {keeps}
-                </Consequence>
-                {again !== undefined && <Consequence tone="note">{again}</Consequence>}
+                <FoldList groups={groups} />
               </Consequences>
               <ConfirmActions>
                 <Dialog.Close render={<Button variant="ghost" />}>

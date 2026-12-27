@@ -63,7 +63,9 @@ export function FolderState({
               branch: read?.branch ?? t("common:defaultBranch"),
               dev: read?.devBranch,
             })
-          : t("applications.unrecognised", { reason: t(`applications.reason.${reason}`) })}
+          : t("applications.unrecognised", {
+              reason: t(`applications.reason.${reason}`),
+            })}
       </span>
     </span>
   );
@@ -116,16 +118,38 @@ export function ApplicationRemoval({
       forgets={[
         ...(environments.length > 0
           ? [
-              t("applications.forgets.addresses", {
-                count: environments.length,
-                names: environments.map((environment) => environment.name).join(", "),
-              }),
+              {
+                name: t("applications.forgets.addresses.name", {
+                  count: environments.length,
+                }),
+                note: t("applications.forgets.addresses.note", {
+                  names: environments.map((environment) => environment.name).join(", "),
+                }),
+              },
             ]
           : []),
-        ...(keys.length > 0 ? [t("applications.forgets.keys", { count: keys.length })] : []),
-        t("applications.forgets.read"),
+        ...(keys.length > 0
+          ? [
+              {
+                name: t("applications.forgets.keys.name", {
+                  count: keys.length,
+                }),
+              },
+            ]
+          : []),
+        {
+          name: t("applications.forgets.read.name"),
+          note: t("applications.forgets.read.note"),
+        },
       ]}
-      keeps={application.upcoming ? t("applications.keepsUpcoming") : t("applications.keeps")}
+      keeps={{
+        name: t(
+          application.upcoming ? "applications.keepsUpcoming.name" : "applications.keeps.name",
+        ),
+        note: t(
+          application.upcoming ? "applications.keepsUpcoming.note" : "applications.keeps.note",
+        ),
+      }}
       again={keys.length > 0 ? t("applications.again") : undefined}
       onDelete={async () => {
         await deleteApplication(project.id, application.id).catch((failed: unknown) => {

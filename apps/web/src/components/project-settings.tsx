@@ -96,45 +96,81 @@ export function ProjectSettings({
                 hasRepository
                   ? [
                       repository?.remote
-                        ? t("settings.deletes.copy", { url: repository.remote.url })
+                        ? t("settings.deletes.copy", {
+                            url: repository.remote.url,
+                            returnObjects: true,
+                          })
                         : onlyHere
-                          ? t("settings.deletes.onlyRepository")
-                          : t("settings.deletes.repository"),
-                      t("settings.deletes.drafts"),
-                      ...(dev ? [t("settings.deletes.dev", { name: dev.name })] : []),
+                          ? t("settings.deletes.onlyRepository", {
+                              returnObjects: true,
+                            })
+                          : t("settings.deletes.repository", {
+                              returnObjects: true,
+                            }),
+                      t("settings.deletes.drafts", { returnObjects: true }),
+                      ...(dev
+                        ? [
+                            t("settings.deletes.dev", {
+                              name: dev.name,
+                              returnObjects: true,
+                            }),
+                          ]
+                        : []),
                     ]
                   : []
               }
               forgets={[
                 ...(project.environments.length > 0
                   ? [
-                      t("settings.forgets.environments", {
-                        count: project.environments.length,
-                        names: project.environments
-                          .map((environment) => environment.name)
-                          .join(", "),
-                      }),
+                      {
+                        name: t("settings.forgets.environments.name", {
+                          count: project.environments.length,
+                        }),
+                        note: t("settings.forgets.environments.note", {
+                          names: project.environments
+                            .map((environment) => environment.name)
+                            .join(", "),
+                        }),
+                      },
                     ]
                   : []),
-                ...(keys.length > 0 ? [t("settings.forgets.keys", { count: keys.length })] : []),
+                ...(keys.length > 0
+                  ? [
+                      {
+                        name: t("settings.forgets.keys.name", {
+                          count: keys.length,
+                        }),
+                      },
+                    ]
+                  : []),
                 ...(project.applications.length > 0
                   ? [
-                      t("settings.forgets.applications", {
-                        count: project.applications.length,
-                        names: project.applications
-                          .map((application) => application.name)
-                          .join(", "),
-                      }),
+                      {
+                        name: t("settings.forgets.applications.name", {
+                          count: project.applications.length,
+                        }),
+                        note: t("settings.forgets.applications.note", {
+                          names: project.applications
+                            .map((application) => application.name)
+                            .join(", "),
+                        }),
+                      },
                     ]
                   : []),
-                t("settings.forgets.read"),
+                {
+                  name: t("settings.forgets.read.name"),
+                  note: t("settings.forgets.read.note"),
+                },
               ]}
-              keeps={
-                <>
-                  {t(hasRepository && dev ? "settings.keepsOthers" : "settings.keeps")}
-                  {onlyHere && <> {t("settings.downloadFirst")}</>}
-                </>
-              }
+              keeps={{
+                name: t(hasRepository && dev ? "settings.keepsOthers.name" : "settings.keeps.name"),
+                note: [
+                  t(hasRepository && dev ? "settings.keepsOthers.note" : "settings.keeps.note"),
+                  onlyHere ? t("settings.downloadFirst") : undefined,
+                ]
+                  .filter(Boolean)
+                  .join(" "),
+              }}
               again={keys.length > 0 ? t("settings.again") : undefined}
               onDelete={async () => {
                 // Already gone (another tab): deleted all the same.
@@ -206,7 +242,10 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
   const projects = useListProjects();
   const canWrite = useCanWrite();
   const [name, setName] = useState(project.name);
-  const [look, setLook] = useState({ icon: project.icon, color: project.color });
+  const [look, setLook] = useState({
+    icon: project.icon,
+    color: project.color,
+  });
   const [description, setDescription] = useState(project.description);
   const [tags, setTags] = useState<string[]>(project.tags);
   const [group, setGroup] = useState(project.group ?? "");
