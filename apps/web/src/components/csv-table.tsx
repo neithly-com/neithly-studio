@@ -16,7 +16,8 @@ const COLUMN = 10;
 
 /**
  * A CSV file as a table (V3-fichier-ordinaire): its first row names the columns, each other row a
- * line, its number muted and frozen at the left (a long value is cut, whole in its tooltip). Read only: the file is written in its source.
+ * line, its number muted and frozen at the left (a long value is cut, whole in its `title`). Read
+ * only: the file is written in its source.
  */
 export function CsvTable({ text, name }: { text: string; name: string }) {
   const { t } = useTranslation("editor");

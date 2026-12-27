@@ -78,10 +78,14 @@ describe("a long value of a CSV", () => {
     );
     const cut = screen.getByText(LONG).element();
     expect(cut.scrollWidth).toBeGreaterThan(cut.clientWidth);
-    expect(cut.clientWidth).toBeLessThanOrEqual(16 * 16);
+    // The column is fixed at 10 rem: the cut value fits in it, padding left, on one line.
+    const td = cut.closest("td");
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    expect(td?.getBoundingClientRect().width).toBeCloseTo(10 * rem, 0);
+    expect(cut.clientWidth).toBeLessThan(10 * rem);
+    expect(cut.getBoundingClientRect().height).toBeLessThan(2 * rem);
     // Its whole value stays at hand in its title (`CutText`).
     expect(cut.getAttribute("title")).toBe(LONG);
-    expect(cut.closest("td")?.getBoundingClientRect().width).toBeLessThan(300);
   });
 
   it("keeps only its first 1,000 rows, and says it", async () => {
