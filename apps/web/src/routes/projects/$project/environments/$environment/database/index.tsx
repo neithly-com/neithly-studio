@@ -129,7 +129,7 @@ const TABLES_REVISION = 6;
 
 /**
  * The tables of the code, as an API of the environment describes them (revision 6), for the tabs
- * Données and MCD: an older project says so, with the revision it serves.
+ * Données and MCD: an API that serves none says why, an older one with the revision it serves.
  */
 function WithTables({
   ids,

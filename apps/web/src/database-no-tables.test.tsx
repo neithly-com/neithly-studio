@@ -40,7 +40,7 @@ describe("the database of a project whose API serves no tables", () => {
     await expect
       .element(
         screen.getByText(
-          "Le projet ne donne pas ses tables : il sert la révision 31 de l'API d'administration, mais n'a pas encore de base de données. Elle arrive avec la première table.",
+          "Ce projet n'a pas encore de base de données. Elle arrive avec la première table.",
         ),
       )
       .toBeVisible();
