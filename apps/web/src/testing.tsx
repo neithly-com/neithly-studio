@@ -158,9 +158,9 @@ const fallbacks = [
   http.get("*/projects/:projectId/environments/:environmentId/dev/variables", () =>
     HttpResponse.json({ variables: [] }),
   ),
-  // The preferences list the passkeys of the account: none, unless a test says otherwise.
   // Passkeys are not offered, unless a test says otherwise: nothing of them is shown.
   http.get("*/session/passkeys", () => HttpResponse.json({ enabled: false })),
+  // The preferences list the passkeys of the account: none, unless a test says otherwise.
   http.get("*/account/passkeys", () => HttpResponse.json({ passkeys: [] })),
   http.get("*/account/api-keys", () => HttpResponse.json({ apiKeys: [] })),
   http.get("*/account/sessions", () => HttpResponse.json({ sessions: [] })),

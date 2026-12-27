@@ -16,7 +16,10 @@ import { statusOf } from "#src/lib/api-error";
 // What the browser does for a passkey (ADR 0039): the API gives the options, the authenticator
 // answers them (the browser asks the person), and the answer goes back to the API to check.
 
-/** Whether the server offers passkeys (`PASSKEYS=on`): while it does not, nothing of them is shown. */
+/**
+ * Whether the server offers passkeys (`PASSKEYS=on`): while it does not, nothing of them is shown.
+ * Also while the answer loads or fails: a hidden feature stays hidden rather than flashing in.
+ */
 export function usePasskeysEnabled() {
   return useReadPasskeySignIn().data?.enabled === true;
 }

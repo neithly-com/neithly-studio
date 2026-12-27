@@ -19,8 +19,8 @@ import {
 import {
   failureOf,
   passkeysAvailable,
-  usePasskeysEnabled,
   signInWithAPasskey,
+  usePasskeysEnabled,
 } from "#src/components/accounts/passkeys";
 import { useAppForm } from "#src/components/app-form";
 import { errorMessage, FormError } from "#src/components/form";
