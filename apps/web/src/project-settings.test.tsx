@@ -56,6 +56,14 @@ const worker = mockApi(getListProjectsMockHandler({ projects: [boutique] }));
 const settings = "/projects/boutique/settings";
 const repositoryTab = `${settings}?tab=repository`;
 
+/**
+ * The table of the branches of the environments, found by its section and not by its own name: the
+ * common table names itself once, so when its frame scrolls the region of the frame carries the
+ * name and the table has none (`TableFrame`). Wide enough or not, the same table is read.
+ */
+const branchesTable = (screen: Awaited<ReturnType<typeof renderApp>>) =>
+  screen.getByRole("region", { name: "Branches des environnements" }).first().getByRole("table");
+
 /** The smallest PNG there is: 1 px, signature included. */
 const PNG_BYTES = Uint8Array.from(
   atob(
@@ -1095,7 +1103,7 @@ describe("the repository of a project", () => {
     );
     const screen = await renderApp(repositoryTab);
     const section = screen.getByRole("region", { name: "Dépôt" });
-    const table = screen.getByRole("table", { name: "Branches des environnements" });
+    const table = branchesTable(screen);
     const productionRow = table.getByRole("row").filter({ hasText: "Production" });
     await expect.element(productionRow.getByText("main", { exact: true })).toBeVisible();
     await section.getByRole("textbox", { name: "Branche principale" }).fill("trunk");
@@ -1576,7 +1584,7 @@ describe("the branches of the environments", () => {
       }),
     );
     const screen = await renderApp(repositoryTab);
-    const table = screen.getByRole("table", { name: "Branches des environnements" });
+    const table = branchesTable(screen);
     await expect.element(table.getByRole("row", { name: /Production main oui/ })).toBeVisible();
     await expect.element(table.getByRole("row", { name: /Local — non/ })).toBeVisible();
     await expect
@@ -1621,7 +1629,7 @@ describe("the branches of the environments", () => {
       }),
     );
     const screen = await renderApp(repositoryTab);
-    const table = screen.getByRole("table", { name: "Branches des environnements" });
+    const table = branchesTable(screen);
     const row = (name: string) => table.getByRole("row").filter({ hasText: name });
 
     await expect
@@ -1644,9 +1652,7 @@ describe("the branches of the environments", () => {
       }),
     );
     const screen = await renderApp(repositoryTab);
-    await expect
-      .element(screen.getByRole("table", { name: "Branches des environnements" }))
-      .toBeVisible();
+    await expect.element(branchesTable(screen)).toBeVisible();
 
     expect(asked).toEqual([]);
   });
@@ -1684,10 +1690,9 @@ describe("the branches of the environments", () => {
       http.get("*/projects/:projectId/repository", () => HttpResponse.json(repository)),
     );
     const screen = await renderApp(repositoryTab);
-    const table = screen.getByRole("table", { name: "Branches des environnements" });
+    const table = branchesTable(screen);
     const branchOf = (screen: { getByRole: typeof table.getByRole }, name: string) =>
-      screen
-        .getByRole("table", { name: "Branches des environnements" })
+      branchesTable(screen)
         .getByRole("row")
         .filter({ hasText: name })
         .getByRole("cell")
