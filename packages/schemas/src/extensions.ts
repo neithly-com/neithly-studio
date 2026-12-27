@@ -497,7 +497,7 @@ export const extensionPreviewSchema = z.object({
       event: z.string().nullable(),
       /** Or the time it starts at: a cron expression of five fields, read in the time zone. */
       schedule: z.object({ cron: z.string(), timezone: z.string() }).nullable(),
-      /** The project does not have it yet, or has it on an event or at another time. */
+      /** The project does not have it yet. */
       added: z.boolean(),
     }),
   ),

@@ -62,15 +62,9 @@ it("says which extension brings each, and what the project has already", () => {
   const plan = planOf([
     { op: "workflow", file: "src/a.workflow.ts", label: "A", every: "hour" },
     { op: "workflow", file: "src/b.workflow.ts", label: "B", every: "hour" },
-    { op: "workflow", file: "src/c.workflow.ts", label: "C", on: "paid" },
   ]);
-  // `b` started on an event until now: that it starts by itself is new.
   const before = {
-    workflows: [
-      { file: "src/a.workflow.ts", label: "A", scheduled: true as const },
-      { file: "src/b.workflow.ts", label: "B" },
-      { file: "src/c.workflow.ts", label: "C" },
-    ],
+    workflows: [{ file: "src/a.workflow.ts", label: "A", scheduled: true as const }],
   };
   const { workflows } = startsOf([
     { plan, extension: null, before },
@@ -79,24 +73,9 @@ it("says which extension brings each, and what the project has already", () => {
   expect(workflows.map(({ label, extension, added }) => [label, extension, added])).toEqual([
     ["A", null, false],
     ["B", null, true],
-    ["C", null, false],
     ["A", "Stripe", true],
     ["B", "Stripe", true],
-    ["C", "Stripe", true],
   ]);
-});
-
-it("says a workflow the project has as added when a setting changes its time", () => {
-  const at = (every: string) =>
-    planOf([{ op: "workflow", file: "src/a.workflow.ts", label: "A", every }]);
-  const before = {
-    workflows: [{ file: "src/a.workflow.ts", label: "A", scheduled: true as const }],
-  };
-  const added = (every: string) =>
-    startsOf([{ plan: at(every), extension: null, before, now: at("day at 8:00") }]).workflows[0]
-      ?.added;
-  expect(added("day at 8:00")).toBe(false);
-  expect(added("15 minutes")).toBe(true);
 });
 
 describe("a plan against the files it installs", () => {
@@ -134,6 +113,13 @@ describe("a plan against the files it installs", () => {
     const start = '{ every: "hour", "ev\\u0065ry": "minute" }';
     expect(problems(start, { every: "hour" })).toEqual([
       expect.stringContaining("src/thank.workflow.ts: it says what starts it once"),
+    ]);
+  });
+
+  it("does not read an event larger than one may be", () => {
+    const plan = planOf([{ op: "event", file: "src/paid.event.ts", label: "Paid" }]);
+    expect(startProblems(plan, () => event + " ".repeat(51 * 1024))).toEqual([
+      expect.stringContaining("src/paid.event.ts: it is larger than 50 KB"),
     ]);
   });
 

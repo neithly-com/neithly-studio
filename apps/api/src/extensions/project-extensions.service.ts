@@ -1191,11 +1191,7 @@ export class ProjectExtensionsService {
       const eventUsers = await this.eventUsers(projectId, body.branch, step.key, before, stepPlan);
       if (here || step.action !== "keep") {
         const extension = here ? null : stored.extension.name;
-        const now =
-          before?.version === stored.extension.version
-            ? planSchema.safeParse(readPlan(stored, before.plan)).data
-            : undefined;
-        written.unshift({ plan: stepPlan, extension, before, now });
+        written.unshift({ plan: stepPlan, extension, before });
       }
       installs.push({
         extension: stored.extension,
