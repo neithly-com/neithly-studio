@@ -23,8 +23,9 @@ function timeOf(work: () => void) {
 
 /**
  * Checks that the time of `read` follows the size of what it reads, and not its square: compared
- * with itself on a text 8 times smaller, since a limit in milliseconds tells of the machine. Under
- * 100 ms, there is nothing to say.
+ * with itself on a text 8 times smaller, read 8 times, since a limit in milliseconds tells of the
+ * machine. As much is read on both sides, so that a clock with coarse steps (15 ms on Windows) does
+ * not count nothing for the small one. Under 100 ms, there is nothing to say.
  *
  * Both are read in turn, three times at least, then until the machine leaves them alone.
  */
@@ -35,11 +36,13 @@ export function expectLinear(
 ) {
   const [small, large] = [textOf(size / LARGER), textOf(size)];
   let [before, after] = [Infinity, Infinity];
-  const limit = () => Math.max(100, before * LARGER * 4);
+  const limit = () => Math.max(100, before * 4);
   for (let round = 0; round < ROUNDS && (round < 3 || after >= limit()); round += 1) {
     before = Math.min(
       before,
-      timeOf(() => read(small)),
+      timeOf(() => {
+        for (let part = 0; part < LARGER; part += 1) read(small);
+      }),
     );
     after = Math.min(
       after,
