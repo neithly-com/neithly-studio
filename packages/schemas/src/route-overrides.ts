@@ -38,16 +38,22 @@ export const setRouteOverridesSchema = z.object({
 export type SetRouteOverrides = z.infer<typeof setRouteOverridesSchema>;
 
 /**
- * The routes a plan takes out whose access or rate limit the project set. Nothing is written until
- * the person accepts each one (`dropRoutes`). As loose as the lock file, which a person may edit.
+ * What a plan does with what the project set on the routes of the extensions. `kept`: the route is
+ * still there, with it. `closed`: the route arrives with this plan and may replace `from`, on which
+ * the project had set the access and the rate limit beside; it answers nobody until a person chooses
+ * (`openRoutes`). As loose as the lock file, which a person may edit.
  */
-export const droppedRoutesSchema = z.array(
+export const routeSettingsSchema = z.array(
   z.object({
     /** The extension, by its key. */
     extension: z.string(),
     name: z.string(),
-    /** `METHOD /path`, as the version installed says it. */
+    /** `METHOD /path`, as the version written says it. */
     route: z.string(),
+    state: z.enum(["kept", "closed"]),
+    from: z.string().nullable(),
+    /** Who may call it as its author wrote it: null when it is kept, or when it cannot be told. */
+    own: z.enum(["public", "key", "user"]).nullable(),
     access: z
       .union([z.enum(["public", "key", "user", "closed"]), z.object({ role: z.string() })])
       .optional(),
@@ -55,14 +61,14 @@ export const droppedRoutesSchema = z.array(
     rateLimit: z.object({ requests: z.number(), seconds: z.number() }).nullable().optional(),
   }),
 );
-export type DroppedRoutes = z.infer<typeof droppedRoutesSchema>;
+export type RouteSettings = z.infer<typeof routeSettingsSchema>;
 
 /**
- * The routes of `droppedRoutes` a person accepted to go on without, by the key of their extension.
- * Only the console sends it: one left out refuses the whole plan.
+ * What a person chose for the routes that come closed, by the key of their extension, then by
+ * `METHOD /path`: the settings of the route it may replace, or what the extension says. One left out
+ * stays closed. Only the console sends it.
  */
-export const acceptedRoutesSchema = z.record(
+export const openRoutesSchema = z.record(
   z.string().max(100),
-  z.array(z.string().max(220)).max(500),
+  z.record(z.string().max(220), z.enum(["before", "extension"])),
 );
-export type AcceptedRoutes = z.infer<typeof acceptedRoutesSchema>;

@@ -50,10 +50,9 @@ export const TEMPLATES = {
   columnTwice: "{{table}}: Two columns are named {{name}}",
   plugs: "It now plugs into {{point}}",
   unplugs: "It no longer plugs into {{point}}",
-  overrideGone: "{{route}} is gone from this version: its override goes too",
+  overrideGone:
+    "{{route}} is gone from this version: what the project changed on it is kept, in case it comes back",
   overrideMoved: "{{route}} is now {{to}}: what the project changed on it is kept",
-  routeToAccept:
-    "{{name}} {{version}} has no route {{route}}, on which the project set {{what}}: accept to go on without it",
   noExtension: "The branch has no extension {{key}}",
   sameObject: "The nodes of {{key}} and of {{other}} would both be called {{object}}",
   sameFunction: "{{file}} and {{other}} would both be called {{name}}",
