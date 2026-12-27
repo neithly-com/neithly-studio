@@ -103,12 +103,26 @@ function tableOf(project: Project, asked: TypeMatch) {
   return { asked, table, before, id };
 }
 
+/** A type for one table is given one alone, among the matches made together too. */
+function assertOneTable(
+  placed: readonly ReturnType<typeof tableOf>[],
+  { asked, table }: ReturnType<typeof tableOf>,
+) {
+  const other = placed.find(
+    (each) => each.asked.type === asked.type && each.table.name !== table.name,
+  );
+  if (asked.unique && other) {
+    throw new Unmatched({ code: "typeTaken", type: asked.label, table: other.table.name });
+  }
+}
+
 function match(
   project: Project,
   { asked, table, before, id }: ReturnType<typeof tableOf>,
   given: Given,
 ) {
   const columns: TypedTable["columns"] = {};
+  const unanswered: Record<string, string[]> = {};
   for (const { extension, columns: needs, answers } of asked.asked) {
     const own: Record<string, string> = {};
     for (const need of needs) {
@@ -116,8 +130,11 @@ function match(
       const kept = before?.columns[extension]?.[need.name];
       const answer = need.name in answers ? answers[need.name] : kept && { column: kept };
       if (!answer) {
-        if (need.optional) continue;
-        throw new Unmatched({ code: "columnUnmatched", asked: need.label, table: table.name });
+        if (!need.optional) {
+          throw new Unmatched({ code: "columnUnmatched", asked: need.label, table: table.name });
+        }
+        (unanswered[extension] ??= []).push(need.name);
+        continue;
       }
       const type = need.to === USERS_TYPE ? USERS_TYPE : `${extension}:${need.to}`;
       const target =
@@ -157,6 +174,7 @@ function match(
     id: id.name,
     name: [...(asked.name ?? before?.name ?? [])],
     columns,
+    unanswered,
   });
   if (text === undefined) throw new Unmatched({ code: "typesUnread", path: TABLE_TYPES_PATH });
   project.write(TABLE_TYPES_PATH, text);
@@ -183,7 +201,12 @@ export function matchTables(
     }
   };
   // Every table first: the links of each may point at another, in both directions.
-  const placed = matches.flatMap((each) => attempt(() => tableOf(project, each)) ?? []);
+  const placed: ReturnType<typeof tableOf>[] = [];
+  for (const each of matches) {
+    const next = attempt(() => tableOf(project, each));
+    if (next) attempt(() => assertOneTable(placed, next));
+    if (next) placed.push(next);
+  }
   if (problems.length > 0) return { files: [], problems };
   const given: Given = new Map(
     placed.map(({ asked, table, id }) => [asked.type, { table: table.name, id: id.name }]),

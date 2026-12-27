@@ -65,6 +65,7 @@ const preview = {
   baseAddress: null,
   takenRoutes: [],
   globalPrefix: null,
+  addressChanges: [],
   renamable: [],
   routes: [],
   env: [],

@@ -162,9 +162,13 @@ export const tableImport = (path: string) => relativeTo(FOLDER, path.replace(SCR
 /**
  * The file with a table given its type: its identifier, its display name and the columns that answer
  * each extension named. What it says of the other extensions stays. Not formatted: the API formats what
- * it saves. None when it is not written the way the tool does.
+ * it saves. None when it is not written the way the tool does. `unanswered`: what no column answers any
+ * more, by the key of the extension; any other name it has stays.
  */
-export function withTypedTable(text: string | undefined, typed: TypedTable): string | undefined {
+export function withTypedTable(
+  text: string | undefined,
+  typed: TypedTable & { unanswered?: Readonly<Record<string, readonly string[]>> },
+): string | undefined {
   let next = text ?? NO_TABLE_TYPES;
   const write = (edit: (writer: Writer, object: SyntaxNode) => void) => {
     [next] = edited(TABLE_TYPES_PATH, next, (writer) => {
@@ -197,16 +201,34 @@ export function withTypedTable(text: string | undefined, typed: TypedTable): str
       });
     }
     for (const [extension, columns] of Object.entries(typed.columns)) {
+      // One column at a time: the comments between them, and what is not asked now, stay.
+      const change = (edit: (writer: Writer, own: SyntaxNode) => void) =>
+        write((writer, object) => {
+          const all = propertyOf(writer.source, find(writer.source, object)?.options, "columns");
+          const own = propertyOf(writer.source, all?.value, extension)?.value;
+          if (own?.name === "ObjectExpression") edit(writer, own);
+        });
+      for (const need of typed.unanswered?.[extension] ?? []) {
+        change((writer, own) => {
+          const former = propertyOf(writer.source, own, need);
+          if (former) removeItem(writer, former.property);
+        });
+      }
       write((writer, object) => {
         const call = find(writer.source, object);
         const all = call && propertyOf(writer.source, call.options, "columns")?.value;
+        const own = propertyOf(writer.source, all, extension)?.value;
+        if (own?.name === "ObjectExpression") return;
         if (all?.name === "ObjectExpression") {
           setProperty(writer, all, extension, columnsCode(columns));
         } else if (call) {
-          const own = `{ ${keyCode(extension)}: ${columnsCode(columns)} }`;
-          setProperty(writer, call.options, "columns", own);
+          const first = `{ ${keyCode(extension)}: ${columnsCode(columns)} }`;
+          setProperty(writer, call.options, "columns", first);
         }
       });
+      for (const [need, column] of Object.entries(columns)) {
+        change((writer, own) => setProperty(writer, own, need, quoted(column)));
+      }
     }
     return next;
   }

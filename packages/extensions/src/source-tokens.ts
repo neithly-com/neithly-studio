@@ -23,8 +23,8 @@ function sameQuotes(token: string) {
 /** A token and where it is in the code. */
 export type PlacedToken = { token: string; from: number; to: number };
 
-/** The tokens of a code and their places: no comment, no comma nor `;` at an end. */
-export function placedTokensOf(text: string): PlacedToken[] {
+/** The tokens of a code and their places: no space, no comment, no comma nor `;` at an end. */
+export function placedTokens(text: string): PlacedToken[] {
   const tokens = [...text.matchAll(TOKEN)]
     .map(({ 0: raw, index }) => ({ token: sameQuotes(raw), from: index, to: index + raw.length }))
     .filter(({ token }) => !SILENT.test(token) && token !== ";");
@@ -34,7 +34,7 @@ export function placedTokensOf(text: string): PlacedToken[] {
 }
 
 /** The same without their places: what two codes are compared by, whatever their formatter. */
-export const tokensOf = (text: string) => placedTokensOf(text).map(({ token }) => token);
+export const tokensOf = (text: string) => placedTokens(text).map(({ token }) => token);
 
 /** The value of a string written alone: none for a template with a value in it, or any other code. */
 export function stringOf(tokens: readonly string[] | undefined) {
@@ -131,6 +131,24 @@ export function importsOf(tokens: readonly string[]) {
     }
     index = from + 1;
   }
+}
+
+/**
+ * Whether a file takes the module `from` in a way that hides what it uses of it: whole
+ * (`import * as sdk`, `import("…")`, `require("…")`), or to hand one of `names` on to another file.
+ */
+export function takenOtherwise(tokens: readonly string[], from: RegExp, names: readonly string[]) {
+  return tokens.some((token, index) => {
+    if (!from.test(token)) return false;
+    const [two, one] = [tokens[index - 2], tokens[index - 1]];
+    if (one === "(") return two === "import" || two === "require";
+    if (one !== "from") return false;
+    // `* as sdk from`, `export * from`.
+    if (two === "*" || tokens[index - 4] === "*") return true;
+    const open = tokens.lastIndexOf("{", index);
+    const handed = tokens.slice(open, index);
+    return tokens[open - 1] === "export" && names.some((name) => handed.includes(name));
+  });
 }
 
 /** The fields of an object written as `{ orderId: z.string() }`; none when it is written otherwise. */

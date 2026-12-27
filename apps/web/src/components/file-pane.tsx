@@ -139,6 +139,7 @@ import { riskOf } from "#src/components/problems/runs-at-risk";
 import { ReferencesPanel } from "#src/components/references-panel";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { SavedElsewhere } from "#src/components/saved-elsewhere";
+import { useServiceProblems } from "#src/components/service-problems";
 import { TableForms } from "#src/components/table-forms";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
@@ -449,14 +450,21 @@ export function FilePane({
   // Drafts included: what a creation just saved is known before its commit.
   const index = useIndexWithDrafts(project.id, branch);
   const read = useElementFile(path, shown);
+  const serviceProblems = useServiceProblems(project.id, branch, read, index.drafts?.drafts ?? []);
   // Once per reading: what reads the outline reads it again only when it changes.
   const elementFile = useMemo(
     () =>
       read && {
         ...read,
         elements: read.elements.map((element) => withKnownTrigger(element, index.data)),
+        problems: [
+          ...read.problems,
+          ...serviceProblems.filter(
+            (problem) => !read.problems.some((own) => own.message === problem.message),
+          ),
+        ],
       },
-    [read, index.data],
+    [read, index.data, serviceProblems],
   );
   const workflow = elementFile?.elements.find((element) => element.kind === "workflow");
   const hidden = useHiddenEffects(

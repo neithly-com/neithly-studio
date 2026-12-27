@@ -6,6 +6,7 @@
  * pass to the functions here.
  */
 import { CALL_POINT, EVENTS_POINT } from "./event-files";
+import { ANSWERS_POINT } from "./services";
 import { TABLE_POINTS } from "./table-needs";
 
 /**
@@ -94,6 +95,7 @@ export type HookPoint = {
     | "table"
     | "type"
     | "people"
+    | "answer"
     | "hook";
   /** For the operation `provider`, the kind of provider it takes. */
   provider?: string;
@@ -158,6 +160,7 @@ const nestjs: AppKind = {
     { id: "api.services@1", operation: "provider", provider: "service" },
     { id: "workflow.nodes@1", operation: "node" },
     { id: EVENTS_POINT, operation: "event", since: "2026.12.27" },
+    { id: ANSWERS_POINT, operation: "answer", since: "2026.12.28" },
     { id: CALL_POINT, operation: "call", since: "2026.12.27" },
     {
       id: "nestjs.imports@1",

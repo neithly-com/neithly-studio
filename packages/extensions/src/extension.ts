@@ -236,6 +236,11 @@ const common = {
   id: z.string().regex(QUALIFIED_ID).max(81),
   name: z.string().min(1).max(60),
   version: z.string().regex(SEMVER).max(40),
+  /** The language its code writes its texts in, English when not said (ADR 0099). */
+  language: z
+    .string()
+    .regex(/^[a-z]{2}$/)
+    .optional(),
   /** One sentence, shown on its card. */
   description: z.string().min(1).max(200).optional(),
   categories: z.array(z.string().regex(ID)).max(5).optional(),
@@ -306,6 +311,10 @@ const common = {
       hooks: z.array(z.string().regex(HOOK_POINT)).optional(),
       /** The events it sends, by the name of their file (ADR 0097): `payment-received`. */
       events: z.array(z.string().regex(ID)).optional(),
+      /** The services it asks of the project, by name (ADR 0104): `email`. */
+      asks: z.array(z.string().regex(ID)).optional(),
+      /** The services it can answer. */
+      answers: z.array(z.string().regex(ID)).optional(),
       /**
        * The workflows it runs (ADR 0097): its own, by the name of their file (`thank-customer`), and
        * those of the project it runs in the request, by slug (`new-person`).

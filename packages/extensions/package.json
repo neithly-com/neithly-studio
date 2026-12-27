@@ -23,6 +23,7 @@
     "./build": "./src/build.ts",
     "./check": "./src/check.ts",
     "./images": "./src/images.ts",
+    "./manifest": "./src/manifest.ts",
     "./permissions": "./src/permissions.ts",
     "./secret-columns": "./src/secret-columns.ts",
     "./removal-list": "./src/removal-list.ts",
@@ -39,6 +40,7 @@
   },
   "dependencies": {
     "@repo/extension-sdk": "workspace:*",
+    "@repo/words": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

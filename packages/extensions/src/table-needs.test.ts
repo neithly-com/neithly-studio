@@ -112,6 +112,39 @@ import { text } from "drizzle-orm/pg-core";\n`;
     ]);
   });
 
+  it.each([
+    ['import * as t from "@neithly-com/sdk/table";\nt.users.with({});', "whole or hands it on"],
+    ['export { users } from "@neithly-com/sdk/table";', "whole or hands it on"],
+    ['import { users } from "@neithly-com/sdk/table";\nusers.with<{}>({});', "users.with({ … })"],
+    ['import { users } from "@neithly-com/sdk/table";\nexport { users };', "users.with({ … })"],
+    [
+      'import { tableType } from "@neithly-com/sdk/table";\nconst t = tableType;',
+      "are only called",
+    ],
+  ])("refuses to ask in a way it does not read: %s", (text, said) => {
+    expect(tableNeedsOf({ "src/a.ts": text }).problems).toEqual([expect.stringContaining(said)]);
+  });
+
+  it("takes another thing of the same name for what it is", () => {
+    const text = `import { users } from "@neithly-com/sdk/table";
+export const people = users.with({});
+type Page = { users?: string[] };
+class Api { users() { const users = this.all.users; } }`;
+    expect(tableNeedsOf({ "src/a.ts": text }).problems).toEqual([]);
+  });
+
+  it("refuses a table that points at a person through a file that hands them on", () => {
+    const from = (file: string) => ({
+      "src/people.ts": PEOPLE,
+      "src/index.ts": 'export { people } from "./people";',
+      "src/a.table.ts": `import { people } from "${file}";\nexport const a = { owner: people.link() };`,
+    });
+    expect(tableNeedsOf(from("./people")).problems).toEqual([]);
+    expect(tableNeedsOf(from("./index")).problems).toEqual([
+      "src/a.table.ts: import people from the file that makes it, not from one that hands it on",
+    ]);
+  });
+
   it("refuses one name asked in two ways, and takes it asked twice the same", () => {
     const other = PEOPLE.replace("ignoreCase: true", "optional: true");
     expect(tableNeedsOf({ "src/a.ts": PEOPLE, "src/b.ts": PEOPLE }).problems).toEqual([]);
@@ -205,7 +238,7 @@ describe("an extension that asks, in its plan and in a project", () => {
     const { result, written } = install("acme/teams");
     expect(result.problems).toEqual([]);
     const lock = readLock(written.get(LOCK_FILE)!);
-    expect(lock.version).toBe(9);
+    expect(lock.version).toBe(10);
     expect(lock.extensions["acme--teams"]).toMatchObject({
       types: [{ file: "src/types/groups.type.ts", label: "Groups", unique: true }],
       people: [email, blocked],
