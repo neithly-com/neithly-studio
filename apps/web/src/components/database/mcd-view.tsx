@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import type { AdminTablesTablesItem } from "#src/api/generated/api.schemas";
 import { shortType } from "#src/components/database/column-kinds";
+import { NoTableState } from "#src/components/database/no-table-state";
 import { ExtensionTag } from "#src/components/extensions/extension-tag";
 import { buttonVariants } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
@@ -220,6 +221,7 @@ export function McdView({
   tables,
   extensionTables,
   project,
+  environment,
   branch,
 }: {
   tables: readonly AdminTablesTablesItem[];
@@ -227,6 +229,8 @@ export function McdView({
   extensionTables: ReadonlyMap<string, string>;
   /** The slug of the project, whose editor the link opens. */
   project: string;
+  /** The name of the environment, as the empty state says it. */
+  environment: string;
   /** The branch of the environment; its default branch when it follows none. */
   branch: string | undefined;
 }) {
@@ -240,7 +244,7 @@ export function McdView({
   const scroller = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number }>(null);
   if (tables.length === 0) {
-    return <p className="text-sm text-muted-foreground">{t("noTable")}</p>;
+    return <NoTableState environment={environment} project={project} />;
   }
   const zoomTo = (next: number) =>
     setZoom(Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next)) * 100) / 100);

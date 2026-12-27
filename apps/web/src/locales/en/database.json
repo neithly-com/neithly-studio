@@ -301,5 +301,9 @@
     "blocked": "Access blocked",
     "unblocked": "Access restored",
     "typeName": "To confirm, type the name of the environment: <strong>{{name}}</strong>"
+  },
+  "noTableState": {
+    "heading": "No table in {{name}}",
+    "open": "Open the editor"
   }
 }

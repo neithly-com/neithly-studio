@@ -103,7 +103,7 @@ describe("the query of the runs, from revision 3", () => {
     const screen = await renderApp(`${page}?status=failed,running&since=24h&sort=oldest&q=dupont`);
 
     // The place is known: the list could be asked, but not before the revision is.
-    await expect.poll(() => document.title).toBe("Runs · Local");
+    await expect.poll(() => document.title).toBe("Runs · Local · Boutique");
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(queries).toEqual([]);
     expect(screen.getByText(/Ce projet sert la révision/).query()).toBeNull();
