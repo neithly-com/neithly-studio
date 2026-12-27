@@ -134,7 +134,9 @@ export function AddModuleDialog({
 }) {
   const { t } = useTranslation(["extensions", "common"]);
   const [busy, setBusy] = useState(false);
-  const [added, setAdded] = useState<AddedExtension & { done: "add" | "remove" | "routes" }>();
+  const [added, setAdded] = useState<
+    AddedExtension & { done: "add" | "remove" | "routes"; heading?: string }
+  >();
   const { refusal } = useServerMessages();
   const [failure, setFailure] = useState<string>();
   /** Removing it or changing its routes, on the branch where it is; the form to add it otherwise. */
@@ -164,7 +166,8 @@ export function AddModuleDialog({
       {/* The removal form draws its own heading, with its risk and what it concerns. */}
       {(added || pane?.kind === "routes") && (
         <Title>
-          {t(`${pane?.kind ?? "add"}.title`, { name: extension.name, project: project.name })}
+          {added?.heading ??
+            t(`${pane?.kind ?? "add"}.title`, { name: extension.name, project: project.name })}
         </Title>
       )}
       {added ? (
@@ -209,13 +212,14 @@ export function AddModuleDialog({
           busy={busy}
           failure={failure}
           onPane={setPane}
-          onAdd={async (body) => {
+          onAdd={async (body, heading) => {
             setBusy(true);
             setFailure(undefined);
             try {
               setAdded({
                 ...(await addProjectExtension(project.id, extension.id, body)),
                 done: "add",
+                heading,
               });
             } catch (error) {
               const reason = refusal(error, extension.name) ?? repositoryRefusal(error as Error);
@@ -261,7 +265,12 @@ const Title = ({ children }: { children: ReactNode }) => (
  * The form, once the applications of the project and the modules of its default branch are read:
  * a module already there starts from its applications and settings, and is updated.
  */
-function AddForm(props: FormProps) {
+function AddForm(
+  props: Omit<FormProps, "onAdd"> & {
+    /** Its title goes along: once it is written, an update stays called one. */
+    onAdd: (body: Parameters<FormProps["onAdd"]>[0], heading: string) => Promise<void>;
+  },
+) {
   const { extension, project } = props;
   const { t } = useTranslation(["extensions", "common"]);
   const read = useApplicationsRead(project.id);
@@ -279,20 +288,18 @@ function AddForm(props: FormProps) {
     { query: { enabled: branch !== undefined, retry: false } },
   );
   const installed = there.data?.extensions.find((each) => each.slug === extension.id);
-  const title = (
-    <Title>
-      {installed === undefined || installed.version === extension.version
-        ? t(installed === undefined ? "add.title" : "add.titleUpdate", {
-            name: extension.name,
-            project: project.name,
-          })
-        : t("add.updateTitle", {
-            name: extension.name,
-            from: installed.version,
-            to: extension.version,
-          })}
-    </Title>
-  );
+  const heading =
+    installed === undefined || installed.version === extension.version
+      ? t(installed === undefined ? "add.title" : "add.titleUpdate", {
+          name: extension.name,
+          project: project.name,
+        })
+      : t("add.updateTitle", {
+          name: extension.name,
+          from: installed.version,
+          to: extension.version,
+        });
+  const title = <Title>{heading}</Title>;
   if (read.data === undefined || (repository.data === undefined && !repository.isError)) {
     return (
       <>
@@ -330,6 +337,7 @@ function AddForm(props: FormProps) {
         // What is installed, and so the starting choices, are those of the branch.
         key={branch}
         {...props}
+        onAdd={(body) => props.onAdd(body, heading)}
         notice={notice}
         branchField={branchField}
         branch={branch}
