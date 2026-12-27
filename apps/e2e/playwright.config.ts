@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { defineConfig } from "@playwright/test";
 
 import { apiDatabaseUrl } from "#fixtures/database";
@@ -6,11 +8,18 @@ import {
   ADMIN_PORT,
   API_ORIGIN,
   API_PORT,
+  EXECUTOR_ORIGIN,
+  EXECUTOR_PORT,
+  REGISTRY_ORIGIN,
+  REGISTRY_PORT,
   WEB_ORIGIN,
   WEB_PORT,
 } from "#fixtures/servers";
 import { STORAGE_STATE } from "#fixtures/session";
 import { leftOut, PROJECTS } from "#tests/projects";
+
+/** What the API and the executor share: only the two of them know it. */
+const EXECUTOR_SECRET = "ab".repeat(32);
 
 // Serves the built apps; run through the `e2e` task, which builds them first, in the projects of
 // tests/projects.ts.
@@ -36,6 +45,30 @@ export default defineConfig({
   // Never one already running: the dev servers have other settings and other data.
   webServer: [
     {
+      command: "node fixtures/fake-npm-registry.ts",
+      url: `${REGISTRY_ORIGIN}/health`,
+      env: { E2E_REGISTRY_PORT: String(REGISTRY_PORT) },
+      reuseExistingServer: false,
+    },
+    {
+      // The execution server, for the pages that read the code of a project: a folder of its own
+      // for the repositories, the fake registry for the packages, and no system user per project
+      // (the image makes them, this machine does not).
+      command: "node --env-file-if-exists=.env dist/main.js",
+      cwd: "../executor",
+      url: `${EXECUTOR_ORIGIN}/health`,
+      env: {
+        PORT: String(EXECUTOR_PORT),
+        HOST: "127.0.0.1",
+        EXECUTOR_SECRET,
+        WORKSPACES_DIR: join(import.meta.dirname, ".workspaces"),
+        NPM_REGISTRY: REGISTRY_ORIGIN,
+        ISOLATE: "off",
+        SHARED_PACKAGES: "off",
+      },
+      reuseExistingServer: false,
+    },
+    {
       command: "node fixtures/fake-admin-api.ts",
       url: `${ADMIN_ORIGIN}/health`,
       env: { E2E_ADMIN_PORT: String(ADMIN_PORT) },
@@ -54,6 +87,8 @@ export default defineConfig({
         DATABASE_URL: apiDatabaseUrl(),
         ENVIRONMENT_KEYS_SECRET: "e2e0".repeat(16),
         ENVIRONMENT_ADDRESSES: "any",
+        EXECUTOR_URL: EXECUTOR_ORIGIN,
+        EXECUTOR_SECRET,
       },
       reuseExistingServer: false,
     },
