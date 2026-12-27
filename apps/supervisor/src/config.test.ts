@@ -201,11 +201,13 @@ describe("services", () => {
     expect(service("caddy", env).env.LOG_LEVEL).toBeUndefined();
   });
 
-  it("let the container give each project a store of its own again (ADR 0095)", () => {
-    const env = { SHARED_PACKAGES: "off" };
-    expect(service("executor", env).env.SHARED_PACKAGES).toBe("off");
-    expect(service("api", env).env.SHARED_PACKAGES).toBeUndefined();
-    expect(service("executor").env.SHARED_PACKAGES).toBeUndefined();
+  it("let the container set the registry (ADR 0089) and a store per project (ADR 0095)", () => {
+    const env = { NPM_REGISTRY: "https://npm.example.com", SHARED_PACKAGES: "off" };
+    expect(service("executor", env).env).toMatchObject(env);
+    for (const name of Object.keys(env)) {
+      expect(service("api", env).env[name]).toBeUndefined();
+      expect(service("executor").env[name]).toBeUndefined();
+    }
   });
 
   it("serve plain http on port 80 without SITE_ADDRESS, and answer under the names it is given", () => {
