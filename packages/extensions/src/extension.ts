@@ -236,6 +236,11 @@ const common = {
   id: z.string().regex(QUALIFIED_ID).max(81),
   name: z.string().min(1).max(60),
   version: z.string().regex(SEMVER).max(40),
+  /** The language its code writes its texts in, English when not said (ADR 0099). */
+  language: z
+    .string()
+    .regex(/^[a-z]{2}$/)
+    .optional(),
   /** One sentence, shown on its card. */
   description: z.string().min(1).max(200).optional(),
   categories: z.array(z.string().regex(ID)).max(5).optional(),
