@@ -16,6 +16,7 @@ import { Button } from "#src/components/ui/button";
 import { textLink } from "#src/components/ui/text-link";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
+import { extensionLabel, listedAs } from "#src/lib/extensions/workflow-element";
 import { projectEditorLink } from "#src/lib/links";
 import { setElementsFolded, usePreference } from "#src/lib/preferences";
 import { type Retiring, retiringOf } from "#src/lib/runs/retiring";
@@ -25,15 +26,16 @@ import { cn } from "#src/lib/utils";
 type Element = ElementIndex["elements"][number];
 
 const ORDER = ["workflow", "event", "table", "function"] as const;
-type Kind = (typeof ORDER)[number];
 const PLURALS = wordsOf(ORDER, (kind) => i18n.t(`editor:elements.kinds.${kind}`));
 
 const identityOf = (element: Element) =>
-  element.kind === "workflow" || element.kind === "function" || element.kind === "node"
-    ? element.slug
-    : element.name;
+  element.kind === "event" || element.kind === "table" ? element.name : element.slug;
 const labelOf = (element: Element) =>
-  element.kind === "workflow" || element.kind === "function" ? element.name : undefined;
+  element.kind === "extension-workflow"
+    ? extensionLabel(element.label)
+    : element.kind === "workflow" || element.kind === "function"
+      ? element.name
+      : undefined;
 const fileOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
 /**
@@ -174,7 +176,9 @@ function IndexBody({
   );
   // Only the kinds listed below are shown: a branch with nothing else (one of an extension, which
   // has nodes) says there is no element, rather than showing an empty panel.
-  const shown = index.elements.filter((element) => ORDER.includes(element.kind as Kind));
+  const shown = index.elements.filter((element) =>
+    ORDER.some((kind) => kind === listedAs(element)),
+  );
   if (shown.length === 0 && index.problems.length === 0) {
     return <p className="text-sm text-muted-foreground">{t("elements.none")}</p>;
   }
@@ -273,7 +277,7 @@ function IndexBody({
       )}
       {ORDER.map((kind) => {
         const elements = index.elements
-          .filter((element) => element.kind === kind)
+          .filter((element) => listedAs(element) === kind)
           .toSorted((a, b) => (identityOf(a) ?? a.path).localeCompare(identityOf(b) ?? b.path));
         if (elements.length === 0) return null;
         return (

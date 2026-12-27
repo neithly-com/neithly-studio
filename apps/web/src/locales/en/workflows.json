@@ -83,6 +83,7 @@
   },
   "kinds": {
     "workflow": "Workflow",
+    "extension-workflow": "Workflow",
     "function": "Function",
     "event": "Event",
     "table": "Table",

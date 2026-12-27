@@ -17,7 +17,7 @@ import { cn } from "#src/lib/utils";
 
 /** The kind of an element, as the editor names it. */
 export const KIND_WORDS = wordsOf<IndexedElement["kind"]>(
-  ["workflow", "function", "event", "table"],
+  ["workflow", "extension-workflow", "function", "event", "table", "node"],
   (kind) => i18n.t(`workflows:kinds.${kind}`),
 );
 
