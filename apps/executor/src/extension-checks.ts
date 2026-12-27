@@ -11,6 +11,8 @@ export type ExtensionProblem = { file: string; path?: string; message: string };
 
 /** The longest a check runs, and the most problems the tool keeps of all of them (ADR 0092). */
 export const CHECK_TIMEOUT_MS = 30_000;
+/** What Node gets for a check, unless the caller gives more (`nodeEnvironment`). */
+export const CHECK_NODE_OPTIONS = "--max-old-space-size=512";
 export const MAX_PROBLEMS = 200;
 
 /**
@@ -116,7 +118,7 @@ export async function runExtensionChecks(
           maxOutput: 4 * 1024 * 1024,
           ...(options.account ? { account: options.account } : {}),
           ...(options.signal ? { signal: options.signal } : {}),
-          env: { ...options.env, NODE_OPTIONS: "--max-old-space-size=512" },
+          env: { NODE_OPTIONS: CHECK_NODE_OPTIONS, ...options.env },
         },
       );
       problems.push(...parse(stdout.toString(), file));
