@@ -192,7 +192,7 @@ describe("the words of the account and of People", () => {
     worker.use(...people());
     const dialog = await disableDialog();
 
-    await expect.element(dialog).toMatchTextContent(/clé d'accès ou clé d'API/);
+    await expect.element(dialog).toMatchTextContent(/clés d'accès et clés d'API/);
     await expect.element(dialog).not.toMatchTextContent(/GitHub/);
   });
 
@@ -207,7 +207,7 @@ describe("the words of the account and of People", () => {
     worker.use(...people(), enabled());
     const dialog = await disableDialog();
 
-    await expect.element(dialog).toMatchTextContent(/GitHub ou clé d'API/);
+    await expect.element(dialog).toMatchTextContent(/GitHub et clés d'API/);
   });
 });
 
