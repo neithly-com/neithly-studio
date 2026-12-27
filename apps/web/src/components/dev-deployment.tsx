@@ -15,8 +15,8 @@ import {
 } from "#src/api/generated/api";
 import type { DevStateApplicationsItem as DevApplication } from "#src/api/generated/api.schemas";
 import { AnsiText } from "#src/components/ansi-text";
-import { JobDialog } from "#src/components/checks-status";
 import { FormError } from "#src/components/form";
+import { JobDialog } from "#src/components/job-dialog";
 import { running, STEP_NAMES } from "#src/components/job-words";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-settings";
