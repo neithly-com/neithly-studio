@@ -140,6 +140,22 @@ const lockedExtension = z.object({
         label: z.string(),
         /** It starts at a time: the engine of the project has to know schedules. */
         scheduled: z.literal(true).optional(),
+        /** Raised by the tool when the runs under way cannot go on with the new code; 1 when absent. */
+        version: z.int().min(2).optional(),
+      }),
+    )
+    .optional(),
+  /**
+   * The code of its former versions, kept in `kept/` for the runs they started. One with no workflow
+   * of its name above is of a workflow a release dropped: its runs end, and nothing starts it.
+   */
+  keptWorkflows: z
+    .array(
+      z.object({
+        name: z.string(),
+        version: z.int().positive(),
+        file: z.string(),
+        label: z.string(),
       }),
     )
     .optional(),
@@ -234,6 +250,11 @@ export const lockSchema = z.object({
       }),
     )
     .optional(),
+  /**
+   * The last number of each workflow the project no longer has, by extension then by name (ADR 0097):
+   * the engine only ever raises the version it starts, so one that comes back takes the next.
+   */
+  workflowVersions: z.record(z.string(), z.record(z.string(), z.int().positive())).optional(),
 });
 export type Lock = z.infer<typeof lockSchema>;
 
@@ -270,8 +291,11 @@ export function lockText(lock: Lock) {
         ? 8
         : extensions.some((locked) => locked.baseAddress !== undefined)
           ? 7
-          : extensions.some((locked) =>
-                [locked.events, locked.workflows].some((list) => (list ?? []).length > 0),
+          : lock.workflowVersions !== undefined ||
+              extensions.some((locked) =>
+                [locked.events, locked.workflows, locked.keptWorkflows].some(
+                  (list) => (list ?? []).length > 0,
+                ),
               )
             ? 6
             : extensions.some((locked) => locked.variables !== undefined)
