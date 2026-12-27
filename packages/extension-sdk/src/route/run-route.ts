@@ -4,8 +4,8 @@ import type { AuthUser, ExtensionRequest } from "../extension/context";
 import { contextOf, type InstalledExtension } from "../extension/installed";
 import { checked, type PersonCheck, signedInOf } from "../provider/sign-in";
 import type {
-  Access,
   ExtensionRoute,
+  ProjectAccess,
   RateLimit,
   RouteContext,
   RouteInput,
@@ -31,7 +31,7 @@ export type MountedRoute = {
   extension: InstalledExtension;
   route: ExtensionRoute;
   path: `/${string}`;
-  access: Access;
+  access: ProjectAccess;
   rateLimit: RateLimit | undefined;
 };
 
@@ -88,6 +88,7 @@ export async function runRoute(
   check?: PersonCheck,
 ): Promise<RouteResult> {
   const { route, access, rateLimit, extension } = mounted;
+  if (access === "closed") return refused(403, "This route is closed", "route_closed");
   const at = `${route.method} ${mounted.path}`;
   if (rateLimit && !limiter.allow(`${at} ${request.ip ?? ""}`, rateLimit)) {
     return {

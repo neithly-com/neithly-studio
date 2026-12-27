@@ -24,6 +24,7 @@ const at = "2026-12-20T00:00:00.000Z";
 const options = { challengeId: "c-1", options: { challenge: "abc" } };
 
 beforeEach(() => {
+  worker.use(http.get("*/session/passkeys", () => HttpResponse.json({ enabled: true })));
   authenticator.startAuthentication.mockReset();
   authenticator.startRegistration.mockReset();
 });

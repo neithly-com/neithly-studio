@@ -139,8 +139,8 @@ function FoldRow({ item }: { item: FoldItem }) {
                 )}
                 {item.name}
               </span>
-              {/* A tag says it already, in the same colour. */}
-              {item.alert && item.tag === undefined && (
+              {/* A tag says it already, in the same colour, and a control is what answers it. */}
+              {item.alert && item.tag === undefined && item.end === undefined && (
                 <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-status-waiting" />
               )}
             </span>

@@ -185,27 +185,58 @@
     "deleteHint": "Supprimer le projet {{name}} : l'outil efface son dépôt, ses changements pas encore commités et son environnement Dev avec sa base, puis oublie ses autres environnements, leurs adresses et leurs clés.",
     "delete": "Supprimer le projet…",
     "forgets": {
-      "read": "ce que l'outil a lu de chaque application (workflows, événements)",
-      "environments_one": "son environnement ({{names}})",
-      "environments_many": "ses {{count, number}} environnements ({{names}})",
-      "environments_other": "ses {{count, number}} environnements ({{names}})",
-      "keys_one": "la clé d'administration enregistrée",
-      "keys_many": "les {{count, number}} clés d'administration enregistrées",
-      "keys_other": "les {{count, number}} clés d'administration enregistrées",
-      "applications_one": "son application déclarée ({{names}})",
-      "applications_many": "ses {{count, number}} applications déclarées ({{names}})",
-      "applications_other": "ses {{count, number}} applications déclarées ({{names}})"
+      "read": {
+        "name": "Ce que l'outil a lu de chaque application",
+        "note": "Workflows, événements."
+      },
+      "environments": {
+        "name_one": "Son environnement",
+        "name_many": "Ses {{count, number}} environnements",
+        "name_other": "Ses {{count, number}} environnements",
+        "note": "{{names}}"
+      },
+      "keys": {
+        "name_one": "La clé d'administration enregistrée",
+        "name_many": "Les {{count, number}} clés d'administration enregistrées",
+        "name_other": "Les {{count, number}} clés d'administration enregistrées"
+      },
+      "applications": {
+        "name_one": "Son application déclarée",
+        "name_many": "Ses {{count, number}} applications déclarées",
+        "name_other": "Ses {{count, number}} applications déclarées",
+        "note": "{{names}}"
+      }
     },
     "deleteHintNoRepository": "Supprimer le projet {{name}} : l'outil oublie ses environnements, leurs adresses et leurs clés, et ses applications. Rien n'est supprimé dans les applications qui tournent.",
     "deletes": {
-      "onlyRepository": "son dépôt, avec toutes ses branches et leurs commits : il n'existe que dans l'outil",
-      "copy": "la copie de son dépôt dans l'outil ; le dépôt distant ({{url}}) reste",
-      "repository": "son dépôt dans l'outil, avec toutes ses branches et leurs commits",
-      "drafts": "les changements pas encore commités",
-      "dev": "l'environnement {{name}} : ses applications s'arrêtent, leur base et ses données sont effacées"
+      "onlyRepository": {
+        "name": "Le dépôt",
+        "note": "Toutes ses branches et leurs commits : il n'existe que dans l'outil."
+      },
+      "copy": {
+        "name": "La copie du dépôt dans l'outil",
+        "note": "Le dépôt distant ({{url}}) reste."
+      },
+      "repository": {
+        "name": "Le dépôt dans l'outil",
+        "note": "Toutes ses branches et leurs commits."
+      },
+      "drafts": {
+        "name": "Les changements pas encore commités"
+      },
+      "dev": {
+        "name": "L'environnement {{name}}",
+        "note": "Ses applications s'arrêtent, leur base et ses données sont effacées."
+      }
     },
-    "keeps": "Rien n'est supprimé dans les applications qui tournent : leur code, leurs bases et leurs runs restent où ils sont.",
-    "keepsOthers": "Les applications des autres environnements continuent de tourner : leur code, leurs bases et leurs runs restent où ils sont.",
+    "keeps": {
+      "name": "Rien n'est supprimé dans les applications qui tournent",
+      "note": "Leur code, leurs bases et leurs runs restent où ils sont."
+    },
+    "keepsOthers": {
+      "name": "Les applications des autres environnements continuent de tourner",
+      "note": "Leur code, leurs bases et leurs runs restent où ils sont."
+    },
     "downloadFirst": "Pour garder son code, téléchargez-le d'abord dans l'onglet Dépôt de ces réglages.",
     "again": "Pour le recréer, il faudra saisir les clés à nouveau.",
     "tabs": {
@@ -251,16 +282,30 @@
     "removing": "La suppression de son dossier attend dans les changements de {{branch}}.",
     "openChanges": "Ouvrir l'éditeur pour la commiter",
     "forgets": {
-      "read": "ce que l'outil a lu d'elle (workflows, événements)",
-      "addresses_one": "son adresse dans {{names}}",
-      "addresses_many": "ses adresses dans {{count, number}} environnements ({{names}})",
-      "addresses_other": "ses adresses dans {{count, number}} environnements ({{names}})",
-      "keys_one": "sa clé d'administration enregistrée",
-      "keys_many": "ses {{count, number}} clés d'administration enregistrées",
-      "keys_other": "ses {{count, number}} clés d'administration enregistrées"
+      "read": {
+        "name": "Ce que l'outil a lu d'elle",
+        "note": "Workflows, événements."
+      },
+      "addresses": {
+        "name_one": "Son adresse",
+        "name_many": "Ses adresses dans {{count, number}} environnements",
+        "name_other": "Ses adresses dans {{count, number}} environnements",
+        "note": "{{names}}"
+      },
+      "keys": {
+        "name_one": "Sa clé d'administration enregistrée",
+        "name_many": "Ses {{count, number}} clés d'administration enregistrées",
+        "name_other": "Ses {{count, number}} clés d'administration enregistrées"
+      }
     },
-    "keepsUpcoming": "Ses fichiers restent dans les changements de leur branche, où les abandonner.",
-    "keeps": "Rien n'est supprimé dans l'application qui tourne : son code, sa base et ses runs restent où ils sont.",
+    "keepsUpcoming": {
+      "name": "Ses fichiers restent",
+      "note": "Dans les changements de leur branche, où vous pouvez les abandonner."
+    },
+    "keeps": {
+      "name": "Rien n'est supprimé dans l'application qui tourne",
+      "note": "Son code, sa base et ses runs restent où ils sont."
+    },
     "again": "Si son dossier revient, il faudra saisir ses clés à nouveau.",
     "nameOf": "Nom de l'application du dossier apps/{{folder}}",
     "move": "Déplacer {{name}}",

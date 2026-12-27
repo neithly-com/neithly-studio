@@ -3,7 +3,7 @@ import type { ExtensionEvent } from "../event/event";
 import type { ExtensionHook, NestImport } from "../hook/define-hook";
 import type { ExtensionNode } from "../node/define-node";
 import type { ExtensionProvider } from "../provider/define-provider";
-import type { Access, ExtensionRoute, RateLimit } from "../route/define-route";
+import type { ExtensionRoute, ProjectAccess, RateLimit } from "../route/define-route";
 import type { ServiceAnswer } from "../service/service";
 import { readSettings, type SettingVariable } from "../settings/read-settings";
 import type { Settings } from "../settings/setting";
@@ -48,7 +48,11 @@ export type InstalledExtension = {
 };
 
 /** Kept apart from the files of the extension, so that its updates keep them. */
-export type RouteOverride = { path?: `/${string}`; access?: Access; rateLimit?: RateLimit | null };
+export type RouteOverride = {
+  path?: `/${string}`;
+  access?: ProjectAccess;
+  rateLimit?: RateLimit | null;
+};
 
 /** The context every handler of `extension` gets: its variables, its settings, the services. */
 export function contextOf(

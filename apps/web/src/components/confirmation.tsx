@@ -68,27 +68,32 @@ export function ConfirmHeading({
   target,
   risk = "lost",
   step,
+  plain = false,
 }: {
   title: ReactNode;
   /** What it is about: a path, a name, a branch. */
   target?: ReactNode;
   risk?: "lost" | "warning" | "merge";
   step?: ReactNode;
+  /** No disc with its icon: the window says its risk by the groups under it (a `FoldList`). */
+  plain?: boolean;
 }) {
   const tone = TONE[risk === "merge" ? "note" : risk];
   const Icon = { lost: Trash2, warning: TriangleAlert, merge: GitMerge }[risk];
   return (
     <div className="mb-2 flex items-start gap-3">
-      <span
-        aria-hidden
-        className={cn(
-          "grid size-10 shrink-0 place-items-center rounded-full border",
-          tone.frame,
-          tone.tint,
-        )}
-      >
-        <Icon className="size-5" />
-      </span>
+      {!plain && (
+        <span
+          aria-hidden
+          className={cn(
+            "grid size-10 shrink-0 place-items-center rounded-full border",
+            tone.frame,
+            tone.tint,
+          )}
+        >
+          <Icon className="size-5" />
+        </span>
+      )}
       <div className="flex min-w-0 flex-col gap-1">
         {step !== undefined && (
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">

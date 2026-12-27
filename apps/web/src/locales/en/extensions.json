@@ -45,7 +45,6 @@
     "unused": "Not used"
   },
   "panel": {
-    "width": "Width of the extension panel",
     "brings": "What it brings",
     "kind": "{{language}} application type ({{family}})",
     "module": "Blocks added to {{targets}} applications",
@@ -61,7 +60,6 @@
     "commit": "Commit",
     "installedAt": "Installed",
     "root": "(root)",
-    "uses": "Applications concerned",
     "noUses": "No application uses it.",
     "openProject": "Open {{name}}",
     "update": "Update to {{version}}",
@@ -322,6 +320,7 @@
     "accessPublic": "Anyone",
     "accessKey": "The key of the API",
     "accessUser": "A user signed in",
+    "accessClosed": "Nobody: closed",
     "rateLimit": "Rate limit",
     "requests": "Requests allowed for {{route}}",
     "seconds": "Window in seconds for {{route}}",
@@ -373,16 +372,12 @@
         "env": "Variable",
         "network": "Address"
       },
-      "versions": "Versions",
-      "revoked": "Revoked",
       "screenshots": "Screenshots",
       "screenshot": "Screenshot {{number}}",
-      "readme": "Documentation",
       "readmeLoading": "Reading its README…",
       "readmeFailed": "Its README could not be read.",
       "noReadme": "It has no README.",
       "changelog": "Changelog",
-      "source": "From {{repository}}, folder {{path}}",
       "installing": "Installing {{version}}…",
       "retry": "Try again"
     },
@@ -512,9 +507,9 @@
     "columnNotRenamable": "{{table}}: The column {{column}} is not written the way modules do, so it cannot be renamed.",
     "plugs": "It now plugs into {{point}}.",
     "unplugs": "It no longer plugs into {{point}}.",
-    "overrideGone": "{{route}} is gone from this version: its override goes too.",
+    "overrideBack": "{{route}} is back, with the settings you had made on it.",
+    "overrideGone": "{{route}} is gone from this version: your settings on it are kept, in case it comes back.",
     "overrideMoved": "{{route}} is now {{to}}: what you changed on it is kept.",
-    "routeToAccept": "{{name}} {{version}} no longer has the route {{route}}, which you had set: accept to go on without these settings.",
     "noExtension": "The branch has no extension {{key}}.",
     "sameObject": "The nodes of {{key}} and of {{other}} would both be called {{object}}.",
     "sameFunction": "{{file}} and {{other}} would both be called {{name}}.",
@@ -703,13 +698,27 @@
     "silent_one": "The author wrote no note for version {{versions}}. Ask them whether these names were renamed or removed.",
     "silent_other": "The author wrote no note for versions {{versions}}. Ask them whether these names were renamed or removed.",
     "report": "Report a problem",
-    "dropped": "After this change, {{name}} no longer has a route that you had set",
-    "droppedAccess": "Access: {{who}}",
-    "role": "the role {{role}}",
-    "droppedLimit": "Rate limit: {{requests}} per {{seconds}} s",
-    "droppedNoLimit": "Rate limit: none, you had taken it away",
-    "droppedNext": "These settings go with it. If the new version has the route at another path, set it again from Routes.",
-    "droppedRead": "I have read it, go on without these settings",
+    "routes": {
+      "kept": "Keeps your settings: {{settings}}",
+      "closed": "New. May replace {{from}}, which you had set: {{settings}}.",
+      "foot": "These new routes stay closed until you choose who may call them, here or later in Routes.",
+      "nobody": "answers nobody",
+      "unread": "what its author wrote, not read by the tool",
+      "role": "the role {{role}}",
+      "limit": "{{requests}} per {{seconds}} s",
+      "noLimit": "no rate limit",
+      "who": {
+        "public": "anyone",
+        "key": "the key of the API",
+        "user": "a user signed in",
+        "closed": "nobody"
+      },
+      "choice": {
+        "closed": "Closed",
+        "before": "Your settings from before",
+        "extension": "As the extension says"
+      }
+    },
     "settings": {
       "title": "What this change takes out",
       "gone": "No longer there with these settings",

@@ -1295,50 +1295,53 @@ describe("overriding the routes of a module", () => {
     });
   });
 
-  it("asks to accept each route an update drops with what the project set on it", async () => {
+  it("closes the routes that may replace those an update takes out with settings, until chosen", async () => {
     const old = withOldHello("export default 0;\n");
     const project = {
       ...old,
       [LOCK_FILE]: old[LOCK_FILE]!.replace(
         /"routes":\[.*?\](.*)"overrides":\{\}/,
-        `"routes":[{"method":"GET","path":"/hello/:id","file":"src/hello.route.ts"},{"method":"POST","path":"/hello","file":"src/hello.route.ts"}]$1"overrides":{"GET /hello/:id":{"access":{"role":"staff"}},"POST /hello":{"rateLimit":{"requests":3,"seconds":60}}}`,
+        `"routes":[{"method":"GET","path":"/hello/:id","file":"src/hello.route.ts"}]$1"overrides":{"GET /hello/:id":{"access":{"role":"staff"}}}`,
       ),
     };
     const body = { branch: "main", apps: ["api"], settings: {} };
-    const { extensions, commits } = service(project);
+    const { extensions } = service(project);
     const preview = await extensions.preview("p", "alice--hello", body);
     expect(preview.problems).toEqual([]);
-    expect(preview.droppedRoutes).toEqual([
-      {
-        extension: "alice--hello",
-        name: "Hello",
-        route: "GET /hello/:id",
-        access: { role: "staff" },
-      },
-      {
-        extension: "alice--hello",
-        name: "Hello",
-        route: "POST /hello",
-        rateLimit: { requests: 3, seconds: 60 },
-      },
+    const own = { extension: "alice--hello", name: "Hello", route: "GET /hello" };
+    expect(preview.routeSettings).toEqual([
+      { ...own, state: "closed", from: "GET /hello/:id", own: null, access: { role: "staff" } },
     ]);
-    const accept = (routes: string[]) =>
-      extensions.add("p", "alice--hello", { ...body, dropRoutes: { "alice--hello": routes } });
-    const refused = (...lines: string[]) => ({
-      response: {
-        problem: "extension_not_added",
-        problems: lines.map((line) => expect.stringContaining(line)),
-      },
-    });
-    const id = "no route GET /hello/:id, on which the project set the access (the role staff)";
-    const post = "POST /hello, on which the project set the rate limit (3 requests per 60 s)";
-    await expect(extensions.add("p", "alice--hello", body)).rejects.toMatchObject(
-      refused(id, post),
-    );
-    await expect(accept(["POST /hello"])).rejects.toMatchObject(refused(id));
-    expect(commits).toEqual([]);
-    await accept(["POST /hello", "GET /hello/:id"]);
-    expect(commits).toHaveLength(1);
+
+    const written = async (open?: "before" | "extension") => {
+      const { extensions: fresh, commits } = service(project);
+      const openRoutes = open && { "alice--hello": { "GET /hello": open } };
+      await fresh.add("p", "alice--hello", { ...body, ...(openRoutes ? { openRoutes } : {}) });
+      const lock = commits[0]!.changes.find(({ path }) => path === LOCK_FILE)!.content!;
+      return readLock(lock).extensions["alice--hello"]!.overrides["GET /hello"];
+    };
+    expect(await written()).toEqual({ access: "closed" });
+    expect(await written("before")).toEqual({ access: { role: "staff" } });
+    expect(await written("extension")).toBeUndefined();
+  });
+
+  it("says what stays set on a route, and shows none of a route that went", async () => {
+    const old = withOldHello("export default 0;\n");
+    const project = {
+      ...old,
+      [LOCK_FILE]: old[LOCK_FILE]!.replace(
+        '"overrides":{}',
+        '"overrides":{"GET /hello":{"access":"key"},"GET /gone":{"access":"user"}}',
+      ),
+    };
+    const { extensions } = service(project);
+    const body = { branch: "main", apps: ["api"], settings: {} };
+    const preview = await extensions.preview("p", "alice--hello", body);
+    expect(preview.routeSettings).toMatchObject([
+      { route: "GET /hello", state: "kept", from: null, access: "key" },
+    ]);
+    const { extensions: listed } = await extensions.list("p", "main");
+    expect(listed[0]?.overrides).toEqual({ "GET /hello": { access: "key" } });
   });
 });
 

@@ -65,12 +65,12 @@ import {
   PlanWarnings,
 } from "#src/components/extensions/settings/plan-notices";
 import { type Renames, TableNames } from "#src/components/extensions/table-names";
-import { DroppedRoutes, useDroppedRoutes } from "#src/components/extensions/updates/dropped-routes";
 import {
   GoneNamesStep,
   isSettingsLoss,
   SettingsLoss,
 } from "#src/components/extensions/updates/gone-names";
+import { type RouteChoice, useRouteChoice } from "#src/components/extensions/updates/route-access";
 import { useBringsOf } from "#src/components/extensions/what-it-brings";
 import { ALL_OPEN_UP_TO, linesOf, FoldList } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
@@ -426,7 +426,7 @@ function Choices({
   const replacement = said?.replacement ?? null;
 
   const shown = preview.data;
-  const dropped = useDroppedRoutes(shown);
+  const routes = useRouteChoice(shown);
   // A plan with problems lists no table, but the names stay on the screen to be corrected: the last
   // list the plan gave is kept.
   const [known, setKnown] = useState(shown?.renamable ?? []);
@@ -480,7 +480,6 @@ function Choices({
     apps.length > 0 &&
     shown !== undefined &&
     canWritePlan(shown, stay) &&
-    dropped.ready &&
     !preview.isFetching;
 
   const bringsPane =
@@ -495,12 +494,12 @@ function Choices({
           stay={stay}
           onStay={setStay}
         />
-        <DroppedRoutes preview={shown} {...dropped} />
         <Preview
           extensionName={extension.name}
           preview={shown}
           branch={branch}
           version={extension.version}
+          choice={routes.choice}
         />
       </>
     );
@@ -519,7 +518,7 @@ function Choices({
           if (canContinue) setAt(steps[index + 1]!.id);
           return;
         }
-        if (ready) void onAdd({ ...asked, ...dropped.sent });
+        if (ready) void onAdd({ ...asked, ...routes.sent });
       }}
     >
       {notice}
@@ -788,14 +787,16 @@ function Preview({
   preview,
   branch,
   version,
+  choice,
 }: {
   extensionName: string;
   preview: ExtensionPreview;
   branch: string;
   version: string;
+  choice: RouteChoice;
 }) {
   const { t } = useTranslation("extensions");
-  const kindsOf = useBringsOf();
+  const kindsOf = useBringsOf(choice);
   if (preview.problems.length > 0) {
     return <PlanProblems preview={preview} extensionName={extensionName} />;
   }

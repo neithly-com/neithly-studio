@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { documentQuery, fill, type Where } from "#src/components/extension-screens/document-field";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
-import { EXTENSION_PACKAGE, filling, readAt } from "#src/lib/extension-screens";
+import { EXTENSION_PACKAGE, filling, isInstalled, readAt } from "#src/lib/extension-screens";
 import { fold } from "#src/lib/fold";
 
 export type TableComponent = Extract<ExtensionScreenComponent, { type: "table" }>;
@@ -274,7 +274,10 @@ export function useTableData(component: TableComponent, where: Where, search: st
       ),
     ),
   ];
-  return { say, unshared, rows, columns, marks, uses, apps, weightOf, detailOf, stepOf };
+  // An extension that is not installed has no columns to share: the grid just has none of them
+  // and says nothing, so that a screen naming the profiles does not talk of them without Profiles.
+  const notShared = unshared.filter((extension) => isInstalled(where, { extension }));
+  return { say, unshared: notShared, rows, columns, marks, uses, apps, weightOf, detailOf, stepOf };
 }
 
 /** Keeps the first entry of each key, in order. */

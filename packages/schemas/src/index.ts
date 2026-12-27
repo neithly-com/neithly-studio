@@ -14,7 +14,6 @@ export {
   type Screen as ExtensionScreen,
   type Component as ExtensionScreenComponent,
   type Messages,
-  UI_VERSION as EXTENSION_UI_VERSION,
   sayIn,
 } from "@repo/extensions/screens";
 export * from "./packages";

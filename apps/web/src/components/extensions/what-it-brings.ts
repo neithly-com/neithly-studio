@@ -13,6 +13,10 @@ import {
 import { useTranslation } from "react-i18next";
 
 import type { ExtensionPreview } from "#src/api/generated/api.schemas";
+import {
+  type RouteChoice,
+  useSettledRoutes,
+} from "#src/components/extensions/updates/route-access";
 import type { FoldGroup } from "#src/components/fold-list";
 import { cronSaid } from "#src/lib/schedule-said";
 
@@ -50,6 +54,7 @@ function bringsOf(
   preview: ExtensionPreview,
   t: TFunction<"extensions">,
   saidTime: (schedule: { cron: string; timezone: string }) => string,
+  settled: ReturnType<typeof useSettledRoutes>,
 ): FoldGroup[] {
   // One of an extension that comes along says which.
   const named = ({ label, extension }: Brought) =>
@@ -120,26 +125,34 @@ function bringsOf(
       icon: ArrowLeftRight,
       color: "blue",
       // Where each answers, under the base address; the ones a route of the project answers first are marked.
-      items: preview.routes.map(({ method, path }) => {
-        const address = normalRoute(preview.baseAddress ?? "", path);
-        const taker = preview.takenRoutes.find(
-          (taken) => taken.method === method && taken.path === address,
-        );
-        return {
-          key: `${method} ${path}`,
-          name: address,
-          ...(preview.globalPrefix === null ? {} : { prefix: normalRoute(preview.globalPrefix) }),
-          method,
-          code: true,
-          ...(taker === undefined
-            ? {}
-            : {
-                tag: t("add.taken.tag"),
-                alert: true,
-                note: t("add.taken.note", { file: taker.project.file }),
-              }),
-        };
-      }),
+      ...settled.foot(preview),
+      items: [
+        ...preview.routes.map(({ method, path }) => {
+          const address = normalRoute(preview.baseAddress ?? "", path);
+          const taker = preview.takenRoutes.find(
+            (taken) => taken.method === method && taken.path === address,
+          );
+          const said = settled.of(preview, `${method} ${path}`);
+          return {
+            key: `${method} ${path}`,
+            name: address,
+            ...said,
+            ...(preview.globalPrefix === null ? {} : { prefix: normalRoute(preview.globalPrefix) }),
+            method,
+            code: true,
+            ...(taker === undefined
+              ? {}
+              : {
+                  tag: t("add.taken.tag"),
+                  alert: true,
+                  note: [t("add.taken.note", { file: taker.project.file }), said.note ?? []]
+                    .flat()
+                    .join(" "),
+                }),
+          };
+        }),
+        ...settled.others(preview),
+      ],
     },
     {
       id: "env",
@@ -172,9 +185,10 @@ function bringsOf(
 }
 
 /** What an extension brings to a project, by kind, in the language of the console. */
-export function useBringsOf() {
+export function useBringsOf(choice?: RouteChoice) {
   const { t, i18n } = useTranslation("extensions");
   const { t: creating } = useTranslation("creating");
+  const settled = useSettledRoutes(choice);
   return (preview: ExtensionPreview) =>
-    bringsOf(preview, t, (schedule) => cronSaid(schedule, creating, i18n.language));
+    bringsOf(preview, t, (schedule) => cronSaid(schedule, creating, i18n.language), settled);
 }

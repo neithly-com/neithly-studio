@@ -86,19 +86,20 @@ version: update it from its source.
 
 None is required. At its first start, the tool makes its secrets and its database.
 
-| Variable                        | Effect                                                                                                                                                                             |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SITE_ADDRESS`                  | The domain of the tool, which points to the server. Caddy gets its HTTPS certificate. Without it, the tool responds over http on port 80                                           |
-| `ALLOWED_HOSTS`                 | Other names the tool responds to, separated by commas, such as the name of the server in your VPN. It refuses a page served under any other name, against DNS rebinding            |
-| `ENVIRONMENT_ADDRESSES`         | `public`: the tool only connects to environments and to the remotes of repositories on the internet, never to the server or its network. `any` by default                          |
-| `LOG_LEVEL`                     | The level of the logs: `info` by default                                                                                                                                           |
-| `NPM_REGISTRY`                  | The npm registry where the tool searches for packages and reads those it adds to projects: `https://registry.npmjs.org` by default                                                 |
-| `SHARED_PACKAGES`               | `off`: each project keeps its own copy of its npm packages, about 540 MB each. By default the projects share one copy, which they can read and not change                          |
-| `UPDATE_CHECK`                  | `off`: the tool never asks GitHub whether a newer version is out. Without internet, it shows nothing anyway                                                                        |
-| `UPDATE_CHANNEL`                | The branch whose newer versions the tool tells, over that of its image: `staging`, `dev`…                                                                                          |
-| `UPDATER_URL`, `UPDATER_SECRET` | The updater next to the tool and its secret, together: they turn on the update button of the console (see [From the console](updates.md#from-the-console))                         |
-| `GITHUB_CLIENT_ID`              | With `GITHUB_CLIENT_SECRET`: the OAuth App that lets people sign in with GitHub (see [Sign in with GitHub](accounts.md#sign-in-with-github)). Without them the button is not shown |
-| `GITHUB_CLIENT_SECRET`          | The secret of that OAuth App. Keep it out of the repository                                                                                                                        |
+| Variable                        | Effect                                                                                                                                                                                                                            |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SITE_ADDRESS`                  | The domain of the tool, which points to the server. Caddy gets its HTTPS certificate. Without it, the tool responds over http on port 80                                                                                          |
+| `ALLOWED_HOSTS`                 | Other names the tool responds to, separated by commas, such as the name of the server in your VPN. It refuses a page served under any other name, against DNS rebinding                                                           |
+| `ENVIRONMENT_ADDRESSES`         | `public`: the tool only connects to environments and to the remotes of repositories on the internet, never to the server or its network. `any` by default                                                                         |
+| `LOG_LEVEL`                     | The level of the logs: `info` by default                                                                                                                                                                                          |
+| `NPM_REGISTRY`                  | The npm registry where the tool searches for packages and reads those it adds to projects: `https://registry.npmjs.org` by default                                                                                                |
+| `SHARED_PACKAGES`               | `off`: each project keeps its own copy of its npm packages, about 540 MB each. By default the projects share one copy, which they can read and not change                                                                         |
+| `UPDATE_CHECK`                  | `off`: the tool never asks GitHub whether a newer version is out. Without internet, it shows nothing anyway                                                                                                                       |
+| `UPDATE_CHANNEL`                | The branch whose newer versions the tool tells, over that of its image: `staging`, `dev`…                                                                                                                                         |
+| `UPDATER_URL`, `UPDATER_SECRET` | The updater next to the tool and its secret, together: they turn on the update button of the console (see [From the console](updates.md#from-the-console))                                                                        |
+| `GITHUB_CLIENT_ID`              | With `GITHUB_CLIENT_SECRET`: the OAuth App that lets people sign in with GitHub (see [Sign in with GitHub](accounts.md#sign-in-with-github)). Without them the button is not shown                                                |
+| `GITHUB_CLIENT_SECRET`          | The secret of that OAuth App. Keep it out of the repository                                                                                                                                                                       |
+| `PASSKEYS`                      | `on`: people can sign in with a passkey (see [Sign in with a passkey](accounts.md#sign-in-with-a-passkey)). Off by default: the console shows nothing of passkeys, and an admin's reset link lets in an account that had only one |
 
 ## 3. Check
 

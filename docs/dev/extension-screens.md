@@ -95,7 +95,9 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
 - **Rows** come from the tables of the project (`{ "tool": "tables" }`) or from an array of a
   document. **Columns** are written in the screen, made one per element of an array (`each`), or
   brought by other extensions to a `slot`: their screen has `column` components, and their cells
-  read and write the data of their own extension.
+  read and write the data of their own extension. A column read from another extension (`each.extension`)
+  that is not installed is simply absent, and the grid says nothing of it; installed but not sharing
+  its document, it is absent with a notice.
 - In a cell path: `{row}` and `{column}` are the keys of the cell and `{field}` is the `key` of the
   field, so a right is stored as `rules.<table>.<role or profile id>.<action>`. A cell always
   writes one value (`allow`, `denied`, `none`, or a scope), never a list.
