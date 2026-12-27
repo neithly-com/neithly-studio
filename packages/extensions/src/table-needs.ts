@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { typeOptionsAt } from "./brought-type";
 import { fieldsOf, importedFile, importsOf, partsIn, stringOf, tokensOf } from "./source-tokens";
 import { unreadAsks } from "./unread-asks";
 
@@ -180,11 +181,8 @@ export function tableNeedsOf(files: Readonly<Record<string, string>>): {
       );
       continue;
     }
-    const [label, options] = partsIn(rest, call.open)?.parts ?? [];
-    const said = options && fieldsOf(options);
-    const text = stringOf(label);
-    const unique = said?.get("unique")?.join("");
-    if (!text || (unique !== "true" && unique !== "false")) {
+    const said = typeOptionsAt(rest, call.open);
+    if (!said) {
       problems.push(
         `${file}: a type of a table is written tableType("Groups", { unique: true, columns: { … } }), its name as a string and unique as true or false`,
       );
@@ -192,9 +190,9 @@ export function tableNeedsOf(files: Readonly<Record<string, string>>): {
     }
     types.push({
       file,
-      label: text,
-      unique: unique === "true",
-      columns: columnsOf(said?.get("columns")),
+      label: said.label,
+      unique: said.unique,
+      columns: columnsOf(said.columns),
     });
   }
   const seen = new Map<string, string>();
