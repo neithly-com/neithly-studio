@@ -1572,9 +1572,9 @@ export function FilePane({
         </CutText>
         {binary && formatOf(path) !== undefined && (
           // A file the editor does not open: its format, which no status bar says (V3-fichier-ordinaire).
-          <span title={t("file.format")} className="shrink-0">
-            <Tag mono>{formatOf(path)}</Tag>
-          </span>
+          <Tag mono className="shrink-0">
+            {formatOf(path)}
+          </Tag>
         )}
         {/* The folder takes only the room the names leave: it is in the tree. Grown from nothing
             up to its width, it is cut, then gone, before any name is. Under three letters it goes

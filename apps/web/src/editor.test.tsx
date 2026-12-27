@@ -902,7 +902,7 @@ export class NotifyController {
     await expect
       .element(screen.getByText("Fichier binaire (2 ko) : il ne s'ouvre pas dans l'éditeur."))
       .toBeVisible();
-    await expect.element(screen.getByTitle("Format du fichier")).toHaveTextContent("ZIP");
+    await expect.element(screen.getByText("ZIP", { exact: true })).toBeVisible();
     const download = screen.getByRole("link", { name: "Télécharger" });
     await expect.element(download).toHaveAttribute("title", "Télécharger images.zip");
     await expect.element(download).toHaveAttribute("download", "images.zip");
@@ -963,7 +963,7 @@ export class NotifyController {
       await expect.element(preview).toBeVisible();
       await expect.element(screen.getByText("3 × 2 · 2 ko")).toBeVisible();
       expect((preview.element() as HTMLImageElement).naturalWidth).toBe(3);
-      await expect.element(screen.getByTitle("Format du fichier")).toHaveTextContent("PNG");
+      await expect.element(screen.getByText("PNG", { exact: true })).toBeVisible();
       // Its bytes as the branch has them, to show: never the download.
       expect(raws).toEqual([`?branch=main&path=logo.png&sha=${SHA}`]);
       await expect.element(screen.getByText(/Fichier binaire/)).not.toBeInTheDocument();
@@ -1126,7 +1126,7 @@ export class NotifyController {
       const screen = await renderApp(`${editor}?path=public/logo.webp`);
       await expect.element(screen.getByRole("img", { name: "Aperçu de logo.webp" })).toBeVisible();
       await expect.element(screen.getByText(`5 × 4 · ${sizeOf(chosen.size)}`)).toBeVisible();
-      await expect.element(screen.getByTitle("Format du fichier")).toHaveTextContent("WEBP");
+      await expect.element(screen.getByText("WEBP", { exact: true })).toBeVisible();
       expect(
         screen.getByRole("link", { name: "Télécharger" }).element().getAttribute("href"),
       ).toMatch(/^data:image.(png|webp);base64,/);

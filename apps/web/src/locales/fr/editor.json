@@ -776,7 +776,6 @@
     "mergedClean": "Fusionné sans conflit avec le code de la branche.",
     "savedMerged": "Enregistré, fusionné avec ce qu'une autre personne a enregistré dans ce fichier.",
     "savedMergedConflicts": "Enregistré, fusionné avec ce qu'une autre personne a enregistré dans ce fichier. Certaines lignes ont été changées des deux côtés : réglez-les avant le commit.",
-    "format": "Format du fichier",
     "search": "Chercher dans le fichier",
     "reading": "Lecture du fichier…",
     "toDelete": "Ce fichier sera supprimé au prochain commit.",
