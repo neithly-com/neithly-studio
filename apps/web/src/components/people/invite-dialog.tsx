@@ -55,9 +55,7 @@ export function InviteButton() {
           void queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey() });
         },
         onError: (error) =>
-          setFailure(
-            t("accounts:invite.failed", { reason: errorMessage(error as unknown as Error) }),
-          ),
+          setFailure(t("accounts:invite.failed", { reason: errorMessage(error) })),
       },
     );
   };

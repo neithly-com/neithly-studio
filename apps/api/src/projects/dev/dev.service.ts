@@ -4,6 +4,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import {
   applicationsTable,
   type Db,
+  type Tx,
   deploymentsTable,
   environmentsTable,
   repositoriesTable,
@@ -35,8 +36,6 @@ import {
 import { KeyVault } from "#src/projects/repository/key-vault";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { missing, refuse } from "#src/refusals";
-
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** The branch of Dev when its environment names none (ADR 0020). */
 export const DEV_BRANCH = "dev";

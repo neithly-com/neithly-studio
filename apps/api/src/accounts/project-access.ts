@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { accountsTable, type Db, projectMembersTable, projectsTable } from "@repo/db";
+import { accountsTable, type Db, projectMembersTable, projectsTable, type Tx } from "@repo/db";
 import type { Account } from "@repo/schemas";
 import { and, eq, exists, or } from "drizzle-orm";
 
@@ -64,13 +64,13 @@ export class ProjectAccess {
 }
 
 /** Assigns an account to these projects and to no other, in the transaction of `tx`. */
-export async function assignProjects(tx: Db, accountId: string, projectIds: readonly string[]) {
+export async function assignProjects(tx: Tx, accountId: string, projectIds: readonly string[]) {
   await tx.delete(projectMembersTable).where(eq(projectMembersTable.accountId, accountId));
   await addProjects(tx, accountId, projectIds);
 }
 
 /** Assigns an account to these projects, besides those it has. */
-export async function addProjects(tx: Db, accountId: string, projectIds: readonly string[]) {
+export async function addProjects(tx: Tx, accountId: string, projectIds: readonly string[]) {
   if (projectIds.length === 0) return;
   await orNoSuchProject(() =>
     tx
@@ -81,7 +81,7 @@ export async function addProjects(tx: Db, accountId: string, projectIds: readonl
 }
 
 /** Assigns an account to every project there is now. */
-export async function addEveryProject(tx: Db, accountId: string) {
+export async function addEveryProject(tx: Tx, accountId: string) {
   const projects = await tx.select({ id: projectsTable.id }).from(projectsTable).for("key share");
   await addProjects(
     tx,

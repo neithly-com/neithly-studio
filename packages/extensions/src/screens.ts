@@ -258,6 +258,7 @@ export function keysOf(components: readonly Component[], title: Words, found = n
         for (const each of component.rows.subtitle ?? []) take(each.text);
       for (const step of component.heat?.scale ?? []) take(step.label);
       for (const each of component.legend ?? []) take(each.text);
+      take(component.usedBy?.title);
       keysOf(
         component.columns.filter((one): one is ColumnComponent => one.type === "column"),
         title,
@@ -570,6 +571,8 @@ const component: z.ZodType<Component> = z.lazy(() =>
         .array(z.object({ text, tone: tone().optional() }))
         .max(10)
         .optional(),
+      // A last column, « Used by »: where the code asks for what each row names (docs/dev/extension-screens.md).
+      usedBy: z.object({ title: text, tool: z.literal("permissions") }).optional(),
     }),
     z.object({ when, type: z.literal("badge"), text, tone: tone().default("neutral") }),
     z.object({ when, type: z.literal("callout"), text, tone: tone().default("info") }),
@@ -831,6 +834,7 @@ export type Component =
         | undefined;
       columns: (ColumnComponent | { type: "slot"; at: string; mode: "multiple" | "single" })[];
       legend?: { text: Words; tone?: Tone | undefined }[] | undefined;
+      usedBy?: { title: Words; tool: "permissions" } | undefined;
     }
   | { type: "badge"; text: Words; tone: Tone; when?: When }
   | { type: "callout"; text: Words; tone: Tone; when?: When }

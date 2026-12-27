@@ -177,7 +177,7 @@ export class GithubService {
         if (row) {
           await this.log.note(
             { accountId, email: row.email, kind: "github_linked", detail: who.login },
-            tx as unknown as Db,
+            tx,
           );
         }
       });
@@ -199,7 +199,7 @@ export class GithubService {
     if (!who.email) return back("no-email");
     try {
       const account = await this.db.transaction(async (tx) => {
-        const used = await takeInvitation(tx as unknown as Db, token);
+        const used = await takeInvitation(tx, token);
         if (!used) return undefined;
         const [row] = await tx
           .insert(accountsTable)
@@ -214,7 +214,7 @@ export class GithubService {
         await tx
           .insert(githubIdentitiesTable)
           .values({ accountId: row!.id, githubId: who.id, login: who.login });
-        await addProjects(tx as unknown as Db, row!.id, used.projectIds);
+        await addProjects(tx, row!.id, used.projectIds);
         return row!;
       });
       if (!account) return back("gone");
@@ -271,7 +271,7 @@ export class GithubService {
       if (row) {
         await this.log.note(
           { accountId, email: row.email, kind: "github_unlinked", userAgent },
-          tx as unknown as Db,
+          tx,
         );
       }
     });

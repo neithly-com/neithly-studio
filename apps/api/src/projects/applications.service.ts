@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import {
   applicationsTable,
   type Db,
+  type Tx,
   deploymentsTable,
   environmentsTable,
   projectsTable,
@@ -36,7 +37,6 @@ import {
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { found, missing, refuse } from "#src/refusals";
 
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Row = typeof applicationsTable.$inferSelect;
 
 export function applicationOf(row: Row): Application {
