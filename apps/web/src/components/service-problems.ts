@@ -1,8 +1,17 @@
-import { type IndexedFile, placeOf, readFile, serviceProblemsOf } from "@repo/element-index";
+import {
+  type IndexedFile,
+  placeOf,
+  type Problem,
+  readFile,
+  serviceProblemsOf,
+} from "@repo/element-index";
 import { useQueries } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { readShown } from "#src/components/new-element";
+
+/** No warning: always the same array, so that a file with no service call changes nothing. */
+const NONE: Problem[] = [];
 
 /**
  * The warnings for what a controller does in a transaction through the services it injects, read
@@ -39,15 +48,17 @@ export function useServiceProblems(
       staleTime: 30_000,
       retry: false,
     })),
+    // The files read, the same array while none changes: the pane rebuilds what it shows from it.
+    combine: (results) => results.map((result) => result.data),
   });
   return useMemo(
     () =>
-      file
+      file && file.serviceCalls
         ? serviceProblemsOf(
             file,
-            services.flatMap((each) => (each.data ? [each.data] : [])),
+            services.flatMap((each) => (each ? [each] : [])),
           )
-        : [],
+        : NONE,
     [file, services],
   );
 }
