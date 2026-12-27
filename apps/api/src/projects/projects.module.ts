@@ -9,6 +9,7 @@ import { BranchMergesController } from "#src/projects/branches/branch-merges.con
 import { BranchMergesService } from "#src/projects/branches/branch-merges.service";
 import { BranchProtectionService } from "#src/projects/branches/branch-protection.service";
 import { BranchesService } from "#src/projects/branches/branches.service";
+import { DraftMigrationsService } from "#src/projects/branches/draft-migrations.service";
 import { DraftsController } from "#src/projects/branches/drafts.controller";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { ExtensionDocumentsService } from "#src/projects/branches/extension-documents.service";
@@ -96,6 +97,7 @@ import { ViewsController } from "#src/projects/views.controller";
     BranchesService,
     BranchMergesService,
     ToolCodeService,
+    DraftMigrationsService,
     DraftsService,
     ExtensionScreensService,
     ExtensionRegistryFeed,
