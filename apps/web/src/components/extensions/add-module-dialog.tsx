@@ -32,6 +32,7 @@ import type {
 } from "#src/api/generated/api.schemas";
 import { TYPE_NAMES } from "#src/components/column-type";
 import { Consequence } from "#src/components/confirmation";
+import { AddressChanges } from "#src/components/extensions/address-changes";
 import { CommunityNotice } from "#src/components/extensions/community-notice";
 import { DependencySet } from "#src/components/extensions/dependency-set";
 import {
@@ -863,6 +864,7 @@ function Preview({
         </p>
       )}
       <PlanConflicts preview={preview} />
+      <AddressChanges changes={preview.addressChanges} prefix={preview.globalPrefix} />
       <BringsList kinds={bringsOf(preview, t)} />
       <PlanWarnings preview={preview} extensionName={extensionName} />
     </div>

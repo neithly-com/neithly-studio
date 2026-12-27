@@ -258,7 +258,18 @@
       "note": "Already served by {{file}}"
     },
     "baseHintPrefix": "Every route of the extension answers under this address, after the {{prefix}} prefix of the project. The address of a single route can still be changed afterwards.",
-    "baseKept": "Kept from the addition: an update does not change it. The address of a single route can still be changed."
+    "baseKept": "Kept from the addition: an update does not change it. The address of a single route can still be changed.",
+    "addressChanges": {
+      "title_one": "The address of the routes of {{count}} extension changes",
+      "title_other": "The address of the routes of {{count}} extensions changes",
+      "why": "This project has the prefix {{prefix}}: once updated, the routes of all its extensions answer under it. The applications that call them must change their address.",
+      "extension": "Extension",
+      "before": "Before",
+      "after": "After",
+      "routes_one": "{{count}} route",
+      "routes_other": "{{count}} routes",
+      "stay": "You can stay on the current version: nothing is written."
+    }
   },
   "remove": {
     "open": "Remove from {{project}}",

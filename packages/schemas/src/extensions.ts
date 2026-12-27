@@ -426,6 +426,13 @@ export const extensionPreviewSchema = z.object({
   installed: z.string().nullable(),
   /** The address all its routes are mounted under, null when it has none. */
   baseAddress: z.string().nullable(),
+  /**
+   * The extensions of the project whose routes answer at another address once this operation has
+   * rewritten the runtime of the project (the prefix of the project is then applied to them all).
+   */
+  addressChanges: z.array(
+    z.object({ extension: z.string(), routes: z.number(), before: z.string(), after: z.string() }),
+  ),
   /** The prefix the project gives to all its routes (`/api`), read from its code; null when it has none. */
   globalPrefix: z.string().nullable(),
   /**
