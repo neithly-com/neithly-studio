@@ -144,4 +144,72 @@ describe("the « Used by » column of an extension screen", () => {
     await expect.element(screen.getByText("et 2 autres")).toBeVisible();
     await expect.element(screen.getByText("orders/d.controller.ts")).not.toBeInTheDocument();
   });
+
+  it("shows a use asked in a controller drafted and not committed yet", async () => {
+    document = JSON.stringify({ permissions: [{ name: "orders.cancel" }] });
+    const path = "apps/api/src/orders/orders.controller.ts";
+    const text = `
+      import { Controller, Post } from "@nestjs/common";
+      import { Requires } from "@neithly/permissions";
+
+      @Controller("orders")
+      export class OrdersController {
+        @Post(":id/cancel")
+        @Requires("orders.cancel", { idParam: "id" })
+        cancel() {}
+      }
+    `;
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          oldVersionColumns: [],
+          permissionUses: [],
+          truncated: false,
+          problems: [],
+          elements: [],
+        }),
+      ),
+      http.get("*/projects/:projectId/repository/drafts", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          drafts: [
+            {
+              path,
+              kind: "added",
+              encoding: "utf-8",
+              base: HEAD,
+              baseSha: null,
+              updatedAt: "2026-12-14T10:00:00.000Z",
+              savedBy: null,
+              stale: false,
+              conflicted: false,
+            },
+          ],
+        }),
+      ),
+      // Only the controller has a draft: the document of the screen is read from the branch.
+      http.get("*/projects/:projectId/repository/drafts/file", ({ request }) =>
+        new URL(request.url).searchParams.get("path") === path
+          ? HttpResponse.json({
+              branch: "main",
+              path,
+              kind: "added",
+              encoding: "utf-8",
+              content: text,
+              base: HEAD,
+              baseSha: null,
+              updatedAt: "2026-12-14T10:00:00.000Z",
+            })
+          : HttpResponse.json({ statusCode: 404, problem: "not_found" }, { status: 404 }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/screens/hello/uses?branch=main");
+    await expect.element(screen.getByRole("img", { name: "Route · 1 fichier" })).toBeVisible();
+    await expect
+      .element(screen.getByRole("img", { name: "Aucun usage trouvé par l'outil" }))
+      .not.toBeInTheDocument();
+  });
 });
