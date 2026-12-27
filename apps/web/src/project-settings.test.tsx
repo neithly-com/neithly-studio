@@ -597,12 +597,10 @@ describe("the settings of a project", () => {
 
     await screen.getByRole("button", { name: "Supprimer le projet…" }).click();
     const dialog = screen.getByRole("alertdialog", { name: "Supprimer le projet Boutique ?" });
-    await expect
-      .element(dialog.getByText("ses 2 environnements (Local, Production)"))
-      .toBeVisible();
-    await expect
-      .element(dialog.getByText("ses 2 applications déclarées (API principale, Site)"))
-      .toBeVisible();
+    await expect.element(dialog.getByText("Ses 2 environnements")).toBeVisible();
+    await expect.element(dialog.getByText("Local, Production")).toBeVisible();
+    await expect.element(dialog.getByText("Ses 2 applications déclarées")).toBeVisible();
+    await expect.element(dialog.getByText("API principale, Site")).toBeVisible();
     await dialog.getByRole("button", { name: "Je veux supprimer Boutique" }).click();
     await dialog.getByRole("textbox", { name: "Nom du projet" }).fill("boutique");
     await expect.element(dialog.getByRole("button", { name: "Supprimer Boutique" })).toBeDisabled();
@@ -687,19 +685,16 @@ describe("the settings of a project", () => {
 
       await expect
         .element(
-          dialog.getByText(
-            "son dépôt, avec toutes ses branches et leurs commits : il n'existe que dans l'outil",
-          ),
+          dialog.getByText("Toutes ses branches et leurs commits : il n'existe que dans l'outil."),
         )
         .toBeVisible();
       await expect
         .element(
-          dialog.getByText(
-            "l'environnement Dev : ses applications s'arrêtent, leur base et ses données sont effacées",
-          ),
+          dialog.getByText("Ses applications s'arrêtent, leur base et ses données sont effacées."),
         )
         .toBeVisible();
-      await expect.element(dialog.getByText("les changements pas encore commités")).toBeVisible();
+      await expect.element(dialog.getByText("Les changements pas encore commités")).toBeVisible();
+      await dialog.getByText("Ce qui reste").click();
       await expect.element(dialog.getByText(/téléchargez-le d'abord/)).toBeVisible();
       // What it said before of every application, that of Dev included.
       await expect.element(dialog.getByText(/^Rien n'est supprimé/)).not.toBeInTheDocument();
@@ -710,9 +705,7 @@ describe("the settings of a project", () => {
 
       await expect
         .element(
-          dialog.getByText(
-            "la copie de son dépôt dans l'outil ; le dépôt distant (https://github.com/equipe/boutique.git) reste",
-          ),
+          dialog.getByText("Le dépôt distant (https://github.com/equipe/boutique.git) reste."),
         )
         .toBeVisible();
       await expect.element(dialog.getByText(/téléchargez-le d'abord/)).not.toBeInTheDocument();
@@ -722,7 +715,7 @@ describe("the settings of a project", () => {
       const dialog = await openDeletion({ ...localRepository, createdAt: null, workspace: null });
 
       await expect.element(dialog.getByText(/^Rien n'est supprimé/)).toBeVisible();
-      await expect.element(dialog.getByText("Supprimé pour de bon :")).not.toBeInTheDocument();
+      await expect.element(dialog.getByText("Supprimé pour de bon")).not.toBeInTheDocument();
     });
 
     it("holds its title and its buttons in the screen of a phone on its side: its text scrolls", async () => {
@@ -1078,13 +1071,8 @@ describe("the repository of a project", () => {
     // Its branches are managed in the editor (#490): the settings list none.
     expect(section.getByRole("list", { name: "Branches", exact: true }).query()).toBeNull();
     // That its code lives only there, the state of the project says it, in the header.
-    await expect
-      .element(
-        screen
-          .getByRole("group", { name: "État du projet" })
-          .getByRole("link", { name: /^Sans dépôt distant : / }),
-      )
-      .toBeVisible();
+    await screen.getByRole("button", { name: "Activité" }).click();
+    await expect.element(screen.getByRole("group", { name: "Sans dépôt distant" })).toBeVisible();
     expect(sent).toEqual([{ start: "empty", defaultBranch: "trunk" }]);
   });
 
@@ -1183,16 +1171,11 @@ describe("the repository of a project", () => {
       .element(section.getByText("Connecté : le dépôt répond avec ce jeton."))
       .toBeVisible();
     // The state of the project, in the header, says no more that the code has no remote.
+    await screen.getByRole("button", { name: "Activité" }).click();
     await expect
-      .element(screen.getByRole("link", { name: /^Sans dépôt distant : / }))
-      .not.toBeInTheDocument();
-    await expect
-      .element(
-        screen.getByRole("group", { name: "État du projet" }).getByRole("link", {
-          name: /^Dépôt distant : https:\/\/github\.com\/equipe\/boutique\.git/,
-        }),
-      )
-      .toBeVisible();
+      .element(screen.getByRole("group", { name: "Dépôt distant" }))
+      .toMatchTextContent(/https:\/\/github\.com\/equipe\/boutique\.git/);
+    expect(screen.getByRole("group", { name: "Sans dépôt distant" }).elements()).toEqual([]);
     expect(sent).toEqual([
       { url: "https://github.com/equipe/boutique.git", token: "ghp_a-token-3f9a" },
     ]);

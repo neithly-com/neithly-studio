@@ -35,7 +35,7 @@ export const wfRuns = wf.table(
       .references(() => wfWorkflows.id),
     version: integer().notNull(),
     /**
-     * `paused`: stopped before a step, at a breakpoint of the test mode, until it is let go on.
+     * `paused`: stopped by an operator, until it is resumed.
      * `blocked`: due, but its version is in the code of no process alive; due again when one
      * with it says it is alive. A text column without a check: a status adds no migration.
      */

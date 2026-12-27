@@ -1,20 +1,33 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { type Db, draftsTable } from "@repo/db";
-import { SDK_FOLDER } from "@repo/extensions/apply";
 import { LOCK_FILE, readLock } from "@repo/extensions/lock";
+import { findSecrets } from "@repo/schemas";
 import { scriptRuleRefusal } from "@repo/schemas/builds";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { DB } from "#src/database";
+import { filesOfChange } from "#src/projects/branches/extension-commit";
 import {
   LOCKFILE,
   PACKAGE_FILE,
   packageDraftsOf,
   textOnBranch,
 } from "#src/projects/branches/package-drafts";
+import { type KeyUse, KeyWarnings } from "#src/projects/confirmations/key-warnings.service";
 import { ExecutorClient, ExecutorError, isMissing } from "#src/projects/repository/executor-client";
 import { isIgnored } from "#src/projects/repository/ignored-paths";
 import { refuse } from "#src/refusals";
+
+/** The list of the extensions an app runs, which the tool writes. */
+const APP_EXTENSIONS = /^apps\/[^/]+\/src\/extensions\.ts$/;
+
+/** Who commits: what the commit may hold, and which warnings it may go past, depend on it. */
+export interface Committer {
+  /** An admin may allow an install script; whoever else commits may not (ADR 0089). */
+  admin: boolean;
+  /** With an API key: a script or an assistant, which goes past no warning alone (ADR 0111). */
+  key: KeyUse | undefined;
+}
 
 /**
  * What a commit of drafts checks before it writes (ADR 0089, #1711): that the files are not left
@@ -26,7 +39,54 @@ export class DraftCommitChecks {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
+    @Inject(KeyWarnings) readonly keyWarnings: KeyWarnings,
   ) {}
+
+  /**
+   * The warnings of a commit: a draft that looks like it holds a secret, which a person goes past
+   * with `acceptSecrets`. An API key goes past none, and the checks of its drafts must have passed.
+   */
+  async refuseWarnings(
+    projectId: string,
+    {
+      branch,
+      message,
+      acceptSecrets,
+    }: { branch: string; message: string; acceptSecrets?: boolean | undefined },
+    rows: readonly { path: string; content: string | null; encoding: string; updatedAt: Date }[],
+    { commit, by }: { commit: string; by: Committer },
+  ) {
+    const found = findSecrets(
+      rows.flatMap((row) =>
+        row.encoding === "utf-8" && row.content !== null
+          ? [{ path: row.path, text: row.content }]
+          : [],
+      ),
+    );
+    if (by.key) {
+      const paths = rows.map((row) => row.path).toSorted();
+      this.keyWarnings.hold(
+        {
+          action: { kind: "commit", branch, parent: commit, message, paths },
+          drafts: this.keyWarnings.draftsOf(rows),
+          warnings: [
+            ...(found.length > 0 ? [{ kind: "secrets" as const, findings: found }] : []),
+            ...(await this.keyWarnings.ofDrafts(projectId, branch, { commit, rows }, by.key)),
+          ],
+        },
+        by.key,
+      );
+    } else if (found.length > 0 && acceptSecrets !== true) {
+      throw new ExecutorError(
+        409,
+        "secrets_found",
+        `May hold a secret, which a commit keeps in the history for good: ${found.map((finding) => `${finding.path} line ${finding.line} (${finding.kind})`).join(", ")}. Untick or discard the file and use a variable of the environment; to commit anyway, send acceptSecrets`,
+        undefined,
+        undefined,
+        found,
+      );
+    }
+  }
 
   /**
    * A package change is committed whole (ADR 0089): when the branch holds a draft of the lockfile,
@@ -62,65 +122,39 @@ export class DraftCommitChecks {
   }
 
   /**
-   * A new version of an extension is committed whole (#1711): the lock file alone would say the
-   * project has it, and adding it again would find nothing to change. Its `data/` folder is the
-   * person's, committed when they like.
+   * A change of an extension is committed whole (#1711): a new version, what the project sets on its
+   * routes, its settings, its base address, the services it may use and who answers them. The lock
+   * file, the list of the extensions of an app, the files of the extension and the runtime that
+   * reads them say one thing.
    */
-  async checkExtensionCommit(
-    projectId: string,
-    branch: string,
-    paths: readonly string[],
-    rows: readonly { path: string; content: string | null }[],
-  ) {
-    const next = rows.find((row) => row.path === LOCK_FILE);
+  async checkExtensionCommit(projectId: string, branch: string, paths: readonly string[]) {
+    if (!paths.some((path) => path === LOCK_FILE || APP_EXTENSIONS.test(path))) return;
+    const held = await this.db
+      .select({
+        path: draftsTable.path,
+        baseSha: draftsTable.baseSha,
+        // The text of the lock file alone: the others may be large, and only their path is read.
+        lock: sql<
+          string | null
+        >`case when ${draftsTable.path} = ${LOCK_FILE} then ${draftsTable.content} end`,
+      })
+      .from(draftsTable)
+      .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)));
+    const next = held.find((draft) => draft.path === LOCK_FILE);
     if (next === undefined) return;
     const head = await textOnBranch(this.executor, projectId, branch, LOCK_FILE);
     let before, after;
     try {
-      before = readLock(head).extensions;
-      after = readLock(next.content ?? undefined).extensions;
+      before = readLock(head);
+      after = readLock(next.lock ?? undefined);
     } catch {
       // A lock file the tool cannot read says nothing of what goes with it.
       return;
     }
-    const changed = Object.keys({ ...before, ...after }).filter(
-      (slug) => before[slug]?.version !== after[slug]?.version,
-    );
-    if (changed.length === 0) return;
-    const apps = new Set(
-      changed.flatMap((slug) => [...(before[slug]?.apps ?? []), ...(after[slug]?.apps ?? [])]),
-    );
-    const prefixes = [
-      ...changed.flatMap((slug) => [`packages/${slug}/`, `packages/db/src/kept/${slug}/`]),
-      // The runtime the extensions run on is written with them.
-      `${SDK_FOLDER}/`,
-    ];
-    const shared = new Set([
-      "pnpm-workspace.yaml",
-      "pnpm-lock.yaml",
-      "packages/db/package.json",
-      "packages/db/src/extensions.ts",
-      "packages/db/src/schema.ts",
-      ...[...apps].flatMap((app) =>
-        [
-          "package.json",
-          ".env.example",
-          "src/app.module.ts",
-          "src/database.ts",
-          "src/extensions.ts",
-        ].map((file) => `apps/${app}/${file}`),
-      ),
-    ]);
-    const held = await this.db
-      .select({ path: draftsTable.path })
-      .from(draftsTable)
-      .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)));
+    const goesWith = filesOfChange(before, after);
+    if (goesWith === undefined) return;
     const apart = held.filter(
-      ({ path }) =>
-        !paths.includes(path) &&
-        (shared.has(path) ||
-          (prefixes.some((prefix) => path.startsWith(prefix)) &&
-            !changed.some((slug) => path.startsWith(`packages/${slug}/data/`)))),
+      ({ path, baseSha }) => !paths.includes(path) && goesWith(path, baseSha === null),
     );
     if (apart.length > 0) {
       throw new ExecutorError(

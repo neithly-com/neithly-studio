@@ -66,11 +66,9 @@ describe("the routes a new version no longer has", () => {
       { kind: "route", name: "GET /shop/orders", original: "GET /orders" },
       { kind: "route", name: "GET /shop/bought/:id", original: "GET /orders/:id" },
     ]);
-    // Its parameter has another name: the path the project gave it is not found again.
+    // Its parameter has another name: the route keeps the path the project gave it.
     const renamed = { ...LIST, "src/one.route.ts": route("get", "/orders/:orderId") };
-    expect(goneOf(own, renamed)[0]?.names).toEqual([
-      { kind: "route", name: "GET /shop/bought/:id", original: "GET /orders/:id" },
-    ]);
+    expect(goneOf(own, renamed)).toEqual([]);
     expect(goneOf(own, { ...LIST, ...ONE })).toEqual([]);
   });
 
@@ -93,6 +91,8 @@ describe("a note that names a route", () => {
     ["`GET /shop/orders` is new.", "GET /orders", false],
     ["`/orders/` is gone.", "GET /orders", true],
     ["`/orders/late` is gone.", "GET /orders", false],
+    ["`/orders/*rest` is gone.", "GET /orders", false],
+    ["`/orders/{id}` is gone.", "GET /orders", false],
     ["Our orders are faster.", "GET /orders", false],
     ["`/orders/:id` is gone.", "GET /orders/:id", true],
     ["Faster and/or smaller.", "GET /", false],

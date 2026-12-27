@@ -172,13 +172,11 @@ describe("what a change of settings takes out", () => {
     );
     const screen = await renderApp(`/extensions/${AUTH}?project=boutique&tab=settings`);
     await screen.getByRole("switch", { name: "Mot de passe oublié" }).click();
-    await expect
-      .element(screen.getByText("L'adresse des routes de 1 extension change"))
-      .toBeVisible();
+    await expect.element(screen.getByText("Adresses qui changent")).toBeVisible();
     await expect.element(screen.getByText(/une fois les réglages changés/)).toBeVisible();
     await expect
-      .element(screen.getByRole("row", { name: /Stripe · 3 routes/ }))
-      .toMatchTextContent(/\/stripe.*\/api\/stripe/);
+      .element(screen.getByRole("listitem").filter({ hasText: /^Stripe/ }))
+      .toMatchTextContent(/3 routes.*\/stripe.*\/api\/stripe/);
   });
 
   it("is listed under the settings of the window, with no step on a new version", async () => {
@@ -193,5 +191,101 @@ describe("what a change of settings takes out", () => {
     expect(dialog.getByText("Noms qui disparaissent").elements()).toHaveLength(0);
     await reset.click();
     await expect.element(lost).not.toBeInTheDocument();
+  });
+
+  describe("the routes an update may replace (#2310)", () => {
+    const own = { extension: AUTH, name: "Auth" };
+    const limit = { requests: 3, seconds: 60 };
+    const settled = [
+      {
+        ...own,
+        route: "POST /auth/new-password",
+        state: "closed",
+        from: "POST /auth/reset",
+        own: "public",
+        access: "user",
+        rateLimit: limit,
+      },
+      {
+        ...own,
+        route: "GET /auth/link",
+        state: "closed",
+        from: "POST /auth/reset",
+        own: null,
+        access: "user",
+        rateLimit: limit,
+      },
+      { ...own, route: "GET /auth/me", state: "kept", from: null, own: null, access: "key" },
+    ] satisfies ExtensionPreview["routeSettings"];
+    const plan = {
+      ...planOf(false),
+      routes: [
+        { method: "GET", path: "/auth/me" },
+        { method: "POST", path: "/auth/new-password" },
+        { method: "GET", path: "/auth/link" },
+      ],
+      routeSettings: settled,
+    };
+    const FIRST = "POST /auth/new-password Fermée";
+
+    it("come closed on their line with no confirmation, and open as the person chooses", async () => {
+      const sent: unknown[] = [];
+      worker.use(
+        http.post("*/projects/:projectId/extensions/:id/preview", () => HttpResponse.json(plan)),
+        http.post("*/projects/:projectId/extensions/:id", async ({ request }) => {
+          sent.push(await request.json());
+          return HttpResponse.json({ branch: "dev", files: [], extensions: [AUTH] });
+        }),
+      );
+      const window = await renderApp(`/extensions?project=boutique&extension=${AUTH}`);
+      await window.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+      const dialog = window.getByRole("dialog");
+      await dialog.getByRole("button", { name: "Continuer" }).click();
+      await dialog.getByRole("button", { name: "Continuer" }).click();
+      const add = dialog.getByRole("button", { name: "Mettre à jour en brouillons" });
+      await expect.element(add).toBeEnabled();
+      await expect.element(dialog.getByText("Garde vos réglages : la clé de l'API")).toBeVisible();
+      await expect
+        .element(dialog.getByText(/Remplace peut-être POST \/auth\/reset/).first())
+        .toHaveTextContent(
+          "Nouvelle. Remplace peut-être POST /auth/reset, que vous aviez réglée : un utilisateur connecté, 3 par 60 s.",
+        );
+      await expect.element(dialog.getByLabelText("2 à regarder")).toBeVisible();
+
+      await dialog.getByRole("button", { name: FIRST }).click();
+      const menu = page.getByRole("menu");
+      await expect
+        .element(menu.getByRole("menuitemradio", { name: /Comme le dit l'extension/ }))
+        .toHaveTextContent("Comme le dit l'extensiontout le monde");
+      await menu.getByRole("menuitemradio", { name: /Vos réglages d'avant/ }).click();
+      await expect
+        .element(
+          dialog.getByRole("button", { name: "POST /auth/new-password Vos réglages d'avant" }),
+        )
+        .toBeVisible();
+      await add.click();
+      // The other is not said: it stays closed.
+      const openRoutes = { [AUTH]: { "POST /auth/new-password": "before" } };
+      await expect.poll(() => sent).toMatchObject([{ openRoutes }]);
+      expect(sent[0]).toHaveProperty("openRoutes", openRoutes);
+    });
+
+    it("are said in the Settings tab too, without the routes that change nothing", async () => {
+      const sent: unknown[] = [];
+      worker.use(
+        http.post("*/projects/:projectId/extensions/:id/preview", () => HttpResponse.json(plan)),
+        http.post("*/projects/:projectId/extensions/:id", async ({ request }) => {
+          sent.push(await request.json());
+          return HttpResponse.json({ branch: "dev", files: [], extensions: [AUTH] });
+        }),
+      );
+      const tab = await renderApp(`/extensions/${AUTH}?project=boutique&tab=settings`);
+      await tab.getByRole("switch", { name: "Mot de passe oublié" }).click();
+      await expect.element(tab.getByRole("button", { name: FIRST })).toBeVisible();
+      expect(tab.getByText("Garde vos réglages : la clé de l'API").query()).toBeNull();
+      await tab.getByRole("button", { name: "Appliquer en brouillons" }).click();
+      await expect.poll(() => sent).toHaveLength(1);
+      expect(sent[0]).not.toHaveProperty("openRoutes");
+    });
   });
 });

@@ -124,8 +124,39 @@ export const groups = tableType("Groups", {
   (operations `type` and `people`): a type is known by its file, `groups.type.ts`. What it cannot read
   is refused by `extension check`. The points `db.types@1` and `db.people@1` take them.
 - Adding the extension is refused while a type for one table has none, or a required column is matched to
-  nothing. A type for several tables may have none.
+  nothing. A type for several tables may have none, and so may a type an extension can do without (below).
 - An author tests with `testTables`, which gives tables the types as a project does.
+
+### A type an extension can do without
+
+Settled on 27 December 2026 (#2377), for the memberships of Scope: a project where each person has one group
+has no such table, and should not make one for the extension.
+
+```ts
+export const memberships = tableType("Memberships", {
+  unique: true,
+  optional: true,
+  columns: { person: column("Person", people.link()), group: column("Group", groups.link()) },
+});
+
+const rows = memberships.table();
+if (!rows) return []; // No table of the project has the type.
+return rows.list(db, { where: { person: person.id }, limit: 100 });
+```
+
+- **The table is one thing to ask, once.** `table()` gives the rows of the table, with `find`, `list`, `update`, `has`
+  and `columns`, or `undefined` when no table has the type. It is what `tables()` is to a type for several, and
+  the code does not compile until it handles a project that has none. A type that is required keeps its writing.
+- **Adding the extension asks nothing** while no table has the type, and is not refused. The developer gives the type later,
+  in the form of a table (« Table type »), as for a type for several tables; from then on its required columns are
+  required. A table that has the type already is asked only for what it lacks.
+- `optional` is `true` or left out, and only beside `unique: true`: a type for several tables may have none already.
+- **Nothing points at it**: `link()` to such a type is refused by `extension build`, in a table and in a column asked for,
+  since a table would have a column or not by what the project marked. It may point at a required type, at the people
+  or at itself (`self()`).
+- A screen that reads the type (`docs/dev/extension-screens.md`) shows no row, and `typedTable` says that no table has it.
+- The plan and the lock say `optional: true` on the type, and nothing when it is required: the plans already built do not
+  change. The points and the version of the lock stay, since no released tool reads types yet.
 
 ### The type of another extension
 
@@ -209,7 +240,7 @@ export default action(
 
 - **The author writes** the name of the action, what it allows and what stays: only they know what their code does.
 - **The tool writes and imposes** the rest: the name of the extension, the environment, the name to type to
-  confirm, that only an Admin of the tool may do it in Production, and that it is noted under their name in the
+  confirm, that only an Admin of the tool may do it where the environment is protected, and that it is noted under their name in the
   activity. An author can neither change nor remove any of it.
 - An author who writes nothing gets a general warning: the action comes from this extension and acts on the
   account of this person. An action is never shown without a warning.
@@ -217,7 +248,47 @@ export default action(
   the extension is, and cut again on screen), and set apart from the sentences of the tool.
 - The server checks who may do it and writes the activity, before the code of the extension runs.
 
-The exact names (`action`, `on`, `allows`, `keeps`) are settled when it is built (#1956).
+How it is built (#1956), revision 31 of the admin API:
+
+```mermaid
+sequenceDiagram
+  actor A as Admin of the tool
+  participant T as Neithly Studio
+  participant P as API of the project
+  participant E as Extension
+  A->>T: Opens the row of a person, tab « Extensions »
+  T->>P: GET people/extensions
+  P->>E: What do you know of them?
+  E-->>P: « No password », and its actions
+  P-->>T: One line per extension
+  A->>T: « Create an access link », types « Production »
+  T->>T: Checks the role, writes the activity
+  T->>P: POST people/actions
+  P->>E: Runs the action on the row
+  E-->>A: The link, shown once and kept nowhere
+```
+
+- **Two hook points, not a new kind of operation**: `api.person-status@1` (`hook.personStatus`, in a `*.hook.ts`)
+  and `api.person-action@1` (`action`, in a `*.action.ts`). The permissions, the add window and the lock treat them as
+  any hook, so the format of the lock does not change.
+- **The names stay** `action`, `on`, `allows`, `keeps`. An action gives back `status`, `detail` and `copy`, the value to
+  copy. `throw error(…)` refuses with a sentence for the person who asked.
+- **The texts come from the application that runs**, not from the branch: what is shown is what the code deployed there
+  does. They are written as a string or `{ en, fr }`; `locales/` does not translate them.
+- The name in English makes the address of an action, so two actions of an extension have two names: `build` says it.
+- **Every API of the environment is asked**, where a read of the data asks one: each runs its own extensions. An action
+  goes to the API that said it. An extension of two APIs is shown once, and an API that does not answer is named.
+- **Protected, not named "Production"**: the server asks for an Admin, signed in without an API key, wherever the
+  environment is protected. Elsewhere it takes whoever may write the rows. The line of the activity has the action, the
+  extension, the id of the person and the place, never what the action gave to copy; it goes when the extension refuses, and
+  stays when the answer is lost.
+- A developer reads the names of the admins there, and nothing else of them: the console says whom to ask. A reader, who
+  runs no action anywhere, reads none.
+- An action has 30 seconds, where a read has 5: its code may call another service, and what it gives to copy is lost with
+  the answer.
+- **In Local** the browser calls the project itself, so the activity of the tool has no line, and a protected Local runs no
+  action: nothing there checks who asks.
+- A status that fails or takes more than 3 seconds says so on its own line, and hides no other.
 
 ### Existing projects
 
@@ -254,6 +325,12 @@ The format carries the types of extensions from the start, so adding Groups late
   created, and « Fix the migration » (ADR 0087) is where the rows that refuse a migration are shown.
 - **Write the type in the file of the table**: closer to the table, but the tool would have to scan
   every table to find it, and nothing would stop two tables from claiming it.
+- **Let a type an extension can do without answer like a table with no row** (`find` gives nothing, `list` is empty): a
+  write would still have to fail, and a table forgotten would look like a table that is empty.
+- **Use a type for several tables where one may be missing**: it can be given to two tables, which the extension would
+  have to choose between.
+- **Offer that type in the add window, as « optional »**: one more question to someone whose project most often has no
+  such table. It would need a field in the preview; the form of the table and the screens of the extension say it.
 - **Views or triggers over the project's table**: hidden behavior, and hard to follow when it fails.
 
 ## Consequences

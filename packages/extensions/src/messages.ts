@@ -7,7 +7,7 @@
  */
 
 /** Tried in this order: a longer form comes before the one it contains. */
-const TEMPLATES = {
+export const TEMPLATES = {
   brokenPlan: "The plan of {{extension}} is not valid",
   missingPackage:
     "The catalog of pnpm-workspace.yaml has no {{package}}, which {{extension}} needs",
@@ -50,13 +50,18 @@ const TEMPLATES = {
   columnTwice: "{{table}}: Two columns are named {{name}}",
   plugs: "It now plugs into {{point}}",
   unplugs: "It no longer plugs into {{point}}",
-  overrideGone: "{{route}} is gone from this version: its override goes too",
+  overrideGone:
+    "{{route}} is gone from this version: what the project changed on it is kept, in case it comes back",
+  overrideBack: "{{route}} is back, with what the project had changed on it",
+  overrideMoved: "{{route}} is now {{to}}: what the project changed on it is kept",
   noExtension: "The branch has no extension {{key}}",
   sameObject: "The nodes of {{key}} and of {{other}} would both be called {{object}}",
   sameFunction: "{{file}} and {{other}} would both be called {{name}}",
   routeTaken:
     "{{key}} and {{other}} would both answer {{route}}: give that route of {{other}} another path first",
   sameRoute: "{{key}} and {{other}} would both answer {{route}}",
+  reservedPath:
+    "{{key}} would answer {{route}}, a reserved path of the project: give that route another path, or the extension a base address",
   noRoute: "{{key}} has no route {{route}}",
   noAppModule: "apps/{{folder}} has no src/app.module.ts, which lists its extensions",
   noEngine:
@@ -82,6 +87,16 @@ const TEMPLATES = {
   notAsked: "{{id}} does not ask for the service {{service}}",
   serviceTaken: "{{name}} now answers the service {{service}}, which no one did",
   cannotAnswer: "{{who}} does not answer the service {{service}}",
+  serviceField:
+    "{{name}} {{version}} changes {{field}} in the service {{service}}, which others ask for and answer as it was: it cannot replace the version of the project",
+  serviceContent:
+    "{{name}} {{version}} changes what the service {{service}} takes or gives, which others ask for and answer as it was: it cannot replace the version of the project",
+  serviceGone:
+    "{{id}} uses the service {{service}}, which its extension would no longer bring: update or remove {{id}} first",
+  serviceInUse:
+    "{{path}} answers the service {{service}}, which goes with its extension: delete that file first",
+  serviceNotRead:
+    "{{id}} takes the service {{service}} in {{file}} in a way the tool cannot read, so the project could not agree to it: its author has to write import { … } from the extension in each file that uses it",
   noModuleImports:
     "{{path}} has no @Module({ imports: [...] }): add ExtensionsModule.forRoot(EXTENSIONS) to it by hand",
   tableNotThere: "{{path}} is not there: the table {{table}} cannot be kept",
@@ -140,6 +155,13 @@ const TEMPLATES = {
   stillCalls: "{{path}} still calls {{call}}: it fails without the extension",
   stillUses: "{{path}} still uses the event {{event}}: it fails without the extension",
   callsCut: "some calls may not be listed: the search of the project was cut short",
+  baseInvalid:
+    "The base address {{base}} is not valid: start with a slash and use letters, digits, - and _ only, like /billing",
+  newPersonField:
+    "{{table}} has no column for {{field}}, which every way to sign in sends: choose one, or add it",
+  newPersonSent:
+    "{{file}} sends {{field}} to the workflow New person, which does not take it: add it to the input of the workflow, or stop sending it",
+  newPersonNotWritten: "The workflow New person cannot be written: {{reason}}",
 };
 
 export type Message =

@@ -42,8 +42,8 @@ import { DevBackends, DevUnavailable } from "#src/dev/dev-backends";
 import { DEV_MEMORY, DevProcess, killProcessesIn } from "#src/dev/dev-process";
 import { allocatePorts, appId, type DevConfig, devPassword, DevStore } from "#src/dev/dev-store";
 import { type AppEnv, ENV } from "#src/env";
-import { runExtensionChecks } from "#src/extension-checks";
-import { isMissing, isThere, messageOf } from "#src/failures";
+import { CHECK_NODE_OPTIONS, runExtensionChecks } from "#src/extension-checks";
+import { isMissing, isThere, logged, messageOf } from "#src/failures";
 import { Isolation, isolationEnabled, projectUser } from "#src/isolation";
 import {
   holdDeploy,
@@ -78,6 +78,7 @@ import { type MigrationCheck, replayMigrations } from "#src/migrations/migration
 import { type Blocker, type Trial, tryMigrations } from "#src/migrations/migration-trial";
 import { migrationWarnings, warningLines } from "#src/migrations/migration-warnings";
 import { branchName, InvalidRequest, projectId as validProjectId, PROJECT_ID } from "#src/names";
+import { nodeEnvironment } from "#src/packages/hoisted-packages";
 import {
   blockedPackages,
   decidedPackages,
@@ -93,6 +94,7 @@ import {
   staleDecisions,
   manifestOf,
 } from "#src/packages/package-changes";
+import { cachesOf } from "#src/packages/project-caches";
 import { Registry } from "#src/packages/registry";
 import { linksOnly, SharedStore } from "#src/packages/shared-store";
 import {
@@ -421,19 +423,18 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    * one: a cache of what the shared store holds, kept by the node_modules made before it (hard
    * links). It goes under the project's lock, where no install of the project runs, and only when
    * its view exists. Its branches still on the old node_modules keep working; a later install
-   * without the shared store would fetch again.
+   * without the shared store would fetch again. What a preview left of the registry goes with it.
    */
   private async dropOwnStores(homes: string[]) {
-    for (const home of homes) {
-      const id = basename(home);
-      if (!(await stat(join(home, ".store-view")).catch(() => undefined))) continue;
-      if (!(await stat(join(home, ".pnpm-store")).catch(() => undefined))) continue;
-      await this.locks.run(`${id}#work`, () =>
-        this.removeInProject(id, [join(home, ".pnpm-store")]).catch((error: Error) =>
-          this.logger.warn(`The own store of ${id} was not removed: ${error.message}`),
-        ),
-      );
-    }
+    for (const id of homes.map((home) => basename(home)))
+      await this.locks.run(`${id}#work`, () => this.dropCaches(id, true));
+  }
+
+  /** Under the lock of its folders, as its installs: none reads what goes (`cachesOf`). */
+  private async dropCaches(id: string, ownStore = false) {
+    await cachesOf(this.home(id), ownStore)
+      .then((paths) => (paths.length > 0 ? this.removeInProject(id, paths) : undefined))
+      .catch(logged(this.logger, `The package caches of ${id} were not removed`));
   }
 
   /** Removes from the store of a project the packages no folder of it holds any more. */
@@ -732,7 +733,12 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const brought = await runExtensionChecks(work, {
       account: await this.isolation.account(projectId, home),
       signal: this.abortSignal(projectId),
-      env: { HOME: home, CI: "true", ...(await this.toolEnv(work, live)) },
+      env: {
+        HOME: home,
+        CI: "true",
+        ...(await this.toolEnv(work, live)),
+        ...(await nodeEnvironment(home, CHECK_NODE_OPTIONS)),
+      },
     });
     if (job && brought.problems.length > 0) job.problems = brought.problems;
     const lines = brought.problems.map(
@@ -906,6 +912,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     await this.isolation.killOrphans(projectId).catch((error: unknown) => {
       this.logger.warn(`Processes of ${projectId} are left: ${(error as Error).message}`);
     });
+    if (this.sharedStore) await this.dropCaches(projectId);
     job.status = failed ? "failed" : "passed";
     job.endedAt = new Date().toISOString();
   }
@@ -1040,13 +1047,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const linux = process.platform === "linux";
     const pnpm = pnpmCommand(this.env.PNPM);
     const tools = await this.toolEnv(work, live);
-    // A project installed through the shared store has links to its view, which a reinstall made
-    // before a script (pnpm's `verifyDepsBeforeRun`) would replace by its own copy of every
-    // package, fetched again into a store that nothing cleans. The tool installs on its own.
-    const viewed = await stat(join(home, ".store-view")).then(
-      () => true,
-      () => false,
-    );
+    const node = await nodeEnvironment(home, "--max-old-space-size=2048");
     const { stdout, stderr, exitCode } = await runCommand(
       linux ? "nice" : pnpm.bin,
       linux ? ["-n", "10", pnpm.bin, ...pnpm.args, ...args] : [...pnpm.args, ...args],
@@ -1062,8 +1063,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           HOME: home,
           CI: "true",
           TURBO_TELEMETRY_DISABLED: "1",
-          NODE_OPTIONS: "--max-old-space-size=2048",
-          ...(viewed ? { pnpm_config_verify_deps_before_run: "false" } : {}),
+          ...node,
           ...tools,
           ...extra,
         },
@@ -2553,12 +2553,12 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const built = config;
     let held: string | undefined;
     try {
-      held = anyway ? undefined : await this.heldBack(projectId, built);
+      held = anyway === true ? undefined : await this.heldBack(projectId, built);
     } catch (error) {
       // What git could not say here, the checkout says as its own failure.
       this.logger.warn(`Migrations of ${projectId} not read: ${(error as Error).message}`);
     }
-    if (held !== undefined) {
+    if (held !== undefined && held !== anyway) {
       holdDeploy(job, held);
       return;
     }
@@ -2734,7 +2734,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           projectUser(projectId),
           config.databasePassword,
         ),
-        NODE_OPTIONS: "--max-old-space-size=512 --enable-source-maps",
+        ...(await nodeEnvironment(home, "--max-old-space-size=512 --enable-source-maps")),
       },
     });
     return {
@@ -2802,7 +2802,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         ADMIN_SIMULATION: "on",
         // The commit it runs, that its admin API says (ADR 0022).
         ...(config.commit === null ? {} : { APP_COMMIT: config.commit }),
-        NODE_OPTIONS: "--max-old-space-size=512 --enable-source-maps",
+        ...(await nodeEnvironment(home, "--max-old-space-size=512 --enable-source-maps")),
       };
       const cwd = join(folder, "apps", app.id);
       const run = await runOf(cwd, this.extensions.read().kinds);

@@ -138,83 +138,6 @@ export async function hiddenEffectsOf(
   );
 }
 
-/** How long a call that checks may take: under the 60 s a client gives it. */
-export const CHECK_WAIT_MS = 45_000;
-/** The wait of a commit or a merge for its checks: less than a call that only checks. */
-const GATE_WAIT_MS = 40_000;
-
-interface Job {
-  id: string;
-  status: string;
-  steps: { name: string; status: string; output?: string }[];
-}
-
-/**
- * Runs the checks of a branch with its drafts (types, lint, tests) and waits for them: what they
- * say, or the job to follow when they take longer.
- */
-export async function checkDrafts(
-  api: Api,
-  project: string,
-  branch: string,
-  { deadline = Date.now() + CHECK_WAIT_MS, pauseMs = 3000, drafts = true } = {},
-) {
-  let job = (await api.send("POST", `${repository(project)}/checks`, {
-    branch,
-    drafts,
-  })) as Job;
-  for (;;) {
-    if (job.status === "passed") return { status: job.status, jobId: job.id };
-    if (job.status === "failed") {
-      const failed = job.steps.find((step) => step.status === "failed");
-      return {
-        status: job.status,
-        jobId: job.id,
-        step: failed?.name,
-        output: failed?.output?.slice(-4000),
-      };
-    }
-    if (Date.now() + pauseMs > deadline) break;
-    await new Promise((resolve) => setTimeout(resolve, pauseMs));
-    job = (await api.get(`${repository(project)}/jobs/${job.id}`)) as Job;
-  }
-  return { status: job.status, jobId: job.id, next: "Call get_job until it has ended" };
-}
-
-/**
- * The checks a commit or a merge waits for (H7): their errors stop it, with what they wrote. Only
- * a failed `checks` step counts: a checkout or an install that failed, or checks still running
- * when the wait ends (a first install takes minutes), say nothing of the code, so they stop
- * nothing and the answer says the code was not verified.
- */
-export async function gateOnChecks(
-  api: Api,
-  project: string,
-  branch: string,
-  { drafts, doing }: { drafts: boolean; doing: string },
-) {
-  const result = await checkDrafts(api, project, branch, {
-    drafts,
-    deadline: Date.now() + GATE_WAIT_MS,
-  });
-  if (result.status === "failed" && result.step === "checks") {
-    throw new ApiError(
-      `Not ${doing}: the checks of ${branch} failed. Fix these errors, then call again (skipChecks: true goes on anyway). ${result.output ?? ""}`,
-    );
-  }
-  if (result.status === "passed") return { status: "passed", jobId: result.jobId };
-  return {
-    status: "not_verified",
-    jobId: result.jobId,
-    /** Whether the job is still going: one that ended failed on a step before the checks is not. */
-    running: result.status !== "failed",
-    reason:
-      result.status === "failed"
-        ? `The ${result.step ?? "job"} step failed before the checks could read the code: get_job ${result.jobId}`
-        : `The checks were still running: get_job ${result.jobId}`,
-  };
-}
-
 const EDITOR_READ_LIMIT = 100;
 
 /**
@@ -359,5 +282,5 @@ export const migrationNote = (changes: readonly { message: string }[]) =>
     : {
         migrationWarnings: changes,
         migrationNote:
-          "These changes of tables may fail on the rows already there, or lose data, when their migration is applied. Nothing stops this write or commit: give a new column a default or make it optional, or check the data, before merge_branches (which refuses them until acceptMigrationWarnings: true).",
+          "These changes of tables may fail on the rows already there, or lose data, when their migration is applied. Nothing stops this write or commit: give a new column a default or make it optional, or check the data, before merge_branches, which refuses them unless a person authorises it.",
       };

@@ -18,7 +18,6 @@ import { executeRun, type RunnerDeps } from "./runner";
 import { createSchedules, scheduledOf, unscheduledOf } from "./schedules";
 import { type RunRow, Store } from "./store";
 import { countStoppedCall, runSync } from "./sync-context";
-import type { TestTools } from "./test-tools";
 import { RequestTurns } from "./turns";
 import { createWakeQueue, wakeJobOf, type WakeUp } from "./wake";
 
@@ -68,8 +67,8 @@ export interface EngineOptions {
   traceId?: () => string | undefined;
   /** Interruptions injected by the tests. */
   faults?: Faults;
-  /** The tools of the test mode: where it is open, in development by default. */
-  testTools?: TestTools;
+  /** Whether the test mode is open: where it is, in development by default. */
+  testMode?: boolean;
 }
 
 /** What may run in this process. All of it by default. */
@@ -97,12 +96,6 @@ export type ExecutionOutcome =
 
 /** What the test mode does to a run, in development: on a run of a workflow of this engine. */
 export interface EngineTestMode {
-  readonly tools: TestTools;
-  /**
-   * Lets a run stopped at a breakpoint go on; `step`: until its next step only. False for a run
-   * that is not paused.
-   */
-  resume(runId: string, options?: { step?: boolean }): Promise<boolean>;
   /** Ends now the sleep, the wait or the delay before a retry of a run. False if it has none. */
   advance(runId: string): Promise<boolean>;
 }
@@ -138,7 +131,7 @@ export interface EngineActions {
   cancel(runId: string): Promise<RunActed>;
   /** A run in flight finishes its step first. */
   pause(runId: string): Promise<RunActed>;
-  /** A run stopped at a breakpoint of the test mode goes past it, as the test mode lets it go on. */
+  /** A paused run goes on. */
   resume(runId: string): Promise<RunActed>;
   /** A failed run, from its step that failed, with all its attempts. */
   retry(runId: string): Promise<RunActed>;
@@ -152,7 +145,7 @@ export interface Engine {
   readonly workerId: string;
   /** Whether a run is of a workflow, at a version, that this engine has the code for. */
   owns(runId: string): Promise<boolean>;
-  /** The tools of the test mode, when the engine was made with them. */
+  /** What the test mode does, when the engine was made with it open. */
   readonly test?: EngineTestMode;
   readonly actions: EngineActions;
   /** Records the workflows and the events of the code. Safe to run from several processes. */
@@ -294,7 +287,6 @@ export function createEngine(options: EngineOptions): Engine {
     wake,
     heartbeatMs: options.heartbeatMs ?? Math.floor(leaseMs / 3),
     maxOutputBytes: options.maxOutputBytes ?? 256 * 1024,
-    testTools: options.testTools,
   };
 
   const dispatcher = new Dispatcher({
@@ -359,33 +351,18 @@ export function createEngine(options: EngineOptions): Engine {
     );
   }
 
-  const tools = options.testTools;
-  const test: EngineTestMode | undefined = tools && {
-    tools,
-    async resume(runId, { step = false } = {}) {
-      const key = await store.pausedAt(runId);
-      if (key === undefined) {
-        return false;
+  const test: EngineTestMode | undefined = options.testMode
+    ? {
+        async advance(runId) {
+          const wakeUp = await store.advance(runId);
+          if (!wakeUp) {
+            return false;
+          }
+          await wake([wakeUp]);
+          return true;
+        },
       }
-      // Before the run is due: its replay may start at once, and must pass this step.
-      tools.letGo(runId, key, { step });
-      const wakeUp = await store.unpause(runId);
-      if (!wakeUp) {
-        tools.forget(runId, key);
-        return false;
-      }
-      await wake([wakeUp]);
-      return true;
-    },
-    async advance(runId) {
-      const wakeUp = await store.advance(runId);
-      if (!wakeUp) {
-        return false;
-      }
-      await wake([wakeUp]);
-      return true;
-    },
-  };
+    : undefined;
 
   async function trigger(
     slug: string,
@@ -444,9 +421,6 @@ export function createEngine(options: EngineOptions): Engine {
 
     async resume(runId) {
       await ownRun(runId);
-      if (test && (await test.resume(runId))) {
-        return { status: "pending", stopping: false };
-      }
       const resumed = await store.resumeRun(runId);
       if (!resumed) {
         const state = await store.runState(runId);

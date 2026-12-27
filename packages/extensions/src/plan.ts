@@ -1,7 +1,9 @@
 import { cronOfEvery } from "@repo/extension-sdk/reading";
 import { z } from "zod";
 
+import { PERSON_ACTION_POINT } from "./action-files";
 import { eventName, KEPT_IN_PACKAGE } from "./event-files";
+import { BROUGHT_NAME, serviceName } from "./service-files";
 import { SERVICES } from "./services";
 import { tablePrefix } from "./short-writing";
 import { needSchema, typeFields, typeName } from "./table-needs";
@@ -53,6 +55,9 @@ export const npmRange = z
   .max(100)
   .regex(/^[\^~]?\d[\w.+-]*$/)
   .refine((text) => parseRange(text) !== undefined);
+
+/** A service by its name: `email`, or `acme--payment.payment` for one an extension brings. */
+const serviceAsked = z.union([z.string().regex(ID), z.string().regex(BROUGHT_NAME)]);
 
 const operationSchema = z.discriminatedUnion("op", [
   z.object({
@@ -121,10 +126,17 @@ const operationSchema = z.discriminatedUnion("op", [
    * workflow. By its slug.
    */
   z.object({ op: z.literal("call"), workflow: z.string().regex(ID) }),
+  /** A service it brings, which others ask for and answer (ADR 0110). */
+  z.object({
+    op: z.literal("service"),
+    file: packagePath,
+    /** The text it is shown by: its file is what names it. */
+    label: z.string().min(1).max(200),
+  }),
   /** A service of the project it asks for (ADR 0104), whoever answers it. */
-  z.object({ op: z.literal("ask"), service: z.string().regex(ID) }),
+  z.object({ op: z.literal("ask"), service: serviceAsked }),
   /** A service it can answer, if the project chooses it. */
-  z.object({ op: z.literal("answer"), service: z.string().regex(ID), file: packagePath }),
+  z.object({ op: z.literal("answer"), service: serviceAsked, file: packagePath }),
   /** A check of its own rules, run in the executor with the checks of the project (ADR 0092). */
   z.object({ op: z.literal("check"), file: packagePath }),
   z.object({
@@ -158,6 +170,10 @@ export const planSchema = z.object({
 });
 export type Plan = z.infer<typeof planSchema>;
 
+/** One of the tool, or one an extension brings, by its whole name. */
+const isKnownService = (service: string) =>
+  SERVICES.some((each) => each === service) || BROUGHT_NAME.test(service);
+
 /** The suffix each operation that names a file expects: how the SDK found it. */
 const SUFFIXES: Partial<Record<PlanOperation["op"], readonly string[]>> = {
   table: [".table.ts"],
@@ -168,6 +184,7 @@ const SUFFIXES: Partial<Record<PlanOperation["op"], readonly string[]>> = {
   node: [".node.ts"],
   workflow: [".workflow.ts"],
   event: [".event.ts"],
+  service: [".service.ts"],
   answer: [".answer.ts"],
   hook: [".hook.ts"],
   check: [".check.ts"],
@@ -199,7 +216,10 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
       if (!copied.has(operation.file)) {
         problems.push(`${at}.file: ${operation.file} is not among the files the plan copies`);
       }
-      const suffixes = SUFFIXES[operation.op] ?? [];
+      const suffixes =
+        operation.op === "hook" && operation.at === PERSON_ACTION_POINT
+          ? [".action.ts"]
+          : (SUFFIXES[operation.op] ?? []);
       if (!suffixes.some((suffix) => operation.file.endsWith(suffix))) {
         problems.push(
           `${at}.file: ${/^[aeiou]/.test(operation.op) ? "an" : "a"} ${operation.op} is in a file ending ${suffixes.join(" or ")}`,
@@ -265,9 +285,14 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
         once(`workflow ${name}`, `The workflow ${name}`);
         break;
       }
+      case "service": {
+        const name = serviceName(operation.file);
+        once(`service ${name}`, `The service ${name}`);
+        break;
+      }
       case "ask":
       case "answer":
-        if (!(SERVICES as readonly string[]).includes(operation.service)) {
+        if (!isKnownService(operation.service)) {
           problems.push(
             `${at}.service: this version of the tool has no service ${operation.service}`,
           );

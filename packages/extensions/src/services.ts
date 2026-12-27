@@ -1,4 +1,5 @@
 import type { Lock } from "./lock";
+import { serviceFunctions, sharedServiceName } from "./service-files";
 import { importsOf, placedTokens, takenOtherwise, tokensOf } from "./source-tokens";
 
 /**
@@ -28,21 +29,24 @@ function importedIn(text: string) {
   });
 }
 
-/** The service a `*.answer.ts` answers: that of `export default email.answer(…)`. */
-export function serviceAnswered(text: string): string | undefined {
-  const tokens = tokensOf(text);
+/** The name a `*.answer.ts` answers a service under: `email` in `export default email.answer(…)`. */
+export function answeredAs(tokens: readonly string[]): string | undefined {
   const at = tokens.findIndex(
     (token, index) =>
       token === "export" &&
       tokens[index + 1] === "default" &&
       tokens.slice(index + 3, index + 6).join("") === ".answer(",
   );
-  return at < 0
-    ? undefined
-    : importedIn(text).find((each) => each.local === tokens[at + 2])?.service;
+  return at < 0 ? undefined : tokens[at + 2];
 }
 
-const SDK_NAME = /^"(?:@neithly-com\/sdk|@repo\/extension-sdk)"$/;
+/** The service of the tool a `*.answer.ts` answers. */
+export function serviceAnswered(text: string): string | undefined {
+  const local = answeredAs(tokensOf(text));
+  return importedIn(text).find((each) => each.local === local)?.service;
+}
+
+export const SDK_NAME = /^"(?:@neithly-com\/sdk|@repo\/extension-sdk)"$/;
 
 /**
  * What is wrong with how a file takes the SDK, if anything: written otherwise than
@@ -51,7 +55,7 @@ const SDK_NAME = /^"(?:@neithly-com\/sdk|@repo\/extension-sdk)"$/;
  */
 export function sdkImportProblem(file: string, text: string): string | undefined {
   if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file)) return undefined;
-  const hidden = takenOtherwise(tokensOf(text), SDK_NAME, SERVICES);
+  const hidden = takenOtherwise(tokensOf(text), SDK_NAME, [...SERVICES, "service"]);
   return hidden
     ? `${file}: it takes the SDK whole or hands a service on; write import { email } from "@neithly-com/sdk" in each file that uses it`
     : undefined;
@@ -66,51 +70,8 @@ export function servicesAsked(file: string, text: string): string[] {
     .filter((service) => service !== answered);
 }
 
-/** The name the service itself has in an installed file, where the extension has its own under its name. */
-const ofProject = (service: string) => `project${service[0]!.toUpperCase()}${service.slice(1)}`;
-
-/**
- * A file of the extension `key` that asks for services, as a project holds it: `email` is made of the
- * service of the project with that key, by which the project agrees to it or not, and by which the
- * files of two extensions never meet. As the start of the name of a table, it is written in the code,
- * where a person reads it.
- */
-export function withOwnServices(text: string, key: string) {
-  const answered = serviceAnswered(text);
-  const tokens = placedTokens(text);
-  const edits: { at: number; end: number; service: string; local: string }[] = [];
-  for (const [index, { token }] of tokens.entries()) {
-    if (!SDK_NAME.test(token) || tokens[index - 1]?.token !== "from") continue;
-    const open = tokens.findLastIndex(
-      (each, before) => before < index && /^(?:import|export)$/.test(each.token),
-    );
-    if (tokens[open]?.token !== "import") continue;
-    for (let at = open + 1; at < index; at += 1) {
-      const service = SERVICES.find((each) => each === tokens[at]!.token);
-      // An answer is given for everybody: it is the service itself that it needs.
-      if (service === undefined || service === answered || tokens[at - 1]!.token === "as") continue;
-      const last = tokens[at + 1]!.token === "as" ? tokens[at + 2]! : tokens[at]!;
-      const local = last.token;
-      edits.push({ at: tokens[at]!.from, end: last.to, service, local });
-    }
-  }
-  if (edits.length === 0) return text;
-  let imported = text;
-  for (const { at, end, service } of edits.toReversed()) {
-    imported = `${imported.slice(0, at)}${service} as ${ofProject(service)}${imported.slice(end)}`;
-  }
-  const end = endOfImports(imported);
-  const own = [
-    "\n\n// What this extension asks of the project, which agrees to it in Project settings, Services.",
-    ...edits.map(
-      ({ local, service }) => `const ${local} = ${ofProject(service)}.of(${JSON.stringify(key)});`,
-    ),
-  ].join("\n");
-  return `${imported.slice(0, end)}${own}\n${imported.slice(end).replace(/^\n/, "")}`;
-}
-
 /** Where the imports of a file end: after the last one, what closes it and the comment of its line. */
-function endOfImports(text: string) {
+export function endOfImports(text: string) {
   const tokens = placedTokens(text);
   let end = 0;
   for (const [index, { token, to }] of tokens.entries()) {
@@ -140,8 +101,14 @@ export const answerersOf = (lock: Lock, service: string) => [
 ];
 
 /** The services the extension `key` asks for, those the tool knows. */
-export const servicesAskedBy = (lock: Lock, key: string) =>
-  SERVICES.filter((service) => lock.extensions[key]?.asks?.includes(service));
+export function servicesAskedBy(lock: Lock, key: string): string[] {
+  const asks = lock.extensions[key]?.asks ?? [];
+  const brought = Object.values(lock.extensions).flatMap((locked) => locked.brings ?? []);
+  return [
+    ...SERVICES.filter((service) => asks.includes(service)),
+    ...asks.filter((service) => brought.some((each) => each.service === service)),
+  ];
+}
 
 /** The applications of the extension `key` where no one answers a service. */
 export const unansweredIn = (lock: Lock, key: string, service: string) =>
@@ -170,21 +137,28 @@ const FUNCTIONS: Record<(typeof SERVICES)[number], Record<string, string>> = {
   ai: { ask: "question, context, output" },
 };
 
-/** The file the project fills in to answer a service: until then, each call fails and says so. */
-export function answerTemplate(service: string) {
-  const functions = FUNCTIONS[service as (typeof SERVICES)[number]];
+/**
+ * The file the project fills in to answer a service: until then, each call fails and says so. For one
+ * an extension brings, `source` is its code, which says its functions.
+ */
+export function answerTemplate(service: string, source?: string) {
+  const known = SERVICES.find((each) => each === service);
+  const at = service.lastIndexOf(".");
+  const name = known ?? sharedServiceName(service.slice(at + 1));
+  const from = known === undefined ? `@repo/${service.slice(0, at)}/public` : "@repo/extension-sdk";
+  const functions = known === undefined ? serviceFunctions(source ?? "") : FUNCTIONS[known];
   return [
-    `import { ${service} } from "@repo/extension-sdk";`,
+    `import { ${name} } from "${from}";`,
     "",
-    `// What the extensions of the project ask of ${service} comes here (Project settings, Services).`,
+    `// What the extensions of the project ask of ${name} comes here (Project settings, Services).`,
     `const todo = () => {`,
     `  throw new Error("${service}.answer.ts answers nothing yet: write it");`,
     "};",
     "",
-    `export default ${service}.answer({`,
-    ...Object.entries(functions).flatMap(([name, fields]) => [
-      `  // ${name}: async ({ ${fields} }) => { … }`,
-      `  ${name}: todo,`,
+    `export default ${name}.answer({`,
+    ...Object.entries(functions).flatMap(([each, fields]) => [
+      `  // ${each}: async ({ ${fields} }) => { … }`,
+      `  ${each}: todo,`,
     ]),
     "});",
     "",

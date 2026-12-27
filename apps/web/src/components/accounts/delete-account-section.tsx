@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { UserX } from "lucide-react";
+import { KeyRound, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -11,12 +11,8 @@ import {
   useListPeople,
   useReadSession,
 } from "#src/api/generated/api";
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
+import { FoldLines } from "#src/components/fold-list";
 import { errorMessage, FormError } from "#src/components/form";
 import { Section } from "#src/components/settings-rows";
 import { Button } from "#src/components/ui/button";
@@ -84,15 +80,25 @@ export function DeleteAccountSection() {
         }}
         className="flex w-[min(calc(100vw-2rem),28rem)] max-w-none flex-col gap-4 p-5"
       >
-        <ConfirmHeading title={t("accounts:danger.dialogTitle")} target={account?.email} />
+        <ConfirmHeading plain title={t("accounts:danger.dialogTitle")} target={account?.email} />
         <Consequences>
-          <Consequence tone="lost" alert title={t("shell:confirmation.lost")}>
-            {[t("accounts:danger.lostSignedOut"), t("accounts:danger.lostAccount")]}
-          </Consequence>
-          <Consequence tone="kept" title={t("shell:confirmation.kept")}>
-            {t("accounts:danger.kept")}
-          </Consequence>
-          <Consequence tone="note">{t("accounts:danger.final")}</Consequence>
+          <p className="text-sm text-muted-foreground">{t("accounts:danger.final")}</p>
+          <FoldLines
+            items={[
+              {
+                key: "account",
+                icon: KeyRound,
+                name: t("accounts:danger.lostAccount"),
+                tag: t("accounts:danger.lostTag"),
+              },
+              {
+                key: "kept",
+                icon: ShieldCheck,
+                name: t("accounts:danger.kept"),
+                tag: t("accounts:danger.keptTag"),
+              },
+            ]}
+          />
         </Consequences>
         {hasPassword && (
           <Input
@@ -129,7 +135,6 @@ export function DeleteAccountSection() {
               )
             }
           >
-            <UserX aria-hidden />
             {t("accounts:danger.confirm")}
           </Button>
         </ConfirmActions>

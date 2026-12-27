@@ -106,7 +106,7 @@ describe("the bar of the editor", () => {
     await page.viewport(width, 800);
     onTestFinished(() => page.viewport(1280, 800));
     const screen = await renderApp("/projects/boutique/editor?path=README.md");
-    await expect.element(screen.getByRole("group", { name: /^État de/ }), SOON).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /^Activité/ }), SOON).toBeVisible();
     if (errors) {
       await expect.element(screen.getByRole("button", { name: /erreur/ }), SOON).toBeVisible();
     }

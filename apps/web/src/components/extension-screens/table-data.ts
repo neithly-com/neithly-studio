@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { documentQuery, fill, type Where } from "#src/components/extension-screens/document-field";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
-import { EXTENSION_PACKAGE, filling, readAt } from "#src/lib/extension-screens";
+import { EXTENSION_PACKAGE, filling, isInstalled, readAt } from "#src/lib/extension-screens";
 import { fold } from "#src/lib/fold";
 
 export type TableComponent = Extract<ExtensionScreenComponent, { type: "table" }>;
@@ -113,7 +113,13 @@ export function useTableData(component: TableComponent, where: Where, search: st
   const apps = new Set(uses.map((use) => /^apps\/([^/]+)\//.exec(use.path)?.[1])).size;
 
   const extensionTables = "tool" in component.rows && component.rows.extensionTables;
-  const allRows: { key: string; title: string; subtitle?: string }[] =
+  const allRows: {
+    key: string;
+    title: string;
+    subtitle?: string;
+    index?: number;
+    value?: unknown;
+  }[] =
     "tool" in component.rows
       ? (index.data?.elements ?? [])
           .flatMap((element) =>
@@ -129,7 +135,7 @@ export function useTableData(component: TableComponent, where: Where, search: st
       : (() => {
           const rule = component.rows;
           const found = readAt(valueRead(rule.extension, where, rule.document), rule.path);
-          return (Array.isArray(found) ? found : []).flatMap((row) => {
+          return (Array.isArray(found) ? found : []).flatMap((row, index) => {
             const key = readAt(row, rule.key);
             const title = readAt(row, rule.title);
             // One muted line under the title: what each path holds, said by its own text if any.
@@ -141,7 +147,7 @@ export function useTableData(component: TableComponent, where: Where, search: st
               })
               .join(" · ");
             return typeof key === "string" && typeof title === "string"
-              ? [{ key, title, subtitle }]
+              ? [{ key, title, subtitle, index, value: row }]
               : [];
           });
         })();
@@ -274,7 +280,10 @@ export function useTableData(component: TableComponent, where: Where, search: st
       ),
     ),
   ];
-  return { say, unshared, rows, columns, marks, uses, apps, weightOf, detailOf, stepOf };
+  // An extension that is not installed has no columns to share: the grid just has none of them
+  // and says nothing, so that a screen naming the profiles does not talk of them without Profiles.
+  const notShared = unshared.filter((extension) => isInstalled(where, { extension }));
+  return { say, unshared: notShared, rows, columns, marks, uses, apps, weightOf, detailOf, stepOf };
 }
 
 /** Keeps the first entry of each key, in order. */

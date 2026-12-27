@@ -35,6 +35,7 @@ import {
   type InfoLinkItem,
 } from "#src/components/detail-layout";
 import { AddModuleDialog } from "#src/components/extensions/add-module-dialog";
+import { BringsTab } from "#src/components/extensions/brings/brings-tab";
 import { DependenciesTab } from "#src/components/extensions/dependency-set";
 import { ExtensionMark, TierBadge, UnlistedTag } from "#src/components/extensions/extension-look";
 import { targetsText } from "#src/components/extensions/extension-names";
@@ -204,7 +205,15 @@ function Loaded({
     {
       value: "brings" as const,
       label: t("page.tabs.brings"),
-      content: <Brings extension={extension} listed={listed} />,
+      content: (
+        <div className="flex flex-col gap-6">
+          {/* What a module brings, element by element, read on a branch of the project. */}
+          {extension?.type === "module" && project !== undefined && (
+            <BringsTab extension={extension} project={project} />
+          )}
+          <Brings extension={extension} listed={listed} />
+        </div>
+      ),
     },
     // What the extension has on a branch of the project: its applications, settings and services.
     ...(extension?.type === "module" && project !== undefined

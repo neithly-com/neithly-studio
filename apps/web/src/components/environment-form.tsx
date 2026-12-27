@@ -2,8 +2,9 @@ import { Dialog } from "@base-ui/react/dialog";
 import { saveEnvironmentSchema, servesAdmin } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { Boxes, Server } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
 import {
   getListProjectsQueryKey,
@@ -14,14 +15,8 @@ import {
   useGetRepository,
 } from "#src/api/generated/api";
 import type { Environment, Project, Projects } from "#src/api/generated/api.schemas";
-import { AppearanceFields } from "#src/components/appearance-fields";
 import { BranchSelect } from "#src/components/branch-select";
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
 import {
   type DeploymentApplication,
   type DeploymentDraft,
@@ -44,6 +39,7 @@ import {
 } from "#src/components/deployment-fields";
 import { DevReset } from "#src/components/dev-reset";
 import { DevVariablesCard, emptyVariables, variablesChange } from "#src/components/dev-variables";
+import { FoldLines } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { TypedConfirmation } from "#src/components/typed-confirmation";
@@ -140,7 +136,6 @@ export function EnvironmentForm({
   const { here, stays } = useStaysOn();
   const id = useId();
   const [name, setName] = useState(environment.name);
-  const [look, setLook] = useState({ icon: environment.icon, color: environment.color });
   const [branch, setBranch] = useState(environment.branch ?? "");
   // The branches the repository has: a choice when they are known, a free field otherwise (no
   // repository yet, or it cannot be read).
@@ -206,8 +201,6 @@ export function EnvironmentForm({
 
   const body = () => ({
     name,
-    icon: look.icon,
-    color: look.color,
     branch: branch.trim() === "" ? null : branch.trim(),
     protected: protectedBranch,
     ...(takesKey && keyDraft.key.trim() !== "" ? { key: keyDraft.key } : {}),
@@ -474,26 +467,6 @@ export function EnvironmentForm({
           </section>
 
           <section
-            aria-labelledby={`${id}-look`}
-            className="flex flex-col gap-4 rounded-xl border bg-card p-4"
-          >
-            <h2 id={`${id}-look`} className="text-base font-semibold">
-              {t("form.sections.appearance")}
-            </h2>
-            {/* Its colour is the accent of its pages: where one is, at a glance. */}
-            <AppearanceFields
-              of="environment"
-              icon={look.icon}
-              color={look.color}
-              name={name}
-              onChange={(value) => {
-                setLook(value);
-                setSaved(false);
-              }}
-            />
-          </section>
-
-          <section
             aria-labelledby={`${id}-branch-section`}
             className="flex flex-col gap-4 rounded-xl border bg-card p-4"
           >
@@ -755,10 +728,22 @@ export function EnvironmentForm({
         onClose={() => setRemoving(undefined)}
         title={t("removal.title", { names: removing, where: environment.name })}
         name={environment.name}
-        risk="warning"
-        lostTitle={t("removal.changes")}
-        lost={t("removal.lost", { count: removed.length, where: environment.name })}
-        kept={t("removal.kept", { count: removed.length })}
+        lines={[
+          {
+            key: "tool",
+            icon: Boxes,
+            name: t("removal.inTool"),
+            note: t("removal.lost", { count: removed.length, where: environment.name }),
+            tag: t("removal.removed", { count: removed.length }),
+          },
+          {
+            key: "host",
+            icon: Server,
+            name: t("removal.atHost"),
+            note: t("removal.kept", { count: removed.length }),
+            tag: t("removal.unchanged", { count: removed.length }),
+          },
+        ]}
         action={t("removal.confirm", { where: environment.name })}
         onConfirm={() => {
           void save(true);
@@ -776,25 +761,20 @@ export function EnvironmentForm({
         className="max-w-[27.5rem] p-5"
       >
         <div className="flex flex-col gap-4">
-          <ConfirmHeading title={t("form.saveAnywayTitle")} risk="warning" />
+          <ConfirmHeading plain title={t("form.saveAnywayTitle")} />
           <Consequences>
-            <Consequence
-              tone="warning"
-              title={t("form.unexpected", { count: failures?.length ?? 0 })}
-            >
-              {(failures ?? []).map(({ application, text }) => (
-                <Trans
-                  key={application.slug}
-                  t={t}
-                  i18nKey="form.failureOf"
-                  values={{ name: application.name, text }}
-                  components={{ name: <span className="font-medium" /> }}
-                />
-              ))}
-            </Consequence>
-            <Consequence tone="note">
-              {t("form.savedAllTheSame", { count: failures?.length ?? 0 })}
-            </Consequence>
+            <p className="text-sm text-muted-foreground">
+              {t("form.unexpected", { count: failures?.length ?? 0 })}
+            </p>
+            <FoldLines
+              items={(failures ?? []).map(({ application, text }) => ({
+                key: application.slug,
+                icon: Server,
+                name: application.name,
+                note: text,
+                alert: true,
+              }))}
+            />
           </Consequences>
           <ConfirmActions>
             <Dialog.Close render={<Button variant="ghost" />}>{t("form.backToForm")}</Dialog.Close>

@@ -3,6 +3,17 @@ import { z } from "zod";
 import { flattenTexts } from "./flatten-texts";
 import { lineOf } from "./json-lines";
 import { removalListSchema } from "./removal-list";
+import {
+  columnName,
+  EXTENSION_FOLDER,
+  type PickedRows,
+  pickedRows,
+  pickerName,
+  tableTypeName,
+  typeOwner,
+} from "./screen-names";
+
+export type { PickedRows };
 
 /**
  * The screens of an extension (ADR 0090): data the console reads and draws with a closed vocabulary,
@@ -187,6 +198,7 @@ export function keysOf(components: readonly Component[], title: Words, found = n
   for (const component of components) {
     if (component.type === "text" || component.type === "heading") take(component.text);
     if (component.type === "badge" || component.type === "callout") take(component.text);
+    if (component.type === "typed-table") take(component.label);
     if (component.type === "field") {
       take(component.label);
       for (const option of component.options ?? []) {
@@ -254,8 +266,11 @@ export function keysOf(components: readonly Component[], title: Words, found = n
     }
     if (component.type === "table") {
       take(component.rowTitle);
-      if ("document" in component.rows)
+      if ("document" in component.rows) {
         for (const each of component.rows.subtitle ?? []) take(each.text);
+        keysOf(component.rows.fields ?? [], title, found);
+        take(component.rows.add?.label);
+      }
       for (const step of component.heat?.scale ?? []) take(step.label);
       for (const each of component.legend ?? []) take(each.text);
       take(component.usedBy?.title);
@@ -290,9 +305,6 @@ export function textProblems(
   }
   return { errors, warnings };
 }
-
-/** The folder of an extension in `packages/`: its key, like `neithly-com--permissions`. */
-const EXTENSION_FOLDER = /^[a-z0-9][a-z0-9-]*$/;
 
 /**
  * Shown only where the extension named (its folder) is installed: a choice that needs another
@@ -338,19 +350,6 @@ const personRows = z.object({
   value: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/),
 });
 
-/** What names a picker in the address of the page, and what names a table or a column of the app. */
-const pickerName = z.string().regex(/^[a-z][a-z0-9_]{0,29}$/);
-const columnName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/);
-
-/** The rows a picker lists (and the simulation chooses among): a table, its label column and its value. */
-const pickedRows = z.object({
-  table: columnName,
-  /** The column that names a row: it is searched, and it may not be secret or private. */
-  label: columnName,
-  /** The column whose value is what is chosen. */
-  value: columnName.default("id"),
-});
-
 const fieldComponent = z.object({
   when,
   type: z.literal("field"),
@@ -372,7 +371,13 @@ const fieldComponent = z.object({
    */
   from: z
     .union([
-      z.object({ tool: z.literal("tables"), extensionTables: z.boolean().default(false) }),
+      z.object({
+        tool: z.literal("tables"),
+        extensionTables: z.boolean().default(false),
+        /** Only the tables the project marked with this type of the extension. */
+        type: tableTypeName.optional(),
+        extension: typeOwner,
+      }),
       z.object({ tool: z.literal("columns"), table: z.string().min(1).max(200) }),
     ])
     .optional(),
@@ -529,6 +534,17 @@ const component: z.ZodType<Component> = z.lazy(() =>
             .min(1)
             .max(4)
             .optional(),
+          /**
+           * Fields of the row drawn as columns after its title (a name, a table, a description): their
+           * paths are inside the row. Read as text; with `editable`, a pencil turns them into inputs.
+           */
+          fields: z.array(fieldComponent).min(1).max(4).optional(),
+          /** An add button above the table, and the row it makes (`{ "$generate": "id" }` for an id). */
+          add: z.object({ label: text, default: z.json() }).optional(),
+          /** A trash button on each row. */
+          removable: z.boolean().default(false),
+          /** A pencil on each row: its `fields` become inputs, saved together by a check. */
+          editable: z.boolean().default(false),
         }),
       ]),
       rowTitle: text.optional(),
@@ -576,6 +592,16 @@ const component: z.ZodType<Component> = z.lazy(() =>
     }),
     z.object({ when, type: z.literal("badge"), text, tone: tone().default("neutral") }),
     z.object({ when, type: z.literal("callout"), text, tone: tone().default("info") }),
+    z.object({
+      // The table the project marked with a type of this extension, and the column that answers each
+      // need asked of it, read only, each with a link to the Database screen.
+      when,
+      type: z.literal("typed-table"),
+      tableType: tableTypeName,
+      extension: typeOwner,
+      label: text,
+      needs: z.array(columnName).max(10).default([]),
+    }),
     z.object({
       // Rows of an array of a document: each row shows `item`, whose paths are inside the row.
       type: z.literal("list"),
@@ -629,14 +655,6 @@ const component: z.ZodType<Component> = z.lazy(() =>
             person: z.object({ label: text, rows: pickedRows }),
             group: z.object({ when, label: text, rows: pickedRows }).optional(),
           })
-          .optional(),
-        /**
-         * Answers the author kept to replay: an array of a document of the extension, one scenario per
-         * element (`{ id, name, role, profiles, person?, expect }`, see `docs/dev/extension-screens.md`).
-         * Only the id of a person is kept, never their name or e-mail.
-         */
-        scenarios: z
-          .object({ document: z.string().min(1), path: z.string().min(1).max(200) })
           .optional(),
       })
       // Without a picker to name the person, the screen would wait for one forever: `personFrom`, or
@@ -804,7 +822,12 @@ export type Component =
       control: "text" | "toggle" | "select" | "number" | "choice" | "multiselect" | "cards";
       choices?: ChoicesSource | undefined;
       from?:
-        | { tool: "tables"; extensionTables: boolean }
+        | {
+            tool: "tables";
+            extensionTables: boolean;
+            type?: string | undefined;
+            extension?: string | undefined;
+          }
         | { tool: "columns"; table: string }
         | undefined;
       icon?: (typeof FIELD_ICONS)[number] | undefined;
@@ -826,6 +849,10 @@ export type Component =
             key: string;
             title: string;
             subtitle?: { path: string; text?: Words | undefined }[] | undefined;
+            fields?: Extract<Component, { type: "field" }>[] | undefined;
+            add?: { label: Words; default: unknown } | undefined;
+            removable: boolean;
+            editable: boolean;
           };
       rowTitle?: Words | undefined;
       search: boolean;
@@ -840,6 +867,14 @@ export type Component =
     }
   | { type: "badge"; text: Words; tone: Tone; when?: When }
   | { type: "callout"; text: Words; tone: Tone; when?: When }
+  | {
+      type: "typed-table";
+      tableType: string;
+      extension?: string | undefined;
+      label: Words;
+      needs: string[];
+      when?: When;
+    }
   | {
       type: "list";
       document: string;
@@ -859,22 +894,19 @@ export type Component =
       personFrom?: string | undefined;
       choose?:
         | {
-            person: { label: Words; rows: { table: string; label: string; value: string } };
-            group?:
-              | { when?: When; label: Words; rows: { table: string; label: string; value: string } }
-              | undefined;
+            person: { label: Words; rows: PickedRows };
+            group?: { when?: When; label: Words; rows: PickedRows } | undefined;
           }
         | undefined;
       roleFrom?: { table: string; user: string; value: string } | undefined;
       profilesFrom?: { table: string; user: string; value: string } | undefined;
-      scenarios?: { document: string; path: string } | undefined;
     }
   | {
       type: "picker";
       name: string;
       label: Words;
       placeholder?: Words | undefined;
-      rows: { table: string; label: string; value: string };
+      rows: PickedRows;
     }
   | {
       type: "tabs";
@@ -925,14 +957,6 @@ export type Component =
       maxItems: number;
     }
   | { type: "slot"; at: string; mode: "multiple" | "single" };
-
-/** What a screen is plugged in: a page of the project, a tab of an element, a panel, a setting. */
-export const SCREEN_SLOTS = [
-  "ui.project-page@1",
-  "ui.element-tab@1",
-  "ui.block-panel@1",
-  "ui.settings@1",
-] as const;
 
 export const screen = z.object({
   /** Names the JSON Schema of the format, so that an editor completes and checks the file. */
@@ -994,8 +1018,6 @@ export const slotDeclaration = z.object({
   id: z.string().regex(SLOT),
   mode: z.enum(["multiple", "single"]).default("multiple"),
 });
-export type SlotDeclaration = z.infer<typeof slotDeclaration>;
-
 export type ScreenProblem = { file: string; message: string };
 
 /**

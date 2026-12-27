@@ -32,6 +32,7 @@
     "withDrafts": "Vérifications réussies avec {{drafts}}"
   },
   "failed": {
+    "rowDetail": "{{step}}, <when/>",
     "alone": "Vérifications en échec",
     "aloneAt": "Vérifications en échec : {{step}}",
     "withDrafts": "Vérifications en échec avec {{drafts}}",
@@ -72,6 +73,9 @@
   "ofCode": "Vérifications de <code>{{branch}}</code>",
   "open": "Ouvrir {{name}}",
   "deploy": {
+    "up_one": "Répond · {{count, number}} application",
+    "up_many": "Répond · {{count, number}} applications",
+    "up_other": "Répond · {{count, number}} applications",
     "running": "Déploiement de {{environment}} en cours",
     "failed": "Déploiement de {{environment}} en échec",
     "held": "Déploiement de {{environment}} retenu",
@@ -91,10 +95,6 @@
     "loading": "Lecture des migrations…",
     "readFailed": "Les migrations n'ont pas pu être lues : {{why}}",
     "migrations": "Migrations à retirer",
-    "list_one": "Cette migration est supprimée de la branche, dans un commit :",
-    "list_many": "Ces migrations sont supprimées de la branche, dans un commit : celle qui échoue et celles d'après.",
-    "list_other": "Ces migrations sont supprimées de la branche, dans un commit : celle qui échoue et celles d'après.",
-    "untouched": "{{environment}} n'en a rien appliqué : ses données ne bougent pas. Ce que vous avez écrit à la main dans ces fichiers est perdu.",
     "after": "L'outil réécrit ensuite la migration qui manque, d'après les tables de la branche. Si le changement qui échoue y est encore, elle échouera aussi : remettez d'abord la table comme avant.",
     "local": "Si la base de votre poste les a déjà appliquées, recréez-la : elle les garderait.",
     "heldBy": "<b>{{environment}}</b> a peut-être déjà appliqué une de ces migrations : l'outil ne les retire pas. Corrigez les données de {{dev}}, ou le SQL de la migration (une colonne obligatoire a besoin d'une valeur par défaut).",
@@ -103,9 +103,15 @@
     "remove_many": "Retirer {{count, number}} migrations",
     "remove_other": "Retirer {{count, number}} migrations",
     "removing": "Retrait…",
-    "failed": "Rien n'est retiré : {{why}}"
+    "failed": "Rien n'est retiré : {{why}}",
+    "intro": "Elles quittent la branche, dans un commit. {{environment}} n'en a rien appliqué : ses données ne bougent pas. Ce que vous avez écrit à la main dans ces fichiers est perdu.",
+    "removed": "Migrations retirées",
+    "fails": "Échoue",
+    "comesAfter": "Vient après elle",
+    "next": "À savoir ensuite"
   },
   "packages": {
+    "retry": "Réessayer l'installation",
     "commit": "Commit de pnpm-lock.yaml",
     "running": "Paquets en cours",
     "runningAt": "Mise à jour de pnpm-lock.yaml en cours : {{step}}",
@@ -145,8 +151,8 @@
     "addUnique": "rendue sans doublon : la migration échoue si deux lignes de « {{table}} » ont la même valeur",
     "rowsRewritten": "valeurs écrites dans les lignes existantes de « {{table}} » : Staging et Production la jouent sur leurs propres lignes, qui peuvent différer",
     "rowsDeleted": "lignes supprimées de « {{table}} », sans retour possible",
-    "handWritten": "SQL que l'outil ne lit pas, qui peut modifier ou perdre des lignes : relis-le avant son déploiement",
-    "migrationRewritten": "réécrite alors qu'elle a pu être appliquée : Dev garde l'ancienne version, mais un Staging ou une Production créés plus tard rejouent celle-ci. Ajoute plutôt une nouvelle migration"
+    "handWritten": "SQL que l'outil ne lit pas, qui peut modifier ou perdre des lignes : relisez-le avant son déploiement",
+    "migrationRewritten": "réécrite alors qu'elle a pu être appliquée : Dev garde l'ancienne version, mais un Staging ou une Production créés plus tard rejouent celle-ci. Ajoutez plutôt une nouvelle migration"
   },
   "rows": {
     "statementGone": "La migration n'a plus cette instruction telle que drizzle-kit l'écrit : corrigez-la dans l'éditeur.",
@@ -220,6 +226,7 @@
     "none": "Aucun test lancé sur cette branche.",
     "takes": "Les tests portent sur ce qui est commité, pas sur les brouillons.",
     "run": "Lancer les tests",
+    "start": "Lancer",
     "ofCode": "Tests de <code>{{branch}}</code>",
     "noDatabase": {
       "word": "Tests sans base",
@@ -229,6 +236,7 @@
   "activity": {
     "name": "Activité",
     "count": "Activité · {{running, number}}",
-    "header": "Ce que fait l'outil sur cette branche"
+    "header": "Activité de la branche",
+    "problems": "Activité · {{count, number}}"
   }
 }

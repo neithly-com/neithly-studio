@@ -78,6 +78,19 @@ describe("the preferences", () => {
     ).toMatchObject({ theme: "light", density: "compact", live: 5, pageSize: 25 });
   });
 
+  it("let go of the settings the console no longer has, and read an old UTC as local", () => {
+    const read = preferencesSchema.parse({
+      theme: "light",
+      timeZone: "utc",
+      codeSize: "large",
+      codeColors: "dark",
+    });
+    expect(read).toMatchObject({ theme: "light", timeZone: "local" });
+    // Written again from what was read, what left the schema leaves the stored object.
+    expect(read).not.toHaveProperty("codeSize");
+    expect(read).not.toHaveProperty("codeColors");
+  });
+
   it("are kept in the browser, and reset one by one or all at once", () => {
     setPreferences({ theme: "light", pageSize: 100 });
     expect(JSON.parse(localStorage.getItem(PREFERENCES_KEY)!)).toMatchObject({

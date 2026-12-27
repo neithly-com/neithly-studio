@@ -124,9 +124,12 @@ function ThroughAnApi({
   );
 }
 
+/** The admin API revision that brought the tables (`/admin/v1/tables`). */
+const TABLES_REVISION = 6;
+
 /**
  * The tables of the code, as an API of the environment describes them (revision 6), for the tabs
- * Données and MCD: an older project says so, with the revision it serves.
+ * Données and MCD: an API that serves none says why, an older one with the revision it serves.
  */
 function WithTables({
   ids,
@@ -147,7 +150,15 @@ function WithTables({
       return <Loading>{t("loading")}</Loading>;
     }
     if (problemOf(tables.error) === "outdated") {
-      return <p className="text-sm text-muted-foreground">{t("outdated", { revision })}</p>;
+      // An API of revision 6 or more with no `tables` is a lean one, before its first table:
+      // updating the tool would change nothing.
+      return (
+        <p className="text-sm text-muted-foreground">
+          {revision >= TABLES_REVISION
+            ? t("noDatabase", { revision })
+            : t("outdated", { revision, needed: TABLES_REVISION })}
+        </p>
+      );
     }
     return <LoadError onRetry={tables.refetch}>{failureOf(tables.error)}</LoadError>;
   }
@@ -239,6 +250,7 @@ function DatabasePage() {
                   tables={described}
                   extensionTables={fromExtensions}
                   project={project.slug}
+                  environment={environment.name}
                   branch={environment.branch ?? undefined}
                 />
               )),

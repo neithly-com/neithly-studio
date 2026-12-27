@@ -1,7 +1,16 @@
 import type { ChoicesFrom } from "./fields";
 import { choicesOf } from "./fields";
 import { made, type Part } from "./json";
-import { DOCUMENT, dotted, type ListRef } from "./refs";
+import { DOCUMENT } from "./refs";
+
+/**
+ * The rows a picker lists: a table of the app, the people of the project, or the table marked with a
+ * type of the extension, by its name (ADR 0100).
+ */
+export type PickerRows =
+  | { table: string; label: string; value: string }
+  | { tool: "people" }
+  | { tool: "type"; type: string; extension?: string };
 
 /** Rows of a table of the app that tell what a person has: their role, their profiles. */
 export type PersonRows = { table: string; user: string; value: string };
@@ -13,7 +22,10 @@ export type PersonRows = { table: string; user: string; value: string };
 export function picker(
   name: string,
   label: string,
-  rows: { table: string; label: string; value?: string },
+  rows:
+    | { table: string; label: string; value?: string }
+    | { tool: "people" }
+    | { tool: "type"; type: string; extension?: string },
   placeholder?: string,
 ): Part {
   return {
@@ -21,7 +33,8 @@ export function picker(
     name,
     label,
     ...(placeholder === undefined ? {} : { placeholder }),
-    rows: { table: rows.table, label: rows.label, value: rows.value ?? "id" },
+    rows:
+      "tool" in rows ? rows : { table: rows.table, label: rows.label, value: rows.value ?? "id" },
   };
 }
 
@@ -38,24 +51,21 @@ export function simulate<R, P = never>(
     person?: boolean;
     /**
      * What the person chooses to simulate besides a role and profiles: a person and a group, each
-     * one row of a table of the app. Waits for the format to know it (#2071).
+     * one row of a table of the app (with `roleFrom` and `profilesFrom`, the person is theirs).
      */
     choose?: {
-      person?: { label: string; rows: { table: string; label: string; value: string } };
+      person: { label: string; rows: PickerRows };
       group?: {
         label: string;
-        rows: { table: string; label: string; value: string };
+        rows: PickerRows;
         /** The folder of the extension that must be installed for it to be offered. */
         when?: string;
       };
     };
-    /** Scenarios kept to replay: a list of a document, one per element. */
-    scenarios?: ListRef<unknown>;
   },
 ): Part {
   const used = [options.roles.list[DOCUMENT]];
   if (options.profiles !== undefined) used.push(options.profiles.list[DOCUMENT]);
-  if (options.scenarios !== undefined) used.push(options.scenarios[DOCUMENT]);
   return made(
     {
       type: "simulate",
@@ -67,14 +77,6 @@ export function simulate<R, P = never>(
       ...(options.roleFrom === undefined ? {} : { roleFrom: options.roleFrom }),
       ...(options.profilesFrom === undefined ? {} : { profilesFrom: options.profilesFrom }),
       ...(options.choose === undefined ? {} : { choose: chosen(options.choose) }),
-      ...(options.scenarios === undefined
-        ? {}
-        : {
-            scenarios: {
-              document: options.scenarios[DOCUMENT].file,
-              path: dotted(options.scenarios),
-            },
-          }),
     },
     used,
     [],
@@ -86,7 +88,7 @@ type Choose = NonNullable<Parameters<typeof simulate>[1]["choose"]>;
 function chosen(choose: Choose) {
   const { group } = choose;
   return {
-    ...(choose.person === undefined ? {} : { person: choose.person }),
+    person: choose.person,
     ...(group === undefined
       ? {}
       : {

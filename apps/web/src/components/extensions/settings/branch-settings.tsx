@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { GitBranch } from "lucide-react";
 import { useState } from "react";
@@ -89,6 +90,7 @@ export function BranchSettings({
   const count = changedSettings + changedApps + changedServices;
   const disabled = busy || !canWrite || isProtected;
   const chosen = servicesSent(asks, choice);
+  const queryClient = useQueryClient();
   // Its files are written again: what that would do is said before, as the window of the add does.
   const plan = usePlanPreview({
     project,
@@ -110,6 +112,8 @@ export function BranchSettings({
     } catch (error) {
       const reason = refusal(error, extension.name) ?? repositoryRefusal(error);
       setFailure(t("add.failed", { reason }));
+      // What it refused may have changed since the preview: read again, it says so where one answers.
+      void queryClient.invalidateQueries({ queryKey: ["extension-preview", project.id] });
     } finally {
       onBusy(false);
     }
@@ -176,7 +180,6 @@ export function BranchSettings({
             rows={asks.map((asked) => ({
               ...asked,
               on: isAllowed(asked, choice),
-              nobody: t("services.page.nobody"),
             }))}
             onAllow={(row, on) => {
               setChoice(withSwitch(choice, row, on));

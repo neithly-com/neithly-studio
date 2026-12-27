@@ -158,6 +158,8 @@ const fallbacks = [
   http.get("*/projects/:projectId/environments/:environmentId/dev/variables", () =>
     HttpResponse.json({ variables: [] }),
   ),
+  // Passkeys are not offered, unless a test says otherwise: nothing of them is shown.
+  http.get("*/session/passkeys", () => HttpResponse.json({ enabled: false })),
   // The preferences list the passkeys of the account: none, unless a test says otherwise.
   http.get("*/account/passkeys", () => HttpResponse.json({ passkeys: [] })),
   http.get("*/account/api-keys", () => HttpResponse.json({ apiKeys: [] })),
@@ -181,6 +183,7 @@ const fallbacks = [
   ),
   // Room on the disk of the tool, unless a test says otherwise: nothing warns of it.
   http.get("*/tool/disk", () => HttpResponse.json({ level: "ok", free: null, total: null })),
+  http.get("*/confirmations", () => HttpResponse.json({ confirmations: [] })),
   // No OAuth App of GitHub, unless a test says otherwise: nothing of it is shown.
   http.get("*/session/github", () => HttpResponse.json({ enabled: false })),
   http.get("*/projects/:projectId/environments/:environmentId/health", () =>

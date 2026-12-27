@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Database, Pencil, Table2 } from "lucide-react";
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -11,12 +11,8 @@ import {
   useTryMigrations,
 } from "#src/api/generated/api";
 import type { Environment } from "#src/api/generated/api.schemas";
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
+import { FoldLines } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
 import { LoadError, Loading } from "#src/components/load-state";
 import { FixBlockerRow } from "#src/components/migration-fix/fix-blocker-row";
@@ -152,7 +148,10 @@ export function FixMigration({
         </p>
       )}
       {heldBy !== null && (
-        <p role="alert" className="border-warning/40 bg-warning/10 rounded-lg border p-3 text-sm">
+        <p
+          role="alert"
+          className="rounded-lg border border-status-waiting/40 bg-status-waiting/10 p-3 text-sm"
+        >
           {t("heldBy", { environment: heldBy })}
         </p>
       )}
@@ -285,14 +284,31 @@ export function FixMigration({
         }}
         className="flex w-[min(calc(100vw-2rem),32rem)] flex-col gap-4 p-5"
       >
-        <ConfirmHeading title={t("undoAll.title")} risk="warning" />
+        <ConfirmHeading plain title={t("undoAll.title")} />
         <Consequences>
-          <Consequence tone="lost" title={t("undoAll.lostTitle")}>
-            {t("undoAll.lost", { branch })}
-          </Consequence>
-          <Consequence tone="kept" title={t("undoAll.keptTitle")}>
-            {[t("undoAll.keptChanges"), t("undoAll.keptTables"), t("undoAll.keptRows")]}
-          </Consequence>
+          <FoldLines
+            items={[
+              {
+                key: "tables",
+                icon: Table2,
+                name: t("undoAll.linesTables"),
+                note: t("undoAll.lost", { branch }),
+                tag: t("undoAll.tagLost"),
+              },
+              {
+                key: "rows",
+                icon: Database,
+                name: t("undoAll.linesRows"),
+                tag: t("undoAll.tagKept"),
+              },
+              {
+                key: "other",
+                icon: Pencil,
+                name: t("undoAll.linesOther"),
+                tag: t("undoAll.tagKept"),
+              },
+            ]}
+          />
         </Consequences>
         <ConfirmActions>
           <Button

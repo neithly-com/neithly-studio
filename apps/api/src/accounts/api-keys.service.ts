@@ -31,7 +31,7 @@ function toKey(row: typeof apiKeysTable.$inferSelect): ApiKey {
 }
 
 /** The account a key opens, and that it came by a key: it may not make keys or reach the admin. */
-export type KeyAccount = Account & { viaKey: true };
+export type KeyAccount = Account & { viaKey: true; keyName: string };
 
 /**
  * The API keys of the accounts (ADR 0051): for an assistant or a script, which sign in no browser.
@@ -120,6 +120,7 @@ export class ApiKeysService {
       ...accountOf(row.account),
       role: row.key.readOnly ? "reader" : (row.account.role as Role),
       viaKey: true,
+      keyName: row.key.name,
     };
   }
 }

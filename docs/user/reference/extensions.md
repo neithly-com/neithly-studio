@@ -59,6 +59,8 @@ The same extension, in functions that say their name first and give the editor t
 | `signIn(name, handler)`                           | `@neithly-com/sdk`       | `defineProvider({ kind: "auth" })`: who is calling, or `null`                       |
 | `hook.beforeRequest`, `.personCreated`            | `@neithly-com/sdk`       | `defineHook` at `api.request@1`, `api.person-created@1`                             |
 | `hook.nestModule(module)`                         | `@neithly-com/sdk`       | `defineHook` at `nestjs.imports@1`                                                  |
+| `hook.personStatus(handler)`                      | `@neithly-com/sdk`       | `defineHook` at `api.person-status@1`                                               |
+| `action(name, { on }, handler)`                   | `@neithly-com/sdk`       | An action on a person, in a `*.action.ts` file: see below                           |
 | `check(name, handler)`                            | `@neithly-com/sdk`       | `defineCheck`: the handler says each fault with `problem(file, message, path?)`     |
 | `field(name, schema)`                             | `@neithly-com/sdk`       | A field of a node, and its name                                                     |
 | `table(name, columns)`                            | `@neithly-com/sdk/table` | `defineTable`                                                                       |
@@ -93,6 +95,7 @@ export default route.get(
 - `return reply(status, body, headers)` answers with another status, 200 to 399, or with headers. Its body is cut to `output` too.
 - `errors` lists the statuses it throws, for the OpenAPI document.
 - An extension may be added with a base address (`/billing`): all its routes answer under it, after the prefix of the project, and an update keeps it. A route on `/` answers at the base address itself.
+- `/health`, `/swagger` and `/docs` (`/swagger-json` and the like included), `/admin/v1` and any other version, and all that is below them are reserved: the project answers there itself. `extension check` refuses a route on one of them, and so do the add, an update, and a base address or a path that would put it there.
 - `table("users", …)` is `basic_auth_users` in the project: the name of the extension is put before it at install. A column marked `secret` is named in `secretColumns` of `extension.json` by `extension build`: the tool shows it to nobody.
 - The enums, the indexes and the named `unique` of a table file take the same prefix: `pgEnum("status", …)` is `basic_auth_status`. With `defineTable`, write it yourself: `check` asks for it.
 - The project exports each table under a name of its own, `export default` included: `users` of Basic Auth is `basicAuthUsers` in `@repo/db`. Your code keeps importing `users` from its file. Write a `pgEnum` in a `*.table.ts` file and export it, or the migration does not make it.
@@ -125,7 +128,51 @@ export const people = users.with({
 - `blocked` has a meaning: the project refuses whoever it is true of, on its routes and on those of the extensions. Your sign-in gives the `id` of a row of that table; an id with no row is refused with a 401.
 - `people.link()` is the column of a table of yours that points at a person: its rows go with the person.
 - `tableType("Groups", { unique: true, columns: { … } })`, alone in `groups.type.ts`, brings a type of your own. `unique: false` lets several tables have it.
+- `tableType("Memberships", { unique: true, optional: true, columns: { … } })` is a type a project may have no table of. Adding the extension does not ask for one; give the type to a table later, in the form of that table. Its code reads `memberships.table()`, which gives the rows or `undefined` while no table has the type, and does not compile until it handles that. Nothing points at it: `link()` to such a type is refused when you build the extension. `optional` goes only with `unique: true`.
 - The answers are in `packages/db/src/table-types.ts` of the project. Removing the extension takes them out and leaves the columns.
+
+### On the row of a person
+
+Your extension can say what it knows of a person, and give actions on them. Both show in the **Extensions** tab of [their row](../access.md#what-the-extensions-know-of-a-person):
+
+```ts
+// access-link.action.ts
+import { action, error } from "@neithly-com/sdk";
+
+import { people } from "./people";
+
+export default action(
+  { en: "Create an access link", fr: "Créer un lien d'accès" },
+  {
+    on: people,
+    allows: ["Whoever opens it enters the account and chooses a new password."],
+    keeps: ["The current password, until the link is used."],
+  },
+  async ({ row, db }) => {
+    if (row.blocked) throw error(409, "This account is blocked");
+    return { status: "Link created, valid for 24 hours", copy: await createLink(db, row.id) };
+  },
+);
+```
+
+```ts
+// password.hook.ts
+import { hook } from "@neithly-com/sdk";
+
+export default hook.personStatus(async ({ person, db }) => {
+  const has = await hasPassword(db, person.id);
+  return has
+    ? { status: "Password set" }
+    : { status: "No password", detail: "They cannot sign in yet." };
+});
+```
+
+- `row` is the person by the names of your columns. Nothing runs when their row is gone.
+- `status` is a few words, `detail` a sentence under it. `copy` is a value to copy, such as a link: it is given once and kept nowhere.
+- `allows` and `keeps` say what the action opens and what stays, a sentence each: they go in the warning shown before it runs. With no `allows`, the tool shows a general warning in its place.
+- `throw error(409, "…")` refuses, and your sentence is shown. Any other error is in the log of the application only.
+- A text is a string, or `{ en, fr }`: these come from the application, not from `locales/`. A name has 60 characters at most, a sentence 200, and `allows` and `keeps` 5 sentences each.
+- Two actions of an extension have two names: the name in English is the address of the action.
 
 ### Removing the files of a deleted person
 
@@ -323,6 +370,46 @@ export default email.answer({
 - Throw when it could not be done: never return as if it had.
 - In a project, the same writing goes in `src/email.answer.ts` of the application, which imports from `@repo/extension-sdk`.
 
+## Bring a service of your own
+
+When the four services do not say what you need, bring one: your extension says what is asked and what comes back, and the project chooses who does it. Write it in a `*.service.ts`, and share it from `public.ts`:
+
+```ts
+// src/payment.service.ts
+import { service } from "@neithly-com/sdk";
+import { z } from "zod";
+
+export default service("Payments", {
+  charge: {
+    input: { amount: z.number(), label: z.string() },
+    output: { id: z.string() },
+  },
+});
+```
+
+```ts
+// public.ts
+export { default as payment } from "./src/payment.service";
+```
+
+Another extension asks for it as for those of the tool; yours imports its own file, `import payment from "./payment.service"`:
+
+```ts
+import { payment } from "#extensions/acme/payment";
+
+const { id } = await payment.charge({ amount: 1200, label: "Order 42" });
+```
+
+Whoever does it writes a `*.answer.ts` with `export default payment.answer({ … })`, the import of whoever asks and the same rules as above. The project agrees to it and chooses who answers in the same places, where it reads "Payments" with your extension beside it.
+
+> An extension that brings a service needs `"engines": { "neithly-studio": ">=2026.12.28" }`, and names it in `permissions.services`.
+
+- `public.ts` shares it under the name of its file: `bank-transfer.service.ts` is `bankTransfer`.
+- The text and the functions are written in that file, which imports only the SDK and `zod`.
+- Import it by name in each file that uses it. `optional`, `import *` and `export … from` are refused for a service: `payment.available` tells whether someone answers.
+- A new version may only add optional fields. For anything else, bring another service beside it.
+- In a project, it is called `acme--payment.payment`, and its code answers in `src/acme--payment.payment.answer.ts`. The tool writes both. An extension that answers it lists that name in `permissions.answers`.
+
 ## Providers, services and the person who calls
 
 `signIn` says how people sign in. Its name is shown to whoever installs the extension, and the plan keeps it in lower case, `email-and-password`:
@@ -341,7 +428,7 @@ export default signIn("Email and password", async ({ request, settings, db }) =>
 `hook.beforeRequest` and `hook.personCreated` take an option before the handler, `{ order: "first" | "last" }`, and `hook.nestModule(module, { order })` after the module. `check("Rules point to existing roles", async ({ read, list, problem }) => { … })` reads the project and says each fault with `problem`.
 
 - `kind: "roles"` answers which role a person has (`roleOf`, and `setRole` to give one). The Permissions extension is the one that does.
-- `kind: "service"` lends an object to the other extensions, under the key of its folder (`neithly-com--profiles`). An extension reads one with `context.use("neithly-com--profiles")`, and only if it declared that extension in `requires` or `integrates`.
+- `kind: "service"` lends an object to the other extensions, under the key of its folder (`acme--payment`). An extension reads one with `context.use("acme--payment")`, and only if it declared that extension in `requires` or `integrates`.
 - `context.use` gives `undefined` only for an extension that is not installed. For one that is installed and not declared, or whose service failed, it throws, and the application does not start while a declared service cannot be built: a right is never opened by a failure.
 - `context.caller` is the person who called the route that started the run (`id` and `role`), read only. It is empty for an event, a schedule or a run that resumed.
 
@@ -359,7 +446,9 @@ Import what another shares by its owner and its name, never as the package `@own
 import { sendMail } from "#extensions/neithly-com/mail";
 ```
 
-`build` writes in `extension.json` that you need it: adding your extension adds the other. One you can do without is read with `optional`, which gives `undefined` where it is not installed:
+`npx neithly-studio extension add neithly-com/mail` brings its types and its comments, so that your editor completes it. They stay out of git: after a clone, `npx neithly-studio extension add` alone brings them all back, in the versions `extension.json` starts from. With a name, it brings the last version that is not a preview, and says which one it replaces: `build` then asks for that version at least. `--from <folder>` reads one you have not published yet.
+
+`build` writes in `extension.json` that you need it, and from which version: adding your extension adds the other. One you can do without is read with `optional`, which gives `undefined` where it is not installed:
 
 ```ts
 import { optional } from "@neithly-com/sdk";
@@ -368,6 +457,7 @@ const mail = optional("#extensions/neithly-com/mail");
 await mail?.sendMail({ to, subject, text });
 ```
 
+- `check` names an extension that is not on the marketplace, and a function that is gone or changed in the last version yours accepts. Without the network, it says what it did not compare. Set `MARKETPLACE_URL` to read another index than that of the official marketplace.
 - The tool refuses to update an extension to a version without a function that another one uses.
 - Two extensions cannot import each other, even with `optional`: put what they share in a third.
 - An extension read with `optional` is imported nowhere else, not even with `import type`: your code would no longer compile without it.
@@ -388,7 +478,9 @@ A `*.check.ts` file exports `defineCheck({ name, run })`. `run` receives the pro
 | `api.roles@1`          | The role of a person: the `roles` provider that the guards ask                                                                                                                                                                    |
 | `api.services@1`       | A service lent to the other extensions: the `service` provider                                                                                                                                                                    |
 | `api.person-created@1` | Called when the application makes a person, again after a deletion included: clear what the extension kept under that id, so that a person made again takes nothing back. If it throws, the person is not made and the call fails |
-| `api.simulation@1`     | Answers the simulation of Dev: given a role, some profiles and maybe a person, tells what they could do, with the extension's own rules; it reads, never writes                                                                   |
+| `api.simulation@1`     | Answers the simulation of Dev: given a role and maybe a person, tells what they could do, with the extension's own rules; it reads, never writes                                                                                  |
+| `api.person-status@1`  | What the extension knows of a person, for their row in the console; it reads, never writes                                                                                                                                        |
+| `api.person-action@1`  | An action on a person: `action(…)` makes it                                                                                                                                                                                       |
 
 ## Testing
 
@@ -397,6 +489,7 @@ A `*.check.ts` file exports `defineCheck({ name, run })`. `run` receives the pro
 | `callRoute(route, request, context)`       | A route, with its checks, no server |
 | `authenticate(provider, headers, context)` | A provider: who is calling          |
 | `callHook(hook, request, context)`         | A hook at `api.request@1`           |
+| `callAction(action, id, context)`          | An action, on the person `id`       |
 | `testExtension(extension, options)`        | The routes of a whole extension     |
 
 `callRoute` and the others take `answers` in their context, such as `[email.answer({ send })]`: nobody answers in a test without it.

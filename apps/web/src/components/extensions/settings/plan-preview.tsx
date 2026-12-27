@@ -4,9 +4,8 @@ import { useTranslation } from "react-i18next";
 
 import { previewProjectExtension } from "#src/api/generated/api";
 import type { ExtensionItem, Project } from "#src/api/generated/api.schemas";
-import { AddressChanges } from "#src/components/extensions/address-changes";
+import { useAddressChanges } from "#src/components/extensions/address-changes";
 import { DependencySet } from "#src/components/extensions/dependency-set";
-import { BringsList } from "#src/components/extensions/extension-brings";
 import { useServerMessages } from "#src/components/extensions/server-messages";
 import {
   canWritePlan,
@@ -15,8 +14,13 @@ import {
   PlanWarnings,
 } from "#src/components/extensions/settings/plan-notices";
 import { SettingsLoss } from "#src/components/extensions/updates/gone-names";
+import { useRouteChoice } from "#src/components/extensions/updates/route-access";
 import { useBringsOf } from "#src/components/extensions/what-it-brings";
+import { type FoldItem, FoldList, linesOf } from "#src/components/fold-list";
 import { repositoryRefusal } from "#src/components/repository-refusal";
+
+/** A line that waits for a choice. */
+const isToChoose = (item: FoldItem) => item.end !== undefined;
 
 type Body = Parameters<typeof previewProjectExtension>[2];
 
@@ -50,8 +54,10 @@ export function usePlanPreview({
     placeholderData: keepPreviousData,
   });
   const shown = enabled ? query.data : undefined;
+  const routes = useRouteChoice(shown);
   return {
-    body,
+    body: { ...body, ...routes.sent },
+    routes,
     shown,
     error: query.isError ? query.error : undefined,
     // The plan shown must be that of what is sent, not the one before it.
@@ -72,13 +78,14 @@ export function usePlanPreview({
       setUse({});
       setAllowDeclared(false);
       setStay(false);
+      routes.reset();
     },
   };
 }
 
 /** What the plan needs, what stops it and what to know of it, said before it is written. */
 export function PlanSaid({
-  plan: { shown, error, choices },
+  plan: { shown, error, choices, routes },
   extensionName,
 }: {
   plan: ReturnType<typeof usePlanPreview>;
@@ -86,7 +93,8 @@ export function PlanSaid({
 }) {
   const { t } = useTranslation("extensions");
   const { refusal } = useServerMessages();
-  const kindsOf = useBringsOf();
+  const kindsOf = useBringsOf(routes.choice);
+  const addressesOf = useAddressChanges("settings");
   if (shown === undefined) {
     if (error === undefined) return null;
     return (
@@ -97,11 +105,17 @@ export function PlanSaid({
       </p>
     );
   }
-  // The files and the rest are counted below: a workflow says here what starts it.
-  const startsAdded = kindsOf({
+  // The files and the rest are counted below: a workflow says here what starts it, and a route that
+  // comes closed who may call it.
+  const brought = kindsOf({
     ...shown,
     workflows: shown.workflows.filter((each) => each.added),
-  }).filter((kind) => kind.id === "workflows" && kind.items.length > 0);
+  })
+    .map((kind) =>
+      kind.id === "routes" ? { ...kind, items: kind.items.filter(isToChoose) } : kind,
+    )
+    .filter((kind) => ["workflows", "routes"].includes(kind.id) && kind.items.length > 0);
+  const toRead = [...brought, addressesOf(shown)];
   return (
     <div className="flex flex-col gap-2 text-sm empty:hidden">
       <SettingsLoss updates={shown.updates} />
@@ -111,8 +125,7 @@ export function PlanSaid({
       )}
       <PlanProblems preview={shown} extensionName={extensionName} />
       <PlanConflicts preview={shown} />
-      {startsAdded.length > 0 && <BringsList kinds={startsAdded} />}
-      <AddressChanges changes={shown.addressChanges} prefix={shown.globalPrefix} cause="settings" />
+      {linesOf(toRead) > 0 && <FoldList groups={toRead} />}
       <PlanWarnings preview={shown} extensionName={extensionName} />
     </div>
   );

@@ -151,38 +151,12 @@ const editor = "/projects/boutique/editor";
 const SOON = { timeout: 5000 };
 
 describe("the element index", () => {
-  // « v2 » beside one line of two that have the same name (test of 2026-12-15).
-  it("gives its number to the first version too, once another is kept beside it", async () => {
-    const [first] = indexed.elements;
-    index = {
-      ...indexed,
-      elements: [
-        ...indexed.elements,
-        {
-          ...(first as Extract<typeof first, { kind: "workflow" }>),
-          path: "apps/api/src/orders/ship-order.v1.workflow.ts",
-          declaredAs: "ShipOrderV1Workflow",
-          version: 1,
-        },
-      ],
-    };
-    const screen = await renderApp(editor);
-    const elements = screen.getByRole("region", { name: "Éléments" });
-    await expect.element(elements.getByText("v2", { exact: true })).toBeVisible();
-    // The other workflow, alone with its name, has none.
-    await expect.poll(() => elements.getByText("v1", { exact: true }).elements()).toHaveLength(1);
-    index = indexed;
-  });
-
-  it("lists the elements of the branch by kind, and what is wrong with them", async () => {
+  it("says on the home what is wrong with the elements of the branch", async () => {
     const screen = await renderApp(editor);
     const elements = screen.getByRole("region", { name: "Éléments" });
 
-    await expect.element(elements.getByRole("heading", { name: "Workflows · 2" })).toBeVisible();
-    await expect.element(elements.getByRole("heading", { name: "Événements · 1" })).toBeVisible();
-    await expect.element(elements.getByRole("heading", { name: "Tables · 1" })).toBeVisible();
-    await expect.element(elements.getByText("POST /orders")).toBeVisible();
-    await expect.element(elements.getByText("v2", { exact: true })).toBeVisible();
+    // The elements are listed in the explorer, not here.
+    expect(elements.getByRole("heading", { name: /^Workflows/ }).elements()).toEqual([]);
     await expect.element(elements.getByRole("heading", { name: "Problèmes · 1" })).toBeVisible();
     await expect
       .element(elements.getByText(/ShipOrderWorkflow n'est dans les providers d'aucun module/))
@@ -190,14 +164,9 @@ describe("the element index", () => {
     await expect
       .element(elements.getByRole("link", { name: "ship-order.workflow.ts:3" }))
       .toBeVisible();
-
-    await elements.getByRole("link", { name: "ship-order", exact: true }).click();
-    await expect
-      .poll(() => screen.router.state.location.search)
-      .toEqual({ branch: "main", path: SHIP_ORDER });
   });
 
-  it("says there is no element on a branch that has only nodes, not an empty panel", async () => {
+  it("shows nothing under the documentation when no element has a problem", async () => {
     index = {
       ...indexed,
       elements: [
@@ -214,7 +183,9 @@ describe("the element index", () => {
     const screen = await renderApp(editor);
     const elements = screen.getByRole("region", { name: "Éléments" });
 
-    await expect.element(elements.getByText(/Aucun élément/)).toBeVisible();
+    await expect
+      .element(elements.getByRole("heading", { name: /^Problèmes/ }))
+      .not.toBeInTheDocument();
     index = indexed;
   });
 
@@ -1028,7 +999,6 @@ export class OrdersModule {}
     worker.use(...answering({ [local!.id]: 0, [production!.id]: 2 }));
     const screen = await renderApp(editor);
     const elements = screen.getByRole("region", { name: "Éléments" });
-    await expect.element(elements.getByRole("heading", { name: "Workflows · 3" })).toBeVisible();
     await expect
       .element(elements.getByRole("heading", { name: /^Problèmes/ }))
       .not.toBeInTheDocument();

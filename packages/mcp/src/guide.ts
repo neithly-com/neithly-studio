@@ -252,6 +252,13 @@ with \`does\`, \`crud\` for the five routes of a table), document it for Swagger
 twice, a pause or a wait, retries, or a history of runs to read. A route that starts as a read and grows
 steps becomes a workflow: write the workflow, and have the route run it.
 
+## What a person authorises
+
+A commit, a merge or a deploy that a warning holds (a migration that may lose data, checks that failed,
+a possible secret) is not yours to force. Settle it yourself first. When you cannot, or when it is what
+the person wants, call again with \`askConfirmation: true\`: they read it in the console and authorise
+it or refuse. Tell them it waits, follow it with \`get_confirmation\`, and take a refusal as final.
+
 ## Constraints of a table
 
 \`create_table\` writes the columns (\`optional\`, \`default\`, \`unique\`, relations) and, with
@@ -264,8 +271,8 @@ Giving a table with rows a required column with no default (or making a column r
 type, adding a unique constraint) makes the migration fail on Dev: Dev keeps its previous version and
 its data and stays blocked, and each new commit stays behind the failing migration. Prevent it: write the
 column optional, or with a default, from the start; \`write_file\`, \`edit_table\` and \`commit_changes\` list such a change
-in \`migrationWarnings\` as soon as the table is written (they stop nothing); \`merge_branches\` warns of such a migration and refuses
-it until \`acceptMigrationWarnings\` is given. If Dev is already blocked, make the way out in the console,
+in \`migrationWarnings\` as soon as the table is written (they stop nothing); \`merge_branches\` refuses such a
+migration, which goes as it is only once a person authorises it (\`askConfirmation\`). If Dev is already blocked, make the way out in the console,
 on the page « Fix the migration » of the Dev environment (it undoes the change to the table, or gives a
 value to the rows), or edit the failing \`migration.sql\` yourself with \`write_file\` (add the default or a
 backfill), commit and merge again. A second change to the table does not unblock Dev: the first

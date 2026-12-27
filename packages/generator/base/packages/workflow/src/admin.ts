@@ -37,7 +37,7 @@ export const MAX_RUNS = 100;
  * The revision of version 1 this engine serves. A revision only adds: a client reads `features`
  * before it asks for what an older project would not know, and would answer as if unasked.
  */
-export const ADMIN_REVISION = 30;
+export const ADMIN_REVISION = 31;
 
 /** What each revision adds to the one before, by name: revision 1, then 2, 3, 4, 5, 6, 7, 8, 9 and 10. */
 export const ADMIN_FEATURES = [
@@ -122,9 +122,10 @@ export const ADMIN_FEATURES = [
 /**
  * Revision 26: the route that changes the role of a person who signs in to the APIs, or blocks them
  * (`/admin/v1/people`). Revision 27: the test mode calls a route as one of them (`as`). Revision 30:
- * which table holds them, and by which columns (`tables[].people`). Served, and listed, only where the project has such people.
+ * which table holds them, and by which columns (`tables[].people`). Revision 31: what the extensions know of one, and their actions
+ * (`people/extensions`, `people/actions`). Served, and listed, only where the project has such people.
  */
-export const PEOPLE_FEATURES = ["people", "test.as", "tables.people"] as const;
+export const PEOPLE_FEATURES = ["people", "test.as", "tables.people", "people.extensions"] as const;
 
 /**
  * Revision 28: what a role and some profiles could do, counted by the simulator an extension
@@ -486,8 +487,7 @@ export function createAdmin(
     test?: boolean;
     /**
      * Revision 9: this process, as its telemetry names it (`service.instance.id`): several
-     * instances of one app each answer for themselves. When it started: a console of the test mode
-     * sends its breakpoints again after it.
+     * instances of one app each answer for themselves. When it started.
      */
     instance?: { id: string; startedAt: Date };
     /** Revision 26: whether people sign in to the APIs, whose access the app then changes. */

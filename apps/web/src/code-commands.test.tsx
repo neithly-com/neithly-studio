@@ -660,14 +660,11 @@ describe("the commands of the Code view", () => {
     expect(screen.getByText("Le fichier était déjà formaté.").query()).toBeNull();
   });
 
-  it("draws the code as its options say: lines wrapped, its size, always dark", async () => {
-    setPreferences({ codeWrap: true, codeSize: "large", codeColors: "dark" });
+  it("draws the code as its options say: lines wrapped", async () => {
+    setPreferences({ codeWrap: true });
     await open();
     const editor = view();
     expect(editor.contentDOM.classList.contains("cm-lineWrapping")).toBe(true);
-    const host = editor.dom.parentElement!;
-    expect(host.classList.contains("dark")).toBe(true);
-    expect(getComputedStyle(host).getPropertyValue("--code-size").trim()).toBe("0.9rem");
 
     setPreferences({ codeWrap: false });
     await expect.poll(() => editor.contentDOM.classList.contains("cm-lineWrapping")).toBe(false);

@@ -60,6 +60,7 @@ beforeAll(async () => {
   await noAccountHashOf();
   app = await startApp({
     sessions: "real",
+    env: { PASSKEYS: "on" },
     override: (builder) => builder.overrideProvider(GithubClient).useValue(github),
   });
   db = app.get<Db>(DB);
@@ -1895,5 +1896,61 @@ describe("the basics of an account", () => {
         .expect(204);
       await api().delete(`/account/passkeys/${passkey!.id}`).set("Cookie", developer).expect(204);
     });
+  });
+});
+
+describe("the passkeys, when the server does not offer them", () => {
+  it("says so, and refuses every route of them", async () => {
+    const off = await startApp({ sessions: "real" });
+    try {
+      const http = () => request(off.getHttpServer());
+      const { body } = await http().get("/session/passkeys").expect(200);
+      expect(body).toEqual({ enabled: false });
+      await http().post("/session/passkeys/options").expect(404);
+    } finally {
+      await off.close();
+    }
+  });
+
+  it("lets back in, with the link of the server, an account that had only a passkey", async () => {
+    // The way back that the docs name: `reset-password.ts <email>`, which needs no admin and does
+    // not look at how the account signed in.
+    const [owner] = await db
+      .insert(accountsTable)
+      .values({
+        email: "owner@example.com",
+        name: "Owner",
+        passwordHash: NO_PASSWORD,
+        role: "admin",
+      })
+      .returning({ id: accountsTable.id });
+    await db.insert(passkeysTable).values({
+      accountId: owner!.id,
+      credentialId: "cred-only",
+      publicKey: "key",
+      name: "Phone",
+    });
+    const off = await startApp({ sessions: "real" });
+    try {
+      const http = () => request(off.getHttpServer());
+      await http().post("/session/passkeys/options").expect(404);
+      const link = await resetLinkOf(db, "owner@example.com");
+      if (!link.found) throw new Error(link.reason);
+      await http()
+        .post("/session/password-resets")
+        .send({ token: link.token, password: "a new horse" })
+        .expect(201);
+      await http()
+        .post("/session")
+        .send({ email: "owner@example.com", password: "a new horse" })
+        .expect(201);
+    } finally {
+      await off.close();
+    }
+  });
+
+  it("says they are offered when PASSKEYS is on", async () => {
+    const { body } = await api().get("/session/passkeys").expect(200);
+    expect(body).toEqual({ enabled: true });
   });
 });

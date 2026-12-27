@@ -60,6 +60,35 @@ export interface ExtensionUsers {
    * what they kept under that id; throws if one could not. Absent in a runtime older than the point.
    */
   personCreated?(person: { id: string; provider: string; name: string | null }): Promise<void>;
+  /**
+   * What each extension knows of a person and can do for them (ADR 0100), and one of those actions:
+   * undefined when there is none of that name. Absent in a runtime older than the actions.
+   */
+  extensionsOf?(person: { id: string; name: string | null }): Promise<PersonExtension[]>;
+  actOn?(
+    id: string,
+    asked: { extension: string; action: string },
+  ): Promise<ActionDone | { refused: string } | undefined>;
+}
+
+/** A text of an extension, in each language of the console. */
+export interface Label {
+  en: string;
+  fr: string;
+}
+export interface PersonExtension {
+  extension: string;
+  status: Label | null;
+  detail: Label | null;
+  /** Its status could not be read. */
+  failed: boolean;
+  actions: { key: string; name: Label; allows: readonly Label[]; keeps: readonly Label[] }[];
+}
+/** What an action gives: `copy` is shown once, and written nowhere. */
+export interface ActionDone {
+  status: Label | null;
+  detail: Label | null;
+  copy: string | null;
 }
 
 /**

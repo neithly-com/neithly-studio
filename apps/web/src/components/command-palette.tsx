@@ -39,7 +39,7 @@ import {
   useEnvironmentSlugs,
   workflowsLink,
 } from "#src/lib/links";
-import { setPreferences } from "#src/lib/preferences";
+import { setPreferences, usePreference } from "#src/lib/preferences";
 import { cn } from "#src/lib/utils";
 
 interface Item {
@@ -48,6 +48,8 @@ interface Item {
   /** What it is, at the right: « Environnement », « Action ». */
   hint: string;
   run: () => unknown;
+  /** Listed only once something is typed: the pages of the environments one is not in. */
+  whenTyped?: boolean;
 }
 
 interface Group {
@@ -65,6 +67,9 @@ const ACTIONS = [
 ] as const;
 
 type Element = ElementIndex["elements"][number];
+
+/** The environment whose pages a project page lists, until the viewer has worked in another. */
+const DEFAULT_ENVIRONMENT = "dev";
 
 /** The pages of an environment the palette goes to, after its name. */
 const ENVIRONMENT_PAGES = [
@@ -167,6 +172,7 @@ export function CommandPalette({
   const navigate = useNavigate();
   const projects = useListProjects();
   const here = useEnvironmentSlugs();
+  const lastEnvironments = usePreference((preferences) => preferences.lastEnvironments);
   const slug = (useParams({ strict: false }) as { project?: string }).project;
   const admin = useReadSession().data?.account?.role === "admin";
   const current = projects.data?.projects.find(
@@ -214,11 +220,17 @@ export function CommandPalette({
         hint: t("palette.hints.project"),
         run: () => navigate(projectLink(project.slug)),
       });
+      // Their pages are listed for the environment one is in, or last worked in, and for no
+      // other: the rest is found by typing the name of the environment.
+      const inProject = here?.project === project.slug || slug === project.slug;
+      const shown = inProject
+        ? (here?.environment ?? lastEnvironments[project.slug] ?? DEFAULT_ENVIRONMENT)
+        : undefined;
       for (const environment of project.environments) {
         const ids = placeOf(project, environment);
         places.push(
-          ...ENVIRONMENT_PAGES.map(({ name, link }) =>
-            page(
+          ...ENVIRONMENT_PAGES.map(({ name, link }) => ({
+            ...page(
               `${name}:${environment.id}`,
               t("palette.pageOf", {
                 project: project.name,
@@ -227,12 +239,13 @@ export function CommandPalette({
               }),
               () => navigate(link(ids)),
             ),
-          ),
+            whenTyped: environment.slug !== shown,
+          })),
         );
       }
     }
     return places;
-  }, [projects.data, admin, current?.slug, navigate, t]);
+  }, [projects.data, admin, current?.slug, here, slug, lastEnvironments, navigate, t]);
 
   // A run id typed, or pasted: its label is what was typed, so that the filter keeps it.
   const typed = query.trim();
@@ -265,10 +278,13 @@ export function CommandPalette({
       ...(found ? [{ value: t("palette.groups.run"), items: [found] }] : []),
       ...(elements.length > 0 ? [{ value: t("palette.groups.elements"), items: elements }] : []),
       ...(files.length > 0 ? [{ value: t("palette.groups.files"), items: files }] : []),
-      { value: t("palette.groups.places"), items: places },
+      {
+        value: t("palette.groups.places"),
+        items: typed === "" ? places.filter((place) => !place.whenTyped) : places,
+      },
       { value: t("palette.groups.actions"), items: actions },
     ];
-  }, [places, elements, files, runId, here, navigate, t]);
+  }, [places, elements, files, typed, runId, here, navigate, t]);
 
   return (
     <DialogShell

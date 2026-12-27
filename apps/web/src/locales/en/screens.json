@@ -31,7 +31,7 @@
     "remove": "Remove"
   },
   "table": {
-    "notShared": "The columns come from {{extension}}, which is not installed or does not share them.",
+    "notShared": "The columns come from {{extension}}, which does not share them.",
     "search": "Search the rows"
   },
   "tree": {
@@ -76,6 +76,8 @@
     "devData": "Data of Dev, read only.",
     "readOnly": "Nothing is written and no route or workflow is run.",
     "empty": "Choose a role and run the simulation: the counts come from the data of Dev.",
+    "emptyChoose": "Choose a person or a group, then run the simulation: the counts come from the data of Dev.",
+    "emptyPerson": "Choose a person, then run the simulation: the counts come from the data of Dev.",
     "visibleOfTotal": "{{visible}} of {{total}}",
     "verdict": {
       "yes": "yes",
@@ -95,11 +97,11 @@
       "role": "Role",
       "refused": "The role turns down: {{actions}}"
     },
-    "pickPerson": "Choose a person above: the role and profiles are theirs.",
-    "reading": "Reading the role and profiles of the person…",
-    "readFailed": "The role and profiles of this person could not be read.",
+    "pickPerson": "Choose a person above: their access is the one simulated.",
+    "reading": "Reading the access of the person…",
+    "readFailed": "The access of this person could not be read.",
     "noRole": "This person has no role.",
-    "ofPerson": "The role and profiles are those of the person chosen above.",
+    "ofPerson": "The access is that of the person chosen above.",
     "atMost": "at most {{visible}} of {{total}}",
     "ofTotal": "of {{total}}",
     "scope": {
@@ -118,38 +120,31 @@
     "placeholder": "Choose…",
     "failed": "The list could not be read."
   },
-  "scenarios": {
-    "title": "Scenarios",
-    "none": "No scenario yet. Run the simulation, then save its answers for a table here.",
-    "add": "Add",
-    "name": "Name",
-    "table": "Table",
-    "replay": "Replay",
-    "personGone": "This person no longer exists: the answers may differ for that reason.",
-    "person": "person {{id}}",
-    "mismatch": "{{action}} on {{table}}: expected “{{expected}}”, got “{{got}}”",
-    "error": "This scenario could not be run on Dev.",
-    "saveFailed": "The scenarios could not be saved.",
-    "state": {
-      "unknown": "Not replayed yet",
-      "pass": "Same answers",
-      "fail": "Different answers",
-      "error": "Could not be run"
-    }
-  },
   "usedBy": {
-    "none": "No use found by the tool",
+    "none": "What uses {{name}}: nothing found",
     "kind": {
-      "route": "Route",
-      "workflow": "Workflow",
-      "event": "Event",
-      "schedule": "Scheduled start",
+      "route": "Routes",
+      "workflow": "Workflows",
+      "event": "Events",
+      "schedule": "Scheduled starts",
       "code": "Code"
     },
-    "kindFiles_one": "{{kind}} · {{count}} file",
-    "kindFiles_other": "{{kind}} · {{count}} files",
-    "others_one": "and {{count}} other",
-    "others_other": "and {{count}} others",
-    "hint": "Hover an icon to list the files, the first ones only."
+    "title": "What uses",
+    "open": "What uses {{name}}",
+    "nothing": "The tool found nothing that asks for it in the code of {{branch}}. It does not read every file, so a use may exist elsewhere.",
+    "hint": "Everything that asks for it in the code of {{branch}}.",
+    "close": "Close"
+  },
+  "row": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit {{name}}",
+    "remove": "Remove {{name}}",
+    "actions": "Actions"
+  },
+  "typedTable": {
+    "none": "The project has not marked a table with this type yet.",
+    "noColumn": "No column yet",
+    "failed": "The tables of the project could not be read."
   }
 }

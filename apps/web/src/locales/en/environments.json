@@ -32,7 +32,7 @@
     "keyOnItsWay": "{{name}} does not have the key the tool keeps for it yet: it takes it as it restarts. If this lasts, redeploy it"
   },
   "uncounted": {
-    "noRuns": "It runs no workflow: it has no runs to count.",
+    "noRuns": "No workflow in this application.",
     "notNow": "Its runs cannot be read right now.",
     "notInDatabase": "Its runs are not counted here: it declares workflows that the environment database does not know.",
     "outdated": "Its runs are not counted separately: it does not describe its workflows. Update the code of the tool, in the settings of the project, to get revision 2 of the admin API.",
@@ -73,12 +73,7 @@
     "failures_other": "{{count, number}} failures",
     "untested_one": "{{count, number}} to test",
     "untested_other": "{{count, number}} to test",
-    "unexpected_one": "One application does not respond as expected:",
-    "unexpected_other": "{{count, number}} applications do not respond as expected:",
-    "savedAllTheSame_one": "The tool saves it all the same; its pages will say what is wrong.",
-    "savedAllTheSame_other": "The tool saves them all the same; their pages will say what is wrong.",
     "testEach": "Test each application: {{left}}.",
-    "failureOf": "<name>{{name}}</name>: {{text}}",
     "localTitle": "On your machine.",
     "localHint": "The project that pnpm dev runs on your machine. This browser reads it directly, with the key it keeps: neither its data nor its key goes through the tool's server.",
     "devTitle": "Deployed by the tool.",
@@ -94,7 +89,6 @@
     "allUp": "Every application responds.",
     "sections": {
       "identity": "Identity",
-      "appearance": "Appearance",
       "branch": "Branch"
     },
     "branch": "Repository branch",
@@ -116,11 +110,12 @@
     "backToForm": "Back to the form",
     "saveAnyway": "Save anyway",
     "title": "{{name}} environment settings",
-    "titleHint": "Each connection is tested before saving.",
     "notConnected": "not connected: not tested",
     "noneConnected": "No application connected: nothing to test.",
     "protectedAdmin": "Read only in the editor. Only an admin lifts the protection or changes its branch.",
-    "productionAdmin": "Only an admin changes the addresses and the key of Production."
+    "productionAdmin": "Only an admin changes the addresses and the key of Production.",
+    "unexpected_one": "One application does not respond as expected. Its address is saved as it is: you can test it again.",
+    "unexpected_other": "{{count, number}} applications do not respond as expected. Their addresses are saved as they are: you can test them again."
   },
   "test": {
     "up": "Responding · revision {{revision}} · {{ms}} ms",
@@ -328,12 +323,17 @@
   },
   "removal": {
     "title": "Remove {{names}} from {{where}}?",
-    "changes": "What changes",
     "lost_one": "The tool will no longer read this application in {{where}}: its workflows, runs and tables will not show there.",
     "lost_other": "The tool will no longer read these applications in {{where}}: their workflows, runs and tables will not show there.",
     "kept_one": "The application keeps running at your host, and its data with it.",
     "kept_other": "The applications keep running at your host, and their data with them.",
-    "confirm": "Remove from {{where}}"
+    "confirm": "Remove from {{where}}",
+    "inTool": "In the tool",
+    "atHost": "At your host",
+    "removed_one": "Removed",
+    "removed_other": "Removed",
+    "unchanged_one": "Unchanged",
+    "unchanged_other": "Unchanged"
   },
   "reset": {
     "title": "Database of {{where}}",
@@ -342,15 +342,18 @@
     "done": "Database reset.",
     "open": "Reset…",
     "question": "Reset the database of {{where}}?",
-    "lost": "What is erased",
-    "rows": "Every row of the {{tables}} of {{where}} ({{rows}})",
-    "rowsUncounted": "Every row of the tables of {{where}}",
     "tables_one": "{{count, number}} table",
     "tables_other": "{{count, number}} tables",
     "rowCount_one": "{{count, number}} row",
     "rowCount_other": "{{count, number}} rows",
-    "runs": "The runs and events of {{where}}",
-    "kept": "Tables and code do not change, and the test data of the project is written again. Staging and Production are not touched.",
-    "confirm": "Reset"
+    "confirm": "Reset",
+    "rows": "Rows of {{tables}}",
+    "rowsUncounted": "Rows of the tables",
+    "rowsNote": "The test data of the project is written again.",
+    "rowsErased": "{{rows}} erased",
+    "erased": "Erased",
+    "unchanged": "Unchanged",
+    "runs": "Runs and events",
+    "kept": "Tables, code, Staging and Production"
   }
 }

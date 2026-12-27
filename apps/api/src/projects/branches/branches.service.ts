@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { type Db, draftsTable, environmentsTable } from "@repo/db";
 import type { BranchDeletion, deleteBranchSchema, newBranchSchema } from "@repo/schemas";
-import { and, count, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 
 import { DB } from "#src/database";
@@ -9,6 +9,9 @@ import { bestEffort } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
+
+/** The drafts of a branch the preview of its deletion names (it counts them all). */
+const DRAFTS_SHOWN = 50;
 
 /**
  * Making a branch of a project, and deleting one (ADR 0029), once merged or given up: what it would
@@ -52,15 +55,17 @@ export class BranchesService {
   async deletion(projectId: string, branch: string): Promise<BranchDeletion> {
     await this.repositories.existing(projectId);
     const own = await this.executor.ownCommits(projectId, branch);
-    const [drafts] = await this.db
-      .select({ files: count() })
+    const drafts = await this.db
+      .select({ path: draftsTable.path })
       .from(draftsTable)
-      .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)));
+      .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)))
+      .orderBy(draftsTable.path);
     return {
       branch: own.branch,
       head: own.head,
       commits: { total: own.total, items: own.items },
-      drafts: drafts?.files ?? 0,
+      drafts: drafts.length,
+      draftPaths: drafts.slice(0, DRAFTS_SHOWN).map(({ path }) => path),
     };
   }
 

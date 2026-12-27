@@ -105,6 +105,8 @@ export default node(
 
 ## 5. Add a table
 
+Before you make a table, ask whether the project already has one for what you need: the people who sign in (`users.with` asks the project for a column such as the e-mail) or a type of table your extension brings (`tableType`, ADR 0100, with `optional: true` when a project may do without it). A table of your own is for what only your extension knows, like the notes below: a counter, a cache, a marker, the link between two rows. Never copy into your table what a person's row or a table of the project already holds.
+
 <!-- example: fixtures/guide/src/notes.table.ts -->
 
 ```ts
@@ -120,7 +122,26 @@ export const notes = table("notes", {
 });
 ```
 
-## 6. Try it
+## 6. Share a function, or use one of another extension
+
+<!-- example: fixtures/guide/public.ts -->
+
+```ts
+// The one file other extensions can import: what it exports is what you share, the rest stays yours.
+
+/** The number of words of a text. */
+export const countWords = (text: string) => text.split(/\s+/).filter(Boolean).length;
+```
+
+Once yours is on the marketplace, the author of another extension brings it with its types and its comments:
+
+```bash
+npx neithly-studio extension add ada/word-tools
+```
+
+They then write `import { countWords } from "#extensions/ada/word-tools"`, and `build` notes that their extension needs yours. To try both before the first release, `extension add ada/word-tools --from ../word-tools` reads your folder, and `dev` finds yours beside theirs. To do without an extension that may be missing, see [Functions of another extension](../reference/extensions.md#functions-of-another-extension).
+
+## 7. Try it
 
 ```bash
 npx neithly-studio extension dev
@@ -128,7 +149,7 @@ npx neithly-studio extension dev
 
 It builds a test project in `.neithly-studio/dev-project`, installs your extension there, restarts when you save, and gives the database of a table extension an embedded Postgres. It prints the address of the application when it is ready: call your route there, for example `curl <address>/word-tools/hello`. `--set perMinute=200` gives a setting a value, and `--port` chooses the port.
 
-## 7. Check it
+## 8. Check it
 
 ```bash
 npx neithly-studio extension check
@@ -136,7 +157,7 @@ npx neithly-studio extension check
 
 Three levels: the files, a build in a witness project, then your tests (the `test` script of your `package.json`). `--level files|build|tests` runs one.
 
-## 8. Publish it
+## 9. Publish it
 
 Commit and push your repository to GitHub, then:
 

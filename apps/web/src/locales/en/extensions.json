@@ -45,7 +45,6 @@
     "unused": "Not used"
   },
   "panel": {
-    "width": "Width of the extension panel",
     "brings": "What it brings",
     "kind": "{{language}} application type ({{family}})",
     "module": "Blocks added to {{targets}} applications",
@@ -61,7 +60,6 @@
     "commit": "Commit",
     "installedAt": "Installed",
     "root": "(root)",
-    "uses": "Applications concerned",
     "noUses": "No application uses it.",
     "openProject": "Open {{name}}",
     "update": "Update to {{version}}",
@@ -169,7 +167,10 @@
     "hookPoints": {
       "nestjsModule": "NestJS module",
       "nestjsModuleNote": "can change anything in the API",
-      "apiRequest": "every request of the API"
+      "apiRequest": "every request of the API",
+      "personStatus": "what it knows of a person, on their row",
+      "personAction": "actions on a person, on their row",
+      "personActionNote": "each asks for your confirmation"
     },
     "change": {
       "added": "+",
@@ -248,14 +249,13 @@
       "tables": "Tables",
       "routes": "Routes",
       "env": "Variables",
-      "packages": "Packages"
+      "packages": "Packages",
+      "blocks": "Blocks"
     },
     "updateTitle": "Update {{name}} from {{from}} to {{to}}",
     "baseAddress": "Base address",
     "baseHint": "Every route of the extension answers under this address, after the prefix of the project. The address of a single route can still be changed afterwards.",
     "baseWrong": "A base address starts with a slash and holds letters, digits, dashes, underscores and slashes between them, for example /billing.",
-    "alerts_one": "{{count}} to look at",
-    "alerts_other": "{{count}} to look at",
     "taken": {
       "title_one": "A route of the project already answers at this address",
       "title_other": "Routes of the project already answer at these addresses",
@@ -266,24 +266,20 @@
     "baseHintPrefix": "Every route of the extension answers under this address, after the {{prefix}} prefix of the project. The address of a single route can still be changed afterwards.",
     "baseKept": "Kept from the addition: an update does not change it. The address of a single route can still be changed.",
     "addressChanges": {
-      "title_one": "The address of the routes of {{count}} extension changes",
-      "title_other": "The address of the routes of {{count}} extensions changes",
-      "extension": "Extension",
+      "title": "Addresses that change",
+      "others": "Addresses that change in the other extensions",
       "before": "Before",
       "after": "After",
       "routes_one": "{{count}} route",
       "routes_other": "{{count}} routes",
       "why_update": "This project has the prefix {{prefix}}: once updated, the routes of all its extensions answer under it. The applications that call them must change their address.",
-      "stay_update": "You can stay on the current version: nothing is written.",
       "why_remove": "This project has the prefix {{prefix}}: once the extension is removed, the routes of the other extensions answer under it. The applications that call them must change their address.",
       "why_routes": "This project has the prefix {{prefix}}: once the routes are changed, the routes of all its extensions answer under it. The applications that call them must change their address.",
       "why_settings": "This project has the prefix {{prefix}}: once the settings are changed, the routes of all its extensions answer under it. The applications that call them must change their address.",
-      "stay_remove": "You can give up: nothing is written until you confirm.",
-      "stay_routes": "You can give up: nothing is written until you confirm.",
-      "stay_settings": "You can give up: nothing is written until you apply.",
       "unchecked": "The change of address of the other extensions could not be checked."
     },
-    "baseExample": "Example: {{route}}"
+    "baseExample": "Example: {{route}}",
+    "readFirst": "To read before adding"
   },
   "update": {
     "done": "{{name}} is updated as drafts on {{branch}}. Nothing is committed: read the changes in the editor, then commit them. A change of its tables is made by the migration the tool writes when you merge."
@@ -291,11 +287,6 @@
   "remove": {
     "open": "Remove from {{project}}",
     "title": "Remove {{name}} from {{project}}",
-    "files_one": "{{count}} file goes, as a draft on {{branch}}, with what links the project to it.",
-    "files_other": "{{count}} files go, as drafts on {{branch}}, with what links the project to it.",
-    "tablesKept": "Its tables stay, with their rows: {{tables}}. Added again, the module finds them.",
-    "tablesDropped": "Its tables go: {{tables}}. The next migration drops them, with their rows.",
-    "deleteTables": "Delete its tables and their rows too",
     "typeName": "Type {{name}} to delete its tables.",
     "back": "Back",
     "busy": "Removing…",
@@ -303,13 +294,24 @@
     "failed": "The module was not removed: {{reason}}",
     "done": "{{name}} is removed as drafts on {{branch}}. Nothing is committed: read the changes in the editor, then commit them.",
     "question": "Remove {{name}} from {{project}}?",
-    "leaves": "What goes",
-    "stays": "What stays",
     "problems": "What prevents the removal",
     "warnings": "Good to know",
     "neededBy": "Needed by",
-    "neededByHint": "These extensions cannot work without it.",
-    "withDependants": "Remove them too: {{names}}"
+    "withDependants": "Remove them too: {{names}}",
+    "intro": "Nothing is written until you confirm. The removal comes as drafts on {{branch}}.",
+    "stops": "What stops",
+    "tables": "Its tables",
+    "tablesAll_one": "Its table",
+    "tablesAll_other": "Its {{count}} tables",
+    "tablesKept_one": "Kept with its rows. Added again, the extension finds it.",
+    "tablesKept_other": "Kept with their rows. Added again, the extension finds them.",
+    "tableOther": "Of an extension removed with it: kept with its rows.",
+    "tablesDropped_one": "The next migration drops it, with its rows.",
+    "tablesDropped_other": "The next migration drops them, with their rows.",
+    "keep": "Keep",
+    "delete": "Delete",
+    "filesGone": "Files removed",
+    "needs": "Cannot work without it."
   },
   "routes": {
     "open": "Routes",
@@ -321,6 +323,7 @@
     "accessPublic": "Anyone",
     "accessKey": "The key of the API",
     "accessUser": "A user signed in",
+    "accessClosed": "Nobody: closed",
     "rateLimit": "Rate limit",
     "requests": "Requests allowed for {{route}}",
     "seconds": "Window in seconds for {{route}}",
@@ -329,7 +332,13 @@
     "confirm": "Save as drafts",
     "busy": "Saving…",
     "failed": "The routes were not changed: {{reason}}",
-    "done": "The routes of {{name}} are changed as drafts on {{branch}}. Nothing is committed: read the changes in the editor, then commit them."
+    "done": "The routes of {{name}} are changed as drafts on {{branch}}. Nothing is committed: read the changes in the editor, then commit them.",
+    "group": "Routes of {{name}}",
+    "edit": "Edit",
+    "fold": "Close",
+    "changed": "Changed",
+    "answersAt": "answers at {{path}}",
+    "unread": "as the extension says"
   },
   "market": {
     "loading": "Reading the marketplace…",
@@ -372,16 +381,12 @@
         "env": "Variable",
         "network": "Address"
       },
-      "versions": "Versions",
-      "revoked": "Revoked",
       "screenshots": "Screenshots",
       "screenshot": "Screenshot {{number}}",
-      "readme": "Documentation",
       "readmeLoading": "Reading its README…",
       "readmeFailed": "Its README could not be read.",
       "noReadme": "It has no README.",
       "changelog": "Changelog",
-      "source": "From {{repository}}, folder {{path}}",
       "installing": "Installing {{version}}…",
       "retry": "Try again"
     },
@@ -446,6 +451,13 @@
       "registry": "Said by the registry.",
       "registryOn": "Said by the registry on {{date}}."
     },
+    "since": "No longer maintained since {{date}}",
+    "noLonger": "No longer maintained",
+    "worksStill": "It still works, with no future fix.",
+    "advice": {
+      "author": "Its author advises {{name}}.",
+      "registry": "The registry advises {{name}}."
+    },
     "quote": "“{{message}}”",
     "stillWorks": "It keeps working, but will get no more fixes.",
     "uses_one": "{{count}} application of this project uses it.",
@@ -509,13 +521,15 @@
     "noColumn": "{{table}}: The table has no column {{column}}.",
     "badColumnName": "{{table}}: {{name}} is not a column name: lower-case letters, digits and _.",
     "columnNotRenamable": "{{table}}: The column {{column}} is not written the way modules do, so it cannot be renamed.",
-    "columnTwice": "{{table}}: Two columns are named {{name}}.",
     "plugs": "It now plugs into {{point}}.",
     "unplugs": "It no longer plugs into {{point}}.",
-    "overrideGone": "{{route}} is gone from this version: its override goes too.",
+    "overrideBack": "{{route}} is back, with the settings you had made on it.",
+    "overrideGone": "{{route}} is gone from this version: your settings on it are kept, in case it comes back.",
+    "overrideMoved": "{{route}} is now {{to}}: what you changed on it is kept.",
     "noExtension": "The branch has no extension {{key}}.",
     "sameObject": "The nodes of {{key}} and of {{other}} would both be called {{object}}.",
     "sameFunction": "{{file}} and {{other}} would both be called {{name}}.",
+    "reservedPath": "{{key}} would answer {{route}}, a reserved path of the project: give that route another path, or the extension a base address.",
     "routeTaken": "{{key}} and {{other}} would both answer {{route}}: give that route of {{other}} another path first.",
     "noAppModule": "apps/{{folder}} has no src/app.module.ts, which lists its extensions.",
     "noModuleImports": "{{path}} has no @Module({ imports: [...] }): add ExtensionsModule.forRoot(EXTENSIONS) to it by hand.",
@@ -574,13 +588,23 @@
     "serviceMissing": "{{id}} asks for the service {{service}}, and no one answers it in apps/{{folder}}. Each call fails until you choose who does in Project settings, Services.",
     "serviceNotAllowed": "{{id}} asks for the service {{service}}. Each call fails until you allow it in Project settings, Services.",
     "notAsked": "{{id}} does not ask for the service {{service}}.",
+    "serviceField": "{{name}} {{version}} changes {{field}} in the service {{service}}, which others ask for and answer as it was: it cannot replace the version of the project.",
+    "serviceContent": "{{name}} {{version}} changes what the service {{service}} takes or gives, which others ask for and answer as it was: it cannot replace the version of the project.",
+    "serviceGone": "{{id}} uses the service {{service}}, which its extension would no longer bring: update or remove {{id}} first.",
+    "serviceInUse": "{{path}} answers the service {{service}}, which goes with its extension: delete that file first.",
+    "serviceNotRead": "{{id}} takes the service {{service}} in {{file}} in a way the tool cannot read, so the project could not agree to it: its author has to write import { … } from the extension in each file that uses it.",
     "serviceTaken": "{{name}} now answers the service {{service}}, which no one did.",
     "cannotAnswer": "{{who}} does not answer the service {{service}}.",
     "stillUses": "{{path}} still uses the event {{event}}: it fails without the extension.",
     "callsCut": "Some calls may not be listed: the search of the project was cut short.",
     "spellingDropped": "The roles of the project spell one name twice: \"{{kept}}\" is kept and \"{{dropped}}\" is not. People who have \"{{dropped}}\" will get no role.",
     "sameRoute": "{{key}} and {{other}} would both answer {{route}}.",
-    "noRoute": "{{key}} has no route {{route}}."
+    "noRoute": "{{key}} has no route {{route}}.",
+    "baseInvalid": "The base address {{base}} is not valid: start with a slash and use letters, digits, - and _ only, like /billing.",
+    "columnTwice": "{{table}}: Two columns are named {{name}}.",
+    "newPersonField": "{{table}} has no column for {{field}}, which every way to sign in sends: choose one, or add it.",
+    "newPersonSent": "{{file}} sends {{field}} to the workflow « New person », which does not take it: add it to the input of the workflow, or stop sending it.",
+    "newPersonNotWritten": "The workflow « New person » cannot be written: {{reason}}"
   },
   "services": {
     "title": "Services",
@@ -608,17 +632,32 @@
       "notify": "Refused: its messages will not leave, and the error will point to this setting.",
       "ai": "Refused: its questions to the model will fail."
     },
-    "nobody": {
-      "email": "No one sends the e-mails of this project. You can add {{name}} all the same, but what needs an e-mail will fail, with a message that points to this setting.",
-      "files": "No one keeps the files of this project. You can add {{name}} all the same, but what needs a file will fail, with a message that points to this setting.",
-      "notify": "No one sends the notifications of this project. You can add {{name}} all the same, but what needs to tell a person something will fail, with a message that points to this setting.",
-      "ai": "No AI model answers in this project. You can add {{name}} all the same, but what needs a model will fail, with a message that points to this setting."
+    "nobody": "No one answers “{{service}}”. The extensions allowed to use it get an error at each call.",
+    "choose": "Choose who answers.",
+    "chooseInProject": "Choose who answers in the project settings, Services tab.",
+    "noValue": {
+      "email_one": "<names>{{names}}</names> has no value in {{environment}}: no e-mail is sent.",
+      "email_other": "<names>{{names}}</names> have no value in {{environment}}: no e-mail is sent.",
+      "files_one": "<names>{{names}}</names> has no value in {{environment}}: no file is kept.",
+      "files_other": "<names>{{names}}</names> have no value in {{environment}}: no file is kept.",
+      "notify_one": "<names>{{names}}</names> has no value in {{environment}}: no notification is sent.",
+      "notify_other": "<names>{{names}}</names> have no value in {{environment}}: no notification is sent.",
+      "ai_one": "<names>{{names}}</names> has no value in {{environment}}: the model does not answer.",
+      "ai_other": "<names>{{names}}</names> have no value in {{environment}}: the model does not answer.",
+      "brought_one": "<names>{{names}}</names> has no value in {{environment}}: the calls to “{{service}}” fail.",
+      "brought_other": "<names>{{names}}</names> have no value in {{environment}}: the calls to “{{service}}” fail."
     },
     "before": {
       "email": "Version {{version}} sent no e-mail.",
       "files": "Version {{version}} kept no file.",
       "notify": "Version {{version}} sent no notification.",
       "ai": "Version {{version}} did not use your AI model."
+    },
+    "brought": {
+      "does": "A service {{extension}} brings to the project",
+      "allows": "Use the service {{extension}} brings",
+      "refused": "Refused: each call to {{service}} will fail, and the error will point to this setting.",
+      "before": "Version {{version}} did not use {{service}}."
     },
     "intro": "What {{name}} may do with the services of the project.",
     "introMany": "What {{names}} may do with the services of the project.",
@@ -641,17 +680,20 @@
       "service": "Service",
       "who": "Who answers",
       "askedBy": "Asked for by",
-      "refused": "Refused",
       "loading": "Reading the services…",
       "failed": "The services could not be read.",
       "none": "No extension of {{branch}} asks for a service.",
       "saved": "Written as drafts on {{branch}}: nothing is committed.",
       "open": "Review in the editor",
       "notSaved": "The choice was not written: {{reason}}",
-      "nobody": "No one answers: each call fails.",
-      "missing": "<names>{{names}}</names> has no value in {{environment}}.",
-      "give": "Give a value",
-      "see": "See {{environment}}"
+      "allowed": "{{name}} may use it. Click to refuse.",
+      "refused": "{{name}} is refused. Click to allow.",
+      "press": "Click an extension to allow or refuse it.",
+      "see": "Click to see {{environment}}.",
+      "give_one": "Click to give it a value.",
+      "give_other": "Click to give them a value.",
+      "isAllowed": "{{name}} may use it.",
+      "isRefused": "{{name}} is refused."
     }
   },
   "updates": {
@@ -681,11 +723,66 @@
     "silent_one": "The author wrote no note for version {{versions}}. Ask them whether these names were renamed or removed.",
     "silent_other": "The author wrote no note for versions {{versions}}. Ask them whether these names were renamed or removed.",
     "report": "Report a problem",
+    "routes": {
+      "kept": "Keeps your settings: {{settings}}",
+      "closed": "New. May replace {{from}}, which you had set: {{settings}}.",
+      "foot": "These new routes stay closed until you choose who may call them, here or later in Routes.",
+      "nobody": "answers nobody",
+      "unread": "what its author wrote, not read by the tool",
+      "role": "the role {{role}}",
+      "limit": "{{requests}} per {{seconds}} s",
+      "noLimit": "no rate limit",
+      "who": {
+        "public": "anyone",
+        "key": "the key of the API",
+        "user": "a user signed in",
+        "closed": "nobody"
+      },
+      "choice": {
+        "closed": "Closed",
+        "before": "Your settings from before",
+        "extension": "As the extension says"
+      }
+    },
     "settings": {
       "title": "What this change takes out",
       "gone": "No longer there with these settings",
       "lost": "Lost if you go on",
       "keep": "To keep them, put the settings back as they were."
     }
+  },
+  "bringsTab": {
+    "reading": "Reading what it brings…",
+    "failed": "What it brings could not be read on {{branch}}: {{reason}}",
+    "readOn": "Read on {{branch}}, in {{apps}}",
+    "listLabel": "What it brings",
+    "unavailable": "Preview unavailable: the code of this workflow is too free to be drawn without running it.",
+    "gone": "This element is no longer in what the extension brings.",
+    "noSteps": "This workflow has no step.",
+    "startsOn": "Starts on",
+    "startsAt": "Starts at",
+    "step": "Step",
+    "pause": "Pause",
+    "waits": "Waits for",
+    "sends": "Sends",
+    "wait": "Waits {{duration}}",
+    "steps_one": "{{count}} step",
+    "steps_other": "{{count}} steps",
+    "starts": "Starts",
+    "startsNone": "No workflow of the extension listens to it.",
+    "eventHint": "The fields of an event are read once the extension is added.",
+    "address": "Address",
+    "takenBy": "Taken by",
+    "notTaken": "No route of the project",
+    "column": "Column",
+    "kind": "Kind",
+    "columnsOf_one": "{{count}} column",
+    "columnsOf_other": "{{count}} columns",
+    "noColumns": "Its columns are read once the extension is added.",
+    "block": "Block · {{category}}",
+    "blockHint": "Appears in the palette of the workflow editor, under “{{category}}”. Its fields are not read.",
+    "secret": "secret",
+    "toFill": "To fill in",
+    "toFillValue": "In each environment, before the deployment"
   }
 }

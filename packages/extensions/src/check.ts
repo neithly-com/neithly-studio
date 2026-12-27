@@ -1,7 +1,6 @@
 import { type BuildDefinition, buildPlans } from "./build";
 import { CHANGELOG, mentions, readChangelog } from "./changelog";
 import { compareVersions } from "./compare-versions";
-import { planElements } from "./elements";
 import { engineVersion, type Extension, extensionSchema, slugOf, toolEngine } from "./extension";
 import { columnNames, goneLabel, goneNames, type VersionNames } from "./gone-names";
 import { missingHookPoints } from "./hook-points";
@@ -9,7 +8,7 @@ import { type ImageInfo, imageProblems, readImage } from "./images";
 import { saidBy, secretColumnsIn, settingsIn } from "./manifest";
 import { permissionProblems } from "./permissions";
 import { planSchema, problemsOfPlan } from "./plan";
-import { routesOf } from "./route-address";
+import { isReserved, routesOf } from "./route-address";
 import { screenProblems } from "./screens";
 import { importedBy, relationsIn } from "./sharing/relations";
 import { isShortWriting, SHARING_SINCE, SHORT_WRITING_SINCE } from "./short-writing";
@@ -270,12 +269,6 @@ export function checkExtension({
       );
     }
   }
-  // An element it calls optional, in no plan, is a typo: nothing could ever be turned off by it. An
-  // event is accepted but stays locked until `emit` of one that is off does nothing (ADR 0097).
-  const known = new Set(built.plans.flatMap(({ plan }) => planElements(plan).map(({ id }) => id)));
-  for (const id of extension.optional ?? []) {
-    if (!known.has(id)) problems.push(`extension.json: optional names ${id}, which no plan has`);
-  }
   for (const { key, plan } of built.plans) {
     const path = `plans/${key}.json`;
     const text = files[path];
@@ -295,6 +288,12 @@ export function checkExtension({
     }
     for (const problem of problemsOfPlan(plan, slugOf(extension.id))) {
       problems.push(`${path}: ${problem}`);
+    }
+    for (const { method, path: at } of plan.operations.filter((each) => each.op === "route")) {
+      if (!isReserved(at)) continue;
+      problems.push(
+        `${path}: the route ${method} ${at} is on a reserved path, which a project answers itself: give it another one`,
+      );
     }
     for (const target of extension.targets ?? []) {
       for (const problem of missingHookPoints(plan, target, target)) {

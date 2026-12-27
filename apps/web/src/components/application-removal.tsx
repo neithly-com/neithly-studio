@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { deleteApplication } from "#src/api/generated/api";
 import type { Application, ApplicationsRead, Project } from "#src/api/generated/api.schemas";
 import { ConfirmDeletion } from "#src/components/confirm-deletion";
+import { applicationDeletionLines } from "#src/components/deletion-lines";
 import type { WriteProject } from "#src/components/project-writes";
 import { RemoveApplication } from "#src/components/remove-application";
 import { statusOf } from "#src/lib/api-error";
@@ -113,19 +114,11 @@ export function ApplicationRemoval({
       triggerLabel={t("applications.deleteNamed", { name: application.name })}
       triggerVariant="ghost"
       focusAfter={focusAfter}
-      forgets={[
-        ...(environments.length > 0
-          ? [
-              t("applications.forgets.addresses", {
-                count: environments.length,
-                names: environments.map((environment) => environment.name).join(", "),
-              }),
-            ]
-          : []),
-        ...(keys.length > 0 ? [t("applications.forgets.keys", { count: keys.length })] : []),
-        t("applications.forgets.read"),
-      ]}
-      keeps={application.upcoming ? t("applications.keepsUpcoming") : t("applications.keeps")}
+      {...applicationDeletionLines(t, {
+        environments,
+        keys: keys.length,
+        upcoming: application.upcoming,
+      })}
       again={keys.length > 0 ? t("applications.again") : undefined}
       onDelete={async () => {
         await deleteApplication(project.id, application.id).catch((failed: unknown) => {

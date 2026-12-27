@@ -59,6 +59,8 @@ La même extension, avec des fonctions qui disent d'abord leur nom et donnent le
 | `signIn(nom, handler)`                            | `@neithly-com/sdk`       | `defineProvider({ kind: "auth" })` : qui appelle, ou `null`                             |
 | `hook.beforeRequest`, `.personCreated`            | `@neithly-com/sdk`       | `defineHook` sur `api.request@1`, `api.person-created@1`                                |
 | `hook.nestModule(module)`                         | `@neithly-com/sdk`       | `defineHook` sur `nestjs.imports@1`                                                     |
+| `hook.personStatus(handler)`                      | `@neithly-com/sdk`       | `defineHook` sur `api.person-status@1`                                                  |
+| `action(nom, { on }, handler)`                    | `@neithly-com/sdk`       | Une action sur une personne, dans un fichier `*.action.ts` : voir plus bas              |
 | `check(nom, handler)`                             | `@neithly-com/sdk`       | `defineCheck` : le handler dit chaque défaut avec `problem(fichier, message, chemin?)`  |
 | `field(nom, schéma)`                              | `@neithly-com/sdk`       | Un champ d'un nœud, et son nom                                                          |
 | `table(nom, colonnes)`                            | `@neithly-com/sdk/table` | `defineTable`                                                                           |
@@ -93,6 +95,7 @@ export default route.get(
 - `return reply(statut, corps, en-têtes)` répond avec un autre statut, de 200 à 399, ou avec des en-têtes. Son corps est lui aussi réduit à `output`.
 - `errors` liste les statuts qu'elle lève, pour le document OpenAPI.
 - Une extension peut être ajoutée avec une adresse de base (`/billing`) : toutes ses routes répondent dessous, après le préfixe du projet, et une mise à jour la garde. Une route sur `/` répond à l'adresse de base elle-même.
+- `/health`, `/swagger` et `/docs` (`/swagger-json` et ses semblables compris), `/admin/v1` et toute autre version, et tout ce qui est en dessous sont réservés : le projet y répond lui-même. `extension check` refuse une route sur l'un d'eux, comme l'ajout, une mise à jour, et une adresse de base ou un chemin qui l'y mettrait.
 - `table("users", …)` s'appelle `basic_auth_users` dans le projet : le nom de l'extension est ajouté devant à l'installation. Une colonne marquée `secret` est inscrite dans `secretColumns` de `extension.json` par `extension build` : l'outil ne la montre à personne.
 - Les enums, les index et les `unique` nommés d'un fichier de table prennent le même préfixe : `pgEnum("status", …)` s'appelle `basic_auth_status`. Avec `defineTable`, écrivez-le vous-même : `check` le demande.
 - Le projet exporte chaque table sous un nom à elle, `export default` compris : `users` de Basic Auth est `basicAuthUsers` dans `@repo/db`. Votre code continue d'importer `users` depuis son fichier. Écrivez un `pgEnum` dans un fichier `*.table.ts` et exportez-le, sinon la migration ne le crée pas.
@@ -125,7 +128,51 @@ export const people = users.with({
 - `blocked` a un sens : le projet refuse toute personne pour qui elle est vraie, sur ses routes et sur celles des extensions. Votre connexion donne l'`id` d'une ligne de cette table ; un identifiant sans ligne est refusé avec un 401.
 - `people.link()` est la colonne d'une table à vous qui désigne une personne : ses lignes partent avec la personne.
 - `tableType("Groups", { unique: true, columns: { … } })`, seul dans `groups.type.ts`, apporte un type à vous. `unique: false` permet à plusieurs tables de l'avoir.
+- `tableType("Memberships", { unique: true, optional: true, columns: { … } })` est un type dont un projet peut n'avoir aucune table. Ajouter l'extension n'en demande pas ; donnez le type à une table plus tard, dans le formulaire de cette table. Son code lit `memberships.table()`, qui donne les lignes ou `undefined` tant qu'aucune table n'a le type, et ne compile pas avant de gérer ce cas. Rien ne pointe vers lui : un `link()` vers un tel type est refusé à la construction de l'extension. `optional` ne va qu'avec `unique: true`.
 - Les réponses sont dans `packages/db/src/table-types.ts` du projet. Retirer l'extension les enlève et laisse les colonnes.
+
+### Sur la ligne d'une personne
+
+Votre extension peut dire ce qu'elle sait d'une personne, et donner des actions sur elle. Les deux s'affichent dans l'onglet **Extensions** de [sa ligne](../access.md#ce-que-les-extensions-savent-dune-personne) :
+
+```ts
+// access-link.action.ts
+import { action, error } from "@neithly-com/sdk";
+
+import { people } from "./people";
+
+export default action(
+  { en: "Create an access link", fr: "Créer un lien d'accès" },
+  {
+    on: people,
+    allows: ["Whoever opens it enters the account and chooses a new password."],
+    keeps: ["The current password, until the link is used."],
+  },
+  async ({ row, db }) => {
+    if (row.blocked) throw error(409, "This account is blocked");
+    return { status: "Link created, valid for 24 hours", copy: await createLink(db, row.id) };
+  },
+);
+```
+
+```ts
+// password.hook.ts
+import { hook } from "@neithly-com/sdk";
+
+export default hook.personStatus(async ({ person, db }) => {
+  const has = await hasPassword(db, person.id);
+  return has
+    ? { status: "Password set" }
+    : { status: "No password", detail: "They cannot sign in yet." };
+});
+```
+
+- `row` est la personne sous les noms de vos colonnes. Rien ne s'exécute quand sa ligne n'existe plus.
+- `status` tient en quelques mots, `detail` est une phrase dessous. `copy` est une valeur à copier, comme un lien : elle est donnée une fois et gardée nulle part.
+- `allows` et `keeps` disent ce que l'action ouvre et ce qui reste, une phrase chacun : elles vont dans l'avertissement montré avant de l'exécuter. Sans `allows`, l'outil affiche une alerte générale à la place.
+- `throw error(409, "…")` refuse, et votre phrase est montrée. Toute autre erreur n'est que dans le journal de l'application.
+- Un texte est une chaîne, ou `{ en, fr }` : ceux-ci viennent de l'application, pas de `locales/`. Un nom a 60 caractères au plus, une phrase 200, et `allows` et `keeps` 5 phrases chacun.
+- Deux actions d'une extension ont deux noms : le nom en anglais est l'adresse de l'action.
 
 ### Supprimer les fichiers d'une personne supprimée
 
@@ -323,6 +370,46 @@ export default email.answer({
 - Levez une erreur quand ce n'a pas pu être fait : ne rendez jamais la main comme si c'était le cas.
 - Dans un projet, la même écriture va dans `src/email.answer.ts` de l'application, qui importe de `@repo/extension-sdk`.
 
+## Apporter votre propre service
+
+Quand les quatre services ne disent pas ce qu'il vous faut, apportez-en un : votre extension dit ce qui est demandé et ce qui revient, et le projet choisit qui s'en charge. Écrivez-le dans un fichier `*.service.ts`, et partagez-le depuis `public.ts` :
+
+```ts
+// src/payment.service.ts
+import { service } from "@neithly-com/sdk";
+import { z } from "zod";
+
+export default service("Payments", {
+  charge: {
+    input: { amount: z.number(), label: z.string() },
+    output: { id: z.string() },
+  },
+});
+```
+
+```ts
+// public.ts
+export { default as payment } from "./src/payment.service";
+```
+
+Une autre extension le demande comme ceux de l'outil ; la vôtre importe son propre fichier, `import payment from "./payment.service"` :
+
+```ts
+import { payment } from "#extensions/acme/payment";
+
+const { id } = await payment.charge({ amount: 1200, label: "Order 42" });
+```
+
+Celui qui s'en charge écrit un `*.answer.ts` avec `export default payment.answer({ … })`, l'import de qui demande et les mêmes règles que ci-dessus. Le projet donne son accord et choisit qui répond aux mêmes endroits, où il lit « Payments » avec votre extension à côté.
+
+> Une extension qui apporte un service a besoin de `"engines": { "neithly-studio": ">=2026.12.28" }`, et le nomme dans `permissions.services`.
+
+- `public.ts` le partage sous le nom de son fichier : `bank-transfer.service.ts` donne `bankTransfer`.
+- Le texte et les fonctions sont écrits dans ce fichier, qui n'importe que le SDK et `zod`.
+- Importez-le par son nom dans chaque fichier qui s'en sert. `optional`, `import *` et `export … from` sont refusés pour un service : `payment.available` dit si quelqu'un répond.
+- Une nouvelle version ne peut qu'ajouter des champs facultatifs. Pour tout le reste, apportez un autre service à côté.
+- Dans un projet, il s'appelle `acme--payment.payment`, et son code y répond dans `src/acme--payment.payment.answer.ts`. L'outil écrit les deux. Une extension qui y répond met ce nom dans `permissions.answers`.
+
 ## Fournisseurs, services et la personne qui appelle
 
 `signIn` dit comment les gens se connectent. Son nom est montré à qui installe l'extension, et le plan le garde en minuscules, `email-and-password` :
@@ -341,7 +428,7 @@ export default signIn("Email and password", async ({ request, settings, db }) =>
 `hook.beforeRequest` et `hook.personCreated` prennent une option avant le handler, `{ order: "first" | "last" }`, et `hook.nestModule(module, { order })` après le module. `check("Rules point to existing roles", async ({ read, list, problem }) => { … })` lit le projet et dit chaque défaut avec `problem`.
 
 - `kind: "roles"` dit quel rôle a une personne (`roleOf`, et `setRole` pour en donner un). L'extension Permissions est celle qui le fait.
-- `kind: "service"` prête un objet aux autres extensions, sous la clé de son dossier (`neithly-com--profiles`). Une extension le lit avec `context.use("neithly-com--profiles")`, et seulement si elle a déclaré cette extension dans `requires` ou `integrates`.
+- `kind: "service"` prête un objet aux autres extensions, sous la clé de son dossier (`acme--payment`). Une extension le lit avec `context.use("acme--payment")`, et seulement si elle a déclaré cette extension dans `requires` ou `integrates`.
 - `context.use` ne rend `undefined` que pour une extension qui n'est pas installée. Pour une extension installée mais non déclarée, ou dont le service a échoué, il lève une erreur, et l'application ne démarre pas tant qu'un service déclaré ne peut pas être construit : un droit ne s'ouvre jamais par une panne.
 - `context.caller` est la personne qui a appelé la route qui a lancé l'exécution (`id` et `role`), en lecture seule. Il est vide pour un événement, une planification ou une exécution reprise.
 
@@ -359,7 +446,9 @@ Importez ce qu'une autre partage par son propriétaire et son nom, jamais comme 
 import { sendMail } from "#extensions/neithly-com/mail";
 ```
 
-`build` écrit dans `extension.json` que vous en avez besoin : ajouter votre extension ajoute l'autre. Une extension dont vous pouvez vous passer se lit avec `optional`, qui rend `undefined` là où elle n'est pas installée :
+`npx neithly-studio extension add neithly-com/mail` récupère ses types et ses commentaires : votre éditeur la complète. Ils restent hors de git : après un clone, `npx neithly-studio extension add` seul les ramène tous, dans les versions d'où part `extension.json`. Avec un nom, la commande récupère la dernière version qui n'est pas un aperçu, et dit laquelle elle remplace : `build` demande ensuite au moins cette version. `--from <folder>` en lit une que vous n'avez pas encore publiée.
+
+`build` écrit dans `extension.json` que vous en avez besoin, et à partir de quelle version : ajouter votre extension ajoute l'autre. Une extension dont vous pouvez vous passer se lit avec `optional`, qui rend `undefined` là où elle n'est pas installée :
 
 ```ts
 import { optional } from "@neithly-com/sdk";
@@ -368,6 +457,7 @@ const mail = optional("#extensions/neithly-com/mail");
 await mail?.sendMail({ to, subject, text });
 ```
 
+- `check` nomme une extension absente du marketplace, et une fonction disparue ou changée dans la dernière version que la vôtre accepte. Sans réseau, il dit ce qu'il n'a pas comparé. `MARKETPLACE_URL` fait lire un autre index que celui du marketplace officiel.
 - L'outil refuse de mettre à jour une extension vers une version sans une fonction qu'une autre utilise.
 - Deux extensions ne peuvent pas s'importer l'une l'autre, même avec `optional` : mettez ce qu'elles partagent dans une troisième.
 - Une extension lue avec `optional` ne s'importe nulle part ailleurs, pas même avec `import type` : votre code ne compilerait plus sans elle.
@@ -388,7 +478,9 @@ Un fichier `*.check.ts` exporte `defineCheck({ name, run })`. `run` reçoit le p
 | `api.roles@1`          | Le rôle d'une personne : le fournisseur `roles` que les gardes interrogent                                                                                                                                                                    |
 | `api.services@1`       | Un service prêté aux autres extensions : le fournisseur `service`                                                                                                                                                                             |
 | `api.person-created@1` | Appelée quand l'application fait une personne, y compris après une suppression : effacer ce que l'extension gardait sous cet id, pour qu'une personne refaite ne reprenne rien. Si elle échoue, la personne n'est pas faite et l'appel échoue |
-| `api.simulation@1`     | Répond à la simulation de Dev : pour un rôle, des profils et éventuellement une personne, dit ce qu'ils pourraient faire, avec les règles de l'extension ; elle lit, n'écrit jamais                                                           |
+| `api.simulation@1`     | Répond à la simulation de Dev : pour un rôle et éventuellement une personne, dit ce qu'ils pourraient faire, avec les règles de l'extension ; elle lit, n'écrit jamais                                                                        |
+| `api.person-status@1`  | Ce que l'extension sait d'une personne, pour sa ligne dans la console ; elle lit, n'écrit jamais                                                                                                                                              |
+| `api.person-action@1`  | Une action sur une personne : `action(…)` la fait                                                                                                                                                                                             |
 
 ## Tester
 
@@ -397,6 +489,7 @@ Un fichier `*.check.ts` exporte `defineCheck({ name, run })`. `run` reçoit le p
 | `callRoute(route, request, context)`       | Une route, avec ses contrôles, sans serveur |
 | `authenticate(provider, headers, context)` | Un fournisseur : qui appelle                |
 | `callHook(hook, request, context)`         | Une prise sur `api.request@1`               |
+| `callAction(action, id, context)`          | Une action, sur la personne `id`            |
 | `testExtension(extension, options)`        | Les routes d'une extension entière          |
 
 `callRoute` et les autres prennent `answers` dans leur contexte, comme `[email.answer({ send })]` : sans lui, personne ne répond dans un test.

@@ -2,8 +2,11 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { LOCK_FILE } from "@repo/extensions/apply";
 import { lockProblems } from "@repo/extensions/dependencies";
 import { readLock } from "@repo/extensions/lock";
+import { saidOf } from "@repo/extensions/messages";
 import {
+  type BranchComparison,
   hasConflictMarks,
+  type HeldWarning,
   type mergeMergeRequestSchema,
   type resolveConflictsSchema,
 } from "@repo/schemas";
@@ -13,6 +16,7 @@ import { bestEffort, inBackground, messageOf } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftMigrationsService } from "#src/projects/branches/draft-migrations.service";
 import { lockFixes } from "#src/projects/branches/lock-fixes";
+import { type KeyUse, KeyWarnings } from "#src/projects/confirmations/key-warnings.service";
 import { DevService } from "#src/projects/dev/dev.service";
 import type { CommitAuthor } from "#src/projects/repository/commit-author";
 import { ExecutorClient, ExecutorError, isMissing } from "#src/projects/repository/executor-client";
@@ -37,6 +41,7 @@ export class BranchMergesService {
     @Inject(BranchCommits) private readonly branchCommits: BranchCommits,
     @Inject(DevService) private readonly dev: DevService,
     @Inject(DraftMigrationsService) private readonly migrations: DraftMigrationsService,
+    @Inject(KeyWarnings) private readonly keyWarnings: KeyWarnings,
   ) {}
 
   /** The branches as the remote has them now, when there is one: a project without it is local. */
@@ -97,6 +102,24 @@ export class BranchMergesService {
           ),
       ),
     };
+  }
+
+  /**
+   * What the migrations a merge brings may do to the rows of the target, for an API key. Read on the
+   * heads it expects, which the merge itself holds to: what is judged here is what is merged.
+   */
+  private async migrationWarnings(
+    projectId: string,
+    target: string,
+    expected: { source: string; target: string | null },
+    comparison: BranchComparison,
+  ): Promise<HeldWarning[]> {
+    if (comparison.source.head !== expected.source || comparison.target.head !== expected.target) {
+      throw new ExecutorError(409, "branch_moved", "A branch moved since: compare them again");
+    }
+    const { migrations } = await this.neverApplied(projectId, target, comparison);
+    const warnings = migrations.flatMap((one) => one.warnings);
+    return warnings.length > 0 ? [{ kind: "migrations", warnings }] : [];
   }
 
   /** Whether the migrations apply once merged: a warning, which refuses nothing. */
@@ -175,16 +198,24 @@ export class BranchMergesService {
     target: string,
     body: z.output<typeof mergeMergeRequestSchema>,
     author: CommitAuthor,
-    viaKey = false,
+    key?: KeyUse,
   ) {
     await this.repositories.existing(projectId);
     // A promotion is a person's act, confirmed by typing the environment's name in the console. A
     // key stands for a script or an assistant (ADR 0050): whatever its role, it never moves the
     // branch of a protected environment, as it cannot write there.
-    if (viaKey) await this.branchCommits.refuseProtected(projectId, target);
+    if (key) await this.branchCommits.refuseProtected(projectId, target);
     const comparison = await this.executor.compare(projectId, source, target);
     this.branchCommits.refuseMarked(comparison);
     const unwritten = await this.branchCommits.refuseUnwritten(projectId, comparison);
+    if (key) {
+      const { expected } = body;
+      const warnings = [
+        ...(await this.migrationWarnings(projectId, target, expected, comparison)),
+        ...(await this.keyWarnings.ofCommit(projectId, source, expected.source, key)),
+      ];
+      this.keyWarnings.hold({ action: { kind: "merge", source, target, expected }, warnings }, key);
+    }
     let merged;
     try {
       merged = await this.repositories.mergeBranches(projectId, {
@@ -232,7 +263,7 @@ export class BranchMergesService {
       source: from,
       target: into,
     } = await this.executor.compare(projectId, source, target);
-    if (into.head === null) return { problems: [], conflict: false, fixes: [] };
+    if (into.head === null) return { problems: [], said: [], conflict: false, fixes: [] };
     const lockAt = async (branch: string, commit: string | null) => {
       if (commit === null) return "";
       try {
@@ -252,14 +283,16 @@ export class BranchMergesService {
     if (ours === ancestor) merged = theirs;
     else if (theirs !== ancestor && theirs !== ours) {
       const result = await this.executor.mergeTexts(projectId, { ours, ancestor, theirs });
-      if (result.conflicts > 0) return { problems: [], conflict: true, fixes: [] };
+      if (result.conflicts > 0) return { problems: [], said: [], conflict: true, fixes: [] };
       merged = result.content;
     }
-    if (merged === "") return { problems: [], conflict: false, fixes: [] };
+    if (merged === "") return { problems: [], said: [], conflict: false, fixes: [] };
     try {
       const lock = readLock(merged);
+      const problems = lockProblems(lock);
       return {
-        problems: lockProblems(lock),
+        problems,
+        said: saidOf(problems),
         conflict: false,
         fixes: lockFixes(lock, ancestor, theirs),
       };
@@ -268,6 +301,7 @@ export class BranchMergesService {
       this.logger.warn(`Extensions of ${projectId} not checked: ${String(error)}`);
       return {
         problems: [`${LOCK_FILE} cannot be read once both branches are merged`],
+        said: [],
         conflict: false,
         fixes: [],
       };

@@ -20,12 +20,7 @@ import { useTranslation } from "react-i18next";
 
 import { discardDraft, getListDraftsQueryKey, getReadDraftQueryKey } from "#src/api/generated/api";
 import type { Drafts } from "#src/api/generated/api.schemas";
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import {
   readShown,
@@ -310,18 +305,15 @@ export function StartField({
       >
         {asked && (
           <>
-            <ConfirmHeading
-              risk="warning"
-              title={t(`start.confirmTitle.${asked.type}`, { name: slug })}
-            />
+            <ConfirmHeading plain title={t(`start.confirmTitle.${asked.type}`, { name: slug })} />
             <Consequences>
-              <Consequence tone="warning">
+              <p className="text-sm text-muted-foreground">
                 {trigger.type === "http"
                   ? asked.type === "event"
                     ? t("start.losesRouteForEvent", { route, event: asked.event.name })
                     : t("start.losesRoute", { route })
                   : t("start.losesEvent", { event })}
-              </Consequence>
+              </p>
             </Consequences>
             <ConfirmActions>
               <Dialog.Close render={<Button variant="ghost" />}>

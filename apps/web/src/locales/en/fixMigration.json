@@ -63,12 +63,12 @@
     "title": "Undo the migration?",
     "confirm": "Undo the migration",
     "failed": "Nothing is undone: {{why}}",
-    "lostTitle": "Undone",
     "lost": "The changes of the tables since the last version Dev ran, and the migrations Dev has not applied: they leave {{branch}}, in a commit.",
-    "keptTitle": "Stays",
-    "keptChanges": "Your other changes.",
-    "keptTables": "A table that is new since: no row needs it.",
-    "keptRows": "The rows of Dev: nothing of it was applied."
+    "linesTables": "Table changes",
+    "linesRows": "Rows of Dev and new tables",
+    "linesOther": "Your other changes",
+    "tagLost": "Undone",
+    "tagKept": "Kept"
   },
   "none": {
     "title": "Nothing to fix",
@@ -89,7 +89,8 @@
     "statementBody": "Tried on the rows of {{environment}}, in a transaction that was undone: a statement of the migration fails, on no column. Nothing was changed on {{environment}}.",
     "body_one": "Tried on the rows of {{environment}}, in a transaction that was undone: 1 column in {{tables}} blocks it. Nothing was changed on {{environment}}.",
     "body_other": "Tried on the rows of {{environment}}, in a transaction that was undone: {{count, number}} columns in {{tables}} block it. Nothing was changed on {{environment}}.",
-    "fix": "Fix the migration"
+    "fix": "Fix the migration",
+    "fixShort": "Fix"
   },
   "blocked": {
     "statementBlocked": "{{environment}} is blocked: after the push to {{branch}}, a statement of the migration {{name}} fails.",

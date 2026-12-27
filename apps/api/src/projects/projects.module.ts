@@ -27,6 +27,9 @@ import { ExtensionScreensService } from "#src/projects/branches/extension-screen
 import { ExtensionSimulationService } from "#src/projects/branches/extension-simulation.service";
 import { PiecesService } from "#src/projects/branches/pieces.service";
 import { ViewsService } from "#src/projects/branches/views.service";
+import { ConfirmationsController } from "#src/projects/confirmations/confirmations.controller";
+import { Confirmations } from "#src/projects/confirmations/confirmations.service";
+import { KeyWarnings } from "#src/projects/confirmations/key-warnings.service";
 import { DevVariablesService } from "#src/projects/dev/dev-variables.service";
 import { DevController } from "#src/projects/dev/dev.controller";
 import { DevService } from "#src/projects/dev/dev.service";
@@ -43,8 +46,11 @@ import { EnvironmentStatsController } from "#src/projects/environments/environme
 import { EnvironmentTablesController } from "#src/projects/environments/environment-tables.controller";
 import { EnvironmentVariablesService } from "#src/projects/environments/environment-variables.service";
 import { HiddenStatsService } from "#src/projects/environments/hidden-stats.service";
-import { PeopleAccessController } from "#src/projects/environments/people-access.controller";
-import { PeopleAccessService } from "#src/projects/environments/people-access.service";
+import { PeopleAccessController } from "#src/projects/environments/people/people-access.controller";
+import { PeopleAccessService } from "#src/projects/environments/people/people-access.service";
+import { PeopleLog } from "#src/projects/environments/people/people-log";
+import { PersonExtensionsController } from "#src/projects/environments/people/person-extensions.controller";
+import { PersonExtensionsService } from "#src/projects/environments/people/person-extensions.service";
 import { RunActionsController } from "#src/projects/environments/run-actions.controller";
 import { SecretColumnsService } from "#src/projects/environments/secret-columns.service";
 import { TestModeController } from "#src/projects/environments/test-mode.controller";
@@ -97,9 +103,11 @@ import { ViewsController } from "#src/projects/views.controller";
     EnvironmentStateController,
     ApplicationsController,
     DevController,
+    ConfirmationsController,
     TestModeController,
     RunActionsController,
     PeopleAccessController,
+    PersonExtensionsController,
     BranchMergesController,
     PackagesController,
   ],
@@ -117,6 +125,8 @@ import { ViewsController } from "#src/projects/views.controller";
     EnvironmentVariablesService,
     SecretColumnsService,
     PeopleAccessService,
+    PeopleLog,
+    PersonExtensionsService,
     ExecutorClient,
     Formatter,
     RepositoryService,
@@ -127,6 +137,8 @@ import { ViewsController } from "#src/projects/views.controller";
     BranchesService,
     BranchMergesService,
     ToolCodeService,
+    KeyWarnings,
+    Confirmations,
     DraftCommitChecks,
     DraftMovesService,
     DraftMigrationsService,

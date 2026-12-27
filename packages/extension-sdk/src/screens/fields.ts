@@ -159,15 +159,25 @@ export function multiselect<I>(label: string, place: Place, choices: ChoicesFrom
   ]);
 }
 
-/** One among the tables of the project, or among the columns of the table another field holds. */
+/**
+ * One among the tables of the project (only those marked with a type of the extension, by its name, with
+ * `type`; of another extension, with `extension`), or among the columns of the table another field holds.
+ */
 export function selectFrom(
   label: string,
   place: Place,
-  from: { tool: "tables"; extensionTables?: boolean } | { tool: "columns"; table: Place },
+  from:
+    | { tool: "tables"; extensionTables?: boolean; type?: string; extension?: string }
+    | { tool: "columns"; table: Place },
 ): Part {
   const source =
     from.tool === "tables"
-      ? { tool: "tables", extensionTables: from.extensionTables ?? false }
+      ? {
+          tool: "tables",
+          extensionTables: from.extensionTables ?? false,
+          ...(from.type === undefined ? {} : { type: from.type }),
+          ...(from.extension === undefined ? {} : { extension: from.extension }),
+        }
       : { tool: "columns", table: dotted(from.table) };
   return field(label, place, "select", { from: source });
 }

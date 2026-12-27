@@ -3,7 +3,8 @@
  * from the older writing, and what changes in its files as they enter a project.
  */
 
-import { withOwnServices } from "./services";
+import { withServiceName } from "./service-files";
+import { type ServicesFrom, withOwnServices } from "./service-keys";
 import { withSharedImports } from "./sharing/links";
 import { withTypeKeys } from "./type-keys";
 
@@ -18,7 +19,7 @@ const PUBLIC_NAME = /from\s*["']@neithly-com\/sdk["'/]/;
 const FROM_TABLE = new RegExp(`${FROM_SDK}/table["']`);
 const FROM_ROOT = new RegExp(`\\bimport\\s*\\{([^{}]*)\\}\\s*${FROM_SDK}["']`, "g");
 const SHORT_NAME =
-  /\b(?:route|node|event|workflow|field|reply|error|signIn|roles|hook|check|email|files|notify|ai)\b/;
+  /\b(?:route|node|event|workflow|field|reply|error|signIn|roles|hook|action|check|email|files|notify|ai|service)\b/;
 
 /** Whether a file needs the short functions: an older tool has none to give it. */
 export const isShortWriting = (text: string) =>
@@ -104,17 +105,21 @@ const PUBLIC_IMPORT = /(\bfrom\s*|\bimport\s*(?:\(\s*)?)(["'])@neithly-com\/sdk(
  * compares alike.
  * `kept`: the enums and indexes the database of the project has under the name the author wrote,
  * put there by a tool that did not add to them; another name would have the migration make them again.
+ * `servicesFrom`: the services the extensions of the project bring, this one included.
  */
 export function asInstalled(
   path: string,
   text: string,
   { slug, key }: { slug: string; key: string },
   kept: ReadonlySet<string> = new Set(),
+  servicesFrom?: ServicesFrom,
 ) {
   if (!/\.tsx?$/.test(path)) return text;
   const imported = withSharedImports(path, text.replace(PUBLIC_IMPORT, "$1$2@repo/extension-sdk"));
   const keyed = withTypeKeys(path, imported, key);
-  if (!path.endsWith(".table.ts")) return withOwnServices(keyed, key);
+  if (!path.endsWith(".table.ts")) {
+    return withOwnServices(withServiceName(path, keyed, key), key, path, servicesFrom);
+  }
   if (!namesPrefixed(text)) return keyed;
   return withNamesPrefix(withTablePrefix(keyed, slug), slug, kept);
 }

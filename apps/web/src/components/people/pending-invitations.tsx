@@ -1,6 +1,6 @@
 import { INVITATION_DAYS } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link as LinkIcon, Link2Off, Trash2 } from "lucide-react";
+import { Link as LinkIcon, Link2, Link2Off, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -10,12 +10,8 @@ import {
   useRevokeInvitation,
 } from "#src/api/generated/api";
 import type { InvitationsInvitationsItem } from "#src/api/generated/api.schemas";
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
+import { FoldLines } from "#src/components/fold-list";
 import { errorMessage, FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { InvitationLink } from "#src/components/people/invitation-link";
@@ -161,7 +157,6 @@ function RevokeDialog({
   onConfirm: (invitation: InvitationsInvitationsItem) => void;
 }) {
   const { t } = useTranslation(["accounts", "common"]);
-  const timeZone = usePreference((preferences) => preferences.timeZone);
   // Kept while the dialog closes, so that it does not empty before it fades.
   const [shown, setShown] = useState(invitation);
   if (invitation !== undefined && invitation !== shown) setShown(invitation);
@@ -175,18 +170,25 @@ function RevokeDialog({
       }}
       className="flex w-[min(calc(100vw-2rem),30rem)] max-w-none flex-col gap-4 p-5"
     >
-      <ConfirmHeading
-        risk="lost"
-        title={t("pending.revokeTitle", { role })}
-        target={shown === undefined ? undefined : absolute(shown.createdAt, timeZone)}
-      />
+      <ConfirmHeading plain title={t("pending.revokeTitle", { role })} />
       <Consequences>
-        <Consequence tone="lost" title={t("pending.revokeChanges")}>
-          {t("pending.revokeLost")}
-        </Consequence>
-        <Consequence tone="kept" title={t("pending.revokeKept")}>
-          {t("pending.revokeStays")}
-        </Consequence>
+        <FoldLines
+          items={[
+            {
+              key: "link",
+              icon: Link2,
+              name: t("pending.revokeLink.name"),
+              note: t("pending.revokeLink.note"),
+              tag: t("pending.revokeLink.tag"),
+            },
+            {
+              key: "stays",
+              icon: ShieldCheck,
+              name: t("pending.revokeStays.name"),
+              tag: t("pending.revokeStays.tag"),
+            },
+          ]}
+        />
       </Consequences>
       <ConfirmActions>
         <Button variant="ghost" onClick={onClose}>
@@ -198,7 +200,7 @@ function RevokeDialog({
             if (shown !== undefined) onConfirm(shown);
           }}
         >
-          <Trash2 aria-hidden /> {t("pending.revokeAction")}
+          {t("pending.revokeAction")}
         </Button>
       </ConfirmActions>
     </DialogShell>

@@ -3,13 +3,13 @@ import { expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 
 import type { ExtensionPreview } from "#src/api/generated/api.schemas";
-import { BringsList } from "#src/components/extensions/extension-brings";
 import { useBringsOf } from "#src/components/extensions/what-it-brings";
+import { FoldList } from "#src/components/fold-list";
 import { showLanguage } from "#src/i18n/i18n";
 import { emptyPreview } from "#src/test-preview";
 
 function Brings({ preview }: { preview: ExtensionPreview }) {
-  return <BringsList kinds={useBringsOf()(preview)} />;
+  return <FoldList groups={useBringsOf()(preview)} />;
 }
 
 it("says the workflows a module brings, what starts each, and which starts by itself", async () => {
@@ -21,6 +21,7 @@ it("says the workflows a module brings, what starts each, and which starts by it
     event: null,
     schedule: { cron, timezone },
     added: true,
+    drawn: null,
   });
   const preview = {
     ...emptyPreview,
@@ -33,6 +34,7 @@ it("says the workflows a module brings, what starts each, and which starts by it
         event: "Payment received",
         schedule: null,
         added: true,
+        drawn: null,
       },
       at("src/retry.workflow.ts", "Retry the failed payments", "0 8 * * *", "UTC"),
       at("src/sweep.workflow.ts", "Sweep", "*/12 * * * *", "Europe/Paris"),

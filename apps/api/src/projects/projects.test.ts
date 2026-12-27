@@ -2169,7 +2169,7 @@ describe("the projects of the platform and their environments", () => {
       return row;
     }
 
-    it("keeps the icon and the colour of a project and of an environment, changed or taken away", async () => {
+    it("keeps the icon and the colour of a project, changed or taken away, and gives an environment those of its kind", async () => {
       const created = await projectWith(
         { name: "Boutique", icon: "store", color: "teal", applications: [webApp("site", "Site")] },
         {
@@ -2182,7 +2182,7 @@ describe("the projects of the platform and their environments", () => {
       const environment = stagingOf(created);
       const site = idOf(created, "site");
       expect(created).toMatchObject({ icon: "store", color: "teal" });
-      expect(created.environments[2]).toMatchObject({ icon: "shield", color: "pink" });
+      expect(created.environments[2]).toMatchObject({ icon: "flask-conical", color: "amber" });
 
       // Left out, they stay; null, they go.
       const { body: renamed } = await api()
@@ -2210,9 +2210,9 @@ describe("the projects of the platform and their environments", () => {
 
       expect(renamed).toMatchObject({ icon: "store", color: "teal" });
       expect(cleared).toMatchObject({ icon: null, color: "violet" });
-      expect(kept).toMatchObject({ icon: "shield", color: "pink" });
-      expect(changed).toMatchObject({ icon: "rocket", color: null });
-      expect(added).toMatchObject({ icon: "rocket", color: "amber" });
+      expect(kept).toMatchObject({ icon: "flask-conical", color: "amber" });
+      expect(changed).toMatchObject({ icon: "flask-conical", color: "amber" });
+      expect(added).toMatchObject({ icon: "rocket", color: "pink" });
     });
 
     it("refuses an icon or a colour the console does not have", async () => {
@@ -11418,7 +11418,6 @@ describe("the test mode of an environment, relayed by the platform", () => {
   });
 
   it("relays each route to the API of Dev, with its key, its method and its body, and answers as it did", async () => {
-    const breakpoints = { breakpoints: [{ workflow: "ship-order", step: "label" }] };
     const emissions = {
       emissions: [
         {
@@ -11442,10 +11441,7 @@ describe("the test mode of an environment, relayed by the platform", () => {
       ms: 12,
     };
     devAnswers = {
-      "GET /admin/v1/test/breakpoints": { status: 200, body: breakpoints },
-      "PUT /admin/v1/test/breakpoints": { status: 200, body: breakpoints },
       "POST /admin/v1/test/runs": { status: 201, body: { id: RUN } },
-      [`POST /admin/v1/test/runs/${RUN}/resume`]: { status: 204 },
       [`POST /admin/v1/test/runs/${RUN}/advance`]: { status: 204 },
       "GET /admin/v1/test/events": { status: 200, body: emissions },
       "POST /admin/v1/test/events": { status: 201, body: { id: EMISSION } },
@@ -11453,10 +11449,6 @@ describe("the test mode of an environment, relayed by the platform", () => {
       "POST /admin/v1/test/request": { status: 200, body: answer },
     };
 
-    expect((await api().get(testOf("dev", "breakpoints")).expect(200)).body).toEqual(breakpoints);
-    expect(
-      (await api().put(testOf("dev", "breakpoints")).send(breakpoints).expect(200)).body,
-    ).toEqual(breakpoints);
     expect(
       (
         await api()
@@ -11465,10 +11457,6 @@ describe("the test mode of an environment, relayed by the platform", () => {
           .expect(201)
       ).body,
     ).toEqual({ id: RUN });
-    await api()
-      .post(testOf("dev", `runs/${RUN}/resume`))
-      .send({ step: true })
-      .expect(204);
     await api()
       .post(testOf("dev", `runs/${RUN}/advance`))
       .expect(204);
@@ -11495,24 +11483,11 @@ describe("the test mode of an environment, relayed by the platform", () => {
 
     const bearer = `Bearer ${DEV_KEY}`;
     expect(devReceived).toEqual([
-      { method: "GET", path: "/admin/v1/test/breakpoints", authorization: bearer },
-      {
-        method: "PUT",
-        path: "/admin/v1/test/breakpoints",
-        authorization: bearer,
-        body: breakpoints,
-      },
       {
         method: "POST",
         path: "/admin/v1/test/runs",
         authorization: bearer,
         body: { workflow: "ship-order", input: { order: 7 } },
-      },
-      {
-        method: "POST",
-        path: `/admin/v1/test/runs/${RUN}/resume`,
-        authorization: bearer,
-        body: { step: true },
       },
       {
         method: "POST",
@@ -12394,6 +12369,8 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         .send({ name: "mcp/orders", from: "dev" })
         .expect(201);
       await change(id, "mcp/orders", { "orders.md": "orders\n" }, "Add orders");
+      const checks = await executor.startChecks(id, "mcp/orders");
+      Object.assign(checks, { status: "passed", commit: head(id, "mcp/orders") });
       answered(await merge(id, "mcp/orders", "dev"), 200);
     } finally {
       asKey.mockRestore();
@@ -12757,6 +12734,10 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     expect(body.problems.join()).toMatch(
       /needs auth.user@1, which no extension of the project gives/,
     );
+    // Each sentence comes with its code, so that the console says it in its language.
+    expect(body.said).toContainEqual(
+      expect.objectContaining({ message: expect.objectContaining({ code: "noGiver" }) }),
+    );
     // A lock that cannot be read is said as a problem, not a failure.
     together.mockResolvedValue({ content: "{ not json", conflicts: 0 });
     const broken = await check().expect(200);
@@ -12904,6 +12885,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         head: at,
         commits: { total: 0, items: [] },
         drafts: 0,
+        draftPaths: [],
       });
       expect((await remove(id, "panier").expect(200)).body).toEqual({
         name: "panier",
@@ -12931,6 +12913,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       expect((await preview(id, "essai").expect(200)).body).toMatchObject({
         commits: { total: 1, items: [{ subject: "feat: essai", author: ada }] },
         drafts: 1,
+        draftPaths: ["notes.md"],
       });
       expect((await remove(id, "essai").expect(409)).body.problem).toBe("branch_not_merged");
       expect(head(id, "essai")).not.toBeNull();

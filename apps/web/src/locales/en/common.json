@@ -274,5 +274,7 @@
     "requested": "Asked",
     "installed": "In the project",
     "state": "State"
-  }
+  },
+  "toLookAt_one": "{{count}} to look at",
+  "toLookAt_other": "{{count}} to look at"
 }

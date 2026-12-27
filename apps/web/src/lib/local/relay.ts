@@ -20,7 +20,7 @@ import {
 // (@repo/environment-reader), and the project on this machine called by this browser with the key
 // it keeps. Neither the data of Local nor its key reach the server of the tool.
 import {
-  type AdminApp,
+  actOnPersonSchema,
   adminCallProblemsSchema,
   adminCallsSchema,
   adminDeletedSchema,
@@ -49,11 +49,11 @@ import {
   adminWorkflowEnabledSchema,
   callProblemsQuerySchema,
   deleteRowsSchema,
-  type EnvironmentHealth,
   FAILED_DEPENDENCY,
   filtersUseIn,
   insertRowSchema,
   insertRowsSchema,
+  personExtensionsQuerySchema,
   rankedStatsQuerySchema,
   rowsQuerySchema,
   RUN_SORTS,
@@ -61,11 +61,9 @@ import {
   statsQuerySchema,
   stepStatsQuerySchema,
   tableNameSchema,
-  testBreakpointsSchema,
   testEmissionsQuerySchema,
   testEmitEventSchema,
   testRequestSchema,
-  testResumeRunSchema,
   testStartRunSchema,
   updateRowSchema,
   workflowEnabledBodySchema,
@@ -74,7 +72,9 @@ import {
 import { hashKey, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { z } from "zod";
 
+import { forgetPlans, keepHealth, keepPlan, keptPlan } from "#src/lib/local/kept";
 import { localKey, onLocalKeys } from "#src/lib/local/key";
+import { localAction, localPersonExtensions } from "#src/lib/local/person-extensions";
 
 /** The most runs a page asks for, as the API of the tool allows. */
 const MAX_RUNS_PER_PAGE = 100;
@@ -157,77 +157,6 @@ function listed(signal: AbortSignal | null | undefined) {
       resolve();
     });
   });
-}
-
-const PLAN_PREFIX = "neithly-studio.local-plan";
-const HEALTH_PREFIX = "neithly-studio.local-health";
-
-/**
- * The last health of Local in which its runs were read, kept in this browser: what the dashboard
- * shows, greyed, while the project on this machine is not started.
- */
-export function lastLocalHealth(environmentId: string): EnvironmentHealth | null {
-  try {
-    return JSON.parse(
-      window.localStorage.getItem(`${HEALTH_PREFIX}.${environmentId}`) ?? "null",
-    ) as EnvironmentHealth | null;
-  } catch {
-    return null;
-  }
-}
-
-function keepHealth(environmentId: string, health: EnvironmentHealth) {
-  if (health.environment.state !== "up") {
-    return;
-  }
-  try {
-    window.localStorage.setItem(`${HEALTH_PREFIX}.${environmentId}`, JSON.stringify(health));
-  } catch {
-    // This browser keeps nothing: nothing to show greyed.
-  }
-}
-
-/** A description an app of Local gave, at the address it answered at, and when. */
-interface KeptPlan {
-  url: string;
-  app: AdminApp;
-  at: string;
-}
-
-/** The descriptions this browser keeps, by deployment: read from its storage once, then here. */
-const plans = new Map<string, KeptPlan | null>();
-
-function storedPlan(deploymentId: string) {
-  if (!plans.has(deploymentId)) {
-    let kept: KeptPlan | null = null;
-    try {
-      kept = JSON.parse(
-        window.localStorage.getItem(`${PLAN_PREFIX}.${deploymentId}`) ?? "null",
-      ) as KeptPlan | null;
-    } catch {
-      // This browser keeps nothing, or something that is no description: none kept.
-    }
-    plans.set(deploymentId, kept);
-  }
-  return plans.get(deploymentId) ?? null;
-}
-
-/** The last description an app of Local gave, kept in this browser while it is at that address. */
-function keptPlan(deploymentId: string, url: string) {
-  const kept = storedPlan(deploymentId);
-  return Promise.resolve(kept?.url === url ? { plan: kept.app, readAt: new Date(kept.at) } : null);
-}
-
-function keepPlan(deploymentId: string, url: string, app: AdminApp) {
-  // Called once per read of the description: the reader keeps it only when it was read anew.
-  const kept = { url, app, at: new Date().toISOString() };
-  plans.set(deploymentId, kept);
-  try {
-    window.localStorage.setItem(`${PLAN_PREFIX}.${deploymentId}`, JSON.stringify(kept));
-  } catch {
-    // This browser keeps nothing: the plan is read again.
-  }
-  return Promise.resolve();
 }
 
 /**
@@ -447,7 +376,7 @@ const OF_ITSELF = {
 
 /** The routes of the test mode of an API (`TestModeController` of the API of the tool). */
 const TEST_ROUTE =
-  /\/projects\/([0-9a-f-]{36})\/environments\/([0-9a-f-]{36})\/applications\/([0-9a-f-]{36})\/test\/(breakpoints|runs|runs\/([0-9a-f-]{36})\/(resume|advance)|events|reset|request)$/;
+  /\/projects\/([0-9a-f-]{36})\/environments\/([0-9a-f-]{36})\/applications\/([0-9a-f-]{36})\/test\/(runs|runs\/([0-9a-f-]{36})\/advance|events|reset|request)$/;
 
 /**
  * A route of the test mode of an API of Local, as the API of the tool answers it for Dev: the
@@ -465,29 +394,8 @@ async function testAnswer(
   const call = <T>(fn: (target: AdminTarget) => Promise<T>) =>
     reader.test(params, applicationId, fn);
   const write = { timeoutMs: TEST_TIMEOUT_MS };
-  const run = /^runs\/([^/]+)\/(resume|advance)$/.exec(route);
-  switch (`${method} ${run ? `runs/:runId/${run[2]}` : route}`) {
-    case "GET breakpoints":
-      return json(
-        200,
-        await call((target) =>
-          admin.test(target, "breakpoints", { schema: testBreakpointsSchema }),
-        ),
-      );
-    case "PUT breakpoints": {
-      const given = testBreakpointsSchema.parse(jsonOf(body));
-      return json(
-        200,
-        await call((target) =>
-          admin.test(target, "breakpoints", {
-            method: "PUT",
-            body: given,
-            schema: testBreakpointsSchema,
-            ...write,
-          }),
-        ),
-      );
-    }
+  const run = /^runs\/([^/]+)\/advance$/.exec(route);
+  switch (`${method} ${run ? "runs/:runId/advance" : route}`) {
     case "POST runs": {
       const given = testStartRunSchema.parse(jsonOf(body));
       return json(
@@ -501,11 +409,6 @@ async function testAnswer(
           }),
         ),
       );
-    }
-    case "POST runs/:runId/resume": {
-      const given = testResumeRunSchema.parse(jsonOf(body) ?? {});
-      await call((target) => admin.test(target, route, { method: "POST", body: given, ...write }));
-      return new Response(null, { status: 204 });
     }
     case "POST runs/:runId/advance":
       await call((target) => admin.test(target, route, { method: "POST", ...write }));
@@ -615,6 +518,10 @@ const WRITES = {
 
 type WriteMethod = keyof typeof WRITES;
 
+/** What the extensions of an environment know of a person, and their actions on them (ADR 0100). */
+const PERSON_ROUTE =
+  /\/projects\/([0-9a-f-]{36})\/environments\/([0-9a-f-]{36})\/people\/(extensions|actions)$/;
+
 const isWrite = (method: string): method is WriteMethod => Object.hasOwn(WRITES, method);
 
 /** The JSON a request of the generated client sends; none for a body that is not. */
@@ -705,6 +612,31 @@ export async function localAnswer(
         action.slice(4),
         options.body,
       );
+    } catch (error) {
+      return answerOf(error);
+    }
+  }
+  const [, project, environment, ofPerson] = PERSON_ROUTE.exec(address.pathname) ?? [];
+  if (project !== undefined && environment !== undefined) {
+    await listed(options.signal);
+    const local = registry.get(environment);
+    if (!local) return undefined;
+    const ids = { projectId: project, environmentId: environment };
+    const asked = {
+      ...local,
+      admin,
+      call: <T>(applicationId: string, ask: (target: AdminTarget) => Promise<T>) =>
+        reader.application(ids, applicationId, ask),
+    };
+    try {
+      if (ofPerson === "extensions" && method === "GET") {
+        const { id } = personExtensionsQuerySchema.parse(Object.fromEntries(address.searchParams));
+        return json(200, await localPersonExtensions(asked, id));
+      }
+      if (ofPerson === "actions" && method === "POST") {
+        return json(200, await localAction(asked, actOnPersonSchema.parse(jsonOf(options.body))));
+      }
+      return undefined;
     } catch (error) {
       return answerOf(error);
     }
@@ -928,7 +860,7 @@ export function forgetLocalHealth(environmentId: string) {
 export function forgetLocal() {
   registry.clear();
   unlisted ??= waitingForList();
-  plans.clear();
+  forgetPlans();
   // Others in their place, rather than emptied: a read on its way goes on in those it began with,
   // and the next ones never share what it asks then.
   ({ admin, reader } = localReaders());

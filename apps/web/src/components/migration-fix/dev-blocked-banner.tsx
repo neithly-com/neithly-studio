@@ -55,9 +55,9 @@ export function DevBlockedBanner() {
     <div
       role="alert"
       aria-label={t("blocked.label", { environment: environment.name })}
-      className="border-warning/40 bg-warning/10 flex flex-wrap items-center gap-3 border-b px-4 py-2 text-sm md:px-6"
+      className="flex flex-wrap items-center gap-3 border-b border-status-waiting/40 bg-status-waiting/10 px-4 py-2 text-sm md:px-6"
     >
-      <TriangleAlert aria-hidden className="text-warning size-4 flex-none" />
+      <TriangleAlert aria-hidden className="size-4 flex-none text-status-waiting" />
       <p className="min-w-0 flex-1">
         {t(refused.count === 0 ? "blocked.statementBlocked" : "blocked.text", {
           environment: environment.name,

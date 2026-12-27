@@ -2,12 +2,8 @@ import { Dialog } from "@base-ui/react/dialog";
 import { type ReactNode, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
+import { type FoldItem, FoldLines } from "#src/components/fold-list";
 import { errorMessage, FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
@@ -16,19 +12,21 @@ import { InlineCode } from "#src/components/ui/inline-code";
 import { Input } from "#src/components/ui/input";
 
 /**
- * A confirmation that waits for the name of what it touches, in one step: what changes, what
- * stays, then the name. For a deletion of the tool itself, in two steps, `ConfirmDeletion`.
+ * A confirmation that waits for the name of what it touches, in one step: what changes and what
+ * stays, as plain lines under an optional sentence (`FoldLines`), then the name, where the place is a protected one (`asksName`). For a deletion of the tool itself, in two steps, `ConfirmDeletion`.
  */
 export function TypedConfirmation({
   open,
   onClose,
   title,
   name,
-  risk,
-  lostTitle,
-  lost,
-  kept,
+  tone = "lost",
+  intro,
+  lines,
+  asksName = true,
   action,
+  failureSaid = errorMessage,
+  finalFocus,
   onConfirm,
 }: {
   open: boolean;
@@ -36,19 +34,27 @@ export function TypedConfirmation({
   title: string;
   /** What is typed, with its capitals. */
   name: string;
-  risk: "lost" | "warning";
-  lostTitle: string;
-  lost: ReactNode | ReactNode[];
-  kept: ReactNode;
+  /** Whether something is lost, a red button, or only opened, a plain one. */
+  tone?: "lost" | "warning";
+  /** A sentence before the lines, when they do not say it all. */
+  intro?: string;
+  /** What changes and what stays, one line each with what becomes of it as its tag. */
+  lines: readonly FoldItem[];
+  asksName?: boolean;
   action: ReactNode;
   /** A refusal keeps the dialog open and says why. */
   onConfirm: () => Promise<void> | void;
+  /** What a refusal says, when it is more than the words of the API. */
+  failureSaid?: (error: unknown) => string;
+  /** What takes the focus once closed, when what opened it may be gone. */
+  finalFocus?: Parameters<typeof DialogShell>[0]["finalFocus"];
 }) {
-  const { t } = useTranslation(["environments", "common", "shell"]);
+  const { t } = useTranslation(["environments", "common"]);
   const id = useId();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const ready = !busy && (!asksName || typed === name);
   const close = () => {
     setTyped("");
     setFailure(undefined);
@@ -61,7 +67,7 @@ export function TypedConfirmation({
       await onConfirm();
       close();
     } catch (error) {
-      setFailure(errorMessage(error));
+      setFailure(failureSaid(error));
     } finally {
       setBusy(false);
     }
@@ -70,6 +76,7 @@ export function TypedConfirmation({
     <DialogShell
       alert
       open={open}
+      finalFocus={finalFocus}
       onOpenChange={(next) => {
         if (!next && !busy) {
           close();
@@ -84,46 +91,46 @@ export function TypedConfirmation({
           event.preventDefault();
           // In a portal, but React bubbles it through the tree: not to the form of the page.
           event.stopPropagation();
-          if (typed === name && !busy) {
-            void confirm();
-          }
+          if (ready) void confirm();
         }}
       >
-        <ConfirmHeading title={title} target={name} risk={risk} />
+        <ConfirmHeading plain title={title} target={name} />
         <Consequences>
-          <Consequence tone="lost" title={lostTitle}>
-            {lost}
-          </Consequence>
-          <Consequence tone="kept" title={t("shell:confirmation.kept")}>
-            {kept}
-          </Consequence>
+          {intro !== undefined && <p className="text-sm text-muted-foreground">{intro}</p>}
+          <FoldLines items={lines} />
         </Consequences>
-        <Field>
-          <FieldLabel htmlFor={`${id}-name`}>
-            <span>
-              <Trans
-                t={t}
-                i18nKey="typed.label"
-                values={{ name }}
-                components={{ code: <InlineCode /> }}
-              />
-            </span>
-          </FieldLabel>
-          <Input
-            id={`${id}-name`}
-            value={typed}
-            placeholder={name}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(event) => setTyped(event.target.value)}
-          />
-        </Field>
+        {asksName && (
+          <Field>
+            <FieldLabel htmlFor={`${id}-name`}>
+              <span>
+                <Trans
+                  t={t}
+                  i18nKey="typed.label"
+                  values={{ name }}
+                  components={{ code: <InlineCode /> }}
+                />
+              </span>
+            </FieldLabel>
+            <Input
+              id={`${id}-name`}
+              value={typed}
+              placeholder={name}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => setTyped(event.target.value)}
+            />
+          </Field>
+        )}
         {failure !== undefined && <FormError message={failure} />}
         <ConfirmActions>
           <Dialog.Close render={<Button variant="ghost" />} disabled={busy}>
             {t("common:actions.cancel")}
           </Dialog.Close>
-          <Button type="submit" variant="destructive" disabled={typed !== name || busy}>
+          <Button
+            type="submit"
+            variant={tone === "lost" ? "destructive" : "default"}
+            disabled={!ready}
+          >
             {action}
           </Button>
         </ConfirmActions>

@@ -494,9 +494,7 @@ describe("the page of an application", () => {
       .element(
         screen
           .getByRole("alertdialog")
-          .getByText(
-            "Ses fichiers restent dans les changements de leur branche, où les abandonner.",
-          ),
+          .getByText("Dans les changements de leur branche, où vous pouvez les abandonner."),
       )
       .toBeVisible();
   });
@@ -1066,9 +1064,7 @@ describe("the page of an application", () => {
 
     await expect.element(screen.getByText("API · FastAPI")).toBeVisible();
     // It runs no workflow: nothing to count, and nothing said unreadable (#606).
-    await expect
-      .element(screen.getByText("Elle ne lance aucun workflow : elle n'a pas de runs à compter."))
-      .toBeVisible();
+    await expect.element(screen.getByText("Aucun workflow dans cette application.")).toBeVisible();
     expect(screen.getByText(/sa description ne se lit pas/).elements()).toEqual([]);
     await expect.element(screen.getByText("apps/api", { exact: true })).toBeVisible();
     // Its overview, rather than a tab it has not.

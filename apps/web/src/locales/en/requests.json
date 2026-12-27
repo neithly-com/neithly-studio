@@ -7,6 +7,8 @@
     "type": "Type {{name}}.",
     "typeCapitals_one": "Type {{name}}, with its capital letter.",
     "typeCapitals_other": "Type {{name}}, with its capital letters.",
+    "points_one": "{{count, number}} point to settle. You can also merge and settle it after.",
+    "points_other": "{{count, number}} points to settle. You can also merge and settle them after.",
     "commits_one": "{{count, number}} commit goes into {{target}}.",
     "commits_other": "{{count, number}} commits go into {{target}}.",
     "confirm": "{{target}} is the branch of {{environment}}. To confirm, type the name of the environment: <b>{{environment}}</b>",
@@ -19,8 +21,7 @@
     "failed": "The two branches could not be compared: the execution server did not respond.",
     "conflicts": "Files in conflict",
     "writing": {
-      "migrations": "The tool is updating the migrations of {{branch}}: the merge waits until it is done, and the page will refresh on its own.",
-      "lockfile": "The tool is updating the package versions of {{branch}}: the page will refresh on its own."
+      "migrations": "The tool is updating the migrations of {{branch}}: the merge waits until it is done, and the page will refresh on its own."
     }
   },
   "files": {
@@ -54,26 +55,31 @@
     "marked_one": "{{branch}} still holds conflict marks in {{count, number}} file",
     "marked_other": "{{branch}} still holds conflict marks in {{count, number}} files",
     "markedWhy": "Merging would put them in {{target}}, whose code could no longer be read. Settle them on {{source}}, then merge.",
-    "markedList": "Files that still hold conflict marks",
-    "checks": "The checks of {{branch}} failed",
-    "checksAt": "The step failed: {{step}}. The merge brings this code into {{target}} all the same.",
+    "checks": "Checks failed",
+    "checksAt": "Step {{step}}",
     "checksAlone": "The merge brings this code into {{target}} all the same.",
     "migration": "A migration does not apply",
     "migrationLine": "{{path}} stops with: {{message}}",
     "rows": "The merge brings migrations that may fail on the rows of {{target}}",
     "rowsLost": "The merge brings migrations that delete data from {{target}}",
-    "rowsList": "Changes the migrations make to the rows",
     "migrationUnknown": "The migrations could not be tried",
     "migrationUnknownLine": "Whether they apply to a database could not be told: they may stop the deploy of {{target}}.",
-    "extensions": "The merge leaves extensions of {{target}} that contradict each other",
     "extensionsConflict": "The lock files of the extensions conflict",
     "extensionsConflictLine": "Git could not put the lock files of both branches together: settle them in the editor, or the extensions of {{target}} may disagree.",
-    "extensionsWhy": "Each branch is valid on its own, not together. Before merging, settle it on {{source}}: put back the extension that one branch removed, or remove the one that needs it."
+    "extensionsWhy": "Each branch is valid on its own, not together. Settle it on {{source}} before merging.",
+    "groupLost": "Data deleted",
+    "groupSql": "SQL to read again",
+    "groupRows": "Rows that may fail",
+    "settle": "To settle",
+    "see": "See"
   },
   "fix": {
     "lacks": "{{name}} needs {{lacks}}, which {{source}} no longer has.",
-    "keepTitle": "Keep {{name}}",
-    "keepBody": "Puts it back as drafts of {{source}}. You read them, commit, then merge.",
+    "keepTitle": "Put {{name}} back in the project",
+    "keepBody": "The extension comes back as drafts of {{source}}. You read them, commit, then merge.",
+    "settle": "Settle",
+    "keepShort": "Put back",
+    "removeShort": "Remove",
     "keepAction": "Put {{name}} back",
     "removeTitle": "Remove {{name}} too",
     "removeBody": "Brings {{target}} into {{source}} first, then writes the removal as drafts of {{source}}. {{target}} is never broken.",

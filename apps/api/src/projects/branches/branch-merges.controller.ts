@@ -19,6 +19,8 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import {
+  type AskedMerge,
+  askedMergeSchema,
   type BranchPair,
   branchComparisonSchema,
   branchMergeSchema,
@@ -26,8 +28,6 @@ import {
   extensionCheckSchema,
   mergeConflictSchema,
   mergeConflictsSchema,
-  type MergeRequestBody,
-  mergeMergeRequestSchema,
   migrationCheckSchema,
   type ProjectParams,
   projectParamsSchema,
@@ -41,6 +41,7 @@ import { z } from "zod";
 
 import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { BranchMergesService } from "#src/projects/branches/branch-merges.service";
+import { Confirmations } from "#src/projects/confirmations/confirmations.service";
 import { commitAuthorOf } from "#src/projects/repository/commit-author";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 import { Route } from "#src/routes/route";
@@ -84,7 +85,10 @@ const OnTheMerges = () =>
 @UseFilters(ExecutorErrorFilter)
 @Controller("projects/:projectId/branch-merges")
 export class BranchMergesController {
-  constructor(@Inject(BranchMergesService) private readonly merges: BranchMergesService) {}
+  constructor(
+    @Inject(BranchMergesService) private readonly merges: BranchMergesService,
+    @Inject(Confirmations) private readonly confirmations: Confirmations,
+  ) {}
 
   /** What merging `source` into `target` would do and bring now: commits, files and migrations. */
   @Route.get("comparison", {
@@ -143,8 +147,12 @@ export class BranchMergesController {
     return this.merges.conflict(projectId, source, target, path);
   }
 
-  /** Settles them all by a merge commit of `target` on `source`: the merge is then a fast-forward. */
+  /**
+   * Settles them all by a merge commit of `target` on `source`: the merge is then a fast-forward.
+   * Not for an API key (ADR 0111): the commit holds texts typed here, that no check has read.
+   */
   @Route.post("conflicts", {
+    noKeys: true,
     returns: { schema: resolvedConflictsSchema, id: "ResolvedConflicts" },
   })
   @OnTheMerges()
@@ -165,16 +173,17 @@ export class BranchMergesController {
   mergeBranches(
     @Param({ schema: projectParamsSchema }) { projectId }: ProjectParams,
     @Query({ schema: branchPairSchema }) { source, target }: BranchPair,
-    @Body({ schema: mergeMergeRequestSchema }) body: MergeRequestBody,
+    @Body({ schema: askedMergeSchema }) body: AskedMerge,
     @Req() request: SignedInRequest,
   ) {
-    return this.merges.merge(
-      projectId,
-      source,
-      target,
-      body,
-      commitAuthorOf(request),
-      request.viaKey === true,
+    return this.confirmations.through(
+      request,
+      { projectId, ...body },
+      {
+        act: (by, key) =>
+          this.merges.merge(projectId, source, target, body, commitAuthorOf(by), key),
+        resultOf: ({ commit }) => ({ commit }),
+      },
     );
   }
 }

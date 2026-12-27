@@ -7,6 +7,7 @@ import {
   workflowEnabledBodySchema,
 } from "./admin";
 import {
+  connectionTestSchema,
   createApplicationSchema,
   createProjectSchema,
   newSavedViewSchema,
@@ -108,3 +109,5 @@ export type ProjectImage = z.output<typeof projectImageSchema>;
 
 /** What turns a workflow of an API of an environment on or off. */
 export type WorkflowEnabledBody = z.output<typeof workflowEnabledBodySchema>;
+
+export type ConnectionTest = z.output<typeof connectionTestSchema>;

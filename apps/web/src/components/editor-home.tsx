@@ -1,16 +1,7 @@
 import { kindOfPath } from "@repo/element-index";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-  BookOpen,
-  GitBranch,
-  GitBranchPlus,
-  GitCommitHorizontal,
-  SquareFunction,
-  Table,
-  Workflow,
-  Zap,
-} from "lucide-react";
+import { BookOpen, GitBranchPlus } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
@@ -23,8 +14,6 @@ import {
   useReadRepositoryFiles,
 } from "#src/api/generated/api";
 import type { DraftsDraftsItem, Job, Project } from "#src/api/generated/api.schemas";
-import { BranchMenu } from "#src/components/branch-menu";
-import { running, STEP_NAMES } from "#src/components/checks-status";
 import { Consequence } from "#src/components/confirmation";
 import { docPagesOf, filesWithDrafts } from "#src/components/documentation/pages";
 import { KIND_WORDS } from "#src/components/element-heading";
@@ -32,6 +21,7 @@ import { ElementIndexPanel } from "#src/components/element-index";
 import { fileIconOf } from "#src/components/file-explorer";
 import { FormError } from "#src/components/form";
 import { GoneBranchDrafts } from "#src/components/gone-branch-drafts";
+import { running, STEP_NAMES } from "#src/components/job-words";
 import { Loading } from "#src/components/load-state";
 import { NewApplicationDialog } from "#src/components/new-application-dialog";
 import { PageHeading } from "#src/components/page-heading";
@@ -40,22 +30,20 @@ import { repositoryRefusal } from "#src/components/repository-settings";
 import { JobStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
-import { Kbd } from "#src/components/ui/kbd";
 import { textLink } from "#src/components/ui/text-link";
 import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { statusOf } from "#src/lib/api-error";
 import { fileName, folderOf } from "#src/lib/editor/files";
-import { listOf } from "#src/lib/format";
 import { overviewLink, projectEditorLink } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
 import { useCanWrite } from "#src/lib/rights";
-import { keyLabel, KEYMAP, type Shortcut } from "#src/lib/ui/keymap";
 import { cn } from "#src/lib/utils";
 
-// The home of the editor, when no file is open (mockup V3-accueil, P18 of the big test): the
-// branch, what waits to be committed, the files opened last, what one can create, the keys to
-// know; then the elements of the branch and what is wrong with them.
+// The home of the editor, when no file is open (mockup V3-accueil, P18 of the big test, cut down
+// in December 2026): the state of Dev and of the checks, the files opened last and the
+// documentation, then what is wrong with the elements. The branch, the changes, what one can
+// create and the list of elements are in the explorer beside it.
 
 const CARD = "flex flex-col gap-3 rounded-xl border bg-card p-4";
 
@@ -93,22 +81,6 @@ function useStillThere(
   });
 }
 const ROW_LINK = "flex rounded-md px-2 py-1.5 transition-colors hover:bg-muted";
-
-const LETTERS = { added: "A", modified: "M", deleted: "D" } as const;
-const LETTER_COLORS = {
-  added: "text-status-completed",
-  modified: "text-status-waiting",
-  deleted: "text-destructive",
-} as const;
-
-/** The keys the home recalls, each said in a few words; the others are under « ? ». */
-const KEYS = [
-  { shortcut: KEYMAP.palette, name: "palette" },
-  { shortcut: KEYMAP.searchFiles, name: "search" },
-  { shortcut: KEYMAP.explorer, name: "explorer" },
-  { shortcut: KEYMAP.save, name: "save" },
-  { shortcut: KEYMAP.shortcuts, name: "all" },
-] as const satisfies { shortcut: Shortcut; name: string }[];
 
 /** The icon of a file, as the explorer draws it. */
 function iconOf(path: string) {
@@ -472,15 +444,9 @@ export function EditorHome({
   workspace,
   branch,
   drafts,
-  draftsFailed,
   protectedBy,
   creationRefused,
   onBranch,
-  onChanges,
-  onNewWorkflow,
-  onNewFunction,
-  onNewEvent,
-  onNewTable,
   onNewPage,
   onRetire,
 }: {
@@ -489,17 +455,10 @@ export function EditorHome({
   branch: string;
   /** The drafts of the branch; undefined until they are read. */
   drafts: readonly DraftsDraftsItem[] | undefined;
-  /** Why the drafts could not be read. */
-  draftsFailed: string | undefined;
   /** The protected environment whose branch this is: read only. */
   protectedBy: string | undefined;
   creationRefused: boolean;
   onBranch: (branch: string) => void;
-  onChanges: () => void;
-  onNewWorkflow: () => void;
-  onNewFunction: () => void;
-  onNewEvent: () => void;
-  onNewTable: () => void;
   /** « Nouvelle page » of the documentation (#566). */
   onNewPage: () => void;
   /** « Retirer » a version kept beside its workflow: its deletion asked, then a draft. */
@@ -511,16 +470,6 @@ export function EditorHome({
   const [creatingApplication, setCreatingApplication] = useState(false);
   const opened = usePreference((preferences) => preferences.recentFiles[project.id]) ?? NO_FILES;
   const recent = useStillThere(project.id, branch, opened, drafts);
-  const following = project.environments
-    .filter((environment) => environment.branch === branch)
-    .map((environment) => environment.name);
-  const notes = [
-    branch === workspace.defaultBranch ? t("branch.repositoryDefault") : undefined,
-    following.length > 0 ? t("branch.followed", { environments: listOf(following) }) : undefined,
-    protectedBy && canWrite ? t("branch.locked") : undefined,
-  ].filter((note) => note !== undefined);
-  const note = notes.join(" · ");
-  const branchId = useId();
   // The environment the tool deploys itself (ADR 0020), whatever branch it runs.
   const dev = project.environments.find((environment) => environment.deployedByTool);
   // The branch Dev follows, when the repository has none of that name (an imported one).
@@ -533,10 +482,7 @@ export function EditorHome({
     // A page to read, in a column in the middle of the pane, in two columns when it is wide.
     <div className="@container/home">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 p-6">
-        <div className="flex flex-col gap-1">
-          <PageHeading>{t("common:nav.editor")}</PageHeading>
-          <p className="text-sm text-muted-foreground">{t("home.hint")}</p>
-        </div>
+        <PageHeading>{t("common:nav.editor")}</PageHeading>
 
         {project.applications.length === 0 && canWrite && (
           <Card title={t("home.noApplication.title")}>
@@ -559,39 +505,6 @@ export function EditorHome({
           </Card>
         )}
 
-        {/* The branch, across the columns: its button goes under what it says in a narrow pane. */}
-        <section
-          aria-labelledby={branchId}
-          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card p-4"
-        >
-          <span
-            aria-hidden
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted text-muted-foreground"
-          >
-            <GitBranch className="size-4" />
-          </span>
-          <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
-            <h2 id={branchId} className="text-sm font-semibold">
-              <Trans
-                t={t}
-                i18nKey="branch.titled"
-                values={{ branch }}
-                components={{ code: <span className="font-mono font-medium break-all" /> }}
-              />
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              {note ? note.charAt(0).toUpperCase() + note.slice(1) : t("branch.unfollowed")}
-            </p>
-          </div>
-          <BranchMenu
-            change
-            project={project}
-            workspace={workspace}
-            branch={branch}
-            onBranch={onBranch}
-          />
-        </section>
-
         <WritersOnly>
           <GoneBranchDrafts
             project={project}
@@ -602,87 +515,22 @@ export function EditorHome({
 
         {/* Cards side by side share a height: the two columns stay level. */}
         <div className="grid gap-4 @2xl/home:grid-cols-2">
-          {(canWrite || drafts === undefined || drafts.length > 0) && (
-            <Card
-              title={
-                drafts === undefined
-                  ? t("home.changes.title")
-                  : t("home.changes.counted", { count: drafts.length })
-              }
-            >
-              {drafts === undefined ? (
-                // Not read is not none.
-                draftsFailed ? (
-                  <FormError message={draftsFailed} />
-                ) : (
-                  <p className="text-sm text-muted-foreground">{t("drafts.reading")}</p>
-                )
-              ) : drafts.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t("home.changes.none")}</p>
-              ) : (
-                <>
-                  <ul className="-mx-2 flex flex-col gap-0.5">
-                    {drafts.map((draft) => (
-                      <li key={draft.path}>
-                        <Link
-                          {...projectEditorLink(project.slug, { branch, path: draft.path })}
-                          title={draft.path}
-                          className={cn(ROW_LINK, "flex-col gap-0.5")}
-                        >
-                          <span className="flex min-w-0 items-center gap-2 text-sm">
-                            <span
-                              aria-hidden
-                              className={cn(
-                                "w-3 shrink-0 font-mono text-xs font-semibold",
-                                LETTER_COLORS[draft.kind],
-                              )}
-                            >
-                              {LETTERS[draft.kind]}
-                            </span>
-                            <span className="sr-only">
-                              {t("common:labelled", {
-                                label: t(`drafts.kinds.${draft.kind}`),
-                                text: "",
-                              })}
-                            </span>
-                            {iconOf(draft.path)}
-                            <span className="min-w-0 truncate font-mono">
-                              {fileName(draft.path)}
-                            </span>
-                            {(draft.stale || draft.conflicted) && (
-                              <span className="ml-auto shrink-0 text-xs text-destructive">
-                                {draft.stale ? t("drafts.stale") : t("drafts.conflicted")}
-                              </span>
-                            )}
-                          </span>
-                          <span className="truncate pl-[2.625rem] font-mono text-xs text-muted-foreground">
-                            {placeOf(draft.path)}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                  <WritersOnly>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="self-start"
-                      disabled={protectedBy !== undefined}
-                      onClick={onChanges}
-                    >
-                      <GitCommitHorizontal aria-hidden /> {t("home.changes.open")}
-                    </Button>
-                  </WritersOnly>
-                </>
-              )}
-            </Card>
-          )}
-
           <Card title={t("common:fields.state")}>
             <dl className="flex flex-col gap-3 text-sm">
               {dev && <DevState project={project} environment={dev} />}
               <ChecksState projectId={project.id} branch={branch} />
             </dl>
+            {missingDevBranch !== undefined && protectedBy !== undefined && (
+              <WritersOnly>
+                <MakeDevBranch
+                  projectId={project.id}
+                  branch={branch}
+                  dev={missingDevBranch}
+                  from={workspace.defaultBranch}
+                  onMade={onBranch}
+                />
+              </WritersOnly>
+            )}
           </Card>
 
           <Card title={t("home.recent.title")}>
@@ -728,64 +576,7 @@ export function EditorHome({
               onNewPage={onNewPage}
             />
           </Card>
-
-          <WritersOnly>
-            <Card title={t("home.create.title")}>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={creationRefused}
-                  onClick={onNewWorkflow}
-                >
-                  <Workflow aria-hidden /> {t("create.workflow")}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={creationRefused}
-                  onClick={onNewFunction}
-                >
-                  <SquareFunction aria-hidden /> {t("create.function")}
-                </Button>
-                <Button variant="outline" size="sm" disabled={creationRefused} onClick={onNewEvent}>
-                  <Zap aria-hidden /> {t("create.event")}
-                </Button>
-                <Button variant="outline" size="sm" disabled={creationRefused} onClick={onNewTable}>
-                  <Table aria-hidden /> {t("create.table")}
-                </Button>
-              </div>
-              <p className="text-xs text-muted-foreground">{t("home.create.hint")}</p>
-              {missingDevBranch !== undefined && protectedBy !== undefined && (
-                <MakeDevBranch
-                  projectId={project.id}
-                  branch={branch}
-                  dev={missingDevBranch}
-                  from={workspace.defaultBranch}
-                  onMade={onBranch}
-                />
-              )}
-            </Card>
-          </WritersOnly>
-
-          {/* A touch screen has no keyboard to learn. */}
-          <Card title={t("home.shortcuts")} className="pointer-coarse:hidden">
-            <dl className="flex flex-col gap-2 text-sm">
-              {KEYS.filter(({ name }) => canWrite || name !== "save").map(({ shortcut, name }) => (
-                <div
-                  key={shortcut.keys}
-                  className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3"
-                >
-                  <dt>
-                    <Kbd>{keyLabel(shortcut.keys)}</Kbd>
-                  </dt>
-                  <dd>{t(`home.keys.${name}`)}</dd>
-                </div>
-              ))}
-            </dl>
-          </Card>
         </div>
-
         <ElementIndexPanel
           project={project}
           branch={branch}

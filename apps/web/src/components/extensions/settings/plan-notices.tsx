@@ -48,10 +48,24 @@ export function PlanConflicts({ preview }: Pick<Said, "preview">) {
 /** What the person should know of the plan, which does not stop it. */
 export function PlanWarnings({ preview, extensionName }: Said) {
   const { say } = useServerMessages();
-  if (preview.warnings.length === 0) return null;
+  // One said beside the route that may replace it is not said again. Once for each: another extension
+  // may have a route of the same name.
+  const warnings = [...preview.warnings];
+  const from = (preview.routeSettings ?? []).flatMap((each) =>
+    each.from === null ? [] : [`${each.extension} ${each.from}`],
+  );
+  for (const each of new Set(from)) {
+    const route = each.slice(each.indexOf(" ") + 1);
+    const said = preview.said.find(
+      ({ message }) => message.code === "overrideGone" && message["route"] === route,
+    );
+    const at = said === undefined ? -1 : warnings.indexOf(said.text);
+    if (at !== -1) warnings.splice(at, 1);
+  }
+  if (warnings.length === 0) return null;
   return (
     <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
-      {preview.warnings.map((warning) => (
+      {warnings.map((warning) => (
         <li key={warning}>{say(preview.said, warning, extensionName)}</li>
       ))}
     </ul>

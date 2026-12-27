@@ -1444,7 +1444,7 @@ describe("overriding the routes of a module", () => {
     ).toEqual({ "POST /auth/login": { path: "/login", rateLimit: { requests: 3, seconds: 60 } } });
   });
 
-  it("drops the override of a route a new version no longer has, and says so", () => {
+  it("keeps the override of a route a new version no longer has, in case it comes back, and says so", () => {
     const once = applied(PROJECT, install(PROJECT).changes);
     const after = applied(
       once,
@@ -1457,9 +1457,11 @@ describe("overriding the routes of a module", () => {
     );
     const result = install(after, { plan: plan(false), settings: { registration: false } });
     expect(result.warnings).toContain(
-      "POST /auth/register is gone from this version: its override goes too",
+      "POST /auth/register is gone from this version: what the project changed on it is kept, in case it comes back",
     );
-    expect(result.lock.extensions["neithly-com--basic-auth"]?.overrides).toEqual({});
+    expect(result.lock.extensions["neithly-com--basic-auth"]?.overrides).toEqual({
+      "POST /auth/register": { access: "key" },
+    });
   });
 
   it("refuses a route the module does not have, and two routes on one path", () => {

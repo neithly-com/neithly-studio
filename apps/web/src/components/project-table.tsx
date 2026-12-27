@@ -1,13 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import {
-  CircleAlert,
-  CircleCheck,
-  CircleHelp,
-  CodeXml,
-  List,
-  LoaderCircle,
-  Settings2,
-} from "lucide-react";
+import { CircleAlert, CircleCheck, CircleHelp, CodeXml, List, Settings2 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -18,6 +10,7 @@ import { LastOpened } from "#src/components/last-opened";
 import { ProjectMark } from "#src/components/place-mark";
 import { QuickLink } from "#src/components/project-card";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
+import { Spinner } from "#src/components/ui/busy";
 import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
@@ -311,7 +304,7 @@ function StateLink({ project, environment }: { project: Project; environment: En
   } else if (summary.kind === "checking") {
     shown = (
       <>
-        <LoaderCircle aria-hidden className="size-4 shrink-0 animate-spin text-muted-foreground" />
+        <Spinner className="size-4 text-muted-foreground" />
         <span className="truncate text-muted-foreground">{summary.short}</span>
       </>
     );

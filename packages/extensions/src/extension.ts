@@ -1,9 +1,11 @@
 import { z } from "zod";
 
 import { isCapability } from "./capabilities";
+import { EXTENSION_ID, keyOfId } from "./extension-id";
 import { APPLICATION_FAMILIES, type AppKind, CAPABILITIES } from "./index";
 import { HOOK_POINT } from "./plan";
 import { removalMessageSchema } from "./screens";
+import { BROUGHT_NAME } from "./service-files";
 import { parseRange } from "./versions";
 
 /**
@@ -14,6 +16,9 @@ import { parseRange } from "./versions";
 
 /** Lowercase words joined by dashes: what an extension, and the kind it brings, is known by. */
 const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+
+/** A service by its name: `email`, or `acme--payment.payment` for one an extension brings. */
+const serviceAsked = z.union([z.string().regex(ID), z.string().regex(BROUGHT_NAME)]);
 const command = z.array(z.string().min(1)).min(1);
 
 /** A folder inside the archive: relative, without `..`. */
@@ -98,7 +103,7 @@ const manifest1 = z.object({
 });
 
 /** The owner of its GitHub repository, then its name: `neithly-com/fastapi`. */
-const QUALIFIED_ID = /^[A-Za-z0-9-]{1,39}\/[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+const QUALIFIED_ID = new RegExp(`^${EXTENSION_ID}$`);
 /** SemVer, as its release is tagged. */
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
 const label = z.object({ en: z.string().min(1).max(80), fr: z.string().min(1).max(80) });
@@ -188,8 +193,6 @@ const requirement = z.union([
   z.strictObject({ extension: extensionRef, range: range.optional() }),
   z.strictObject({ capability: capabilityName }),
 ]);
-export type ExtensionRequirement = z.infer<typeof requirement>;
-
 /** An extension that this one adapts to when it is there, and never needs. */
 const integration = z.strictObject({ extension: extensionRef, range: range.optional() });
 
@@ -197,8 +200,6 @@ const conflict = z.union([
   z.strictObject({ extension: extensionRef, range: range.optional(), reason: label }),
   z.strictObject({ capability: capabilityName, reason: label }),
 ]);
-export type ExtensionConflict = z.infer<typeof conflict>;
-
 const relations = {
   /** What it gives to the extensions that ask for it. */
   provides: z.array(capabilityName).max(10).optional(),
@@ -300,12 +301,6 @@ const common = {
     .record(inside, z.array(z.string().regex(/^[a-z][A-Za-z0-9]*$/)).min(1))
     .optional(),
   ...relations,
-  /**
-   * The elements of its plans the developer may turn off one by one (ADR 0097): `table:<name>`,
-   * `route:<METHOD> <path>`, `workflow:<file>`, `env:<NAME>`, `file:<path>`. Every other element is
-   * locked, since the tool cannot tell what the code of the extension needs.
-   */
-  optional: z.array(z.string().min(1).max(200)).optional(),
   /** What it touches, shown before it is installed. */
   permissions: z
     .object({
@@ -317,10 +312,12 @@ const common = {
       hooks: z.array(z.string().regex(HOOK_POINT)).optional(),
       /** The events it sends, by the name of their file (ADR 0097): `payment-received`. */
       events: z.array(z.string().regex(ID)).optional(),
+      /** The services it brings, by the name of their file (ADR 0110): `payment`. */
+      services: z.array(z.string().regex(ID)).optional(),
       /** The services it asks of the project, by name (ADR 0104): `email`. */
-      asks: z.array(z.string().regex(ID)).optional(),
-      /** The services it can answer. */
-      answers: z.array(z.string().regex(ID)).optional(),
+      asks: z.array(serviceAsked).optional(),
+      /** The services it can answer: `email`, or `acme--payment.payment` that another brings. */
+      answers: z.array(serviceAsked).optional(),
       /**
        * The workflows it runs (ADR 0097): its own, by the name of their file (`thank-customer`), and
        * those of the project it runs in the request, by slug (`new-person`).
@@ -398,7 +395,7 @@ export function slugOf(id: string) {
  * nor a name, so the key reads back as one owner and one name.
  */
 export function keyOf(owner: string, id: string) {
-  return `${owner.toLowerCase()}--${slugOf(id)}`;
+  return keyOfId(`${owner}/${slugOf(id)}`);
 }
 
 /**

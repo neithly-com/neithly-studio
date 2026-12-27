@@ -1,9 +1,10 @@
-import { CircleX, LoaderCircle, RefreshCw } from "lucide-react";
+import { CircleX, RefreshCw } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Cursor } from "#src/components/file-editor";
 import { InstallFailure } from "#src/components/install-failure";
+import { Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { Tooltip } from "#src/components/ui/tooltip";
 import {
@@ -75,7 +76,7 @@ export function FileStatusBar({
             />
           ) : languageServer.status === "installing" ? (
             <span className="flex items-center gap-1.5">
-              <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
+              <Spinner className="size-3.5" />
               {STATUS_TEXT.installing}
             </span>
           ) : (

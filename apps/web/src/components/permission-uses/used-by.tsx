@@ -1,93 +1,97 @@
-import { Clock, FileCode, Globe, type LucideIcon, Workflow, Zap } from "lucide-react";
+import { Dialog } from "@base-ui/react/dialog";
+import { Clock, FileCode, Globe, ListTree, type LucideIcon, Workflow, Zap } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Tooltip } from "#src/components/ui/tooltip";
+import { type FoldGroup, FoldList } from "#src/components/fold-list";
+import { Button } from "#src/components/ui/button";
+import { DialogActions, DialogShell } from "#src/components/ui/dialog";
+import { IconButton } from "#src/components/ui/icon-button";
 
-/** What the tool says of a place that asks for a permission, in the order the icons are drawn. */
+/** What the tool says of a place that asks for a permission, in the order the groups are drawn. */
 export interface Use {
   kind: "route" | "workflow" | "event" | "schedule" | "code";
   path: string;
+  line?: number;
+  /** The path of a route, the slug of a workflow, the name of an event: what tells two places apart. */
+  label?: string;
+  method?: string;
 }
 
-const KINDS: { kind: Use["kind"]; icon: LucideIcon }[] = [
-  { kind: "route", icon: Globe },
-  { kind: "workflow", icon: Workflow },
-  { kind: "event", icon: Zap },
-  { kind: "schedule", icon: Clock },
-  { kind: "code", icon: FileCode },
+const KINDS: { kind: Use["kind"]; icon: LucideIcon; color: FoldGroup["color"] }[] = [
+  { kind: "route", icon: Globe, color: "blue" },
+  { kind: "workflow", icon: Workflow, color: "violet" },
+  { kind: "event", icon: Zap, color: "amber" },
+  { kind: "schedule", icon: Clock, color: "orange" },
+  { kind: "code", icon: FileCode, color: "slate" },
 ];
-
-/** Files a tooltip names; the others are counted ("and 6 others"). */
-const LISTED = 3;
 
 /** `apps/api/src/orders/cancel.ts` as `orders/cancel.ts`, keeping the app when there are several. */
 const shortPath = (path: string, several: boolean) =>
   path.replace(/^apps\/([^/]+)\/src\//, several ? "$1/" : "");
 
 /**
- * Where the code of the project asks for a permission (mockup 2 of the permissions screens): one
- * icon per kind of place, and over it the files, the first ones only. The icon says its kind and
- * its count too, so that the shape does not stand alone.
+ * Where the code of the project asks for a permission (mockup 2 of the permissions screens): an icon
+ * button that opens everything that uses it, by kind, in the folding list of the add dialog of an
+ * extension. A permission the tool found no use for shows a muted button that says so in a
+ * sentence: the tool does not read every file, so it never says "unused".
  */
-export function UsedBy({ uses, apps }: { uses: readonly Use[]; apps: number }) {
+export function UsedBy({
+  name,
+  uses,
+  apps,
+  branch,
+}: {
+  name: string;
+  uses: readonly Use[];
+  apps: number;
+  branch: string;
+}) {
   const { t } = useTranslation("screens");
-  if (uses.length === 0) {
-    return (
-      <span className="text-muted-foreground" role="img" aria-label={t("usedBy.none")}>
-        –
-      </span>
-    );
-  }
+  const [open, setOpen] = useState(false);
+  const groups: FoldGroup[] = KINDS.map(({ kind, icon, color }) => ({
+    id: kind,
+    label: t(`usedBy.kind.${kind}`),
+    icon,
+    color,
+    items: uses
+      .filter((use) => use.kind === kind)
+      .map((use) => ({
+        key: `${use.path}:${use.line ?? 0}`,
+        // A route is its method and path, a workflow or an event its name; the file is said over the line.
+        name: use.label ?? shortPath(use.path, apps > 1),
+        code: true,
+        ...(use.method === undefined ? {} : { method: use.method }),
+        origin: `${shortPath(use.path, apps > 1)}${use.line === undefined ? "" : `:${use.line}`}`,
+      })),
+  }));
   return (
-    <div className="flex items-center gap-2">
-      {KINDS.flatMap(({ kind, icon: Icon }) => {
-        const files = [...new Set(uses.filter((use) => use.kind === kind).map((use) => use.path))];
-        if (files.length === 0) return [];
-        const label = t("usedBy.kindFiles", {
-          kind: t(`usedBy.kind.${kind}`),
-          count: files.length,
-        });
-        return [
-          <Tooltip
-            key={kind}
-            content={
-              <div className="flex flex-col gap-0.5">
-                <span className="font-medium">{label}</span>
-                {files.slice(0, LISTED).map((file) => (
-                  <span key={file} className="font-mono">
-                    {shortPath(file, apps > 1)}
-                  </span>
-                ))}
-                {files.length > LISTED && (
-                  <span className="text-muted-foreground">
-                    {t("usedBy.others", { count: files.length - LISTED })}
-                  </span>
-                )}
-              </div>
-            }
-          >
-            <span role="img" aria-label={label} tabIndex={0} className="inline-flex">
-              <Icon aria-hidden className="size-4" />
-            </span>
-          </Tooltip>,
-        ];
-      })}
-    </div>
-  );
-}
-
-/** The icons and the sentence under the table: what each kind of place is. */
-export function UsedByLegend() {
-  const { t } = useTranslation("screens");
-  return (
-    <ul className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-      {KINDS.map(({ kind, icon: Icon }) => (
-        <li key={kind} className="flex items-center gap-1.5">
-          <Icon aria-hidden className="size-3.5" />
-          {t(`usedBy.kind.${kind}`)}
-        </li>
-      ))}
-      <li>{t("usedBy.hint")}</li>
-    </ul>
+    <>
+      <IconButton
+        label={t(uses.length === 0 ? "usedBy.none" : "usedBy.open", { name })}
+        className={uses.length === 0 ? "text-muted-foreground/50" : undefined}
+        onClick={() => setOpen(true)}
+      >
+        <ListTree aria-hidden />
+      </IconButton>
+      <DialogShell open={open} onOpenChange={setOpen} className="max-w-lg p-5">
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <Dialog.Title className="text-base font-semibold">
+              {t("usedBy.title")} <span className="font-mono">{name}</span>
+            </Dialog.Title>
+            <Dialog.Description className="text-sm text-muted-foreground">
+              {t(uses.length === 0 ? "usedBy.nothing" : "usedBy.hint", { branch })}
+            </Dialog.Description>
+          </div>
+          <FoldList groups={groups} />
+          <DialogActions className="mt-2">
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              {t("usedBy.close")}
+            </Button>
+          </DialogActions>
+        </div>
+      </DialogShell>
+    </>
   );
 }

@@ -14,12 +14,7 @@ import {
   useReadEnvironmentPlan,
 } from "#src/api/generated/api";
 import type { Project, ProjectEnvironmentsItem } from "#src/api/generated/api.schemas";
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
 import { FormError } from "#src/components/form";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { TypeAllHint } from "#src/components/type-all-hint";
@@ -309,10 +304,10 @@ function ActionDialog({
         <ConfirmHeading
           title={about.question(environment.name)}
           target={`${target.workflow}${target.runId ? t("confirm.ofRun", { id: shortId(target.runId) }) : ""}`}
-          risk={about.destructive ? "lost" : "warning"}
+          plain
         />
         <Consequences>
-          <Consequence tone={about.destructive ? "lost" : "warning"}>{about.does}</Consequence>
+          <p className="text-sm text-muted-foreground">{about.does}</p>
         </Consequences>
         {asking && (
           <Field>

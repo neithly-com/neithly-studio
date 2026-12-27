@@ -231,6 +231,8 @@ export const SECURITY_EVENTS = [
   "app_role_removed",
   "app_person_blocked",
   "app_person_unblocked",
+  // An action of an extension run on one of them (ADR 0100): which one, never what it gave to copy.
+  "app_person_action",
 ] as const;
 
 export const securityEventSchema = z.object({
@@ -379,6 +381,7 @@ export const passkeySignInSchema = z.object({
 export type PasskeySignIn = z.output<typeof passkeySignInSchema>;
 
 // GitHub (ADR 0039): whether the tool offers it, and the account linked to the one signed in.
+export const passkeysStatusSchema = z.object({ enabled: z.boolean() });
 export const githubStatusSchema = z.object({ enabled: z.boolean() });
 export const githubAccountSchema = z.object({ login: z.string().nullable() });
 export const GITHUB_INTENTS = ["signin", "link", "invite"] as const;

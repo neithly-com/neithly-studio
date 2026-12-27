@@ -24,18 +24,14 @@ import {
   type DeploymentParams,
   deploymentParamsSchema,
   environmentErrorSchema,
-  type TestBreakpoints,
   type TestEmissionsQuery,
   type TestEmitEvent,
   type TestRequest,
-  type TestResumeRun,
   type DeploymentRunParams,
   type TestStartRun,
-  testBreakpointsSchema,
   testEmissionsQuerySchema,
   testEmitEventSchema,
   testRequestSchema,
-  testResumeRunSchema,
   deploymentRunParamsSchema,
   testStartRunSchema,
 } from "@repo/schemas";
@@ -75,7 +71,7 @@ const RelaysTheTestMode = (...more: string[]) =>
 
 /**
  * The test mode of Dev (revision 5 of the admin API, `/admin/v1/test`), relayed to one of its APIs
- * with the key the platform keeps: its breakpoints, the runs it starts, lets go on or moves on in
+ * with the key the platform keeps: the runs it starts or moves on in
  * time, the events it emits, its database reset to its test data, a route of the app called. The
  * project opens it in Dev (ADMIN_TEST_MODE=on, given by the executor). Each write is sent once.
  */
@@ -89,32 +85,6 @@ export class TestModeController {
     @Inject(ProjectsService) private readonly projects: ProjectsService,
   ) {}
 
-  /** Its breakpoints, in the memory of the app: they go when it restarts. */
-  @Route.get("breakpoints", { returns: { relayed: testBreakpointsSchema, id: "TestBreakpoints" } })
-  @RelaysTheTestMode()
-  listTestBreakpoints(@Param({ schema: deploymentParamsSchema }) params: Params) {
-    return this.call(params, (target) =>
-      this.admin.test(target, "breakpoints", { schema: testBreakpointsSchema }),
-    );
-  }
-
-  /** Replaces them: each stops a run of its workflow before its step of that key. */
-  @Route.put("breakpoints", { returns: { relayed: testBreakpointsSchema, id: "TestBreakpoints" } })
-  @RelaysTheTestMode()
-  setTestBreakpoints(
-    @Param({ schema: deploymentParamsSchema }) params: Params,
-    @Body({ schema: testBreakpointsSchema }) body: TestBreakpoints,
-  ) {
-    return this.call(params, (target) =>
-      this.admin.test(target, "breakpoints", {
-        method: "PUT",
-        body,
-        schema: testBreakpointsSchema,
-        timeoutMs: TEST_TIMEOUT_MS,
-      }),
-    );
-  }
-
   /** A run of a workflow the app runs, with this input: « Relancer avec la même entrée ». */
   @Route.post("runs", { returns: { relayed: adminTestCreatedSchema, id: "TestCreated" } })
   @RelaysTheTestMode()
@@ -127,22 +97,6 @@ export class TestModeController {
         method: "POST",
         body,
         schema: adminTestCreatedSchema,
-        timeoutMs: TEST_TIMEOUT_MS,
-      }),
-    );
-  }
-
-  /** A run stopped at a breakpoint let go on: to its end, or (`step`) to its next step. */
-  @Route.post("runs/:runId/resume", { returns: { none: "It goes on" } })
-  @RelaysTheTestMode("runId")
-  async resumeTestRun(
-    @Param({ schema: deploymentRunParamsSchema }) params: DeploymentRunParams,
-    @Body({ schema: testResumeRunSchema }) body: TestResumeRun,
-  ) {
-    await this.call(params, (target) =>
-      this.admin.test(target, `runs/${params.runId}/resume`, {
-        method: "POST",
-        body,
         timeoutMs: TEST_TIMEOUT_MS,
       }),
     );

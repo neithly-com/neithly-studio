@@ -1,17 +1,20 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleX, FlaskConical, LoaderCircle, Play, RefreshCw } from "lucide-react";
+import { CircleX, FlaskConical, Play, RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { getListJobsQueryKey, startTests, useListJobs } from "#src/api/generated/api";
 import type { Job } from "#src/api/generated/api.schemas";
-import { BadgeSummary } from "#src/components/activity-menu";
-import { currentStep, JobBadge, JobDialog, running } from "#src/components/checks-status";
+import { BadgeRun, BadgeSummary } from "#src/components/activity-menu";
 import { FormError } from "#src/components/form";
+import { FailedDetail, JobBadge } from "#src/components/job-badge";
+import { JobDialog } from "#src/components/job-dialog";
+import { currentStep, running } from "#src/components/job-words";
 import { Loading } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { JobStatusIcon } from "#src/components/status";
 import { Time } from "#src/components/time";
+import { Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { WritersOnly } from "#src/components/writers-only";
 
@@ -67,6 +70,8 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
       await queryClient.invalidateQueries({ queryKey: getListJobsQueryKey(projectId, query) });
     } catch (error) {
       setFailure(repositoryRefusal(error));
+      // Pressed from its row, folded: what the tool refused is in what it unfolds.
+      setShown(true);
     } finally {
       setStarting(false);
     }
@@ -78,7 +83,7 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
       ? jobs.isPending
         ? {
             tone: "neutral" as const,
-            icon: <LoaderCircle aria-hidden className="animate-spin" />,
+            icon: <Spinner />,
             message: t("tests.loading"),
           }
         : {
@@ -100,7 +105,7 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
         : running(latest)
           ? {
               tone: "neutral" as const,
-              icon: <LoaderCircle aria-hidden className="animate-spin" />,
+              icon: <Spinner />,
               word: t("tests.running.word"),
               message: t("tests.running.message", {
                 step: stepNames(
@@ -128,16 +133,23 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
                   message: t("tests.failed.at", { step: failedAt(latest, stepNames) ?? "" }),
                 };
 
+  const act = (label: string) => ({ label, onPress: () => void run(), disabled: starting });
   const row =
     jobs.data === undefined
       ? { title: badge.message }
       : latest === undefined
-        ? { title: t("tests.unrun.title"), detail: t("tests.none") }
+        ? { title: t("tests.unrun.title"), detail: t("tests.none"), action: act(t("tests.start")) }
         : running(latest)
           ? { title: t("tests.running.word"), detail: currentStep(latest), running: true }
           : latest.status === "passed"
             ? { title: t("tests.passed"), detail: <Time value={latest.endedAt} /> }
-            : { title: t("tests.noDatabase.word"), detail: t("tests.noDatabase.message") };
+            : noDatabase(latest)
+              ? { title: t("tests.noDatabase.word"), detail: t("tests.noDatabase.message") }
+              : {
+                  title: t("tests.failed.word"),
+                  detail: <FailedDetail job={latest} />,
+                  action: act(t("runAgain")),
+                };
   return (
     <>
       <JobBadge
@@ -217,17 +229,19 @@ export function TestsStatus({ projectId, branch }: { projectId: string; branch: 
                   {t("details")}
                 </Button>
               )}
-              <WritersOnly>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 px-1.5 text-xs"
-                  disabled={starting || running(latest)}
-                  onClick={() => void run()}
-                >
-                  <Play aria-hidden /> {latest === undefined ? t("tests.run") : t("runAgain")}
-                </Button>
-              </WritersOnly>
+              <BadgeRun>
+                <WritersOnly>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 px-1.5 text-xs"
+                    disabled={starting || running(latest)}
+                    onClick={() => void run()}
+                  >
+                    <Play aria-hidden /> {latest === undefined ? t("tests.run") : t("runAgain")}
+                  </Button>
+                </WritersOnly>
+              </BadgeRun>
             </div>
             <FormError message={failure} size="inherit" />
           </>

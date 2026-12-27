@@ -12,6 +12,7 @@ import {
 import type { Project } from "#src/api/generated/api.schemas";
 import { AppearanceFields } from "#src/components/appearance-fields";
 import { ConfirmDeletion } from "#src/components/confirm-deletion";
+import { projectDeletionLines } from "#src/components/deletion-lines";
 import { ProjectServices } from "#src/components/extensions/services/project-services";
 import { FormError } from "#src/components/form";
 import { ProjectBannerField, ProjectIconImageField } from "#src/components/project-image-field";
@@ -68,6 +69,13 @@ export function ProjectSettings({
   const hasRepository = repository === undefined || repository.createdAt !== null;
   const onlyHere = repository !== undefined && hasRepository && repository.remote === null;
   const dev = project.environments.find((environment) => environment.deployedByTool);
+  const lines = projectDeletionLines(t, project, {
+    hasRepository,
+    remoteUrl: repository?.remote?.url,
+    onlyHere,
+    dev,
+    keys: keys.length,
+  });
   const general = (
     <>
       <NameSection project={project} write={write} />
@@ -92,49 +100,7 @@ export function ProjectSettings({
               kind="project"
               name={project.name}
               label={t("settings.delete")}
-              deletes={
-                hasRepository
-                  ? [
-                      repository?.remote
-                        ? t("settings.deletes.copy", { url: repository.remote.url })
-                        : onlyHere
-                          ? t("settings.deletes.onlyRepository")
-                          : t("settings.deletes.repository"),
-                      t("settings.deletes.drafts"),
-                      ...(dev ? [t("settings.deletes.dev", { name: dev.name })] : []),
-                    ]
-                  : []
-              }
-              forgets={[
-                ...(project.environments.length > 0
-                  ? [
-                      t("settings.forgets.environments", {
-                        count: project.environments.length,
-                        names: project.environments
-                          .map((environment) => environment.name)
-                          .join(", "),
-                      }),
-                    ]
-                  : []),
-                ...(keys.length > 0 ? [t("settings.forgets.keys", { count: keys.length })] : []),
-                ...(project.applications.length > 0
-                  ? [
-                      t("settings.forgets.applications", {
-                        count: project.applications.length,
-                        names: project.applications
-                          .map((application) => application.name)
-                          .join(", "),
-                      }),
-                    ]
-                  : []),
-                t("settings.forgets.read"),
-              ]}
-              keeps={
-                <>
-                  {t(hasRepository && dev ? "settings.keepsOthers" : "settings.keeps")}
-                  {onlyHere && <> {t("settings.downloadFirst")}</>}
-                </>
-              }
+              {...lines}
               again={keys.length > 0 ? t("settings.again") : undefined}
               onDelete={async () => {
                 // Already gone (another tab): deleted all the same.
@@ -329,7 +295,6 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
             <ProjectBannerField project={project} />
           </WritersOnly>
           <AppearanceFields
-            of="project"
             name={name}
             image={projectImageUrl(project, "icon")}
             icon={look.icon}

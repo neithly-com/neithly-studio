@@ -49,6 +49,6 @@ import { KeyVault } from "#src/projects/repository/key-vault";
     SessionReader,
     { provide: APP_GUARD, useClass: SignedInGuard },
   ],
-  exports: [ProjectAccess, SecurityLog, SessionReader],
+  exports: [PeopleService, ProjectAccess, SecurityLog, SessionReader],
 })
 export class AccountsModule {}

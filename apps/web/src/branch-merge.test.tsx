@@ -85,7 +85,7 @@ const previewOf = () => ({
   problems: [],
   warnings: [],
 });
-let extensionCheck: ExtensionCheck = { problems: [], conflict: false, fixes: [] };
+let extensionCheck: ExtensionCheck = { problems: [], said: [], conflict: false, fixes: [] };
 
 const worker = mockApi(
   http.get("*/projects/:projectId/environments/:environmentId/dev", () => {
@@ -200,7 +200,7 @@ function reset(state: BranchComparison["state"], conflicts: string[] = []) {
   resolved.length = 0;
   checks = [];
   migrationCheck = { state: "none" };
-  extensionCheck = { problems: [], conflict: false, fixes: [] };
+  extensionCheck = { problems: [], said: [], conflict: false, fixes: [] };
   worker.resetHandlers();
 }
 
@@ -337,7 +337,9 @@ describe("merging the branch worked on from its menu", () => {
     const screen = await renderApp("/projects/boutique/editor");
     const dialog = await openDialog(screen);
 
-    await expect.element(dialog.getByText("Les vérifications de dev ont échoué")).toBeVisible();
+    await expect.element(dialog.getByText("Vérifications en échec", { exact: true })).toBeVisible();
+    // Read inside the group of what is left to settle, whose heading counts it.
+    await expect.element(dialog.getByText("À régler", { exact: true })).toBeVisible();
     const merge = dialog.getByRole("button", { name: "Fusionner quand même" });
     await expect.element(merge).toBeVisible();
     // A warning, not a refusal: the name of the protected environment still opens it.
@@ -350,7 +352,13 @@ describe("merging the branch worked on from its menu", () => {
   it("warns, before merging, that the extensions of both branches contradict each other", async () => {
     reset("fast_forward");
     extensionCheck = {
-      problems: ["Permissions needs Basic Auth, which is not in the project."],
+      problems: ["Permissions needs Basic Auth, which is not in the project"],
+      said: [
+        {
+          text: "Permissions needs Basic Auth, which is not in the project",
+          message: { code: "missingExtension", name: "Permissions", needed: "Basic Auth" },
+        },
+      ],
       conflict: false,
       fixes: [],
     };
@@ -358,9 +366,12 @@ describe("merging the branch worked on from its menu", () => {
     const dialog = await openDialog(screen);
 
     await expect
-      .element(dialog.getByText("La fusion laisse dans main des extensions qui se contredisent"))
+      .element(dialog.getByText(/Chaque branche est valide seule, pas ensemble/))
       .toBeVisible();
-    await expect.element(dialog.getByText(/Permissions needs Basic Auth/)).toBeVisible();
+    // Said in French, from the code of the sentence: never the English the server wrote.
+    await expect
+      .element(dialog.getByText(/Permissions a besoin de Basic Auth, qui n'est pas dans le projet/))
+      .toBeVisible();
     await expect
       .element(dialog.getByRole("button", { name: "Fusionner quand même" }))
       .toBeVisible();
@@ -381,13 +392,24 @@ describe("merging the branch worked on from its menu", () => {
   it("puts the removed extension back as drafts of the source branch", async () => {
     reset("fast_forward");
     extensionCheck = {
-      problems: ["Permissions needs auth.user@1, which no extension gives."],
+      problems: ["Permissions needs auth.user@1, which no extension of the project gives"],
+      said: [
+        {
+          text: "Permissions needs auth.user@1, which no extension of the project gives",
+          message: { code: "noGiver", name: "Permissions", capability: "auth.user@1" },
+        },
+      ],
       conflict: false,
       fixes: [permissionsLacksAuth],
     };
     const screen = await renderApp("/projects/boutique/editor");
     const dialog = await openDialog(screen);
 
+    // One line says what is wrong, with its button at the right; the two ways to settle it unfold.
+    await expect
+      .element(dialog.getByText("Permissions a besoin de Basic Auth, que dev n'a plus."))
+      .toBeVisible();
+    await dialog.getByRole("button", { name: "Régler" }).click();
     await dialog.getByRole("button", { name: "Remettre Basic Auth" }).click();
 
     await expect.poll(() => written.length).toBe(1);
@@ -399,12 +421,42 @@ describe("merging the branch worked on from its menu", () => {
     expect(sent).toHaveLength(0);
   });
 
-  it("brings the target into the source, then writes the removal as drafts of the source", async () => {
+  it("says a problem no fix covers on its own line, and a covered one once, and folds Settle again", async () => {
     reset("fast_forward");
-    extensionCheck = { problems: ["x"], conflict: false, fixes: [permissionsLacksAuth] };
+    const covered = "Permissions needs auth.user@1, which no extension of the project gives";
+    extensionCheck = {
+      problems: [covered, "Another thing the lock breaks"],
+      said: [
+        {
+          text: covered,
+          message: { code: "noGiver", name: "Permissions", capability: "auth.user@1" },
+        },
+      ],
+      conflict: false,
+      fixes: [permissionsLacksAuth],
+    };
     const screen = await renderApp("/projects/boutique/editor");
     const dialog = await openDialog(screen);
 
+    await expect.element(dialog.getByText("Another thing the lock breaks")).toBeVisible();
+    expect(dialog.getByText(/Permissions a besoin de/).elements()).toHaveLength(1);
+
+    const settle = dialog.getByRole("button", { name: "Régler" });
+    await settle.click();
+    await expect.element(dialog.getByRole("button", { name: "Remettre Basic Auth" })).toBeVisible();
+    await settle.click();
+    await expect
+      .element(dialog.getByRole("button", { name: "Remettre Basic Auth" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("brings the target into the source, then writes the removal as drafts of the source", async () => {
+    reset("fast_forward");
+    extensionCheck = { problems: ["x"], said: [], conflict: false, fixes: [permissionsLacksAuth] };
+    const screen = await renderApp("/projects/boutique/editor");
+    const dialog = await openDialog(screen);
+
+    await dialog.getByRole("button", { name: "Régler" }).click();
     await dialog.getByRole("button", { name: "Retirer aussi Permissions" }).click();
     await dialog.getByRole("button", { name: /^Amener .* dans .*, puis retirer$/ }).click();
 
@@ -423,10 +475,11 @@ describe("merging the branch worked on from its menu", () => {
   it("stops without writing when bringing the target in conflicts", async () => {
     reset("fast_forward");
     mergeConflicts = true;
-    extensionCheck = { problems: ["x"], conflict: false, fixes: [permissionsLacksAuth] };
+    extensionCheck = { problems: ["x"], said: [], conflict: false, fixes: [permissionsLacksAuth] };
     const screen = await renderApp("/projects/boutique/editor");
     const dialog = await openDialog(screen);
 
+    await dialog.getByRole("button", { name: "Régler" }).click();
     await dialog.getByRole("button", { name: "Retirer aussi Permissions" }).click();
     await dialog.getByRole("button", { name: /^Amener .* dans .*, puis retirer$/ }).click();
 
@@ -441,7 +494,7 @@ describe("merging the branch worked on from its menu", () => {
 
   it("warns that the lock files of the extensions conflict", async () => {
     reset("fast_forward");
-    extensionCheck = { problems: [], conflict: true, fixes: [] };
+    extensionCheck = { problems: [], said: [], conflict: true, fixes: [] };
     const screen = await renderApp("/projects/boutique/editor");
     const dialog = await openDialog(screen);
 
@@ -461,7 +514,11 @@ describe("merging the branch worked on from its menu", () => {
     const screen = await renderApp("/projects/boutique/editor");
     const dialog = await openDialog(screen);
 
+    await expect.element(dialog.getByText("À régler", { exact: true })).toBeVisible();
     await expect.element(dialog.getByText("Une migration ne s'applique pas")).toBeVisible();
+    // The count of the group, said in the sentence above it, and the way to the migration on its line.
+    await expect.element(dialog.getByText(/1 point à régler/)).toBeVisible();
+    await expect.element(dialog.getByRole("link", { name: "Voir" })).toBeVisible();
     await expect.element(dialog.getByText(/0007_clients_phone/)).toBeVisible();
     await expect
       .element(dialog.getByRole("button", { name: "Fusionner quand même" }))
@@ -598,11 +655,14 @@ describe("merging the branch worked on from its menu", () => {
         dialog.getByText("La fusion apporte des migrations qui suppriment des données de main"),
       )
       .toBeVisible();
-    const list = dialog.getByRole("list", {
-      name: "Changements que les migrations font aux lignes",
-    });
-    await expect.element(list.getByText(/tables du moteur de workflows/)).toBeVisible();
-    await expect.element(list.getByText(/rendue obligatoire/)).toBeVisible();
+    // Data lost is announced, and read in its group; what may only fail goes in the other.
+    await expect.element(dialog.getByRole("alert").first()).toBeVisible();
+    await expect.element(dialog.getByText("Données supprimées", { exact: true })).toBeVisible();
+    await expect
+      .element(dialog.getByText("Lignes qui peuvent échouer", { exact: true }))
+      .toBeVisible();
+    await expect.element(dialog.getByText(/tables du moteur de workflows/)).toBeVisible();
+    await expect.element(dialog.getByText(/rendue obligatoire/)).toBeVisible();
     const merge = dialog.getByRole("button", { name: "Fusionner quand même" });
     await expect.element(merge).toBeVisible();
     await dialog.getByRole("textbox", { name: /Production/ }).fill("Production");
@@ -621,11 +681,8 @@ describe("merging the branch worked on from its menu", () => {
     const screen = await renderApp("/projects/boutique/editor");
     const dialog = await openDialog(screen);
 
-    const list = dialog.getByRole("list", {
-      name: "Fichiers qui contiennent encore des marqueurs de conflit",
-    });
-    await expect.element(list.getByText("packages/basic-auth/src/login.ts")).toBeVisible();
-    await expect.element(list.getByText("packages/basic-auth/src/register.ts")).toBeVisible();
+    await expect.element(dialog.getByText("packages/basic-auth/src/login.ts")).toBeVisible();
+    await expect.element(dialog.getByText("packages/basic-auth/src/register.ts")).toBeVisible();
     await expect
       .element(dialog.getByRole("button", { name: "Fusionner", exact: true }))
       .toBeDisabled();

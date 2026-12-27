@@ -15,7 +15,6 @@ import {
   getReadEnvironmentTablesMockHandler,
   getUpdateEnvironmentRowMockHandler,
 } from "#src/api/generated/api.msw";
-import { setPreferences } from "#src/lib/preferences";
 import { absolute } from "#src/lib/time";
 import {
   engine,
@@ -645,8 +644,7 @@ describe("the rows of a table, written from the tab Données", () => {
     await screen.getByRole("button", { name: "Supprimer 2 lignes" }).click();
 
     const dialog = screen.getByRole("alertdialog", { name: "Supprimer 2 lignes de orders ?" });
-    await expect.element(dialog.getByText(ORDER)).toBeVisible();
-    await expect.element(dialog.getByText(SECOND)).toBeVisible();
+    await expect.element(dialog.getByText(`${ORDER}, ${SECOND}`)).toBeVisible();
     await expect
       .element(dialog.getByText("Elles sont supprimées de la base de Local. Cela ne s'annule pas."))
       .toBeVisible();
@@ -1037,10 +1035,6 @@ describe("the fields of a row, each by the type of its column", () => {
     // No zone to move it from, or no moment at all: as Postgres writes them.
     await expect.element(screen.getByText("2026-12-09 08:00:00", { exact: true })).toBeVisible();
     await expect.element(screen.getByText("infinity", { exact: true })).toBeVisible();
-
-    // The zone the viewer reads the other screens in.
-    setPreferences({ timeZone: "utc" });
-    await expect.element(shipped).toHaveTextContent("08/12/2026 09:30:00 UTC");
   });
 
   it("shows a boolean as a switch, a date, a moment and a time in the browser's fields", async () => {
@@ -1767,12 +1761,7 @@ describe("what deleting a row does to the rows that point at it", () => {
     const { screen, dialog } = await askToDelete([PRODUCT]);
 
     await expect
-      .element(
-        dialog.getByText(
-          "2 lignes de orders renvoient à celle-ci par product_id : le projet refusera la suppression. Changez-les ou supprimez-les d'abord.",
-          { exact: false },
-        ),
-      )
+      .element(dialog.getByText("2 lignes renvoient ici par product_id", { exact: false }))
       .toBeVisible();
     const filter = JSON.stringify([{ column: "product_id", op: "eq", value: PRODUCT }]);
     expect(asked).toContainEqual({ table: "orders", query: { limit: "1", filter } });
@@ -1789,38 +1778,41 @@ describe("what deleting a row does to the rows that point at it", () => {
   });
 
   it.each([
-    [
-      "cascade",
-      "2 lignes de orders renvoient à celle-ci par product_id : elles seront supprimées avec elle.",
-    ],
+    ["cascade", "2 lignes renvoient ici par product_id", "Lignes supprimées"],
     [
       "set null",
-      "2 lignes de orders renvoient à celle-ci par product_id : leur colonne product_id sera vidée.",
+      "2 lignes renvoient ici par product_id : elles seront vidées de cette colonne",
+      "Lignes modifiées",
     ],
     [
       "set default",
-      "2 lignes de orders renvoient à celle-ci par product_id : leur colonne product_id reprendra sa valeur par défaut.",
+      "2 lignes renvoient ici par product_id : elles reprendront la valeur par défaut",
+      "Lignes modifiées",
     ],
-  ] as const)("says what %s does to the orders of a product deleted", async (onDelete, said) => {
-    worker.use(getReadEnvironmentHealthMockHandler(healthAt(15)));
-    orderKeyDoes(onDelete);
-    const { dialog } = await askToDelete([PRODUCT]);
+  ] as const)(
+    "says what %s does to the orders of a product deleted",
+    async (onDelete, said, group) => {
+      worker.use(getReadEnvironmentHealthMockHandler(healthAt(15)));
+      orderKeyDoes(onDelete);
+      const { dialog } = await askToDelete([PRODUCT]);
 
-    await expect.element(dialog.getByText(said, { exact: false })).toBeVisible();
-  });
+      await expect.element(dialog.getByText(said, { exact: false })).toBeVisible();
+      // Each line falls in the group of what it does; the rows asked are always deleted.
+      await expect.element(dialog.getByText(group, { exact: true })).toBeVisible();
+      await expect.element(dialog.getByText("Lignes qui s'y opposent")).not.toBeInTheDocument();
+      // The count of that group: the row and the 2 that go with it by cascade, else the 2 changed.
+      await expect
+        .element(dialog.getByText(onDelete === "cascade" ? "3" : "2", { exact: true }))
+        .toBeVisible();
+    },
+  );
 
   it("counts the orders of several products in one request (revision 15)", async () => {
     worker.use(getReadEnvironmentHealthMockHandler(healthAt(15)));
     orderKeyDoes("cascade");
     const { dialog } = await askToDelete([PRODUCT, BENCH]);
 
-    await expect
-      .element(
-        dialog.getByText(
-          "2 lignes de orders renvoient à celles-ci par product_id : elles seront supprimées avec elles.",
-        ),
-      )
-      .toBeVisible();
+    await expect.element(dialog.getByText("2 lignes renvoient ici par product_id")).toBeVisible();
     const filter = JSON.stringify([{ column: "product_id", op: "in", value: [PRODUCT, BENCH] }]);
     expect(asked.filter((call) => call.table === "orders")).toEqual([
       { table: "orders", query: { limit: "1", filter } },
@@ -1851,7 +1843,7 @@ describe("what deleting a row does to the rows that point at it", () => {
     await expect
       .element(
         dialog.getByText(
-          "2 lignes de orders renvoient à celle-ci par product_id. Selon ce que le code déclare, le projet refusera la suppression, ou les supprimera ou les changera avec elle.",
+          "2 lignes renvoient ici par product_id : refus, suppression ou changement, selon le code",
           { exact: false },
         ),
       )

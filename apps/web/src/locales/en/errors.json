@@ -105,10 +105,11 @@
     "no_host": "The request names no host.",
     "no_key_here": "The platform keeps no key for this application here: give it.",
     "no_key_kept": "No key is kept for this API.",
-    "no_password_to_unlink": "This account has no password: make a passkey before unlinking GitHub.",
+    "no_password_to_unlink": "This account has no password: set a password before unlinking GitHub.",
     "no_such_api_key": "This API key does not exist any more.",
     "no_such_application": "This application does not exist in the project.",
     "no_such_avatar": "No image.",
+    "no_such_confirmation": "This request does not exist any more.",
     "no_such_environment": "This environment does not exist in the project.",
     "no_such_extension": "The extension {{slug}} is not in this instance.",
     "no_such_invitation": "This invitation does not exist any more.",
@@ -130,6 +131,7 @@
     "passkey_exists": "This passkey is already made.",
     "passkey_request_ended": "The request to make a passkey ended: ask again.",
     "passkey_unverified": "The passkey could not be verified.",
+    "passkeys_off": "Passkeys are not offered by this server.",
     "password_has_identity": "This password holds your name or your address: choose another.",
     "password_too_common": "This password is one that everybody tries first: choose another.",
     "read_by_browser": "This environment is read by the browser, on the machine of its developer: the platform never calls it.",
@@ -146,6 +148,13 @@
     "wrong_credentials": "Wrong email or password.",
     "wrong_current_password": "The current password is wrong.",
     "project_name_taken": "A project is already called “{{name}}” (identifier {{slug}}).",
-    "project_name_unavailable": "Another project already has this name."
+    "project_name_unavailable": "Another project already has this name.",
+    "extension_not_added": "This extension cannot be added to the project as it is. Open it again to see why.",
+    "extension_not_removed": "This extension cannot be removed from the project as it is. Open it again to see why.",
+    "routes_not_changed": "These routes cannot be changed so. Open the settings again to see why.",
+    "services_not_changed": "These services cannot be chosen so. Open the settings again to see why.",
+    "no_image": "This extension has no image.",
+    "marketplace_unavailable": "The marketplace does not answer. Try again in a moment.",
+    "unexpected": "Something failed in the tool: its log says what."
   }
 }

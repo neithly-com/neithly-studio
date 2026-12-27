@@ -13,7 +13,8 @@ import {
 import { buildPlans } from "./build";
 import { extensionSchema } from "./extension";
 import { messageText } from "./messages";
-import { serviceAnswered, servicesAsked, withOwnServices } from "./services";
+import { withOwnServices } from "./service-keys";
+import { serviceAnswered, servicesAsked } from "./services";
 
 // The services an extension asks of the project (ADR 0104): what its text says, and who answers.
 

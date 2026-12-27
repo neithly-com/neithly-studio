@@ -1,39 +1,29 @@
+import { applyDecorators, Body, Controller, Inject, Param, Req, UseFilters } from "@nestjs/common";
 import {
-  applyDecorators,
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Inject,
-  Param,
-  Post,
-  SerializeOptions,
-  UseFilters,
-} from "@nestjs/common";
-import {
-  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiNotFoundResponse,
-  ApiOkResponse,
   ApiParam,
   ApiServiceUnavailableResponse,
   ApiTags,
 } from "@nestjs/swagger";
 import {
-  deployDevSchema,
+  type AskedDeploy,
+  askedDeploySchema,
   devStateSchema,
   devVariablesSchema,
+  type EnvironmentParams,
+  environmentParamsSchema,
   jobSchema,
   repositoryErrorSchema,
 } from "@repo/schemas";
-import { z } from "zod";
 
+import type { SignedInRequest } from "#src/accounts/signed-in.guard";
+import { Confirmations } from "#src/projects/confirmations/confirmations.service";
 import { DevVariablesService } from "#src/projects/dev/dev-variables.service";
 import { DevService } from "#src/projects/dev/dev.service";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
-
-const environmentParams = z.object({ projectId: z.uuid(), environmentId: z.uuid() });
+import { Route } from "#src/routes/route";
 
 const error = repositoryErrorSchema;
 
@@ -68,43 +58,46 @@ export class DevController {
     @Inject(DevService) private readonly dev: DevService,
     @Inject(EnvironmentHealthService) private readonly health: EnvironmentHealthService,
     @Inject(DevVariablesService) private readonly variables: DevVariablesService,
+    @Inject(Confirmations) private readonly confirmations: Confirmations,
   ) {}
 
   /** The commit Dev runs, the head of its branch, its latest deploy, and each application. */
-  @Get()
+  @Route.get(undefined, { returns: { schema: devStateSchema, id: "DevState" } })
   @OnDev()
-  @SerializeOptions({ schema: devStateSchema })
-  @ApiOkResponse({ standardSchema: devStateSchema.meta({ id: "DevState" }) })
-  readDev(@Param({ schema: environmentParams }) params: z.output<typeof environmentParams>) {
+  readDev(@Param({ schema: environmentParamsSchema }) params: EnvironmentParams) {
     return this.dev.state(params.projectId, params.environmentId);
   }
 
   /** The variables of Dev: those its code expects and those it was given. Never a value. */
-  @Get("variables")
+  @Route.get("variables", { returns: { schema: devVariablesSchema, id: "DevVariables" } })
   @OnDev()
-  @SerializeOptions({ schema: devVariablesSchema })
-  @ApiOkResponse({ standardSchema: devVariablesSchema.meta({ id: "DevVariables" }) })
-  readDevVariables(
-    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
-  ) {
+  readDevVariables(@Param({ schema: environmentParamsSchema }) params: EnvironmentParams) {
     return this.variables.read(params.projectId, params.environmentId);
   }
 
   /** Deploys Dev again from the head of its branch: 202, and the job to follow. */
-  @Post("deploy")
-  @HttpCode(202)
+  @Route.post("deploy", { returns: { schema: jobSchema, status: 202 } })
   @OnDev()
-  @SerializeOptions({ schema: jobSchema })
-  @ApiAcceptedResponse({ standardSchema: jobSchema })
-  async deployDev(
-    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
-    @Body({ schema: deployDevSchema }) { anyway }: z.output<typeof deployDevSchema>,
+  deployDev(
+    @Param({ schema: environmentParamsSchema }) params: EnvironmentParams,
+    @Body({ schema: askedDeploySchema }) { anyway, askConfirmation }: AskedDeploy,
+    @Req() request: SignedInRequest,
   ) {
-    try {
-      return await this.dev.deployNow(params.projectId, params.environmentId, { anyway });
-    } finally {
-      // Its addresses and keys written again: the health read with the old ones is not shared.
-      this.health.forgetHealth(params.environmentId);
-    }
+    const { projectId, environmentId } = params;
+    return this.confirmations.through(
+      request,
+      { projectId, askConfirmation },
+      {
+        act: async (_by, key) => {
+          try {
+            return await this.dev.deployNow(projectId, environmentId, { anyway, key });
+          } finally {
+            // Its addresses and keys written again: the health read with the old ones is not shared.
+            this.health.forgetHealth(environmentId);
+          }
+        },
+        resultOf: ({ id }) => ({ jobId: id }),
+      },
+    );
   }
 }

@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 
 import { SessionGate } from "#src/components/accounts/session-gate";
 import { AppSidebar, NavigationDrawer, type Opens } from "#src/components/app-sidebar";
+import { ConfirmationBanner } from "#src/components/confirmations/confirmation-banner";
 import { DiskBanner } from "#src/components/disk/disk-alert";
 import { DevBlockedBanner } from "#src/components/migration-fix/dev-blocked-banner";
 import { Toasts } from "#src/components/ui/toasts";
@@ -260,6 +261,7 @@ function Layout() {
       >
         <DiskBanner />
         <DevBlockedBanner />
+        <ConfirmationBanner />
         <Outlet />
       </main>
       {/* Each its own boundaries: the code of one loading never hides the other, nor takes the

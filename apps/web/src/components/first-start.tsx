@@ -1,12 +1,13 @@
-import { Check, Circle, LoaderCircle, TriangleAlert, X } from "lucide-react";
+import { Check, Circle, TriangleAlert, X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { readElementIndex, useListJobs, useReadElementIndex } from "#src/api/generated/api";
 import type { Job, JobStepsItemName } from "#src/api/generated/api.schemas";
 import { AnsiText } from "#src/components/ansi-text";
-import { running } from "#src/components/checks-status";
 import { FormError } from "#src/components/form";
+import { running } from "#src/components/job-words";
+import { Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { withoutAnsi } from "#src/lib/ansi";
 import { useApplicationsRead } from "#src/lib/applications-read";
@@ -75,10 +76,7 @@ export function FirstStart({
             {state === "done" ? (
               <Check aria-hidden className="text-status-success mt-0.5 size-4 shrink-0" />
             ) : state === "running" ? (
-              <LoaderCircle
-                aria-hidden
-                className="mt-0.5 size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none"
-              />
+              <Spinner className="mt-0.5 size-4 shrink-0 text-primary" />
             ) : state === "failed" ? (
               <X aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
             ) : (

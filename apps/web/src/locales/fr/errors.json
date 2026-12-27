@@ -112,10 +112,11 @@
     "no_host": "La requête ne nomme aucun hôte.",
     "no_key_here": "La plateforme ne garde aucune clé pour cette application ici : donnez-la.",
     "no_key_kept": "Aucune clé n'est gardée pour cette API.",
-    "no_password_to_unlink": "Ce compte n'a pas de mot de passe : faites une clé d'accès avant de dissocier GitHub.",
+    "no_password_to_unlink": "Ce compte n'a pas de mot de passe : définissez un mot de passe avant de dissocier GitHub.",
     "no_such_api_key": "Cette clé d'API n'existe plus.",
     "no_such_application": "Cette application n'existe pas dans le projet.",
     "no_such_avatar": "Pas d'image.",
+    "no_such_confirmation": "Cette demande n'existe plus.",
     "no_such_environment": "Cet environnement n'existe pas dans le projet.",
     "no_such_extension": "L'extension {{slug}} n'est pas dans cette instance.",
     "no_such_invitation": "Cette invitation n'existe plus.",
@@ -137,6 +138,7 @@
     "passkey_exists": "Cette clé d'accès est déjà faite.",
     "passkey_request_ended": "La demande de clé d'accès est terminée : recommencez.",
     "passkey_unverified": "La clé d'accès n'a pas pu être vérifiée.",
+    "passkeys_off": "Ce serveur n'offre pas les clés d'accès.",
     "password_has_identity": "Ce mot de passe contient votre nom ou votre adresse : choisissez-en un autre.",
     "password_too_common": "Ce mot de passe est de ceux que tout le monde essaie en premier : choisissez-en un autre.",
     "read_by_browser": "Cet environnement est lu par le navigateur, sur la machine de son développeur : la plateforme ne l'appelle jamais.",
@@ -153,6 +155,13 @@
     "wrong_credentials": "Adresse e-mail ou mot de passe incorrect.",
     "wrong_current_password": "Le mot de passe actuel est faux.",
     "project_name_taken": "Un projet s'appelle déjà « {{name}} » (identifiant {{slug}}).",
-    "project_name_unavailable": "Un autre projet porte déjà ce nom."
+    "project_name_unavailable": "Un autre projet porte déjà ce nom.",
+    "extension_not_added": "Cette extension ne peut pas être ajoutée au projet telle quelle. Rouvrez-la pour voir pourquoi.",
+    "extension_not_removed": "Cette extension ne peut pas être retirée du projet telle quelle. Rouvrez-la pour voir pourquoi.",
+    "routes_not_changed": "Ces routes ne peuvent pas être changées ainsi. Rouvrez les réglages pour voir pourquoi.",
+    "services_not_changed": "Ces services ne peuvent pas être choisis ainsi. Rouvrez les réglages pour voir pourquoi.",
+    "no_image": "Cette extension n'a pas d'image.",
+    "marketplace_unavailable": "La place de marché ne répond pas. Réessayez dans un instant.",
+    "unexpected": "Quelque chose a échoué dans l'outil : son journal dit quoi."
   }
 }

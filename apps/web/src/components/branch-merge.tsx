@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { GitMerge } from "lucide-react";
+import { FileWarning, GitMerge, TriangleAlert } from "lucide-react";
 import { type RefObject, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -18,12 +18,15 @@ import {
 import type { BranchComparison, Project } from "#src/api/generated/api.schemas";
 import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
 import { BranchSelect } from "#src/components/branch-select";
-import { failedStepOf, WARNING_TEXT } from "#src/components/checks-status";
-import { ConfirmHeading, Consequence } from "#src/components/confirmation";
-import { MergeFixes } from "#src/components/extensions/merge-fixes";
+import { ConfirmHeading } from "#src/components/confirmation";
+import { useMergeFixes } from "#src/components/extensions/merge-fixes";
+import { useServerMessages } from "#src/components/extensions/server-messages";
+import { type FoldItem, FoldList } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
+import { failedStepOf } from "#src/components/job-words";
 import { LoadError } from "#src/components/load-state";
 import { refusedBy } from "#src/components/migration-fix/trial-summary";
+import { losesRows, MigrationWarnings } from "#src/components/migration-warnings";
 import { readDevAgain } from "#src/components/plan-follows-dev";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { TypeAllHint } from "#src/components/type-all-hint";
@@ -44,10 +47,11 @@ const EFFECT = wordsOf<BranchComparison["state"]>(
   (state) => i18n.t(`requests:effect.${state}`),
 );
 
-/** What a migration of the merge may lose for good: its warning is a loss, not only a failure. */
-const LOSSES = new Set(["drop_column", "drop_table", "drop_schema", "rows_deleted"]);
-
 const MERGEABLE = new Set<BranchComparison["state"]>(["fast_forward", "merge", "absent"]);
+
+/** The action of a line of what is left to settle: a plain word at its right. */
+const LINE_ACTION =
+  "shrink-0 rounded-sm px-2 text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 /** The protected environment whose branch is merged into, if it is one's. */
 const protectedTarget = (project: Project, target: string) =>
@@ -165,9 +169,31 @@ export function BranchMergeDialog({
     { source, target: target ?? "" },
     { query: { enabled: open && mergeable && target !== undefined } },
   );
-  const extensionProblems = extensions.data?.problems ?? [];
-  const extensionConflict = extensions.data?.conflict === true;
+  const { say } = useServerMessages();
+  // Said in the language of the console, from the codes the API gives; one without a code as written.
   const extensionFixes = extensions.data?.fixes ?? [];
+  // A requirement that no extension gives has a line of its own, with its fixes: not said twice.
+  const fixed = (problem: string) =>
+    extensionFixes.length > 0 &&
+    (extensions.data?.said ?? []).some(
+      (said) => said.text === problem && said.message?.code === "noGiver",
+    );
+  const extensionProblems = (extensions.data?.problems ?? [])
+    .filter((problem) => !fixed(problem))
+    .map((problem) => say(extensions.data?.said, problem));
+  const extensionConflict = extensions.data?.conflict === true;
+  const fixing = useMergeFixes({
+    project,
+    source,
+    target: target ?? "",
+    heads: { source: compared?.source.head ?? "", target: compared?.target.head ?? null },
+    fixes: compared !== undefined && target !== undefined ? extensionFixes : [],
+    focusAfter: settledFocus,
+    onChanged: () => {
+      void extensions.refetch();
+      void comparison.refetch();
+    },
+  });
   // What Dev would refuse of the migrations the merge brings, tried on its rows: only when the
   // merge goes into the branch Dev deploys (H4).
   const dev = project.environments.find(({ slug }) => slug === "dev");
@@ -181,7 +207,100 @@ export function BranchMergeDialog({
   // What the migrations the merge brings may do to the rows of the target, as the executor reads
   // it from their SQL: the same list the checks badge and `merge_branches` of the MCP give (H8).
   const rowWarnings = (compared?.migrations ?? []).flatMap(({ warnings }) => warnings);
-  const losesData = rowWarnings.some(({ kind }) => LOSSES.has(kind));
+  const losesData = losesRows(rowWarnings);
+  // What is left to settle, one line each: the group of the dialog, in the order of the mockup.
+  const issues: FoldItem[] = [
+    ...(checksFailed
+      ? [
+          {
+            key: "checks",
+            name: t("warnings.checks"),
+            note:
+              latestChecks && failedStepOf(latestChecks)
+                ? t("warnings.checksAt", { step: failedStepOf(latestChecks), target })
+                : t("warnings.checksAlone", { target }),
+          },
+        ]
+      : []),
+    ...(refused !== undefined && dev !== undefined
+      ? [
+          {
+            key: "refused",
+            name: t("fixMigration:refused.title", { environment: dev.name, name: refused.name }),
+            note: t(
+              refused.count === 0
+                ? "fixMigration:refused.statementBody"
+                : "fixMigration:refused.body",
+              {
+                environment: dev.name,
+                count: refused.count,
+                tables: t("fixMigration:tablesCount", { count: refused.tables }),
+              },
+            ),
+            end: () => (
+              <Link
+                {...fixMigrationLink({ project: project.slug, environment: dev.slug }, source)}
+                aria-label={t("fixMigration:refused.fix")}
+                className={LINE_ACTION}
+                onClick={() => onOpenChange(false)}
+              >
+                {t("fixMigration:refused.fixShort")}
+              </Link>
+            ),
+          },
+        ]
+      : []),
+    ...(migrationState === "failed" && refused === undefined
+      ? [
+          {
+            key: "migration",
+            name: t("warnings.migration"),
+            note: t("warnings.migrationLine", {
+              path: migrations.data?.path ?? "",
+              message: migrations.data?.message ?? "",
+            }),
+            end: () => (
+              <Link
+                {...projectEditorLink(project.slug, { branch: source, migration: true })}
+                className={LINE_ACTION}
+                onClick={() => onOpenChange(false)}
+              >
+                {t("warnings.see")}
+              </Link>
+            ),
+          },
+        ]
+      : []),
+    ...fixing.items,
+    ...(extensionProblems.length > 0
+      ? [
+          {
+            key: "extensions",
+            name: extensionProblems.join(" "),
+            note: t("warnings.extensionsWhy", { source, target }),
+          },
+        ]
+      : []),
+    ...(extensionConflict
+      ? [
+          {
+            key: "extensionsConflict",
+            name: t("warnings.extensionsConflict"),
+            note: t("warnings.extensionsConflictLine", { target }),
+          },
+        ]
+      : []),
+    ...(migrationState === "unknown"
+      ? [
+          {
+            key: "migrationUnknown",
+            name: t("warnings.migrationUnknown"),
+            note: t("warnings.migrationUnknownLine", { target }),
+          },
+        ]
+      : []),
+  ];
+
   const warned =
     checksFailed ||
     extensionProblems.length > 0 ||
@@ -248,12 +367,7 @@ export function BranchMergeDialog({
           }
         }}
       >
-        <ConfirmHeading
-          title={t("branchMerge.title", { source })}
-          target={source}
-          // Nothing to watch for when the target only moves forward: no warning then.
-          risk={compared?.state === "fast_forward" ? "merge" : "warning"}
-        />
+        <ConfirmHeading plain title={t("branchMerge.title", { source })} target={source} />
         <Field>
           <FieldLabel htmlFor={`${id}-target`}>{t("branchMerge.target")}</FieldLabel>
           <BranchSelect
@@ -284,7 +398,8 @@ export function BranchMergeDialog({
               {EFFECT[compared.state]}{" "}
               {mergeable &&
                 compared.commits.total > 0 &&
-                t("merge.commits", { count: compared.commits.total, target })}
+                t("merge.commits", { count: compared.commits.total, target })}{" "}
+              {issues.length > 0 && t("merge.points", { count: issues.length })}
             </Dialog.Description>
             {compared.state === "conflicts" && target !== undefined && (
               <ResolveBranchConflicts
@@ -305,118 +420,53 @@ export function BranchMergeDialog({
               </ul>
             )}
             {marked.length > 0 && (
-              <Consequence
-                tone="lost"
-                alert
-                title={t("warnings.marked", { branch: source, count: marked.length })}
-                listLabel={t("warnings.markedList")}
-              >
-                {[
-                  <span key="why">{t("warnings.markedWhy", { target, source })}</span>,
-                  ...marked.map((path) => (
-                    <span key={path} className="font-mono break-all">
-                      {path}
-                    </span>
-                  )),
-                ]}
-              </Consequence>
+              <>
+                <p className="text-sm text-muted-foreground">
+                  {t("warnings.markedWhy", { target, source })}
+                </p>
+                <FoldList
+                  groups={[
+                    {
+                      id: "marked",
+                      label: t("warnings.marked", { branch: source, count: marked.length }),
+                      icon: FileWarning,
+                      color: "red",
+                      items: marked.map((path) => ({
+                        key: path,
+                        name: path,
+                        code: true,
+                        alert: true,
+                      })),
+                    },
+                  ]}
+                />
+                <Link
+                  {...projectEditorLink(project.slug, {
+                    branch: source,
+                    path: marked[0] as string,
+                  })}
+                  className={buttonVariants()}
+                  onClick={() => onOpenChange(false)}
+                >
+                  {t("merge.settle")}
+                </Link>
+              </>
             )}
-            {checksFailed && (
-              <Consequence tone="warning" title={t("warnings.checks", { branch: source })}>
-                {latestChecks && failedStepOf(latestChecks)
-                  ? t("warnings.checksAt", { step: failedStepOf(latestChecks), target })
-                  : t("warnings.checksAlone", { target })}
-              </Consequence>
-            )}
-            {marked.length > 0 && (
-              <Link
-                {...projectEditorLink(project.slug, { branch: source, path: marked[0] as string })}
-                className={buttonVariants()}
-                onClick={() => onOpenChange(false)}
-              >
-                {t("merge.settle")}
-              </Link>
-            )}
-            {refused !== undefined && dev !== undefined && (
-              <Consequence
-                tone="warning"
-                title={t("fixMigration:refused.title", {
-                  environment: dev.name,
-                  name: refused.name,
-                })}
-              >
-                {t(
-                  refused.count === 0
-                    ? "fixMigration:refused.statementBody"
-                    : "fixMigration:refused.body",
+            {rowWarnings.length > 0 && <MigrationWarnings warnings={rowWarnings} target={target} />}
+            {issues.length > 0 && (
+              <FoldList
+                groups={[
                   {
-                    environment: dev.name,
-                    count: refused.count,
-                    tables: t("fixMigration:tablesCount", { count: refused.tables }),
+                    id: "settle",
+                    label: t("warnings.settle"),
+                    icon: TriangleAlert,
+                    color: "amber",
+                    items: issues,
                   },
-                )}
-              </Consequence>
-            )}
-            {rowWarnings.length > 0 && (
-              <Consequence
-                tone={losesData ? "lost" : "warning"}
-                alert={losesData}
-                title={t(losesData ? "warnings.rowsLost" : "warnings.rows", { target })}
-                listLabel={t("warnings.rowsList")}
-              >
-                {rowWarnings.map((warning) => (
-                  <span
-                    key={`${warning.path}:${warning.kind}:${warning.table}:${warning.column ?? ""}:${warning.constraint ?? ""}`}
-                  >
-                    <code className="font-mono">
-                      {warning.column === undefined
-                        ? warning.table
-                        : `${warning.table}.${warning.column}`}
-                    </code>
-                    {t("common:afterLabel", {
-                      text: WARNING_TEXT[warning.kind](warning.table, warning.constraint),
-                    })}
-                  </span>
-                ))}
-              </Consequence>
-            )}
-            {migrationState === "failed" && refused === undefined && (
-              <Consequence tone="warning" title={t("warnings.migration")}>
-                {t("warnings.migrationLine", {
-                  path: migrations.data?.path ?? "",
-                  message: migrations.data?.message ?? "",
-                })}
-              </Consequence>
-            )}
-            {extensionProblems.length > 0 && (
-              <Consequence tone="warning" title={t("warnings.extensions", { target })}>
-                {[...extensionProblems, t("warnings.extensionsWhy", { source, target })].join(" ")}
-              </Consequence>
-            )}
-            {extensionFixes.length > 0 && compared !== undefined && target !== undefined && (
-              <MergeFixes
-                project={project}
-                source={source}
-                target={target}
-                heads={{ source: compared.source.head, target: compared.target.head }}
-                fixes={extensionFixes}
-                focusAfter={settledFocus}
-                onChanged={() => {
-                  void extensions.refetch();
-                  void comparison.refetch();
-                }}
+                ]}
               />
             )}
-            {extensionConflict && (
-              <Consequence tone="warning" title={t("warnings.extensionsConflict")}>
-                {t("warnings.extensionsConflictLine", { target })}
-              </Consequence>
-            )}
-            {migrationState === "unknown" && (
-              <Consequence tone="warning" title={t("warnings.migrationUnknown")}>
-                {t("warnings.migrationUnknownLine", { target })}
-              </Consequence>
-            )}
+            {fixing.status}
             {waits && (
               <p role="status" className="text-sm text-muted-foreground">
                 {t("compare.writing.migrations", { branch: source })}
@@ -462,15 +512,6 @@ export function BranchMergeDialog({
             <GitMerge aria-hidden />{" "}
             {busy ? t("merge.merging") : warned ? t("merge.anyway") : t("merge.action")}
           </Button>
-          {refused !== undefined && dev !== undefined && (
-            <Link
-              {...fixMigrationLink({ project: project.slug, environment: dev.slug }, source)}
-              className={buttonVariants()}
-              onClick={() => onOpenChange(false)}
-            >
-              {t("fixMigration:refused.fix")}
-            </Link>
-          )}
         </DialogActions>
         {environment !== undefined && <TypeAllHint done={exact}>{t("merge.typeAll")}</TypeAllHint>}
       </form>

@@ -34,7 +34,6 @@ import {
   type StepWrite,
   type Store,
 } from "./store";
-import type { TestTools } from "./test-tools";
 import { turnOf, type Turn } from "./turns";
 import type { WakeUp } from "./wake";
 
@@ -215,16 +214,12 @@ export interface RunnerDeps {
   wake: (wakeUps: WakeUp[]) => Promise<unknown>;
   heartbeatMs: number;
   maxOutputBytes: number;
-  /** The breakpoints of the test mode, in development only. */
-  testTools?: TestTools | undefined;
 }
 
 /** What one execution of a run shares between its contexts. */
 interface Execution {
   deps: RunnerDeps;
   run: ClaimedRun;
-  /** The workflow of the run, which the breakpoints name. */
-  slug: string;
   steps: Map<string, StepRow>;
   /** The keys this execution went through: unlike `steps`, it starts empty on a replay. */
   seen: Set<string>;
@@ -739,12 +734,6 @@ class DurableContext implements EngineContext {
       const interrupted = new InterruptedError("step", cuts);
       return this.handleFailure(key, info.attempt, { ...options, attempts: 1 }, interrupted, input);
     }
-    if (this.execution.deps.testTools?.stopsAt(this.runId, this.execution.slug, key)) {
-      // Before its function: the journal shows what the step is about to work on. Behind the
-      // status check of a step: a run paused or cancelled meanwhile stops as it is.
-      await this.beginStep((tx) => this.store.pause(tx, this.runId, key, input));
-      return this.throwSuspend();
-    }
     this.execution.stepping = key;
     let result: Settled<StepRow>;
     try {
@@ -891,12 +880,6 @@ class DurableContext implements EngineContext {
     const { cuts } = this.execution.run;
     if (known?.status === "running" && cuts >= MAX_CUTS) {
       return this.failBlock(block, new InterruptedError("step", cuts));
-    }
-    if (
-      this.execution.deps.testTools?.stopsAt(this.runId, this.execution.slug, key, { holds: true })
-    ) {
-      await this.beginStep((tx) => this.store.pause(tx, this.runId, key, undefined));
-      return this.throwSuspend();
     }
     // Its own transaction, as for a transactional step: a cut in the block is counted on its row.
     await this.beginStep((tx) => this.writeStarted(tx, key, undefined));
@@ -1491,7 +1474,6 @@ export async function executeRun(
   const execution: Execution = {
     deps,
     run,
-    slug: identity.slug,
     steps: new Map(),
     seen: new Set(),
     undos: [],

@@ -140,8 +140,9 @@ export function valkeyConfig() {
 
 /**
  * The users of Valkey: no default user, the API's and the executor's with their passwords (as a
- * hash). The executor's may only manage users and clear the keys of a project. The other lines
- * stay, as Valkey wrote them: the users of the projects' Dev, which the executor makes.
+ * hash). The executor's may only manage users, and clear the keys of a project (`p_`) and those of
+ * a run of its tests (`m_`, dev-backends.ts). The other lines stay, as Valkey wrote them: the users
+ * of the projects' Dev, which the executor makes.
  */
 export function valkeyAcl(
   existing: string | undefined,
@@ -159,8 +160,8 @@ export function valkeyAcl(
   return [
     "user default off resetpass -@all",
     `user ${VALKEY_USER} on #${hash(passwords.api)} ~* &* +@all`,
-    `user ${EXECUTOR.valkeyUser} on #${hash(passwords.executor)} ~p_* resetchannels -@all ` +
-      "+acl|setuser +acl|deluser +acl|save +scan +unlink +ping",
+    `user ${EXECUTOR.valkeyUser} on #${hash(passwords.executor)} ~p_* ~m_* resetchannels -@all ` +
+      "+acl|setuser +acl|deluser +acl|save +acl|users +scan +unlink +ping",
     ...kept,
     "",
   ].join("\n");
@@ -248,7 +249,9 @@ export function services({ secrets, env, users }: Context): Service[] {
         // The executor's own role and user, which make those of each project's Dev.
         DEV_DATABASE_URL: `postgres://${EXECUTOR.role}:${secrets.executorDatabasePassword}@127.0.0.1:${PORTS.postgres}/postgres`,
         DEV_VALKEY_URL: `redis://${EXECUTOR.valkeyUser}:${secrets.executorValkeyPassword}@127.0.0.1:${PORTS.valkey}`,
-        ...optional(env, "LOG_LEVEL", "TZ"),
+        // SHARED_PACKAGES=off goes back to a store per project (ADR 0095); NPM_REGISTRY is the
+        // registry of the whole installation (ADR 0089).
+        ...optional(env, "LOG_LEVEL", "NPM_REGISTRY", "SHARED_PACKAGES", "TZ"),
       },
     },
     {
@@ -283,6 +286,7 @@ export function services({ secrets, env, users }: Context): Service[] {
           "UPDATE_CHANNEL",
           "GITHUB_CLIENT_ID",
           "GITHUB_CLIENT_SECRET",
+          "PASSKEYS",
           // The updater beside the tool, which the update button asks (ADR 0046).
           "UPDATER_URL",
           "UPDATER_SECRET",

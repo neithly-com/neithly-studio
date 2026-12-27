@@ -81,6 +81,7 @@ const asks = (service: Asked["service"], given: Partial<Asked> = {}): Asked => (
   extension: STRIPE,
   extensionName: "Stripe",
   service,
+  brought: null,
   allowed: null,
   who: CODE,
   options: [CODE],
@@ -222,7 +223,7 @@ describe("the services an extension asks for when it is added", () => {
     const { dialog } = await openStep("Ajouter Stripe à Boutique");
     const who = dialog.getByRole("combobox", { name: "Fichiers : qui répond" });
     await expect.element(who).toHaveValue("");
-    const missing = dialog.getByText(/Personne ne garde les fichiers dans ce projet/);
+    const missing = dialog.getByRole("button", { name: /^Personne ne répond à « Fichiers »/ });
     await expect.element(missing).toBeVisible();
 
     await who.selectOptions("Code du projet");
@@ -259,6 +260,34 @@ describe("the services an extension asks for when it is added", () => {
     expect(sent.adds[0]).toMatchObject({ allow: { [STRIPE]: ["email", "ai"] } });
   });
 
+  it("says one another extension brings in the words of its author, with whose it is", async () => {
+    const PAYMENT = "acme--payment.payment";
+    withPreview([
+      asks(PAYMENT, {
+        brought: { id: "acme/payment", name: "Paiement", label: "Paiements" },
+        who: null,
+        unanswered: ["api"],
+      }),
+    ]);
+    const { dialog } = await openStep("Ajouter Stripe à Boutique");
+    await expect
+      .element(dialog.getByText("Se servir du service que Paiement apporte"))
+      .toBeVisible();
+    await expect
+      .element(dialog.getByRole("button", { name: /^Personne ne répond à « Paiements »/ }))
+      .toBeVisible();
+    await dialog
+      .getByRole("combobox", { name: "Paiements : qui répond" })
+      .selectOptions("Code du projet");
+    await dialog.getByRole("button", { name: "Continuer" }).click();
+    await dialog.getByRole("button", { name: "Ajouter en brouillons" }).click();
+    await expect.poll(() => sent.adds).toHaveLength(1);
+    expect(sent.adds[0]).toMatchObject({
+      allow: { [STRIPE]: [PAYMENT] },
+      services: { [PAYMENT]: "project" },
+    });
+  });
+
   it("has no step for an extension that asks for none", async () => {
     withPreview([]);
     const screen = await renderApp(`/extensions/${STRIPE}?project=boutique`);
@@ -285,6 +314,7 @@ const by = (id: string, name: string, allowed: boolean, unanswered: string[] = [
 const services = (): Service[] => [
   {
     service: "email",
+    brought: null,
     who: SMTP,
     options: [SMTP, CODE],
     variables: ["SMTP_HOST", "SMTP_PASSWORD"],
@@ -292,6 +322,7 @@ const services = (): Service[] => [
   },
   {
     service: "files",
+    brought: null,
     who: S3,
     options: [S3, CODE],
     variables: ["S3_BUCKET"],
@@ -299,6 +330,7 @@ const services = (): Service[] => [
   },
   {
     service: "ai",
+    brought: null,
     who: CODE,
     options: [CODE],
     variables: [],
@@ -358,11 +390,14 @@ describe("the services of a project", () => {
   it("say who answers and who asks, and each choice is written as drafts at once", async () => {
     withServices();
     const screen = await open();
-    const ai = screen.getByRole("switch", { name: "Stripe : Modèle d'IA" });
-    await expect.element(ai).not.toBeChecked();
-    await expect.element(screen.getByText("Refusé")).toBeVisible();
+    const ai = screen.getByRole("button", { name: "stripe : Modèle d'IA" });
+    await expect.element(ai).toHaveAttribute("aria-pressed", "false");
+    await ai.hover();
+    await expect
+      .element(screen.getByText("stripe est refusée. Cliquez pour autoriser."))
+      .toBeVisible();
     await ai.click();
-    await expect.element(ai).toBeChecked();
+    await expect.element(ai).toHaveAttribute("aria-pressed", "true");
     await expect.element(screen.getByText(/C'est écrit en brouillons sur dev/)).toBeVisible();
 
     const who = screen.getByRole("combobox", { name: "E-mails : qui répond" });
@@ -374,13 +409,35 @@ describe("the services of a project", () => {
     await who.click();
     await screen.getByRole("option", { name: "Personne" }).click();
     await expect
-      .element(screen.getByText("Personne ne répond : chaque appel échoue."))
+      .element(screen.getByRole("button", { name: /^Personne ne répond à « E-mails »/ }))
       .toBeVisible();
     expect(sent.choices).toEqual([
       { branch: "dev", allow: { [STRIPE]: ["email", "files", "ai"] } },
       { branch: "dev", services: { email: "project" } },
       { branch: "dev", services: { email: null } },
     ]);
+  });
+
+  it("list one an extension brings, with whose it is", async () => {
+    withServices("1.2.0", [
+      ...services(),
+      {
+        service: "acme--payment.payment",
+        brought: { id: "acme/payment", name: "Paiement", label: "Paiements" },
+        who: null,
+        options: [CODE],
+        variables: [],
+        askedBy: [by("acme/stripe", "Stripe", true, ["api"])],
+      },
+    ]);
+    const screen = await open();
+    const row = screen.getByRole("row", { name: /Paiements/ });
+    await expect.element(row.getByText("Un service que Paiement apporte au projet")).toBeVisible();
+    await expect.element(row.getByText("payment", { exact: true })).toBeVisible();
+    await row.getByRole("button", { name: "stripe : Paiements" }).click();
+    await expect
+      .poll(() => sent.choices)
+      .toEqual([{ branch: "dev", allow: { [STRIPE]: ["email", "files"] } }]);
   });
 
   it("say which variable of who answers an environment lacks, and where to give it", async () => {
@@ -411,12 +468,16 @@ describe("the services of a project", () => {
       }),
     );
     const screen = await open();
-    await expect.element(screen.getByText(/^SMTP_HOST sans valeur dans Dev\./)).toBeVisible();
-    await expect
-      .element(screen.getByRole("link", { name: "Donner une valeur" }))
-      .toHaveAttribute("href", "/projects/boutique/environments/dev/settings");
+    const said =
+      "SMTP_HOST est sans valeur dans Dev : aucun e-mail ne part. Cliquez pour lui donner une valeur.";
     // Neither a variable no service reads, nor what an environment could not tell.
-    expect(screen.getByText(/sans valeur dans/).elements()).toHaveLength(1);
+    const warning = screen.getByRole("link", { name: /sans valeur dans/ });
+    await expect.element(warning).toHaveAccessibleName(said);
+    await expect
+      .element(warning)
+      .toHaveAttribute("href", "/projects/boutique/environments/dev/settings");
+    await warning.hover();
+    await expect.element(screen.getByText("Cliquez pour lui donner une valeur.")).toBeVisible();
   });
 
   it("send to the environment for a value the tool does not hold", async () => {
@@ -438,11 +499,79 @@ describe("the services of a project", () => {
     );
     const screen = await open();
     await expect
-      .element(screen.getByText(/^SMTP_HOST et SMTP_PASSWORD sans valeur dans Production\./))
-      .toBeVisible();
-    await expect
-      .element(screen.getByRole("link", { name: "Voir Production" }))
+      .element(
+        screen.getByRole("link", {
+          name: "SMTP_HOST et SMTP_PASSWORD sont sans valeur dans Production : aucun e-mail ne part. Cliquez pour voir Production.",
+        }),
+      )
       .toHaveAttribute("href", "/projects/boutique/environments/production");
+  });
+
+  it("say in one icon all that is wrong, with where each value lacks", async () => {
+    const [email, ...others] = services();
+    withServices("1.2.0", [
+      { ...email!, askedBy: [by("acme/stripe", "Stripe", true, ["worker"])] },
+      ...others,
+    ]);
+    worker.use(
+      getListProjectsMockHandler({
+        projects: [
+          {
+            ...project,
+            environments: project.environments.map((environment) => ({
+              ...environment,
+              deployedByTool: environment.slug !== "production",
+              readByBrowser: false,
+            })),
+          },
+        ],
+      }),
+      http.get("*/projects/:projectId/environments/:id/variables", () =>
+        HttpResponse.json({
+          branch: "dev",
+          applications: [
+            { applicationId: MAIN_API, declared: 4, state: "checked", missing: ["SMTP_HOST"] },
+          ],
+        }),
+      ),
+    );
+    const screen = await open();
+    const [first, second] = project.environments;
+    await expect
+      .element(screen.getByRole("link", { name: /^SMTP répond, mais n'est pas dans worker/ }))
+      .toHaveAccessibleName(
+        [
+          "SMTP répond, mais n'est pas dans worker : ajoutez-la à cette application, ou choisissez qui répond.",
+          `SMTP_HOST est sans valeur dans ${first!.name} : aucun e-mail ne part.`,
+          `SMTP_HOST est sans valeur dans ${second!.name} : aucun e-mail ne part.`,
+          `Cliquez pour voir ${first!.name}.`,
+        ].join(" "),
+      );
+  });
+
+  it("show what is wrong at a press too, for a touch screen", async () => {
+    const [email] = services();
+    withServices("1.2.0", [
+      {
+        ...email!,
+        who: null,
+        variables: [],
+        askedBy: [by("acme/stripe", "Stripe", true, ["api"])],
+      },
+    ]);
+    const screen = await open();
+    const warning = screen.getByRole("button", { name: /^Personne ne répond à « E-mails »/ });
+    await expect.element(warning).toBeVisible();
+    // No pointer over it: what a tap sends.
+    (warning.element() as HTMLElement).click();
+    const said = screen.getByText(/^Personne ne répond à « E-mails »/);
+    await expect.element(said).toBeVisible();
+    // A touch is said to leave at once, and it stays to be read.
+    warning.element().dispatchEvent(new MouseEvent("mouseleave", { relatedTarget: document.body }));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(said.elements()).toHaveLength(1);
+    await screen.getByRole("heading", { name: "Réglages du projet" }).click();
+    await expect.element(said).not.toBeInTheDocument();
   });
 
   it("says why a choice was not written, and keeps what the branch has", async () => {
@@ -456,10 +585,10 @@ describe("the services of a project", () => {
       ),
     );
     const screen = await open();
-    const files = screen.getByRole("switch", { name: "Stripe : Fichiers" });
+    const files = screen.getByRole("button", { name: "stripe : Fichiers" });
     await files.click();
     await expect.element(screen.getByText(/Le choix n'a pas été écrit/)).toBeVisible();
-    await expect.element(files).toBeChecked();
+    await expect.element(files).toHaveAttribute("aria-pressed", "true");
   });
 
   it("are read by a reader, who changes nothing", async () => {
@@ -470,7 +599,12 @@ describe("the services of a project", () => {
       ),
     );
     const screen = await open();
-    await expect.element(screen.getByRole("switch", { name: "Stripe : Fichiers" })).toBeDisabled();
+    const files = screen.getByRole("button", { name: "stripe : Fichiers" });
+    await expect.element(files).toHaveAttribute("aria-disabled", "true");
+    // Nothing tells them to click.
+    await files.hover();
+    await expect.element(screen.getByText("stripe peut s'en servir.")).toBeVisible();
+    expect(screen.getByText(/Cliquez/).elements()).toHaveLength(0);
     await expect
       .element(screen.getByRole("combobox", { name: "E-mails : qui répond" }))
       .toBeDisabled();

@@ -12,7 +12,7 @@ export const LOCK_FILE = "neithly-studio.extensions.json";
 const routeOverride = z.object({
   path: z.string().startsWith("/").optional(),
   access: z
-    .union([z.enum(["public", "key", "user"]), z.object({ role: z.string().min(1) })])
+    .union([z.enum(["public", "key", "user", "closed"]), z.object({ role: z.string().min(1) })])
     .optional(),
   rateLimit: z
     .object({ requests: z.int().positive(), seconds: z.int().positive() })
@@ -169,10 +169,19 @@ const lockedExtension = z.object({
    */
   calls: z.array(z.string()).optional(),
   /**
-   * The elements the developer turned off (ADR 0097, `elements.ts`), by id; absent when none. The
-   * turned-off ones are kept, not the active: an element a later version adds is on.
+   * The elements an older tool let the developer turn off (ADR 0097), by id; absent when none. Read
+   * only: nothing writes it any more, and the next update of the extension closes the routes in it
+   * (`apply.ts`) and forgets the rest. Kept in the format so that a lock that has it is still read
+   * and no route comes back unseen.
    */
   off: z.array(z.string()).optional(),
+  /**
+   * The services it brings (ADR 0110), by their whole name (`acme--payment.payment`), each with its
+   * file and the text it is shown by; absent when none.
+   */
+  brings: z
+    .array(z.object({ service: z.string(), file: z.string(), label: z.string() }))
+    .optional(),
   /** The services it asks of the project, by name (ADR 0104); absent when none. */
   asks: z.array(z.string()).optional(),
   /** Those of them the project agreed to: a call to any other fails. */
@@ -211,7 +220,8 @@ export const lockSchema = z.object({
    * 2 as soon as an extension has a hook, 3 with relations, 4 with a check, 5 with variables, 6 with an
    * event or a workflow (ADR 0097), 7 with a base address (ADR 0103), 8 with a workflow call (ADR
    * 0097), 9 with a service (ADR 0104), 10 with what it asks of the tables (ADR 0100), 11 with an element turned off
-   * (ADR 0097): a tool from
+   * (ADR 0097), 12 with the workflow « New person », 13 with
+   * a service an extension brings (ADR 0110), 14 with a route closed (ADR 0051): a tool from
    * before them refuses the file, where it would drop what it does not know as it writes it back.
    */
   version: z.union([
@@ -226,6 +236,9 @@ export const lockSchema = z.object({
     z.literal(9),
     z.literal(10),
     z.literal(11),
+    z.literal(12),
+    z.literal(13),
+    z.literal(14),
   ]),
   extensions: z.record(z.string(), lockedExtension),
   /**
@@ -253,6 +266,8 @@ export const lockSchema = z.object({
    * the engine only ever raises the version it starts, so one that comes back takes the next.
    */
   workflowVersions: z.record(z.string(), z.record(z.string(), z.int().positive())).optional(),
+  /** The workflow « New person » written once in the project (ADR 0100): the project's, kept when they go. */
+  newPerson: z.object({ file: z.string() }).optional(),
 });
 export type Lock = z.infer<typeof lockSchema>;
 
@@ -278,6 +293,14 @@ export function lockText(lock: Lock) {
     extensions.some((locked) => (holds(locked) ?? []).length > 0);
   // The highest first: the first that is true is the version.
   const versions: [Lock["version"], boolean][] = [
+    [
+      14,
+      some((locked) =>
+        Object.values({ ...locked.overrides }).filter(({ access }) => access === "closed"),
+      ),
+    ],
+    [13, some((locked) => locked.brings)],
+    [12, lock.newPerson !== undefined],
     [11, some((locked) => locked.off)],
     [10, extensions.some((locked) => (locked.types ?? locked.people) !== undefined)],
     [

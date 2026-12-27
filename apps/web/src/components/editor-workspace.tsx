@@ -1,6 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
 import { Tabs } from "@base-ui/react/tabs";
-import { servesAdmin } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ChevronsDownUp,
@@ -35,17 +34,13 @@ import {
   useReadRepositoryFiles,
 } from "#src/api/generated/api";
 import type { Project, Repository } from "#src/api/generated/api.schemas";
-import { ActivityMenu } from "#src/components/activity-menu";
+import { ChecksStatus } from "#src/components/branch-checks";
 import { BranchMenu } from "#src/components/branch-menu";
 import { ChangesDialog } from "#src/components/changes-dialog";
-import {
-  ChecksStatus,
-  DevStatus,
-  LockfileStatus,
-  MigrationsStatus,
-} from "#src/components/checks-status";
+import { MigrationsStatus } from "#src/components/checks-status";
 import { DeleteFileDialog } from "#src/components/delete-file-dialog";
 import { deleteAsDrafts, type DeletionPlan, deletionPlan } from "#src/components/deletion-plan";
+import { DevStatus } from "#src/components/dev-status";
 import { NewPageDialog } from "#src/components/documentation/new-page-dialog";
 import { filesWithDrafts } from "#src/components/documentation/pages";
 import { EditorHome } from "#src/components/editor-home";
@@ -55,6 +50,7 @@ import { FilePane } from "#src/components/file-pane";
 import { FormError } from "#src/components/form";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { QueryState } from "#src/components/load-state";
+import { LockfileStatus } from "#src/components/lockfile-status";
 import {
   importersOf,
   importRewrites,
@@ -94,6 +90,7 @@ import {
 } from "#src/components/use-language-server";
 import { WritersOnly } from "#src/components/writers-only";
 import { anyDraftUnsaved, draftQueue, subscribeDraftsUnsaved } from "#src/lib/editor/draft-queue";
+import { devOf } from "#src/lib/editor/editor-branch";
 import { folderOf, foldersAbove, languageOf } from "#src/lib/editor/files";
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
 import { countable, installDue, silenced } from "#src/lib/editor/install-due";
@@ -226,17 +223,6 @@ export function EditorWorkspace({
   // The folder of the row last gone to in the tree: where a new element goes, before that of
   // the file open.
   const [place, setPlace] = useState<string>();
-  // Opened from the home before any folder of the tree is gone to: the element goes in the code
-  // of the first API of the project, not at the root of the repository, which takes none (the
-  // dialog said so before anything was typed).
-  const [fromHome, setFromHome] = useState(false);
-  const firstApi = project.applications.find(
-    (application) => servesAdmin(application) && application.missingSince === null,
-  );
-  const createFromHome = (kind: "workflow" | "function" | "event" | "table") => {
-    setFromHome(true);
-    setCreating(kind);
-  };
   // Each draft of the open file given up in Changements: the pane shows the file as read again.
   const [discards, setDiscards] = useState(0);
   // The errors TypeScript found in each file opened, by branch and path: the explorer marks them
@@ -411,9 +397,7 @@ export function EditorWorkspace({
   const paneSaysIt = Boolean(path) && !test && drafts.data === undefined;
   const creationRefused = drafts.data === undefined || protectedBy !== undefined || !canWrite;
   // Dev, when it runs this branch: each commit deploys it.
-  const devHere = project.environments.find(
-    (environment) => environment.deployedByTool && (environment.branch ?? "dev") === branch,
-  );
+  const devHere = devOf(project, branch);
 
   // An empty file, as a draft that creates it from the head the drafts were read at: the API
   // refuses it if the branch, or a draft, has it since.
@@ -587,10 +571,9 @@ export function EditorWorkspace({
           <div
             role="group"
             aria-label={t("workspace.stateOf", { branch })}
-            // Two badges of their own beside that of the activity push the breadcrumb out of
-            // a narrow bar: they then keep their icon, their name still said. Three or more do
-            // so up to a wider screen, in French above all.
-            className="flex shrink-0 items-center gap-2 pointer-coarse:gap-3 max-xl:[&:has(>button:not([data-activity])~button:not([data-activity]))>button:not([data-activity])>span]:sr-only max-[110rem]:[&:has(>button:not([data-activity])~button:not([data-activity])~button:not([data-activity]))>button:not([data-activity])>span]:sr-only"
+            // The errors and warnings of the code, beside the button of the activity in the header;
+            // empty while there are none, so that it takes no gap.
+            className="flex shrink-0 items-center gap-2 empty:hidden pointer-coarse:gap-3"
           >
             <ProblemsMenu
               projectId={project.id}
@@ -602,7 +585,7 @@ export function EditorWorkspace({
               environments={project.environments}
               readOnly={creationRefused}
             />
-            <ActivityMenu>
+            <>
               <ChecksStatus projectId={project.id} branch={branch} />
               <TestsStatus projectId={project.id} branch={branch} />
               <LockfileStatus projectId={project.id} branch={branch} />
@@ -615,7 +598,7 @@ export function EditorWorkspace({
                 onOpen={onOpen}
               />
               {devHere && <DevStatus project={project} environment={devHere} />}
-            </ActivityMenu>
+            </>
           </div>,
           statusSlot,
         )}
@@ -888,15 +871,9 @@ export function EditorWorkspace({
               workspace={workspace}
               branch={branch}
               drafts={drafts.data?.drafts}
-              draftsFailed={draftsFailed}
               protectedBy={protectedBy?.name}
               creationRefused={creationRefused}
               onBranch={onBranch}
-              onChanges={() => setChanges(true)}
-              onNewWorkflow={() => createFromHome("workflow")}
-              onNewFunction={() => createFromHome("function")}
-              onNewEvent={() => createFromHome("event")}
-              onNewTable={() => createFromHome("table")}
               onNewPage={() => setNewPage(true)}
               onRetire={(file) => setRetiring({ path: file, open: true })}
             />
@@ -959,7 +936,7 @@ export function EditorWorkspace({
         <NewRouteInFolderDialog
           project={project}
           branch={branch}
-          folder={place ?? (path ? folderOf(path) : firstApi ? `apps/${firstApi.slug}/src` : "")}
+          folder={place ?? (path ? folderOf(path) : "")}
           openPath={path}
           drafts={drafts.data}
           open={creating === "route"}
@@ -984,19 +961,12 @@ export function EditorWorkspace({
             key={kind}
             projectId={project.id}
             branch={branch}
-            folder={
-              place ??
-              (path ? folderOf(path) : fromHome && firstApi ? `apps/${firstApi.slug}/src` : "")
-            }
+            folder={place ?? (path ? folderOf(path) : "")}
             drafts={drafts.data}
             open={creating === kind}
-            onOpenChange={(open) => {
-              setCreating(open ? kind : undefined);
-              if (!open) setFromHome(false);
-            }}
+            onOpenChange={(open) => setCreating(open ? kind : undefined)}
             onCreated={(file) => {
               setCreating(undefined);
-              setFromHome(false);
               onOpen(file);
             }}
           />

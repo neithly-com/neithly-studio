@@ -33,8 +33,6 @@ const INTERNAL = new Set([
   "INSTANCE_RUNNING_MS",
   "readInstances",
   "MASK",
-  "MAX_BREAKPOINTS",
-  "TestTools",
 ]);
 
 /** What a module of an application exports to be written in its code, constants left out. */

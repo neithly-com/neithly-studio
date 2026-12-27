@@ -193,6 +193,13 @@ describe("an environment of the project", () => {
 });
 
 describe("the first settings of Staging", () => {
+  it("has no colour or icon to choose: an environment looks as its kind does", async () => {
+    const screen = await renderApp(settingsOf(staging));
+    await expect.element(screen.getByRole("heading", { name: "Branche", level: 2 })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Apparence" }).query()).toBeNull();
+    expect(screen.getByRole("radio").elements()).toEqual([]);
+  });
+
   // In StrictMode, as in dev: React mounts the form twice, and it still sends it once.
   it("tests each application, then saves it in one request and stays", async () => {
     const tested: unknown[] = [];
@@ -224,8 +231,6 @@ describe("the first settings of Staging", () => {
     expect(sent).toEqual([
       {
         name: "Staging",
-        icon: null,
-        color: "slate",
         branch: "staging",
         protected: true,
         // One key for the environment (ADR 0022), not one beside each address.
@@ -263,7 +268,8 @@ describe("the first settings of Staging", () => {
     await screen.getByRole("button", { name: "Enregistrer" }).click();
     const dialog = screen.getByRole("alertdialog", { name: "Enregistrer quand même ?" });
     await expect.element(dialog).toBeVisible();
-    await expect.element(dialog.getByText(/^API principale : Échec · Clé refusée/)).toBeVisible();
+    await expect.element(dialog.getByText("API principale", { exact: true })).toBeVisible();
+    await expect.element(dialog.getByText(/^Échec · Clé refusée/)).toBeVisible();
     expect(dialog.element().textContent).not.toContain("Site");
     await dialog.getByRole("button", { name: "Revenir au formulaire" }).click();
     await expect.element(dialog).not.toBeInTheDocument();
@@ -490,25 +496,6 @@ describe("the branch of an environment", () => {
 });
 
 describe("Dev and Local", () => {
-  it("says that connections are tested only where the tool connects to addresses", async () => {
-    const tested = "Chaque connexion est testée avant d'enregistrer.";
-    for (const environment of [production, dev, local]) {
-      const screen = await renderApp(settingsOf(environment));
-      await expect
-        .element(
-          screen.getByRole("heading", {
-            name: `Réglages de l'environnement ${environment.name}`,
-            level: 1,
-          }),
-        )
-        .toBeVisible();
-      expect(screen.getByText(tested).elements(), environment.name).toHaveLength(
-        environment === production ? 1 : 0,
-      );
-      await screen.unmount();
-    }
-  });
-
   it("shows the addresses of Dev as the tool's, and sends none: no address, no key, no test", async () => {
     const tested: unknown[] = [];
     const sent: unknown[] = [];
@@ -540,8 +527,6 @@ describe("Dev and Local", () => {
     expect(sent).toEqual([
       {
         name: "Intégration",
-        icon: null,
-        color: "teal",
         branch: "dev",
         protected: false,
         deployments: [],
@@ -706,8 +691,6 @@ describe("the settings of an environment the tool reads", () => {
     expect(sent).toEqual([
       {
         name: "Prod",
-        icon: null,
-        color: null,
         branch: "main",
         protected: true,
         deployments: [
@@ -1072,9 +1055,8 @@ describe("what a protected environment and Production ask", () => {
     await screen.getByRole("button", { name: "Remettre à zéro…" }).click();
 
     const dialog = screen.getByRole("alertdialog", { name: "Remettre la base de Dev à zéro ?" });
-    await expect
-      .element(dialog.getByText("Toutes les lignes des 2 tables de Dev (42 lignes)"))
-      .toBeVisible();
+    await expect.element(dialog.getByText("Lignes de 2 tables", { exact: true })).toBeVisible();
+    await expect.element(dialog.getByText("42 lignes effacées")).toBeVisible();
     await dialog.getByRole("textbox").fill("Dev");
     expect(resets).toBe(0);
     await dialog.getByRole("button", { name: "Remettre à zéro" }).click();

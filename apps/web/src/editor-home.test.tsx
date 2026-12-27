@@ -4,11 +4,9 @@
 import "./styles.css";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
 
 import type { DevState, Job, Project, Repository } from "#src/api/generated/api.schemas";
 import { getPreferences, PREFERENCES_KEY } from "#src/lib/preferences";
-import { keyLabel, KEYMAP } from "#src/lib/ui/keymap";
 import { linkedRepository, project as fixture } from "#src/test-fixtures";
 import { mockApi, pollingClock, renderApp } from "#src/testing";
 
@@ -17,7 +15,6 @@ const SHA = "a".repeat(40);
 const SOON = { timeout: 5000 };
 
 const ORDER = "apps/api/src/billing/label-order.ts";
-const ADDED = "apps/api/src/billing/label-print.ts";
 const SHIP = "apps/api/src/orders/ship-order.workflow.ts";
 const PRODUCTS = "packages/db/src/tables/products.table.ts";
 
@@ -161,28 +158,6 @@ function homeAfter(files: string[]) {
 }
 
 describe("the home of the editor", () => {
-  it("says the branch, by default and followed by Production, and changes it from its button", async () => {
-    const screen = await renderApp(editor);
-    const branch = screen.getByRole("region", { name: "Branche main" });
-    await expect
-      .element(branch.getByText("Branche par défaut du dépôt · suivie par Production"))
-      .toBeVisible();
-
-    await branch.getByRole("button", { name: "Changer de branche" }).click();
-    const list = screen.getByRole("listbox", { name: "Branches" });
-    await expect.element(list).toBeVisible();
-    // The search field has the focus.
-    await userEvent.keyboard("notify");
-    await list.getByRole("option", { name: /^feature\/notify/ }).click();
-    await expect
-      .poll(() => screen.router.state.location.search)
-      .toEqual({
-        branch: "feature/notify",
-      });
-    const other = screen.getByRole("region", { name: "Branche feature/notify" });
-    await expect.element(other.getByText("Aucun environnement ne la suit.")).toBeVisible();
-  });
-
   it("names the file that stops a first application, not the folder of the application", async () => {
     project = { ...project, applications: [] };
     worker.use(
@@ -212,54 +187,8 @@ describe("the home of the editor", () => {
       .toBeVisible();
   });
 
-  it("lists the changes waiting on the branch, opens them in Changements, and opens each file", async () => {
-    drafts = {
-      main: [
-        { path: ORDER, kind: "modified" },
-        { path: ADDED, kind: "added" },
-      ],
-    };
+  it("says when nothing was opened in the project", async () => {
     const screen = await renderApp(editor);
-    const changes = screen.getByRole("region", { name: "Changements en attente · 2" });
-    const links = changes.getByRole("link");
-    await expect.element(links.nth(0)).toHaveAccessibleName(/^Modifié : label-order\.ts/);
-    await expect
-      .element(links.nth(0).getByText("apps/api/src/billing", { exact: true }))
-      .toBeVisible();
-    await expect.element(links.nth(1)).toHaveAccessibleName(/^Ajouté : label-print\.ts/);
-
-    await changes.getByRole("button", { name: "Ouvrir les changements" }).click();
-    const dialog = screen.getByRole("dialog", { name: "Changements sur main" });
-    await expect.element(dialog).toBeVisible();
-    await userEvent.keyboard("{Escape}");
-    await expect.element(dialog).not.toBeInTheDocument();
-
-    await links.nth(1).click();
-    await expect
-      .poll(() => screen.router.state.location.search)
-      .toEqual({
-        branch: "main",
-        path: ADDED,
-      });
-  });
-
-  it("says the changes could not be read, rather than none", async () => {
-    draftsDown = true;
-    const screen = await renderApp(editor);
-    const changes = screen.getByRole("region", { name: "Changements en attente", exact: true });
-    await expect
-      .element(changes.getByText(/^Les brouillons de la branche n'ont pas pu se lire\./), SOON)
-      .toBeVisible();
-    await expect.element(changes.getByText("Aucun changement en attente.")).not.toBeInTheDocument();
-  });
-
-  it("says when nothing waits on the branch, nor was opened in the project", async () => {
-    const screen = await renderApp(editor);
-    const changes = screen.getByRole("region", { name: "Changements en attente · 0" });
-    await expect.element(changes.getByText("Aucun changement en attente.")).toBeVisible();
-    await expect
-      .element(changes.getByRole("button", { name: "Ouvrir les changements" }))
-      .not.toBeInTheDocument();
     await expect
       .element(
         screen
@@ -348,65 +277,11 @@ describe("the home of the editor", () => {
       });
   });
 
-  it("creates a workflow, and recalls the keys to know", async () => {
-    const screen = await renderApp(editor);
-    await screen
-      .getByRole("region", { name: "Créer" })
-      .getByRole("button", { name: "Nouveau workflow" })
-      .click();
-    await expect.element(screen.getByRole("dialog", { name: "Nouveau workflow" })).toBeVisible();
-    await userEvent.keyboard("{Escape}");
-
-    const keys = screen.getByRole("region", { name: "Raccourcis" });
-    for (const [shortcut, label] of [
-      [KEYMAP.palette, "Aller à…"],
-      [KEYMAP.searchFiles, "Chercher dans les fichiers"],
-      [KEYMAP.shortcuts, "Tous les raccourcis"],
-    ] as const) {
-      await expect.element(keys.getByText(keyLabel(shortcut.keys), { exact: true })).toBeVisible();
-      await expect.element(keys.getByText(label, { exact: true })).toBeVisible();
-    }
-  });
-
-  // « Nouveau workflow » opened at the root of the repository, which said before anything was
-  // typed to choose a folder of an application (first pass of the test of 2026-12-13).
-  it("creates in the code of the first API of the project, where no folder is chosen", async () => {
-    const screen = await renderApp(editor);
-    await screen
-      .getByRole("region", { name: "Créer" })
-      .getByRole("button", { name: "Nouveau workflow" })
-      .click();
-    const dialog = screen.getByRole("dialog", { name: "Nouveau workflow" });
-    await expect
-      .element(dialog.getByRole("combobox", { name: "Dossier" }))
-      .toHaveValue("apps/api/src/");
-    await expect.element(dialog.getByRole("textbox", { name: "Nom" })).toBeVisible();
-    await expect.element(dialog.getByRole("alert")).not.toBeInTheDocument();
-  });
-
-  it("creates nothing on a protected branch, nor opens its changes", async () => {
+  it("creates nothing on a protected branch", async () => {
     project = withProduction(true);
     drafts = { main: [{ path: ORDER, kind: "modified" }] };
     const screen = await renderApp(editor);
-    await expect
-      .element(
-        screen
-          .getByRole("region", { name: "Branche main" })
-          .getByText(
-            "Branche par défaut du dépôt · suivie par Production · protégée : elle s'ouvre en lecture seule",
-          ),
-      )
-      .toBeVisible();
-    await expect
-      .element(
-        screen
-          .getByRole("region", { name: "Créer" })
-          .getByRole("button", { name: "Nouveau workflow" }),
-      )
-      .toBeDisabled();
-    await expect
-      .element(screen.getByRole("button", { name: "Ouvrir les changements" }))
-      .toBeDisabled();
+    await expect.element(screen.getByRole("button", { name: "Créer un élément" })).toBeDisabled();
   });
 });
 
@@ -444,7 +319,7 @@ describe("a repository that has no branch for Dev", () => {
         screen.getByText("La branche dev n'existe pas encore : Dev se déploie dès qu'elle existe."),
       )
       .toBeVisible();
-    const create = screen.getByRole("region", { name: "Créer" });
+    const create = screen.getByRole("region", { name: "État" });
     await expect.element(create.getByText("main est protégée : rien n'y est écrit.")).toBeVisible();
     await create.getByRole("button", { name: "Créer la branche dev" }).click();
     await expect.poll(() => made).toEqual([{ name: "dev", from: "main" }]);
@@ -463,10 +338,22 @@ describe("a repository that has no branch for Dev", () => {
       ),
     );
     const screen = await renderApp(editor);
-    await expect.element(screen.getByRole("region", { name: "Créer" })).toBeVisible();
+    await expect.element(screen.getByRole("region", { name: "État" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Créer la branche dev" }).elements()).toEqual([]);
   });
 });
+
+/** Opens a status of Dev, a row of the Activity menu of the header, and gives it unfolded. */
+async function openDev(screen: Awaited<ReturnType<typeof renderApp>>, name: RegExp) {
+  const activity = screen.getByRole("button", { name: /^Activité/ });
+  await expect.element(activity, SOON).toBeVisible();
+  await activity.click();
+  const said = screen.getByRole("group", { name: "Déploiement de Dev" });
+  const row = said.getByRole("button").first();
+  await expect.element(row, SOON).toHaveAccessibleName(name);
+  if (row.element().getAttribute("aria-expanded") !== "true") await row.click();
+  return said;
+}
 
 describe("the state on the home of the editor", () => {
   const ENDED = "2026-12-07T09:00:00.000Z";
@@ -550,13 +437,8 @@ describe("the state on the home of the editor", () => {
     checks = [job("checks", "passed", [step("checks", "passed")])];
     const clock = pollingClock();
     const screen = await renderApp(`${editor}?branch=main&path=${encodeURIComponent(ORDER)}`);
-    const header = screen.getByRole("group", { name: "État de la branche main" });
-    const badge = header.getByRole("button", {
-      name: "Déploiement de Dev en échec : démarrage des applications",
-    });
-    await expect.element(badge, SOON).toHaveTextContent("Déploiement de Dev en échec");
-    await badge.click();
-    const said = screen.getByRole("dialog", { name: "Déploiement de Dev" });
+    const header = screen;
+    const said = await openDev(screen, /^Déploiement de Dev en échec.*démarrage des applications/);
     await expect.element(said.getByText(/Dev fait tourner le code d'avant\./)).toBeVisible();
     await expect
       .element(said.getByRole("link", { name: "Ouvrir Dev" }))
@@ -569,7 +451,7 @@ describe("the state on the home of the editor", () => {
     // Deployed again, and passed: the badge of Dev goes, those of the checks and of the tests stay.
     dev = deployed(job("dev", "passed", [step("start", "passed")]));
     clock.advance(15_000);
-    await expect.element(badge, SOON).not.toBeInTheDocument();
+    await expect.element(said, SOON).not.toBeInTheDocument();
     await header.getByRole("button", { name: /^Activité/ }).click();
     await expect
       .element(screen.getByRole("button", { name: /^Vérifications réussies/ }))
@@ -588,13 +470,7 @@ describe("the state on the home of the editor", () => {
       )
       .toBeVisible();
 
-    const header = screen.getByRole("group", { name: "État de la branche main" });
-    const badge = header.getByRole("button", {
-      name: "Déploiement de Dev retenu : la migration de la base n'est pas écrite, l'éditeur dit pourquoi",
-    });
-    await expect.element(badge, SOON).toHaveTextContent("Déploiement de Dev retenu");
-    await badge.click();
-    const said = screen.getByRole("dialog", { name: "Déploiement de Dev" });
+    const said = await openDev(screen, /^Déploiement de Dev retenu/);
     await expect
       .element(
         said.getByText(/Dev fait tourner le code d'avant\. Il part dès qu'elle est écrite\./),
@@ -607,7 +483,6 @@ describe("the state on the home of the editor", () => {
   // next ones, « Supprimer » greyed on it (test of 2026-12-15, L6).
   describe("a migration that does not apply (L6)", () => {
     const [RAYON, BACK] = ["20261215100000_rayon", "20261215110000_rayon_back"];
-    const LIST = "Migrations à retirer";
     let blocking: { failed: string | null; migrations: string[]; heldBy: string | null };
     const sent: unknown[] = [];
 
@@ -646,13 +521,8 @@ describe("the state on the home of the editor", () => {
         }),
       );
       const screen = await renderApp(`${editor}?branch=main`);
-      const header = screen.getByRole("group", { name: "État de la branche main" });
-      const badge = header.getByRole("button", {
-        name: "Déploiement de Dev en échec : migrations de la base",
-      });
-      await expect.element(badge, SOON).toBeVisible();
-      await badge.click();
-      const said = screen.getByRole("dialog", { name: "Déploiement de Dev" });
+      const header = screen;
+      const said = await openDev(screen, /^Déploiement de Dev en échec.*migrations de la base/);
       await expect
         .element(said.getByText(/tant qu'elle est dans la branche, aucun commit ne se déploie/))
         .toMatchTextContent(`La migration ${RAYON} ne s'applique pas à la base de Dev :`);
@@ -667,11 +537,17 @@ describe("the state on the home of the editor", () => {
     it("lists it with those after it, removes them, and follows the deploy", async () => {
       blocking = { failed: RAYON!, migrations: [RAYON!, BACK!], heldBy: null };
       const { screen, header, removal } = await openRemoval();
+      await expect.element(removal.getByText(RAYON!, { exact: true })).toBeVisible();
+      await expect.element(removal.getByText(BACK!, { exact: true })).toBeVisible();
+      await expect.element(removal.getByText("Échoue", { exact: true })).toBeVisible();
+      // The one after it says so; what to know next is there, folded.
+      await expect.element(removal.getByText("Vient après elle")).toBeVisible();
+      await expect.element(removal.getByText("À savoir ensuite")).toBeVisible();
       await expect
-        .element(removal.getByRole("list", { name: LIST }))
-        .toHaveTextContent(`${RAYON}${BACK}`);
+        .element(removal.getByText(/L'outil réécrit ensuite la migration qui manque/))
+        .toBeInTheDocument();
       await expect
-        .element(removal.getByText(/^Dev n'en a rien appliqué : ses données ne bougent pas\./))
+        .element(removal.getByText(/Dev n'en a rien appliqué : ses données ne bougent pas\./))
         .toBeVisible();
 
       const remove = removal.getByRole("button", { name: "Retirer 2 migrations" });
@@ -700,8 +576,11 @@ describe("the state on the home of the editor", () => {
       await expect
         .element(removal.getByText(/a peut-être déjà appliqué une de ces migrations/))
         .toMatchTextContent("Staging a peut-être");
-      await expect.element(removal.getByRole("list", { name: LIST })).toHaveTextContent(RAYON!);
+      await expect.element(removal.getByText(RAYON!, { exact: true })).toBeVisible();
       expect(removal.getByRole("button", { name: /^Retirer/ }).query()).toBeNull();
+      // Held by another environment: the list stays, with neither tag nor the next steps.
+      await expect.element(removal.getByText("Échoue", { exact: true })).not.toBeInTheDocument();
+      await expect.element(removal.getByText("À savoir ensuite")).not.toBeInTheDocument();
       await removal.getByRole("button", { name: "Fermer" }).click();
       await expect.element(removal).not.toBeInTheDocument();
       expect(sent).toEqual([]);

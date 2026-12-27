@@ -86,6 +86,9 @@ export type Service<F extends Functions> = Asked<F> & {
 /**
  * Makes a service, whose functions are then called on it: `email.send(…)`. `label` is the name its
  * errors say, `nobody` what they say when no one answers, `name` what the project agrees to.
+ *
+ * An extension brings one of its own in a `*.service.ts` its `public.ts` shares (ADR 0110), and
+ * writes the first two only: the tool writes the name, with the key of the extension, as it installs.
  */
 export function service<const F extends Functions>(
   label: string,

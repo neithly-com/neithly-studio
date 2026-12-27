@@ -77,12 +77,18 @@ forms; this guide says how they look and respond.
 - Several choices among a list that grows with the project (the columns of an index, the values to keep, the applications of an extension) are a `MultiCombobox` (`components/ui/multi-combobox.tsx`): a search bar whose picks are chips, movable when their order means something. A list of loose boxes to tick is for a few fixed options, never for names of the code.
 - The projects of a person or of an invitation are a list of boxes under a search (`components/people/access-fields.tsx`): whoever gives access must see what is given and what is not.
 - An action the viewer may never do is not shown (their own removal, a project to create when they are not an admin). One that is only blocked for now stays, disabled, and says why.
-- A reader sees all that a page holds and nothing that writes: a button, a menu entry, a hint or a card that only serves to write goes in `WritersOnly` (`components/writers-only.tsx`), or asks `useCanWrite` (`lib/rights.ts`); a field stays, disabled, for its value. The chip "Read only" of the header says it once for the page (`ReadOnlyMark`): no page repeats it. A new control that writes adds its line to `read-only.test.tsx`.
+- A reader sees all that a page holds and nothing that writes: a button, a menu entry, a hint or a card that only serves to write goes in `WritersOnly` (`components/writers-only.tsx`), or asks `useCanWrite` (`lib/rights.ts`); a field stays, disabled, for its value. The row "Read only" of the Activity menu says it once for the page: no page repeats it. A new control that writes adds its line to `read-only.test.tsx`.
 - The options of one thing that are on or off (a column: optional, unique, private) are one field of
   tags (`components/column-options.tsx`), not a row of boxes: a tag that is there is on, its cross
   turns it off, and a list offers the others. One that cannot go with those on is greyed there with
   why, in a few words; one that does not apply is not listed. In a table, the tags alone and a « + »,
   with no field around them.
+- Who may use a thing, among a few extensions, is a line of their tags, each pressed to allow or
+  refuse it (`components/extensions/services/allowed-tag.tsx`): in its colour with a check, or struck
+  through with a dashed edge. Its tooltip says what a click does, and nothing of a click to a reader.
+- What is wrong with a field at once, with nothing to choose (no one answers, a variable has no
+  value), is a `WarningIcon` (`components/ui/warning-icon.tsx`) at its right, never an amber sentence
+  under it: its tooltip says it, at a press too, and it is a link where another page puts it right.
 - A block that needs several fields (a rule, a constraint, an index) appears at once when its button is clicked, with all its fields; nothing is written while it is incomplete. It is given up with a red trash icon button. A check written in code is a code block over `value`, without `(value) =>`, that completes `value`.
 - A window that creates something has no help text under its fields, and no box that lists what it
   writes. A field the viewer must fill carries the **Required** tag (`RequiredLabel`). A text stays
@@ -98,11 +104,17 @@ forms; this guide says how they look and respond.
   offers **Undo** for 8 seconds (a step deleted from a workflow).
 - What cannot be undone (deleting, discarding a change) asks for confirmation first
   (`confirm-deletion.tsx` to delete, in two steps with its name; `typed-confirmation.tsx` for another
-  action on a protected place, one dialog with its name to type). Every such dialog is built on
+  action on a protected place, one dialog with its name to type; `asksName={false}` where the place is
+  not protected). Every such dialog is built on
   `components/confirmation.tsx`: a heading with the icon of its risk and what it concerns in a chip
   (`ConfirmHeading`), then its consequences in coloured blocks (`Consequence`: red what is lost,
   amber what to check, green what stays, grey a note), then its buttons (`ConfirmActions`): never a
   wall of sentences. The heading and the buttons keep 24 px from the blocks, set once in the base.
+- Several things to read before an action, whatever the window (what an extension brings, what a removal
+  takes away, what a merge must settle first), are one `FoldList` (`components/fold-list.tsx`): a group
+  for each kind, with its icon, its count and a chevron, and no coloured block. Two or three facts are
+  plain lines, and one alone is a sentence with no frame. This replaces the coloured `Consequence` blocks
+  of the confirmations above, window by window (#2311): a new window never stacks them.
 - Replacing a draft saved elsewhere is asked like a deletion, and offers the way that loses nothing
   (merge) before it, in the notice and in the dialog (`saved-elsewhere.tsx`).
 - A problem to put right before going on, in a drawer or a form (the required columns an insert lacks), is the `error` `Consequence`: the red block of a dialog with its circle, a sentence, the names as code chips and one button that opens what is left to fill, empty and marked, never a made-up value (`components/organigram/missing-columns.tsx`). Never a line of amber text.
@@ -125,6 +137,9 @@ forms; this guide says how they look and respond.
   written.
 - A field that must be given, in a form built from what an extension declares, wears the word "Required"
   at the right of its name (`tag` of `ValueEditor`); no sentence under it says the same.
+- What the extensions add to one object (what they know of a person, their actions) is a side of its
+  panel, "Extensions", with one folded card per extension, the first one open
+  (`components/database/person-extensions.tsx`), never a button of each in the panel or the table.
 - A segmented switch between two views (form / code) takes the full width of its panel, and so
   does the choice of a setting in the drawer of a step ("If the step fails again", "No row");
   any other switch keeps its own size.
@@ -139,11 +154,16 @@ forms; this guide says how they look and respond.
   the branch (`ProblemsMenu`, `components/problems/`), and its dialog lists them by file, the open
   one first, each file folding, each line a way to the place, with its fix as a button.
 - A problem of the server (the disk almost full) is counted there in the editor, and elsewhere is a
-  mark in the top bar with the same dialog (`components/disk/`). Only a full disk, which loses what
+  row of the Activity menu (`components/disk/`). Only a full disk, which loses what
   is typed, is a banner on every page: it stays at the top, and `--header-h` counts its height, so
   that nothing that fills the screen scrolls because of it.
 - A message about something that ended (saved, failed) is a toast at the bottom right, which can be
   closed. A banner is only for a state that lasts, and has a close button when it can be ignored.
+- What an assistant asks of the person of its key is a banner on every page, in the colour of what waits
+  (`components/confirmations/`, ADR 0111), with one button to its dialog. The dialog is a confirmation
+  (`ConfirmHeading`, `Consequences`): each warning in its block, as the console shows it to a person
+  who does the same, then what is not touched, the key that asks and the time left. Its buttons are
+  « Refuser », which has the focus, and « Autoriser… », named after the action, red when data is lost.
 - An icon says what it does in a tooltip, `IconButton` or `Tooltip` (`components/ui/tooltip.tsx`), never
   in a native `title`, which cannot be styled and never shows on a touch screen. The lint (`react/forbid-dom-props`)
   refuses a `title` on any HTML element. The one exception is `CutText` (`components/ui/cut-text.tsx`): a text
@@ -167,18 +187,79 @@ forms; this guide says how they look and respond.
   last crumb, never among the badges.
 - The bar is never empty: a page with no parent (Projects, People, Account) shows its name alone,
   as the last crumb.
-- In the editor, the jobs of the branch that ask nothing (running, passed, never run) are one badge,
-  "Activity · n", that counts what runs and keeps one width; pressed, it lists them, and a row
-  unfolds what acts on it (`ActivityMenu`, `components/activity-menu.tsx`). A job that failed or
-  waits for the user keeps a badge of its own; from two of them on a bar narrower than 80rem, those
-  badges show their icon alone; from three of them, on a bar narrower than 110rem too.
+- Every page of a project has one « Activity » button in the header (`PageProjectActivity`,
+  `components/project-activity.tsx`; the menu is `components/activity-menu.tsx`). It lists what the
+  tool does and says that is not worth a badge: the repository (no repository, no remote, remote
+  down, history rewritten, commits on the remote), Local in the desktop application, the disk, the
+  role (« Read only »), and the jobs of the branch (checks, tests, packages, Dev; the migration too
+  in the editor). Outside the editor they are those of the branch it opens on (`BranchActivity`,
+  `startBranchOf`). A row is an `ActivityRow` (it unfolds what acts on it) or an `ActivityNote` (a
+  link or one action). Both draw the state as a dot (red a failure, amber a warning, green what is
+  well, a hollow circle what never ran, a spinner while it runs) and may carry at their right the
+  button that puts it right (`LineAction`: « Run again », « Retry the installation », « Link a
+  repository », « Run »); the editor's own « Run again » under an unfolded row gives way to it. The
+  list goes from what fails to what is well. The execution server and the errors of the code keep a badge of their own,
+  and the production mark and the page's actions stay beside. The button is grey; a row that
+  failed counts on it in red, a warning in amber (`Activity · n`); a state that is only worth
+  knowing, such as tests never run or no remote, fills the list and never colours it. A new status
+  of the bar is a row, not a badge, unless the owner says it is important to see.
 - A pane beside the explorer lays itself out by its own width (container queries, `@container`),
   never by that of the window: its side column goes under when it is narrow.
-- The header holds the state badges, then what acts, then the discreet download of the desktop
-  application (`DesktopDownloadButton`), which only a browser shows. Local has no badge in a
+- The header holds the state badges, then what acts. The installer of the desktop application is
+  in the preferences only. Local has no badge in a
   browser (it is greyed in the switch); the application says when it is not linked.
 - The icon of the app is one file, `apps/web/public/app-icon.png` (the tab, the sidebar, the
   home screen), copied to `apps/desktop/build/icon.png`. It is provisional: replace both.
+
+## Validated forms
+
+The forms the owner has validated, with the component to take and one screen that shows each (the
+screenshots are the real console, in French). A form not in this list is asked before it is built,
+then added. The state of a line is said in a word at its right; how that word is drawn (tag, pill) is
+not settled here.
+
+**A confirmation that lists what it takes away (several things to read).** `ConfirmHeading plain`
+(the title and what it concerns, no icon disc), at most one sentence, then one `FoldList` with a group
+for each kind (what is lost in red, what to check in amber, what stays in grey or green), then
+`ConfirmActions`. The name to type and the password asked stay under the groups
+(`TypedConfirmation`, `ConfirmDeletion`): no protection disappears when a window moves to groups. A
+warning that must be heard keeps `role="alert"` and its colour. Reference: deleting a branch
+(`components/branch-deletion.tsx`).
+
+![Deleting a branch: its commits and its drafts, each in a group](../images/forms/confirmation-groups.png)
+
+**A confirmation of two or three facts.** The same heading, then `FoldLines` (plain lines with the
+state at the right, no group) and the buttons. Reference: removing a person
+(`components/accounts/people-view.tsx`).
+
+![Removing a person: two plain lines, what is removed and what is kept](../images/forms/confirmation-lines.png)
+
+**A confirmation of one fact.** The same heading and one muted sentence, with no frame and no group.
+Reference: unlinking the remote (`components/repository-settings.tsx`); giving up a draft is the same form.
+
+![Unlinking the remote: one sentence under the title](../images/forms/confirmation-sentence.png)
+
+**A group of lines with an action on a line.** A `FoldItem` has a name (as code when it is a file or a
+table), a short note and, at its right, `end`: a plain button of the line ("See"), never a block of its
+own. A group with nothing to say is not drawn, and a group of more than six lines folds. Reference:
+deleting rows (`components/database/delete-rows-dialog.tsx`).
+
+![Deleting rows: the rows deleted, and the rows that oppose it, with See on the line](../images/forms/group-actions.png)
+
+**The red button of a confirmation** carries no icon, in any window of the console (the owner's choice,
+27 Dec): the title and the groups already say the risk, and the word on the button says the act. The
+button that opens the confirmation, on the page, keeps its own icon.
+
+**A line that is settled by a choice.** One line (what is wrong, in a sentence), a button at its right
+that unfolds the ways to settle it under it, each with a sentence and its own button: `Button`
+`outline` `sm` with a chevron, `aria-expanded`, in `end` and `below` of the `FoldItem`
+(`components/extensions/merge-fixes.tsx`, the extensions that contradict each other in a merge).
+
+**A dialog in steps.** `Steps` (`components/ui/steps.tsx`) under the title, one step at a time, the
+buttons at the bottom; what must be read before going on is a `FoldList` above the fields, in the first
+step. Reference: adding an extension (`components/extensions/add-module-dialog.tsx`).
+
+![Adding an extension: the three steps, and what to read before adding](../images/forms/dialog-steps.png)
 
 ## Status and colors
 

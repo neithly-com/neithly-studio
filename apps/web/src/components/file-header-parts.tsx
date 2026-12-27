@@ -1,7 +1,8 @@
-import { CloudCheck, CloudOff, LoaderCircle, type LucideIcon } from "lucide-react";
+import { CloudCheck, CloudOff, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { RetryCountdown } from "#src/components/file-notices";
+import { Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
 import { Segmented } from "#src/components/ui/segmented";
@@ -77,7 +78,7 @@ export function SaveStatus({
       >
         {state === "saving" ? (
           <>
-            <LoaderCircle aria-hidden className="size-3.5 animate-spin" /> {t("common:saving")}
+            <Spinner className="size-3.5" /> {t("common:saving")}
           </>
         ) : retryAt !== undefined ? (
           <>

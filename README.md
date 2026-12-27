@@ -11,6 +11,7 @@ A self-hosted tool to build applications: draw the workflows, keep the code. Beh
 plain TypeScript repository (NestJS, PostgreSQL, a small workflow engine) that you can open in your
 own editor, change, and host where you like.
 
+[Discussions](https://github.com/neithly-com/neithly-studio/discussions) ·
 [Discord](https://discord.gg/fVkY9T5tPs) · [User guide](docs/user/README.md) ·
 [Installation](docs/user/installation.md) · [Roadmap](ROADMAP.md) ·
 [Contributing](CONTRIBUTING.md)
@@ -45,7 +46,7 @@ Declare tables in a form; the tool writes the Drizzle code and the migrations.
 - **Environments.** Local on your machine, Dev run by the tool at each commit, Staging and
   Production where you host them.
 - **A console for what runs.** Runs, events, database rows, logs and response times.
-- **Teams.** Accounts with three roles, access project by project, passkeys and sign-in with GitHub.
+- **Teams.** Accounts with roles, access project by project, and sign-in with GitHub.
 - **Other languages and building blocks.** [Extensions](docs/user/extensions.md) add FastAPI, Django
   or Go applications, and modules such as sign-in for your own users. Workflows stay in TypeScript.
 - **Your AI assistant.** An [MCP server](docs/user/ai-assistants.md) lets it read your projects and
@@ -79,9 +80,11 @@ updates and backups, follow the [installation guide](docs/user/installation.md).
 
 ## Community
 
-Questions, ideas and bug reports are welcome on the [Discord server](https://discord.gg/fVkY9T5tPs).
-You can also open an [issue](https://github.com/neithly-com/neithly-studio/issues). Never post a
-password, a token or an API key there.
+- **Questions and ideas:** [GitHub Discussions](https://github.com/neithly-com/neithly-studio/discussions). Answers stay there for the next person to find.
+- **Bugs and decided work:** [issues](https://github.com/neithly-com/neithly-studio/issues).
+- **Talking live:** the [Discord server](https://discord.gg/fVkY9T5tPs).
+
+Never post a password, a token or an API key in any of them.
 
 ## Status
 

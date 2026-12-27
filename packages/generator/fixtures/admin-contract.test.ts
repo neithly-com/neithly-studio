@@ -44,7 +44,6 @@ import {
   adminStepStatsSchema,
   adminTablesSchema,
   adminTestAnswerSchema,
-  adminTestBreakpointsSchema,
   adminTestCreatedSchema,
   adminTestEmissionsSchema,
   adminWorkflowEnabledSchema,
@@ -283,16 +282,6 @@ describe("the admin API, as the platform reads it", () => {
   it("answers the test mode in the shape the console reads (revision 5)", async () => {
     const send = (method: "put" | "post", path: string, body: object) =>
       asAdmin(app, method, path).send(body);
-    const breakpoints = adminTestBreakpointsSchema.parse(
-      (
-        await send("put", "/admin/v1/test/breakpoints", {
-          breakpoints: [{ workflow: "contract-probe", step: "label" }],
-        }).expect(200)
-      ).body,
-    );
-    expect(breakpoints.breakpoints).toHaveLength(1);
-    await send("put", "/admin/v1/test/breakpoints", { breakpoints: [] }).expect(200);
-
     const emitted = adminTestCreatedSchema.parse(
       (
         await send("post", "/admin/v1/test/events", {
@@ -400,7 +389,7 @@ describe("the admin API, as the platform reads it", () => {
     const engine = adminEngineSchema.parse((await get("/admin/v1/engine")).body);
     const run = adminRunSchema.parse((await get(`/admin/v1/runs/${runId}`)).body);
 
-    expect(meta.revision).toBe(30);
+    expect(meta.revision).toBe(31);
     // `people` and `test.as` too: someone signs in to the APIs of this project. It is said here, and
     // not by a test of the project: one made before revision 26 takes the people, and lists neither.
     // `simulate` is listed only by an app where an extension registered a simulator: none here.

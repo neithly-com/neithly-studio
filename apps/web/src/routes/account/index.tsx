@@ -7,6 +7,7 @@ import { ActivitySection } from "#src/components/accounts/activity-section";
 import { ApiKeysSection } from "#src/components/accounts/api-keys-section";
 import { DeleteAccountSection } from "#src/components/accounts/delete-account-section";
 import { GithubSection } from "#src/components/accounts/github-section";
+import { usePasskeysEnabled } from "#src/components/accounts/passkeys";
 import { PasskeysSection } from "#src/components/accounts/passkeys-section";
 import { ProfileSection } from "#src/components/accounts/profile-section";
 import { SessionsSection } from "#src/components/accounts/sessions-section";
@@ -27,6 +28,7 @@ export const Route = createFileRoute("/account/")({
  * console looks is in the preferences, in this browser.
  */
 function AccountPage() {
+  const passkeysEnabled = usePasskeysEnabled();
   const { t } = useTranslation(["accounts", "common", "shell"]);
   const account = useReadSession().data?.account;
   const { signOut, sending } = useSignOut();
@@ -58,7 +60,7 @@ function AccountPage() {
         </div>
 
         <ProfileSection />
-        <PasskeysSection />
+        {passkeysEnabled && <PasskeysSection />}
         <GithubSection />
         <SessionsSection />
         <ApiKeysSection />

@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { PASSWORD_RESET_MINUTES } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
-import { Pencil, UserCog, UserMinus, UserX } from "lucide-react";
+import { LogOut, Pencil, ShieldCheck, UserCog, Users } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -18,12 +18,8 @@ import {
 import type { Person } from "#src/api/generated/api.schemas";
 import { Avatar } from "#src/components/accounts/avatar";
 import { useGithubEnabled } from "#src/components/accounts/github";
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
+import { FoldLines } from "#src/components/fold-list";
 import { errorMessage, FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { AccessDialog } from "#src/components/people/access-dialog";
@@ -223,19 +219,28 @@ function RemoveDialog({
       className="flex w-[min(calc(100vw-2rem),28rem)] max-w-none flex-col gap-4 p-5"
     >
       <ConfirmHeading
+        plain
         title={t("accounts:remove.title", { name: shown?.name })}
         target={shown?.email}
       />
       <Consequences>
-        <Consequence tone="lost" title={t("shell:confirmation.lost")}>
-          {[
-            t("accounts:remove.lostSignedOut", { name: shown?.name }),
-            t("accounts:remove.lostSignIn", { name: shown?.name }),
+        <FoldLines
+          items={[
+            {
+              key: "access",
+              icon: LogOut,
+              name: t("accounts:remove.access.name"),
+              note: t("accounts:remove.access.note"),
+              tag: t("accounts:remove.access.tag"),
+            },
+            {
+              key: "kept",
+              icon: ShieldCheck,
+              name: t("accounts:remove.kept.name"),
+              tag: t("accounts:remove.kept.tag"),
+            },
           ]}
-        </Consequence>
-        <Consequence tone="kept" title={t("shell:confirmation.kept")}>
-          {t("accounts:remove.kept")}
-        </Consequence>
+        />
       </Consequences>
       <ConfirmActions>
         <Dialog.Close render={<Button variant="ghost" />} disabled={remove.isPending}>
@@ -263,7 +268,6 @@ function RemoveDialog({
             )
           }
         >
-          <UserMinus aria-hidden />
           {t("accounts:remove.confirm")}
         </Button>
       </ConfirmActions>
@@ -399,34 +403,54 @@ function ConfirmDialog({
       className="flex w-[min(calc(100vw-2rem),28rem)] max-w-none flex-col gap-4 p-5"
     >
       <ConfirmHeading
-        risk="warning"
+        plain
         title={t(`accounts:${keys}.title`, { name: shown?.name })}
         target={shown?.email}
       />
       <Consequences>
         {keys === "manage.disable" ? (
-          <>
-            <Consequence tone="warning" title={t("shell:confirmation.warning")}>
-              {[
-                t("accounts:manage.disable.signedOut", { name: shown?.name }),
-                t(`accounts:manage.disable.cannotSignIn${github ? "Github" : ""}`, {
-                  name: shown?.name,
-                }),
-              ]}
-            </Consequence>
-            <Consequence tone="kept" title={t("shell:confirmation.kept")}>
-              {t("accounts:manage.disable.kept")}
-            </Consequence>
-          </>
+          <FoldLines
+            items={[
+              {
+                key: "signIn",
+                icon: LogOut,
+                name: t("accounts:manage.disable.signIn.name"),
+                note: t(`accounts:manage.disable.signIn.note${github ? "Github" : ""}`),
+                tag: t("accounts:manage.disable.signIn.tag"),
+              },
+              {
+                key: "kept",
+                icon: ShieldCheck,
+                name: t("accounts:manage.disable.kept.name"),
+                tag: t("accounts:manage.disable.kept.tag"),
+              },
+            ]}
+          />
         ) : (
           <>
-            <Consequence tone="warning" title={t("shell:confirmation.warning")}>
-              {[
-                t("accounts:manage.handOver.becomesAdmin", { name: shown?.name }),
-                t("accounts:manage.handOver.becomesDeveloper"),
+            <p className="text-sm text-muted-foreground">{t("accounts:manage.handOver.final")}</p>
+            <FoldLines
+              items={[
+                {
+                  key: "them",
+                  icon: UserCog,
+                  name: shown?.name ?? "",
+                  tag: t("accounts:manage.handOver.change", {
+                    from: t(`accounts:roles.${shown?.role ?? "developer"}`),
+                    to: t("accounts:roles.admin"),
+                  }),
+                },
+                {
+                  key: "you",
+                  icon: Users,
+                  name: t("accounts:manage.handOver.you"),
+                  tag: t("accounts:manage.handOver.change", {
+                    from: t("accounts:roles.admin"),
+                    to: t("accounts:roles.developer"),
+                  }),
+                },
               ]}
-            </Consequence>
-            <Consequence tone="note">{t("accounts:manage.handOver.final")}</Consequence>
+            />
           </>
         )}
       </Consequences>
@@ -456,7 +480,6 @@ function ConfirmDialog({
             )
           }
         >
-          {keys === "manage.disable" ? <UserX aria-hidden /> : <UserCog aria-hidden />}
           {t(`accounts:${keys}.confirm`)}
         </Button>
       </ConfirmActions>

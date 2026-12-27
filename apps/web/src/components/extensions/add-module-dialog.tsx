@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { normalRoute } from "@repo/element-index";
 import { addExtensionSchema } from "@repo/schemas";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { GitBranch, Route } from "lucide-react";
@@ -23,17 +23,15 @@ import type {
   ProjectExtensionsExtensionsItem,
 } from "#src/api/generated/api.schemas";
 import { Consequence } from "#src/components/confirmation";
-import { AddressChanges } from "#src/components/extensions/address-changes";
-import { CommunityNotice } from "#src/components/extensions/community-notice";
+import { useAddressChanges } from "#src/components/extensions/address-changes";
 import { DependencySet } from "#src/components/extensions/dependency-set";
-import { ALL_OPEN_UP_TO, brought, BringsList } from "#src/components/extensions/extension-brings";
 import {
   defaultSettings,
   type Settings,
   SettingsFields,
 } from "#src/components/extensions/extension-settings";
 import { isUnmaintained, listingOf } from "#src/components/extensions/listing";
-import { MaintenanceNotice } from "#src/components/extensions/maintenance";
+import { ReadBeforeAdding } from "#src/components/extensions/read-before-adding";
 import { RemoveModuleForm } from "#src/components/extensions/remove-module-form";
 import { RouteOverridesForm } from "#src/components/extensions/route-overrides-form";
 import {
@@ -71,7 +69,9 @@ import {
   isSettingsLoss,
   SettingsLoss,
 } from "#src/components/extensions/updates/gone-names";
+import { type RouteChoice, useRouteChoice } from "#src/components/extensions/updates/route-access";
 import { useBringsOf } from "#src/components/extensions/what-it-brings";
+import { ALL_OPEN_UP_TO, linesOf, FoldList } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { TypesStep, useStepLabel } from "#src/components/table-types/types-step";
@@ -82,7 +82,7 @@ import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { Steps } from "#src/components/ui/steps";
 import { useApplicationsRead } from "#src/lib/applications-read";
-import { extensionLink, projectEditorLink } from "#src/lib/links";
+import { projectEditorLink } from "#src/lib/links";
 import { useOverflowing } from "#src/lib/use-overflowing";
 import { cn } from "#src/lib/utils";
 
@@ -104,6 +104,7 @@ export function AddModuleDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation(["extensions", "common"]);
+  const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<
     AddedExtension & { done: "add" | "update" | "remove" | "routes"; heading?: string }
@@ -132,6 +133,7 @@ export function AddModuleDialog({
         pane === undefined && added === undefined
           ? "h-[min(44rem,calc(100dvh-2rem))] has-[[data-fit]]:h-auto has-[[data-fit]]:max-h-[min(44rem,calc(100dvh-2rem))] has-[[data-fit]]:w-[min(47rem,calc(100vw-2rem))]"
           : "max-h-[min(44rem,calc(100dvh-2rem))]",
+        pane?.kind === "remove" && "w-[min(47rem,calc(100vw-2rem))]",
       )}
     >
       {/* The removal form draws its own heading, with its risk and what it concerns. */}
@@ -194,6 +196,8 @@ export function AddModuleDialog({
             } catch (error) {
               const reason = refusal(error, extension.name) ?? repositoryRefusal(error as Error);
               setFailure(t("add.failed", { reason }));
+              // What it refused may have changed since the preview: read again, it says so where one answers.
+              void queryClient.invalidateQueries({ queryKey: ["extension-preview", project.id] });
             } finally {
               setBusy(false);
             }
@@ -247,13 +251,17 @@ function AddForm(
   const { t } = useTranslation(["extensions", "common"]);
   const read = useApplicationsRead(project.id);
   const { repository, names, branch, field } = useDraftBranch(project);
-  // Said not maintained: the notice comes first, above the branch (the way to its replacement is by the buttons).
+  // Said not maintained: the notice comes first, above the branch (the way to its replacement is on its line).
   const marketplace = useListMarketplace({ query: { retry: false } });
   const said = listingOf(extension, marketplace.data)?.item;
-  const notice =
-    said !== undefined && isUnmaintained(said) ? (
-      <MaintenanceNotice item={said} project={project.slug} action={false} />
-    ) : null;
+  const notice = (community: boolean) => (
+    <ReadBeforeAdding
+      extension={extension}
+      unmaintained={said !== undefined && isUnmaintained(said) ? said : undefined}
+      community={community}
+      project={project.slug}
+    />
+  );
   const there = useListProjectExtensions(
     project.id,
     { branch: branch ?? "" },
@@ -295,7 +303,7 @@ function AddForm(
     return (
       <>
         {title}
-        {notice}
+        {notice(false)}
         {branchField}
         <p className="text-sm text-muted-foreground">{t("add.reading")}</p>
       </>
@@ -349,7 +357,7 @@ function Choices({
   branchField,
 }: FormProps & {
   /** Said not maintained: above every step. */
-  notice: ReactNode;
+  notice: (community: boolean) => ReactNode;
   /** The branch, asked in the first step. */
   branchField: ReactNode;
   branch: string;
@@ -415,13 +423,14 @@ function Choices({
     // The names being typed stay on the screen while the preview follows them.
     placeholderData: keepPreviousData,
   });
-  // Said not maintained: the notice and the way to its replacement come first; adding stays possible.
+  // Said not maintained: the notice, with the way to its replacement on its line, comes first; adding stays possible.
   const marketplace = useListMarketplace({ query: { retry: false } });
   const said = listingOf(extension, marketplace.data)?.item;
   const unmaintained = isUnmaintained(said);
   const replacement = said?.replacement ?? null;
 
   const shown = preview.data;
+  const routes = useRouteChoice(shown);
   // A plan with problems lists no table, but the names stay on the screen to be corrected: the last
   // list the plan gave is kept.
   const [known, setKnown] = useState(shown?.renamable ?? []);
@@ -454,7 +463,7 @@ function Choices({
   // A small extension with nothing else to ask is one window, with no steps: the branch, the
   // applications and what it brings under them (mockup P4).
   const single =
-    shown !== undefined && steps.length === 2 && brought(kindsOf(shown)) <= ALL_OPEN_UP_TO;
+    shown !== undefined && steps.length === 2 && linesOf(kindsOf(shown)) <= ALL_OPEN_UP_TO;
   if (single) steps.splice(1, 1);
 
   // By its name: a setting changed may bring a step before the one shown.
@@ -494,6 +503,7 @@ function Choices({
           preview={shown}
           branch={branch}
           version={extension.version}
+          choice={routes.choice}
         />
       </>
     );
@@ -512,10 +522,10 @@ function Choices({
           if (canContinue) setAt(steps[index + 1]!.id);
           return;
         }
-        if (ready) void onAdd(asked);
+        if (ready) void onAdd({ ...asked, ...routes.sent });
       }}
     >
-      {notice}
+      {here === "where" ? null : notice(false)}
       {!single && (
         <div className="-mx-5 border-b px-5 pb-4">
           <Steps label={t("add.stepsLabel")} steps={steps} current={index} />
@@ -531,7 +541,7 @@ function Choices({
       >
         {here === "where" && (
           <>
-            <CommunityNotice extension={extension} />
+            {notice(true)}
             {branchField}
             <ApplicationsField
               extension={extension}
@@ -717,20 +727,6 @@ function Choices({
             {t("add.back")}
           </Button>
         )}
-        {unmaintained && replacement !== null && (
-          <Button
-            render={
-              <Link
-                {...extensionLink(replacement.key, {
-                  project: project.slug,
-                  view: "discover",
-                })}
-              />
-            }
-          >
-            {t("maintenance.see", { name: replacement.name })}
-          </Button>
-        )}
         {last ? (
           <Button
             type="submit"
@@ -781,14 +777,17 @@ function Preview({
   preview,
   branch,
   version,
+  choice,
 }: {
   extensionName: string;
   preview: ExtensionPreview;
   branch: string;
   version: string;
+  choice: RouteChoice;
 }) {
   const { t } = useTranslation("extensions");
-  const kindsOf = useBringsOf();
+  const kindsOf = useBringsOf(choice);
+  const addressesOf = useAddressChanges("update");
   if (preview.problems.length > 0) {
     return <PlanProblems preview={preview} extensionName={extensionName} />;
   }
@@ -802,8 +801,7 @@ function Preview({
         </p>
       )}
       <PlanConflicts preview={preview} />
-      <AddressChanges changes={preview.addressChanges} prefix={preview.globalPrefix} />
-      <BringsList kinds={kindsOf(preview)} />
+      <FoldList groups={[...kindsOf(preview), addressesOf(preview)]} />
       <PlanWarnings preview={preview} extensionName={extensionName} />
     </div>
   );

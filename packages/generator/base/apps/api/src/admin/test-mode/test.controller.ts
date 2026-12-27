@@ -14,7 +14,6 @@ import {
   Optional,
   Param,
   Post,
-  Put,
   Query,
   RequestMethod,
   SerializeOptions,
@@ -24,7 +23,6 @@ import { HttpAdapterHost } from "@nestjs/core";
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
-  ApiBody,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
@@ -34,7 +32,7 @@ import {
   ApiUnauthorizedResponse,
 } from "@nestjs/swagger";
 import { type Db, resetDatabase } from "@repo/db";
-import { type Engine, MAX_BREAKPOINTS, WorkflowUnavailable } from "@repo/workflow";
+import { type Engine, WorkflowUnavailable } from "@repo/workflow";
 import { type Admin, MAX_EMISSIONS } from "@repo/workflow/admin";
 import { toResponse } from "@repo/workflow/runtime";
 import { z } from "zod";
@@ -52,9 +50,7 @@ import { ENGINE, WORKFLOW_CATALOG, type WorkflowCatalog } from "#src/workflows/w
  * which no other page knows, as it protects the reads.
  */
 export const TEST_WRITES = [
-  { path: "admin/v1/test/breakpoints", method: RequestMethod.PUT },
   { path: "admin/v1/test/runs", method: RequestMethod.POST },
-  { path: "admin/v1/test/runs/:id/resume", method: RequestMethod.POST },
   { path: "admin/v1/test/runs/:id/advance", method: RequestMethod.POST },
   { path: "admin/v1/test/events", method: RequestMethod.POST },
   { path: "admin/v1/test/reset", method: RequestMethod.POST },
@@ -91,27 +87,9 @@ export class TestModeGuard implements CanActivate {
 
 const instant = z.iso.datetime({ offset: true }).nullable();
 
-const breakpoint = z.object({
-  workflow: z.string().min(1).max(200),
-  step: z.string().min(1).max(500),
-});
-const breakpointsBody = z.object({ breakpoints: z.array(breakpoint).max(MAX_BREAKPOINTS) });
-const breakpointsResponse = z
-  .object({ breakpoints: z.array(breakpoint) })
-  .meta({ id: "AdminTestBreakpoints" });
-
 const runParams = z.object({ id: z.uuid() });
 const startBody = z.object({ workflow: z.string().min(1), input: z.unknown() });
 const startedResponse = z.object({ id: z.uuid() }).meta({ id: "AdminTestStarted" });
-/** No body at all: to its end. */
-const resumeBody = z
-  // Strict here: the pipe of the app does not see through the default.
-  .strictObject({
-    /** Until the next step only. */
-    step: z.boolean().optional(),
-  })
-  .default({});
-
 const emitBody = z.object({ event: z.string().min(1), payload: z.unknown() });
 const emittedResponse = z.object({ id: z.uuid() }).meta({ id: "AdminTestEmitted" });
 
@@ -209,7 +187,7 @@ interface TestCallers {
 
 /**
  * The test mode of the console of the platform, in development or with ADMIN_TEST_MODE=on
- * (`meta.test`): breakpoints, runs let go on or moved on in time, emissions, the database reset to
+ * (`meta.test`): runs moved on in time, emissions, the database reset to
  * its test data, and a route of the app called from the console.
  */
 @ApiTags("admin")
@@ -235,26 +213,6 @@ export class AdminTestController {
     return this.engine.test!;
   }
 
-  /** The breakpoints of this app. In its memory: they go when it restarts (`meta.startedAt`). */
-  @Get("breakpoints")
-  @SerializeOptions({ schema: breakpointsResponse })
-  @ApiOkResponse({ standardSchema: breakpointsResponse })
-  adminTestListBreakpoints() {
-    return { breakpoints: this.tools.tools.listBreakpoints() };
-  }
-
-  /** Replaces them: each one stops a run of the workflow before its step of that key. */
-  @Put("breakpoints")
-  @SerializeOptions({ schema: breakpointsResponse })
-  @ApiOkResponse({ standardSchema: breakpointsResponse })
-  @ApiBadRequestResponse({ description: `More than ${MAX_BREAKPOINTS}, or one that is invalid` })
-  adminTestSetBreakpoints(
-    @Body({ schema: breakpointsBody }) { breakpoints }: z.output<typeof breakpointsBody>,
-  ) {
-    this.tools.tools.setBreakpoints(breakpoints);
-    return { breakpoints: this.tools.tools.listBreakpoints() };
-  }
-
   /** A run of a workflow this app runs, with this input: « Relancer avec la même entrée ». */
   @Post("runs")
   @SerializeOptions({ schema: startedResponse })
@@ -273,23 +231,6 @@ export class AdminTestController {
         throw new ConflictException(`The workflow ${body.workflow} is disabled`);
       }
       throw refusalOf(error);
-    }
-  }
-
-  /** Lets a run stopped at a breakpoint go on, to its end or (`step`) to its next step. */
-  @Post("runs/:id/resume")
-  @HttpCode(204)
-  @ApiNoContentResponse({ description: "It goes on" })
-  @ApiConflictResponse({ description: "It is not stopped at a breakpoint" })
-  // Its schema stays that of resumeBody: OpenAPI only learns that it may be left out.
-  @ApiBody({ required: false })
-  async adminTestResumeRun(
-    @Param({ schema: runParams }) { id }: z.output<typeof runParams>,
-    @Body({ schema: resumeBody }) { step }: z.output<typeof resumeBody>,
-  ) {
-    await this.mine(id);
-    if (!(await this.tools.resume(id, { step: step ?? false }))) {
-      throw new ConflictException("The run is not stopped at a breakpoint");
     }
   }
 

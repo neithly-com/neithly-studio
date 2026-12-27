@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { applicationTypeSchema } from "./projects";
 import { branchNameSchema } from "./repository";
+import { openRoutesSchema, routeOverrideSchema, routeSettingsSchema } from "./route-overrides";
+import { saidSchema } from "./said";
 import { say } from "./say";
 import { askedTypesSchema, tableMatchSchema } from "./table-types";
 
@@ -309,14 +311,22 @@ export const marketplaceDocsSchema = z.object({
 
 // ----- The services the extensions ask of a project (ADR 0104) -----
 
-export const serviceNameSchema = z.enum(["email", "files", "notify", "ai"]);
-export type ServiceName = z.infer<typeof serviceNameSchema>;
+/** One of the tool (`email`), or one an extension brings, after its key (`acme--payment.payment`, ADR 0110). */
+const serviceNameSchema = z
+  .string()
+  .max(200)
+  .regex(/^(?:[a-z0-9-]+--[a-z0-9-]+\.)?[a-z][a-z0-9-]*$/);
+
+/** The extension that brings a service, and the text it says of it; null for a service of the tool. */
+const broughtServiceSchema = z
+  .object({ id: z.string(), name: z.string(), label: z.string() })
+  .nullable();
 
 /** Who answers each service named: the key of an extension of the branch, `project`, or null for nobody. */
-const serviceAnswersSchema = z.partialRecord(serviceNameSchema, z.string().max(100).nullable());
+const serviceAnswersSchema = z.record(serviceNameSchema, z.string().max(100).nullable());
 
 /** The services each extension named may use, by its key. */
-const allowedServicesSchema = z.record(z.string().max(100), z.array(serviceNameSchema).max(4));
+const allowedServicesSchema = z.record(z.string().max(100), z.array(serviceNameSchema).max(100));
 
 /** Who can answer a service: an extension by its key, or the code of the project, with no name. */
 const answererSchema = z.object({ key: z.string(), name: z.string().nullable() });
@@ -336,6 +346,7 @@ export const projectServicesSchema = z.object({
   services: z.array(
     z.object({
       service: serviceNameSchema,
+      brought: broughtServiceSchema,
       who: answererSchema.nullable(),
       options: z.array(answererSchema),
       /** The variables who answers reads, when it is an extension: an environment may lack one. */
@@ -389,12 +400,6 @@ export const addExtensionSchema = z.object({
     )
     .optional(),
   /**
-   * The elements of the extension turned off, by id (ADR 0097): `route:POST /auth/forgot`. Left out,
-   * an update keeps those the project has; an empty list turns them all on. One that is locked or
-   * unknown is refused, with the reason.
-   */
-  off: z.array(z.string().max(300)).max(500).optional(),
-  /**
    * The tables of the project the extensions work on (ADR 0100): the preview says which are asked for
    * (`tableTypes`).
    */
@@ -409,6 +414,7 @@ export const addExtensionSchema = z.object({
    * goes on. Only the console sends it; an extension a verified author declared stays refused.
    */
   allowDeclared: z.boolean().optional(),
+  openRoutes: openRoutesSchema.optional(),
   /**
    * The services each extension written may use (ADR 0104), by its key, in place of those it had.
    * One left out keeps what was agreed to, and a new service waits.
@@ -418,18 +424,6 @@ export const addExtensionSchema = z.object({
   services: serviceAnswersSchema.optional(),
 });
 export type AddExtension = z.infer<typeof addExtensionSchema>;
-
-/**
- * The code and values of the sentences of `problems` and `warnings` that the console says in its
- * own words (`@repo/extensions/messages`).
- */
-const saidSchema = z.array(
-  z.object({
-    text: z.string(),
-    /** The code, and the values of the sentence by name. */
-    message: z.object({ code: z.string() }).catchall(z.union([z.string(), z.array(z.string())])),
-  }),
-);
 
 /**
  * The extensions whose routes answer at another address once an operation rewrites the runtime of
@@ -445,6 +439,18 @@ export const movedAddressesSchema = z.object({
   addressChanges: addressChangesSchema,
 });
 export type MovedAddresses = z.infer<typeof movedAddressesSchema>;
+
+/** The same, with what the author of each route wrote, by `METHOD /path`: null when it is not read. */
+export const routesPreviewSchema = movedAddressesSchema.extend({
+  written: z.record(
+    z.string(),
+    z.object({
+      access: z.enum(["public", "key", "user"]).nullable(),
+      rateLimit: z.object({ requests: z.number(), seconds: z.number() }).nullable(),
+    }),
+  ),
+});
+export type RoutesPreview = z.infer<typeof routesPreviewSchema>;
 
 /** What adding a module would write, before anything is: what the console shows. */
 export const extensionPreviewSchema = z.object({
@@ -491,24 +497,11 @@ export const extensionPreviewSchema = z.object({
       ),
     }),
   ),
-  /**
-   * The elements of the extension asked for that the developer may turn off one by one (ADR 0097),
-   * with why one cannot be and whether it is off: by their choice, or because the elements it
-   * served are (`followedBy`).
-   */
-  elements: z.array(
-    z.object({
-      id: z.string(),
-      kind: z.enum(["workflow", "event", "table", "route", "env", "file"]),
-      name: z.string(),
-      lock: z.enum(["required", "called", "event"]).nullable(),
-      off: z.boolean(),
-      followedBy: z.array(z.string()),
-    }),
-  ),
   /** What the extensions ask of the tables of the project, and what answers it so far (ADR 0100). */
   tableTypes: askedTypesSchema,
   routes: z.array(z.object({ method: z.string(), path: z.string() })),
+  /** The blocks it adds to the editor, by the name of their file and their category: no code is read. */
+  blocks: z.array(z.object({ name: z.string(), category: z.string() })),
   /** The events it sends, by the text of each and the file that says it (ADR 0097). */
   events: z.array(
     z.object({
@@ -530,6 +523,20 @@ export const extensionPreviewSchema = z.object({
       schedule: z.object({ cron: z.string(), timezone: z.string() }).nullable(),
       /** The project does not have it yet. */
       added: z.boolean(),
+      /**
+       * What it does, in order, when the reader understood all of its code; null when it did not,
+       * or the file could not be read: the console then names it and draws nothing.
+       */
+      drawn: z
+        .array(
+          z.discriminatedUnion("kind", [
+            z.object({ kind: z.literal("step"), label: z.string() }),
+            z.object({ kind: z.literal("sleep"), duration: z.string() }),
+            z.object({ kind: z.literal("wait"), event: z.string() }),
+            z.object({ kind: z.literal("emit"), event: z.string() }),
+          ]),
+        )
+        .nullable(),
     }),
   ),
   env: z.array(z.object({ name: z.string(), secret: z.boolean() })),
@@ -550,6 +557,7 @@ export const extensionPreviewSchema = z.object({
       extension: z.string(),
       extensionName: z.string(),
       service: serviceNameSchema,
+      brought: broughtServiceSchema,
       /** What the branch says now of its use; null for a service it does not ask for yet. */
       allowed: z.boolean().nullable(),
       who: answererSchema.nullable(),
@@ -591,6 +599,7 @@ export const extensionPreviewSchema = z.object({
       silent: z.array(z.string()),
     }),
   ),
+  routeSettings: routeSettingsSchema,
   /** The extensions it writes, dependencies first, the one asked for last (ADR 0091). */
   set: z.array(
     z.object({
@@ -654,21 +663,22 @@ export const extensionPreviewSchema = z.object({
 });
 export type ExtensionPreview = z.infer<typeof extensionPreviewSchema>;
 
+/** What a removal would write is asked before the name is typed: it needs no `confirm`. */
+export const previewRemovalSchema = z.object({
+  branch: branchNameSchema,
+  /** Its tables go too, with their rows, at the next migration. */
+  deleteTables: z.boolean().default(false),
+  /** The slug of the module typed again: needed to delete its tables. */
+  confirm: z.string().max(100).optional(),
+  /** Also remove the extensions that need it, those that need them first (ADR 0091). */
+  withDependants: z.boolean().default(false),
+});
+
 /** Removing a module from a project (ADR 0051), from a branch: its tables kept unless asked. */
-export const removeProjectExtensionSchema = z
-  .object({
-    branch: branchNameSchema,
-    /** Its tables go too, with their rows, at the next migration. */
-    deleteTables: z.boolean().default(false),
-    /** The slug of the module typed again: needed to delete its tables. */
-    confirm: z.string().max(100).optional(),
-    /** Also remove the extensions that need it, those that need them first (ADR 0091). */
-    withDependants: z.boolean().default(false),
-  })
-  .refine((body) => !body.deleteTables || body.confirm !== undefined, {
-    message: "Type the name of the module to delete its tables",
-    path: ["confirm"],
-  });
+export const removeProjectExtensionSchema = previewRemovalSchema.refine(
+  (body) => !body.deleteTables || body.confirm !== undefined,
+  { message: "Type the name of the module to delete its tables", path: ["confirm"] },
+);
 export type RemoveProjectExtension = z.infer<typeof removeProjectExtensionSchema>;
 
 /** What removing a module would write. */
@@ -681,7 +691,8 @@ export const extensionRemovalSchema = z.object({
   /** The extensions that go, in the order they go. */
   removes: z.array(z.string()),
   files: z.array(z.object({ path: z.string(), change: z.enum(["added", "changed", "removed"]) })),
-  tables: z.array(z.object({ name: z.string(), kept: z.boolean() })),
+  /** Those of the extensions removed along with it are not its `own`: they are always kept. */
+  tables: z.array(z.object({ name: z.string(), kept: z.boolean(), own: z.boolean() })),
   problems: z.array(z.string()),
   warnings: z.array(z.string()),
   said: saidSchema,
@@ -716,41 +727,6 @@ export const addedExtensionSchema = z.object({
   /** The extensions written, dependencies first. */
   extensions: z.array(z.string()),
 });
-
-/** What the person changes on a route of a module (ADR 0051): kept apart from its files. */
-export const routeOverrideSchema = z.object({
-  path: z
-    .string()
-    .regex(/^\/[A-Za-z0-9/:_.-]*$/)
-    .max(200)
-    .optional(),
-  access: z
-    .union([
-      z.enum(["public", "key", "user"]),
-      z.object({
-        role: z
-          .string()
-          .regex(/^[a-z][a-z0-9_-]*$/)
-          .max(40),
-      }),
-    ])
-    .optional(),
-  /** Its own limit; null for none. */
-  rateLimit: z
-    .object({
-      requests: z.int().min(1).max(100_000),
-      seconds: z.int().min(1).max(86_400),
-    })
-    .nullable()
-    .optional(),
-});
-
-/** The overrides of the routes of a module on a branch, by `METHOD /path` as it says them. */
-export const setRouteOverridesSchema = z.object({
-  branch: branchNameSchema,
-  overrides: z.record(z.string().max(220), routeOverrideSchema),
-});
-export type SetRouteOverrides = z.infer<typeof setRouteOverridesSchema>;
 
 /** The modules of a branch of a project, as its lock file says. */
 export const projectExtensionsSchema = z.object({

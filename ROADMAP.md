@@ -1,9 +1,9 @@
 # Roadmap
 
 Where Neithly Studio stands and where it is going. This page is a direction, not a promise: there
-are no dates, and the order can change with what users report. Ideas and votes are welcome on the
-[Discord server](https://discord.gg/fVkY9T5tPs) or in an
-[issue](https://github.com/neithly-com/neithly-studio/issues).
+are no dates, and the order can change with what users report. Ideas and votes are welcome in the
+[Ideas](https://github.com/neithly-com/neithly-studio/discussions/categories/ideas) of Discussions, and on the
+[Discord server](https://discord.gg/fVkY9T5tPs).
 
 Each item says what changes for someone who uses the tool. The decisions behind them are in
 [docs/decisions](docs/decisions), and the full design in [docs/nocode/design.md](docs/nocode/design.md).
@@ -22,12 +22,21 @@ Each release has a [milestone](https://github.com/neithly-com/neithly-studio/mil
 
 ### [Release 1: extensions, permissions and packages](https://github.com/neithly-com/neithly-studio/milestone/1)
 
-- **Packages from npm** added to a project from the editor.
-- **Simple API routes** without a workflow, documented in Swagger and edited from the visual views.
-- **Permissions** in the generated applications: roles, rights per table, scopes, profiles and named
-  permissions.
+- **Packages from npm** added to a project from the editor, with a chart of their downloads, and
+  packages that several projects of the tool share.
+- **Simple API routes** without a workflow, documented in Swagger and edited from the visual views,
+  with a settings tab for each route and a Transaction block that groups steps in one.
+- **Permissions** in the generated applications: roles, rights per table, scopes and named
+  permissions, with a rights overview, a simulation for a person or a group, and an example shop.
 - **More room for extensions**: their own screens, what they depend on, their icons and banners, a
-  signed list of the official ones, and the existing extensions moved to the new format.
+  signed list of the official ones, and the existing extensions moved to the new format. An
+  extension can work on the tables of the project by their type (the people of the project, for
+  example), be added in steps with the base address of its routes, share functions and services with
+  others.
+- **E-mail (SMTP) and S3 file storage extensions**, which choose who answers a service of the
+  project.
+- **Warnings before data is lost**: migrations written by hand are read as well as the generated
+  ones, and a merge with conflict marks is refused.
 - **A new SDK for extension authors**: one typed way to write routes, tables, settings, screens,
   events and workflows, with one command to start, check and publish. Also translations, and a
   notice when an extension is no longer maintained.
@@ -39,8 +48,7 @@ Each release has a [milestone](https://github.com/neithly-com/neithly-studio/mil
 - **Front applications in React and Vite**, with a live preview of each branch and pages built on a
   drag-and-drop canvas.
 - **Sign-in with Google, Discord and GitHub** in the generated applications.
-- An **S3 extension** to store files.
-- **Table types**, and a mark for the columns that hold personal data.
+- A mark for the columns that hold personal data.
 - **Lighter code in generated projects**, converted automatically from today's.
 - **Soft deletion**, chosen table by table, with restore.
 - The **editor and the console in two processes**, so that one does not slow the other down.
@@ -52,7 +60,7 @@ Each release has a [milestone](https://github.com/neithly-com/neithly-studio/mil
 - **One way of writing generated code**: the previous one is removed.
 - A **Webhooks page**, for incoming and outgoing calls, with replay, and an immediate answer for HTTP
   triggers.
-- **Simple alerts** and an **e-mail extension**.
+- **Simple alerts**.
 - **Extensions that add to the tool itself**, and screens from community extensions, with a warning
   when you add one.
 - **Settings presets** reused across workflows and routes, and a project menu that follows what the
@@ -82,8 +90,7 @@ Each release has a [milestone](https://github.com/neithly-com/neithly-studio/mil
 
 ### Later, not in a release yet
 
-- **Extensions that build on npm packages**, or that work on a table you already have.
-- **Passkeys** to confirm serious actions.
+- **Passkeys** to confirm serious actions (the passkeys that sign in exist but are off by default, `PASSKEYS=on`).
 - **Linking a remote repository without an access token**, and linking a hosted application to the
   tool more simply.
 - **An activity table in each project** (who did what).
@@ -110,7 +117,7 @@ These need a discussion before anything is built. Comments are welcome.
 
 ## Recently released
 
-- **Accounts and roles**, invitations, passkeys, sign-in with GitHub, and access project by project.
+- **Accounts and roles**, invitations, sign-in with GitHub, and access project by project.
 - **The editor**: a real code editor, reworked flowchart and stack views, richer steps, workflows that
   launch workflows, and tables with arrays, constraints and indexes.
 - **Branches merged from the editor**, instead of merge requests
@@ -118,6 +125,6 @@ These need a discussion before anything is built. Comments are welcome.
 - **Extensions and their marketplace** ([ADR 0051](docs/decisions/0051-extensions-v2.md)): FastAPI,
   Django and Go applications beside NestJS, and modules such as sign-in.
 - **Signed-in users and roles** in generated applications.
-- **A new console**: project pages and groups, database screens, a guide inside the tool, a desktop
-  application and an MCP server.
+- **A new console**: project pages and groups, database screens, a guide inside the tool and an MCP
+  server.
 - **One Docker image**, for x86-64 and ARM, updated from the console.

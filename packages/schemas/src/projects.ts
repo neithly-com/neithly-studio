@@ -366,8 +366,6 @@ export const FIXED_ENVIRONMENTS = [
   readByBrowser: boolean;
 }[];
 
-export type FixedEnvironment = (typeof FIXED_ENVIRONMENTS)[number]["slug"];
-
 /** The variables one may give Dev, at most. */
 export const MAX_USER_VARIABLES = 50;
 
@@ -491,8 +489,6 @@ export const appKindSchema = z.object({
   newApplication: z.boolean(),
 });
 export const appKindsSchema = z.object({ kinds: z.array(appKindSchema) });
-export type AppKindItem = z.infer<typeof appKindSchema>;
-
 /**
  * A new application of a project (« Nouvelle application », F-application-nouvelle): its folder
  * `apps/<slug>` made from the model of an API of `kind`, as drafts of `branch`.

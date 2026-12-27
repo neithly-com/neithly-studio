@@ -1,7 +1,7 @@
 import type { SchemaField } from "@repo/element-index";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { FlaskConical, LoaderCircle, RotateCw, Unplug } from "lucide-react";
+import { FlaskConical, RotateCw, Unplug } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -24,8 +24,8 @@ import type {
   Project,
   ProjectEnvironmentsItem,
 } from "#src/api/generated/api.schemas";
-import { running } from "#src/components/checks-status";
 import { FormError } from "#src/components/form";
+import { running } from "#src/components/job-words";
 import { StateBlock } from "#src/components/load-state";
 import { useLocalKey } from "#src/components/local-link";
 import { usePlanFollowsDev } from "#src/components/plan-follows-dev";
@@ -46,6 +46,7 @@ import {
 import { TestDock } from "#src/components/test-mode/test-dock";
 import { useTestAction } from "#src/components/test-mode/use-test-action";
 import { Time } from "#src/components/time";
+import { Spinner } from "#src/components/ui/busy";
 import { Button, buttonVariants } from "#src/components/ui/button";
 import { DrawerEdge, useDrawerWidth } from "#src/components/ui/drawer-edge";
 import { PageTabs } from "#src/components/ui/page-tabs";
@@ -607,7 +608,7 @@ function RunningCode({
   const line = (
     <p role="status" className="flex items-baseline gap-2 text-xs text-muted-foreground">
       {deploying ? (
-        <LoaderCircle aria-hidden className="size-3 shrink-0 animate-spin self-center" />
+        <Spinner className="size-3 self-center" />
       ) : (
         <span
           aria-hidden

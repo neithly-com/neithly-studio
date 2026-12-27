@@ -1,6 +1,6 @@
 import { servesAdmin } from "@repo/schemas";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
+import { ShieldCheck, Table2, Trash2, Workflow } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -39,6 +39,7 @@ export function DevReset({ project, environment }: { project: Project; environme
       getListEnvironmentRowsQueryOptions(project.id, environment.id, table, { limit: 1 }),
     ),
   });
+  const total = counts.reduce((sum, count) => sum + (count.data?.total ?? 0), 0);
   const counted = tables.data !== undefined && counts.every((count) => count.data !== undefined);
   if (!api) return null;
   const where = environment.name;
@@ -78,27 +79,22 @@ export function DevReset({ project, environment }: { project: Project; environme
         onClose={() => setOpen(false)}
         title={t("reset.question", { where })}
         name={where}
-        risk="lost"
-        lostTitle={t("reset.lost")}
-        lost={[
-          counted
-            ? t("reset.rows", {
-                where,
-                tables: t("reset.tables", { count: names.length }),
-                rows: t("reset.rowCount", {
-                  count: counts.reduce((sum, count) => sum + (count.data?.total ?? 0), 0),
-                }),
-              })
-            : t("reset.rowsUncounted", { where }),
-          t("reset.runs", { where }),
+        lines={[
+          {
+            key: "rows",
+            icon: Table2,
+            name: counted
+              ? t("reset.rows", { tables: t("reset.tables", { count: names.length }) })
+              : t("reset.rowsUncounted"),
+            note: t("reset.rowsNote"),
+            tag: counted
+              ? t("reset.rowsErased", { rows: t("reset.rowCount", { count: total }) })
+              : t("reset.erased"),
+          },
+          { key: "runs", icon: Workflow, name: t("reset.runs"), tag: t("reset.erased") },
+          { key: "kept", icon: ShieldCheck, name: t("reset.kept"), tag: t("reset.unchanged") },
         ]}
-        kept={t("reset.kept")}
-        action={
-          <>
-            <Trash2 aria-hidden />
-            {t("reset.confirm")}
-          </>
-        }
+        action={t("reset.confirm")}
         onConfirm={async () => {
           await resetTestDatabase(project.id, environment.id, api.id);
           setDone(true);

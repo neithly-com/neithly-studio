@@ -1,7 +1,6 @@
 # 0104. Services an extension asks of the project
 
-Date: 26 December 2026. Status: accepted, the mechanism and four services built (#1976); the console
-(#1978) and the services an extension brings itself (#1997) not yet.
+Date: 26 December 2026. Status: accepted. The services an extension brings itself are in ADR 0110.
 
 The owner approved the four services, the writing, the diagram below and the screens on 26 December 2026. This record completes ADR 0076 (hook points) and ADR 0096 (short writing of extensions).
 

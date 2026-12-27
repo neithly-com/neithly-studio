@@ -98,22 +98,48 @@ export function column(
 /** The rows of a grid: the tables of the project, or the rows of a list with an `id` and a `name`. */
 export type GridRows = ProjectTables | ListRef<Named>;
 
-function rowsOf(rows: GridRows) {
+/** Under the title of each row: the non-empty values at these paths of the row, joined by « · ». */
+export type RowSubtitle = readonly { path: string; text?: string }[];
+
+/**
+ * Rows of a list that the table itself changes (Named permissions): `fields` are drawn after the
+ * title, with their paths inside the row (`row.table`); a pencil turns them into inputs, `add`
+ * opens an empty row, `removable` puts a trash on each row.
+ */
+export type RowEditing = {
+  fields?: readonly Part[];
+  add?: { label: string; default: unknown };
+  removable?: boolean;
+  editable?: boolean;
+};
+
+function rowsOf(rows: GridRows, subtitle?: RowSubtitle, editing?: RowEditing) {
   if ("tool" in rows) return { tool: rows.tool, extensionTables: rows.extensionTables };
   return {
     document: rows[DOCUMENT].file,
     path: dotted(rows),
     key: "id",
     title: "name",
+    ...(subtitle === undefined ? {} : { subtitle }),
+    ...(editing?.fields === undefined ? {} : { fields: editing.fields }),
+    ...(editing?.add === undefined ? {} : { add: editing.add }),
+    ...(editing?.removable ? { removable: true } : {}),
+    ...(editing?.editable ? { editable: true } : {}),
   };
 }
 
-function table(rows: GridRows, columns: readonly Part[], more: object): Part {
+function table(
+  rows: GridRows,
+  columns: readonly Part[],
+  more: object,
+  subtitle?: RowSubtitle,
+  editing?: RowEditing,
+): Part {
   const documents = "tool" in rows ? [] : [rows[DOCUMENT]];
   return made(
-    { type: "table", rows: rowsOf(rows), search: false, columns, ...more },
+    { type: "table", rows: rowsOf(rows, subtitle, editing), search: false, columns, ...more },
     documents,
-    columns,
+    [...columns, ...(editing?.fields ?? [])],
   );
 }
 
@@ -122,18 +148,28 @@ export type GridOptions = {
   rowTitle?: string;
   search?: boolean;
   legend?: readonly { text: string; tone?: Tone }[];
-  /** Under a row, where the code of the app checks it. Waits for the format to know it (#2071). */
+  /** For rows that are a list of a document: one muted line under each title. */
+  rowSubtitle?: RowSubtitle;
+  /** A last column, « Used by »: where the code of the app checks what each row names. */
   usedBy?: { title: string; tool: "permissions" };
+  /** For rows that are a list of a document: their fields as columns, an add, a pencil, a trash. */
+  rowEditing?: RowEditing;
 };
 
 /** A grid of fields: a row for each table (or each row of a list), the given columns across. */
 export function grid(rows: GridRows, options: GridOptions, columns: readonly Part[]): Part {
-  return table(rows, columns, {
-    search: options.search ?? false,
-    ...(options.rowTitle === undefined ? {} : { rowTitle: options.rowTitle }),
-    ...(options.legend === undefined ? {} : { legend: options.legend }),
-    ...(options.usedBy === undefined ? {} : { usedBy: options.usedBy }),
-  });
+  return table(
+    rows,
+    columns,
+    {
+      search: options.search ?? false,
+      ...(options.rowTitle === undefined ? {} : { rowTitle: options.rowTitle }),
+      ...(options.legend === undefined ? {} : { legend: options.legend }),
+      ...(options.usedBy === undefined ? {} : { usedBy: options.usedBy }),
+    },
+    options.rowSubtitle,
+    options.rowEditing,
+  );
 }
 
 export type HeatStep = { max: number; tone: Tone; label: string; icon?: Icon };
@@ -147,10 +183,15 @@ export function heatmap(
   columns: readonly Part[],
   options: GridOptions & { scale: readonly HeatStep[] },
 ): Part {
-  return table(rows, columns, {
-    search: options.search ?? false,
-    heat: { scale: options.scale },
-    ...(options.rowTitle === undefined ? {} : { rowTitle: options.rowTitle }),
-    ...(options.legend === undefined ? {} : { legend: options.legend }),
-  });
+  return table(
+    rows,
+    columns,
+    {
+      search: options.search ?? false,
+      heat: { scale: options.scale },
+      ...(options.rowTitle === undefined ? {} : { rowTitle: options.rowTitle }),
+      ...(options.legend === undefined ? {} : { legend: options.legend }),
+    },
+    options.rowSubtitle,
+  );
 }

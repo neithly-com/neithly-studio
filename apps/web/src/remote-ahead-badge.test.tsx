@@ -130,13 +130,16 @@ describe("the commits the remote has that the branch does not", () => {
   it("says in the header, off the editor, what the remote has or that it does not answer", async () => {
     remoteState = connected([{ name: "main", ahead: 3, lost: 0 }]);
     let screen = await renderApp("/projects/boutique");
-    await expect.element(screen.getByRole("button", { name: "3 sur le distant" })).toBeVisible();
+    // A row of « Activité », which counts on it in amber.
+    await screen.getByRole("button", { name: "Activité · 1" }).click();
+    await expect.element(screen.getByRole("button", { name: /^3 sur le distant/ })).toBeVisible();
     await screen.unmount();
 
     remoteState = () =>
       HttpResponse.json({ state: "unreachable", checkedAt, branches: [], kept: [] });
     screen = await renderApp("/projects/boutique");
-    await expect.element(screen.getByRole("link", { name: /Distant injoignable/ })).toBeVisible();
+    await screen.getByRole("button", { name: "Activité · 1" }).click();
+    await expect.element(screen.getByRole("link", { name: /^Distant injoignable/ })).toBeVisible();
   });
 
   it("says nothing of another branch, and nothing when the remote does not answer or is none", async () => {

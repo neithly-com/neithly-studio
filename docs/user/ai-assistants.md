@@ -75,9 +75,9 @@ environment, which the tool refuses.
 | `list_drafts`, `read_index`                                  | What is not committed yet; the elements and the problems of a branch                                                                        |
 | `write_file`                                                 | Creates or replaces a file; TypeScript is formatted, then checked                                                                           |
 | `move_file`, `delete_file`                                   | Moves or deletes a file, as drafts; a delete cleans the imports                                                                             |
-| `commit_changes`                                             | Runs the checks (40 s at most; `skipChecks` skips them), then commits                                                                       |
+| `commit_changes`                                             | Runs the checks (it waits 40 s at most), then commits once they passed                                                                      |
 | `list_extensions`, `preview_extension`, `add_extension`      | The extensions of a branch; what adding one brings along; adding it as drafts, never committed, never past a conflict an extension declares |
-| `create_branch`, `compare_branches`, `merge_branches`        | Branches; a merge runs the checks and asks before a risky migration; writing a table already says what its change may do to the rows        |
+| `create_branch`, `compare_branches`, `merge_branches`        | Branches; a merge runs the checks and refuses a risky migration; writing a table already says what its change may do to the rows            |
 
 Each `write_file` answers with the problems the checks of the editor find, so the assistant can
 correct them. Code that cannot even be parsed is refused, and nothing is saved. `read_index` also warns about a module that nothing imports. Neither `write_file`
@@ -85,11 +85,31 @@ nor `read_index` checks types or imports: run the checks of the branch for that.
 
 A commit and a merge also stop on the errors of the editor (an effect outside a step, for example) in
 the files they bring, and only those: the errors of a file nobody touched never block. The warnings
-come back in the answer without stopping anything, and `skipChecks` goes on anyway.
+come back in the answer without stopping anything.
 
 `read_index` gives the access of each HTTP route (key, user or public), and a commit warns when a
 controller it brings leaves a route public that was guarded, for instance when `@ForKey()` is taken off by
 hand: public stays a choice, but the assistant is told.
+
+### What it leaves to you
+
+Where the console shows you a warning and lets you go on, the assistant cannot. The tool itself refuses,
+for any API key:
+
+- a merge whose migrations may fail on the rows already there or lose data, or whose checks did not pass;
+- a commit that may hold a secret, or whose checks did not pass;
+- a deployment of Dev held because its migration could not be written.
+
+The assistant is told why, so it can fix the code. When it cannot, it may ask you: a banner across the
+top of the console says what it wants to do, for 15 minutes. **See the request** shows the reasons, and
+you choose:
+
+- **Authorise**: the tool does it at once, exactly as shown, and only once. If the code changed in the
+  meantime, nothing is done and the assistant has to ask again;
+- **Refuse**: nothing is done, and the assistant is told.
+
+Only the account of the key sees the request, signed in to the console: a key can never authorise
+itself. The protected environments, such as Production, stay out of its reach in every case.
 
 ## Creating elements
 
@@ -124,6 +144,7 @@ key, and the test mode runs on Dev alone, never on Staging, Production or a prot
 | `list_jobs`, `get_job`     | The jobs, and one with what each step wrote (also when reading only) |
 | `get_dev`                  | What Dev runs and how its applications are (also when reading only)  |
 | `deploy_dev`               | Deploys Dev again                                                    |
+| `get_confirmation`         | What you answered to a request (also when reading only)              |
 | `call_route`, `send_event` | Calls a route or emits an event on Dev, with its test mode           |
 | `read_rows`                | Rows of a table (also when reading only)                             |
 

@@ -105,6 +105,8 @@ export default node(
 
 ## 5. Ajouter une table
 
+Avant de faire une table, demandez-vous si le projet en a déjà une pour votre besoin : les personnes qui se connectent (`users.with` demande au projet une colonne comme l'e-mail) ou un type de table que votre extension apporte (`tableType`, ADR 0100, avec `optional: true` quand un projet peut s'en passer). Une table à vous sert à ce que seule votre extension connaît, comme les notes ci-dessous : un compteur, un cache, un marqueur, le lien entre deux lignes. Ne recopiez jamais dans votre table ce que la ligne d'une personne ou une table du projet contient déjà.
+
 <!-- example: fixtures/guide/src/notes.table.ts -->
 
 ```ts
@@ -120,7 +122,26 @@ export const notes = table("notes", {
 });
 ```
 
-## 6. L'essayer
+## 6. Partager une fonction, ou utiliser celle d'une autre extension
+
+<!-- example: fixtures/guide/public.ts -->
+
+```ts
+// The one file other extensions can import: what it exports is what you share, the rest stays yours.
+
+/** The number of words of a text. */
+export const countWords = (text: string) => text.split(/\s+/).filter(Boolean).length;
+```
+
+Une fois la vôtre sur le marketplace, l'auteur d'une autre extension la récupère avec ses types et ses commentaires :
+
+```bash
+npx neithly-studio extension add ada/word-tools
+```
+
+Il écrit ensuite `import { countWords } from "#extensions/ada/word-tools"`, et `build` note que son extension a besoin de la vôtre. Pour essayer les deux avant la première publication, `extension add ada/word-tools --from ../word-tools` lit votre dossier, et `dev` trouve la vôtre à côté de la sienne. Pour se passer d'une extension qui peut manquer, voir [Fonctions d'une autre extension](../reference/extensions.md#fonctions-dune-autre-extension).
+
+## 7. L'essayer
 
 ```bash
 npx neithly-studio extension dev
@@ -128,7 +149,7 @@ npx neithly-studio extension dev
 
 Elle construit un projet de test dans `.neithly-studio/dev-project`, y installe votre extension, redémarre à chaque enregistrement et donne un Postgres embarqué à une extension qui a des tables. Elle affiche l'adresse de l'application quand elle est prête : appelez-y votre route, par exemple `curl <adresse>/word-tools/hello`. `--set perMinute=200` donne une valeur à un réglage, et `--port` choisit le port.
 
-## 7. La contrôler
+## 8. La contrôler
 
 ```bash
 npx neithly-studio extension check
@@ -136,7 +157,7 @@ npx neithly-studio extension check
 
 Trois niveaux : les fichiers, un build dans un projet témoin, puis vos tests (le script `test` de votre `package.json`). `--level files|build|tests` n'en lance qu'un.
 
-## 8. La publier
+## 9. La publier
 
 Validez et poussez votre dépôt sur GitHub, puis :
 

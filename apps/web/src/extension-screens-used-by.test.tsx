@@ -94,7 +94,7 @@ const worker = mockApi(
 );
 
 describe("the « Used by » column of an extension screen", () => {
-  it("says where the code asks for each permission: an icon per kind of place, and the files over it", async () => {
+  it("says where the code asks for each permission: an icon button that opens what uses it, by kind", async () => {
     document = JSON.stringify({
       permissions: [{ name: "orders.cancel" }, { name: "invoices.export" }],
     });
@@ -127,22 +127,87 @@ describe("the « Used by » column of an extension screen", () => {
     );
     const screen = await renderApp("/projects/boutique/screens/hello/uses?branch=main");
     await expect.element(screen.getByText("Used by", { exact: true })).toBeVisible();
-    // One icon per kind, each saying its kind and how many files; none for a permission nobody asks for.
-    const routes = screen.getByRole("img", { name: "Route · 5 fichiers" });
-    await expect.element(routes).toBeVisible();
-    await expect.element(screen.getByRole("img", { name: "Événement · 1 fichier" })).toBeVisible();
-    await expect
-      .element(screen.getByRole("img", { name: "Workflow · 1 fichier" }))
-      .not.toBeInTheDocument();
-    await expect
-      .element(screen.getByRole("img", { name: "Aucun usage trouvé par l'outil" }))
-      .toBeVisible();
-    // Over the icon, the first files only, then how many more.
-    await routes.hover();
+    // One icon button per row, opening everything that uses the permission, by kind.
+    await screen.getByRole("button", { name: "Ce qui utilise orders.cancel" }).click();
     await expect.element(screen.getByText("orders/a.controller.ts")).toBeVisible();
-    await expect.element(screen.getByText("orders/c.controller.ts")).toBeVisible();
-    await expect.element(screen.getByText("et 2 autres")).toBeVisible();
-    await expect.element(screen.getByText("orders/d.controller.ts")).not.toBeInTheDocument();
+    await expect.element(screen.getByText("orders/e.controller.ts")).toBeVisible();
+    await expect.element(screen.getByText("orders/cancelled.workflow.ts")).toBeVisible();
+    await expect
+      .element(screen.getByRole("dialog").getByText("Routes", { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("dialog").getByText("Événements", { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("dialog").getByText("Workflows", { exact: true }))
+      .not.toBeInTheDocument();
+    await screen.getByRole("button", { name: "Fermer" }).click();
+    // A permission nobody asks for says so in a sentence, never "unused".
+    await screen
+      .getByRole("button", { name: "Ce qui utilise invoices.export : rien trouvé" })
+      .click();
+    await expect.element(screen.getByText(/ne trouve rien qui la demande/)).toBeVisible();
+  });
+
+  it("tells the places apart by their route, workflow or event, the file said over the line", async () => {
+    document = JSON.stringify({ permissions: [{ name: "orders.cancel" }] });
+    const file = "apps/api/src/orders/orders.controller.ts";
+    worker.use(
+      http.get("*/projects/:projectId/repository/index", () =>
+        HttpResponse.json({
+          branch: "main",
+          head: HEAD,
+          oldVersionColumns: [],
+          permissionUses: [
+            {
+              name: "orders.cancel",
+              kind: "route",
+              path: file,
+              line: 8,
+              label: "/orders/:id/cancel",
+              method: "POST",
+            },
+            {
+              name: "orders.cancel",
+              kind: "route",
+              path: file,
+              line: 13,
+              label: "/orders/:id/force-cancel",
+              method: "POST",
+            },
+            {
+              name: "orders.cancel",
+              kind: "workflow",
+              path: "apps/api/src/cancel.workflow.ts",
+              line: 5,
+              label: "cancel-order",
+            },
+            {
+              name: "orders.cancel",
+              kind: "event",
+              path: "apps/api/src/delivery-failed.event.ts",
+              line: 3,
+              label: "delivery.failed",
+            },
+          ],
+          truncated: false,
+          problems: [],
+          elements: [],
+        }),
+      ),
+    );
+    const screen = await renderApp("/projects/boutique/screens/hello/uses?branch=main");
+    await screen.getByRole("button", { name: "Ce qui utilise orders.cancel" }).click();
+    await expect.element(screen.getByText("/orders/:id/cancel", { exact: true })).toBeVisible();
+    await expect
+      .element(screen.getByText("/orders/:id/force-cancel", { exact: true }))
+      .toBeVisible();
+    await expect.element(screen.getByText("cancel-order", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("delivery.failed", { exact: true })).toBeVisible();
+    await expect
+      .element(screen.getByRole("dialog").getByText("Événements", { exact: true }))
+      .toBeVisible();
+    await expect.element(screen.getByText("POST").first()).toBeVisible();
   });
 
   it("shows a use asked in a controller drafted and not committed yet", async () => {
@@ -207,9 +272,8 @@ describe("the « Used by » column of an extension screen", () => {
       ),
     );
     const screen = await renderApp("/projects/boutique/screens/hello/uses?branch=main");
-    await expect.element(screen.getByRole("img", { name: "Route · 1 fichier" })).toBeVisible();
     await expect
-      .element(screen.getByRole("img", { name: "Aucun usage trouvé par l'outil" }))
-      .not.toBeInTheDocument();
+      .element(screen.getByRole("button", { name: "Ce qui utilise orders.cancel" }))
+      .toBeVisible();
   });
 });

@@ -67,7 +67,8 @@
     "missing_one": "{{names}} is missing and required.",
     "missing_other": "{{names}} are missing and required.",
     "notNumbers_one": "{{names}}: not a number.",
-    "notNumbers_other": "{{names}}: not numbers."
+    "notNumbers_other": "{{names}}: not numbers.",
+    "extensions": "Extensions"
   },
   "yes": "Yes",
   "no": "No",
@@ -79,6 +80,7 @@
     "more_other": "and {{count, number}} others",
     "looking_one": "Looking for the rows that point to it…",
     "looking_other": "Looking for the rows that point to them…",
+    "seeShort": "See",
     "show_one": "See this row",
     "show_other": "See these rows",
     "forGood_one": "It is deleted from the database of {{environment}}. This cannot be undone.",
@@ -87,7 +89,10 @@
     "confirm_one": "Delete the row",
     "confirm_other": "Delete the {{count, number}} rows",
     "maybe": "Nothing is deleted, unless the answer was lost: {{why}}",
-    "failed": "Nothing is deleted. {{why}}"
+    "failed": "Nothing is deleted. {{why}}",
+    "groupDeleted": "Rows deleted",
+    "groupChanged": "Rows changed",
+    "groupRefused": "Rows that refuse it"
   },
   "filters": {
     "value": "Value",
@@ -210,30 +215,14 @@
     "decimal": "A number: 25 or 25.5."
   },
   "pointing": {
-    "one": {
-      "refused_one": "{{count, number}} row of {{table}} points to it by {{columns}}: the project will refuse the deletion. Change it or delete it first.",
-      "refused_other": "{{count, number}} rows of {{table}} point to it by {{columns}}: the project will refuse the deletion. Change them or delete them first.",
-      "deleted_one": "{{count, number}} row of {{table}} points to it by {{columns}}: it will be deleted with it.",
-      "deleted_other": "{{count, number}} rows of {{table}} point to it by {{columns}}: they will be deleted with it.",
-      "emptied_one": "{{count, number}} row of {{table}} points to it by {{columns}}: its column {{columns}} will be emptied.",
-      "emptied_other": "{{count, number}} rows of {{table}} point to it by {{columns}}: their column {{columns}} will be emptied.",
-      "reset_one": "{{count, number}} row of {{table}} points to it by {{columns}}: its column {{columns}} will go back to its default value.",
-      "reset_other": "{{count, number}} rows of {{table}} point to it by {{columns}}: their column {{columns}} will go back to its default value.",
-      "unknown_one": "{{count, number}} row of {{table}} points to it by {{columns}}. Depending on what the code declares, the project will refuse the deletion, or delete or change it with it.",
-      "unknown_other": "{{count, number}} rows of {{table}} point to it by {{columns}}. Depending on what the code declares, the project will refuse the deletion, or delete or change them with it."
-    },
-    "several": {
-      "refused_one": "{{count, number}} row of {{table}} points to them by {{columns}}: the project will refuse the deletion. Change it or delete it first.",
-      "refused_other": "{{count, number}} rows of {{table}} point to them by {{columns}}: the project will refuse the deletion. Change them or delete them first.",
-      "deleted_one": "{{count, number}} row of {{table}} points to them by {{columns}}: it will be deleted with them.",
-      "deleted_other": "{{count, number}} rows of {{table}} point to them by {{columns}}: they will be deleted with them.",
-      "emptied_one": "{{count, number}} row of {{table}} points to them by {{columns}}: its column {{columns}} will be emptied.",
-      "emptied_other": "{{count, number}} rows of {{table}} point to them by {{columns}}: their column {{columns}} will be emptied.",
-      "reset_one": "{{count, number}} row of {{table}} points to them by {{columns}}: its column {{columns}} will go back to its default value.",
-      "reset_other": "{{count, number}} rows of {{table}} point to them by {{columns}}: their column {{columns}} will go back to its default value.",
-      "unknown_one": "{{count, number}} row of {{table}} points to them by {{columns}}. Depending on what the code declares, the project will refuse the deletion, or delete or change it with them.",
-      "unknown_other": "{{count, number}} rows of {{table}} point to them by {{columns}}. Depending on what the code declares, the project will refuse the deletion, or delete or change them with them."
-    }
+    "here_one": "{{count, number}} row points here by {{columns}}",
+    "here_other": "{{count, number}} rows point here by {{columns}}",
+    "emptied_one": "{{count, number}} row points here by {{columns}}: its column will be emptied",
+    "emptied_other": "{{count, number}} rows point here by {{columns}}: their column will be emptied",
+    "reset_one": "{{count, number}} row points here by {{columns}}: its column will go back to its default",
+    "reset_other": "{{count, number}} rows point here by {{columns}}: their column will go back to its default",
+    "unknown_one": "{{count, number}} row points here by {{columns}}: refused, deleted or changed, as the code says",
+    "unknown_other": "{{count, number}} rows point here by {{columns}}: refused, deleted or changed, as the code says"
   },
   "order": {
     "time": {
@@ -246,7 +235,8 @@
     }
   },
   "noApi": "No API responds in {{environment}}: the database is read through them.",
-  "outdated": "The project does not give its tables: it serves revision {{revision}} of the admin API. Update the code of the tool, in the settings of the project, to get revision 6.",
+  "outdated": "The project does not give its tables: it serves revision {{revision}} of the admin API. Update the code of the tool, in the settings of the project, to get revision {{needed}}.",
+  "noDatabase": "This project has no database yet. It comes with the first table.",
   "writes": {
     "refused": "The project refuses these values.",
     "rowRefused": "The project refuses row {{row}}: {{why}} No row is added.",
@@ -301,5 +291,33 @@
     "blocked": "Access blocked",
     "unblocked": "Access restored",
     "typeName": "To confirm, type the name of the environment: <strong>{{name}}</strong>"
+  },
+  "noTableState": {
+    "heading": "No table in {{name}}",
+    "open": "Open the editor"
+  },
+  "person": {
+    "reading": "Asking the extensions…",
+    "none": "No extension says anything of this person.",
+    "gone": "This person is no longer in the application.",
+    "actionGone": "The person or this action is no longer in the application.",
+    "unanswered_one": "No answer from {{names}}: the extensions there are missing from this list.",
+    "unanswered_other": "No answer from {{names}}: their extensions are missing from this list.",
+    "failed": "No answer",
+    "failedDetail": "The extension could not say what it knows of this person. The log of the application says why.",
+    "act": "{{action}} for {{person}}?",
+    "allows": "What this action of {{extension}} allows",
+    "unsaidTitle": "An action of {{extension}}",
+    "unsaid": "It acts on the account of {{person}}. Its author did not say what it allows.",
+    "noted": "It is noted under your name in the activity of the tool.",
+    "adminOnly": "In {{environment}}, only an admin of the tool may do this: it acts on the account of {{person}}.",
+    "ask": "Ask {{names}}.",
+    "protectedLocal": "{{environment}} is protected: the extensions act on nobody here.",
+    "done": "Done",
+    "copyLabel": "What “{{action}}” gave to copy",
+    "notedLink": "Noted in <to>the activity of the tool</to>",
+    "notedPlain": "Noted in the activity of the tool",
+    "maybe": "{{why}}. The action may have been done: look at the status before you start again.",
+    "keptTag": "Unchanged"
   }
 }

@@ -194,6 +194,19 @@ describe("the code kept for the runs under way", () => {
     expect(kept[`${root}/mail/receipt.ts`]).toContain(`from "./layout"`);
   });
 
+  it("calls the service the extension brings, and never a copy of it", () => {
+    const files: Record<string, string> = {
+      [FILE]: `import payment from "./payment.service";\nimport { Cards } from "./cards.service";`,
+      "src/payment.service.ts": `import { service } from "@neithly-com/sdk";\nexport default service("Payments", {});`,
+      "src/cards.service.ts": "export class Cards {}",
+    };
+    expect(filesOfWorkflow(FILE, reader(files))).toEqual(["src/cards.service.ts", FILE]);
+    const kept = keptCode(FILE, keptFolder("thank-customer", 1), reader(files), (path) => path);
+    expect(kept["kept/thank-customer.v1/src/thank-customer.workflow.ts"]).toContain(
+      `from "../../../src/payment.service"`,
+    );
+  });
+
   it("never reads a folder, which the project refuses to give as a file", () => {
     const files: Record<string, string> = { [FILE]: `import "./wait";`, "src/wait/index.ts": "" };
     const read = (path: string) => {

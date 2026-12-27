@@ -1,6 +1,7 @@
 import { posix } from "node:path";
 
 import { eventName } from "./event-files";
+import { bringsService } from "./service-files";
 import { LINKS_FILE } from "./sharing/links";
 import { importsOf, partsIn, stringOf, tokensOf } from "./source-tokens";
 import { readWorkflow, stepCalls } from "./workflow-files";
@@ -20,6 +21,10 @@ export type ReadFile = (path: string) => string | undefined;
  * links to the other extensions (ADR 0109) say which are there today: a copy would need them for ever.
  */
 const SHARED = new RegExp(`\\.(?:table|event)\\.ts$|^${LINKS_FILE.replace(".", "\\.")}$`);
+
+/** So is a service the extension brings (ADR 0110): a copy would be another one, that nobody answers. */
+const isShared = (path: string, read: ReadFile) =>
+  SHARED.test(path) || (path.endsWith(".service.ts") && bringsService(path, read(path) ?? ""));
 
 const IMPORTED = /(\b(?:from|import)\s*(?:\(\s*)?)(["'])(\.{1,2}(?:\/[^"']*)?)\2/g;
 
@@ -67,7 +72,7 @@ export function filesOfWorkflow(file: string, read: ReadFile): string[] {
   const seen = new Set<string>();
   const left = [file];
   for (let path = left.pop(); path !== undefined; path = left.pop()) {
-    if (seen.has(path) || SHARED.test(path)) continue;
+    if (seen.has(path) || isShared(path, read)) continue;
     seen.add(path);
     for (const from of saidBy(path, read).imports) {
       const next = resolved(path, from, read);
@@ -156,7 +161,7 @@ function replayed(file: string, read: ReadFile): string | undefined {
       met.set(path, met.size);
       for (const each of saidBy(path, read).imports) {
         const next = resolved(path, each, read);
-        if (next !== undefined && !SHARED.test(next)) left.push(next);
+        if (next !== undefined && !isShared(next, read)) left.push(next);
       }
     }
   };
@@ -168,7 +173,7 @@ function replayed(file: string, read: ReadFile): string | undefined {
     // A file of the package that is not found: what it says is not known.
     if (target === undefined && path?.startsWith(".")) return undefined;
     if (target === undefined) from.push(`${name} ${source}`);
-    else if (SHARED.test(target)) from.push(`${name} ${what} ${target.split("/").at(-1)}`);
+    else if (isShared(target, read)) from.push(`${name} ${what} ${target.split("/").at(-1)}`);
     else {
       from.push(`${name} ${what}`);
       say(target);
@@ -201,7 +206,7 @@ export const keptFolder = (name: string, version: number) => `kept/${name}.v${ve
 export const sharedBy = (path: string, text: string, read: ReadFile) =>
   importedBy(text).flatMap((from) => {
     const target = resolved(path, from, read);
-    return target !== undefined && SHARED.test(target) ? [target] : [];
+    return target !== undefined && isShared(target, read) ? [target] : [];
   });
 
 /**
@@ -217,7 +222,7 @@ export function withShared(
 ) {
   return text.replace(IMPORTED, (whole, before: string, quote: string, from: string) => {
     const target = resolved(path, from, read);
-    if (target === undefined || !SHARED.test(target)) return whole;
+    if (target === undefined || !isShared(target, read)) return whole;
     const to = posix.relative(posix.dirname(place), placeOf(target));
     const written = from.endsWith(".ts") ? to : to.replace(/\.ts$/, "");
     return `${before}${quote}${written.startsWith(".") ? written : `./${written}`}${quote}`;

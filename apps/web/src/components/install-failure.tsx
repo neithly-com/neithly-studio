@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { useListJobs } from "#src/api/generated/api";
-import { JobDialog } from "#src/components/checks-status";
+import { JobDialog } from "#src/components/job-dialog";
 import { Button } from "#src/components/ui/button";
 import { WritersOnly } from "#src/components/writers-only";
 

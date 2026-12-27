@@ -4,6 +4,7 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page as browser, userEvent } from "vitest/browser";
 
+import { openBadge, openRow, SOON } from "#src/activity-rows";
 import { getListDraftsQueryKey } from "#src/api/generated/api";
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { Repository, RepositoryTree } from "#src/api/generated/api.schemas";
@@ -1336,9 +1337,7 @@ describe("the drafts of the editor", () => {
     // « Garder mon texte » says what theirs loses, and writes over it once that is asked again.
     await screen.getByRole("button", { name: "Garder mon texte…" }).click();
     const asked = screen.getByRole("alertdialog", { name: "Remplacer l'autre brouillon ?" });
-    await expect
-      .element(asked.getByRole("list", { name: "Lignes de l'autre brouillon" }))
-      .toMatchTextContent(/\+ \/\/ ailleurs/);
+    await expect.element(asked.getByText(/\+ \/\/ ailleurs/)).toBeVisible();
     expect(serverDrafts.get(path)?.content).toBe(theirs);
     await asked.getByRole("button", { name: "Remplacer ce brouillon" }).click();
     await expect.poll(() => serverDrafts.get(path)?.content).toContain("// ici encore");
@@ -1508,7 +1507,7 @@ describe("the drafts of the editor", () => {
     answers = true;
     await asked.getByRole("button", { name: "Réessayer" }).click();
     // Theirs added one line to the committed file: what was typed here is no loss of theirs.
-    await expect.element(asked.getByText(/^1 ligne ajoutée, 0 ligne supprimée/)).toBeVisible();
+    await expect.element(asked.getByText("+1 −0", { exact: true })).toBeVisible();
     await expect
       .element(asked.getByRole("button", { name: "Remplacer ce brouillon" }))
       .toBeEnabled();
@@ -3083,33 +3082,8 @@ describe("a protected branch", () => {
 });
 
 type Screen = Awaited<ReturnType<typeof renderApp>>;
-/** The state of the branch, in the header of the page beside that of the project. */
-const branchState = (screen: Screen) =>
-  screen.getByRole("group", { name: "État de la branche main" });
-/** Opens a badge of the state of the branch, by its name, and gives what opens under it. */
-async function openBadge(screen: Screen, name: string | RegExp, popup: string) {
-  const badge = branchState(screen).getByRole("button", { name });
-  await expect.element(badge, { timeout: 5000 }).toBeVisible();
-  await badge.click();
-  const opened = screen.getByRole("dialog", { name: popup });
-  await expect.element(opened).toBeVisible();
-  return opened;
-}
-/**
- * Opens the menu of the activity, then the row of a status that asks nothing, by the name of its
- * popup; `name` is what the row says.
- */
-async function openRow(screen: Screen, name: string | RegExp, popup: string) {
-  await branchState(screen)
-    .getByRole("button", { name: /^Activité/ })
-    .click();
-  const row = screen.getByRole("group", { name: popup });
-  const header = row.getByRole("button").first();
-  await expect.element(header, SOON).toHaveAccessibleName(name);
-  await header.click();
-  return row;
-}
-const SOON = { timeout: 5000 };
+/** The header of the page: « Activité » is in it, beside the state of the project. */
+const branchState = (screen: Screen) => screen;
 const CHECKS = "Vérifications de la branche main";
 const MIGRATION = "Migration de la branche main";
 
@@ -3140,9 +3114,8 @@ describe("the activity of the branch", () => {
     const screen = await renderApp(editor);
     const badge = branchState(screen).getByRole("button", { name: "Activité · 2" });
     await expect.element(badge, SOON).toBeVisible();
-    expect(branchState(screen).getByRole("button").all()).toHaveLength(1);
     await badge.click();
-    const menu = screen.getByRole("dialog", { name: "Ce que fait l'outil sur cette branche" });
+    const menu = screen.getByRole("dialog", { name: "Activité de la branche" });
     await expect.element(menu.getByRole("group", { name: CHECKS })).toBeVisible();
     await expect
       .element(menu.getByRole("group", { name: "Tests de la branche main" }))
@@ -3175,17 +3148,21 @@ describe("the activity of the branch", () => {
     await expect.element(header).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("keeps each failure apart, as an icon once two would push the breadcrumb out", async () => {
+  it("counts each failure on the one button, which keeps the breadcrumb whole on a short bar", async () => {
     await browser.viewport(1024, 768);
     onTestFinished(() => browser.viewport(1280, 720));
     resetDrafts();
     serve({ checks: "failed", tests: "failed" });
     const screen = await renderApp(editor);
-    const checks = branchState(screen).getByRole("button", { name: /^Vérifications en échec/ });
-    const tests = branchState(screen).getByRole("button", { name: /^Tests en échec/ });
-    await expect.element(checks, SOON).toBeVisible();
-    await expect.element(tests, SOON).toBeVisible();
-    await expect.poll(() => checks.element().getBoundingClientRect().width).toBeLessThan(40);
+    const activity = branchState(screen).getByRole("button", { name: /^Activité · 2/ });
+    await expect.element(activity, SOON).toBeVisible();
+    expect(activity.element().className).toContain("text-status-failed");
+    await activity.click();
+    const menu = screen.getByRole("dialog", { name: "Activité de la branche" });
+    await expect.element(menu.getByRole("group", { name: CHECKS })).toBeVisible();
+    await expect
+      .element(menu.getByRole("group", { name: "Tests de la branche main" }))
+      .toBeVisible();
     // The breadcrumb keeps its page whole, not squeezed to nothing.
     const crumb = document.querySelector<HTMLElement>('header [aria-current="page"]')!;
     expect(crumb.clientWidth).toBeGreaterThan(0);
@@ -3236,18 +3213,18 @@ describe("the tests of the branch", () => {
     await expect
       .element(popup.getByText(/ce qui est commité, pas sur les brouillons/))
       .toBeVisible();
-    await popup.getByRole("button", { name: "Lancer les tests" }).click();
+    // « Lancer », at the right of the row, as the mockup of the menu has it.
+    await popup.getByRole("button", { name: "Lancer", exact: true }).click();
 
     // On the commit alone: no drafts are sent.
     await expect.poll(() => started).toEqual([{ branch: "main" }]);
-    // Failed, it leaves the menu for a badge of its own.
+    // Failed, it counts on the button of the menu, in red, and its row says so.
     await expect
-      .element(branchState(screen).getByRole("button", { name: "Tests en échec : tests" }), SOON)
+      .element(branchState(screen).getByRole("button", { name: "Activité · 1" }), SOON)
       .toBeVisible();
-    await expect.element(popup).not.toBeInTheDocument();
     expect(queries).toContain("tests");
     await userEvent.keyboard("{Escape}");
-    const failed = await openBadge(screen, "Tests en échec : tests", "Tests de la branche main");
+    const failed = await openBadge(screen, "Tests en échec", "Tests de la branche main");
     await failed.getByRole("button", { name: "Voir le détail" }).click();
     await expect
       .element(screen.getByText(/1 test en échec : refuse un corps invalide/))
@@ -3311,7 +3288,7 @@ describe("the tests of the branch", () => {
     );
     const screen = await renderApp(editor);
     const popup = await openRow(screen, /^Tests non lancés/, "Tests de la branche main");
-    await expect.element(popup.getByRole("button", { name: "Lancer les tests" })).toBeVisible();
+    await expect.element(popup.getByRole("button", { name: "Lancer", exact: true })).toBeVisible();
   });
 });
 
@@ -3449,18 +3426,19 @@ describe("the checks of the branch", () => {
       http.get("*/projects/:projectId/repository/jobs", () => HttpResponse.json({ jobs: [] })),
     );
     const screen = await renderApp(editor);
-    await expect.element(branchState(screen), SOON).toBeVisible();
+    await expect
+      .element(branchState(screen).getByRole("button", { name: /^Activité/ }), SOON)
+      .toBeVisible();
     const explorer = screen.getByRole("navigation", { name: "Explorateur" });
     await expect.element(explorer.getByRole("button", { name: /^Changements/ })).toBeVisible();
     expect(explorer.getByText(/vérification|migration/i).query()).toBeNull();
     expect(explorer.getByRole("button", { name: /^(Vérifier|Relancer)/ }).query()).toBeNull();
     // In the header, beside the state of the project, before « Ouvrir le mode test ».
     const header = document.querySelector("header")!;
-    expect(header.contains(branchState(screen).element())).toBe(true);
-    const order = [...header.querySelectorAll('[role="group"], a, button')]
+    const order = [...header.querySelectorAll("a, button")]
       .map((element) => element.getAttribute("aria-label") ?? element.textContent)
-      .filter((name) => name === "État de la branche main" || name === "Ouvrir le mode test");
-    expect(order).toEqual(["État de la branche main", "Ouvrir le mode test"]);
+      .filter((name) => name === "Activité" || name === "Ouvrir le mode test");
+    expect(order).toEqual(["Activité", "Ouvrir le mode test"]);
   });
 
   // The owner, 2026-12-13: a separator between the badges and « Ouvrir le mode test ».
@@ -3470,7 +3448,9 @@ describe("the checks of the branch", () => {
       http.get("*/projects/:projectId/repository/jobs", () => HttpResponse.json({ jobs: [] })),
     );
     const screen = await renderApp(editor);
-    await expect.element(branchState(screen), SOON).toBeVisible();
+    await expect
+      .element(branchState(screen).getByRole("button", { name: /^Activité/ }), SOON)
+      .toBeVisible();
     const header = document.querySelector("header")!;
     const separators = [...header.querySelectorAll('[role="separator"]')];
     expect(separators).toHaveLength(1);
@@ -3484,7 +3464,14 @@ describe("the checks of the branch", () => {
     expect(tester).toBeDefined();
     const follows = (a: Element, b: Element) =>
       Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(follows(branchState(screen).element(), separators[0]!)).toBe(true);
+    expect(
+      follows(
+        branchState(screen)
+          .getByRole("button", { name: /^Activité/ })
+          .element(),
+        separators[0]!,
+      ),
+    ).toBe(true);
     expect(follows(separators[0]!, tester)).toBe(true);
     // Seen: as tall as the badges, in the colour of the borders.
     const box = separators[0]!.getBoundingClientRect();
@@ -3522,25 +3509,21 @@ describe("the checks of the branch", () => {
       ),
     );
     const screen = await renderApp(editor);
-    const badge = branchState(screen).getByRole("button", {
-      name: "Vérifications en échec : installation (pnpm install)",
-    });
-    await expect.element(badge, SOON).toHaveTextContent("Vérifications en échec");
-    const popup = await openBadge(
-      screen,
-      "Vérifications en échec : installation (pnpm install)",
-      CHECKS,
-    );
+    // The failure counts on the button (the packages fail with it), and its row says what failed.
     await expect
-      .element(popup.getByText("Vérifications en échec : installation (pnpm install)"))
+      .element(branchState(screen).getByRole("button", { name: /^Activité · \d/ }), SOON)
       .toBeVisible();
+    const popup = await openBadge(screen, "Vérifications en échec", CHECKS);
+    // The step it failed at, then when, under its name; « Relancer » at its right.
+    await expect.element(popup.getByText(/^Installation \(pnpm install\), /)).toBeVisible();
+    await expect.element(popup.getByRole("button", { name: "Relancer" })).toBeVisible();
     await popup.getByRole("button", { name: "Voir le détail" }).click();
     const dialog = screen.getByRole("dialog", { name: "Vérifications de main" });
     await expect.element(dialog.getByText("ERR_PNPM_FETCH_404 nope@1.0.0")).toBeVisible();
     await expect.element(dialog.getByText("sautée")).toBeVisible();
-    // Closed, the focus goes back to the badge: the popover that opened it is gone.
+    // Closed, the focus goes back to the button of the menu that opened it.
     await dialog.getByRole("button", { name: "Fermer" }).click();
-    await expect.element(badge).toHaveFocus();
+    await expect.element(screen.getByRole("button", { name: /^Activité/ })).toHaveFocus();
   });
 
   it("says they are read, then that they could not be, rather than that there are none", async () => {
@@ -3740,7 +3723,9 @@ describe("the migration of the tables", () => {
       "Migration refusée : renommages ou ajouts à préciser",
       MIGRATION,
     );
-    await expect.element(popup.getByText("Migration refusée")).toBeVisible();
+    await expect
+      .element(popup.getByRole("button").first())
+      .toMatchTextContent(/^Migration refusée/);
     await expect
       .element(popup.getByText(/^drizzle-kit ne peut pas savoir/))
       .toHaveTextContent(
@@ -3795,7 +3780,7 @@ describe("the migration of the tables", () => {
     worker.use(...jobsOf(() => [asked()] as ReturnType<typeof migration>[]));
     const screen = await renderApp(`${editor}?branch=main&migration=true`);
 
-    const popup = screen.getByRole("dialog", { name: MIGRATION });
+    const popup = screen.getByRole("group", { name: MIGRATION });
     await expect
       .element(popup.getByRole("form", { name: "Renommages de la migration" }), SOON)
       .toBeVisible();
@@ -3830,7 +3815,9 @@ describe("the migration of the tables", () => {
       "Migration refusée : renommages ou ajouts à préciser",
       MIGRATION,
     );
-    await expect.element(popup.getByText("Migration refusée")).toBeVisible();
+    await expect
+      .element(popup.getByRole("button").first())
+      .toMatchTextContent(/^Migration refusée/);
     const form = popup.getByRole("form", { name: "Renommages de la migration" });
     await expect
       .element(form.getByText(/^drizzle-kit ne peut pas savoir/))
@@ -4088,8 +4075,8 @@ describe("the migration of the tables", () => {
     // Not all well: a word beside its icon, as a refusal.
     const name = "Migration de la base commitée : 4f5e6d7, à vérifier";
     await expect
-      .element(branchState(screen).getByRole("button", { name }), SOON)
-      .toHaveTextContent("Migration à vérifier");
+      .element(branchState(screen).getByRole("button", { name: "Activité · 1" }), SOON)
+      .toBeVisible();
     const popup = await openBadge(screen, name, MIGRATION);
     await expect.element(popup.getByText(/^Migration de la base commitée : 4f5e6d7/)).toBeVisible();
     await expect
