@@ -144,6 +144,8 @@ async function send(path: string, init: RequestInit = {}, mayWait = true) {
   }
   console.log(`Quota of the API used up: waiting ${Math.ceil(wait / 1000)} s.`);
   waits++;
+  // The rights are as old as the reviews.
+  permissions.clear();
   await new Promise((resolve) => setTimeout(resolve, wait));
   return undefined;
 }
@@ -208,11 +210,7 @@ export async function report(repository: string, pull: PullRequest, queued?: str
     const { statuses } = await github<{ statuses: { context: string; state: string }[] }>(
       `repos/${repository}/commits/${commit}/status?per_page=100`,
     );
-    if (waits !== waitsBefore) {
-      // The rights read before the wait are as old as the reviews.
-      permissions.clear();
-      continue;
-    }
+    if (waits !== waitsBefore) continue;
     const current = statuses.find((status) => status.context === CONTEXT)?.state;
     const status = statusToWrite(verdict, current, queued !== undefined);
     console.log(

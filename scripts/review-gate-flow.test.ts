@@ -201,6 +201,34 @@ describe("the gate, as it reads and writes GitHub", () => {
     }
   });
 
+  it("gives no success to someone who lost their rights while the writing waited", async () => {
+    vi.useFakeTimers({ now: Date.parse("2026-12-27T03:53:37Z") });
+    try {
+      const permissions = { "former-writer": "write" };
+      const written = fakeGitHub({
+        reviews: [review("former-writer", APPROVED)],
+        permissions,
+        statuses: [],
+      });
+      const answers = vi.mocked(fetch);
+      const answer = answers.getMockImplementation()!;
+      let refused = false;
+      answers.mockImplementation(async (url, init) => {
+        if (refused || init?.method !== "POST") return answer(url, init);
+        refused = true;
+        permissions["former-writer"] = "read";
+        return outOfQuota("2026-12-27T04:48:09Z");
+      });
+      const reported = report("o/r", pull);
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+      await reported;
+      expect(refused).toBe(true);
+      expect(written).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("approves nothing when GitHub refuses for another reason", async () => {
     const written = fakeGitHub({ reviews: [], permissions: {}, statuses: [] });
     vi.mocked(fetch).mockResolvedValueOnce(
