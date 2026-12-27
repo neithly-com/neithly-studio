@@ -177,9 +177,14 @@ mockApi(
 afterEach(() => page.viewport(1280, 800));
 
 /** The screen at 1366 px with `count` permissions and 20 roles. */
-async function open(screen: "named" | "heat", count: number, width = 1366) {
+async function open(
+  screen: "named" | "heat",
+  count: number,
+  width = 1366,
+  named = (at: number) => `orders-${at}`,
+) {
   document = JSON.stringify({ roles, permissions: permissions(count) });
-  tables = Array.from({ length: count }, (_, at) => `orders-${at}`);
+  tables = Array.from({ length: count }, (_, at) => named(at));
   await page.viewport(width, 800);
   return renderApp(`/projects/boutique/screens/hello/${screen}?branch=main`);
 }
@@ -238,5 +243,14 @@ describe("the permissions overview with 20 roles", () => {
     frame.scrollLeft = 300;
     await new Promise((done) => requestAnimationFrame(done));
     expect(left(name)).toBe(before);
+  });
+
+  it("gives the whole name of a table cut short, as the grid of fields does", async () => {
+    const long = "historique_des_interventions_techniques_annexes";
+    const screen = await open("heat", 3, 1366, (at) => (at === 0 ? long : `orders-${at}`));
+    const head = screen.getByRole("rowheader", { name: new RegExp(long) });
+    await expect.element(head).toBeVisible();
+    // A title is the whole value (`CutText`): a styled tooltip gives neither it nor a touch screen.
+    expect(head.element().querySelector(`[title="${long}"]`)).not.toBeNull();
   });
 });

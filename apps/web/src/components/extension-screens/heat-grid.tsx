@@ -5,6 +5,7 @@ import { ICONS } from "#src/components/extension-screens/document-field";
 import type { TableComponent, useTableData } from "#src/components/extension-screens/table-data";
 import { HeadCell, Cell, RowHead } from "#src/components/table/cells";
 import { TableFrame } from "#src/components/table/table-frame";
+import { CutText } from "#src/components/ui/cut-text";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 
@@ -94,9 +95,9 @@ export function HeatGrid({
           {rows.map((row) => (
             <tr key={row.key}>
               <RowHead className="border-b-0 px-2 py-0 font-mono text-xs">
-                <Tooltip content={row.title}>
-                  <span className="block truncate">{row.title}</span>
-                </Tooltip>
+                <CutText title={row.title} className="block truncate">
+                  {row.title}
+                </CutText>
                 {row.subtitle && (
                   <span className="block font-sans text-xs text-muted-foreground">
                     {row.subtitle}
