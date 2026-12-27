@@ -82,6 +82,7 @@ export function ConfirmationBanner() {
           <Button
             ref={button}
             size="sm"
+            // Only ahead of time: a load that fails is tried again when the dialog opens.
             onPointerEnter={() => void preload().catch(() => {})}
             onClick={() => {
               setShown(next);
