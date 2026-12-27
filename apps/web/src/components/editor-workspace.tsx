@@ -90,6 +90,7 @@ import {
 } from "#src/components/use-language-server";
 import { WritersOnly } from "#src/components/writers-only";
 import { anyDraftUnsaved, draftQueue, subscribeDraftsUnsaved } from "#src/lib/editor/draft-queue";
+import { devOf } from "#src/lib/editor/editor-branch";
 import { folderOf, foldersAbove, languageOf } from "#src/lib/editor/files";
 import { useHoldUnload } from "#src/lib/editor/hold-unload";
 import { countable, installDue, silenced } from "#src/lib/editor/install-due";
@@ -396,9 +397,7 @@ export function EditorWorkspace({
   const paneSaysIt = Boolean(path) && !test && drafts.data === undefined;
   const creationRefused = drafts.data === undefined || protectedBy !== undefined || !canWrite;
   // Dev, when it runs this branch: each commit deploys it.
-  const devHere = project.environments.find(
-    (environment) => environment.deployedByTool && (environment.branch ?? "dev") === branch,
-  );
+  const devHere = devOf(project, branch);
 
   // An empty file, as a draft that creates it from the head the drafts were read at: the API
   // refuses it if the branch, or a draft, has it since.

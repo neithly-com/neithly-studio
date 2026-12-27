@@ -11,7 +11,7 @@ import {
   startLockfile,
   useListJobs,
 } from "#src/api/generated/api";
-import { BadgeSummary } from "#src/components/activity-menu";
+import { BadgeRun, BadgeSummary } from "#src/components/activity-menu";
 import { FormError } from "#src/components/form";
 import { JobBadge } from "#src/components/job-badge";
 import { JobDialog } from "#src/components/job-dialog";
@@ -87,6 +87,7 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
       await queryClient.invalidateQueries({ queryKey: getListJobsQueryKey(projectId) });
     } catch (error) {
       setFailure(repositoryRefusal(error));
+      setShown(true);
     } finally {
       setStarting(false);
     }
@@ -99,7 +100,15 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
         row={{
           title: busy ? t("packages.running") : t("packages.failed"),
           detail: busy ? currentStep(latest) : message,
-          ...(busy && { running: true }),
+          ...(busy
+            ? { running: true }
+            : {
+                action: {
+                  label: t("packages.retry"),
+                  onPress: () => void runAgain(),
+                  disabled: starting,
+                },
+              }),
           order: 3,
         }}
         tone={busy ? "neutral" : "danger"}
@@ -132,16 +141,18 @@ export function LockfileStatus({ projectId, branch }: { projectId: string; branc
             {t("details")}
           </Button>
           {!busy && canWrite && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-6 px-1.5 text-xs"
-              aria-label={t("packages.runAgain")}
-              disabled={starting}
-              onClick={() => void runAgain()}
-            >
-              <Play aria-hidden /> {t("runAgain")}
-            </Button>
+            <BadgeRun>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-6 px-1.5 text-xs"
+                aria-label={t("packages.runAgain")}
+                disabled={starting}
+                onClick={() => void runAgain()}
+              >
+                <Play aria-hidden /> {t("runAgain")}
+              </Button>
+            </BadgeRun>
           )}
         </div>
         <FormError message={failure} size="inherit" />

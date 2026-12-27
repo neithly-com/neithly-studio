@@ -63,6 +63,12 @@ export function failedStepOf(job: Job) {
   return failed && stepName(job, failed.name).toLowerCase();
 }
 
+/** The step a job failed at, by its name: the detail of its row. */
+export function failedStepName(job: Job) {
+  const failed = job.steps.find((step) => step.status === "failed");
+  return failed && stepName(job, failed.name);
+}
+
 /** A job that has not ended yet: its page reads it again. */
 export const running = (job: Job | null | undefined) =>
   job?.status === "queued" || job?.status === "running";
@@ -73,3 +79,9 @@ export const currentStep = (job: Job) =>
 
 /** The step a job is at, as a sentence ends with it. */
 export const stepAt = (job: Job) => currentStep(job).toLowerCase();
+
+/** The name of checks that failed, as their row says it: the drafts they took are told too. */
+export const failedTitle = (job: Job) =>
+  job.drafts
+    ? i18n.t("checks:failed.withDrafts", { drafts: draftCount(job.drafts.count) })
+    : i18n.t("checks:failed.alone");

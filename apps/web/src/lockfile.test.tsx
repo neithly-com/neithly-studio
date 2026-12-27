@@ -83,7 +83,7 @@ async function openEditor() {
   const activity = screen.getByRole("button", { name: /^Activité/ });
   await expect.element(activity, SOON).toBeVisible();
   await activity.click();
-  const state = screen.getByRole("dialog", { name: "Ce que fait l'outil sur ce projet" });
+  const state = screen.getByRole("dialog", { name: "Activité de la branche" });
   return { screen, state, activity };
 }
 
@@ -154,9 +154,9 @@ describe("the lockfile of the branch", () => {
       }),
     );
     const { screen, state } = await openEditor();
-    await state.getByRole("button", { name: FAILED }).click();
 
-    await screen.getByRole("button", { name: "Relancer la mise à jour des paquets" }).click();
+    // The button is at the right of the row, as the mockup of the menu has it.
+    await state.getByRole("button", { name: "Réessayer l'installation" }).click();
 
     await expect
       .element(screen.getByRole("status").filter({ hasText: "pnpm-lock.yaml" }), SOON)
@@ -209,14 +209,14 @@ describe("the lockfile of the branch", () => {
       ),
     );
     const { screen, state } = await openEditor();
-    await state.getByRole("button", { name: FAILED }).click();
 
-    await screen.getByRole("button", { name: "Relancer la mise à jour des paquets" }).click();
+    await state.getByRole("button", { name: "Réessayer l'installation" }).click();
 
+    // The row unfolds on the refusal, so that what the tool said is read.
     const popup = screen.getByRole("group", { name: "Paquets de la branche main" });
     await expect.element(popup.getByText(/serveur d'exécution/)).toBeVisible();
     await expect
-      .element(popup.getByRole("button", { name: "Relancer la mise à jour des paquets" }))
+      .element(popup.getByRole("button", { name: "Réessayer l'installation" }))
       .toBeEnabled();
   });
 });

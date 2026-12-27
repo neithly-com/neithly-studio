@@ -1,8 +1,13 @@
 import { Popover } from "@base-ui/react/popover";
 import type { ReactNode, RefObject } from "react";
+import { Trans, useTranslation } from "react-i18next";
 
+import type { Job } from "#src/api/generated/api.schemas";
+import type { LineAction } from "#src/components/activity-line";
 import { ActivityRow, useActivityMenu } from "#src/components/activity-menu";
+import { failedStepName } from "#src/components/job-words";
 import { badgeClassName, type Tone } from "#src/components/project-status";
+import { Time } from "#src/components/time";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
@@ -38,7 +43,14 @@ export function JobBadge({
   trigger: RefObject<HTMLButtonElement | null>;
   className?: string;
   /** What it says as a row of the activity menu, where it goes when it asks nothing. */
-  row: { title: string; detail?: ReactNode; running?: boolean; order: number };
+  row: {
+    title: string;
+    detail?: ReactNode;
+    running?: boolean;
+    order: number;
+    /** The button at its right: what puts the state right. */
+    action?: LineAction | undefined;
+  };
   children: ReactNode;
 }) {
   const menu = useActivityMenu();
@@ -46,12 +58,12 @@ export function JobBadge({
   if (menu !== null) {
     return (
       <ActivityRow
-        icon={icon}
         title={row.title}
         detail={row.detail}
         running={row.running ?? false}
         label={label}
         order={row.order}
+        action={row.action}
         tone={tone}
         open={open}
         onOpenChange={onOpenChange}
@@ -81,5 +93,21 @@ export function JobBadge({
         {children}
       </PopoverPopup>
     </PopoverRoot>
+  );
+}
+
+/** The detail of a job that failed, as a row of the menu says it: the step it failed at, and when. */
+export function FailedDetail({ job }: { job: Job }) {
+  const { t } = useTranslation("checks");
+  const step = failedStepName(job);
+  return step === undefined ? (
+    <Time value={job.endedAt} />
+  ) : (
+    <Trans
+      t={t}
+      i18nKey="failed.rowDetail"
+      values={{ step }}
+      components={{ when: <Time value={job.endedAt} /> }}
+    />
   );
 }

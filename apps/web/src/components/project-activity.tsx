@@ -1,20 +1,11 @@
 import { useParams, useRouter, useRouterState } from "@tanstack/react-router";
-import {
-  CloudCheck,
-  Eye,
-  FolderGit2,
-  GitPullRequestArrow,
-  History,
-  Laptop,
-  TriangleAlert,
-  Unplug,
-} from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { useGetRepository, useListProjects } from "#src/api/generated/api";
 import type { Project } from "#src/api/generated/api.schemas";
 import { ActivityMenu } from "#src/components/activity-menu";
 import { ActivityNote } from "#src/components/activity-note";
+import { BranchActivity } from "#src/components/branch-activity";
 import { useToolDisk } from "#src/components/disk/disk-alert";
 import { guideLink } from "#src/components/guide/guide";
 import { useLocalState } from "#src/components/project-status";
@@ -55,8 +46,13 @@ function AddressProjectActivity({ local }: { local: boolean }) {
 
 /** The rows the bar itself brings: the remote, Local, the disk, the role. Drawn in the menu. */
 function ProjectRows({ project, local }: { project: Project; local: boolean }) {
+  // The editor draws the jobs of its branch itself, with what it does to them.
+  const inEditor = useRouterState({
+    select: (current) => current.location.pathname.includes("/editor"),
+  });
   return (
     <>
+      {!inEditor && <BranchActivity project={project} />}
       <RepositoryRows project={project} />
       {inDesktop() && <LocalRow project={project} wanted={local} />}
       <DiskRow />
@@ -82,7 +78,6 @@ function RepositoryRows({ project }: { project: Project }) {
         order={10}
         tone="warning"
         counts={false}
-        icon={<FolderGit2 aria-hidden />}
         title={t("projects:status.noRepository")}
         detail={t("projects:status.noRepositoryHint")}
         link={settings}
@@ -99,17 +94,15 @@ function RepositoryRows({ project }: { project: Project }) {
           order={10}
           tone="warning"
           counts={false}
-          icon={<TriangleAlert aria-hidden />}
           title={t("projects:status.noRemote")}
           detail={t("projects:status.noRemoteHint")}
-          link={settings}
+          action={{ label: t("projects:status.noRemoteAction"), link: settings }}
         />
       )}
       {data.remote !== null && answer?.state === "unreachable" && canWrite && (
         <ActivityNote
           order={11}
           tone="danger"
-          icon={<Unplug aria-hidden />}
           title={t("projects:status.remoteDown")}
           detail={t("projects:status.remoteDownHint")}
           link={settings}
@@ -120,7 +113,6 @@ function RepositoryRows({ project }: { project: Project }) {
         <ActivityNote
           order={11}
           tone="danger"
-          icon={<History aria-hidden />}
           title={t("editor:branch.rewrittenOn", { branch: rewritten.name })}
           detail={t("editor:branch.rewrittenText", {
             branch: rewritten.name,
@@ -139,7 +131,6 @@ function RepositoryRows({ project }: { project: Project }) {
           <ActivityNote
             order={12}
             tone="warning"
-            icon={<GitPullRequestArrow aria-hidden />}
             title={
               fetching ? t("editor:branch.fetching") : t("editor:branch.onRemote", { count: ahead })
             }
@@ -151,7 +142,7 @@ function RepositoryRows({ project }: { project: Project }) {
       {data.remote !== null && answer?.state !== "unreachable" && ahead === 0 && !rewritten && (
         <ActivityNote
           order={13}
-          icon={<CloudCheck aria-hidden />}
+          tone="ok"
           title={t("projects:status.remoteTitle")}
           detail={t("projects:status.remote", { url: data.remote.url })}
           link={settings}
@@ -165,7 +156,7 @@ function LocalRow({ project, wanted }: { project: Project; wanted: boolean }) {
   const { t } = useTranslation("projects");
   const state = useLocalState(project, wanted);
   if (state.kind === "none" || state.kind === "checking") return null;
-  const tone = state.kind === "unverified" ? "warning" : "neutral";
+  const tone = state.kind === "unverified" ? "warning" : state.kind === "up" ? "ok" : "neutral";
   const detail = {
     unlinked: t("status.localUnlinkedHint"),
     unverified: t("status.localUncheckedHint"),
@@ -180,13 +171,6 @@ function LocalRow({ project, wanted }: { project: Project; wanted: boolean }) {
       order={20}
       tone={tone}
       counts={false}
-      icon={
-        state.kind === "up" || state.kind === "unverified" ? (
-          <Laptop aria-hidden />
-        ) : (
-          <Unplug aria-hidden />
-        )
-      }
       title={t("status.localTitle")}
       detail={detail}
       link={state.link}
@@ -206,7 +190,6 @@ function DiskRow() {
     <ActivityNote
       order={30}
       tone="warning"
-      icon={<TriangleAlert aria-hidden />}
       title={t("disk.server")}
       detail={t("disk.lowRow", {
         free: gigabytes(disk.free ?? 0),
@@ -221,12 +204,5 @@ function ReadOnlyRow() {
   const { t } = useTranslation("shell");
   const canWrite = useCanWrite();
   if (canWrite) return null;
-  return (
-    <ActivityNote
-      order={40}
-      icon={<Eye aria-hidden />}
-      title={t("readOnly")}
-      detail={t("readOnlyHint")}
-    />
-  );
+  return <ActivityNote order={40} title={t("readOnly")} detail={t("readOnlyHint")} />;
 }

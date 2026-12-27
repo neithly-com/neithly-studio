@@ -9,14 +9,15 @@ import {
   useListDrafts,
   useListJobs,
 } from "#src/api/generated/api";
-import { BadgeSummary } from "#src/components/activity-menu";
+import { BadgeRun, BadgeSummary } from "#src/components/activity-menu";
 import { FormError } from "#src/components/form";
-import { JobBadge } from "#src/components/job-badge";
+import { FailedDetail, JobBadge } from "#src/components/job-badge";
 import { JobDialog } from "#src/components/job-dialog";
 import {
   currentStep,
   draftCount,
   failedText,
+  failedTitle,
   passedText,
   running,
   runningText,
@@ -93,6 +94,8 @@ export function ChecksStatus({ projectId, branch }: { projectId: string; branch:
       });
     } catch (error) {
       setFailure(repositoryRefusal(error));
+      // Pressed from its row, folded: what the tool refused is in what it unfolds.
+      setShown(true);
     } finally {
       setStarting(false);
     }
@@ -143,14 +146,21 @@ export function ChecksStatus({ projectId, branch }: { projectId: string; branch:
                 word: t("failed.alone"),
                 message: failedText(latest),
               };
+  const act = (label: string) => ({ label, onPress: () => void run(), disabled: starting });
   const row =
     jobs.data === undefined
       ? { title: badge.message }
       : latest === undefined
-        ? { title: t("unchecked.title"), detail: t("none") }
+        ? { title: t("unchecked.title"), detail: t("none"), action: act(t("check")) }
         : running(latest)
           ? { title: t("running.word"), detail: currentStep(latest), running: true }
-          : { title: badge.message, detail: <Time value={latest.endedAt} /> };
+          : latest.status === "passed"
+            ? { title: badge.message, detail: <Time value={latest.endedAt} /> }
+            : {
+                title: failedTitle(latest),
+                detail: <FailedDetail job={latest} />,
+                action: act(t("runAgain")),
+              };
   return (
     <>
       <JobBadge
@@ -228,17 +238,19 @@ export function ChecksStatus({ projectId, branch }: { projectId: string; branch:
                   {t("details")}
                 </Button>
               )}
-              <WritersOnly>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 px-1.5 text-xs"
-                  disabled={starting || running(latest)}
-                  onClick={() => void run()}
-                >
-                  <Play aria-hidden /> {latest === undefined ? t("check") : t("runAgain")}
-                </Button>
-              </WritersOnly>
+              <BadgeRun>
+                <WritersOnly>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 px-1.5 text-xs"
+                    disabled={starting || running(latest)}
+                    onClick={() => void run()}
+                  >
+                    <Play aria-hidden /> {latest === undefined ? t("check") : t("runAgain")}
+                  </Button>
+                </WritersOnly>
+              </BadgeRun>
             </div>
             <FormError message={failure} size="inherit" />
           </>

@@ -6,6 +6,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { useReadDev } from "#src/api/generated/api";
 import type { Project } from "#src/api/generated/api.schemas";
 import { BadgeSummary } from "#src/components/activity-menu";
+import { ActivityNote } from "#src/components/activity-note";
 import { blockingMigration, RemoveMigrationsDialog } from "#src/components/blocking-migrations";
 import { JobBadge } from "#src/components/job-badge";
 import { JobDialog } from "#src/components/job-dialog";
@@ -40,7 +41,18 @@ export function DevStatus({
   const trigger = useRef<HTMLButtonElement>(null);
   const job = dev.data?.job ?? undefined;
   // A read that fails says nothing here: the home of the editor and the page of Dev say it.
-  if (job === undefined || job.status === "passed") return null;
+  if (job === undefined || job.status === "passed") {
+    // Dev answers: a row of the menu says it, green. Nothing in a badge: it runs the code.
+    const up = dev.data?.applications.filter((app) => app.status === "running").length ?? 0;
+    return up > 0 ? (
+      <ActivityNote
+        order={5}
+        tone="ok"
+        title={environment.name}
+        detail={t("deploy.up", { count: up })}
+      />
+    ) : null;
+  }
   const held = job.held !== undefined;
   const word = running(job)
     ? t("deploy.running", { environment: environment.name })

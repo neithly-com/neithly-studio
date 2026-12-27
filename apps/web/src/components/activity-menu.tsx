@@ -15,6 +15,14 @@ import {
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
+import {
+  LINE_BODY,
+  LineButton,
+  type LineAction,
+  LineDot,
+  LineText,
+  placeOf,
+} from "#src/components/activity-line";
 import { badgeClassName, type Tone } from "#src/components/project-status";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
 import { cn } from "#src/lib/utils";
@@ -90,12 +98,18 @@ export function useActivityMenu(): Group | null {
   return current.menus > 0 ? { ...GROUP, list: current.list } : null;
 }
 
+/** What a row is, to what it unfolds: whether its own button is the one that runs the job. */
+const RowContext = createContext<{ action: boolean } | null>(null);
+
 /** The first line of what a badge opens: left out in a row of the menu, which already says it. */
 export function BadgeSummary({ children }: { children: ReactNode }) {
   return useContext(RowContext) ? null : children;
 }
 
-const RowContext = createContext(false);
+/** The button that runs a job again: left out under a row that has it at its right. */
+export function BadgeRun({ children }: { children: ReactNode }) {
+  return useContext(RowContext)?.action ? null : children;
+}
 
 /**
  * One button for everything the tool does that asks little of the user, in the header of every
@@ -167,11 +181,11 @@ export function ActivityMenu() {
 }
 
 /**
- * A status as a row of the menu: what it is and one line of detail. Pressed, it unfolds what its
- * badge would open, with the same buttons.
+ * A status as a row of the menu: its state as a dot, what it is, one line of detail, and at its
+ * right the button that puts it right. Pressed, it unfolds what its badge would open, with the
+ * same buttons.
  */
 export function ActivityRow({
-  icon,
   title,
   detail,
   running,
@@ -179,23 +193,24 @@ export function ActivityRow({
   order,
   tone = "neutral",
   counts = tone === "danger" || tone === "warning",
+  action,
   open,
   onOpenChange,
   trigger: focusBack,
   children,
 }: {
-  icon: ReactNode;
   title: string;
   detail?: ReactNode;
   running: boolean;
   /** The name of the row, as its badge's popup has it. */
   label: string;
-  /** Its place in the list, which rows that come and go keep. */
+  /** Its place among the rows of its state: the list goes from what fails to what is well. */
   order: number;
-  /** Its state, which colours the button when it counts. */
+  /** Its state, which colours its dot, and the button when it counts. */
   tone?: Tone;
   /** Whether it counts on the button: by default, a failure or a warning. */
   counts?: boolean;
+  action?: LineAction | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** What takes the focus back after a dialog of the row: the badge of the menu. */
@@ -223,26 +238,31 @@ export function ActivityRow({
   return (
     list &&
     createPortal(
-      <div role="group" aria-label={label} style={{ order }} className="flex flex-col">
-        <button
-          type="button"
-          aria-expanded={open}
-          className="flex items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted pointer-coarse:py-2.5 [&>svg]:mt-0.5 [&>svg]:size-3.5 [&>svg]:shrink-0"
-          onClick={() => {
-            folded.current = open;
-            // A menu opened by its row (run again from a red badge, a link) stays once folded.
-            group.keep();
-            onOpenChange(!open);
-          }}
-        >
-          {icon}
-          <span className="flex min-w-0 flex-col">
-            <span className="text-sm font-medium">{title}</span>
-            {detail !== undefined && <span className="text-muted-foreground">{detail}</span>}
-          </span>
-        </button>
+      <div
+        role="group"
+        aria-label={label}
+        style={{ order: placeOf(tone, order) }}
+        className="flex flex-col"
+      >
+        <div className="flex items-start">
+          <button
+            type="button"
+            aria-expanded={open}
+            className={cn(LINE_BODY, "hover:bg-muted")}
+            onClick={() => {
+              folded.current = open;
+              // A menu opened by its row (run again from a red badge, a link) stays once folded.
+              group.keep();
+              onOpenChange(!open);
+            }}
+          >
+            <LineDot tone={tone} running={running} />
+            <LineText title={title} detail={detail} />
+          </button>
+          {action && <LineButton action={action} />}
+        </div>
         {open && (
-          <RowContext.Provider value={true}>
+          <RowContext.Provider value={{ action: action !== undefined }}>
             <div className="flex flex-col gap-2 py-1 pr-2 pl-7.5">{children}</div>
           </RowContext.Provider>
         )}

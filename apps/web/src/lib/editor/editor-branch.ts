@@ -13,3 +13,9 @@ export function startBranchOf(project: Project, workspace: Workspace) {
     ? local
     : workspace.defaultBranch;
 }
+
+/** The environment the tool deploys from a branch (Dev, ADR 0020), if one runs it. */
+export const devOf = (project: Project, branch: string) =>
+  project.environments.find(
+    (environment) => environment.deployedByTool && (environment.branch ?? "dev") === branch,
+  );

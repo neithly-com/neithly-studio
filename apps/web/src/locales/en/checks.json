@@ -31,6 +31,7 @@
     "withDrafts": "Checks passed with {{drafts}}"
   },
   "failed": {
+    "rowDetail": "{{step}}, <when/>",
     "alone": "Checks failed",
     "aloneAt": "Checks failed: {{step}}",
     "withDrafts": "Checks failed with {{drafts}}",
@@ -71,6 +72,8 @@
   "ofCode": "Checks of <code>{{branch}}</code>",
   "open": "Open {{name}}",
   "deploy": {
+    "up_one": "Responding · {{count, number}} application",
+    "up_other": "Responding · {{count, number}} applications",
     "running": "{{environment}} deploying",
     "failed": "Deployment of {{environment}} failed",
     "held": "Deployment of {{environment}} on hold",
@@ -103,6 +106,7 @@
     "failed": "Nothing is removed: {{why}}"
   },
   "packages": {
+    "retry": "Retry the installation",
     "commit": "Commit of pnpm-lock.yaml",
     "running": "Packages updating",
     "runningAt": "Updating pnpm-lock.yaml: {{step}}",
@@ -217,6 +221,7 @@
     "none": "No tests run on this branch.",
     "takes": "The tests run on what is committed, not on the drafts.",
     "run": "Run the tests",
+    "start": "Run",
     "ofCode": "Tests of <code>{{branch}}</code>",
     "noDatabase": {
       "word": "Tests without database",
@@ -226,7 +231,7 @@
   "activity": {
     "name": "Activity",
     "count": "Activity · {{running, number}}",
-    "header": "What the tool is doing on this project",
+    "header": "Activity of the branch",
     "problems": "Activity · {{count, number}}"
   }
 }

@@ -32,6 +32,7 @@
     "withDrafts": "Vérifications réussies avec {{drafts}}"
   },
   "failed": {
+    "rowDetail": "{{step}}, <when/>",
     "alone": "Vérifications en échec",
     "aloneAt": "Vérifications en échec : {{step}}",
     "withDrafts": "Vérifications en échec avec {{drafts}}",
@@ -72,6 +73,9 @@
   "ofCode": "Vérifications de <code>{{branch}}</code>",
   "open": "Ouvrir {{name}}",
   "deploy": {
+    "up_one": "Répond · {{count, number}} application",
+    "up_many": "Répond · {{count, number}} applications",
+    "up_other": "Répond · {{count, number}} applications",
     "running": "Déploiement de {{environment}} en cours",
     "failed": "Déploiement de {{environment}} en échec",
     "held": "Déploiement de {{environment}} retenu",
@@ -106,6 +110,7 @@
     "failed": "Rien n'est retiré : {{why}}"
   },
   "packages": {
+    "retry": "Réessayer l'installation",
     "commit": "Commit de pnpm-lock.yaml",
     "running": "Paquets en cours",
     "runningAt": "Mise à jour de pnpm-lock.yaml en cours : {{step}}",
@@ -220,6 +225,7 @@
     "none": "Aucun test lancé sur cette branche.",
     "takes": "Les tests portent sur ce qui est commité, pas sur les brouillons.",
     "run": "Lancer les tests",
+    "start": "Lancer",
     "ofCode": "Tests de <code>{{branch}}</code>",
     "noDatabase": {
       "word": "Tests sans base",
@@ -229,7 +235,7 @@
   "activity": {
     "name": "Activité",
     "count": "Activité · {{running, number}}",
-    "header": "Ce que fait l'outil sur ce projet",
+    "header": "Activité de la branche",
     "problems": "Activité · {{count, number}}"
   }
 }
