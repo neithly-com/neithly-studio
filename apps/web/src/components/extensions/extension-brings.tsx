@@ -178,7 +178,11 @@ function BringsRow({ item, kind }: { item: BringsItem; kind: BringsKind }) {
           </div>
           {item.toggle?.locked !== undefined && (
             <Tooltip content={item.toggle.locked}>
-              <Lock aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+              <span className="inline-flex">
+                <Lock aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+                {/* The tooltip is not reachable by keyboard or touch: the reason is also read as text. */}
+                <span className="sr-only">{item.toggle.locked}</span>
+              </span>
             </Tooltip>
           )}
           {item.toggle !== undefined && (

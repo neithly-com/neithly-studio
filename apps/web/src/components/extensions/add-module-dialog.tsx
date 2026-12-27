@@ -482,7 +482,14 @@ function Choices({
     !preview.isFetching;
 
   // What is off as the person last chose it; before any choice, what the branch already has off.
-  const offNow = off ?? new Set(shown?.elements?.filter((each) => each.off).map(({ id }) => id));
+  // Only what was chosen: an element off because others it served are off follows them, and is not sent.
+  const offNow =
+    off ??
+    new Set(
+      shown?.elements
+        ?.filter((each) => each.off && each.followedBy.length === 0)
+        .map(({ id }) => id),
+    );
   const toggle = (id: string, on: boolean) => {
     const next = new Set(offNow);
     if (on) next.delete(id);

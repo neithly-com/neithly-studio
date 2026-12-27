@@ -194,7 +194,8 @@ function bringsOf(
       label: t("add.brings.otherFiles"),
       icon: FileText,
       color: "slate",
-      items: (preview.elements ?? [])
+      // Only where there are switches: elsewhere the files stay in the folded group below.
+      items: (choice === undefined ? [] : (preview.elements ?? []))
         .filter((element) => element.kind === "file")
         .map((element) => ({
           key: element.id,

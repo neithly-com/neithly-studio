@@ -70,6 +70,7 @@ const preview: ExtensionPreview = {
     view("route:POST /auth/forgot", "POST /auth/forgot"),
   ],
 };
+let current = preview;
 const added: unknown[] = [];
 const asked: unknown[] = [];
 
@@ -89,7 +90,7 @@ mockApi(
   ),
   http.post("*/projects/:projectId/extensions/:id/preview", async ({ request }) => {
     asked.push(await request.json());
-    return HttpResponse.json(preview);
+    return HttpResponse.json(current);
   }),
   http.post("*/projects/:projectId/extensions/:id", async ({ request }) => {
     added.push(await request.json());
@@ -116,4 +117,22 @@ it("sends what the person turned off, and keeps what is needed locked", async ()
     .element(dialog.getByText(/est ajouté en brouillons sur ext\/basic-auth/))
     .toBeVisible();
   expect(added).toEqual([expect.objectContaining({ off: ["route:POST /auth/forgot"] })]);
+});
+
+it("does not send as chosen what is off only because others are", async () => {
+  current = {
+    ...preview,
+    routes: [...preview.routes, { method: "POST", path: "/auth/reset" }],
+    elements: [
+      ...preview.elements,
+      { ...view("route:POST /auth/reset", "POST /auth/reset"), off: true, followedBy: ["x"] },
+    ],
+  };
+  asked.length = 0;
+  const screen = await renderApp("/extensions/basic-auth?project=boutique");
+  await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+  const dialog = screen.getByRole("dialog", { name: "Ajouter Basic Auth à Boutique" });
+  await expect.element(dialog.getByText("2 sur 3")).toBeVisible();
+  await dialog.getByRole("switch", { name: "POST /auth/forgot" }).click();
+  await expect.poll(() => asked.at(-1)).toMatchObject({ off: ["route:POST /auth/forgot"] });
 });
