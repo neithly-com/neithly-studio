@@ -63,6 +63,26 @@ describe("the first level of checking an extension", () => {
     expect(checkExtension({ manifest, definition, files: withPlans(), images })).toEqual([]);
   });
 
+  it("accepts an optional element a plan has, and refuses one no plan has", () => {
+    const optional = ["route:POST /hello/shout", "env:HELLO_TITLE"];
+    expect(
+      checkExtension({
+        manifest: { ...manifest, optional },
+        definition,
+        files: withPlans(),
+        images,
+      }),
+    ).toEqual([]);
+    expect(
+      checkExtension({
+        manifest: { ...manifest, optional: [...optional, "route:GET /hell"] },
+        definition,
+        files: withPlans(),
+        images,
+      }),
+    ).toEqual(["extension.json: optional names route:GET /hell, which no plan has"]);
+  });
+
   it("asks the changelog to explain each name gone since the version before (#1970)", () => {
     const files = withPlans();
     const table = (columns: string) =>

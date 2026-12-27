@@ -1,6 +1,7 @@
 import { type BuildDefinition, buildPlans } from "./build";
 import { CHANGELOG, mentions, readChangelog } from "./changelog";
 import { compareVersions } from "./compare-versions";
+import { planElements } from "./elements";
 import { engineVersion, type Extension, extensionSchema, slugOf, toolEngine } from "./extension";
 import { columnNames, goneLabel, goneNames, type VersionNames } from "./gone-names";
 import { missingHookPoints } from "./hook-points";
@@ -254,6 +255,12 @@ export function checkExtension({
         `${path} is not a plan extension.ts builds any more: run neithly-studio extension build`,
       );
     }
+  }
+  // An element it calls optional, in no plan, is a typo: nothing could ever be turned off by it. An
+  // event is accepted but stays locked until `emit` of one that is off does nothing (ADR 0097).
+  const known = new Set(built.plans.flatMap(({ plan }) => planElements(plan).map(({ id }) => id)));
+  for (const id of extension.optional ?? []) {
+    if (!known.has(id)) problems.push(`extension.json: optional names ${id}, which no plan has`);
   }
   for (const { key, plan } of built.plans) {
     const path = `plans/${key}.json`;

@@ -9,6 +9,14 @@ import { takesCaller } from "./caller-type";
 import { blockCalls, callsHttp, checkClass, checkDefinedRun, nodeCallsIn } from "./checks";
 import { decidedWrites } from "./decided-writes";
 import { runFollows } from "./event-schema";
+import {
+  defaultCall,
+  fromSdk,
+  IN_EXTENSION,
+  labelOf,
+  readExtensionEvent,
+  readExtensionWorkflow,
+} from "./extension-elements";
 import { readTexts } from "./extension-texts";
 import { readPermissionUses, type PermissionUseKind } from "./permission-uses";
 import { withoutExtension } from "./places";
@@ -619,51 +627,6 @@ function readWorkflows(
   return workflows;
 }
 
-/** A file of the package of an extension, `packages/<owner>--<name>/`, and its place there. */
-const IN_EXTENSION = /^packages\/([^/]+--[^/]+)\/(.+)$/;
-
-/** The call a file exports by default, with that export: `export default node(…)`. */
-function defaultCall(source: Source) {
-  const exported = source.top
-    .getChildren("ExportDeclaration")
-    .find((node) => children(node).some((child) => source.of(child) === "default"));
-  const call = exported && children(exported).find((child) => child.name === "CallExpression");
-  return call && { call, exported };
-}
-
-/**
- * The event of an extension (ADR 0097): `export default event("Payment received", { … })`, whose
- * file names it. None when written otherwise.
- */
-function readExtensionEvent(
-  path: string,
-  extension: string,
-  own: string,
-  source: Source,
-): IndexedEvent[] {
-  const found = defaultCall(source);
-  if (!found || source.path(calleeOf(found.call))?.join(".") !== "event") return [];
-  if (!fromSdk("event", source)) return [];
-  const [text, content] = argumentsOf(found.call);
-  const label = labelOf(text, source);
-  const fields = content?.name === "ObjectExpression" ? fieldsOf(content, source) : undefined;
-  const schema = fields ? { fields } : shapeOf(content, source);
-  const shape = content?.name === "CallExpression" ? argumentsOf(content)[0] : content;
-  return [
-    {
-      kind: "event",
-      path,
-      at: source.at(found.exported),
-      name: `${extension}.${own.slice(own.lastIndexOf("/") + 1).replace(/\.event\.ts$/, "")}`,
-      fields: [...source.properties(shape).keys()],
-      ...(schema ? { schema } : {}),
-      extension,
-      ...(label ? { label } : {}),
-      ...(own.startsWith("kept/") ? { kept: true as const } : {}),
-    },
-  ];
-}
-
 /** `defineEvent("order.created", z.object({ … }), { description })`. */
 function readEvents(path: string, source: Source, problems: Problem[]) {
   const [, extension, own] = IN_EXTENSION.exec(path) ?? [];
@@ -711,16 +674,6 @@ function readEvents(path: string, source: Source, problems: Problem[]) {
     });
   }
   return events;
-}
-
-/** A text of an extension: one string, or `{ en, fr }`. */
-function labelOf(node: SyntaxNode | undefined, source: Source) {
-  const text = source.string(node);
-  if (text !== undefined) return { en: text, fr: text };
-  const both = source.properties(node);
-  const en = source.string(both.get("en"));
-  const fr = source.string(both.get("fr"));
-  return en === undefined || fr === undefined ? undefined : { en, fr };
 }
 
 /** What the tool lists of the extensions in an application: how its code calls their nodes. */
@@ -858,9 +811,6 @@ export const PRIVATE_COLUMN = "privateColumn";
 
 /** The same in the short writing of an extension: `secret(text())`, of `@repo/extension-sdk/table`. */
 export const SECRET_COLUMN = "secret";
-const SDK = /^(?:@neithly-com\/sdk|@repo\/extension-sdk)(\/table)?$/;
-/** Whether `name` is that of the SDK: a project may have a function of its own by that name. */
-const fromSdk = (name: string, source: Source) => SDK.exec(importsOf(source)[name] ?? "");
 const fromSdkTable = (source: Source) => fromSdk(SECRET_COLUMN, source)?.[1] !== undefined;
 
 /**
@@ -1206,8 +1156,9 @@ export function readFile(path: string, text: string): IndexedFile {
     case "workflow":
       // That of an extension is a call, versioned by the tool (ADR 0097): nothing of it is edited as a
       // workflow of the project is, and the engine names it by its own key.
-      if (IN_EXTENSION.test(path)) break;
-      elements = readWorkflows(path, source, imports, problems);
+      elements = IN_EXTENSION.test(path)
+        ? readExtensionWorkflow(path, source)
+        : readWorkflows(path, source, imports, problems);
       break;
     case "event":
       elements = readEvents(path, source, problems);
