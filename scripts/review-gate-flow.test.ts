@@ -43,6 +43,20 @@ function review(login: string, body: string, over: Record<string, unknown> = {})
   return { user: { login }, body, state: "COMMENTED", commit_id: HEAD, ...over };
 }
 
+/** The refusal of GitHub when the hourly quota is used up. */
+function outOfQuota(reset: string) {
+  return Response.json(
+    { message: "API rate limit exceeded for installation." },
+    {
+      status: 403,
+      headers: {
+        "x-ratelimit-remaining": "0",
+        "x-ratelimit-reset": String(Date.parse(reset) / 1000),
+      },
+    },
+  );
+}
+
 describe("the gate, as it reads and writes GitHub", () => {
   beforeEach(() => {
     vi.spyOn(console, "log").mockImplementation(() => {});
@@ -141,16 +155,7 @@ describe("the gate, as it reads and writes GitHub", () => {
         statuses: [],
       });
       const answers = vi.mocked(fetch);
-      const reset = String(Date.parse("2026-12-27T04:48:09Z") / 1000);
-      answers.mockResolvedValueOnce(
-        Response.json(
-          { message: "API rate limit exceeded for installation." },
-          {
-            status: 403,
-            headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": reset },
-          },
-        ),
-      );
+      answers.mockResolvedValueOnce(outOfQuota("2026-12-27T04:48:09Z"));
       const reported = report("o/r", pull);
       await vi.advanceTimersByTimeAsync(54 * 60_000);
       expect(answers).toHaveBeenCalledTimes(1);
@@ -158,6 +163,39 @@ describe("the gate, as it reads and writes GitHub", () => {
       await vi.advanceTimersByTimeAsync(60_000);
       await reported;
       expect(written.map((w) => w.body.state)).toEqual(["success"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ["the reading of the rights", "/collaborators/"],
+    ["the reading of the status", "/status?"],
+    ["the writing of the status", "/statuses/"],
+  ])("never writes an approval read before %s waited for the quota", async (_, refused) => {
+    vi.useFakeTimers({ now: Date.parse("2026-12-27T03:53:37Z") });
+    try {
+      const reviews = [review("late-writer", APPROVED)];
+      const written = fakeGitHub({
+        reviews,
+        permissions: { "late-writer": "write" },
+        statuses: [],
+      });
+      const answers = vi.mocked(fetch);
+      const answer = answers.getMockImplementation()!;
+      let used = false;
+      answers.mockImplementation(async (url, init) => {
+        if (used || !(url as string).includes(refused)) return answer(url, init);
+        used = true;
+        return outOfQuota("2026-12-27T04:48:09Z");
+      });
+      const reported = report("o/r", pull, "beef");
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
+      expect(used).toBe(true);
+      reviews.push(review("late-writer", BLOCKED));
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
+      await reported;
+      expect(written.map((w) => w.body.state)).toEqual(["failure"]);
     } finally {
       vi.useRealTimers();
     }
