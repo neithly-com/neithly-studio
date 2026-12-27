@@ -37,6 +37,11 @@ describe("a link to the table itself, read from the code of the table", () => {
   it.each([
     ["a return type", ".references((): AnyPgColumn => equipesTable.id)"],
     ["no return type", ".references(() => equipesTable.id)"],
+    // The usual form: the annotation that avoids the circularity error, and an option.
+    [
+      "a return type and an option",
+      '.references((): AnyPgColumn => equipesTable.id, { onDelete: "set null" })',
+    ],
   ])("takes parent_id when a table is picked, with %s", (_, reference) => {
     const table = tableOf(reference);
     // The reader itself understands the form: the foreign key is read, with the name of the variable.
