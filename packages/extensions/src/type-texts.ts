@@ -9,10 +9,10 @@ import { typeName, USERS } from "./table-needs";
  * their own key (ADR 0100, 0099): the labels of the table types it asks for, and its description.
  */
 
-/** The description of an extension in each language of its `locales/`: `{ fr: "…" }`. */
 /** The languages of the console: what the tool reads of `locales/` and says of an extension. One list, so a new language is added once. */
 export const CONSOLE_LANGUAGES = ["en", "fr"] as const;
 
+/** The description of an extension in each language of its `locales/`: `{ fr: "…" }`. */
 export const descriptionsSchema = z.record(
   z.string().regex(/^[a-z]{2}$/),
   z.string().min(1).max(200),
