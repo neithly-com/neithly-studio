@@ -72,6 +72,9 @@ export function linesOf({ asked }: OfType, typed?: Typed): NeedLine[] {
 export const fits = (column: TableColumn, need: Need, targetOf: TargetOf) =>
   holds(column, need, need.to === undefined ? undefined : targetOf(need.to));
 
+/** The names a column that answers a need may have: the need's own, and the one a new column would get. */
+const namesOf = (need: Need) => [need.name, newNameOf(need, [])];
+
 /** The column that answers the same thing for another extension, or has its name, and cannot hold it. */
 export function unfitFor(
   { need }: NeedLine,
@@ -80,7 +83,8 @@ export function unfitFor(
   const shared = Object.values(typed?.columns ?? {}).map((columns) => columns[need.name]);
   return table.columns.find(
     (column) =>
-      (shared.includes(column.name) || column.name === need.name) && !fits(column, need, targetOf),
+      (shared.includes(column.name) || namesOf(need).includes(column.name)) &&
+      !fits(column, need, targetOf),
   );
 }
 
@@ -132,9 +136,10 @@ function startOf(
   const itself = table.columns.find((column) => column.name === own);
   const targetOf: TargetOf = (type) => (type === "self" && itself ? itself : start.targetOf(type));
   const able = table.columns.filter((column) => fits(column, need, targetOf));
-  // The column another extension uses for the same thing, else the one of that name.
+  // The column another extension uses for the same thing, else the one of that name. A link is also
+  // found by the name a new column for it would get (`group` is `group_id`), the one the code has.
   const shared = Object.values(typed?.columns ?? {}).map((columns) => columns[need.name]);
-  const known = able.find(({ name }) => shared.includes(name) || name === need.name);
+  const known = able.find(({ name }) => shared.includes(name) || namesOf(need).includes(name));
   if (known) return { column: known.name };
   // A link to the table itself is the foreign key that points at it, whatever the column is called.
   const loop =
@@ -142,6 +147,11 @@ function startOf(
       ? able.find(({ references }) => references?.table === table.declaredAs)
       : undefined;
   if (loop) return { column: loop.name };
+  // A link whose table is not chosen yet: no column can be told to fit or not, and a new one could not
+  // point anywhere. It is answered again once the table is chosen.
+  if (need.kind === "link" && need.to !== undefined && targetOf(need.to) === undefined)
+    // `undefined`: nothing is chosen, and a link that is needed holds the window until it is.
+    return need.optional ? null : undefined;
   // The column one would expect is of another kind: another one that fits by chance is no better.
   if (adds && (able.length === 0 || unfitFor(line, { ...start, targetOf })))
     return { create: newNameOf(need, [...table.columns.map(({ name }) => name), ...created]) };

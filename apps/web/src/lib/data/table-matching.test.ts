@@ -74,3 +74,48 @@ describe("a link of a table to itself", () => {
     expect(answerFor(table)).toEqual([null]);
   });
 });
+
+describe("a link of the people to a table of the project", () => {
+  const AT = { from: 0, to: 1, line: 1, endLine: 1 };
+  const group = linesOf({
+    type: "users",
+    asked: [
+      {
+        extension: BASIC,
+        columns: [need("group", "Group", "link", { to: "groups", optional: true })],
+      },
+    ],
+  });
+  const target = { name: "id", type: "uuid", primaryKey: true as const, at: AT };
+  const people = (columns: TableColumn[]) => ({
+    name: "auth_users",
+    columns: [{ name: "id", type: "uuid", primaryKey: true as const, at: AT }, ...columns],
+  });
+  const answerFor = (table: ReturnType<typeof people>, known = true) =>
+    Object.values(
+      matchingOf({
+        table,
+        lines: group,
+        typed: undefined,
+        targetOf: () => (known ? target : undefined),
+        adds: true,
+      }).answers,
+    );
+
+  it("is matched by the column the code has under the name a new one would get", () => {
+    expect(answerFor(people([{ name: "group_id", type: "uuid", at: AT }]))).toEqual([
+      { column: "group_id" },
+    ]);
+  });
+
+  it("offers no new column while the table it points at is not chosen, the code's one included", () => {
+    expect(answerFor(people([{ name: "group_id", type: "uuid", at: AT }]), false)).toEqual([null]);
+    expect(answerFor(people([]), false)).toEqual([null]);
+  });
+
+  it("is a new column when the code has one of that name that cannot hold it", () => {
+    expect(answerFor(people([{ name: "group_id", type: "text", at: AT }]))).toEqual([
+      { create: "group_id_2" },
+    ]);
+  });
+});
