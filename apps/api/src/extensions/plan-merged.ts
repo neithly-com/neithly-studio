@@ -12,14 +12,14 @@ export async function planMerged({
   installs,
   project,
   reader,
-  allowDeclared,
+  options,
   merge,
 }: {
   installs: readonly InstallInput[];
   /** The files of the project read so far, by their path. */
   project: ReadonlyMap<string, string>;
   reader: (path: string) => Promise<string | undefined>;
-  allowDeclared: boolean;
+  options: Parameters<typeof planInstallSet>[1];
   merge: (merge: Merge) => Promise<{ content: string; conflicts: number }>;
 }): Promise<{ result: InstallResult; conflicts: string[] }> {
   // A file the person added to the package is in no lock: read as the workflows import it.
@@ -35,7 +35,7 @@ export async function planMerged({
               : undefined),
           ...(merged ? { mergedFile: (path: string) => merged.get(path) } : {}),
         })),
-        { allowDeclared },
+        options,
       ),
     );
     return value;
