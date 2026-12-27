@@ -432,8 +432,8 @@ describe("neithly-studio extension", () => {
 
     // H11: `init` then `check` said the icon it had named was not there.
     const checked = output();
-    expect(await run(["extension", "check", folder], {}, checked)).toBe(0);
-    expect(checked.text).toBe("The extension passes the first level of the check.\n");
+    expect(await run(["extension", "check", folder, "--level", "files"], {}, checked)).toBe(0);
+    expect(checked.text).toBe("✓ Level 1, the files: passes\n");
   });
 
   it.each(["nodes", "sign-in"])(
@@ -443,7 +443,7 @@ describe("neithly-studio extension", () => {
       const args = ["extension", "init", folder, "--id", "bob/my-shop", "--model", model];
       expect(await run(args, {}, output())).toBe(0);
       const checked = output();
-      expect(await run(["extension", "check", folder], {}, checked)).toBe(0);
+      expect(await run(["extension", "check", folder, "--level", "files"], {}, checked)).toBe(0);
 
       const read = (path: string) => readFile(join(folder, path), "utf8");
       const sources = await readdir(folder, { recursive: true, withFileTypes: true });
@@ -503,11 +503,11 @@ describe("neithly-studio extension", () => {
       "screens/screen.schema.json",
     );
     const checked = output();
-    expect(await run(["extension", "check", folder], {}, checked)).toBe(0);
+    expect(await run(["extension", "check", folder, "--level", "files"], {}, checked)).toBe(0);
     // A key the screen uses and the English file lacks is named, with the file to write it in.
     await writeFile(join(folder, "locales", "en.json"), "{}\n");
     const broken = output();
-    expect(await run(["extension", "check", folder], {}, broken)).toBe(1);
+    expect(await run(["extension", "check", folder, "--level", "files"], {}, broken)).toBe(1);
     expect(broken.text).toContain("locales/en.json");
   });
 
@@ -612,7 +612,7 @@ export default defineExtension({
       `export default defineRoute({ method: "POST", path: "/greet/shout" });\n`,
     );
     const stale = output();
-    expect(await run(["extension", "check", folder], {}, stale)).toBe(1);
+    expect(await run(["extension", "check", folder, "--level", "files"], {}, stale)).toBe(1);
     expect(stale.text).toContain(
       "✗ plans/loud=false.json is missing: run neithly-studio extension build\n",
     );
@@ -628,7 +628,7 @@ export default defineExtension({
       loud: { type: "boolean", default: false },
     });
     const rebuilt = output();
-    await run(["extension", "check", folder], {}, rebuilt);
+    await run(["extension", "check", folder, "--level", "files"], {}, rebuilt);
     expect(rebuilt.text).not.toContain("settings are not what extension.ts says");
     expect(rebuilt.text).not.toContain("default.json");
     const plan = (key: string) =>
