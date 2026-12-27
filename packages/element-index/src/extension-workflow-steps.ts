@@ -15,12 +15,16 @@ export type WorkflowStep =
 
 const IGNORED = new Set(["{", "}", "LineComment", "BlockComment"]);
 
+/** How many names a declaration gives a value: `const a = 1, b = 2` is two, and only one is read. */
+const declarators = (declaration: SyntaxNode) =>
+  children(declaration).filter((child) => child.name === "VariableDefinition").length;
+
 /** The call a statement is made of, with or without `await`, kept in a variable or not. */
 function callOf(statement: SyntaxNode) {
   const expression =
     statement.name === "ExpressionStatement"
       ? statement.firstChild
-      : statement.name === "VariableDeclaration"
+      : statement.name === "VariableDeclaration" && declarators(statement) === 1
         ? statement.lastChild
         : undefined;
   // `const receipt = await step(…)` keeps what the step gave: it is still that step.

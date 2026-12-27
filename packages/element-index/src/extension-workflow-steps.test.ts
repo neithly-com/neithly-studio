@@ -58,6 +58,16 @@ describe("the steps of a workflow of an extension", () => {
   });
 });
 
+describe("a declaration of several names", () => {
+  it("leaves the workflow unread, so that no value computed beside a step is passed over", () => {
+    expect(
+      read(
+        `async ({ step }) => {\n  const total = compute(), receipt = await step("Send", () => 1);\n}`,
+      ),
+    ).toBeUndefined();
+  });
+});
+
 describe("the steps of a workflow that keep what a step gave", () => {
   it("are read as the step", () => {
     expect(
