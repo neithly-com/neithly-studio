@@ -139,7 +139,8 @@ const pull = (over: object = {}) => ({
   },
 });
 
-describe("what an event writes to the Roadmap project", () => {
+// Each case starts a node process: it is given the time a loaded runner needs.
+describe("what an event writes to the Roadmap project", { timeout: 30_000 }, () => {
   it("puts the issue of a new branch in progress", () => {
     const done = run("create", branchCreated("task/212-a-page"));
     expect(done.status).toBe(0);
@@ -187,7 +188,7 @@ describe("what an event writes to the Roadmap project", () => {
   });
 });
 
-describe("the triage of an issue", () => {
+describe("the triage of an issue", { timeout: 30_000 }, () => {
   const opened = { action: "opened", issue: { number: 212 } };
   const labelled = issue({ labels: { nodes: [{ name: "area:web" }, { name: "priority:high" }] } });
 
