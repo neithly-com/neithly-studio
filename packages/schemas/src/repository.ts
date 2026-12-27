@@ -146,6 +146,8 @@ export const branchDeletionSchema = z.object({
   commits: z.object({ total: z.int(), items: z.array(branchCommitSchema) }),
   /** The drafts kept on it: they stay, as those of any branch that is gone (ADR 0019). */
   drafts: z.int(),
+  /** The paths of those drafts, the first 50 (`drafts` counts them all). */
+  draftPaths: z.array(z.string()),
 });
 
 /**
