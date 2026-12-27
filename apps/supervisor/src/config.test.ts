@@ -93,8 +93,8 @@ describe("Valkey", () => {
   const executorHash = createHash("sha256").update(secrets.executorValkeyPassword).digest("hex");
   const passwords = { api: secrets.valkeyPassword, executor: secrets.executorValkeyPassword };
   const executorLine =
-    `user executor on #${executorHash} ~p_* resetchannels -@all ` +
-    "+acl|setuser +acl|deluser +acl|save +scan +unlink +ping";
+    `user executor on #${executorHash} ~p_* ~m_* resetchannels -@all ` +
+    "+acl|setuser +acl|deluser +acl|save +acl|users +scan +unlink +ping";
 
   it("listens on this machine only, every write logged", () => {
     const config = valkeyConfig();

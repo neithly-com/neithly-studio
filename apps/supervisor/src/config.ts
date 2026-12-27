@@ -140,8 +140,9 @@ export function valkeyConfig() {
 
 /**
  * The users of Valkey: no default user, the API's and the executor's with their passwords (as a
- * hash). The executor's may only manage users and clear the keys of a project. The other lines
- * stay, as Valkey wrote them: the users of the projects' Dev, which the executor makes.
+ * hash). The executor's may only manage users, and clear the keys of a project (`p_`) and those of
+ * a run of its tests (`m_`, dev-backends.ts). The other lines stay, as Valkey wrote them: the users
+ * of the projects' Dev, which the executor makes.
  */
 export function valkeyAcl(
   existing: string | undefined,
@@ -159,8 +160,8 @@ export function valkeyAcl(
   return [
     "user default off resetpass -@all",
     `user ${VALKEY_USER} on #${hash(passwords.api)} ~* &* +@all`,
-    `user ${EXECUTOR.valkeyUser} on #${hash(passwords.executor)} ~p_* resetchannels -@all ` +
-      "+acl|setuser +acl|deluser +acl|save +scan +unlink +ping",
+    `user ${EXECUTOR.valkeyUser} on #${hash(passwords.executor)} ~p_* ~m_* resetchannels -@all ` +
+      "+acl|setuser +acl|deluser +acl|save +acl|users +scan +unlink +ping",
     ...kept,
     "",
   ].join("\n");
