@@ -1,7 +1,13 @@
 import { z } from "zod";
 
-import { RUN_SORTS, runConditionsSchema, tableNameSchema } from "./admin";
 import {
+  RUN_SORTS,
+  runConditionsSchema,
+  tableNameSchema,
+  workflowEnabledBodySchema,
+} from "./admin";
+import {
+  connectionTestSchema,
   createApplicationSchema,
   createProjectSchema,
   newSavedViewSchema,
@@ -29,6 +35,18 @@ export type EnvironmentParams = z.output<typeof environmentParamsSchema>;
 /** The address of a route on one application deployed in an environment. */
 export const deploymentParamsSchema = environmentParamsSchema.extend({ applicationId: z.uuid() });
 export type DeploymentParams = z.output<typeof deploymentParamsSchema>;
+
+/** The address of a run of one API of an environment. */
+export const deploymentRunParamsSchema = deploymentParamsSchema.extend({ runId: z.uuid() });
+
+export type DeploymentRunParams = z.output<typeof deploymentRunParamsSchema>;
+
+/** The address of a workflow of one API of an environment. */
+export const deploymentWorkflowParamsSchema = deploymentParamsSchema.extend({
+  workflow: z.string().min(1).max(200),
+});
+
+export type DeploymentWorkflowParams = z.output<typeof deploymentWorkflowParamsSchema>;
 
 export const tableParamsSchema = environmentParamsSchema.extend({ table: tableNameSchema });
 
@@ -88,3 +106,8 @@ export type RenameProject = z.output<typeof renameProjectSchema>;
 export type SaveEnvironment = z.output<typeof saveEnvironmentSchema>;
 
 export type ProjectImage = z.output<typeof projectImageSchema>;
+
+/** What turns a workflow of an API of an environment on or off. */
+export type WorkflowEnabledBody = z.output<typeof workflowEnabledBodySchema>;
+
+export type ConnectionTest = z.output<typeof connectionTestSchema>;

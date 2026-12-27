@@ -39,6 +39,20 @@ Une ligne qui en désigne une autre est nommée par une colonne dont le nom dist
 - Staging et Production ont d'autres lignes que Dev. Une unicité que Dev accepte y est quand même refusée quand deux lignes ont déjà la même valeur, et l'application ne démarre pas, arrêtée à ses migrations. Cherchez-y ces lignes avant de déployer.
 - **Une contrainte sur la ligne** compare des colonnes, comme `value.maximum >= value.minimum * 2`. Elle accepte des nombres, du texte, `+ - * / %`, des comparaisons, `&&`, `||` et `!`.
 
+## Le type d'une table
+
+Un type dit à quoi sert une table, pour que les extensions puissent travailler dessus. **Utilisateurs** vient de l'outil : les personnes qui se connectent à votre projet. Les extensions peuvent en apporter d'autres, comme des groupes.
+
+Sous la documentation de la table, choisissez son **Type de la table**. Une liste dit alors ce qui est attendu, de quel genre, quelle colonne y répond et qui le demande.
+
+- Une colonne d'un autre genre est grisée. Quand aucune ne convient, choisissez celle marquée _à créer_ : elle est ajoutée à la table, facultative.
+- Le changement est enregistré en brouillons dès que chaque ligne obligatoire a sa colonne.
+- Un type fait pour une seule table est grisé quand une autre table l'a déjà.
+- Renommer une colonne dans le formulaire garde le lien. Une colonne utilisée ne peut pas être retirée : choisissez-en d'abord une autre à sa place.
+- Le type est montré à côté du nom de la table, dans la base de données et dans les éléments de l'éditeur. Survolez-le pour voir qui l'apporte.
+
+> Retirer le type d'une table sur laquelle des extensions travaillent les arrête, connexion comprise, jusqu'à ce qu'une table ait de nouveau ce type. La table, ses colonnes et ses lignes restent.
+
 ## Supprimer
 
 > Supprimer une table ou une colonne supprime ses données dès que la migration est appliquée. Changer un type peut changer les valeurs pour de bon : un décimal devenu entier est arrondi, un texte plus long que la nouvelle longueur est coupé. La fenêtre du commit le dit avant, et nomme une table qui pointe encore vers celle que vous supprimez : retirez cette colonne de relation, ou gardez la table.

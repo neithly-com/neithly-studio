@@ -7,7 +7,7 @@
  */
 
 /** Tried in this order: a longer form comes before the one it contains. */
-const TEMPLATES = {
+export const TEMPLATES = {
   brokenPlan: "The plan of {{extension}} is not valid",
   missingPackage:
     "The catalog of pnpm-workspace.yaml has no {{package}}, which {{extension}} needs",
@@ -125,6 +125,8 @@ const TEMPLATES = {
   exclusive: "{{names}} give {{capability}}, which one extension at most may give",
   missingExtension: "{{name}} needs {{needed}}, which is not in the project",
   wrongRange: "{{name}} needs {{needed}} {{range}}, and the project has {{version}}",
+  notShared: "{{name}} uses {{function}} of {{needed}}, which version {{version}} does not share",
+  sharesNothing: "{{name}} imports {{needed}}, which shares nothing: it has no public.ts",
   noGiver: "{{name}} needs {{capability}}, which no extension of the project gives",
   chooseGiver: "Choose what gives {{capability}}",
   importFirst: "Import {{id}} {{version}} first",
@@ -138,6 +140,10 @@ const TEMPLATES = {
   stillCalls: "{{path}} still calls {{call}}: it fails without the extension",
   stillUses: "{{path}} still uses the event {{event}}: it fails without the extension",
   callsCut: "some calls may not be listed: the search of the project was cut short",
+  baseInvalid:
+    "The base address {{base}} is not valid: start with a slash and use letters, digits, - and _ only, like /billing",
+  notElement: "{{id}} is not an element of {{extension}}",
+  elementLocked: "{{id}} cannot be turned off: {{name}} needs it",
 };
 
 export type Message =

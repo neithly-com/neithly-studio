@@ -6,7 +6,8 @@ import { engineVersion, slugOf, toolEngine } from "./extension";
 import { hookPoint } from "./index";
 import { announcedBy } from "./permissions";
 import { readLocales, readScreens } from "./screens";
-import { isShortTable, isShortWriting, SHORT_WRITING_SINCE } from "./short-writing";
+import { importedBy, relationsIn } from "./sharing/relations";
+import { isShortTable, isShortWriting, SHARING_SINCE, SHORT_WRITING_SINCE } from "./short-writing";
 
 /**
  * The `extension.json` that the code of a module says (ADR 0099): `extension.ts` presents it, its
@@ -68,7 +69,11 @@ function toolNeeded(files: Readonly<Record<string, string>>, plans: BuiltPlan[])
   const points = plans.flatMap(({ plan }) =>
     plan.operations.map((each) => hookPoint(announcedBy(each).point ?? "")?.since ?? ""),
   );
-  return [short ? SHORT_WRITING_SINCE : "", ...points].toSorted().at(-1) || undefined;
+  const shares = importedBy(files, plans).size > 0;
+  return (
+    [short ? SHORT_WRITING_SINCE : "", shares ? SHARING_SINCE : "", ...points].toSorted().at(-1) ||
+    undefined
+  );
 }
 
 /** The settings of a module as its manifest has them, their labels in each language of the console. */
@@ -132,6 +137,7 @@ export function manifestOf(
   files: Readonly<Record<string, string>>,
   plans: BuiltPlan[],
   written: Json = {},
+  versions: Readonly<Record<string, string>> = {},
 ): Json {
   const engines = { ...objectIn(written.engines), ...definition.engines };
   const asked = toolEngine(engines);
@@ -147,6 +153,7 @@ export function manifestOf(
     name: slugOf(definition.id),
     ...written,
     ...saidBy(definition),
+    ...relationsIn(importedBy(files, plans), { ...written, ...definition }, versions),
     settings: settingsIn(definition, files, written.settings),
     secretColumns: allSecrets(
       secretColumnsIn(files, plans),

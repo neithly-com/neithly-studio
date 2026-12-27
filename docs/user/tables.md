@@ -39,6 +39,20 @@ A row that points at another is named by a column whose name tells rows apart (n
 - Staging and Production hold other rows than Dev. A uniqueness that Dev accepts is still refused there when two rows already hold the same value, and the application then fails to start at its migrations. Look for such rows there before you deploy.
 - **A constraint over the row** compares columns, such as `value.maximum >= value.minimum * 2`. It takes numbers, text, `+ - * / %`, comparisons, `&&`, `||` and `!`.
 
+## The type of a table
+
+A type says what a table is for, so that extensions can work on it. **Users** comes from the tool: the people who sign in to your project. Extensions can bring others, such as groups.
+
+Under the documentation of the table, pick its **Table type**. A list then says what is expected, of which type, which column answers and who asks for it.
+
+- A column of another type is greyed. When none fits, pick the one marked _to create_: it is added to the table, optional.
+- The change is saved as drafts once every required line has its column.
+- A type made for a single table is greyed once another table has it.
+- Renaming a column in the form keeps the link. A column in use cannot be removed: pick another one for it first.
+- The type is shown beside the name of the table, in the database and in the elements of the editor. Hover it to see who brings it.
+
+> Removing the type of a table that extensions work on stops them, sign-in included, until a table has that type again. The table, its columns and its rows stay.
+
 ## Delete
 
 > Deleting a table or a column deletes its data as soon as the migration is applied. Changing a type may change values for good: a decimal made an integer is rounded, a text longer than the new length is cut. The commit window says so first, and names a table that still points at the one you delete: remove that relation column, or keep the table.

@@ -7,12 +7,21 @@ import {
   versionSourceQuerySchema,
 } from "./element-index";
 import {
+  addPieceSchema,
+  branchPairSchema,
   branchProtectionQuerySchema,
   commitDatesQuerySchema,
+  commitDraftsSchema,
   createRepositorySchema,
   deleteBranchSchema,
+  deployDevSchema,
+  deleteFileSchema,
+  draftRefSchema,
   formatFileSchema,
+  mergeMergeRequestSchema,
+  moveDraftSchema,
   newBranchSchema,
+  rebranchDraftsSchema,
   recoverHistorySchema,
   remoteSchema,
   replaceTokenSchema,
@@ -21,6 +30,12 @@ import {
   repositoryHostChoiceSchema,
   repositoryPathQuerySchema,
   repositoryRawQuerySchema,
+  repositorySearchSchema,
+  resolveConflictsSchema,
+  saveDraftSchema,
+  saveDraftsSchema,
+  startLockfileSchema,
+  startMigrationsSchema,
   toolCodeConflictQuerySchema,
   updateToolCodeSchema,
 } from "./repository";
@@ -49,3 +64,22 @@ export type VersionSourceQuery = z.output<typeof versionSourceQuerySchema>;
 export type RepositoryFileQuery = z.output<typeof repositoryFileQuerySchema>;
 export type RepositoryRawQuery = z.output<typeof repositoryRawQuerySchema>;
 export type RepositoryArchiveQuery = z.output<typeof repositoryArchiveQuerySchema>;
+
+// The drafts of the editor.
+export type DraftRef = z.output<typeof draftRefSchema>;
+export type SaveDraft = z.output<typeof saveDraftSchema>;
+export type SaveDrafts = z.output<typeof saveDraftsSchema>;
+export type MoveDraft = z.output<typeof moveDraftSchema>;
+export type DeleteFile = z.output<typeof deleteFileSchema>;
+export type RebranchDrafts = z.output<typeof rebranchDraftsSchema>;
+export type CommitDrafts = z.output<typeof commitDraftsSchema>;
+export type SearchRepository = z.output<typeof repositorySearchSchema>;
+export type StartMigrations = z.output<typeof startMigrationsSchema>;
+export type StartLockfile = z.output<typeof startLockfileSchema>;
+export type AddPiece = z.output<typeof addPieceSchema>;
+
+// The merge of a branch into another.
+export type BranchPair = z.output<typeof branchPairSchema>;
+export type ResolveConflicts = z.output<typeof resolveConflictsSchema>;
+export type MergeRequestBody = z.output<typeof mergeMergeRequestSchema>;
+export type DeployDev = z.output<typeof deployDevSchema>;

@@ -38,6 +38,7 @@ import {
   newFilter,
 } from "#src/components/database/filters-panel";
 import { InstantValue } from "#src/components/database/instant-value";
+import { NoTableState } from "#src/components/database/no-table-state";
 import { holdsPeople, PersonAccess } from "#src/components/database/person-access";
 import { type Pointing, usePointingRows } from "#src/components/database/pointing-rows";
 import { type RelatedRow, RelatedRowPanel } from "#src/components/database/related-row-panel";
@@ -219,10 +220,9 @@ export function DataView({
   search: DataSearch;
   onSearch: (search: DataSearch) => void;
 }) {
-  const { t } = useTranslation("database");
   const admin = useReadSession().data?.account?.role === "admin";
   if (tables.length === 0) {
-    return <p className="text-sm text-muted-foreground">{t("noTable")}</p>;
+    return <NoTableState environment={environment} project={project} />;
   }
   const table = tables.find((item) => item.name === search.table);
   // No table asked, or one gone: the home, a card per table.
@@ -231,6 +231,8 @@ export function DataView({
       <TablesHome
         tables={tables}
         extensionTables={extensionTables}
+        projectId={ids.projectId}
+        branch={branch}
         onOpen={(name) => onSearch({ table: name })}
       />
     );

@@ -54,6 +54,34 @@ describe("what an element that is off takes with it", () => {
     expect(followLinks(withHook, read, new Set([FORGOT, RESET]))).toEqual(new Map());
   });
 
+  it("keeps what `public.ts` shares, which other extensions import, unless it is off by hand", () => {
+    const files: Record<string, string> = {
+      "public.ts": `export { send } from "./src/send";\n`,
+      "src/send.ts": `export const send = () => process.env.MAIL_FROM;\n`,
+      "src/a.route.ts": `import { send } from "./send";\n`,
+      "src/b.route.ts": `import { send } from "../public";\n`,
+    };
+    const shared = planSchema.parse({
+      plan: 1,
+      settings: {},
+      operations: [
+        { op: "files", paths: Object.keys(files) },
+        { op: "env", name: "MAIL_FROM", default: "a@b.c" },
+        { op: "route", method: "GET", path: "/a", file: "src/a.route.ts" },
+        { op: "route", method: "GET", path: "/b", file: "src/b.route.ts" },
+      ],
+    });
+    const linked = (...off: string[]) => [
+      ...followLinks(shared, (path) => files[path], new Set(off)).keys(),
+    ];
+    expect(linked("route:GET /a")).toEqual([]);
+    expect(linked("route:GET /a", "route:GET /b")).toEqual([]);
+    expect(linked("route:GET /a", "route:GET /b", "file:public.ts")).toEqual([
+      "file:src/send.ts",
+      "env:MAIL_FROM",
+    ]);
+  });
+
   it("keeps a variable another file that stays names", () => {
     const files: Record<string, string> = {
       ...FILES,

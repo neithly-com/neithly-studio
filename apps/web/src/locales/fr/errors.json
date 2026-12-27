@@ -153,6 +153,12 @@
     "wrong_credentials": "Adresse e-mail ou mot de passe incorrect.",
     "wrong_current_password": "Le mot de passe actuel est faux.",
     "project_name_taken": "Un projet s'appelle déjà « {{name}} » (identifiant {{slug}}).",
-    "project_name_unavailable": "Un autre projet porte déjà ce nom."
+    "project_name_unavailable": "Un autre projet porte déjà ce nom.",
+    "extension_not_added": "Cette extension ne peut pas être ajoutée au projet telle quelle. Rouvrez-la pour voir pourquoi.",
+    "extension_not_removed": "Cette extension ne peut pas être retirée du projet telle quelle. Rouvrez-la pour voir pourquoi.",
+    "routes_not_changed": "Ces routes ne peuvent pas être changées ainsi. Rouvrez les réglages pour voir pourquoi.",
+    "services_not_changed": "Ces services ne peuvent pas être choisis ainsi. Rouvrez les réglages pour voir pourquoi.",
+    "no_image": "Cette extension n'a pas d'image.",
+    "marketplace_unavailable": "La place de marché ne répond pas. Réessayez dans un instant."
   }
 }

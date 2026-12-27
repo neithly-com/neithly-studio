@@ -1013,7 +1013,7 @@ describe("the title of the tab", () => {
       ["/settings", "Préférences"],
       [`/projects/boutique`, "Boutique"],
       [environment, "Tableau de bord · Local · Boutique"],
-      [`${environment}/runs`, "Runs · Local"],
+      [`${environment}/runs`, "Runs · Local · Boutique"],
       [`${environment}/runs/${run.id}`, "fulfill-order · Échoué"],
       ["/an/old/link", "Page introuvable"],
     ] as const) {

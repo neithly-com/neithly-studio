@@ -345,6 +345,39 @@ export default signIn("Email and password", async ({ request, settings, db }) =>
 - `context.use` gives `undefined` only for an extension that is not installed. For one that is installed and not declared, or whose service failed, it throws, and the application does not start while a declared service cannot be built: a right is never opened by a failure.
 - `context.caller` is the person who called the route that started the run (`id` and `role`), read only. It is empty for an event, a schedule or a run that resumed.
 
+## Functions of another extension
+
+Share the functions of your extension in one file at its root, `public.ts`; the rest of it cannot be reached:
+
+```ts
+export { sendMail } from "./src/send";
+```
+
+Import what another shares by its owner and its name, never as the package `@owner/name`:
+
+```ts
+import { sendMail } from "#extensions/neithly-com/mail";
+```
+
+`npx neithly-studio extension add neithly-com/mail` brings its types and its comments, so that your editor completes it. They stay out of git: after a clone, `npx neithly-studio extension add` alone brings them all back, in the versions `extension.json` starts from. With a name, it brings the last version that is not a preview, and says which one it replaces: `build` then asks for that version at least. `--from <folder>` reads one you have not published yet.
+
+`build` writes in `extension.json` that you need it, and from which version: adding your extension adds the other. One you can do without is read with `optional`, which gives `undefined` where it is not installed:
+
+```ts
+import { optional } from "@neithly-com/sdk";
+
+const mail = optional("#extensions/neithly-com/mail");
+await mail?.sendMail({ to, subject, text });
+```
+
+- `check` names an extension that is not on the marketplace, and a function that is gone or changed in the last version yours accepts. Without the network, it says what it did not compare. Set `MARKETPLACE_URL` to read another index than that of the official marketplace.
+- The tool refuses to update an extension to a version without a function that another one uses.
+- Two extensions cannot import each other, even with `optional`: put what they share in a third.
+- An extension read with `optional` is imported nowhere else, not even with `import type`: your code would no longer compile without it.
+- To share again what comes from another extension, name it: `export { sendMail } from "#extensions/neithly-com/mail"`, never `export *`.
+- A shared function gets neither the settings nor the database of its extension: whoever calls it passes them. When it needs its own settings, lend a service instead.
+- `extension.json` keeps the relations you write by hand; an import only adds its own. Remove the line of an extension you no longer import.
+
 ## Checks of an extension
 
 A `*.check.ts` file exports `defineCheck({ name, run })`. `run` receives the project, which it can only read (`read(path)` and `list(prefix)` from the root), and returns the problems it finds: `{ file, path?, message }`. The tool never runs it. The checks of a branch do, with the code of the project and a time limit, and the problems appear in the list of the problems of the project with the others.
