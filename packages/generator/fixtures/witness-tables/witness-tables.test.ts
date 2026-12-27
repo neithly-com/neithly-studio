@@ -2,6 +2,7 @@
 import { clientsTable, createDb, dbEnv, teamsTable } from "@repo/db";
 import { groups } from "@repo/nocode--teams/src/groups.type";
 import { members } from "@repo/nocode--teams/src/members.table";
+import { memberships } from "@repo/nocode--teams/src/memberships.type";
 import { people } from "@repo/nocode--teams/src/people";
 import { eq } from "drizzle-orm";
 import { afterAll, expect, it } from "vitest";
@@ -50,4 +51,8 @@ it("cannot hold anything about somebody who is not in the table", async () => {
       await tx.insert(members).values({ person: "987654", group: team!.id, role: "Guide" });
     }),
   ).rejects.toMatchObject({ cause: { code: "23503" } });
+});
+
+it("gives no rows for a type the project has no table of, which asked nothing when it was added", () => {
+  expect(memberships.table()).toBeUndefined();
 });
