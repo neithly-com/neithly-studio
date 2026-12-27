@@ -116,6 +116,14 @@ describe("an update of an extension", () => {
     ]);
   });
 
+  it("leaves to its author two routes at one address that no path of the project made", () => {
+    const files = {
+      ...file("/orders/:id"),
+      "src/two.route.ts": file("/orders/:key")["src/one.route.ts"],
+    };
+    expect(install(files, once, { extension }).problems).toEqual([]);
+  });
+
   it("gives the routes that go, with their access and their limit", () => {
     const files = file("/purchases/:id");
     const { droppedRoutes, lock } = install(files, project, { extension });
