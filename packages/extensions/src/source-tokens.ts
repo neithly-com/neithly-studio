@@ -133,6 +133,24 @@ export function importsOf(tokens: readonly string[]) {
   }
 }
 
+/**
+ * Whether a file takes the module `from` in a way that hides what it uses of it: whole
+ * (`import * as sdk`, `import("…")`, `require("…")`), or to hand one of `names` on to another file.
+ */
+export function takenOtherwise(tokens: readonly string[], from: RegExp, names: readonly string[]) {
+  return tokens.some((token, index) => {
+    if (!from.test(token)) return false;
+    const [two, one] = [tokens[index - 2], tokens[index - 1]];
+    if (one === "(") return two === "import" || two === "require";
+    if (one !== "from") return false;
+    // `* as sdk from`, `export * from`.
+    if (two === "*" || tokens[index - 4] === "*") return true;
+    const open = tokens.lastIndexOf("{", index);
+    const handed = tokens.slice(open, index);
+    return tokens[open - 1] === "export" && names.some((name) => handed.includes(name));
+  });
+}
+
 /** The fields of an object written as `{ orderId: z.string() }`; none when it is written otherwise. */
 export function fieldsOf(content: readonly string[]) {
   if (content[0] !== "{") return undefined;

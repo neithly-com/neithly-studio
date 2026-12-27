@@ -253,4 +253,14 @@ describe("tables matched to what an extension asks", () => {
     const first = matchTables(files(), [people([], {})]).files[0]!.text;
     expect(codes({ table: { name: "teams" } }, [[TABLE_TYPES_PATH, first]])).toEqual(["typeTaken"]);
   });
+
+  it.each(["users", "acme--login:owners"])(
+    "refuses two tables at once for %s, made for one",
+    (type) => {
+      const both = ["clients", "teams"].map((name) => people([], {}, { type, table: { name } }));
+      const result = matchTables(files(), both);
+      expect(result.files).toEqual([]);
+      expect(result.problems).toEqual([{ code: "typeTaken", type: "Users", table: "clients" }]);
+    },
+  );
 });

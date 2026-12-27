@@ -1,5 +1,5 @@
 import type { Lock } from "./lock";
-import { importsOf, placedTokens, tokensOf } from "./source-tokens";
+import { importsOf, placedTokens, takenOtherwise, tokensOf } from "./source-tokens";
 
 /**
  * The services an extension asks of the project (ADR 0104), read from its text without running it:
@@ -51,19 +51,7 @@ const SDK_NAME = /^"(?:@neithly-com\/sdk|@repo\/extension-sdk)"$/;
  */
 export function sdkImportProblem(file: string, text: string): string | undefined {
   if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file)) return undefined;
-  const tokens = tokensOf(text);
-  const hidden = tokens.some((token, index) => {
-    if (!SDK_NAME.test(token)) return false;
-    const [two, one] = [tokens[index - 2], tokens[index - 1]];
-    // `import("…")`, `require("…")`.
-    if (one === "(") return two === "import" || two === "require";
-    if (one !== "from") return false;
-    // `* as sdk from`, `export * from`.
-    if (two === "*" || tokens[index - 4] === "*") return true;
-    const open = tokens.lastIndexOf("{", index);
-    const names = tokens.slice(open, index);
-    return tokens[open - 1] === "export" && SERVICES.some((service) => names.includes(service));
-  });
+  const hidden = takenOtherwise(tokensOf(text), SDK_NAME, SERVICES);
   return hidden
     ? `${file}: it takes the SDK whole or hands a service on; write import { email } from "@neithly-com/sdk" in each file that uses it`
     : undefined;

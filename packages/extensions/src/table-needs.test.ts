@@ -112,6 +112,31 @@ import { text } from "drizzle-orm/pg-core";\n`;
     ]);
   });
 
+  it.each([
+    ['import * as t from "@neithly-com/sdk/table";\nt.users.with({});', "whole or hands it on"],
+    ['export { users } from "@neithly-com/sdk/table";', "whole or hands it on"],
+    ['import { users } from "@neithly-com/sdk/table";\nusers.with<{}>({});', "users.with({ … })"],
+    ['import { users } from "@neithly-com/sdk/table";\nexport { users };', "users.with({ … })"],
+    [
+      'import { tableType } from "@neithly-com/sdk/table";\nconst t = tableType;',
+      "are only called",
+    ],
+  ])("refuses to ask in a way it does not read: %s", (text, said) => {
+    expect(tableNeedsOf({ "src/a.ts": text }).problems).toEqual([expect.stringContaining(said)]);
+  });
+
+  it("refuses a table that points at a person through a file that hands them on", () => {
+    const from = (file: string) => ({
+      "src/people.ts": PEOPLE,
+      "src/index.ts": 'export { people } from "./people";',
+      "src/a.table.ts": `import { people } from "${file}";\nexport const a = { owner: people.link() };`,
+    });
+    expect(tableNeedsOf(from("./people")).problems).toEqual([]);
+    expect(tableNeedsOf(from("./index")).problems).toEqual([
+      "src/a.table.ts: import people from the file that makes it, not from one that hands it on",
+    ]);
+  });
+
   it("refuses one name asked in two ways, and takes it asked twice the same", () => {
     const other = PEOPLE.replace("ignoreCase: true", "optional: true");
     expect(tableNeedsOf({ "src/a.ts": PEOPLE, "src/b.ts": PEOPLE }).problems).toEqual([]);

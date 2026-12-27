@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { fieldsOf, importedFile, importsOf, partsIn, stringOf, tokensOf } from "./source-tokens";
+import { unreadAsks } from "./unread-asks";
 
 /**
  * What an extension asks of the tables of a project (ADR 0100), read from its text without running
@@ -104,8 +105,9 @@ export type BroughtType = AskedColumns & { label: string; unique: boolean };
 export const filesRead = (files: Readonly<Record<string, string>>) =>
   Object.entries(files).flatMap(([file, text]) => {
     if (!file.endsWith(".ts") || file.endsWith(".test.ts")) return [];
-    const { names, rest } = importsOf(tokensOf(text));
-    return [{ file, names, rest, sdk: sdkNames(names) }];
+    const tokens = tokensOf(text);
+    const { names, rest } = importsOf(tokens);
+    return [{ file, tokens, names, rest, sdk: sdkNames(names) }];
   });
 
 /** What each file calls the tables it can point at, for the columns that hold an identifier. */
@@ -135,7 +137,9 @@ export function tableNeedsOf(files: Readonly<Record<string, string>>): {
 
   const types: BroughtType[] = [];
   const users: AskedColumns[] = [];
-  for (const { file, names, rest, sdk } of read) {
+  for (const each of read) {
+    const { file, names, rest, sdk } = each;
+    problems.push(...unreadAsks(each, targets));
     const columnsOf = (object: readonly string[] | undefined) => {
       const fields = object && fieldsOf(object);
       if (!fields) {
