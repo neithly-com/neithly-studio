@@ -8,7 +8,7 @@ const MAX_COMMITS = 100;
 
 /**
  * The version of an extension before the one in `folder`, read from the git history of its
- * manifest: its plans, and the tables they name. Undefined with no git, or no other version there.
+ * manifest: its plans, its tables, its events and its workflows. Undefined with no git, or no other version there.
  */
 export async function previousVersion(folder: string, version: unknown) {
   const git = async (...args: string[]) =>
@@ -34,7 +34,10 @@ export async function previousVersion(folder: string, version: unknown) {
       const listed = await git("ls-tree", "-r", "-z", "--name-only", commit, "--", ".");
       const read = listed
         .split("\0")
-        .filter((path) => /^plans\/[^/]+\.json$/.test(path) || path.endsWith(".table.ts"));
+        .filter(
+          (path) =>
+            /^plans\/[^/]+\.json$/.test(path) || /\.(?:table|event|workflow)\.ts$/.test(path),
+        );
       const files = await Promise.all(read.map(async (path) => [path, await show(path)] as const));
       return { version: before, files: Object.fromEntries(files) };
     }

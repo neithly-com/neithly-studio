@@ -25,7 +25,6 @@ import {
   lockSource,
   askedBy,
   catalogOf,
-  planInstallSet,
   planOverrides,
   planRemoveSet,
   planServices,
@@ -82,6 +81,7 @@ import type {
 import { type ApiEnv, ENV } from "#src/env";
 import { GitHub } from "#src/extensions/github";
 import { type Listed, MarketplaceService } from "#src/extensions/marketplace.service";
+import { planMerged } from "#src/extensions/plan-merged";
 import { planDefaultOf, planSettingsOf } from "#src/extensions/plan-settings";
 import { sdkFiles } from "#src/extensions/sdk-files";
 import { ApplicationsService } from "#src/projects/applications.service";
@@ -1211,10 +1211,17 @@ export class ProjectExtensionsService {
     const usedInProject = await this.packagesInUse(projectId, body.branch, lock, asked);
     const tableInProject = await this.projectTables(projectId, body.branch, lock, installs, reader);
     for (const install of installs) Object.assign(install, { usedInProject, tableInProject });
-    const result: InstallResult = planInstallSet(installs, {
-      allowDeclared: body.allowDeclared === true,
-      ...(body.services ? { services: body.services } : {}),
-      ...(body.allow ? { allows: body.allow } : {}),
+    const { result, conflicts } = await planMerged({
+      installs,
+      project,
+      reader,
+      head: (path) => this.read(projectId, body.branch, path),
+      options: {
+        allowDeclared: body.allowDeclared === true,
+        ...(body.services ? { services: body.services } : {}),
+        ...(body.allow ? { allows: body.allow } : {}),
+      },
+      merge: (texts) => this.executor.mergeTexts(projectId, texts),
     });
     if (unread.length > 0) {
       result.problems.push(
@@ -1225,15 +1232,6 @@ export class ProjectExtensionsService {
       );
       // They announce the replacement this refusal prevents.
       result.warnings = [];
-    }
-    // Both the person and the new version changed these: merged as git does, in conflict markers
-    // where they touch the same lines, to solve in the editor before the branch is merged.
-    const conflicts: string[] = [];
-    for (const merge of result.merges) {
-      const merged = await this.executor.mergeTexts(projectId, merge);
-      if (merged.conflicts > 0) conflicts.push(merge.path);
-      const change = result.changes.find((each) => each.path === merge.path);
-      if (change) change.content = merged.content;
     }
     if (result.problems.length === 0) {
       for (const each of slugs) {

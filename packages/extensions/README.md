@@ -41,8 +41,12 @@ extension (ADR 0036):
   breaks its shape is refused, and one that drops it keeps its file in `kept/` of the package while
   `eventUsers`, given by the API, names a file that uses it, or does not know.
   Its workflows are handed to the engine by that list too. `workflow-files.ts` reads what starts each, and the
-  keys of its steps; no kind declares `workflow.definitions@1` yet, so they are refused at the install (#1940),
-  but where a test calls `withWorkflowsPoint` of `fixtures`.
+  keys of its steps; no kind declares `workflow.definitions@1` yet, so they are refused at the install,
+  but where a test calls `withWorkflowsPoint` of `fixtures`: the preview has to say what starts by itself first (#1939).
+
+  An update keeps the code of the runs under way: `workflow-versions.ts` tells whether a run goes on with the new
+  code, `keep-runs.ts` sets the numbers and keeps the old files in `kept/<name>.v<N>/`, and
+  `planEditedRuns` does it for a file edited by hand. The numbers are in the lock, and stay there after a removal.
   `planRemove` is the reverse, but for the tables: kept in `packages/db/src/kept/<key>/` unless
   asked, so that the next migration drops nothing.
   `planOverrides` writes the overrides of its routes, in the lock file and the lists of the apps,
@@ -53,6 +57,7 @@ extension (ADR 0036):
   socket of its kind (`sockets/`): a kind with points needs one. Two extensions of an application
   cannot answer the same route. A hook gives its extension what the point asks of the project: the
   packages of the framework and a `tsconfig.json`. `pluggedHooks` says who runs before and after it.
+
 - `@repo/extensions/runtime-files`: the files of `packages/extension-sdk` a project receives, Node only.
 - `@repo/extensions/fixtures`: a folder of extensions as an import leaves them, for the tests.
 - `@repo/extensions/build`: the plans of a module (`buildPlans`), one per combination of its
