@@ -91,7 +91,12 @@ export function declarationsOf(text: string): Declaration[] {
     if (!isFunction && !VALUES.has(token) && !TYPES.has(token)) continue;
     if (token === "const" && tokens[index + 1] === "enum") continue;
     let start = index;
-    while (/^(export|default|async|declare|abstract|const)$/.test(tokenAt(start - 1))) start -= 1;
+    while (
+      tokens[start] !== "export" &&
+      /^(export|default|async|declare|abstract|const)$/.test(tokenAt(start - 1))
+    ) {
+      start -= 1;
+    }
     const words = tokens.slice(start, index);
     const at = tokens[index + 1] === "*" ? index + 2 : index + 1;
     if (VALUES.has(token) && OPEN.has(tokenAt(at))) {
