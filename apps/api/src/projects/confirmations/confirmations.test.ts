@@ -66,6 +66,9 @@ describe("the requests of an API key", () => {
     ]);
     as({ id: OTHER });
     expect(await waiting()).toEqual([]);
+    // The same account, that no longer reaches the project.
+    as({ role: "developer" });
+    expect(await waiting()).toEqual([]);
   });
 
   it("makes the merge once authorised, and tells the assistant", async () => {
@@ -122,6 +125,11 @@ describe("the requests of an API key", () => {
     asPerson();
     expect(await waiting()).toEqual([]);
     expect(head("dev")).toBe(before);
+    // Past the time it would have waited, the person may be asked again.
+    asKey();
+    later(16);
+    const { body: again } = await on.merge("work", "dev", { askConfirmation: true }).expect(409);
+    expect(again.confirmationId).not.toBe(id);
   });
 
   it("ends after 15 minutes", async () => {
@@ -248,7 +256,8 @@ describe("the requests of an API key", () => {
     });
     const { body: done } = await answer(body.confirmationId, "authorize").expect(200);
     expect(done).toMatchObject({ state: "done", result: { jobId: expect.any(String) } });
-    expect(executor.deploysAnyway.at(-1)).toBe(true);
+    // For that commit alone: the executor holds one made since.
+    expect(executor.deploysAnyway.at(-1)).toBe(head("dev"));
   });
 
   it("keeps a protected environment out of reach, asked or not", async () => {

@@ -150,7 +150,7 @@ export class DevService {
       again = false,
     }: {
       change?: (tx: Tx) => Promise<unknown>;
-      anyway?: boolean | undefined;
+      anyway?: boolean | string | undefined;
       /** This deploy already makes up for one that was not written: it asks for no other. */
       again?: boolean | undefined;
     } = {},
@@ -268,7 +268,7 @@ export class DevService {
    */
   async redeploy(
     projectId: string,
-    { branch, anyway, again }: { branch?: string; anyway?: boolean; again?: boolean } = {},
+    { branch, anyway, again }: { branch?: string; anyway?: boolean | string; again?: boolean } = {},
   ) {
     return this.deploys.run(projectId, async () => {
       const plan = await this.db.transaction(async (tx) => {
@@ -384,9 +384,9 @@ export class DevService {
     { anyway, key }: { anyway: boolean; key?: KeyUse | undefined },
   ) {
     await devEnvironmentOf(this.db, projectId, environmentId);
+    let past: boolean | string = anyway;
     if (key && anyway) {
-      // Read before: the executor answers a deploy with its job queued, and holds it afterwards. A
-      // commit made between this and the deploy goes with it: the executor takes the head.
+      // Read before: the executor answers a deploy with its job queued, and holds it afterwards.
       const { branch, head, job } = await this.state(projectId, environmentId);
       const held = job?.held !== undefined && job.commit === head;
       this.keyWarnings.hold(
@@ -396,10 +396,10 @@ export class DevService {
         },
         key,
       );
+      // The commit the person read, and no other: one made since is held by the executor.
+      past = key.authorised !== undefined && head !== null && head;
     }
-    const job = await this.redeploy(projectId, {
-      anyway: anyway && (key === undefined || key.authorised !== undefined),
-    });
+    const job = await this.redeploy(projectId, { anyway: past });
     if (!job) throw missing("notDeployedByTool");
     return job;
   }

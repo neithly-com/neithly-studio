@@ -173,22 +173,24 @@ export class Confirmations {
 
   /**
    * Keeps a request. The same one asked again is the one already there while it waits or is being
-   * done, and once refused: a person who said no is not asked in a loop.
+   * done, and once refused, for as long as it would have waited: a person who said no is not asked
+   * in a loop.
    */
   private keep(asked: Pick<Kept, "projectId" | "accountId" | "keyName" | "held" | "run">) {
     for (const [id, one] of this.kept) if (ended(one)) this.kept.delete(id);
+    const askedAt = Date.now();
     const all = [...this.kept.values()];
     const mine = all.filter((one) => one.accountId === asked.accountId);
     const same = mine.find(
       (one) =>
         one.projectId === asked.projectId &&
-        ["waiting", "running", "refused"].includes(stateOf(one)) &&
+        (one.state === "running" || one.expiresAt > askedAt) &&
+        ["waiting", "running", "refused"].includes(one.state) &&
         isDeepStrictEqual(one.held, asked.held),
     );
     if (same) return same;
     if (mine.length >= MOST_OF_ACCOUNT) this.makeRoom(mine);
     if (this.kept.size >= MOST) this.makeRoom(all);
-    const askedAt = Date.now();
     const one: Kept = {
       ...asked,
       id: randomUUID(),

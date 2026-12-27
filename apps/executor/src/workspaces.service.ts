@@ -2552,12 +2552,12 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const built = config;
     let held: string | undefined;
     try {
-      held = anyway ? undefined : await this.heldBack(projectId, built);
+      held = anyway === true ? undefined : await this.heldBack(projectId, built);
     } catch (error) {
       // What git could not say here, the checkout says as its own failure.
       this.logger.warn(`Migrations of ${projectId} not read: ${(error as Error).message}`);
     }
-    if (held !== undefined) {
+    if (held !== undefined && held !== anyway) {
       holdDeploy(job, held);
       return;
     }
