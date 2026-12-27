@@ -27,6 +27,7 @@ describe("the rows of a picker (#2262)", () => {
   });
 
   it("refuses the people of the project with a table beside it, and any other tool", () => {
+    expect(read({ tool: "people", table: "members", label: "name" }).problems).not.toEqual([]);
     expect(read({ tool: "people", table: "members" }).problems).not.toEqual([]);
     expect(read({ tool: "teams" }).problems).not.toEqual([]);
   });

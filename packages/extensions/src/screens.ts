@@ -350,7 +350,7 @@ const columnName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/);
  */
 const pickedRows = z.union([
   z.strictObject({ tool: z.literal("people") }),
-  z.object({
+  z.strictObject({
     table: columnName,
     /** The column that names a row: it is searched, and it may not be secret or private. */
     label: columnName,
