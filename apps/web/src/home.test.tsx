@@ -411,7 +411,9 @@ describe("the projects of the home page", () => {
 describe("the list view (PRJ-1)", () => {
   /** The names of the rows shown, in their order. */
   const rows = () =>
-    [...document.querySelectorAll("main [role=rowheader] > div a")].map((link) => link.textContent);
+    [...document.querySelectorAll("main :is([role=rowheader], th[scope=row]) > div a")].map(
+      (link) => link.textContent,
+    );
 
   it("shows the projects as rows beside the cards, and keeps the choice", async () => {
     const screen = await renderApp("/");
