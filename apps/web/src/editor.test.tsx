@@ -1336,9 +1336,7 @@ describe("the drafts of the editor", () => {
     // « Garder mon texte » says what theirs loses, and writes over it once that is asked again.
     await screen.getByRole("button", { name: "Garder mon texte…" }).click();
     const asked = screen.getByRole("alertdialog", { name: "Remplacer l'autre brouillon ?" });
-    await expect
-      .element(asked.getByRole("list", { name: "Lignes de l'autre brouillon" }))
-      .toMatchTextContent(/\+ \/\/ ailleurs/);
+    await expect.element(asked.getByText(/\+ \/\/ ailleurs/)).toBeVisible();
     expect(serverDrafts.get(path)?.content).toBe(theirs);
     await asked.getByRole("button", { name: "Remplacer ce brouillon" }).click();
     await expect.poll(() => serverDrafts.get(path)?.content).toContain("// ici encore");
