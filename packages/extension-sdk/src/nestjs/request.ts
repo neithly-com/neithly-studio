@@ -28,7 +28,7 @@ function headersOf(request: IncomingMessage) {
  * a part of it is in `baseUrl`. A slash at the end changes no route: it is left out.
  */
 export function requestOf(request: Request): ExtensionRequest {
-  const path = `${request.baseUrl ?? ""}${request.path ?? (request.url ?? "/").split("?")[0]!}`;
+  const path = `${request.baseUrl ?? ""}${request.path ?? (request.url ?? "/").split("?")[0] ?? ""}`;
   return {
     method: request.method ?? "GET",
     path: path.replace(/(?<=.)\/$/, ""),

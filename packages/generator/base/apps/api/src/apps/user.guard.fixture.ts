@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 
 import { Controller, Get, type INestApplication } from "@nestjs/common";
-import { authUsersTable, type Db } from "@repo/db";
+import { authUsersTable, type Db, type Role } from "@repo/db";
 import { eq, like } from "drizzle-orm";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach } from "vitest";
@@ -10,13 +10,6 @@ import { afterAll, beforeAll, beforeEach } from "vitest";
 import { Caller, type CurrentUser, ForUser, People } from "#src/apps/user.guard";
 import { DB } from "#src/database";
 import { startApp } from "#src/testing";
-
-/**
- * Roles of the tests: those of the project are its own, and there may be none. A file of tests gives
- * them to `@repo/db` with `vi.mock`, which Vitest reads in that file alone.
- */
-export const MANAGER = "test-manager" as never;
-export const SELLER = "test-seller" as never;
 
 /** The people of a file of tests, apart from any other in the database of the tests. */
 const FILE = randomUUID().slice(0, 8);
@@ -41,12 +34,18 @@ export const extensions = {
 };
 
 /** The core of the permissions, when a test installs it: what it says by person. */
-export const core = {
-  roles: new Map<string, string | null>(),
+export const core: {
+  roles: Map<string, string | null>;
+  down: boolean;
+  installed: boolean;
+  clearing: "up" | "down";
+  /** How long the core takes to clear, so that two calls at once overlap. */
+  clearMs: number;
+} = {
+  roles: new Map(),
   down: false,
   installed: false,
-  clearing: "up" as "up" | "down",
-  /** How long the core takes to clear, so that two calls at once overlap. */
+  clearing: "up",
   clearMs: 0,
 };
 Object.assign(extensions, {
@@ -68,55 +67,63 @@ Object.assign(extensions, {
   },
 });
 
-@Controller("probe")
-class ProbeController {
-  @Get("anyone")
-  @ForUser()
-  anyone(@Caller() currentUser: CurrentUser) {
-    return currentUser;
-  }
-
-  @Get("manager")
-  @ForUser({ roles: [MANAGER] })
-  manager(@Caller() currentUser: CurrentUser) {
-    return currentUser;
-  }
-
-  @Get("either")
-  @ForUser({ roles: [MANAGER, SELLER] })
-  either() {
-    return {};
-  }
-
-  @Get("unguarded")
-  unguarded(@Caller() currentUser: CurrentUser) {
-    return currentUser;
-  }
-}
-
-@Controller("probe-managers")
-@ForUser({ roles: [MANAGER] })
-class ManagersController {
-  @Get()
-  all() {
-    return {};
-  }
-
-  @Get("restated")
-  @ForUser()
-  restated() {
-    return {};
-  }
-}
-
 export let app: INestApplication;
 export let db: Db;
 
+/**
+ * Controllers whose routes ask for each kind of caller. The file of tests gives the roles, and has `@repo/db` say them with `vi.mock`, which Vitest reads in that file alone:
+ * those of the project are its own, and there may be none.
+ */
+export function probesOf({ manager, seller }: { manager: Role; seller: Role }) {
+  @Controller("probe")
+  class ProbeController {
+    @Get("anyone")
+    @ForUser()
+    anyone(@Caller() currentUser: CurrentUser) {
+      return currentUser;
+    }
+
+    @Get("manager")
+    @ForUser({ roles: [manager] })
+    forManager(@Caller() currentUser: CurrentUser) {
+      return currentUser;
+    }
+
+    @Get("either")
+    @ForUser({ roles: [manager, seller] })
+    either() {
+      return {};
+    }
+
+    @Get("unguarded")
+    unguarded(@Caller() currentUser: CurrentUser) {
+      return currentUser;
+    }
+  }
+
+  @Controller("probe-managers")
+  @ForUser({ roles: [manager] })
+  class ManagersController {
+    @Get()
+    all() {
+      return {};
+    }
+
+    @Get("restated")
+    @ForUser()
+    restated() {
+      return {};
+    }
+  }
+
+  return [ProbeController, ManagersController];
+}
+
 /** Starts the application before the tests of the file that asks for it, and stops it after. */
-export function startProbes() {
+export function startProbes(controllers: ReturnType<typeof probesOf>) {
   beforeAll(async () => {
     app = await startApp({
-      controllers: [ProbeController, ManagersController],
+      controllers,
       // Not by the token of the runtime: a project with an extension has the real one there.
       override: (builder) =>
         builder

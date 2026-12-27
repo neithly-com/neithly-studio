@@ -11,16 +11,18 @@ import {
   db,
   extensions,
   id,
-  MANAGER,
   personOf,
+  probesOf,
   startProbes,
 } from "#src/apps/user.guard.fixture";
 
-vi.mock("@repo/db", async (original) => ({
-  ...(await original()),
-  ROLES: ["test-manager", "test-seller"],
+/** Roles of the tests: those of the project are its own, and there may be none. */
+const { MANAGER, SELLER } = vi.hoisted(() => ({
+  MANAGER: "test-manager" as never,
+  SELLER: "test-seller" as never,
 }));
-startProbes();
+vi.mock("@repo/db", async (original) => ({ ...(await original()), ROLES: [MANAGER, SELLER] }));
+startProbes(probesOf({ manager: MANAGER, seller: SELLER }));
 
 describe("with the people in a table of the project (ADR 0100)", () => {
   /** The table of type Users, as the runtime of the extensions reads it. */

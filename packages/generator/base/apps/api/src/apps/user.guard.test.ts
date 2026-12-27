@@ -1,4 +1,5 @@
 import { authUsersTable } from "@repo/db";
+import { eq } from "drizzle-orm";
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,18 +11,21 @@ import {
   core,
   db,
   id,
-  MANAGER,
   personOf,
-  SELLER,
   set,
+  probesOf,
   startProbes,
 } from "#src/apps/user.guard.fixture";
+import { startApp } from "#src/testing";
 
-vi.mock("@repo/db", async (original) => ({
-  ...(await original()),
-  ROLES: ["test-manager", "test-seller"],
+/** Roles of the tests: those of the project are its own, and there may be none. */
+const { MANAGER, SELLER } = vi.hoisted(() => ({
+  MANAGER: "test-manager" as never,
+  SELLER: "test-seller" as never,
 }));
-startProbes();
+vi.mock("@repo/db", async (original) => ({ ...(await original()), ROLES: [MANAGER, SELLER] }));
+const controllers = probesOf({ manager: MANAGER, seller: SELLER });
+startProbes(controllers);
 
 describe("a route for a signed-in user", () => {
   it("gives the caller to the route, known at their first call and without a role", async () => {
@@ -130,7 +134,7 @@ describe("what never lets a call through", () => {
 
   it("a module that fails, or a project where none is installed", async () => {
     await call("anyone", `broken ${id("ada")}`).expect(500);
-    const bare = await startApp({ controllers: [ProbeController] });
+    const bare = await startApp({ controllers });
     await call("anyone", `basic ${id("ada")}`, bare).expect(401);
     await bare.close();
   });
