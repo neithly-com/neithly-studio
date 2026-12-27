@@ -4,6 +4,9 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { useReadBranchProtection } from "#src/api/generated/api";
 import type { Project, Repository } from "#src/api/generated/api.schemas";
+import { Cell, HeadCell, RowHead } from "#src/components/table/cells";
+import { TableFrame } from "#src/components/table/table-frame";
+import { CutText } from "#src/components/ui/cut-text";
 import { textLink } from "#src/components/ui/text-link";
 import { WritersOnly } from "#src/components/writers-only";
 import { environmentSettingsLink } from "#src/lib/links";
@@ -32,47 +35,46 @@ export function EnvironmentBranches({
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className="flex flex-col gap-2 rounded-xl border bg-card p-4"
+      // The ground of the card, for the frozen column, the titles and the fade of the table in it.
+      className="flex flex-col gap-2 rounded-xl border bg-card p-4 [--table-bg:var(--card)]"
     >
       <h2 id={`${id}-title`} className="text-base font-semibold">
         {t("branches.ofEnvironments")}
       </h2>
-      {/* At 320 px, its four columns hold beside each other with these gaps: what the host says goes under the tool's own answer, not in a column. */}
-      <table aria-labelledby={`${id}-title`} className="w-full text-sm">
-        <thead className="text-left text-xs text-muted-foreground">
+      <TableFrame label={t("branches.ofEnvironments")} room="content" firstWidth="11rem">
+        <thead>
           <tr>
-            <th className="py-1 pr-2 font-medium">{t("common:words.environment")}</th>
-            <th className="py-1 pr-2 font-medium">{t("common:fields.branch")}</th>
-            <th className="py-1 pr-2 font-medium">{t("branches.protected")}</th>
-            <th className="py-1 font-medium">
+            <HeadCell frozen>{t("common:words.environment")}</HeadCell>
+            <HeadCell className="min-w-44">{t("common:fields.branch")}</HeadCell>
+            <HeadCell className="min-w-52">{t("branches.protected")}</HeadCell>
+            <HeadCell>
               <span className="sr-only">{t("branches.setting")}</span>
-            </th>
+            </HeadCell>
           </tr>
         </thead>
-        <tbody className="divide-y">
+        <tbody>
           {project.environments.map((environment) => (
             <tr key={environment.id}>
-              <td className="py-1.5 pr-2">{environment.name}</td>
-              <td className="py-1.5 pr-2 font-mono">
+              <RowHead className="align-top">{environment.name}</RowHead>
+              <Cell className="align-top">
                 {environment.branch === null ? (
                   <span className="text-muted-foreground">—</span>
                 ) : (
-                  <span>{environment.branch}</span>
+                  <CutText title={environment.branch} className="block max-w-64 truncate font-mono">
+                    {environment.branch}
+                  </CutText>
                 )}
                 {environment.branch !== null &&
                   names !== null &&
                   !names.has(environment.branch) && (
-                    <>
-                      {" "}
-                      <span className="font-sans text-xs text-muted-foreground">
-                        {PROMOTED.has(environment.slug)
-                          ? t("branches.absentUntilMerge")
-                          : t("branches.absent")}
-                      </span>
-                    </>
+                    <span className="block text-xs text-muted-foreground">
+                      {PROMOTED.has(environment.slug)
+                        ? t("branches.absentUntilMerge")
+                        : t("branches.absent")}
+                    </span>
                   )}
-              </td>
-              <td className="py-1.5 pr-2">
+              </Cell>
+              <Cell className="align-top">
                 {environment.protected ? t("common:yes") : t("common:no")}
                 <ProtectedAtHost
                   project={project}
@@ -84,8 +86,8 @@ export function EnvironmentBranches({
                     names?.has(environment.branch) === true
                   }
                 />
-              </td>
-              <td className="py-1.5 text-right">
+              </Cell>
+              <Cell className="text-right align-top whitespace-nowrap">
                 <WritersOnly>
                   <Link
                     {...environmentSettingsLink({
@@ -102,11 +104,11 @@ export function EnvironmentBranches({
                     />
                   </Link>
                 </WritersOnly>
-              </td>
+              </Cell>
             </tr>
           ))}
         </tbody>
-      </table>
+      </TableFrame>
       <WritersOnly>
         <p className="text-xs text-muted-foreground">{t("branches.hint")}</p>
       </WritersOnly>
