@@ -271,8 +271,10 @@
       "stay_update": "You can stay on the current version: nothing is written.",
       "why_remove": "This project has the prefix {{prefix}}: once the extension is removed, the routes of the other extensions answer under it. The applications that call them must change their address.",
       "why_routes": "This project has the prefix {{prefix}}: once the routes are changed, the routes of all its extensions answer under it. The applications that call them must change their address.",
+      "why_settings": "This project has the prefix {{prefix}}: once the settings are changed, the routes of all its extensions answer under it. The applications that call them must change their address.",
       "stay_remove": "You can give up: nothing is written until you confirm.",
       "stay_routes": "You can give up: nothing is written until you confirm.",
+      "stay_settings": "You can give up: nothing is written until you confirm.",
       "unchecked": "The change of address of the other extensions could not be checked."
     },
     "baseExample": "Example: {{route}}"

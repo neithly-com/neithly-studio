@@ -173,6 +173,29 @@ describe("what a change of settings takes out", () => {
     await expect.element(lost).not.toBeInTheDocument();
   });
 
+  it("says beside it which routes change address, once the runtime is written again", async () => {
+    worker.use(
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({
+          ...planOf(false),
+          globalPrefix: "/api",
+          addressChanges: [
+            { extension: "Stripe", routes: 3, before: "/stripe", after: "/api/stripe" },
+          ],
+        }),
+      ),
+    );
+    const screen = await renderApp(`/extensions/${AUTH}?project=boutique&tab=settings`);
+    await screen.getByRole("switch", { name: "Mot de passe oublié" }).click();
+    await expect
+      .element(screen.getByText("L'adresse des routes de 1 extension change"))
+      .toBeVisible();
+    await expect.element(screen.getByText(/une fois les réglages changés/)).toBeVisible();
+    await expect
+      .element(screen.getByRole("row", { name: /Stripe · 3 routes/ }))
+      .toMatchTextContent(/\/stripe.*\/api\/stripe/);
+  });
+
   it("is listed under the settings of the window, with no step on a new version", async () => {
     const screen = await renderApp(`/extensions?project=boutique&extension=${AUTH}`);
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
