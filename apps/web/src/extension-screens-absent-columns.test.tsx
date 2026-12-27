@@ -100,7 +100,7 @@ const screens = (installed: boolean) => ({
 
 let installed = false;
 
-const worker = mockApi(
+mockApi(
   http.get("*/projects", () => HttpResponse.json({ projects: [project] })),
   http.get("*/projects/:projectId/repository", () => HttpResponse.json(repository)),
   http.get("*/projects/:projectId/extension-screens", () => HttpResponse.json(screens(installed))),
