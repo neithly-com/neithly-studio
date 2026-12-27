@@ -139,18 +139,20 @@ export function ActivityMenu() {
   if (items.size === 0) return null;
   return (
     <PopoverRoot open={open} onOpenChange={(next) => (next ? update({ shown: true }) : closeAll())}>
-      {/* One width, whatever runs: what is beside it never moves under the pointer. */}
+      {/* One width, whatever runs: what is beside it never moves under the pointer. On a phone, a
+          quiet button is its icon alone (its name stays for a screen reader): the bar has no room
+          for a word more, and the help of the page took the last pixels of its crumbs. */}
       <Popover.Trigger
         ref={trigger}
         data-activity=""
-        className={cn(badgeClassName(tone, true), "min-w-30 justify-center tabular-nums")}
+        className={cn(badgeClassName(tone, true), "justify-center tabular-nums sm:min-w-30")}
       >
         {running > 0 ? (
           <LoaderCircle aria-hidden className="animate-spin" />
         ) : (
           <Activity aria-hidden />
         )}
-        <span>{name}</span>
+        <span className={cn(problems === 0 && running === 0 && "max-sm:sr-only")}>{name}</span>
       </Popover.Trigger>
       <PopoverPopup
         label={t("activity.header")}
