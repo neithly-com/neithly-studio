@@ -17,14 +17,22 @@ PDF_VERSION="Release 2026.12.27" pnpm pdf
 ```
 
 The version on the cover is the last tag (`git describe`), or `PDF_VERSION`. `CHROMIUM_PATH` points
-to another Chromium than the one Playwright downloads. Run `pnpm pdf` again for each release and attach the files
-to the GitHub Release.
+to another Chromium than the one Playwright downloads.
 
 How it works: `scripts/pdf/build.ts` reads `manual.json`, renders each page with `react-markdown` and
 `remark-gfm` (the Markdown of the console), adds the cover, the contents and the stylesheet
 `scripts/pdf/style.css`, and prints it with Chromium. The fonts are those of the console (Geist). The
 contents give the page of each chapter: each chapter is printed alone to count its pages, and the total
 is checked against the whole PDF.
+
+## Release
+
+The release makes the manuals and attaches them to its GitHub Release (`.github/workflows/manuals.yml`,
+called by `release.yml`): nobody runs `pnpm pdf` for a release. A failure of that job does not stop
+the release; run the job again alone ("Re-run failed jobs"), or start **Manuals** by hand from Actions,
+which only keeps the PDFs as artifacts. The same workflow runs on a pull request that touches
+`docs/pdf`, `scripts/pdf` or itself, so a broken page shows before the release. The README links
+`releases/latest/download/neithly-studio-architecture.pdf`, which always leads to the newest release.
 
 ## Write a page
 

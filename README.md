@@ -69,14 +69,15 @@ updates and backups, follow the [installation guide](docs/user/installation.md).
 
 ## Documentation
 
-| For                           | Read                                     |
-| ----------------------------- | ---------------------------------------- |
-| People who use the tool       | [User guide](docs/user/README.md)        |
-| People who work on the tool   | [Developer guide](docs/dev/README.md)    |
-| People who want to contribute | [CONTRIBUTING.md](CONTRIBUTING.md)       |
-| What comes next               | [ROADMAP.md](ROADMAP.md)                 |
-| Reporting a vulnerability     | [SECURITY.md](SECURITY.md)               |
-| How we treat each other       | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
+| For                           | Read                                                                                                                          |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| People who use the tool       | [User guide](docs/user/README.md)                                                                                             |
+| People who work on the tool   | [Developer guide](docs/dev/README.md)                                                                                         |
+| People who want to contribute | [CONTRIBUTING.md](CONTRIBUTING.md)                                                                                            |
+| How the tool is built (PDF)   | [Architecture manual](https://github.com/neithly-com/neithly-studio/releases/latest/download/neithly-studio-architecture.pdf) |
+| What comes next               | [ROADMAP.md](ROADMAP.md)                                                                                                      |
+| Reporting a vulnerability     | [SECURITY.md](SECURITY.md)                                                                                                    |
+| How we treat each other       | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)                                                                                      |
 
 ## Community
 
