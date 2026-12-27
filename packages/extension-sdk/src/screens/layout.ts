@@ -141,15 +141,18 @@ export function tabs(label: string, each: readonly Tab[], options: { extend?: Sl
 
 /**
  * The table the project marked with a type of the extension (`groups`), and the column that answers each
- * need asked of it, read only, each with a link to the Database screen.
+ * need asked of it, read only, each with a link to the Database screen. `extension` (a key) reads the
+ * type of another extension.
  */
 export const typedTable = (
   label: string,
   tableType: string,
   needs: readonly string[] = [],
+  extension?: string,
 ): Part => ({
   type: "typed-table",
   tableType,
+  ...(extension === undefined ? {} : { extension }),
   label,
   needs: [...needs],
 });
