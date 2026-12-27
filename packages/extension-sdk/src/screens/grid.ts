@@ -98,20 +98,29 @@ export function column(
 /** The rows of a grid: the tables of the project, or the rows of a list with an `id` and a `name`. */
 export type GridRows = ProjectTables | ListRef<Named>;
 
-function rowsOf(rows: GridRows) {
+/** Under the title of each row: the non-empty values at these paths of the row, joined by « · ». */
+export type RowSubtitle = readonly { path: string; text?: string }[];
+
+function rowsOf(rows: GridRows, subtitle?: RowSubtitle) {
   if ("tool" in rows) return { tool: rows.tool, extensionTables: rows.extensionTables };
   return {
     document: rows[DOCUMENT].file,
     path: dotted(rows),
     key: "id",
     title: "name",
+    ...(subtitle === undefined ? {} : { subtitle }),
   };
 }
 
-function table(rows: GridRows, columns: readonly Part[], more: object): Part {
+function table(
+  rows: GridRows,
+  columns: readonly Part[],
+  more: object,
+  subtitle?: RowSubtitle,
+): Part {
   const documents = "tool" in rows ? [] : [rows[DOCUMENT]];
   return made(
-    { type: "table", rows: rowsOf(rows), search: false, columns, ...more },
+    { type: "table", rows: rowsOf(rows, subtitle), search: false, columns, ...more },
     documents,
     columns,
   );
@@ -122,18 +131,25 @@ export type GridOptions = {
   rowTitle?: string;
   search?: boolean;
   legend?: readonly { text: string; tone?: Tone }[];
-  /** Under a row, where the code of the app checks it. Waits for the format to know it (#2071). */
+  /** For rows that are a list of a document: one muted line under each title. */
+  rowSubtitle?: RowSubtitle;
+  /** A last column, « Used by »: where the code of the app checks what each row names. */
   usedBy?: { title: string; tool: "permissions" };
 };
 
 /** A grid of fields: a row for each table (or each row of a list), the given columns across. */
 export function grid(rows: GridRows, options: GridOptions, columns: readonly Part[]): Part {
-  return table(rows, columns, {
-    search: options.search ?? false,
-    ...(options.rowTitle === undefined ? {} : { rowTitle: options.rowTitle }),
-    ...(options.legend === undefined ? {} : { legend: options.legend }),
-    ...(options.usedBy === undefined ? {} : { usedBy: options.usedBy }),
-  });
+  return table(
+    rows,
+    columns,
+    {
+      search: options.search ?? false,
+      ...(options.rowTitle === undefined ? {} : { rowTitle: options.rowTitle }),
+      ...(options.legend === undefined ? {} : { legend: options.legend }),
+      ...(options.usedBy === undefined ? {} : { usedBy: options.usedBy }),
+    },
+    options.rowSubtitle,
+  );
 }
 
 export type HeatStep = { max: number; tone: Tone; label: string; icon?: Icon };
