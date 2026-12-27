@@ -24,7 +24,12 @@ test("finds a package on npm, reads its page, adds it to the changes and takes i
     await expect(page.getByRole("heading", { name: /e2e-clean/ })).toBeVisible();
 
     await page.getByRole("button", { name: "Add to apps/api" }).click();
-    await expect(page.getByText("Added to your changes", { exact: false })).toBeVisible();
+    const done = page.getByText("Added to your changes", { exact: false });
+    const failed = page.getByText("The change failed");
+    // Either one, then the failure said in full: pnpm's own words are what a run has to show.
+    await expect(done.or(failed).first()).toBeVisible({ timeout: 60_000 });
+    expect(await failed.allTextContents()).toEqual([]);
+    await expect(done).toBeVisible();
     await expect(page.getByRole("button", { name: /Changes · 1/ })).toBeVisible();
 
     await page.getByRole("button", { name: "Cancel this change" }).click();
