@@ -14,7 +14,7 @@ type Typed = Extract<ExtensionScreenComponent, { type: "typed-table" }>;
  */
 export function TypedTableView({ component, where }: { component: Typed; where: Where }) {
   const { t, i18n } = useTranslation("screens");
-  const typed = useTypedTable(where, component.tableType);
+  const typed = useTypedTable(where, component.tableType, component.extension);
   const projects = useListProjects();
   const project = projects.data?.projects.find(
     (one) => one.id === where.projectId || one.slug === where.projectId,
@@ -54,7 +54,7 @@ export function TypedTableView({ component, where }: { component: Typed; where: 
         <ul className="flex flex-col gap-0.5">
           <li>{link(table.table)}</li>
           {component.needs.map((need) => {
-            const column = table.columns[where.extension]?.[need];
+            const column = table.columns[typed.owner]?.[need];
             return (
               <li key={need} className="flex gap-1.5">
                 <span className="text-muted-foreground">{typed.labels.get(need) ?? need}</span>

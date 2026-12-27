@@ -20,7 +20,11 @@ export function useProjectNames(
 ): string[] {
   const index = useIndexWithDrafts(where.projectId, where.branch, { enabled: from !== undefined });
   // Only the table the project marked with a type of the extension, when the field says so.
-  const typed = useTypedTable(where, from?.tool === "tables" ? from.type : undefined);
+  const typed = useTypedTable(
+    where,
+    from?.tool === "tables" ? from.type : undefined,
+    from?.tool === "tables" ? from.extension : undefined,
+  );
   if (from === undefined) return [];
   if (from.tool === "tables" && from.type !== undefined) {
     return typed.table === undefined ? [] : [typed.table.table];
