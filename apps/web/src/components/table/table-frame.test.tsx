@@ -132,7 +132,9 @@ describe("the frame of a table", () => {
     const table = container.querySelector("table");
     expect(table?.getAttribute("aria-rowcount")).toBe("4");
     expect(table?.getAttribute("aria-colcount")).toBe("5");
-    expect(table?.getAttribute("aria-label")).toBe("Rights");
+    // The name is said once: by the region when the frame scrolls, else by the table.
+    const named = container.querySelectorAll('[aria-label="Rights"]');
+    expect(named).toHaveLength(1);
   });
 });
 

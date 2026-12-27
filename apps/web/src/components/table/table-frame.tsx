@@ -116,7 +116,8 @@ export function TableFrame({
           )}
         >
           <table
-            aria-label={label}
+            // Named once: by the region when there is one, else by the table itself.
+            aria-label={overflowing ? undefined : label}
             aria-busy={busy || undefined}
             aria-rowcount={size ? size.rows + 1 : undefined}
             aria-colcount={size?.columns}

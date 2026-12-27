@@ -210,10 +210,9 @@ describe("a grid of fields with 20 roles", () => {
     const table = screen.getByRole("columnheader", { name: "Table" }).element();
     frame.scrollTop = 300;
     frame.scrollLeft = 500;
-    await new Promise((done) => setTimeout(done, 200));
-    const top = frame.getBoundingClientRect().top;
-    expect(Math.abs(head.getBoundingClientRect().top - top)).toBeLessThan(3);
-    expect(Math.abs(table.getBoundingClientRect().top - top)).toBeLessThan(3);
+    const top = () => frame.getBoundingClientRect().top;
+    await expect.poll(() => Math.abs(head.getBoundingClientRect().top - top())).toBeLessThan(3);
+    await expect.poll(() => Math.abs(table.getBoundingClientRect().top - top())).toBeLessThan(3);
   });
 
   it("says how many rows and columns the table has when it draws only a window", async () => {
