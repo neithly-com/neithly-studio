@@ -42,6 +42,7 @@ import {
   type Resolution,
   resolveInstall,
 } from "@repo/extensions/dependencies";
+import { elementViews } from "@repo/extensions/element-view";
 import { extensionSchema } from "@repo/extensions/extension";
 import { goneLabel } from "@repo/extensions/gone-names";
 import { messageText, saidOf } from "@repo/extensions/messages";
@@ -57,6 +58,7 @@ import {
   servicesAskedBy,
   unansweredIn,
 } from "@repo/extensions/services";
+import { sharingFiles } from "@repo/extensions/sharing";
 import { startProblems, startsOf } from "@repo/extensions/starts";
 import {
   ExtensionStore,
@@ -105,9 +107,12 @@ import {
 import { globalPrefixOf } from "./global-prefix";
 import {
   asksOfProject,
+  dropPeople,
   matchInstalled,
+  mayLeaveOut,
   realLinksIn,
   tableFiles,
+  warnOfSignIns,
   withoutMatches,
 } from "./table-matches";
 import { type ProjectRoute, takenByProject } from "./taken-routes";
@@ -146,7 +151,7 @@ export class ProjectExtensionsService {
 
   /** The modules installed on a branch of a project, from its lock file. */
   async list(projectId: string, branch: string): Promise<ProjectExtensions> {
-    const lock = await this.lockOf(projectId, branch);
+    const lock = await this.shownLock(projectId, branch);
     return {
       branch,
       extensions: Object.entries(lock.extensions).map(([slug, locked]) => ({
@@ -234,6 +239,7 @@ export class ProjectExtensionsService {
         files: [],
         tables: [],
         renamable: [],
+        elements: [],
         tableTypes: [],
         routes: plan.operations.flatMap((each) =>
           each.op === "route" ? [{ method: each.method, path: each.path }] : [],
@@ -301,6 +307,12 @@ export class ProjectExtensionsService {
           ? result.tables.map((table) => table.name)
           : plan.operations.flatMap((each) => (each.op === "table" ? [each.name] : [])),
       renamable: result.tables,
+      elements: elementViews({
+        plan,
+        optional: installed.extension.optional ?? [],
+        off: locked?.off ?? [],
+        read: (path) => readExtensionFile(installed, path),
+      }),
       tableTypes: work.tableTypes,
       routes: plan.operations.flatMap((each) =>
         each.op === "route" ? [{ method: each.method, path: each.path }] : [],
@@ -402,8 +414,7 @@ export class ProjectExtensionsService {
 
   /** The services the extensions of a branch ask for, who answers and who may use them (ADR 0104). */
   async services(projectId: string, branch: string): Promise<ProjectServices> {
-    const { read } = await this.drafts.shown(projectId, branch);
-    const lock = await this.lockOf(projectId, branch, async (path) => (await read(path))?.content);
+    const lock = await this.shownLock(projectId, branch);
     const services = SERVICES.flatMap((service) => {
       const askedBy = Object.entries(lock.extensions).flatMap(([key, locked]) =>
         servicesAskedBy(lock, key).includes(service)
@@ -1049,8 +1060,8 @@ export class ProjectExtensionsService {
         ...(files ? { realLinks: realLinksIn(files) } : {}),
       })),
     );
-    if (files && result.problems.length === 0) {
-      result.changes.push(...withoutMatches(files, removes));
+    if (result.problems.length === 0) {
+      result.changes.push(...(await withoutMatches(reader, removes)));
     }
     return { result, removes, shown, lock };
   }
@@ -1198,6 +1209,7 @@ export class ProjectExtensionsService {
         ...(here ? { renames: body.tables } : {}),
         eventUsers,
         ...(here && body.baseAddress !== undefined ? { baseAddress: body.baseAddress } : {}),
+        ...(here && body.off !== undefined ? { off: body.off } : {}),
         reason: step.reason,
       });
     }
@@ -1226,10 +1238,14 @@ export class ProjectExtensionsService {
       merge: (texts) => this.executor.mergeTexts(projectId, texts),
     });
     let tableTypes = none.tableTypes;
-    if (result.problems.length === 0 && asksOfProject(result.lock, slugs)) {
+    if (result.problems.length === 0) await dropPeople(result, slugs, reader);
+    const asksTables = asksOfProject(result.lock, slugs);
+    if (result.problems.length === 0 && (asksTables || mayLeaveOut(result.lock, slugs))) {
       const files = await this.tableFiles(projectId, body.branch, reader);
       const chosen = body.tableTypes ?? [];
-      tableTypes = matchInstalled(result, slugs, chosen, files, (each) => this.nameOf(each));
+      const nameOf = (each: string) => this.nameOf(each);
+      if (asksTables) tableTypes = matchInstalled(result, slugs, chosen, files, nameOf);
+      warnOfSignIns(result, slugs, files, nameOf);
     }
     if (unread.length > 0) {
       result.problems.push(
@@ -1536,8 +1552,7 @@ export class ProjectExtensionsService {
       // Permissions, and the rules Scope marks.
       ROLES_FILE,
       PERMISSIONS_FILE,
-      // Those of the others too: a package one of them needs stays in the application.
-      ...Object.keys(lock.extensions).map((slug) => `packages/${slug}/package.json`),
+      ...sharingFiles(lock),
       ...slugs.flatMap((slug) => [
         `packages/${slug}/package.json`,
         `packages/${slug}/tsconfig.json`,
@@ -1605,6 +1620,12 @@ export class ProjectExtensionsService {
           }
         : {}),
     };
+  }
+
+  /** The lock as the editor shows it, its drafts over the branch: what the next change starts from. */
+  private async shownLock(projectId: string, branch: string) {
+    const { read } = await this.drafts.shown(projectId, branch);
+    return this.lockOf(projectId, branch, async (path) => (await read(path))?.content);
   }
 
   private async lockOf(

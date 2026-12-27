@@ -70,6 +70,19 @@ export interface EnvironmentSummary {
 }
 
 /**
+ * True while an environment has not been asked for its state: its pill is off screen and nothing was
+ * read yet (`useEnvironmentHealth`, `wanted` false). Not the same as "checking": nothing is under way,
+ * so nothing is announced, and the pill keeps the room its mark will take.
+ */
+export function isUnasked(health: {
+  data: unknown;
+  isError: boolean;
+  fetchStatus: "fetching" | "paused" | "idle";
+}) {
+  return health.data === undefined && !health.isError && health.fetchStatus === "idle";
+}
+
+/**
  * The state of an environment, from its last check (`isError` when it failed): its problem, or
  * its failures of the last hours and its active runs; no runs to tell with no API deployed. Only
  * what needs a look: runs that went well are not counted.

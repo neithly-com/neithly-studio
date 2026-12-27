@@ -112,6 +112,14 @@ describe("messages the console says in its own words (#1730)", () => {
       range: "Some range",
       version: "1.2.0",
     },
+    {
+      code: "notShared",
+      name: "acme/reminders",
+      function: "sendMail",
+      needed: "alice/base",
+      version: "1.2.0",
+    },
+    { code: "sharesNothing", name: "acme/reminders", needed: "alice/base" },
     { code: "noGiver", name: "Basic Auth", capability: "Some capability" },
     { code: "chooseGiver", capability: "Some capability" },
     { code: "importFirst", id: "alice/go", version: "1.2.0" },
@@ -148,6 +156,7 @@ describe("messages the console says in its own words (#1730)", () => {
     { code: "serviceTaken", name: "E-mails by SMTP", service: "email" },
     { code: "cannotAnswer", who: "acme--stripe", service: "email" },
     { code: "callsCut" },
+    { code: "signInLeftOut", table: "clients", name: "Basic Auth" },
   ])("reads back what it writes: $code", (message) => {
     expect(readMessage(messageText(message))).toEqual(message);
   });

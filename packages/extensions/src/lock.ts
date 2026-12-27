@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { needSchema } from "./table-needs";
+import { needSchema, typeFields } from "./table-needs";
 
 /**
  * `neithly-studio.extensions.json`, at the root of a project (ADR 0051): the extensions it has and what each
@@ -160,16 +160,7 @@ const lockedExtension = z.object({
     )
     .optional(),
   /** The types it brings for the tables of the project, by their file; absent when none (ADR 0100). */
-  types: z
-    .array(
-      z.object({
-        file: z.string(),
-        label: z.string(),
-        unique: z.boolean(),
-        columns: z.array(needSchema),
-      }),
-    )
-    .optional(),
+  types: z.array(z.object({ file: z.string(), ...typeFields })).optional(),
   /** The columns it asks of the table of the people; absent when it does not use that table. */
   people: z.array(needSchema).optional(),
   /**
@@ -280,43 +271,35 @@ export const hasRelations = (locked: LockedExtension) =>
     (list) => (list ?? []).length > 0,
   );
 
-/**
- * The lock file as it is written, at the lowest version that says all it holds: a tool from before
- * a version refuses the file, where it would drop what it does not know as it writes it back.
- */
+/** The lock file as it is written, at the lowest version that says all it holds. */
 export function lockText(lock: Lock) {
   const extensions = Object.values(lock.extensions);
-  const hasServices =
-    Object.keys(lock.services ?? {}).length > 0 ||
-    extensions.some((locked) => (locked.asks ?? locked.answers ?? []).length > 0);
-  const asksTables = extensions.some((locked) => (locked.types ?? locked.people) !== undefined);
-  const hasOff = extensions.some((locked) => (locked.off ?? []).length > 0);
-  const version = hasOff
-    ? 11
-    : asksTables
-      ? 10
-      : hasServices
-        ? 9
-        : extensions.some((locked) => (locked.calls ?? []).length > 0)
-          ? 8
-          : extensions.some((locked) => locked.baseAddress !== undefined)
-            ? 7
-            : lock.workflowVersions !== undefined ||
-                extensions.some((locked) =>
-                  [locked.events, locked.workflows, locked.keptWorkflows].some(
-                    (list) => (list ?? []).length > 0,
-                  ),
-                )
-              ? 6
-              : extensions.some((locked) => locked.variables !== undefined)
-                ? 5
-                : extensions.some((locked) => (locked.checks ?? []).length > 0)
-                  ? 4
-                  : extensions.some(hasRelations)
-                    ? 3
-                    : extensions.some((locked) => (locked.hooks ?? []).length > 0)
-                      ? 2
-                      : 1;
+  const some = (holds: (locked: LockedExtension) => readonly unknown[] | undefined) =>
+    extensions.some((locked) => (holds(locked) ?? []).length > 0);
+  // The highest first: the first that is true is the version.
+  const versions: [Lock["version"], boolean][] = [
+    [11, some((locked) => locked.off)],
+    [10, extensions.some((locked) => (locked.types ?? locked.people) !== undefined)],
+    [
+      9,
+      Object.keys(lock.services ?? {}).length > 0 ||
+        some((locked) => locked.asks ?? locked.answers),
+    ],
+    [8, some((locked) => locked.calls)],
+    [7, extensions.some((locked) => locked.baseAddress !== undefined)],
+    [
+      6,
+      lock.workflowVersions !== undefined ||
+        some((locked) => locked.events) ||
+        some((locked) => locked.workflows) ||
+        some((locked) => locked.keptWorkflows),
+    ],
+    [5, extensions.some((locked) => locked.variables !== undefined)],
+    [4, some((locked) => locked.checks)],
+    [3, extensions.some(hasRelations)],
+    [2, some((locked) => locked.hooks)],
+  ];
+  const version = versions.find(([, needed]) => needed)?.[0] ?? 1;
   return `${JSON.stringify({ ...lock, version }, null, 2)}\n`;
 }
 

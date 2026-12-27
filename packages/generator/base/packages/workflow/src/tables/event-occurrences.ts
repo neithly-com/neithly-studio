@@ -27,9 +27,15 @@ export const wfEventOccurrences = wf.table(
     dispatchedAt: instant(),
   },
   (table) => [
-    // The queue of the dispatcher.
+    // The age of the oldest emission waiting, for the admin API.
     index()
       .on(table.createdAt)
+      .where(sql`${table.dispatchedAt} is null`),
+    // The queue of the dispatcher, which takes the oldest by `seq` (`lockNextOccurrence`): without
+    // this index each dispatch reads and sorts every pending emission, and a large backlog slows
+    // itself down.
+    index()
+      .on(table.seq)
       .where(sql`${table.dispatchedAt} is null`),
     // The emissions that arrived before their wait.
     index().on(table.eventId, table.seq),

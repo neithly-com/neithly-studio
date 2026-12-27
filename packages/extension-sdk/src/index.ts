@@ -15,6 +15,7 @@ export type { Emit } from "./event/emit";
 export * from "./event/event";
 export * from "./extension/context";
 export * from "./extension/define-extension";
+export * from "./extension/optional";
 export type * from "./extension/label";
 export type * from "./extension/register";
 export type * from "./extension/shape";
@@ -52,3 +53,7 @@ export * from "./workflow/workflow";
  */
 // oxlint-disable-next-line typescript/no-empty-object-type -- filled by the author, and by ./table
 export interface Register {}
+
+/** What each extension brought by `neithly-studio extension add` shares, by its name for `optional`. */
+// oxlint-disable-next-line typescript/no-empty-object-type -- filled in the author's folder
+export interface Extensions {}

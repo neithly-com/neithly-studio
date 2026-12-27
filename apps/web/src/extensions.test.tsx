@@ -2106,7 +2106,7 @@ describe("adding a module to a project", () => {
       ),
     );
     await dialog.getByRole("button", { name: "Mettre à jour en brouillons" }).click();
-    await expect.element(dialog.getByText(/est ajouté en brouillons sur main/)).toBeVisible();
+    await expect.element(dialog.getByText(/est mis à jour en brouillons sur main/)).toBeVisible();
     await dialog.getByRole("button", { name: "Fermer" }).last().click();
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     await goOn(dialog);

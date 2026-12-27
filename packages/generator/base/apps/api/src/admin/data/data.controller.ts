@@ -7,6 +7,7 @@ import {
   HttpException,
   Inject,
   NotFoundException,
+  Optional,
   Param,
   Patch,
   Post,
@@ -89,6 +90,14 @@ export const tablesResponse = z
             onDelete: z.enum(DELETE_ACTIONS),
           }),
         ),
+        // Revision 30: this table holds the people who sign in, by these columns.
+        people: z
+          .object({
+            id: z.string(),
+            displayName: z.array(z.string()),
+            blocked: z.array(z.string()),
+          })
+          .optional(),
       }),
     ),
   })
@@ -158,6 +167,15 @@ async function answered<T>(work: () => Promise<T>): Promise<T> {
 }
 
 /**
+ * What says which table holds the people, given by `UserAccessModule` in a project people sign in to
+ * (`People.table`). By a symbol both write, not by an import: this file is the same in every project.
+ */
+const PEOPLE = Symbol.for("nocode.people");
+interface PeopleTable {
+  table(): { name: string; id: string; displayName: string[]; blocked: string[] };
+}
+
+/**
  * The data of the project (revision 6): its tables as its code declares them, a page of rows,
  * and, where writing is open, a row added, changed or deleted; revision 15 adds rows by the
  * hundred, a filter `in` and what deleting a row does to those that point at it.
@@ -169,13 +187,22 @@ async function answered<T>(work: () => Promise<T>): Promise<T> {
 @UseGuards(AdminKeyGuard)
 @Controller("admin/v1/tables")
 export class AdminDataController {
-  constructor(@Inject(DATA) private readonly data: Data) {}
+  constructor(
+    @Inject(DATA) private readonly data: Data,
+    @Optional() @Inject(PEOPLE) private readonly people?: PeopleTable,
+  ) {}
 
   @Get()
   @SerializeOptions({ schema: tablesResponse })
   @ApiOkResponse({ standardSchema: tablesResponse })
   adminListTables() {
-    return { writes: this.data.writes, tables: this.data.tables() };
+    const { name, ...people } = this.people?.table() ?? {};
+    return {
+      writes: this.data.writes,
+      tables: this.data
+        .tables()
+        .map((table) => (table.name === name ? { ...table, people } : table)),
+    };
   }
 
   @Get(":table/rows")

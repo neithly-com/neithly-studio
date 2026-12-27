@@ -14,12 +14,25 @@ vi.mock("@repo/db", async (original) => ({ ...(await original()), ROLES: [MANAGE
 const PATH = "/admin/v1/people";
 const id = (name: string) => `people-${process.pid}-${name}`;
 
+/**
+ * The API with this runtime of the extensions, or none. Not by the token of the runtime: a project
+ * with an extension has the real one there, and may have its people in a table of its own.
+ */
+const startWith = (extensions?: ConstructorParameters<typeof People>[1]) =>
+  startApp({
+    env: { ADMIN_API_KEY: ADMIN_TEST_KEY, ADMIN_DATA_WRITES: "off" },
+    override: (builder) =>
+      builder
+        .overrideProvider(People)
+        .useFactory({ factory: (own: Db) => new People(own, extensions), inject: [DB] }),
+  });
+
 let app: INestApplication;
 let db: Db;
 
 beforeAll(async () => {
   // Closed for the rows of the tables, as in production.
-  app = await startApp({ env: { ADMIN_API_KEY: ADMIN_TEST_KEY, ADMIN_DATA_WRITES: "off" } });
+  app = await startWith();
   db = app.get<Db>(DB);
 });
 beforeEach(async () => {
@@ -116,14 +129,7 @@ describe("with the Permissions core, the roles are its own (ADR 0092)", () => {
 
   let withCore: INestApplication;
   beforeAll(async () => {
-    withCore = await startApp({
-      env: { ADMIN_API_KEY: ADMIN_TEST_KEY, ADMIN_DATA_WRITES: "off" },
-      // Not by the token of the runtime: a project with an extension has the real one there.
-      override: (builder) =>
-        builder
-          .overrideProvider(People)
-          .useFactory({ factory: (own: Db) => new People(own, core), inject: [DB] }),
-    });
+    withCore = await startWith(core);
   });
   beforeEach(() => held.clear());
   afterAll(() => withCore.close());
@@ -162,5 +168,71 @@ describe("with the Permissions core, the roles are its own (ADR 0092)", () => {
       .send({ id: id("lea"), role: null })
       .expect(200);
     expect(body.role).toBe("User");
+  });
+});
+
+describe("with the people in a table of the project (ADR 0100)", () => {
+  const rows = new Map<string, boolean>();
+  const row = (id: string) => ({ id, name: "Lea", blocked: rows.get(id)! });
+  const table = { name: "clients", id: "id", displayName: ["nom"], blocked: ["bloque"] };
+  const held = new Map<string, string>();
+  let core = false;
+  const typed = {
+    signedInOf: async () => null,
+    checkPeople: () => {},
+    roleOf: async (userId: string) => (core ? (held.get(userId) ?? null) : undefined),
+    setRoleOf: async (userId: string, role: string | null) => {
+      if (core && role !== null) held.set(userId, role);
+      return core;
+    },
+    people: () => ({
+      table,
+      own: true,
+      isAskedBy: () => true,
+      find: async (id: string) => (rows.has(id) ? row(id) : undefined),
+      block: async (id: string, blocked: boolean) => {
+        if (!rows.has(id)) return undefined;
+        rows.set(id, blocked);
+        return row(id);
+      },
+    }),
+  };
+
+  let own: INestApplication;
+  const change = (body: object) => asAdmin(own, "patch", PATH).send(body);
+  beforeAll(async () => {
+    own = await startWith(typed);
+  });
+  beforeEach(() => {
+    core = false;
+    held.clear();
+    rows.clear();
+    rows.set("7", false);
+    table.blocked = ["bloque"];
+  });
+  afterAll(() => own.close());
+
+  it("blocks the person of that table, and knows no one of auth_users", async () => {
+    await change({ id: "7", blocked: true }).expect(200, { id: "7", role: null, blocked: true });
+    expect(rows.get("7")).toBe(true);
+    await change({ id: id("lea"), blocked: true }).expect(404);
+    expect(await personOf("lea")).toMatchObject({ blocked: false });
+  });
+
+  it("refuses to block where the project linked no column to it", async () => {
+    table.blocked = [];
+    await change({ id: "7", blocked: true }).expect(400);
+    expect(rows.get("7")).toBe(false);
+  });
+
+  it("gives a role by the Permissions core, and refuses one without it, blocking no one", async () => {
+    await change({ id: "7", role: MANAGER, blocked: true }).expect(400);
+    expect(rows.get("7")).toBe(false);
+    core = true;
+    await change({ id: "7", role: "Manager" }).expect(200, {
+      id: "7",
+      role: "Manager",
+      blocked: false,
+    });
   });
 });

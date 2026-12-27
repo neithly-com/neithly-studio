@@ -113,7 +113,7 @@ export function AddModuleDialog({
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<
-    AddedExtension & { done: "add" | "remove" | "routes"; heading?: string }
+    AddedExtension & { done: "add" | "update" | "remove" | "routes"; heading?: string }
   >();
   const { refusal } = useServerMessages();
   const [failure, setFailure] = useState<string>();
@@ -190,14 +190,13 @@ export function AddModuleDialog({
           busy={busy}
           failure={failure}
           onPane={setPane}
-          onAdd={async (body, heading) => {
+          onAdd={async (body, said) => {
             setBusy(true);
             setFailure(undefined);
             try {
               setAdded({
                 ...(await addProjectExtension(project.id, extension.id, body)),
-                done: "add",
-                heading,
+                ...said,
               });
             } catch (error) {
               const reason = refusal(error, extension.name) ?? repositoryRefusal(error as Error);
@@ -233,6 +232,7 @@ type FormProps = {
   onPane: (pane: Pane) => void;
 };
 
+type AddSaid = { done: "add" | "update"; heading: string };
 type Pane =
   | { kind: "remove"; branch: string }
   | { kind: "routes"; branch: string; installed: ProjectExtensionsExtensionsItem };
@@ -247,8 +247,8 @@ const Title = ({ children }: { children: ReactNode }) => (
  */
 function AddForm(
   props: Omit<FormProps, "onAdd"> & {
-    /** Its title goes along: once it is written, an update stays called one. */
-    onAdd: (body: Parameters<FormProps["onAdd"]>[0], heading: string) => Promise<void>;
+    /** What it is goes along: once it is written, an update stays called one. */
+    onAdd: (body: Parameters<FormProps["onAdd"]>[0], said: AddSaid) => Promise<void>;
   },
 ) {
   const { extension, project } = props;
@@ -317,7 +317,7 @@ function AddForm(
         // What is installed, and so the starting choices, are those of the branch.
         key={branch}
         {...props}
-        onAdd={(body) => props.onAdd(body, heading)}
+        onAdd={(body) => props.onAdd(body, { done: installed ? "update" : "add", heading })}
         notice={notice}
         branchField={branchField}
         branch={branch}

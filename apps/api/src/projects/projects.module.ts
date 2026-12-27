@@ -10,7 +10,9 @@ import { BranchMergesService } from "#src/projects/branches/branch-merges.servic
 import { BranchProtectionService } from "#src/projects/branches/branch-protection.service";
 import { BranchesService } from "#src/projects/branches/branches.service";
 import { DraftCommitChecks } from "#src/projects/branches/draft-commit-checks.service";
+import { DraftMigrationsController } from "#src/projects/branches/draft-migrations.controller";
 import { DraftMigrationsService } from "#src/projects/branches/draft-migrations.service";
+import { DraftMovesController } from "#src/projects/branches/draft-moves.controller";
 import { DraftMovesService } from "#src/projects/branches/draft-moves.service";
 import { DraftsController } from "#src/projects/branches/drafts.controller";
 import { DraftsService } from "#src/projects/branches/drafts.service";
@@ -57,9 +59,12 @@ import { Formatter } from "#src/projects/repository/formatter";
 import { KeyVault } from "#src/projects/repository/key-vault";
 import { LanguageServerRelay } from "#src/projects/repository/language-server.relay";
 import { RemoteAddresses } from "#src/projects/repository/remote-addresses";
+import { RepositoryBranchesController } from "#src/projects/repository/repository-branches.controller";
+import { RepositoryFilesController } from "#src/projects/repository/repository-files.controller";
 import { HostClient } from "#src/projects/repository/repository-hosts";
 import { RepositoryController } from "#src/projects/repository/repository.controller";
 import { RepositoryService } from "#src/projects/repository/repository.service";
+import { ToolCodeController } from "#src/projects/repository/tool-code.controller";
 import { ToolCodeService } from "#src/projects/repository/tool-code.service";
 import { ViewsController } from "#src/projects/views.controller";
 
@@ -75,8 +80,13 @@ import { ViewsController } from "#src/projects/views.controller";
     EnvironmentSettingsController,
     ConnectionTestsController,
     RepositoryController,
+    RepositoryBranchesController,
+    RepositoryFilesController,
+    ToolCodeController,
     ExtensionScreensController,
     DraftsController,
+    DraftMovesController,
+    DraftMigrationsController,
     JobsController,
     ViewsController,
     EnvironmentRunsController,

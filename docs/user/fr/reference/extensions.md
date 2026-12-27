@@ -122,6 +122,7 @@ export const people = users.with({
 - La personne qui ajoute l'extension dit quelle table contient les utilisateurs, et quelle colonne répond à chaque demande. Une colonne ou une table qui manque peut être créée à ce moment-là.
 - Une nouvelle colonne est toujours facultative dans la base : la table peut avoir des lignes. Une valeur peut donc être `null`.
 - `people.find(db, { email })`, `people.list(db, { where, limit })` et `people.update(db, id, values)` lisent et écrivent avec vos noms. `people.has("blocked")` dit si une colonne facultative a été associée.
+- `blocked` a un sens : le projet refuse toute personne pour qui elle est vraie, sur ses routes et sur celles des extensions. Votre connexion donne l'`id` d'une ligne de cette table ; un identifiant sans ligne est refusé avec un 401.
 - `people.link()` est la colonne d'une table à vous qui désigne une personne : ses lignes partent avec la personne.
 - `tableType("Groups", { unique: true, columns: { … } })`, seul dans `groups.type.ts`, apporte un type à vous. `unique: false` permet à plusieurs tables de l'avoir.
 - Les réponses sont dans `packages/db/src/table-types.ts` du projet. Retirer l'extension les enlève et laisse les colonnes.
@@ -343,6 +344,36 @@ export default signIn("Email and password", async ({ request, settings, db }) =>
 - `kind: "service"` prête un objet aux autres extensions, sous la clé de son dossier (`neithly-com--profiles`). Une extension le lit avec `context.use("neithly-com--profiles")`, et seulement si elle a déclaré cette extension dans `requires` ou `integrates`.
 - `context.use` ne rend `undefined` que pour une extension qui n'est pas installée. Pour une extension installée mais non déclarée, ou dont le service a échoué, il lève une erreur, et l'application ne démarre pas tant qu'un service déclaré ne peut pas être construit : un droit ne s'ouvre jamais par une panne.
 - `context.caller` est la personne qui a appelé la route qui a lancé l'exécution (`id` et `role`), en lecture seule. Il est vide pour un événement, une planification ou une exécution reprise.
+
+## Fonctions d'une autre extension
+
+Partagez les fonctions de votre extension dans un seul fichier à sa racine, `public.ts` ; le reste n'est pas accessible :
+
+```ts
+export { sendMail } from "./src/send";
+```
+
+Importez ce qu'une autre partage par son propriétaire et son nom, jamais comme le paquet `@owner/name` :
+
+```ts
+import { sendMail } from "#extensions/neithly-com/mail";
+```
+
+`build` écrit dans `extension.json` que vous en avez besoin : ajouter votre extension ajoute l'autre. Une extension dont vous pouvez vous passer se lit avec `optional`, qui rend `undefined` là où elle n'est pas installée :
+
+```ts
+import { optional } from "@neithly-com/sdk";
+
+const mail = optional("#extensions/neithly-com/mail");
+await mail?.sendMail({ to, subject, text });
+```
+
+- L'outil refuse de mettre à jour une extension vers une version sans une fonction qu'une autre utilise.
+- Deux extensions ne peuvent pas s'importer l'une l'autre, même avec `optional` : mettez ce qu'elles partagent dans une troisième.
+- Une extension lue avec `optional` ne s'importe nulle part ailleurs, pas même avec `import type` : votre code ne compilerait plus sans elle.
+- Pour partager à nouveau ce qui vient d'une autre extension, nommez-le : `export { sendMail } from "#extensions/neithly-com/mail"`, jamais `export *`.
+- Une fonction partagée ne reçoit ni les réglages ni la base de son extension : celui qui l'appelle les lui passe. Si elle a besoin de ses propres réglages, prêtez plutôt un service.
+- `extension.json` garde les relations que vous écrivez à la main ; un import ajoute seulement la sienne. Retirez la ligne d'une extension que vous n'importez plus.
 
 ## Contrôles d'une extension
 

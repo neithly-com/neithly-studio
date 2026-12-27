@@ -562,7 +562,10 @@ describe("the state of the environments on a long home page", () => {
     await expect.poll(() => asked.size).toBeGreaterThan(0);
     await new Promise((resolve) => setTimeout(resolve, 500));
     expect(asked.has(many.at(-1)!.id)).toBe(false);
-    document.querySelector(`a[href*="${many.at(-1)!.slug}"]`)!.scrollIntoView();
+    // Not asked is not "checking": nothing is announced of a row nobody reads yet.
+    const links = [...document.querySelectorAll(`a[href*="${many.at(-1)!.slug}"]`)];
+    expect(links.map((link) => link.textContent).join(" ")).not.toContain("Vérification");
+    links[0]!.scrollIntoView();
     await expect.poll(() => asked.has(many.at(-1)!.id)).toBe(true);
   });
 
@@ -585,6 +588,9 @@ describe("the state of the environments on a long home page", () => {
     expect(asked.size).toBeLessThan(many.length / 2);
     expect(asked.has(many.at(-1)!.id)).toBe(false);
     const last = screen.getByRole("list", { name: "Environnements de Projet 59" });
+    // Not asked is not "checking": the pill says its name only, for the eye and for a reader.
+    expect(last.element().textContent).not.toContain("Vérification");
+    expect(last.element().querySelector(".animate-spin")).toBeNull();
     last.element().scrollIntoView();
     await expect.poll(() => asked.has(many.at(-1)!.id)).toBe(true);
   });

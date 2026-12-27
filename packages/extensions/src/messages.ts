@@ -89,6 +89,8 @@ const TEMPLATES = {
     "{{path}} has no @Module({ imports: [...] }): add ExtensionsModule.forRoot(EXTENSIONS) to it by hand",
   tableNotThere: "{{path}} is not there: the table {{table}} cannot be kept",
   typeUnmatched: "{{name}} works on a table of the project: choose the one of the type {{type}}",
+  signInLeftOut:
+    "{{table}} holds the people who sign in, and {{name}} keeps accounts of its own: whoever signs in through it is refused",
   typeUnknown: "{{type}} is not a type that {{name}} asks for",
   needUnknown: "{{key}} asks for no column {{asked}} in the type {{type}}",
   typesUnread: "{{path}} is not written the way the tool does: match the tables in it by hand",
@@ -126,6 +128,8 @@ const TEMPLATES = {
   exclusive: "{{names}} give {{capability}}, which one extension at most may give",
   missingExtension: "{{name}} needs {{needed}}, which is not in the project",
   wrongRange: "{{name}} needs {{needed}} {{range}}, and the project has {{version}}",
+  notShared: "{{name}} uses {{function}} of {{needed}}, which version {{version}} does not share",
+  sharesNothing: "{{name}} imports {{needed}}, which shares nothing: it has no public.ts",
   noGiver: "{{name}} needs {{capability}}, which no extension of the project gives",
   chooseGiver: "Choose what gives {{capability}}",
   importFirst: "Import {{id}} {{version}} first",

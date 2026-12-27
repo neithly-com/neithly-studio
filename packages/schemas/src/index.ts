@@ -18,6 +18,7 @@ export {
 } from "@repo/extensions/screens";
 export * from "./packages";
 export * from "./project-routes";
+export * from "./repository-routes";
 export * from "./projects";
 export * from "./repository";
 export * from "./route-overrides";

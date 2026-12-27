@@ -390,6 +390,12 @@ export const addExtensionSchema = z.object({
     )
     .optional(),
   /**
+   * The elements of the extension turned off, by id (ADR 0097): `route:POST /auth/forgot`. Left out,
+   * an update keeps those the project has; an empty list turns them all on. One that is locked or
+   * unknown is refused, with the reason.
+   */
+  off: z.array(z.string().max(300)).max(500).optional(),
+  /**
    * The tables of the project the extensions work on (ADR 0100): the preview says which are asked for
    * (`tableTypes`).
    */
@@ -485,6 +491,21 @@ export const extensionPreviewSchema = z.object({
         // `type` is the Drizzle function of the column (`uuid`, `text`): the console says it in words.
         z.object({ key: z.string(), name: z.string(), type: z.string() }),
       ),
+    }),
+  ),
+  /**
+   * The elements of the extension asked for that the developer may turn off one by one (ADR 0097),
+   * with why one cannot be and whether it is off: by their choice, or because the elements it
+   * served are (`followedBy`).
+   */
+  elements: z.array(
+    z.object({
+      id: z.string(),
+      kind: z.enum(["workflow", "event", "table", "route", "env", "file"]),
+      name: z.string(),
+      lock: z.enum(["required", "called", "event"]).nullable(),
+      off: z.boolean(),
+      followedBy: z.array(z.string()),
     }),
   ),
   /** What the extensions ask of the tables of the project, and what answers it so far (ADR 0100). */

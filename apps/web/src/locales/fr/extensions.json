@@ -304,6 +304,9 @@
     },
     "baseExample": "Exemple : {{route}}"
   },
+  "update": {
+    "done": "{{name}} est mis à jour en brouillons sur {{branch}}. Rien n'est commité : relisez les changements dans l'éditeur, puis commitez-les. Un changement de ses tables est fait par la migration que l'outil écrit à la fusion."
+  },
   "remove": {
     "open": "Retirer de {{project}}",
     "title": "Retirer {{name}} de {{project}}",
@@ -545,6 +548,7 @@
     "noAppModule": "apps/{{folder}} n'a pas de fichier src/app.module.ts, qui liste ses extensions.",
     "noModuleImports": "{{path}} n'a pas de @Module({ imports: [...] }) : ajoutez-y ExtensionsModule.forRoot(EXTENSIONS) à la main.",
     "tableNotThere": "{{path}} est absent : la table {{table}} ne peut pas être conservée.",
+    "signInLeftOut": "{{table}} contient les personnes qui se connectent, et {{name}} garde ses propres comptes : toute personne qui se connecte par cette extension est refusée.",
     "typeUnmatched": "{{name}} travaille sur une table du projet : choisissez celle du type {{type}}.",
     "typeUnknown": "{{name}} ne demande pas le type {{type}}.",
     "needUnknown": "{{key}} ne demande pas de colonne {{asked}} dans le type {{type}}.",
@@ -576,6 +580,8 @@
     "exclusive": "{{names}} fournissent {{capability}} : une seule extension peut le faire.",
     "missingExtension": "{{name}} a besoin de {{needed}}, qui n'est pas dans le projet. Ajoutez-la d'abord.",
     "wrongRange": "{{name}} a besoin de {{needed}} {{range}}, mais le projet a la version {{version}}.",
+    "notShared": "{{name}} utilise {{function}} de {{needed}}, que la version {{version}} ne partage pas. Choisissez des versions des deux qui vont ensemble.",
+    "sharesNothing": "{{name}} utilise des fonctions de {{needed}}, qui n'en partage aucune.",
     "noGiver": "{{name}} a besoin de {{capability}}, qu'aucune extension du projet ne fournit.",
     "chooseGiver": "Choisissez l'extension qui fournit {{capability}}.",
     "importFirst": "Importez d'abord {{id}} {{version}}.",

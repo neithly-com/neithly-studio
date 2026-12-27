@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { serial, snakeCase, text, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, serial, snakeCase, text, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const clientsTable = snakeCase.table(
   "clients",
@@ -8,6 +8,7 @@ export const clientsTable = snakeCase.table(
     prenom: text(),
     nom: text(),
     courriel: text().notNull(),
+    bloque: boolean(),
   },
   (table) => [uniqueIndex("clients_courriel_lower_unique").on(sql`lower(${table.courriel})`)],
 );

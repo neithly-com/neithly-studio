@@ -4,10 +4,14 @@
  */
 
 import { withOwnServices } from "./services";
+import { withSharedImports } from "./sharing/links";
 import { withTypeKeys } from "./type-keys";
 
 /** The first version of the tool that installs the short writing. */
 export const SHORT_WRITING_SINCE = "2026.12.26";
+
+/** The first version of the tool that links an extension to another it imports (ADR 0109). */
+export const SHARING_SINCE = "2026.12.27";
 
 const FROM_SDK = String.raw`from\s*["'](?:@neithly-com/sdk|@repo/extension-sdk)`;
 const PUBLIC_NAME = /from\s*["']@neithly-com\/sdk["'/]/;
@@ -94,9 +98,10 @@ const PUBLIC_IMPORT = /(\bfrom\s*|\bimport\s*(?:\(\s*)?)(["'])@neithly-com\/sdk(
 
 /**
  * A file of the extension `key` as a project holds it: its tables under their whole name, its key in
- * what it asks of the tables and of the services of the project, and the SDK imported from the copy
- * of the project, which its applications bundle, rather than under the
- * name an author installs it by. The same for the version before, so that a merge compares alike.
+ * what it asks of the tables and of the services of the project, the SDK imported from the copy of
+ * the project, which its applications bundle, rather than under the name an author installs it by,
+ * and the other extensions from their packages. The same for the version before, so that a merge
+ * compares alike.
  * `kept`: the enums and indexes the database of the project has under the name the author wrote,
  * put there by a tool that did not add to them; another name would have the migration make them again.
  */
@@ -107,7 +112,7 @@ export function asInstalled(
   kept: ReadonlySet<string> = new Set(),
 ) {
   if (!/\.tsx?$/.test(path)) return text;
-  const imported = text.replace(PUBLIC_IMPORT, "$1$2@repo/extension-sdk");
+  const imported = withSharedImports(path, text.replace(PUBLIC_IMPORT, "$1$2@repo/extension-sdk"));
   const keyed = withTypeKeys(path, imported, key);
   if (!path.endsWith(".table.ts")) return withOwnServices(keyed, key);
   if (!namesPrefixed(text)) return keyed;
