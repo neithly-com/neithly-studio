@@ -11,9 +11,9 @@ import {
   useReadDev,
 } from "#src/api/generated/api";
 import type { Environment, Project } from "#src/api/generated/api.schemas";
-import { running } from "#src/components/checks-status";
 import { DevDeployment } from "#src/components/dev-deployment";
 import { guideLink } from "#src/components/guide/guide";
+import { running } from "#src/components/job-words";
 import { RetryButton, StateBlock } from "#src/components/load-state";
 import { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { Button, buttonVariants } from "#src/components/ui/button";

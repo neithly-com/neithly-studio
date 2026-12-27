@@ -9,7 +9,7 @@ import {
   useReadDev,
 } from "#src/api/generated/api";
 import type { Project } from "#src/api/generated/api.schemas";
-import { running } from "#src/components/checks-status";
+import { running } from "#src/components/job-words";
 import { i18n } from "#src/i18n/i18n";
 import { listOf } from "#src/lib/format";
 import type { EnvironmentPlace } from "#src/lib/links";

@@ -24,8 +24,8 @@ import type {
   Project,
   ProjectEnvironmentsItem,
 } from "#src/api/generated/api.schemas";
-import { running } from "#src/components/checks-status";
 import { FormError } from "#src/components/form";
+import { running } from "#src/components/job-words";
 import { StateBlock } from "#src/components/load-state";
 import { useLocalKey } from "#src/components/local-link";
 import { usePlanFollowsDev } from "#src/components/plan-follows-dev";

@@ -98,7 +98,8 @@
     "body_one": "Essayée sur les lignes de {{environment}}, dans une transaction annulée : 1 colonne dans {{tables}} la bloque. Rien n'a été changé sur {{environment}}.",
     "body_many": "Essayée sur les lignes de {{environment}}, dans une transaction annulée : {{count, number}} colonnes dans {{tables}} la bloquent. Rien n'a été changé sur {{environment}}.",
     "body_other": "Essayée sur les lignes de {{environment}}, dans une transaction annulée : {{count, number}} colonnes dans {{tables}} la bloquent. Rien n'a été changé sur {{environment}}.",
-    "fix": "Corriger la migration"
+    "fix": "Corriger la migration",
+    "fixShort": "Corriger"
   },
   "blocked": {
     "statementBlocked": "{{environment}} est bloqué : après le push sur {{branch}}, une instruction de la migration {{name}} échoue.",

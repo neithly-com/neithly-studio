@@ -89,7 +89,8 @@
     "statementBody": "Tried on the rows of {{environment}}, in a transaction that was undone: a statement of the migration fails, on no column. Nothing was changed on {{environment}}.",
     "body_one": "Tried on the rows of {{environment}}, in a transaction that was undone: 1 column in {{tables}} blocks it. Nothing was changed on {{environment}}.",
     "body_other": "Tried on the rows of {{environment}}, in a transaction that was undone: {{count, number}} columns in {{tables}} block it. Nothing was changed on {{environment}}.",
-    "fix": "Fix the migration"
+    "fix": "Fix the migration",
+    "fixShort": "Fix"
   },
   "blocked": {
     "statementBlocked": "{{environment}} is blocked: after the push to {{branch}}, a statement of the migration {{name}} fails.",

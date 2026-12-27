@@ -118,7 +118,11 @@ export function FieldCell({
   const names = useProjectNames(where, field?.from, undefined, {});
   const label = field ? sayIn(i18n.language, field.label, where.messages) : (title ?? "");
   const text = typeof value === "string" ? value : "";
-  if (!edit) return <span className={mono ? "font-mono" : undefined}>{text}</span>;
+  // A name taken from the project (a table) is code, as the name of the row is.
+  if (!edit)
+    return (
+      <span className={mono || field?.from !== undefined ? "font-mono" : undefined}>{text}</span>
+    );
   const draft = edit.draft[path] ?? "";
   const set = (next: string) => edit.setDraft({ ...edit.draft, [path]: next });
   return field?.control === "select" ? (

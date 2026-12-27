@@ -3115,7 +3115,7 @@ describe("the activity of the branch", () => {
     const badge = branchState(screen).getByRole("button", { name: "Activité · 2" });
     await expect.element(badge, SOON).toBeVisible();
     await badge.click();
-    const menu = screen.getByRole("dialog", { name: "Ce que fait l'outil sur ce projet" });
+    const menu = screen.getByRole("dialog", { name: "Activité de la branche" });
     await expect.element(menu.getByRole("group", { name: CHECKS })).toBeVisible();
     await expect
       .element(menu.getByRole("group", { name: "Tests de la branche main" }))
@@ -3158,7 +3158,7 @@ describe("the activity of the branch", () => {
     await expect.element(activity, SOON).toBeVisible();
     expect(activity.element().className).toContain("text-status-failed");
     await activity.click();
-    const menu = screen.getByRole("dialog", { name: "Ce que fait l'outil sur ce projet" });
+    const menu = screen.getByRole("dialog", { name: "Activité de la branche" });
     await expect.element(menu.getByRole("group", { name: CHECKS })).toBeVisible();
     await expect
       .element(menu.getByRole("group", { name: "Tests de la branche main" }))
@@ -3213,7 +3213,8 @@ describe("the tests of the branch", () => {
     await expect
       .element(popup.getByText(/ce qui est commité, pas sur les brouillons/))
       .toBeVisible();
-    await popup.getByRole("button", { name: "Lancer les tests" }).click();
+    // « Lancer », at the right of the row, as the mockup of the menu has it.
+    await popup.getByRole("button", { name: "Lancer", exact: true }).click();
 
     // On the commit alone: no drafts are sent.
     await expect.poll(() => started).toEqual([{ branch: "main" }]);
@@ -3223,7 +3224,7 @@ describe("the tests of the branch", () => {
       .toBeVisible();
     expect(queries).toContain("tests");
     await userEvent.keyboard("{Escape}");
-    const failed = await openBadge(screen, "Tests en échec : tests", "Tests de la branche main");
+    const failed = await openBadge(screen, "Tests en échec", "Tests de la branche main");
     await failed.getByRole("button", { name: "Voir le détail" }).click();
     await expect
       .element(screen.getByText(/1 test en échec : refuse un corps invalide/))
@@ -3287,7 +3288,7 @@ describe("the tests of the branch", () => {
     );
     const screen = await renderApp(editor);
     const popup = await openRow(screen, /^Tests non lancés/, "Tests de la branche main");
-    await expect.element(popup.getByRole("button", { name: "Lancer les tests" })).toBeVisible();
+    await expect.element(popup.getByRole("button", { name: "Lancer", exact: true })).toBeVisible();
   });
 });
 
@@ -3512,14 +3513,10 @@ describe("the checks of the branch", () => {
     await expect
       .element(branchState(screen).getByRole("button", { name: /^Activité · \d/ }), SOON)
       .toBeVisible();
-    const popup = await openBadge(
-      screen,
-      "Vérifications en échec : installation (pnpm install)",
-      CHECKS,
-    );
-    await expect
-      .element(popup.getByText("Vérifications en échec : installation (pnpm install)"))
-      .toBeVisible();
+    const popup = await openBadge(screen, "Vérifications en échec", CHECKS);
+    // The step it failed at, then when, under its name; « Relancer » at its right.
+    await expect.element(popup.getByText(/^Installation \(pnpm install\), /)).toBeVisible();
+    await expect.element(popup.getByRole("button", { name: "Relancer" })).toBeVisible();
     await popup.getByRole("button", { name: "Voir le détail" }).click();
     const dialog = screen.getByRole("dialog", { name: "Vérifications de main" });
     await expect.element(dialog.getByText("ERR_PNPM_FETCH_404 nope@1.0.0")).toBeVisible();

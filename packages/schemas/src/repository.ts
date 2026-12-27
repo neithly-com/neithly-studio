@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { saidSchema } from "./said";
 import { say } from "./say";
 
 // The git repository of a project, which the executor holds (ADR 0020), as the API and the pages
@@ -146,6 +147,8 @@ export const branchDeletionSchema = z.object({
   commits: z.object({ total: z.int(), items: z.array(branchCommitSchema) }),
   /** The drafts kept on it: they stay, as those of any branch that is gone (ADR 0019). */
   drafts: z.int(),
+  /** The paths of those drafts, the first 50 (`drafts` counts them all). */
+  draftPaths: z.array(z.string()),
 });
 
 /**
@@ -1287,6 +1290,8 @@ export const branchComparisonSchema = z.object({
  */
 export const extensionCheckSchema = z.object({
   problems: z.array(z.string()),
+  /** The codes of those sentences, so that the console says them in its language. */
+  said: saidSchema,
   conflict: z.boolean(),
   /**
    * What the merge dialog offers to settle a missing extension (mockup 7): the extension that

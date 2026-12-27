@@ -9,7 +9,6 @@ import { type FoldGroup, type FoldItem, FoldList } from "#src/components/fold-li
 import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
-import { sentenceLink } from "#src/components/ui/text-link";
 
 /**
  * The red of a destructive button on a dialog, a little lighter in the dark theme, as the other
@@ -77,14 +76,19 @@ export function DeleteRowsDialog({
     key: `${item.table}:${item.columns.join(",")}`,
     name: item.table,
     code: true,
-    note: pointingSaid(item, count),
+    note: pointingSaid(item),
     alert: refuses(item),
     end:
       item.value === undefined
         ? undefined
         : () => (
-            <button type="button" className={sentenceLink} onClick={() => onShow(item)}>
-              {t("delete.show", { count: item.count })}
+            <button
+              type="button"
+              aria-label={t("delete.show", { count: item.count })}
+              className="shrink-0 rounded-sm px-2 text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              onClick={() => onShow(item)}
+            >
+              {t("delete.seeShort")}
             </button>
           ),
   });

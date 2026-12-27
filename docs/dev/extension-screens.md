@@ -113,7 +113,9 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
 - A table of 400 cells or more (rows times columns) is drawn by window: only the rows and columns in
   view, plus a few around them, are in the page, the rest is empty space so the bars stay true; its
   frame takes the height the window leaves and scrolls inside, with the row names and the column
-  names kept in view. A smaller one is drawn whole.
+  names kept in view. The fields beside a row title and the actions take a width of their own in it. A smaller
+  one is drawn whole, with a minimum width for the title and for each field, and scrolls sideways inside
+  its frame, never the page.
 - `search: true` on a table adds a search over the titles of its rows. `heat: { "scale": [{ "max",
   "tone", "label",
   "icon"? }] }` draws the table as a grid of tinted blocks of the same width instead of its fields: the strongest
@@ -393,7 +395,12 @@ marked with it, whatever it is called, by the bare name of its own type (`groups
   the Database page of Dev) and the column that answers each need in `needs`, or a sentence saying that
   the project has not marked one. The SDK writes it `typedTable("Groups", "groups", ["name"])`.
 
-The type is the extension's own: the key is `<extension>:<type>`, built from the screen's extension.
+By default the type is the extension's own: the key is `<extension>:<type>`, built from the screen's
+extension. Each of the three forms takes an optional `extension`, the key of another extension, to read the
+type that one brings (`{ "tool": "type", "type": "groups", "extension": "neithly-com--scope" }`, so that
+the Simulation tab of Permissions lists the groups of Scope). The SDK builders take it as a last
+argument (`typedTable`) or a field (`picker`, `selectFrom`). The columns of the needs are read under that
+extension, and an invalid key is refused when the screen is read.
 A type the extension can do without (`optional: true`, ADR 0100) is read the same way: it gives no row while
 no table has it, and `typed-table` says so.
 Use these before asking the developer for a table name (`docs/user/guides/write-an-extension.md`).

@@ -69,7 +69,7 @@
     "apps/web/src/components/branch-menu.tsx": 370,
     "apps/web/src/components/branch-merge.tsx": 499,
     "apps/web/src/components/changes-dialog.tsx": 978,
-    "apps/web/src/components/checks-status.tsx": 1631,
+    "apps/web/src/components/checks-status.tsx": 734,
     "apps/web/src/components/code-rules.tsx": 469,
     "apps/web/src/components/codemirror-search.tsx": 337,
     "apps/web/src/components/command-palette.tsx": 416,

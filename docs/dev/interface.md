@@ -191,9 +191,14 @@ forms; this guide says how they look and respond.
   `components/project-activity.tsx`; the menu is `components/activity-menu.tsx`). It lists what the
   tool does and says that is not worth a badge: the repository (no repository, no remote, remote
   down, history rewritten, commits on the remote), Local in the desktop application, the disk, the
-  role (« Read only »), and in the editor the jobs of the branch (checks, tests, packages,
-  migration, Dev). A row is an `ActivityRow` (it unfolds what acts on it) or an `ActivityNote` (a
-  link or one action). The execution server and the errors of the code keep a badge of their own,
+  role (« Read only »), and the jobs of the branch (checks, tests, packages, Dev; the migration too
+  in the editor). Outside the editor they are those of the branch it opens on (`BranchActivity`,
+  `startBranchOf`). A row is an `ActivityRow` (it unfolds what acts on it) or an `ActivityNote` (a
+  link or one action). Both draw the state as a dot (red a failure, amber a warning, green what is
+  well, a hollow circle what never ran, a spinner while it runs) and may carry at their right the
+  button that puts it right (`LineAction`: « Run again », « Retry the installation », « Link a
+  repository », « Run »); the editor's own « Run again » under an unfolded row gives way to it. The
+  list goes from what fails to what is well. The execution server and the errors of the code keep a badge of their own,
   and the production mark and the page's actions stay beside. The button is grey; a row that
   failed counts on it in red, a warning in amber (`Activity · n`); a state that is only worth
   knowing, such as tests never run or no remote, fills the list and never colours it. A new status
@@ -205,6 +210,47 @@ forms; this guide says how they look and respond.
   browser (it is greyed in the switch); the application says when it is not linked.
 - The icon of the app is one file, `apps/web/public/app-icon.png` (the tab, the sidebar, the
   home screen), copied to `apps/desktop/build/icon.png`. It is provisional: replace both.
+
+## Validated forms
+
+The forms the owner has validated, with the component to take and one screen that shows each (the
+screenshots are the real console, in French). A form not in this list is asked before it is built,
+then added. The state of a line is said in a word at its right; how that word is drawn (tag, pill) is
+not settled here.
+
+**A confirmation that lists what it takes away (several things to read).** `ConfirmHeading plain`
+(the title and what it concerns, no icon disc), at most one sentence, then one `FoldList` with a group
+for each kind (what is lost in red, what to check in amber, what stays in grey or green), then
+`ConfirmActions`. The name to type and the password asked stay under the groups
+(`TypedConfirmation`, `ConfirmDeletion`): no protection disappears when a window moves to groups. A
+warning that must be heard keeps `role="alert"` and its colour. Reference: deleting a branch
+(`components/branch-deletion.tsx`).
+
+![Deleting a branch: its commits and its drafts, each in a group](../images/forms/confirmation-groups.png)
+
+**A confirmation of two or three facts.** The same heading, then `FoldLines` (plain lines with the
+state at the right, no group) and the buttons. Reference: removing a person
+(`components/accounts/people-view.tsx`).
+
+![Removing a person: two plain lines, what is removed and what is kept](../images/forms/confirmation-lines.png)
+
+**A confirmation of one fact.** The same heading and one muted sentence, with no frame and no group.
+Reference: unlinking the remote (`components/repository-settings.tsx`); giving up a draft is the same form.
+
+![Unlinking the remote: one sentence under the title](../images/forms/confirmation-sentence.png)
+
+**A group of lines with an action on a line.** A `FoldItem` has a name (as code when it is a file or a
+table), a short note and, at its right, `end`: a plain button of the line ("See"), never a block of its
+own. A group with nothing to say is not drawn, and a group of more than six lines folds. Reference:
+deleting rows (`components/database/delete-rows-dialog.tsx`).
+
+![Deleting rows: the rows deleted, and the rows that oppose it, with See on the line](../images/forms/group-actions.png)
+
+**A dialog in steps.** `Steps` (`components/ui/steps.tsx`) under the title, one step at a time, the
+buttons at the bottom; what must be read before going on is a `FoldList` above the fields, in the first
+step. Reference: adding an extension (`components/extensions/add-module-dialog.tsx`).
+
+![Adding an extension: the three steps, and what to read before adding](../images/forms/dialog-steps.png)
 
 ## Status and colors
 

@@ -451,6 +451,13 @@
       "registry": "Said by the registry.",
       "registryOn": "Said by the registry on {{date}}."
     },
+    "since": "No longer maintained since {{date}}",
+    "noLonger": "No longer maintained",
+    "worksStill": "It still works, with no future fix.",
+    "advice": {
+      "author": "Its author advises {{name}}.",
+      "registry": "The registry advises {{name}}."
+    },
     "quote": "“{{message}}”",
     "stillWorks": "It keeps working, but will get no more fixes.",
     "uses_one": "{{count}} application of this project uses it.",

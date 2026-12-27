@@ -384,6 +384,7 @@ describe("the branch worked on, managed from its menu (#490)", () => {
     head: FEATURE,
     commits: { total: 0, items: [] },
     drafts: 0,
+    draftPaths: [],
     ...more,
   });
   const commit = (subject: string) => ({
@@ -469,6 +470,7 @@ describe("the branch worked on, managed from its menu (#490)", () => {
       deletion({
         commits: { total: 3, items: [commit("feat: les commandes"), commit("feat: le panier")] },
         drafts: 2,
+        draftPaths: ["src/orders.ts", "src/cart.ts"],
       }),
     );
     const screen = await renderApp(`${editor}?branch=feature/notify`);
@@ -479,13 +481,9 @@ describe("the branch worked on, managed from its menu (#490)", () => {
     await expect.element(dialog.getByText("3", { exact: true })).toBeVisible();
     await expect.element(dialog.getByText("feat: les commandes")).toBeVisible();
     await expect.element(dialog.getByText("Et 1 de plus.")).toBeVisible();
-    await expect
-      .element(
-        dialog.getByText(
-          "2 brouillons y sont gardés : l'éditeur propose ensuite de les déplacer vers une autre branche, ou de les abandonner.",
-        ),
-      )
-      .toBeVisible();
+    await expect.element(dialog.getByText("Brouillons à déplacer", { exact: true })).toBeVisible();
+    await expect.element(dialog.getByText("src/orders.ts")).toBeVisible();
+    await expect.element(dialog.getByText("src/cart.ts")).toBeVisible();
     await expect
       .element(dialog.getByText("Elle est supprimée du dépôt distant aussi."))
       .toBeVisible();

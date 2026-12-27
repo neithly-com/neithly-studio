@@ -18,11 +18,12 @@ import {
 import type { BranchComparison, Project } from "#src/api/generated/api.schemas";
 import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
 import { BranchSelect } from "#src/components/branch-select";
-import { failedStepOf } from "#src/components/checks-status";
 import { ConfirmHeading } from "#src/components/confirmation";
 import { MergeFixes } from "#src/components/extensions/merge-fixes";
+import { useServerMessages } from "#src/components/extensions/server-messages";
 import { type FoldItem, FoldList } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
+import { failedStepOf } from "#src/components/job-words";
 import { LoadError } from "#src/components/load-state";
 import { refusedBy } from "#src/components/migration-fix/trial-summary";
 import { losesRows, MigrationWarnings } from "#src/components/migration-warnings";
@@ -47,6 +48,10 @@ const EFFECT = wordsOf<BranchComparison["state"]>(
 );
 
 const MERGEABLE = new Set<BranchComparison["state"]>(["fast_forward", "merge", "absent"]);
+
+/** The action of a line of what is left to settle: a plain word at its right. */
+const LINE_ACTION =
+  "shrink-0 rounded-sm px-2 text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 /** The protected environment whose branch is merged into, if it is one's. */
 const protectedTarget = (project: Project, target: string) =>
@@ -164,7 +169,11 @@ export function BranchMergeDialog({
     { source, target: target ?? "" },
     { query: { enabled: open && mergeable && target !== undefined } },
   );
-  const extensionProblems = extensions.data?.problems ?? [];
+  const { say } = useServerMessages();
+  // Said in the language of the console, from the codes the API gives; one without a code as written.
+  const extensionProblems = (extensions.data?.problems ?? []).map((problem) =>
+    say(extensions.data?.said, problem),
+  );
   const extensionConflict = extensions.data?.conflict === true;
   const extensionFixes = extensions.data?.fixes ?? [];
   // What Dev would refuse of the migrations the merge brings, tried on its rows: only when the
@@ -187,7 +196,7 @@ export function BranchMergeDialog({
       ? [
           {
             key: "checks",
-            name: t("warnings.checks", { branch: source }),
+            name: t("warnings.checks"),
             note:
               latestChecks && failedStepOf(latestChecks)
                 ? t("warnings.checksAt", { step: failedStepOf(latestChecks), target })
@@ -210,6 +219,16 @@ export function BranchMergeDialog({
                 tables: t("fixMigration:tablesCount", { count: refused.tables }),
               },
             ),
+            end: () => (
+              <Link
+                {...fixMigrationLink({ project: project.slug, environment: dev.slug }, source)}
+                aria-label={t("fixMigration:refused.fix")}
+                className={LINE_ACTION}
+                onClick={() => onOpenChange(false)}
+              >
+                {t("fixMigration:refused.fixShort")}
+              </Link>
+            ),
           },
         ]
       : []),
@@ -222,6 +241,15 @@ export function BranchMergeDialog({
               path: migrations.data?.path ?? "",
               message: migrations.data?.message ?? "",
             }),
+            end: () => (
+              <Link
+                {...projectEditorLink(project.slug, { branch: source, migration: true })}
+                className={LINE_ACTION}
+                onClick={() => onOpenChange(false)}
+              >
+                {t("warnings.see")}
+              </Link>
+            ),
           },
         ]
       : []),
@@ -229,8 +257,8 @@ export function BranchMergeDialog({
       ? [
           {
             key: "extensions",
-            name: t("warnings.extensions", { target }),
-            note: [...extensionProblems, t("warnings.extensionsWhy", { source, target })].join(" "),
+            name: extensionProblems.join(" "),
+            note: t("warnings.extensionsWhy", { source, target }),
           },
         ]
       : []),
@@ -351,7 +379,8 @@ export function BranchMergeDialog({
               {EFFECT[compared.state]}{" "}
               {mergeable &&
                 compared.commits.total > 0 &&
-                t("merge.commits", { count: compared.commits.total, target })}
+                t("merge.commits", { count: compared.commits.total, target })}{" "}
+              {issues.length > 0 && t("merge.points", { count: issues.length })}
             </Dialog.Description>
             {compared.state === "conflicts" && target !== undefined && (
               <ResolveBranchConflicts
@@ -477,15 +506,6 @@ export function BranchMergeDialog({
             <GitMerge aria-hidden />{" "}
             {busy ? t("merge.merging") : warned ? t("merge.anyway") : t("merge.action")}
           </Button>
-          {refused !== undefined && dev !== undefined && (
-            <Link
-              {...fixMigrationLink({ project: project.slug, environment: dev.slug }, source)}
-              className={buttonVariants()}
-              onClick={() => onOpenChange(false)}
-            >
-              {t("fixMigration:refused.fix")}
-            </Link>
-          )}
         </DialogActions>
         {environment !== undefined && <TypeAllHint done={exact}>{t("merge.typeAll")}</TypeAllHint>}
       </form>

@@ -1761,12 +1761,7 @@ describe("what deleting a row does to the rows that point at it", () => {
     const { screen, dialog } = await askToDelete([PRODUCT]);
 
     await expect
-      .element(
-        dialog.getByText(
-          "2 lignes de orders renvoient à celle-ci par product_id : le projet refusera la suppression. Changez-les ou supprimez-les d'abord.",
-          { exact: false },
-        ),
-      )
+      .element(dialog.getByText("2 lignes renvoient ici par product_id", { exact: false }))
       .toBeVisible();
     const filter = JSON.stringify([{ column: "product_id", op: "eq", value: PRODUCT }]);
     expect(asked).toContainEqual({ table: "orders", query: { limit: "1", filter } });
@@ -1783,19 +1778,15 @@ describe("what deleting a row does to the rows that point at it", () => {
   });
 
   it.each([
-    [
-      "cascade",
-      "2 lignes de orders renvoient à celle-ci par product_id : elles seront supprimées avec elle.",
-      "Lignes supprimées",
-    ],
+    ["cascade", "2 lignes renvoient ici par product_id", "Lignes supprimées"],
     [
       "set null",
-      "2 lignes de orders renvoient à celle-ci par product_id : leur colonne product_id sera vidée.",
+      "2 lignes renvoient ici par product_id : elles seront vidées de cette colonne",
       "Lignes modifiées",
     ],
     [
       "set default",
-      "2 lignes de orders renvoient à celle-ci par product_id : leur colonne product_id reprendra sa valeur par défaut.",
+      "2 lignes renvoient ici par product_id : elles reprendront la valeur par défaut",
       "Lignes modifiées",
     ],
   ] as const)(
@@ -1821,13 +1812,7 @@ describe("what deleting a row does to the rows that point at it", () => {
     orderKeyDoes("cascade");
     const { dialog } = await askToDelete([PRODUCT, BENCH]);
 
-    await expect
-      .element(
-        dialog.getByText(
-          "2 lignes de orders renvoient à celles-ci par product_id : elles seront supprimées avec elles.",
-        ),
-      )
-      .toBeVisible();
+    await expect.element(dialog.getByText("2 lignes renvoient ici par product_id")).toBeVisible();
     const filter = JSON.stringify([{ column: "product_id", op: "in", value: [PRODUCT, BENCH] }]);
     expect(asked.filter((call) => call.table === "orders")).toEqual([
       { table: "orders", query: { limit: "1", filter } },
@@ -1858,7 +1843,7 @@ describe("what deleting a row does to the rows that point at it", () => {
     await expect
       .element(
         dialog.getByText(
-          "2 lignes de orders renvoient à celle-ci par product_id. Selon ce que le code déclare, le projet refusera la suppression, ou les supprimera ou les changera avec elle.",
+          "2 lignes renvoient ici par product_id : refus, suppression ou changement, selon le code",
           { exact: false },
         ),
       )

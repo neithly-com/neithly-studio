@@ -12734,6 +12734,10 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
     expect(body.problems.join()).toMatch(
       /needs auth.user@1, which no extension of the project gives/,
     );
+    // Each sentence comes with its code, so that the console says it in its language.
+    expect(body.said).toContainEqual(
+      expect.objectContaining({ message: expect.objectContaining({ code: "noGiver" }) }),
+    );
     // A lock that cannot be read is said as a problem, not a failure.
     together.mockResolvedValue({ content: "{ not json", conflicts: 0 });
     const broken = await check().expect(200);
@@ -12881,6 +12885,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
         head: at,
         commits: { total: 0, items: [] },
         drafts: 0,
+        draftPaths: [],
       });
       expect((await remove(id, "panier").expect(200)).body).toEqual({
         name: "panier",
@@ -12908,6 +12913,7 @@ describe("the merge requests a project keeps (ADR 0029)", () => {
       expect((await preview(id, "essai").expect(200)).body).toMatchObject({
         commits: { total: 1, items: [{ subject: "feat: essai", author: ada }] },
         drafts: 1,
+        draftPaths: ["notes.md"],
       });
       expect((await remove(id, "essai").expect(409)).body.problem).toBe("branch_not_merged");
       expect(head(id, "essai")).not.toBeNull();
