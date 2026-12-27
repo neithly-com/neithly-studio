@@ -342,14 +342,25 @@ const personRows = z.object({
 const pickerName = z.string().regex(/^[a-z][a-z0-9_]{0,29}$/);
 const columnName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,62}$/);
 
-/** The rows a picker lists (and the simulation chooses among): a table, its label column and its value. */
-const pickedRows = z.object({
-  table: columnName,
-  /** The column that names a row: it is searched, and it may not be secret or private. */
-  label: columnName,
-  /** The column whose value is what is chosen. */
-  value: columnName.default("id"),
-});
+/**
+ * The rows a picker lists (and the simulation chooses among): a table, its label column and its value,
+ * or `{ tool: "people" }` for the people of the project, whatever their table is called (ADR 0100): the
+ * console reads it from the types of the tables, its identifier is the value and its display name the
+ * label, and `auth_users` and `name` stand in while no extension asks for the type.
+ */
+const pickedRows = z.union([
+  z.strictObject({ tool: z.literal("people") }),
+  z.object({
+    table: columnName,
+    /** The column that names a row: it is searched, and it may not be secret or private. */
+    label: columnName,
+    /** The column whose value is what is chosen. */
+    value: columnName.default("id"),
+  }),
+]);
+
+/** What `pickedRows` says, written out for the type of a component. */
+export type PickedRows = { tool: "people" } | { table: string; label: string; value: string };
 
 const fieldComponent = z.object({
   when,
@@ -859,10 +870,8 @@ export type Component =
       personFrom?: string | undefined;
       choose?:
         | {
-            person: { label: Words; rows: { table: string; label: string; value: string } };
-            group?:
-              | { when?: When; label: Words; rows: { table: string; label: string; value: string } }
-              | undefined;
+            person: { label: Words; rows: PickedRows };
+            group?: { when?: When; label: Words; rows: PickedRows } | undefined;
           }
         | undefined;
       roleFrom?: { table: string; user: string; value: string } | undefined;
@@ -874,7 +883,7 @@ export type Component =
       name: string;
       label: Words;
       placeholder?: Words | undefined;
-      rows: { table: string; label: string; value: string };
+      rows: PickedRows;
     }
   | {
       type: "tabs";

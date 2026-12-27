@@ -356,6 +356,12 @@ the address of the page, `?<name>=<value>`, and read by the components that name
 list: it is cut in the tool); a secret or private column named there is refused, not left out. On
 a Local environment, which the browser reads itself, the list is not applied.
 
+`"rows": { "tool": "people" }` names the people of the project instead of a table: the console asks Dev
+which table holds them (the table of type Users, ADR 0100), lists it by its identifier and its first
+display-name column, and falls back on `auth_users` (`id`, `name`) when Dev says none or cannot be asked.
+It needs the revision of the admin API that says it, else the fallback stands. The SDK writes it
+`picker("person", "Person", { tool: "people" })`, and `simulate({ choose })` takes it as well.
+
 ## Simulation (`simulate`)
 
 `{ "type": "simulate", "title", "roles", "profiles"?, "person"? }` declares a screen that asks what
