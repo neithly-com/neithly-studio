@@ -50,6 +50,13 @@
 | S     | The tool holds no token: it only runs the `git` and `gh` of the author.                                                                                                                                  | covered by design (ADR 0108)                                       |
 | N     | A real publication to a real repository and registry.                                                                                                                                                    | not covered: nothing is published by the tests; tried by the owner |
 
+## The guide tried by an author with only the documentation
+
+| Cond. | Expected                                                                                                                                      | Status and tests                                                                                                                          |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| N     | A folder made by `init`, whatever the model, has `drizzle-orm`, so the table of the guide type-checks without a step the guide does not name. | covered: `cli/src/init.test.ts`                                                                                                           |
+| E     | The guide names what `check` and `dev` need (pnpm, the hosts), how to install before npm, and what `init` writes.                             | not covered: read by the author trial of 27 Dec; a sandbox without `unofficial-builds.nodejs.org` could not run level 2 and `dev` (#2083) |
+
 ## The schema of a project without a table (#2115)
 
 | Cond. | Expected                                                                                                                     | Status and tests                                |
