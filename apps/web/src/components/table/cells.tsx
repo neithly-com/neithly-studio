@@ -1,7 +1,7 @@
 import { Children, type ComponentProps, type ReactNode, useContext } from "react";
 
 import { TableFrameContext } from "#src/components/table/table-context";
-import { CutText } from "#src/components/ui/cut-text";
+import { ClampedTitle, CutText } from "#src/components/ui/cut-text";
 import { cn } from "#src/lib/utils";
 
 /** A name of the code breaks after a dot, a dash or an underscore, not in the middle of a word. */
@@ -46,13 +46,7 @@ export function HeadCell({
       )}
       {...props}
     >
-      {title === undefined ? (
-        children
-      ) : (
-        <CutText title={title} className="line-clamp-3 [overflow-wrap:anywhere]">
-          {children}
-        </CutText>
-      )}
+      {title === undefined ? children : <ClampedTitle title={title}>{children}</ClampedTitle>}
     </th>
   );
 }
