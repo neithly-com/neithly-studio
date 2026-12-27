@@ -114,9 +114,6 @@
       "reading": "Lecture de ce qu'elle contient…",
       "unreadable": "Ce qu'elle contient n'a pas pu se lire. {{reason}}",
       "nothingLost": "Rien ne se perd : ses commits sont tous sur une autre branche.",
-      "commitsLost_one": "{{count, number}} commit n'est sur aucune autre branche : il sera perdu.",
-      "commitsLost_many": "{{count, number}} commits ne sont sur aucune autre branche : ils seront perdus.",
-      "commitsLost_other": "{{count, number}} commits ne sont sur aucune autre branche : ils seront perdus.",
       "more_one": "Et {{count, number}} de plus.",
       "more_many": "Et {{count, number}} de plus.",
       "more_other": "Et {{count, number}} de plus.",
@@ -125,7 +122,9 @@
       "drafts_other": "{{count, number}} brouillons y sont gardés : l'éditeur propose ensuite de les déplacer vers une autre branche, ou de les abandonner.",
       "remote": "Elle est supprimée du dépôt distant aussi.",
       "type": "Pour confirmer, tapez le nom de la branche : <b>{{name}}</b>",
-      "deleting": "Suppression…"
+      "deleting": "Suppression…",
+      "commitsLost": "Commits perdus",
+      "commitNote": "Sur aucune autre branche"
     },
     "hostUnknown": "Hébergeur : non lue",
     "hostProtected": "Protégée chez l'hébergeur",

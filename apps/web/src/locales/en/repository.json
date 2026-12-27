@@ -114,15 +114,15 @@
       "reading": "Reading what it holds…",
       "unreadable": "What it holds could not be read. {{reason}}",
       "nothingLost": "Nothing is lost: all its commits are on another branch.",
-      "commitsLost_one": "{{count, number}} commit is on no other branch: it will be lost.",
-      "commitsLost_other": "{{count, number}} commits are on no other branch: they will be lost.",
       "more_one": "And {{count, number}} more.",
       "more_other": "And {{count, number}} more.",
       "drafts_one": "{{count, number}} draft is kept on it: the editor then offers to move it to another branch, or to discard it.",
       "drafts_other": "{{count, number}} drafts are kept on it: the editor then offers to move them to another branch, or to discard them.",
       "remote": "It is deleted from the remote repository too.",
       "type": "To confirm, type the name of the branch: <b>{{name}}</b>",
-      "deleting": "Deleting…"
+      "deleting": "Deleting…",
+      "commitsLost": "Lost commits",
+      "commitNote": "On no other branch"
     },
     "hostUnknown": "Host: not read",
     "hostProtected": "Protected at the host",
