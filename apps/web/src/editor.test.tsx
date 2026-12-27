@@ -8,6 +8,7 @@ import { openBadge, openRow, SOON } from "#src/activity-rows";
 import { getListDraftsQueryKey } from "#src/api/generated/api";
 import { getListProjectsMockHandler } from "#src/api/generated/api.msw";
 import type { Repository, RepositoryTree } from "#src/api/generated/api.schemas";
+import { useEditorClock } from "#src/editor-clock";
 import { showLanguage } from "#src/i18n/i18n";
 import { sizeOf } from "#src/lib/format";
 import { setPreferences } from "#src/lib/preferences";
@@ -1270,6 +1271,7 @@ describe("the width of the explorer", () => {
 
 describe("the drafts of the editor", () => {
   it("saves what is typed as a draft of the branch, marks the file, and gives it up", async () => {
+    const advanceClock = useEditorClock();
     resetDrafts();
     const screen = await renderApp(`${editor}?path=apps/api/app.module.ts`);
     await expect.poll(editorText).toContain("AppModule");
@@ -1306,13 +1308,14 @@ describe("the drafts of the editor", () => {
     const before = saves.length;
     document.querySelector<HTMLElement>(".cm-content")!.focus();
     await userEvent.keyboard("{Control>}z{/Control}");
-    await new Promise((resolve) => setTimeout(resolve, 900));
+    await advanceClock(900);
     expect(editorText()).not.toContain("// essai");
     expect(saves.length).toBe(before);
   });
 
   // Two tabs on one file: the second wrote over the first, which never knew (test of 2026-12-13).
   it("says a draft saved elsewhere since, refuses to write over it, and keeps either text when asked", async () => {
+    const advanceClock = useEditorClock();
     resetDrafts();
     const path = "apps/api/app.module.ts";
     const screen = await renderApp(`${editor}?path=${path}`);
@@ -1358,7 +1361,7 @@ describe("the drafts of the editor", () => {
     await expect
       .element(screen.getByText(/ce fichier a été enregistré ailleurs/i))
       .not.toBeInTheDocument();
-    await new Promise((resolve) => setTimeout(resolve, 900));
+    await advanceClock(900);
     expect(saves.length).toBe(before);
     // What is typed next goes over theirs, said so.
     document.querySelector<HTMLElement>(".cm-content")!.focus();
@@ -1576,6 +1579,7 @@ describe("the drafts of the editor", () => {
   });
 
   it("brings back nothing of a file read again with Ctrl Z: its history starts at the new text", async () => {
+    const advanceClock = useEditorClock();
     resetDrafts();
     const path = "apps/api/app.module.ts";
     const screen = await renderApp(`${editor}?path=${path}`);
@@ -1589,7 +1593,7 @@ describe("the drafts of the editor", () => {
     document.querySelector<HTMLElement>(".cm-content")!.focus();
     await userEvent.keyboard("{Control>}z{/Control}");
     // Past the pause before a save.
-    await new Promise((resolve) => setTimeout(resolve, 900));
+    await advanceClock(900);
     expect(editorText()).toContain("// changé sur la branche");
     expect(saves).toEqual([]);
   });
@@ -1611,6 +1615,7 @@ describe("the drafts of the editor", () => {
   });
 
   it("opens a file written with CRLF without saving it as a draft", async () => {
+    const advanceClock = useEditorClock();
     resetDrafts();
     files["notes.txt"] = "première\r\nseconde\r\n";
     onTestFinished(() => {
@@ -1620,7 +1625,7 @@ describe("the drafts of the editor", () => {
     await expect.poll(editorText).toContain("seconde");
     await expect.element(screen.getByText("UTF-8 · CRLF")).toBeVisible();
     // Past the pause before a save.
-    await new Promise((resolve) => setTimeout(resolve, 900));
+    await advanceClock(900);
     expect(saves).toEqual([]);
   });
 
@@ -1707,6 +1712,7 @@ describe("the drafts of the editor", () => {
   });
 
   it("gives the draft up after the save on its way, when the text is back to the file", async () => {
+    const advanceClock = useEditorClock();
     resetDrafts();
     holdSaves = true;
     const screen = await renderApp(`${editor}?path=apps/api/app.module.ts`);
@@ -1716,7 +1722,7 @@ describe("the drafts of the editor", () => {
     await expect.poll(() => heldSaves.length).toBe(1);
 
     await userEvent.keyboard("{Backspace}");
-    await new Promise((resolve) => setTimeout(resolve, 900));
+    await advanceClock(900);
     expect(discards).toEqual([]);
     heldSaves.shift()!();
 
@@ -1729,6 +1735,7 @@ describe("the drafts of the editor", () => {
   });
 
   it("says it saves until the last text is saved", async () => {
+    const advanceClock = useEditorClock();
     resetDrafts();
     holdSaves = true;
     const screen = await renderApp(`${editor}?path=apps/api/app.module.ts`);
@@ -1738,7 +1745,7 @@ describe("the drafts of the editor", () => {
     await expect.poll(() => heldSaves.length).toBe(1);
     await expect.element(screen.getByText("Enregistrement…")).toBeVisible();
     await userEvent.keyboard("b");
-    await new Promise((resolve) => setTimeout(resolve, 900));
+    await advanceClock(900);
 
     // The first save is done, the second on its way: it still saves.
     heldSaves.shift()!();
@@ -1890,6 +1897,7 @@ describe("the drafts of the editor", () => {
   });
 
   it("says a save the server refused, and does not try it again", async () => {
+    const advanceClock = useEditorClock();
     resetDrafts();
     let tries = 0;
     worker.use(
@@ -1914,7 +1922,7 @@ describe("the drafts of the editor", () => {
       .toBeVisible();
     expect(screen.getByText("Non enregistré", { exact: true }).query()).toBeNull();
     expect(screen.getByRole("button", { name: "Réessayer" }).query()).toBeNull();
-    await new Promise((resolve) => setTimeout(resolve, 2500));
+    await advanceClock(2500);
     expect(tries).toBe(1);
   });
 
@@ -2045,6 +2053,7 @@ describe("the drafts of the editor", () => {
   });
 
   it("shows the file as read once its draft is given up in Changements", async () => {
+    const advanceClock = useEditorClock();
     resetDrafts();
     serverDrafts.set("package.json", { content: '{\n  "name": "brouillon"\n}\n' });
     const screen = await renderApp(`${editor}?path=package.json`);
@@ -2073,7 +2082,7 @@ describe("the drafts of the editor", () => {
     await expect.poll(editorText).toContain('"name": "boutique"');
     expect(editorText()).not.toContain("brouillon");
     await expect.element(screen.getByRole("treeitem", { name: "package.json" })).toBeVisible();
-    await new Promise((resolve) => setTimeout(resolve, 900));
+    await advanceClock(900);
     expect(serverDrafts.size).toBe(0);
   });
 
@@ -3035,6 +3044,7 @@ export class OrdersModule {}
 
 describe("a protected branch", () => {
   it("opens read only, and takes neither a draft nor a commit", async () => {
+    const advanceClock = useEditorClock();
     resetDrafts();
     worker.use(
       getListProjectsMockHandler({
@@ -3075,7 +3085,7 @@ describe("a protected branch", () => {
 
     document.querySelector<HTMLElement>(".cm-content")!.focus();
     await userEvent.keyboard("changed");
-    await new Promise((resolve) => setTimeout(resolve, 900));
+    await advanceClock(900);
     expect(editorText()).not.toContain("changed");
     expect(saves).toEqual([]);
   });
