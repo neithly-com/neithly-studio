@@ -20,7 +20,6 @@ import {
 // (@repo/environment-reader), and the project on this machine called by this browser with the key
 // it keeps. Neither the data of Local nor its key reach the server of the tool.
 import {
-  type AdminApp,
   adminCallProblemsSchema,
   adminCallsSchema,
   adminDeletedSchema,
@@ -49,7 +48,6 @@ import {
   adminWorkflowEnabledSchema,
   callProblemsQuerySchema,
   deleteRowsSchema,
-  type EnvironmentHealth,
   FAILED_DEPENDENCY,
   filtersUseIn,
   insertRowSchema,
@@ -74,6 +72,7 @@ import {
 import { hashKey, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { z } from "zod";
 
+import { forgetPlans, keepHealth, keepPlan, keptPlan } from "#src/lib/local/kept";
 import { localKey, onLocalKeys } from "#src/lib/local/key";
 
 /** The most runs a page asks for, as the API of the tool allows. */
@@ -157,77 +156,6 @@ function listed(signal: AbortSignal | null | undefined) {
       resolve();
     });
   });
-}
-
-const PLAN_PREFIX = "neithly-studio.local-plan";
-const HEALTH_PREFIX = "neithly-studio.local-health";
-
-/**
- * The last health of Local in which its runs were read, kept in this browser: what the dashboard
- * shows, greyed, while the project on this machine is not started.
- */
-export function lastLocalHealth(environmentId: string): EnvironmentHealth | null {
-  try {
-    return JSON.parse(
-      window.localStorage.getItem(`${HEALTH_PREFIX}.${environmentId}`) ?? "null",
-    ) as EnvironmentHealth | null;
-  } catch {
-    return null;
-  }
-}
-
-function keepHealth(environmentId: string, health: EnvironmentHealth) {
-  if (health.environment.state !== "up") {
-    return;
-  }
-  try {
-    window.localStorage.setItem(`${HEALTH_PREFIX}.${environmentId}`, JSON.stringify(health));
-  } catch {
-    // This browser keeps nothing: nothing to show greyed.
-  }
-}
-
-/** A description an app of Local gave, at the address it answered at, and when. */
-interface KeptPlan {
-  url: string;
-  app: AdminApp;
-  at: string;
-}
-
-/** The descriptions this browser keeps, by deployment: read from its storage once, then here. */
-const plans = new Map<string, KeptPlan | null>();
-
-function storedPlan(deploymentId: string) {
-  if (!plans.has(deploymentId)) {
-    let kept: KeptPlan | null = null;
-    try {
-      kept = JSON.parse(
-        window.localStorage.getItem(`${PLAN_PREFIX}.${deploymentId}`) ?? "null",
-      ) as KeptPlan | null;
-    } catch {
-      // This browser keeps nothing, or something that is no description: none kept.
-    }
-    plans.set(deploymentId, kept);
-  }
-  return plans.get(deploymentId) ?? null;
-}
-
-/** The last description an app of Local gave, kept in this browser while it is at that address. */
-function keptPlan(deploymentId: string, url: string) {
-  const kept = storedPlan(deploymentId);
-  return Promise.resolve(kept?.url === url ? { plan: kept.app, readAt: new Date(kept.at) } : null);
-}
-
-function keepPlan(deploymentId: string, url: string, app: AdminApp) {
-  // Called once per read of the description: the reader keeps it only when it was read anew.
-  const kept = { url, app, at: new Date().toISOString() };
-  plans.set(deploymentId, kept);
-  try {
-    window.localStorage.setItem(`${PLAN_PREFIX}.${deploymentId}`, JSON.stringify(kept));
-  } catch {
-    // This browser keeps nothing: the plan is read again.
-  }
-  return Promise.resolve();
 }
 
 /**
@@ -928,7 +856,7 @@ export function forgetLocalHealth(environmentId: string) {
 export function forgetLocal() {
   registry.clear();
   unlisted ??= waitingForList();
-  plans.clear();
+  forgetPlans();
   // Others in their place, rather than emptied: a read on its way goes on in those it began with,
   // and the next ones never share what it asks then.
   ({ admin, reader } = localReaders());
