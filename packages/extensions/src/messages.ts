@@ -149,6 +149,9 @@ export const TEMPLATES = {
     "The base address {{base}} is not valid: start with a slash and use letters, digits, - and _ only, like /billing",
   notElement: "{{id}} is not an element of {{extension}}",
   elementLocked: "{{id}} cannot be turned off: {{name}} needs it",
+  newPersonField:
+    "{{table}} has no column for {{field}}, which every way to sign in sends: choose one, or add it",
+  newPersonNotWritten: "The workflow New person cannot be written: {{reason}}",
 };
 
 export type Message =

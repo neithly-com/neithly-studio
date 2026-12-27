@@ -104,6 +104,7 @@ import {
   ServicesNotChanged,
 } from "./extension-refusals";
 import { globalPrefixOf } from "./global-prefix";
+import { writeNewPerson } from "./new-person";
 import {
   asksOfProject,
   matchInstalled,
@@ -1173,6 +1174,11 @@ export class ProjectExtensionsService {
       const nameOf = (each: string) => this.nameOf(each);
       if (asksTables) tableTypes = matchInstalled(result, slugs, chosen, files, nameOf);
       warnOfSignIns(result, slugs, files, nameOf);
+      if (asksTables && result.problems.length === 0) {
+        await writeNewPerson(result, slugs, files, (path) =>
+          this.read(projectId, body.branch, path),
+        );
+      }
     }
     if (unread.length > 0) {
       result.problems.push(
