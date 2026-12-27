@@ -123,6 +123,6 @@ and come with stage 10 of the roadmap.
   filter with no value yet asks of nothing.
 - **The access of a person (revision 26, `people`).** `PATCH /admin/v1/people` changes `role` and
   `blocked` in `auth_users`, whatever `ADMIN_DATA_WRITES` and on a protected environment too: ADR
-  0069 says why, and who may.
+  0069 says why, and who may. So do the actions of extensions on a person (revision 31, ADR 0100).
 - A value that points at a row opens it in a drawer (read only, stackable, with "back"), where it
   used to jump to the rows of the other table; "Open the table" keeps that way.

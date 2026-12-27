@@ -70,7 +70,7 @@ started by anything but a route, and a run that would start without one fails be
   Admins of the tool, which changes the role and blocks or unblocks. It is confirmed, and written in
   the security log. The name of the environment is typed first.
 
-That action is the one exception to ADR 0024. It has a route of its own in the admin API of the
+That action was the one exception to ADR 0024; the actions of extensions on a person are the other (ADR 0100). It has a route of its own in the admin API of the
 application (a new revision), behind the admin key as the others, which takes the id of a person and
 writes `role` and `blocked`, nothing else. `ADMIN_DATA_WRITES` does not open or close it: opening
 every table to change one role would be the greater risk. The API of the tool refuses it to anyone
