@@ -19,7 +19,7 @@ import type { BranchComparison, Project } from "#src/api/generated/api.schemas";
 import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
 import { BranchSelect } from "#src/components/branch-select";
 import { ConfirmHeading } from "#src/components/confirmation";
-import { MergeFixes } from "#src/components/extensions/merge-fixes";
+import { useMergeFixes } from "#src/components/extensions/merge-fixes";
 import { useServerMessages } from "#src/components/extensions/server-messages";
 import { type FoldItem, FoldList } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
@@ -176,6 +176,18 @@ export function BranchMergeDialog({
   );
   const extensionConflict = extensions.data?.conflict === true;
   const extensionFixes = extensions.data?.fixes ?? [];
+  const fixing = useMergeFixes({
+    project,
+    source,
+    target: target ?? "",
+    heads: { source: compared?.source.head ?? "", target: compared?.target.head ?? null },
+    fixes: compared !== undefined && target !== undefined ? extensionFixes : [],
+    focusAfter: settledFocus,
+    onChanged: () => {
+      void extensions.refetch();
+      void comparison.refetch();
+    },
+  });
   // What Dev would refuse of the migrations the merge brings, tried on its rows: only when the
   // merge goes into the branch Dev deploys (H4).
   const dev = project.environments.find(({ slug }) => slug === "dev");
@@ -253,7 +265,9 @@ export function BranchMergeDialog({
           },
         ]
       : []),
-    ...(extensionProblems.length > 0
+    ...fixing.items,
+    // What a fix names is said on its own line; a problem it does not cover stays as written.
+    ...(fixing.status === undefined && extensionProblems.length > fixing.items.length
       ? [
           {
             key: "extensions",
@@ -447,20 +461,7 @@ export function BranchMergeDialog({
                 ]}
               />
             )}
-            {extensionFixes.length > 0 && compared !== undefined && target !== undefined && (
-              <MergeFixes
-                project={project}
-                source={source}
-                target={target}
-                heads={{ source: compared.source.head, target: compared.target.head }}
-                fixes={extensionFixes}
-                focusAfter={settledFocus}
-                onChanged={() => {
-                  void extensions.refetch();
-                  void comparison.refetch();
-                }}
-              />
-            )}
+            {fixing.status}
             {waits && (
               <p role="status" className="text-sm text-muted-foreground">
                 {t("compare.writing.migrations", { branch: source })}

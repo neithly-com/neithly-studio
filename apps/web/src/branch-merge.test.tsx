@@ -405,6 +405,11 @@ describe("merging the branch worked on from its menu", () => {
     const screen = await renderApp("/projects/boutique/editor");
     const dialog = await openDialog(screen);
 
+    // One line says what is wrong, with its button at the right; the two ways to settle it unfold.
+    await expect
+      .element(dialog.getByText("Permissions a besoin de auth.user@1, que dev n'a plus."))
+      .toBeVisible();
+    await dialog.getByRole("button", { name: "Régler" }).click();
     await dialog.getByRole("button", { name: "Remettre Basic Auth" }).click();
 
     await expect.poll(() => written.length).toBe(1);
@@ -422,6 +427,7 @@ describe("merging the branch worked on from its menu", () => {
     const screen = await renderApp("/projects/boutique/editor");
     const dialog = await openDialog(screen);
 
+    await dialog.getByRole("button", { name: "Régler" }).click();
     await dialog.getByRole("button", { name: "Retirer aussi Permissions" }).click();
     await dialog.getByRole("button", { name: /^Amener .* dans .*, puis retirer$/ }).click();
 
@@ -444,6 +450,7 @@ describe("merging the branch worked on from its menu", () => {
     const screen = await renderApp("/projects/boutique/editor");
     const dialog = await openDialog(screen);
 
+    await dialog.getByRole("button", { name: "Régler" }).click();
     await dialog.getByRole("button", { name: "Retirer aussi Permissions" }).click();
     await dialog.getByRole("button", { name: /^Amener .* dans .*, puis retirer$/ }).click();
 
