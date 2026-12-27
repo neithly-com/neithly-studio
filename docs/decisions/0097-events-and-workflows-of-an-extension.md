@@ -1,8 +1,7 @@
 # 0097. Events and workflows brought by an extension
 
-Date: 26 December 2026. Status: accepted, steps 1 (events, #1938) and 2 (workflows,
-#1939) built but for the lines of the preview, step 3 (#1940) built. The point
-`workflow.definitions@1` is declared with those lines (task #1856, feature #1849).
+Date: 26 December 2026. Status: accepted, built: events (#1938), workflows
+(#1939), updates and removals (#1940) (task #1856, feature #1849).
 
 The owner approved the writing on the author's side on 25 December 2026, and the diagram below on
 26 December 2026. This record lifts the refusal of the
@@ -140,6 +139,37 @@ flowchart LR
 - **The engine side** refuses a field the workflow does not declare, a workflow that runs one at a time, `sleep`
   and `waitFor`; it runs the call in a savepoint, and writes nothing in `wf`.
 
+### Turning off an element
+
+The developer turns off, one by one, the workflows, events, tables, routes, variables and files an extension brings,
+at the add and at each update (owner, 26 December 2026; the screens are in #2069).
+
+```mermaid
+flowchart LR
+  classDef same fill:#f3f4f6,stroke:#8c959f,color:#1f2328
+  classDef added fill:#dcf5e3,stroke:#1a7f37,color:#1f2328
+  plans["plans/&lt;key&gt;.json<br/>(one per combination<br/>of plan settings)"]:::same --> filter["The tool leaves out<br/>the elements that are off"]:::added
+  lock["Lock: off = [ids]"]:::added --> filter
+  filter --> written["Files, variables, lists<br/>of the application"]:::same
+```
+
+- **An element has an id**, made by the tool from the plan (`table:<name>`, `route:<METHOD> <path>`,
+  `workflow:<file>`, `event:<file>`, `env:<NAME>`, `file:<path>`), a file being an element only when no other
+  operation names it. `elements.ts` lists them and leaves the ones that are off out of the plan.
+- **The lock keeps the elements that are off, not the active ones**: one that a later version adds arrives on, one it
+  drops is forgotten. It records them in `off` and goes to version 11, which a tool from before refuses rather than drop.
+- **It is not a plan setting.** The plans are written for each combination of the settings (at most 32): a choice per
+  element would multiply them.
+- **Everything is locked until the author says `optional`** in `extension.json`, by id: the tool cannot tell what the
+  code of the extension needs, and a file that imports a table breaks the build without it. `check` refuses an id no
+  plan has. A workflow an operation `call` runs is locked by the tool, which knows it. An update that makes an element
+  required again turns it back on; asking to turn off a locked or unknown element is refused, with the reason.
+- **An event is locked for now.** It is to be always turnable off, the file staying so the code still builds and
+  `emit` of an event that is off doing nothing (the engine refuses an event it does not know, in three places): that
+  is a task of its own, and the switch of an event waits for it.
+- **Left for later tasks**: the links between elements (turning off a route turns off the file and the variable that
+  only it used), turning off a table already created while keeping its data, and the screens.
+
 ### How they reach the engine
 
 The tool writes them in `src/extensions.ts` of the application, the file it owns whole:
@@ -156,7 +186,9 @@ The tool writes them in `src/extensions.ts` of the application, the file it owns
   `import { stripePaymentReceivedEvent } from "#src/extensions"`. A workflow of the project starts on it as
   on its own events (`event: stripePaymentReceivedEvent.name`, `input: stripePaymentReceivedEvent.schema`),
   or waits for it. The element index reads the event in the package of the extension, as it does a node,
-  so the event is among the triggers in the editor, under the name of its extension.
+  so the event is among the triggers in the editor, under the name of its extension. It reads the workflows
+  of the extension too, as a kind of their own (`extension-workflow`), which the console lists with those of
+  the project (#2195): nothing that edits or versions a workflow of the project sees them.
 
 `emit`, `on` and the constant all find the name of an event from the object the author exported. An
 extension uses only its own events in this version. Those of another extension come with `public.ts`
@@ -279,9 +311,8 @@ Each is a pull request, once #1851 and #1852 are in `dev`:
 1. **Events**: the point, `emit` in routes and nodes, the constants, the triggers of the editor, and at an update the
    refusal of a breaking shape and the events kept.
 2. **Reading and running workflows**: `on` and `every`, the keys of the steps, the preview (mockup first for its new
-   lines). Tested in a generated project whose process is killed during a step and during a sleep. The tool does
-   not declare `workflow.definitions@1` yet, so every install of one is still refused, a plan written by hand
-   included.
+   lines). Tested in a generated project whose process is killed during a step and during a sleep. The tool
+   declares `workflow.definitions@1` last, with the lines of the preview.
 3. **Updates and removals**: versions, kept code, `check` against the last version published. Tested in a
    generated project updated while a run waits, then without the extension and with it again. The point is
    declared with the lines of the preview of step 2: nothing that starts by itself is installed before the

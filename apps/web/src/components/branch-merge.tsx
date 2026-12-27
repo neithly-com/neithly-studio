@@ -45,7 +45,7 @@ const EFFECT = wordsOf<BranchComparison["state"]>(
 );
 
 /** What a migration of the merge may lose for good: its warning is a loss, not only a failure. */
-const LOSSES = new Set(["drop_column", "drop_table", "drop_schema"]);
+const LOSSES = new Set(["drop_column", "drop_table", "drop_schema", "rows_deleted"]);
 
 const MERGEABLE = new Set<BranchComparison["state"]>(["fast_forward", "merge", "absent"]);
 

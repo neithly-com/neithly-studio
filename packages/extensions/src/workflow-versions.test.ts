@@ -259,5 +259,7 @@ describe("the files a workflow runs with", () => {
       const files = filesOf(Number(count));
       sameRun(FILE, reader(files), reader({ ...files }));
     });
-  }, 30_000);
+    // Two seconds alone, over thirty on a busy runner: the limit that counts is the one above, in the
+    // time of the processor.
+  }, 120_000);
 });

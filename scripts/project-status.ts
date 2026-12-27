@@ -335,6 +335,9 @@ function simple(name: string) {
   return name.toLowerCase().replaceAll(/[^a-z0-9]/g, "");
 }
 
+/** A sub-issue, as GitHub gives it with its parent. */
+type Child = { number: number; state: string; stateReason: string | null; closedAt: string | null };
+
 type Issue = {
   id: string;
   number: number;
@@ -342,8 +345,12 @@ type Issue = {
   stateReason: string | null;
   issueType: { name: string } | null;
   labels: { nodes: { name: string }[] };
+  subIssues: { nodes: Child[] };
   parent: { number: number; subIssuesSummary: { total: number; completed: number } } | null;
 };
+
+/** The sub-issues of an issue, in a query: the first hundred. */
+const SUB_ISSUES = "subIssues(first: 100) { nodes { number state stateReason closedAt } }";
 
 async function readIssue(context: Context, number: number) {
   const [owner, name] = context.repository.split("/");
@@ -365,6 +372,7 @@ async function readIssue(context: Context, number: number) {
                 name
               }
             }
+            ${SUB_ISSUES}
             parent {
               number
               subIssuesSummary {
@@ -660,9 +668,15 @@ type Item = {
   type?: string;
   labels: string[];
   area?: string;
+  /** Its sub-issues, the first hundred. */
+  children: Child[];
 };
 
-/** The items of the project, by issue number. */
+/**
+ * The items of the project, by issue number, each with its sub-issues: asked one parent at a time,
+ * they were 245 requests of the 260 a run made, and used up the quota that the review gate and
+ * the queue share.
+ */
 async function loadItems(context: Context, owner: string, number: number) {
   const items = new Map<number, Item>();
   let cursor: string | null = null;
@@ -680,6 +694,7 @@ async function loadItems(context: Context, owner: string, number: number) {
                 stateReason?: string | null;
                 issueType?: { name: string };
                 labels?: { nodes: { name: string }[] };
+                subIssues?: { nodes: Child[] };
               } | null;
               fieldValueByName: { name: string } | null;
               area: { text?: string; name?: string } | null;
@@ -713,6 +728,7 @@ async function loadItems(context: Context, owner: string, number: number) {
                           name
                         }
                       }
+                      ${SUB_ISSUES}
                     }
                   }
                   fieldValueByName(name: "Status") {
@@ -746,6 +762,7 @@ async function loadItems(context: Context, owner: string, number: number) {
         type: node.content.issueType?.name,
         labels: node.content.labels?.nodes.map((label) => label.name) ?? [],
         area: node.area?.text ?? node.area?.name,
+        children: node.content.subIssues?.nodes ?? [],
       });
     }
     if (!page.organization.projectV2.items.pageInfo.hasNextPage) return items;
@@ -830,7 +847,7 @@ function areaIsBehind(context: Context, item: Item) {
  * each open issue takes the status of `statusOfOpen`; an epic or a feature follows its sub-issues
  * and is closed with the last of them. The status of a closed issue only goes up.
  */
-async function reconcile(context: Context) {
+export async function reconcile(context: Context) {
   const [owner] = context.repository.split("/");
   const items = await loadItems(context, owner!, context.project.number);
 
@@ -855,6 +872,7 @@ async function reconcile(context: Context) {
         reason: issue.stateReason ?? undefined,
         type: issue.issueType?.name,
         labels: issue.labels.nodes.map((label) => label.name),
+        children: issue.subIssues.nodes,
       });
       console.log(`#${number}: ${known ? "its fields follow its labels" : "in the project"}`);
     }
@@ -894,20 +912,10 @@ async function reconcile(context: Context) {
     console.log(`#${number}: closed`);
   };
 
-  type Child = {
-    number: number;
-    state: string;
-    state_reason?: string | null;
-    closed_at?: string | null;
-  };
   const childrenOf = new Map<number, Child[]>();
   for (const [number, item] of items) {
     if (item.type !== "Feature" && item.type !== "Epic") continue;
-    const children = await rest<Child[]>(
-      context.token,
-      `repos/${context.repository}/issues/${number}/sub_issues?per_page=100`,
-    );
-    if (children.length > 0) childrenOf.set(number, children);
+    if (item.children.length > 0) childrenOf.set(number, item.children);
   }
 
   // An issue closed as done with no pull request that names it (closed by hand, or by a pull
@@ -935,9 +943,9 @@ async function reconcile(context: Context) {
       const item = items.get(number)!;
       if (item.type !== type) continue;
       const states = children.map((child) => ({
-        closed: (items.get(child.number)?.state ?? child.state.toUpperCase()) === "CLOSED",
+        closed: (items.get(child.number)?.state ?? child.state) === "CLOSED",
         // None for a sub-issue this run has just closed.
-        closedAt: child.closed_at ?? undefined,
+        closedAt: child.closedAt ?? undefined,
       }));
       const finished = childrenFinish(states, item.reopenedAt);
       const placed = parentStatusPlaced(
@@ -946,7 +954,7 @@ async function reconcile(context: Context) {
           byHand: byHand.has(child.number),
           // Read from the issue itself: a sub-issue given up may have left the project, so that
           // `items` no longer knows it.
-          givenUp: child.state === "closed" && child.state_reason === "not_planned",
+          givenUp: child.state === "CLOSED" && child.stateReason === "NOT_PLANNED",
         })),
       );
       // Reopened over closed sub-issues: they no longer say where the parent is.

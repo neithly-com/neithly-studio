@@ -41,8 +41,7 @@ extension (ADR 0036):
   breaks its shape is refused, and one that drops it keeps its file in `kept/` of the package while
   `eventUsers`, given by the API, names a file that uses it, or does not know.
   Its workflows are handed to the engine by that list too. `workflow-files.ts` reads what starts each, and the
-  keys of its steps; no kind declares `workflow.definitions@1` yet, so they are refused at the install,
-  but where a test calls `withWorkflowsPoint` of `fixtures`: the preview has to say what starts by itself first (#1939).
+  keys of its steps. `startsOf` gives the preview what starts each, so that nothing starts by itself unsaid; `startProblems` refuses a plan that says another start than its file.
 
   An update keeps the code of the runs under way: `workflow-versions.ts` tells whether a run goes on with the new
   code, `keep-runs.ts` sets the numbers and keeps the old files in `kept/<name>.v<N>/`, and
