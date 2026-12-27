@@ -80,6 +80,7 @@ The specs:
 - `motion.spec.ts`: the menus, the palette, the panel and the drawer come in within their budget; nothing moves with reduced motion;
   the layout shift as a page loads (CLS) stays under its limit.
 - `console.spec.ts`: the console, the platform and the fake API together.
+- `routes.spec.ts`: a route made in the editor for a signed-in user, with its drafts, its role and its access in the settings, then open to everyone; a public route brings no guard.
 - `extension-update.spec.ts`: an extension imported from the fake GitHub at an older tag, then updated to the latest.
 - `a11y.spec.ts`: the WCAG 2.0, 2.1 and 2.2 rules of axe-core, levels A and AA, on the pages and the open windows, in both themes, on
   `phone` and `desktop`: no violation. axe reads the markup and the colours, which a tablet's width or another engine does not change;
