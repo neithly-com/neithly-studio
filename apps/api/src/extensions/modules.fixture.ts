@@ -6,7 +6,7 @@ import { join } from "node:path";
 /** A module of the tool itself, by its id: what it writes besides depends on the project. */
 export function officialModule(folder: string, name: string, shipped: string[] = ["src/index.ts"]) {
   mkdirSync(join(folder, "plans"), { recursive: true });
-  for (const [path, content] of [
+  const files: [path: string, content: string][] = [
     [
       "extension.json",
       JSON.stringify({
@@ -32,8 +32,9 @@ export function officialModule(folder: string, name: string, shipped: string[] =
       "plans/default.json",
       JSON.stringify({ plan: 1, settings: {}, operations: [{ op: "files", paths: shipped }] }),
     ],
-    ...shipped.map((path) => [path, '{ "version": 1, "roles": [] }\n']),
-  ] as [string, string][]) {
+    ...shipped.map((path): [string, string] => [path, '{ "version": 1, "roles": [] }\n']),
+  ];
+  for (const [path, content] of files) {
     mkdirSync(join(folder, path, ".."), { recursive: true });
     writeFileSync(join(folder, path), content);
   }
@@ -135,18 +136,22 @@ export function servicesModule(
   );
 }
 
+const workflowFile = (name: string, start: string, handler = "() => 1") =>
+  `import { workflow } from "@neithly-com/sdk";\nimport struck from "./struck.event";\n\nexport default workflow("${name}", { ${start} }, ${handler});\n`;
+
+/** The workflow `echo` of the module `chime`, which gives this number. */
+export const echoFile = (gives: number) => workflowFile("Echo", "on: struck", `() => ${gives}`);
+
 /** A module with an event, a workflow it starts, and one that starts at a time (ADR 0097). */
 export function chimeModule(folder: string) {
   relatedModule(folder, "chime", {
     permissions: { events: ["struck"], workflows: ["echo", "wind"] },
     engines: { "neithly-studio": ">=2026.12.27" },
   });
-  const workflow = (name: string, start: string) =>
-    `import { workflow } from "@neithly-com/sdk";\nimport struck from "./struck.event";\n\nexport default workflow("${name}", { ${start} }, () => 1);\n`;
   const files = {
     "src/struck.event.ts": eventFile("Struck"),
-    "src/echo.workflow.ts": workflow("Echo", "on: struck"),
-    "src/wind.workflow.ts": workflow("Wind up", 'every: "day at 8:00"'),
+    "src/echo.workflow.ts": echoFile(1),
+    "src/wind.workflow.ts": workflowFile("Wind up", 'every: "day at 8:00"'),
   };
   for (const [path, content] of Object.entries(files)) writeFileSync(join(folder, path), content);
   writeFileSync(

@@ -11,6 +11,7 @@ import type { MarketplaceService } from "#src/extensions/marketplace.service";
 import {
   bellModule,
   chimeModule,
+  echoFile,
   eventFile,
   hashModule,
   hookModule,
@@ -137,6 +138,9 @@ function github(downloads: string[] = [], down = false) {
       mkdirSync(join(root, "bell/src"), { recursive: true });
       writeFileSync(join(root, "bell/src/rung.event.ts"), eventFile("Rung"));
       writeFileSync(join(root, "bell/src/muted.event.ts"), eventFile("Muted"));
+      // The one before: its `echo` gave 0.
+      chimeModule(join(root, "chime"));
+      writeFileSync(join(root, "chime/src/echo.workflow.ts"), echoFile(0));
       relatedModule(join(root, "pay"), "pay", {}, "1.0.0", { stripe: "^14.0.0" });
       writeFileSync(join(into, "secret.txt"), "not for the project\n");
       return root;
@@ -1436,6 +1440,30 @@ describe("an extension that sends events (ADR 0097)", () => {
         schedule: { cron: "0 8 * * *", timezone: "UTC" },
       },
     ]);
+  });
+
+  it("keeps, at an update, the code that is committed, not the draft over it", async () => {
+    const engine = { ...WITH_ENGINE, "packages/workflow/src/registry.ts": "schedule?: string;\n" };
+    const first = service(engine);
+    await first.extensions.add("p", "alice--chime", add);
+    const project: Record<string, string> = { ...engine };
+    for (const { path, content } of first.commits[0]!.changes) project[path] = content!;
+    const lock = JSON.parse(project[LOCK_FILE]!);
+    lock.extensions["alice--chime"].version = "0.9.0";
+    lock.extensions["alice--chime"].source.commit = "b".repeat(40);
+    project[LOCK_FILE] = JSON.stringify(lock);
+    const file = "packages/alice--chime/src/echo.workflow.ts";
+    const giving = (number: number) => project[file]!.replace(/\(\) => \d/, `() => ${number}`);
+    project[file] = giving(0);
+
+    const { extensions, commits } = service(project, { drafted: { [file]: giving(5) } });
+    await extensions.add("p", "alice--chime", add);
+    const kept = commits[0]!.changes.filter(({ path }) => path.includes("/kept/echo.v1/"));
+    expect(kept.map(({ path }) => path)).toContain(
+      "packages/alice--chime/kept/echo.v1/src/echo.workflow.ts",
+    );
+    const code = kept.find(({ path }) => path.endsWith("/echo.workflow.ts"))!.content;
+    expect(code).toContain("() => 0");
   });
 
   it("keeps an event a new version no longer sends while a file uses it, a draft included", async () => {
