@@ -197,7 +197,7 @@ export default workflow(
 
 - À la place de `on`, `{ every: "day at 8:00", timezone: "Europe/Paris" }` le démarre à une heure, en UTC sans `timezone`. Aussi `"minute"`, `"15 minutes"` (un diviseur de 60), `"hour"`, `"monday at 8:00"` et `"month on 1 at 8:00"`.
 - Un workflow qui démarre à une heure démarre tout seul une fois l'application déployée : la fenêtre qui ajoute l'extension le dit.
-- Après un redémarrage, le code repart du début et passe les étapes déjà faites. Ce qui agit à l'extérieur va dans une `step`, les [services du projet](#services-du-projet) compris, et `db` aussi, qui lève une erreur ailleurs.
+- Après un redémarrage, le code repart du début et passe les étapes déjà faites. Ce qui agit à l'extérieur va dans une `step`, les [services du projet](extensions.md#services-du-projet) compris, et `db` aussi, qui lève une erreur ailleurs.
 - Le travail d'une étape reçoit `idempotencyKey`, la même à chaque essai : donnez-la au service que vous appelez.
 - Une étape est connue par son nom. Pour changer ce nom dans une nouvelle version, gardez l'ancienne clé à côté : `{ key: "send-the-receipt" }`.
 - `extension check` compare avec la version d'avant, lue dans votre historique git : il dit quelles étapes ont changé de clé, et la `key` à garder.

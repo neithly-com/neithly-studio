@@ -197,7 +197,7 @@ export default workflow(
 
 - In place of `on`, `{ every: "day at 8:00", timezone: "Europe/Paris" }` starts it at a time, in UTC without `timezone`. Also `"minute"`, `"15 minutes"` (a divisor of 60), `"hour"`, `"monday at 8:00"` and `"month on 1 at 8:00"`.
 - A workflow that starts at a time starts by itself once the application is deployed: the window that adds the extension says so.
-- After a restart, the code runs again from the top and passes the steps already done. What acts on the outside goes in a `step`, the [services of the project](#services-of-the-project) included, and so does `db`, which throws elsewhere.
+- After a restart, the code runs again from the top and passes the steps already done. What acts on the outside goes in a `step`, the [services of the project](extensions.md#services-of-the-project) included, and so does `db`, which throws elsewhere.
 - The work of a step receives `idempotencyKey`, the same at each attempt: give it to the service you call.
 - A step is known by its name. To change that name in a new version, keep the former key beside it: `{ key: "send-the-receipt" }`.
 - `extension check` compares with the version before, read in your git history: it says which steps changed key, and the `key` to keep.
