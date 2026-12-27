@@ -133,6 +133,8 @@ To try your extension where it really lives, run `pnpm neithly-studio extension 
 
 `check` runs three levels, in order, and says each by name: level 1, the files (what is listed below); level 2, the build, where your extension is installed in a witness project (`<folder>/.neithly-studio/check-project`, on its own database when it has tables) and the project is linted, type-checked and built, its tables' migration made and applied; level 3, the tests, `pnpm run test` of your folder when its `package.json` has a `test` script. A level that fails stops the next ones, with each problem as `src/file.ts:12 …` and what to do. `--level files|build|tests` runs one level only. It needs `pnpm` and the network for levels 2 and 3.
 
+To list your extension, run `pnpm neithly-studio extension publish <folder>`. It runs the three levels of `check` and stops if one fails. It then reads your repository (a clean git tree, a pushed commit, a version not already released, `git` and `gh` signed in), shows what it will do (the tag `v<version>`, the GitHub release and, the first time, a pull request to the registry from a fork of yours) and asks before writing anything: `--yes` skips the question, `--dry-run` stops after the plan. If a step fails, run it again: it goes on from there and never makes a second tag. The next versions need nothing at the registry: its index reads your tags within the hour. Nothing is published on npm.
+
 A `LICENSE` file at the root of your module is copied into each project that adds it, so that its
 notice goes with your code.
 
