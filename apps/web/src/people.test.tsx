@@ -215,8 +215,8 @@ describe("the people page", () => {
 
     await rowOf(screen, "grace@example.com").click({ button: "right" });
     await screen.getByRole("menuitem", { name: "Retirer de l'outil" }).click();
-    await expect.element(screen.getByText("Ce qui est perdu")).toBeVisible();
-    await expect.element(screen.getByText("Ce qui reste")).toBeVisible();
+    await expect.element(screen.getByText("Son accès à l'outil")).toBeVisible();
+    await expect.element(screen.getByText("Ce qui a été fait dans les projets")).toBeVisible();
     await screen.getByRole("button", { name: "Retirer", exact: true }).click();
 
     await expect.poll(() => sent).toEqual([{ method: "DELETE", path: GRACE.id, body: null }]);
@@ -240,14 +240,16 @@ describe("the people page", () => {
 
     await rowOf(screen, "grace@example.com").click({ button: "right" });
     await screen.getByRole("menuitem", { name: "Désactiver le compte" }).click();
-    await expect.element(screen.getByText("À vérifier")).toBeVisible();
-    await expect.element(screen.getByText("Ce qui reste")).toBeVisible();
+    await expect.element(screen.getByText("Connexion", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("Ce qui a été fait dans les projets")).toBeVisible();
     await screen.getByRole("button", { name: "Désactiver", exact: true }).click();
     await expect.poll(() => sent).toEqual([`disable ${GRACE.id}`]);
 
     await rowOf(screen, "grace@example.com").click({ button: "right" });
     await screen.getByRole("menuitem", { name: "Transmettre le rôle d'administrateur" }).click();
     await expect.element(screen.getByText("Vous ne pourrez pas l'annuler seul.")).toBeVisible();
+    await expect.element(screen.getByText("Développeur → Administrateur")).toBeVisible();
+    await expect.element(screen.getByText("Administrateur → Développeur")).toBeVisible();
     await screen.getByRole("button", { name: "Transmettre le rôle" }).click();
     await expect.poll(() => sent).toEqual([`disable ${GRACE.id}`, `hand-over ${GRACE.id}`]);
   });
@@ -335,6 +337,8 @@ describe("the people page", () => {
     // A link that is gone cannot be given back: nothing is sent before the question is answered.
     const dialog = screen.getByRole("alertdialog");
     await expect.element(dialog.getByText("Révoquer l'invitation Développeur ?")).toBeVisible();
+    await expect.element(dialog.getByText("Le lien de cette invitation")).toBeVisible();
+    await expect.element(dialog.getByText("Comptes et autres invitations")).toBeVisible();
     expect(sent).toEqual([]);
     await dialog.getByRole("button", { name: "Annuler" }).click();
     await expect.element(dialog).not.toBeInTheDocument();
