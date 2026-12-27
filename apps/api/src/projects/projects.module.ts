@@ -10,7 +10,9 @@ import { BranchMergesService } from "#src/projects/branches/branch-merges.servic
 import { BranchProtectionService } from "#src/projects/branches/branch-protection.service";
 import { BranchesService } from "#src/projects/branches/branches.service";
 import { DraftCommitChecks } from "#src/projects/branches/draft-commit-checks.service";
+import { DraftMigrationsController } from "#src/projects/branches/draft-migrations.controller";
 import { DraftMigrationsService } from "#src/projects/branches/draft-migrations.service";
+import { DraftMovesController } from "#src/projects/branches/draft-moves.controller";
 import { DraftMovesService } from "#src/projects/branches/draft-moves.service";
 import { DraftsController } from "#src/projects/branches/drafts.controller";
 import { DraftsService } from "#src/projects/branches/drafts.service";
@@ -83,6 +85,8 @@ import { ViewsController } from "#src/projects/views.controller";
     ToolCodeController,
     ExtensionScreensController,
     DraftsController,
+    DraftMovesController,
+    DraftMigrationsController,
     JobsController,
     ViewsController,
     EnvironmentRunsController,
