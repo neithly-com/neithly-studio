@@ -813,6 +813,15 @@ export const saveViewSchema = z
   });
 
 export type SavedView = z.infer<typeof savedViewSchema>;
+export type NewSavedView = z.output<typeof newSavedViewSchema>;
+export type SaveView = z.output<typeof saveViewSchema>;
+
+/** The address of a route on one project. */
+export const projectParamsSchema = z.object({ projectId: z.uuid() });
+export type ProjectParams = z.output<typeof projectParamsSchema>;
+
+export const viewParamsSchema = projectParamsSchema.extend({ viewId: z.uuid() });
+export type ViewParams = z.output<typeof viewParamsSchema>;
 
 /** At most this many workflows hidden from the statistics of a project. */
 export const MAX_HIDDEN_STATS = 200;
@@ -829,6 +838,9 @@ export const workflowSlugSchema = z
  */
 export const hiddenStatsSchema = z.object({ workflows: z.array(z.string()) });
 export type HiddenStats = z.infer<typeof hiddenStatsSchema>;
+
+export const hiddenParamsSchema = projectParamsSchema.extend({ workflow: workflowSlugSchema });
+export type HiddenParams = z.output<typeof hiddenParamsSchema>;
 
 /** A JSON Schema, as the OpenAPI of an API gives it: read by the console, never checked. */
 const jsonSchema = z.record(z.string(), z.unknown());
