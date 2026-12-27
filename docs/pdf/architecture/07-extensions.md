@@ -101,23 +101,14 @@ Removing an extension takes its package away. Tables stay with their rows unless
 
 ## Writing an extension
 
-An extension is written with the SDK (software development kit) `@neithly-com/sdk`, published under the MIT licence, and the `neithly-studio` command. The command is run from a clone of the tool's repository, through pnpm; it is separate from the console.
+An extension is written with the SDK (software development kit) `@neithly-com/sdk`, published under the MIT licence, and the `neithly-studio` command. The command is run from a clone of the tool's repository, through pnpm.
 
 | Command   | What it does                                                                                                                                                       |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `init`    | Starts from a model: `screens`, `nodes` or `sign-in`                                                                                                               |
 | `build`   | Writes `extension.json` and its plans from your code                                                                                                               |
-| `add`     | Fetches the types and comments of another extension that yours builds on, so your editor can complete what you write                                               |
-| `preview` | Shows the screens of your extension on your machine as you edit them, with made-up data                                                                            |
 | `dev`     | Installs the extension in a hidden test project on your machine, runs its API, and installs it again each time you save                                            |
 | `check`   | Three levels: the files (formats, paths, permissions against the code), then a build in a witness project, then the extension's own tests                          |
 | `publish` | Runs `check`, then does the git tag, the GitHub release and, the first time, a pull request to the registry, with your own `git` and `gh`. The tool holds no token |
 
-Each is run as `pnpm neithly-studio extension <command> <folder>`; `init` also takes `--id <owner>/<name>`.
-
-## In the code
-
-- `packages/extensions` the format, the store of installed extensions, the plans, the hook points (`src/hook-points.ts`), the signature (`src/signature.ts`); `packages/extension-sdk` the SDK an author writes with.
-- `packages/cli` the `extension` commands; `apps/api/src/extensions` install, import and the marketplace.
-- `docs/user/extensions.md`, `docs/user/reference/extensions.md`, `docs/user/guides/create-an-extension.md` and `docs/dev/extension-screens.md` (screens and signing the registry).
-- ADR 0036 (extensions) and ADR 0076 (hook points), in `docs/decisions/`; the others are in [going further](11-going-further.md).
+Each is run as `pnpm neithly-studio extension <command> <folder>`.

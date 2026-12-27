@@ -70,7 +70,7 @@ Each important choice is written down in `docs/decisions/` as an **ADR** (archit
 - **ADR 0100 - Table types: extensions work on the project's own tables**: an extension adapts to your columns.
 - **ADR 0104 - Services an extension asks of the project**: an extension asks for a service and the project chooses who answers.
 - **ADR 0096 - Writing an extension in short functions** and **ADR 0097 - Events and workflows brought by an extension**: how an author writes a route, a node, a table or a workflow in a few lines.
-- **ADR 0105 - Trying an extension in a test project while it is written**, **ADR 0107 - Checking an extension in three levels** (file `0107-checking-an-extension-in-three-levels.md`; another file also starts with 0107) and **ADR 0108 - Publishing an extension in one command**: what `extension dev`, `check` and `publish` do.
+- **ADR 0105 - Trying an extension in a test project while it is written**, **ADR 0107 - Checking an extension in three levels** and **ADR 0108 - Publishing an extension in one command**: what `extension dev`, `check` and `publish` do.
 
 ## Licences
 

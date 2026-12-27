@@ -39,9 +39,7 @@ A folder of `apps/` that fits no kind is listed as unrecognised, with a reason (
 
 For an API, the tool reads its **admin API** (below): its workflows and routes, its runs, tables and logs, its health and the commit it runs. For a website, the tool only checks that its page answers, and shows the HTTP status. It holds no key for a website.
 
-![The page of a project: one row per application, one column per environment, with the state and commit in each cell.](../../user/images/en/projects-overview.webp)
-
-Notice that Local and Staging read "No application": an environment lists an application only once you give its address. The tool flags an environment whose running commit is behind its branch.
+The project page ([figure 1](01-overview.md), chapter 1) shows one row per application and one column per environment. A cell stays empty ("No application") until you give the address where that application runs in that environment. The tool flags an environment whose running commit is behind its branch.
 
 | Environment | Where it runs        | Branch by default | Who deploys it                                                 |
 | ----------- | -------------------- | ----------------- | -------------------------------------------------------------- |

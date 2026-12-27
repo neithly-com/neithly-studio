@@ -42,8 +42,8 @@
   <text x="64" y="380" text-anchor="middle" font-size="10" fill="#6b7280">your own machine</text>
   <!-- arrows -->
   <line x1="122" y1="182" x2="194" y2="182" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
-  <text x="158" y="172" text-anchor="middle" font-size="9" fill="#6b7280">session</text>
-  <text x="158" y="199" text-anchor="middle" font-size="9" fill="#6b7280">cookie</text>
+  <text x="146" y="172" text-anchor="middle" font-size="9.5" fill="#6b7280">session</text>
+  <text x="146" y="199" text-anchor="middle" font-size="9.5" fill="#6b7280">cookie</text>
   <line x1="336" y1="182" x2="434" y2="182" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
   <text x="385" y="173" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#6b7280">EXECUTOR_SECRET</text>
   <line x1="266" y1="150" x2="266" y2="108" stroke="#8b909c" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#ag)"/>

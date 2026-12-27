@@ -1,0 +1,48 @@
+<svg viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg" font-family="Inter, sans-serif">
+  <rect x="2" y="2" width="756" height="246" rx="12" fill="#14161b" stroke="#2a2e37"/>
+  <text x="22" y="30" font-size="14" font-weight="600" fill="#f2f3f6">Online shop</text>
+  <text x="22" y="48" font-size="10.5" fill="#9aa0ad">2 applications · 4 environments</text>
+  <text x="22" y="76" font-size="11" font-weight="600" fill="#f2f3f6">Applications and environments</text>
+  <!-- header -->
+  <g font-size="11" fill="#f2f3f6" font-weight="600">
+    <text x="22" y="104" fill="#9aa0ad" font-weight="400">Application</text>
+    <text x="190" y="104">Local</text><text x="340" y="104">Dev</text><text x="490" y="104">Staging</text><text x="640" y="104">Production</text>
+  </g>
+  <g font-family="JetBrains Mono, monospace" font-size="9" fill="#9aa0ad">
+    <text x="190" y="118">dev</text><text x="340" y="118">dev</text><text x="490" y="118">staging</text><text x="640" y="118">main</text>
+  </g>
+  <!-- row API -->
+  <line x1="14" y1="128" x2="746" y2="128" stroke="#2a2e37"/>
+  <text x="22" y="150" font-size="12" font-weight="600" fill="#f2f3f6">API</text>
+  <text x="22" y="165" font-size="9.5" fill="#9aa0ad">NestJS · apps/api</text>
+  <g>
+    <rect x="182" y="138" width="140" height="42" rx="6" fill="#1b1e25" stroke="#2a2e37" stroke-dasharray="3 3"/>
+    <text x="192" y="156" font-size="10" fill="#9aa0ad">Read by the</text>
+    <text x="192" y="171" font-size="9" fill="#9aa0ad">desktop app only</text>
+    <rect x="332" y="138" width="140" height="42" rx="6" fill="#1b1e25" stroke="#2a2e37"/>
+    <text x="342" y="156" font-size="10" fill="#7ee0a1">Responding</text>
+    <text x="342" y="171" font-size="9" fill="#9aa0ad">commit 3fa91c2</text>
+    <rect x="482" y="138" width="140" height="42" rx="6" fill="#1b1e25" stroke="#2a2e37"/>
+    <text x="492" y="156" font-size="10" fill="#7ee0a1">Responding</text>
+    <text x="492" y="171" font-size="9" fill="#9aa0ad">commit 9c0d4be</text>
+    <rect x="632" y="138" width="116" height="42" rx="6" fill="#1b1e25" stroke="#2a2e37"/>
+    <text x="642" y="156" font-size="10" fill="#7ee0a1">Responding</text>
+    <text x="642" y="171" font-size="9" fill="#9aa0ad">commit 9c0d4be</text>
+  </g>
+  <!-- row site -->
+  <line x1="14" y1="192" x2="746" y2="192" stroke="#2a2e37"/>
+  <text x="22" y="214" font-size="12" font-weight="600" fill="#f2f3f6">Site</text>
+  <text x="22" y="229" font-size="9.5" fill="#9aa0ad">Vite · apps/site</text>
+  <g font-size="9.5" fill="#9aa0ad">
+    <rect x="182" y="202" width="140" height="38" rx="6" fill="#1b1e25" stroke="#2a2e37" stroke-dasharray="3 3"/>
+    <text x="192" y="225">desktop app only</text>
+    <rect x="332" y="202" width="140" height="38" rx="6" fill="#1b1e25" stroke="#2a2e37" stroke-dasharray="3 3"/>
+    <text x="342" y="225">not run by Dev yet</text>
+    <rect x="482" y="202" width="140" height="38" rx="6" fill="#1b1e25" stroke="#2a2e37"/>
+    <text x="492" y="218" fill="#7ee0a1" font-size="10">Page answers</text>
+    <text x="492" y="231">by its address</text>
+    <rect x="632" y="202" width="116" height="38" rx="6" fill="#1b1e25" stroke="#2a2e37"/>
+    <text x="642" y="218" fill="#7ee0a1" font-size="10">Page answers</text>
+    <text x="642" y="231">by its address</text>
+  </g>
+</svg>

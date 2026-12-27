@@ -6,15 +6,15 @@ _In short: Neithly Studio is a self-hosted tool to build applications of any kin
 
 Neithly Studio is a self-hosted tool: you run it on your own server, and your data stays there. It lets you build applications without starting from a blank file: their data, their routes, the workflows that do the work, and the websites in front of them.
 
-You work in a **console**, a web application that opens in your browser. It is no-code editing on top of real code: you click and draw, and what the tool saves is the same code a developer would have typed. A project is a set of **applications**. Two families exist today: an **API** is an application that answers requests (such as `POST /orders`), and a **website** is an application that serves pages. In the console you add tables and routes to an API and draw its workflows. A **workflow** is a sequence of steps, such as "send an invoice, wait for the payment, send a receipt". It survives a crash or a restart, because each finished step is recorded and never runs again.
+You work in a **console**, a web application that opens in your browser. It is visual editing on top of real code: you click and draw, and what the tool saves is the same code a developer would have typed. A project is a set of **applications**. Two families exist today: an **API** is an application that answers requests (such as `POST /orders`), and a **website** is an application that serves pages. In the console you add tables and routes to an API and draw its workflows. A **workflow** is a sequence of steps, such as "send an invoice, wait for the payment, send a receipt". It survives a crash or a restart, because each finished step is recorded and never runs again.
 
 The console creates APIs, in TypeScript (NestJS, a Node.js framework for servers) or, with an extension, in Python (FastAPI). A website built with Vite (a build tool for web front ends) is recognised as soon as its folder is committed in the project; it shares the same commits, branches and environments, and the tool checks that its page answers. [Projects, applications and environments](04-projects-applications-environments.md) gives the full table of what the tool does with each kind.
 
 Nothing you draw is hidden in a database of the tool, except your unsaved edits (step 2 below). Each project is an ordinary **git repository** (a folder with its history, as developers use to keep code), and a **monorepo**: one repository holding several applications. The tool's own source is a monorepo too. You can open a project in your own editor, change it, and host it where you like: the tool is a way to see and edit that code, not a place that locks it in.
 
-![The projects page of the console: one project, its application and its four environments.](../../user/images/en/projects-overview.webp)
+![The projects page of the console, redrawn and simplified: one project with an API and a website, one row per application, one column per environment.](figures/01-projects-grid.svg)
 
-Notice the grid: one row per application, one column per environment, and for each cell what answers there. The rest of this manual explains what stands behind that grid.
+Take an online shop as the running example: an API that takes the orders and a website that shows them. Both live in one project, and the console shows them in one grid. Notice the grid: one row per application, one column per environment, and for each cell what answers there. The rest of this manual explains what stands behind that grid.
 
 ## Where to start
 
@@ -97,6 +97,4 @@ The tool deploys nothing here. You deploy the branch with the host of your choic
 ## In the code
 
 - `README.md` and `docs/dev/architecture.md`: the product, and the short version of this chapter kept beside the code.
-- `apps/web`, `apps/api`, `apps/executor`: the three apps of the tool; `apps/api/src/projects` holds projects, repositories, drafts and environments.
-- `packages/generator`: the starter project that step 1 writes.
-- `docs/user/README.md`: the guide for the people who use the tool.
+- `apps/web`, `apps/api`, `apps/executor`: the three apps of the tool; `packages/generator` writes the starter project of step 1.
