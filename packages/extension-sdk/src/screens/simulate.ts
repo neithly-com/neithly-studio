@@ -44,10 +44,10 @@ export function simulate<R, P = never>(
     person?: boolean;
     /**
      * What the person chooses to simulate besides a role and profiles: a person and a group, each
-     * one row of a table of the app. Waits for the format to know it (#2071).
+     * one row of a table of the app (with `roleFrom` and `profilesFrom`, the person is theirs).
      */
     choose?: {
-      person?: { label: string; rows: PickerRows };
+      person: { label: string; rows: PickerRows };
       group?: {
         label: string;
         rows: PickerRows;
@@ -92,7 +92,7 @@ type Choose = NonNullable<Parameters<typeof simulate>[1]["choose"]>;
 function chosen(choose: Choose) {
   const { group } = choose;
   return {
-    ...(choose.person === undefined ? {} : { person: choose.person }),
+    person: choose.person,
     ...(group === undefined
       ? {}
       : {

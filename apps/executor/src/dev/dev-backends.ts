@@ -236,7 +236,9 @@ export class DevBackends {
     };
     try {
       try {
-        await this.redis((client) => this.dropOldScratchKeys(client)).catch(() => {});
+        await this.redis((client) => this.dropOldScratchKeys(client)).catch(
+          logged(this.logger, "What old runs of tests left in Valkey was not removed"),
+        );
         await this.sql(async (client) => {
           await this.dropOldScratches(client);
           await this.makeDatabase(client, name, password);

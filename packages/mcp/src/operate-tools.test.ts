@@ -180,10 +180,12 @@ describe("the tools that add an extension to a branch (ADR 0091)", () => {
     expect(added.isError).toBe(true);
   });
 
-  it("cannot be told to allow a declared conflict", async () => {
+  it("cannot be told to allow a declared conflict, nor to accept for a person the routes that go", async () => {
     const { client, calls } = await connect();
-    await client.callTool({ name: "add_extension", arguments: { ...add, allowDeclared: true } });
+    const accepted = { allowDeclared: true, dropRoutes: { "alice--hello": ["GET /hello"] } };
+    await client.callTool({ name: "add_extension", arguments: { ...add, ...accepted } });
     const sent = calls.find(({ route }) => route === `POST /projects/${P}/extensions/permissions`);
     expect(sent?.body).not.toHaveProperty("allowDeclared");
+    expect(sent?.body).not.toHaveProperty("dropRoutes");
   });
 });

@@ -290,7 +290,8 @@ export default screen("Permissions", { at: "project", width: "wide" }, [
   translates them by their text.
 - `column(list, options, cells)` takes `key` and `title` (fields of the row that hold text) when the
   rows have no `id` and `name`; `badges` and `bypass` name fields that hold a yes or no.
-- `grid` and `heatmap` take the tables of the project (`project.tables`) or a list with `id` and `name`.
+- `grid` and `heatmap` take the tables of the project (`project.tables`) or a list with `id` and `name`
+  (then `rowSubtitle` says one muted line under each title).
 - `section(title, { description, tone }, children)` and `columns([[...], [...]], { widths: [2, 1] })`.
 - `extend(slot, { title, rank }, body)` is a screen that fills a slot another extension opened.
 - `screenFiles(name, definition)` gives the files the tool reads: the screen and one

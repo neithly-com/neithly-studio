@@ -91,15 +91,25 @@ ext4, in a container of the image's Node:
   The project's `.pnpm-store` is removed by the daily cleaning, under the project's lock where no
   install of the project runs, once its view exists.
 
+- **A package that uses another without declaring it** (#1763). In a store of its own, a project has
+  every package in `node_modules/.pnpm/node_modules`, above the packages, where Node finds what a
+  manifest forgets. A package of the shared store is outside the project: `drizzle-kit`, which asks
+  for `pg` and does not say so, no longer found it, and the tests of every project with a database
+  failed. Node therefore loads a hook before each command of a project that has a view
+  (`apps/executor/src/hoisted-packages-hook.ts`, through `NODE_OPTIONS`): once Node has found
+  nothing, and for a package of the store only, it looks in that folder, which pnpm still makes. The
+  project's own code gains nothing: a dependency it does not declare fails, as in production.
+  Declaring `pg` for `drizzle-kit` in the generated projects was rejected: it repairs one package, in
+  the projects made or updated since.
+
 ## Open risks
 
 - The files of the store are readable by every project: a package one project installed is visible to
   another. Public registry packages only; a package from a registry of the project's own (its
   `.npmrc`) keeps the project's store.
 - A project can fill the disk, through its own folder as today.
-- Not tried: the whole image built and started with the executor inside (the install, the
-  isolation, the typecheck and the build were tried in a container of the image's Node, as two
-  users of the volume).
+- pnpm keeps what it read of the registry in the home of each project (`.cache/pnpm`): about 130 MB
+  after the first lockfile, on top of the 11 MB measured below.
 
 ## Rejected
 
@@ -135,6 +145,12 @@ with its own store takes 603 MB (10 projects: about 6 GB). From the store, the f
 typechecks, builds its API and runs the tests that need no database, with no link replaced and nothing
 fetched into its own store; a project cannot write the store; an own-store install over the links
 (what an older image does) works. The replay of the failures (cuts, full disk, cleaning with a Dev
-running, going back) found the defects fixed by #1750, #1751 and #1753. Not tried in the image: the
-tests that need a database, and the start of Dev; they are checked on staging (#1763). Going back is
-`SHARED_PACKAGES=off`.
+running, going back) found the defects fixed by #1750, #1751 and #1753.
+
+The rest was tried on 2026-12-27 in the image of staging, through the API of the tool (#1763), with
+two projects that have a database and the engine: Dev starts from the shared packages and answers; a
+package added to both, updated, called by a route of Dev, then removed leaves one copy per version in
+the store; the tests that need a database pass, once the hook above was added; a container made again
+on the same volume finds its users and its links; `SHARED_PACKAGES=off` reinstalls with a store per
+project (541 MB), and `auto` comes back to the shared one. The variable did not reach the executor of
+the image before that. Going back is `SHARED_PACKAGES=off`, set on the container.

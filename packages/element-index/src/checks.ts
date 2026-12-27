@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 
+import { checkHiddenSteps } from "./hidden-steps";
 import { CHANGING, endlessLoop, LOOPS } from "./loops";
 import { said, type Said, type SayKey } from "./say";
 import { argumentsOf, children, findAll, type Source } from "./syntax";
@@ -243,6 +244,12 @@ function checkRun(run: SyntaxNode, checked: Checked) {
     report(checked, "warning", "endless-loop", words, loop.firstChild ?? loop);
   }
 
+  checkHiddenSteps(
+    body,
+    checked,
+    (call) => engineCall(call, checked),
+    (node) => replayed(node) && outsideSteps(node),
+  );
   checkTransactions(run, body, checked);
 }
 

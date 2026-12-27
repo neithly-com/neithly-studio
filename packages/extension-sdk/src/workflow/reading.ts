@@ -49,3 +49,6 @@ export function cronOfEvery(every: string): string | undefined {
   const monthly = MONTHLY.exec(every);
   return monthly ? `${at(monthly[2], monthly[3])} ${monthly[1]} * *` : undefined;
 }
+
+/** The longest the texts of an action on a person may be, which the tool names before they are cut. */
+export { MAX_ACTION_NAME, MAX_LINE, MAX_LINES } from "../person/texts";

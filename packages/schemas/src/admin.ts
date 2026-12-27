@@ -117,6 +117,9 @@ export const ADMIN_FEATURES = [
   // Revision 30: which table holds the people who sign in, and by which columns, whatever the project
   // calls it (`tables[].people`, ADR 0100). Listed as `people` is.
   "tables.people",
+  // Revision 31: what the extensions know of a person, and their actions on them, in the tab
+  // « Extensions » of their row (`people/extensions`, `people/actions`, ADR 0100). Listed as `people` is.
+  "people.extensions",
 ] as const;
 export type AdminFeature = (typeof ADMIN_FEATURES)[number];
 

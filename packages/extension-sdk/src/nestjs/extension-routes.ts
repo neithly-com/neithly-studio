@@ -5,7 +5,7 @@ import { ApplicationConfig, type HttpAdapterHost, type ModuleRef } from "@nestjs
 
 import type { ExtensionRequest } from "../extension/context";
 import { type InstalledExtension, LENT } from "../extension/installed";
-import type { CreatedPerson, SimulationRequest } from "../hook/define-hook";
+import type { CreatedPerson, ShownPerson, SimulationRequest } from "../hook/define-hook";
 import {
   answerBefore,
   HookError,
@@ -17,6 +17,7 @@ import {
   unprefixed,
 } from "../hook/run-hooks";
 import { lendToNodes } from "../node/run-node";
+import { actOn, extensionsOf } from "../person/run-person";
 import { roleOf, roleRefOf, setRoleOf } from "../provider/roles";
 import { lentServices, servicesMissing } from "../provider/services";
 import { checked, type PersonCheck, signedInOf } from "../provider/sign-in";
@@ -288,6 +289,18 @@ export class ExtensionRoutes implements OnModuleInit {
   /** What the simulation of one extension answers for a role, some profiles and a person. */
   simulate(slug: string, input: SimulationRequest) {
     return simulate(slug, input, this.extensions, this.services());
+  }
+
+  /** What the extensions know of a person, and what each can do for them (ADR 0100). */
+  extensionsOf(person: ShownPerson) {
+    return extensionsOf(person, this.extensions, this.services(), (message, error) =>
+      this.logger.error({ err: loggable(error) }, message),
+    );
+  }
+
+  /** Runs an action of an extension on a person: `undefined` for no such action or person. */
+  actOn(id: string, asked: { extension: string; action: string }) {
+    return actOn(id, asked, this.extensions, this.services());
   }
 
   /**
