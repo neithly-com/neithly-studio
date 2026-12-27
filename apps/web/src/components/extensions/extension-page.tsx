@@ -78,6 +78,7 @@ import { VersionList, type VersionRow } from "#src/components/version-list";
 import { AdminsOnly, WritersOnly } from "#src/components/writers-only";
 import { type ExtensionPageTab } from "#src/lib/address/tabs";
 import { apiAddress } from "#src/lib/api-address";
+import { describedIn } from "#src/lib/in-language";
 import { extensionsLink } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
 import { day } from "#src/lib/time";
@@ -192,7 +193,7 @@ function Loaded({
   const { t } = useTranslation(["extensions", "common"]);
   const navigate = useNavigate();
   const name = extension?.name ?? listed!.name;
-  const description = extension?.description ?? listed?.description ?? null;
+  const description = describedIn(extension, listed);
   const [adding, setAdding] = useState(false);
   const listing = extension === undefined ? undefined : listingOf(extension, marketplace);
 
@@ -493,7 +494,7 @@ function Docs({
   if (listed === undefined || shown === undefined) {
     return (
       <p className="max-w-3xl text-sm text-muted-foreground">
-        {extension?.description ?? ""} {t("page.noDocs")}
+        {describedIn(extension) ?? ""} {t("page.noDocs")}
       </p>
     );
   }

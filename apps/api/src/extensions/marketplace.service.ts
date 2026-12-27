@@ -6,6 +6,7 @@ import {
   sameRepository,
   type MarketplaceItem,
   marketplaceVersionSchema,
+  translationsSchema,
 } from "@repo/schemas";
 import { z } from "zod";
 
@@ -24,6 +25,8 @@ const listedSchema = z.object({
   kind: z.string(),
   name: z.string(),
   description: z.string().nullable(),
+  // An index of before the translations says none, and a badly written list leaves the extension listed.
+  descriptions: translationsSchema.optional().catch(undefined),
   author: z.string().nullable(),
   categories: z.array(z.string()),
   license: z.string().nullable(),

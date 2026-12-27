@@ -1,0 +1,61 @@
+<svg viewBox="0 0 760 482" xmlns="http://www.w3.org/2000/svg" font-family="Inter, sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5bd0"/></marker>
+  </defs>
+  <rect x="6" y="198" width="196" height="120" rx="10" fill="#e8ebfb" stroke="#4a5bd0"/>
+  <text x="104" y="224" text-anchor="middle" font-size="13" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">An extension</text>
+  <text x="104" y="244" text-anchor="middle" font-size="10" fill="#4a5bd0" font-family="JetBrains Mono, monospace">extension.json</text>
+  <text x="104" y="266" text-anchor="middle" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">and files named by their end,</text>
+  <text x="104" y="280" text-anchor="middle" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">each plugged into one place</text>
+  <text x="104" y="302" text-anchor="middle" font-size="9" fill="#6b7280" font-family="Inter, sans-serif">(*.check.ts plugs nowhere)</text>
+  <rect x="262" y="10" width="492" height="462" rx="12" fill="#fff" stroke="#16181d" stroke-width="1.4"/>
+  <text x="280" y="32" font-size="9.5" font-weight="600" letter-spacing="1.4" fill="#4a5bd0" font-family="Inter, sans-serif">A PROJECT'S API: NAMED PLACES WHERE CODE CAN BE PLUGGED</text>
+  <rect x="280" y="46" width="456" height="34" rx="6" fill="#f5f6f9" stroke="#c9cdd6"/>
+<text x="294" y="61" font-size="12" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">Routes</text>
+<text x="294" y="74" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">an address of the API  ·  <tspan font-family="JetBrains Mono, monospace" fill="#2b2f38">*.route.ts</tspan></text>
+<text x="722" y="61" text-anchor="end" font-size="10" fill="#4a5bd0" font-family="JetBrains Mono, monospace">api.routes@1</text>
+<rect x="280" y="86" width="456" height="46" rx="6" fill="#f5f6f9" stroke="#c9cdd6"/>
+<text x="294" y="101" font-size="12" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">Sign-in, roles, services</text>
+<text x="294" y="114" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">who calls, what they may do, what is lent  ·  <tspan font-family="JetBrains Mono, monospace" fill="#2b2f38">*.provider.ts</tspan></text>
+<text x="722" y="98" text-anchor="end" font-size="9" fill="#4a5bd0" font-family="JetBrains Mono, monospace">api.auth@1</text>
+<text x="722" y="108" text-anchor="end" font-size="9" fill="#4a5bd0" font-family="JetBrains Mono, monospace">api.roles@1</text>
+<text x="722" y="118" text-anchor="end" font-size="9" fill="#4a5bd0" font-family="JetBrains Mono, monospace">api.services@1</text>
+<rect x="280" y="138" width="456" height="34" rx="6" fill="#f5f6f9" stroke="#c9cdd6"/>
+<text x="294" y="153" font-size="12" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">Nodes of the editor</text>
+<text x="294" y="166" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">blocks a workflow can call  ·  <tspan font-family="JetBrains Mono, monospace" fill="#2b2f38">*.node.ts</tspan></text>
+<text x="722" y="153" text-anchor="end" font-size="10" fill="#4a5bd0" font-family="JetBrains Mono, monospace">workflow.nodes@1</text>
+<rect x="280" y="178" width="456" height="34" rx="6" fill="#f5f6f9" stroke="#c9cdd6"/>
+<text x="294" y="193" font-size="12" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">Tables</text>
+<text x="294" y="206" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">new tables  ·  <tspan font-family="JetBrains Mono, monospace" fill="#2b2f38">*.table.ts</tspan></text>
+<text x="722" y="193" text-anchor="end" font-size="10" fill="#4a5bd0" font-family="JetBrains Mono, monospace">db.tables@1</text>
+<rect x="280" y="218" width="456" height="34" rx="6" fill="#f5f6f9" stroke="#c9cdd6"/>
+<text x="294" y="233" font-size="12" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">Events</text>
+<text x="294" y="246" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">what starts a workflow  ·  <tspan font-family="JetBrains Mono, monospace" fill="#2b2f38">*.event.ts</tspan></text>
+<text x="722" y="233" text-anchor="end" font-size="10" fill="#4a5bd0" font-family="JetBrains Mono, monospace">workflow.events@1</text>
+<rect x="280" y="258" width="456" height="34" rx="6" fill="#f5f6f9" stroke="#c9cdd6"/>
+<text x="294" y="273" font-size="12" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">Workflows</text>
+<text x="294" y="286" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">what runs, and calls of them  ·  <tspan font-family="JetBrains Mono, monospace" fill="#2b2f38">*.workflow.ts</tspan></text>
+<text x="722" y="273" text-anchor="end" font-size="10" fill="#4a5bd0" font-family="JetBrains Mono, monospace">workflow.definitions@1</text>
+<text x="722" y="286" text-anchor="end" font-size="10" fill="#4a5bd0" font-family="JetBrains Mono, monospace">workflow.call@1</text>
+<rect x="280" y="298" width="456" height="34" rx="6" fill="#f5f6f9" stroke="#c9cdd6"/>
+<text x="294" y="313" font-size="12" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">Code in every request</text>
+<text x="294" y="326" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">run before each route  ·  <tspan font-family="JetBrains Mono, monospace" fill="#2b2f38">*.hook.ts</tspan></text>
+<text x="722" y="313" text-anchor="end" font-size="10" fill="#4a5bd0" font-family="JetBrains Mono, monospace">api.request@1</text>
+<rect x="280" y="338" width="456" height="34" rx="6" fill="#f5f6f9" stroke="#c9cdd6"/>
+<text x="294" y="353" font-size="12" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">Code in the framework</text>
+<text x="294" y="366" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">a whole NestJS module  ·  <tspan font-family="JetBrains Mono, monospace" fill="#2b2f38">*.hook.ts</tspan></text>
+<text x="722" y="353" text-anchor="end" font-size="10" fill="#4a5bd0" font-family="JetBrains Mono, monospace">nestjs.imports@1</text>
+<rect x="280" y="378" width="456" height="46" rx="6" fill="#f5f6f9" stroke="#c9cdd6"/>
+<text x="294" y="393" font-size="12" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">People of the API</text>
+<text x="294" y="406" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">a person made, shown, acted on, simulated  ·  <tspan font-family="JetBrains Mono, monospace" fill="#2b2f38">*.hook.ts</tspan></text>
+<text x="722" y="390" text-anchor="end" font-size="9" fill="#4a5bd0" font-family="JetBrains Mono, monospace">api.person-created@1</text>
+<text x="722" y="400" text-anchor="end" font-size="9" fill="#4a5bd0" font-family="JetBrains Mono, monospace">api.person-status@1</text>
+<text x="722" y="410" text-anchor="end" font-size="9" fill="#4a5bd0" font-family="JetBrains Mono, monospace">api.person-action@1</text>
+<text x="722" y="420" text-anchor="end" font-size="9" fill="#4a5bd0" font-family="JetBrains Mono, monospace">api.simulation@1</text>
+<rect x="280" y="430" width="456" height="34" rx="6" fill="#f5f6f9" stroke="#c9cdd6"/>
+<text x="294" y="445" font-size="12" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">Answers to services</text>
+<text x="294" y="458" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">e-mail, files, AI models: the project picks who answers  ·  <tspan font-family="JetBrains Mono, monospace" fill="#2b2f38">extension.json</tspan></text>
+<text x="722" y="445" text-anchor="end" font-size="10" fill="#4a5bd0" font-family="JetBrains Mono, monospace">api.answers@1</text>
+  <line x1="202" y1="258" x2="260" y2="258" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
+  <text x="231" y="250" text-anchor="middle" font-size="9" fill="#6b7280" font-family="Inter, sans-serif">plugs in</text>
+</svg>

@@ -22,7 +22,7 @@ For people who build applications with the tool. You need no knowledge of its ow
 | **Event**       | A fact with a name and a payload, such as `order.shipped`. It starts or resumes runs |
 | **Draft**       | A change made in the editor and not committed yet                                    |
 
-`Ctrl K` goes anywhere (type the name of an environment to reach its pages), and `?` lists the keyboard shortcuts. On a page of the guide, `/` searches it.
+`Ctrl K` goes anywhere (type the name of an environment to reach its pages, or of an application to open it), and `?` lists the keyboard shortcuts. On a page of the guide, `/` searches it.
 
 Changing your password or your address, or deleting your account, asks your current password again.
 Forgot your password? Ask an admin: in **Administration**, **People** they make a link that works once, for an hour.

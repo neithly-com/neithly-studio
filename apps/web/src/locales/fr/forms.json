@@ -29,7 +29,6 @@
     "value": "Une valeur est attendue"
   },
   "applications": {
-    "tooMany": "{{max}} applications au plus",
     "once": "Une application à la fois",
     "sameSlug": "Deux applications ont le même identifiant",
     "sameName": "Deux applications ont le même nom"

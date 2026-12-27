@@ -17,8 +17,13 @@ export function useFrameRoom(framed: boolean) {
       const top = element.getBoundingClientRect().top + window.scrollY;
       // Everything under the frame (its legends), their gaps and the bottom margin of the page.
       let below = 40;
-      for (let next = element.nextElementSibling; next; next = next.nextElementSibling)
-        below += (next instanceof HTMLElement ? next.offsetHeight : 0) + 8;
+      for (let next = element.nextElementSibling; next; next = next.nextElementSibling) {
+        // The fade and the arrow of the frame float over it: they take no room, and counting
+        // the fade (as tall as the frame) left the floor of 160 px while columns were hidden.
+        if (!(next instanceof HTMLElement) || getComputedStyle(next).position === "absolute")
+          continue;
+        below += next.offsetHeight + 8;
+      }
       setRoom(Math.max(160, window.innerHeight - top - below));
     };
     fit();

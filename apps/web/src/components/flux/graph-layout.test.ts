@@ -193,4 +193,36 @@ describe("the layout of the graph of the Flux (#539)", () => {
 
     expect(stepsBetweenFlows(fanOut)).toEqual(new Set([72]));
   });
+
+  // A project holds as many applications as it has folders: the Flux has no number it is drawn for.
+  it("draws the chains of thirty applications, every box once and none over another", () => {
+    const apps = Array.from({ length: 30 }, (_, index) =>
+      application(index + 1, `app${index}`, `Application ${index}`),
+    );
+    const described = Object.fromEntries(
+      apps.map((item) => [
+        item.slug,
+        [
+          workflow(`${item.slug}-pay`, http("POST", `/${item.slug}/pay`), {
+            emits: [`${item.slug}.paid`],
+          }),
+          workflow(`${item.slug}-ship`, on(`${item.slug}.paid`)),
+        ],
+      ]),
+    );
+    const layout = layoutOf(graphOf(apps, described));
+
+    expect(layout.nodes.filter((item) => item.node.kind === "workflow")).toHaveLength(60);
+    expect(new Set(layout.nodes.map((item) => item.node.key)).size).toBe(layout.nodes.length);
+    for (const [index, a] of layout.nodes.entries()) {
+      for (const b of layout.nodes.slice(index + 1)) {
+        const apart =
+          a.x + a.width <= b.x ||
+          b.x + b.width <= a.x ||
+          a.y + a.height <= b.y ||
+          b.y + b.height <= a.y;
+        expect(apart).toBe(true);
+      }
+    }
+  });
 });

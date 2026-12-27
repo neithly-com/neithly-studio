@@ -34,6 +34,15 @@ Write a key, and put the words in one file per language:
 - The tool also says a text of an extension that brings no screen (the warning of its removal, by
   key): its `locales/*.json` are read whatever the registry says, being plain strings and never
   markup. A file that cannot be read is a problem of that extension, named by its path.
+- Two kinds of text have a key of their own in the same files, nested as the screens' keys are, and are
+  read without any screen (ADR 0100, 0099): `types.<type>.label` and `types.<type>.columns.<need>`
+  for the label of a table type an extension brings and of each column it asks (`<type>` is the name of
+  its `*.type.ts` file, `users` for what it asks of the people; the label of `users` itself is the
+  console's), and `extension.description` for the sentence on its card. The text written in the code
+  stays the default: a language with no key shows it, not the English file. `extension check` accepts these
+  keys while the type and the column exist, and refuses the others; `extension build` writes the
+  description translations as `descriptions` in `extension.json`. The name of an extension is never
+  translated.
 
 ## In the editor
 
@@ -110,12 +119,12 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
 - `when: { "extension": "profiles" }` on a component, a field or an option shows it only where that
   extension (its folder) is installed. A value already saved that is no longer offered is still
   shown on its cell, with "no longer offered".
-- A table of 400 cells or more (rows times columns) is drawn by window: only the rows and columns in
-  view, plus a few around them, are in the page, the rest is empty space so the bars stay true; its
-  frame takes the height the window leaves and scrolls inside, with the row names and the column
-  names kept in view. The fields beside a row title and the actions take a width of their own in it. A smaller
-  one is drawn whole, with a minimum width for the title and for each field, and scrolls sideways inside
-  its frame, never the page.
+- A table of 400 cells or more (rows times columns) is drawn by window (`useTableWindow`,
+  `components/table`): only the rows and columns in view, plus a few around them, are in the page, the
+  rest is empty space so the bars stay true; its frame takes the height the window leaves and scrolls
+  inside, with the column titles kept in view. The fields beside a row title and the actions take a width
+  of their own in it. A smaller one is drawn whole and scrolls sideways inside its frame, never the page.
+  In both, the name of the row stays in view at the left (`TableFrame`, `RowHead`).
 - `search: true` on a table adds a search over the titles of its rows. `heat: { "scale": [{ "max",
   "tone", "label",
   "icon"? }] }` draws the table as a grid of tinted blocks of the same width instead of its fields: the strongest

@@ -255,8 +255,6 @@
   },
   "applications": {
     "removalAdmin": "Only an admin removes an application that Production deploys.",
-    "count_one": "{{count, number}} application of {{max}} at most",
-    "count_other": "{{count, number}} applications of {{max}} at most",
     "new": "New application",
     "newGroup": "New group",
     "upcoming": "Not read yet: its files are waiting to be committed, or their branch to be merged.",
@@ -304,8 +302,7 @@
       "not_json": "Its package.json is not a JSON object.",
       "neither": "Neither an API (@nestjs/core with @repo/env or @repo/workflow in its dependencies) nor a site (vite).",
       "submodule": "A submodule: the tool does not read its code.",
-      "symlink": "A link, not a folder.",
-      "full": "The project already has 12 applications, the most the tool holds: delete one that no longer has a folder."
+      "symlink": "A link, not a folder."
     },
     "reasonInList": {
       "name": "its name cannot be an identifier",
@@ -313,14 +310,12 @@
       "not_json": "its package.json is not a JSON object",
       "neither": "neither an API nor a site",
       "submodule": "a submodule",
-      "symlink": "a link, not a folder",
-      "full": "the project already has 12 applications"
+      "symlink": "a link, not a folder"
     }
   },
   "newApplication": {
     "nameTaken": "This project already has an application with this name.",
     "folderOwned": "An application of the project already has this folder.",
-    "full": "The project already has {{max}} applications, the most the tool can hold: delete one that no longer has a folder.",
     "fileInTheWay": "Nothing was created: {{file}} already exists, or was changed by hand.",
     "folderDrafts": "apps/{{folder}} is already on the {{branch}} branch, or has drafts there.",
     "refused": "Nothing was created: {{reason}}",

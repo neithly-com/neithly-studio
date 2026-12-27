@@ -158,6 +158,36 @@ return rows.list(db, { where: { person: person.id }, limit: 100 });
 - The plan and the lock say `optional: true` on the type, and nothing when it is required: the plans already built do not
   change. The points and the version of the lock stay, since no released tool reads types yet.
 
+### The labels of a type in the language of the console
+
+Settled on 27 December 2026 (#2410): « Groups » and « Parent group » stayed in English in a tool shown in French.
+
+```json
+// locales/fr.json of the extension
+{
+  "types": {
+    "groups": { "label": "Groupes", "columns": { "name": "Nom", "parent": "Groupe parent" } },
+    "users": { "columns": { "email": "E-mail" } }
+  }
+}
+```
+
+- **By key, in the `locales/<language>.json` the extension has already**: `types.<type>.label`, and
+  `types.<type>.columns.<need>` for a column. `<type>` is the name of the file of the type, `<need>` the name the code
+  gives the column. `types.users` holds what the extension asks of the people; the name of that type is the console's.
+- **The string in the code is the default**: a language with no file, no key or a file that cannot be read shows it, not the
+  English file. It stays required.
+- **Neither the plan, the lock nor their versions change.** The server reads the files each time it says the types: those of the
+  version being added in the preview, those of the branch with its drafts for a table. It gives the label as written and,
+  beside it, `labels`, by language, absent when there is none; the console picks. A plan already built is
+  translated once its extension has the keys.
+- They are read whatever the signed registry says of the extension: plain strings, never markup, as for a removal.
+- `check` takes these keys as said while the type and the column exist, and refuses the others, as for any
+  translation that nothing says any more.
+- The name of an extension is never translated.
+- The sentences of a refusal (« Choose the column of … for … ») still say the label as written: the server
+  reads their values back from an English sentence.
+
 ### The type of another extension
 
 - An extension shares a type through its `public.ts`; the other imports it and may ask for more columns
@@ -331,6 +361,12 @@ The format carries the types of extensions from the start, so adding Groups late
   have to choose between.
 - **Offer that type in the add window, as « optional »**: one more question to someone whose project most often has no
   such table. It would need a field in the preview; the form of the table and the screens of the extension say it.
+- **Translate the labels by their text**, as ADR 0099 does for a block: « Name » or « Parent » is one word for several
+  things, which another language may say in two ways.
+- **Write the translated labels in the plan and the lock**: a change of format, and every plan to build again, to keep a copy
+  of files the project has.
+- **Have the console read them with the texts of the screens**: those of an extension that is not official are not sent, and
+  one being added is not on the branch yet.
 - **Views or triggers over the project's table**: hidden behavior, and hard to follow when it fails.
 
 ## Consequences

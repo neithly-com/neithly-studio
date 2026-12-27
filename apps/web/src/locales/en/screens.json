@@ -135,6 +135,10 @@
     "hint": "Everything that asks for it in the code of {{branch}}.",
     "close": "Close"
   },
+  "grid": {
+    "label": "Table: {{rows}}",
+    "unnamed": "Table"
+  },
   "row": {
     "save": "Save",
     "cancel": "Cancel",

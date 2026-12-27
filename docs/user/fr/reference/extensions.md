@@ -101,6 +101,7 @@ export default route.get(
 - Le projet exporte chaque table sous un nom à elle, `export default` compris : `users` de Basic Auth est `basicAuthUsers` dans `@repo/db`. Votre code continue d'importer `users` depuis son fichier. Écrivez un `pgEnum` dans un fichier `*.table.ts` et exportez-le, sinon la migration ne le crée pas.
 - Quand le projet a déjà une table de ce nom, la fenêtre le dit avant d'écrire quoi que ce soit : donnez-y un autre nom à la table de l'extension.
 - Les textes s'écrivent dans le code, en anglais, ou dans la langue que donne `language: "fr"` dans `extension.ts`. `locales/<langue>.json` les traduit, d'après le texte lui-même : `{ "Hash a password": "Hacher un mot de passe" }`. Un texte sans traduction s'affiche en anglais, sinon tel que vous l'avez écrit. `extension check` nomme une traduction que plus rien ne dit.
+- La phrase de sa carte se traduit de la même façon, par la clé `extension.description` de `locales/<langue>.json` : `{ "extension": { "description": "Garde les équipes." } }`. `build` écrit les traductions sous `descriptions` dans `extension.json`, et la carte montre celle de la langue de la console, sinon `description`. Le nom d'une extension ne se traduit jamais.
 - Un nœud sans `category` est rangé sous le nom de l'extension.
 - `settings` tient ses types de `neithly.d.ts`, un fichier à côté de `extension.ts` qui reste chez l'auteur : il n'est pas copié dans les projets.
 - Une route écrite pour `user` demande toujours un utilisateur : ouverte à une clé à l'installation, elle répond 401.
@@ -130,6 +131,7 @@ export const people = users.with({
 - `tableType("Groups", { unique: true, columns: { … } })`, seul dans `groups.type.ts`, apporte un type à vous. `unique: false` permet à plusieurs tables de l'avoir.
 - `tableType("Memberships", { unique: true, optional: true, columns: { … } })` est un type dont un projet peut n'avoir aucune table. Ajouter l'extension n'en demande pas ; donnez le type à une table plus tard, dans le formulaire de cette table. Son code lit `memberships.table()`, qui donne les lignes ou `undefined` tant qu'aucune table n'a le type, et ne compile pas avant de gérer ce cas. Rien ne pointe vers lui : un `link()` vers un tel type est refusé à la construction de l'extension. `optional` ne va qu'avec `unique: true`.
 - Les réponses sont dans `packages/db/src/table-types.ts` du projet. Retirer l'extension les enlève et laisse les colonnes.
+- Les libellés d'un type et de ses colonnes se traduisent par des clés de `locales/<langue>.json` : `{ "types": { "groups": { "label": "Groupes", "columns": { "name": "Nom" } }, "users": { "columns": { "email": "E-mail" } } } }`. `groups` est le nom de `groups.type.ts` ; `users` tient ce que vous demandez aux personnes, dont le nom propre est celui de la console. La chaîne de votre code reste la valeur par défaut, montrée dans une langue sans clé. `extension check` refuse la clé d'un type ou d'une colonne qui n'existe plus.
 
 ### Sur la ligne d'une personne
 

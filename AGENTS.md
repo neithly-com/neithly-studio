@@ -56,6 +56,8 @@ A project is what users build in the console, with its environments and runs
 - `packages/generator` turns a definition into a whole monorepo, from its own `base/`
   (usage in its README). The platform holds no app of a user: what the generator writes is
   checked in a monorepo apart (`pnpm --filter @repo/generator check-project`, minutes long).
+- `scripts/pdf` the public PDF manuals (`pnpm pdf`): Markdown pages of `docs/pdf/*` and `docs/user`, printed by
+  Chromium (`docs/dev/pdf-manuals.md`).
 - `tooling/*` shared tsconfig presets, Vitest and Rspack configs, `turbo gen` generators.
 - `scripts/` the bootstrap, the statuses of the Roadmap project (`project-status.ts`), the
   releases (`release.ts`), what the CI runs for a change (`ci-changes.ts`, `turbo-cache.ts`,

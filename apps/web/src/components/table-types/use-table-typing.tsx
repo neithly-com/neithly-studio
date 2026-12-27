@@ -15,7 +15,12 @@ import { Loading, LoadError } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import type { TableFormEdits } from "#src/components/table-form";
 import { type SetType, TableTypeSection } from "#src/components/table-types/table-type-section";
-import { ownTables, typeLabel, useTableTypes } from "#src/components/table-types/table-types";
+import {
+  needLabel,
+  ownTables,
+  typeLabel,
+  useTableTypes,
+} from "#src/components/table-types/table-types";
 import { listOf } from "#src/lib/format";
 import { logFailure } from "#src/lib/log-failure";
 import { useCanWrite } from "#src/lib/rights";
@@ -106,7 +111,7 @@ export function useTableTyping({
       ...type.asked.flatMap(({ extension, columns }) =>
         columns
           .filter(({ name }) => typed.columns[extension.key]?.[name] === column)
-          .map(({ label }) => `${label} (${extension.name})`),
+          .map((need) => `${needLabel(need)} (${extension.name})`),
       ),
     ];
   };

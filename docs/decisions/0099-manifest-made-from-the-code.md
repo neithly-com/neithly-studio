@@ -43,10 +43,34 @@ flowchart LR
   end
 ```
 
+## The description in other languages
+
+Settled on 27 December 2026 (#2410). The sentence on the card of an extension and on its page comes from
+`description` in `extension.json`, which the registry copies into its index: it was in one language.
+
+- **The author writes it in `locales/<language>.json`**, under `extension.description`. The one of
+  `extension.ts` stays the default, shown in any language with no translation. The name is not translated.
+- **`build` writes the translations in the manifest**, `"descriptions": { "fr": "…" }`, as it does for the
+  settings, and `check` says when they differ. A kind of application, which has no `extension.ts`, has them written by
+  hand in its `extension.json`.
+- **The index of the registry copies `descriptions`** from the version it shows, beside `description`, which
+  stays a string. The tool gives both to the console, for the marketplace, the extensions installed and the import.
+- **Nothing to migrate, in either order**: a tool or a registry that does not know the field drops it, and an
+  extension or an index without it shows its current sentence. The index stays at version 1. A list of translations
+  that is badly written is left out, not the extension.
+- The signed registry (ADR 0090) keeps its format: it holds the hashes of the `locales/` files, never a description.
+- The key is nested, since the texts at the top of a language file translate those of the blocks by their text:
+  a block with a field named `description` would take the sentence.
+
 ## Rejected
 
 - A name for each text (`settings.registration`): one more thing to invent, and to look up when reading
-  the code. The price is that rewording a text asks for its translation again.
+  the code. The price is that rewording a text asks for its translation again. Two exceptions have a
+  key: the labels of the table types (ADR 0100) and the description (above).
+- `description` as an object by language: an older tool refuses the manifest, and drops the extension from
+  its marketplace.
+- The registry and the tool reading `locales/` for the description: more files to fetch for each release, in
+  languages to guess, where one file says it all.
 - The language in the lock: its version would change for all extensions, for the sake of a few.
 - No `extension.json` at all: the tool would run the code of an extension to show its card.
 - Hosts read from the calls of the code: an address made at run time would be missed, and the person

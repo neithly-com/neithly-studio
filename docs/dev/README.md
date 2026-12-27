@@ -9,6 +9,7 @@ For people who work on the tool itself. The [user guide](../user/README.md) says
 - [Translations](translations.md): the texts, the glossary, how to add a language.
 - [Discussions](discussions.md): where questions and ideas go, and the forms.
 - [Issues](issues.md): epics, features, tasks, and how their status follows the code.
+- [PDF manuals](pdf-manuals.md): the public manuals, made from Markdown pages with `pnpm pdf`.
 - [Releases](releases.md): the branches, the image, an update in production.
 - [Interface](interface.md): how the pages and the controls of the console look and respond.
 - [Decisions](../decisions/README.md): why things are as they are, one record per decision, kept

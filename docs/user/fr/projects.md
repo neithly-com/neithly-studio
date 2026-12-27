@@ -4,7 +4,7 @@ Un projet, c'est un dépôt git. L'outil en garde sa propre copie, avec ou sans 
 
 ## Applications
 
-Chaque dossier de `apps/` est une application. Un projet en contient 12 au plus.
+Chaque dossier de `apps/` est une application.
 
 | Genre        | Ce qu'il fait tourner                          |
 | ------------ | ---------------------------------------------- |
@@ -19,7 +19,7 @@ Chaque dossier de `apps/` est une application. Un projet en contient 12 au plus.
 
 > Une application FastAPI a sa santé, son API d'administration et ses journaux, et lit les tables du projet par SQLAlchemy. Les workflows et les événements restent dans les API NestJS.
 
-Commitée sur la branche de Dev, elle y tourne aussitôt, avant toute fusion. Supprimée sur cette branche, elle s'y arrête, et reste dans le projet tant que la branche par défaut la contient.
+Une API commitée sur la branche de Dev y tourne aussitôt, avant toute fusion. Supprimée sur cette branche, elle s'y arrête, et reste dans le projet tant que la branche par défaut la contient. Dev ne lance pas encore de site web : l'outil le liste sur la page du projet, et en Staging et Production il vérifie l'adresse que tu donnes.
 
 L'outil trouve aussi les applications que vous ajoutez vous-même au dépôt, sur la branche par défaut et sur celle de Dev. Quand il ne reconnaît pas un dossier, les réglages du projet disent pourquoi.
 
@@ -50,7 +50,7 @@ L'accueil liste les projets en **Cartes** ou en **Liste** ; le choix est gardé 
 
 ![La liste des projets](../images/fr/projects-list.webp)
 
-Le **menu des projets** de la barre latérale liste les cinq derniers projets ouverts, et ouvre chacun sur l'environnement que vous avez utilisé en dernier.
+Le **menu des projets** de la barre latérale liste les cinq derniers projets ouverts, et ouvre chacun sur l'environnement que vous avez utilisé en dernier. Quand un projet a plus d'applications que la barre latérale n'en montre, un nombre apparaît près de **Applications** et la liste s'estompe en bas jusqu'à ce que vous en atteigniez la fin.
 
 ## Étiquettes et groupes
 

@@ -1,0 +1,50 @@
+<svg viewBox="0 0 760 510" xmlns="http://www.w3.org/2000/svg" font-family="Inter, sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5bd0"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8b909c"/></marker>
+  </defs>
+  <!-- lanes -->
+  <g font-size="12" font-weight="600" fill="#16181d" text-anchor="middle" font-family="Inter, sans-serif">
+    <rect x="10" y="8" width="120" height="36" rx="8" fill="#f5f6f9" stroke="#c9cdd6"/><text x="70" y="30">Admin, console</text>
+    <rect x="160" y="8" width="120" height="36" rx="8" fill="#f5f6f9" stroke="#c9cdd6"/><text x="220" y="30">The tool</text>
+    <rect x="310" y="8" width="120" height="36" rx="8" fill="#e8ebfb" stroke="#4a5bd0"/><text x="370" y="30">The updater</text>
+    <rect x="460" y="8" width="120" height="36" rx="8" fill="#f5f6f9" stroke="#c9cdd6"/><text x="520" y="30">Docker</text>
+    <rect x="610" y="8" width="140" height="36" rx="8" fill="#f5f6f9" stroke="#c9cdd6"/><text x="680" y="24">backups folder</text><text x="680" y="37" font-size="9" font-weight="400" fill="#6b7280">kept on the host</text>
+  </g>
+  <g stroke="#c9cdd6" stroke-dasharray="3 4">
+    <line x1="70" y1="44" x2="70" y2="348"/><line x1="220" y1="44" x2="220" y2="348"/><line x1="370" y1="44" x2="370" y2="348"/><line x1="520" y1="44" x2="520" y2="348"/><line x1="680" y1="44" x2="680" y2="348"/>
+  </g>
+  <!-- 1 -->
+  <line x1="70" y1="78" x2="218" y2="78" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
+  <text stroke="#fff" stroke-width="4" paint-order="stroke" x="80" y="68" text-anchor="start" font-size="10" fill="#2b2f38" font-family="Inter, sans-serif">Admin chooses "Update the tool"</text>
+  <!-- 2 -->
+  <line x1="220" y1="116" x2="368" y2="116" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
+  <text stroke="#fff" stroke-width="4" paint-order="stroke" x="230" y="106" text-anchor="start" font-size="10" fill="#2b2f38" font-family="Inter, sans-serif">the tool asks, with UPDATER_SECRET</text>
+  <!-- 3 -->
+  <line x1="370" y1="154" x2="518" y2="154" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
+  <text stroke="#fff" stroke-width="4" paint-order="stroke" x="380" y="144" text-anchor="start" font-size="10" fill="#2b2f38" font-family="Inter, sans-serif">1 · pull the newer image</text>
+  <text stroke="#fff" stroke-width="4" paint-order="stroke" x="380" y="170" font-size="9.5" fill="#6b7280" font-family="Inter, sans-serif">already the running image:</text>
+  <text stroke="#fff" stroke-width="4" paint-order="stroke" x="380" y="182" font-size="9.5" fill="#6b7280" font-family="Inter, sans-serif">it stops, nothing changed</text>
+  <!-- 4 -->
+  <line x1="370" y1="208" x2="518" y2="208" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
+  <text stroke="#fff" stroke-width="4" paint-order="stroke" x="380" y="198" text-anchor="start" font-size="10" fill="#2b2f38" font-family="Inter, sans-serif">2 · stop the tool</text>
+  <!-- 5 -->
+  <line x1="370" y1="252" x2="678" y2="252" stroke="#8b909c" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#ag)"/>
+  <text stroke="#fff" stroke-width="4" paint-order="stroke" x="380" y="242" text-anchor="start" font-size="10" fill="#2b2f38" font-family="Inter, sans-serif">3 · copy /data</text>
+  <text stroke="#fff" stroke-width="4" paint-order="stroke" x="380" y="268" font-size="9.5" fill="#6b7280" font-family="Inter, sans-serif">copy fails: the old tool starts</text>
+  <text stroke="#fff" stroke-width="4" paint-order="stroke" x="380" y="280" font-size="9.5" fill="#6b7280" font-family="Inter, sans-serif">again, nothing changed</text>
+  <text stroke="#fff" stroke-width="4" paint-order="stroke" x="530" y="242" font-size="9.5" fill="#6b7280" font-family="Inter, sans-serif">.tar.gz, 3 kept by default</text>
+  <!-- 6 -->
+  <line x1="370" y1="306" x2="518" y2="306" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
+  <text stroke="#fff" stroke-width="4" paint-order="stroke" x="380" y="296" text-anchor="start" font-size="10" fill="#2b2f38" font-family="Inter, sans-serif">4 · new container</text>
+  <text stroke="#fff" stroke-width="4" paint-order="stroke" x="380" y="322" font-size="9.5" fill="#6b7280" font-family="Inter, sans-serif">same settings; it migrates its</text>
+  <text stroke="#fff" stroke-width="4" paint-order="stroke" x="380" y="334" font-size="9.5" fill="#6b7280" font-family="Inter, sans-serif">database as it starts</text>
+  <!-- 7 -->
+  <rect x="30" y="348" width="700" height="150" rx="10" fill="#fff" stroke="#8b909c" stroke-dasharray="5 4"/>
+  <text x="44" y="368" font-size="9.5" font-weight="600" letter-spacing="1.4" fill="#4a5bd0" font-family="Inter, sans-serif">5 · THE UPDATER WATCHES THE NEW TOOL</text>
+  <text x="44" y="392" font-size="11" fill="#2b2f38" font-family="Inter, sans-serif"><tspan font-weight="600">Healthy</tspan> (API and execution server answer), and it stays so for two more minutes:</text>
+  <text x="60" y="410" font-size="11" fill="#2b2f38" font-family="Inter, sans-serif">the old container is removed. Done.</text>
+  <text x="44" y="436" font-size="11" fill="#2b2f38" font-family="Inter, sans-serif"><tspan font-weight="600">Not healthy</tspan>, or it stops, within that time: the old container is started again,</text>
+  <text x="60" y="454" font-size="11" fill="#2b2f38" font-family="Inter, sans-serif">and the console names the backup. The database is not restored by itself.</text>
+  <text x="44" y="480" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">A restart of the server in the middle: the updater finishes or undoes the update when it starts again.</text>
+</svg>

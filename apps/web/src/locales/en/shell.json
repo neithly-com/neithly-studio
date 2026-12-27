@@ -27,6 +27,8 @@
     "switchEnvironment": "Switch environment",
     "currentEnvironment": "Current environment",
     "console": "Console",
+    "applicationsCount_one": "{{count}} application",
+    "applicationsCount_other": "{{count}} applications",
     "applicationsIn": "Applications in {{environment}}",
     "groupIn": "{{group}} in {{environment}}"
   },
@@ -60,6 +62,7 @@
     },
     "hints": {
       "action": "Action",
+      "application": "Application {{kind}}",
       "file": "File",
       "page": "Page",
       "project": "Project",
@@ -67,8 +70,10 @@
       "noEnvironment": "Open an environment first"
     },
     "placeholderWithRun": "Project, action, run ID…",
+    "applicationOf": "{{project}} › {{application}}",
     "pageOf": "{{project}} › {{environment}} › {{page}}",
     "groups": {
+      "applications": "Applications",
       "run": "Run",
       "elements": "Elements",
       "files": "Files",

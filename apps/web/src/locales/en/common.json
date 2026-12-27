@@ -198,6 +198,7 @@
   },
   "noApiIn": "No API is deployed in {{name}}.",
   "table": {
+    "next": "Show the next columns",
     "width": "Width of the column {{column}}",
     "columnsHint": "Columns: show, hide, reorder, pin",
     "columns": "Columns",

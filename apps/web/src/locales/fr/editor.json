@@ -121,7 +121,7 @@
     "discard": "Abandonner",
     "unread": "Les brouillons de la branche n'ont pas pu se lire. {{reason}}",
     "one": "brouillon",
-    "discardHint": "Ce qui a changé dans ce fichier depuis le dernier commit est perdu. Cela ne s'annule pas.",
+    "discardHint": "Le fichier revient à son dernier commit. Cela ne s'annule pas.",
     "keep": "Garder le brouillon",
     "discardOne": "Abandonner le brouillon",
     "unsaved": "Le brouillon de {{file}} n'est pas encore enregistré.",

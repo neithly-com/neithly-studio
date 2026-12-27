@@ -1,13 +1,15 @@
 # @repo/e2e
 
-End-to-end Playwright tests of the console. They start three servers of their own, on ports of their own, beside those of dev,
+End-to-end Playwright tests of the console. They start five servers of their own, on ports of their own, beside those of dev,
 which can keep running:
 
-| Server                          | Port (variable)         | Role                                                                                                                   |
-| ------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `fixtures/fake-admin-api.ts`    | 3901 (`E2E_ADMIN_PORT`) | a fake admin API, with fixed data                                                                                      |
-| the built API (`apps/api/dist`) | 3100 (`E2E_API_PORT`)   | the platform, on the test database (`_test`), every address allowed (`ENVIRONMENT_ADDRESSES=any`, whatever the `.env`) |
-| `vite preview` of the built SPA | 4173 (`E2E_WEB_PORT`)   | the console, whose proxy sends `/api` to the API (`API_PROXY_TARGET`)                                                  |
+| Server                                    | Port (variable)            | Role                                                                                                                                                                                                                                                                                                        |
+| ----------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fixtures/fake-admin-api.ts`              | 3901 (`E2E_ADMIN_PORT`)    | a fake admin API, with fixed data                                                                                                                                                                                                                                                                           |
+| the built API (`apps/api/dist`)           | 3100 (`E2E_API_PORT`)      | the platform, on the test database (`_test`), every address allowed (`ENVIRONMENT_ADDRESSES=any`, whatever the `.env`)                                                                                                                                                                                      |
+| `vite preview` of the built SPA           | 4173 (`E2E_WEB_PORT`)      | the console, whose proxy sends `/api` to the API (`API_PROXY_TARGET`)                                                                                                                                                                                                                                       |
+| `fixtures/fake-npm-registry.ts`           | 3902 (`E2E_REGISTRY_PORT`) | a fake npm registry with two packages (`e2e-clean`, `e2e-flawed`); anything else is relayed to the real registry, which needs the network: the pnpm of the generated repository (registry.npmjs.org) and its Node runtime (`unofficial-builds.nodejs.org`, which pnpm hard-codes) are read for the lockfile |
+| the built executor (`apps/executor/dist`) | 3201 (`E2E_EXECUTOR_PORT`) | the repositories of the projects, in `.workspaces/` (git-ignored), no system user per project, packages read from the fake registry                                                                                                                                                                         |
 
 Each one is on 127.0.0.1 (`fixtures/servers.ts`): with the name `localhost`, Firefox waited 2 s at each test. The proxy of the
 console keeps its connections open (`apps/web/vite.config.ts`): closed after each request, they left more sockets waiting than
@@ -129,3 +131,10 @@ node docs-images/troubles.ts  # a failed run, a refused migration and a flowchar
 
 `DOCS_WEB_URL` and `DOCS_API_URL` point at another tool, `DOCS_THEME=light` takes the light theme,
 `DOCS_IMAGES_DIR` writes somewhere else.
+
+## Tests that need the network
+
+A test tagged `@network` (the journey that adds a package, which makes pnpm read the registry and nodejs.org)
+is left out of the parts of the e2e and run alone by the job `e2e-network` of the CI (`E2E_NETWORK=1`,
+`--project=desktop`). That job is not one `gate` waits for: an outage of those hosts shows red on the
+pull request without stopping the merge queue.

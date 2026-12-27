@@ -1,0 +1,37 @@
+<svg viewBox="0 0 760 411" xmlns="http://www.w3.org/2000/svg" font-family="Inter, sans-serif">
+<rect x="6" y="6" width="748" height="399" rx="10" fill="#f5f6f9" stroke="#c9cdd6"/>
+<text x="24" y="30" font-family="Inter" font-size="9.5" font-weight="600" letter-spacing="1.4" fill="#4a5bd0">A GENERATED PROJECT WITH AN API, THE DATABASE AND THE ENGINE</text>
+<text x="24" y="58" xml:space="preserve" font-family="JetBrains Mono" font-size="11" font-weight="400" fill="#16181d">my-project/</text>
+<text x="330" y="58" font-family="Inter" font-size="11" fill="#2b2f38">the repository root</text>
+<text x="24" y="79" xml:space="preserve" font-family="JetBrains Mono" font-size="11" font-weight="600" fill="#4a5bd0">├─ apps/api/</text>
+<text x="330" y="79" font-family="Inter" font-size="11" fill="#2b2f38">one application: a NestJS API</text>
+<text x="24" y="100" xml:space="preserve" font-family="JetBrains Mono" font-size="11" font-weight="400" fill="#16181d">│  ├─ src/admin/</text>
+<text x="330" y="100" font-family="Inter" font-size="11" fill="#2b2f38">the admin API the tool talks to (/admin/v1)</text>
+<text x="24" y="121" xml:space="preserve" font-family="JetBrains Mono" font-size="11" font-weight="400" fill="#16181d">│  ├─ src/workflows/</text>
+<text x="330" y="121" font-family="Inter" font-size="11" fill="#2b2f38">@Workflow and the module that starts the engine</text>
+<text x="24" y="142" xml:space="preserve" font-family="JetBrains Mono" font-size="11" font-weight="400" fill="#16181d">│  ├─ src/health/</text>
+<text x="330" y="142" font-family="Inter" font-size="11" fill="#2b2f38">the /health route</text>
+<text x="24" y="163" xml:space="preserve" font-family="JetBrains Mono" font-size="11" font-weight="400" fill="#16181d">│  └─ Dockerfile</text>
+<text x="330" y="163" font-family="Inter" font-size="11" fill="#2b2f38">the image you deploy to Staging and Production</text>
+<text x="24" y="184" xml:space="preserve" font-family="JetBrains Mono" font-size="11" font-weight="400" fill="#16181d">├─ packages/</text>
+<text x="24" y="205" xml:space="preserve" font-family="JetBrains Mono" font-size="11" font-weight="600" fill="#4a5bd0">│  ├─ db/</text>
+<text x="330" y="205" font-family="Inter" font-size="11" fill="#2b2f38">Drizzle tables, migrations, seed</text>
+<text x="24" y="226" xml:space="preserve" font-family="JetBrains Mono" font-size="11" font-weight="600" fill="#4a5bd0">│  ├─ workflow/</text>
+<text x="330" y="226" font-family="Inter" font-size="11" fill="#2b2f38">the durable workflow engine (schema wf)</text>
+<text x="24" y="247" xml:space="preserve" font-family="JetBrains Mono" font-size="11" font-weight="400" fill="#16181d">│  ├─ queue/</text>
+<text x="330" y="247" font-family="Inter" font-size="11" fill="#2b2f38">BullMQ queues on Valkey</text>
+<text x="24" y="268" xml:space="preserve" font-family="JetBrains Mono" font-size="11" font-weight="400" fill="#16181d">│  ├─ env/</text>
+<text x="330" y="268" font-family="Inter" font-size="11" fill="#2b2f38">typed environment variables</text>
+<text x="24" y="289" xml:space="preserve" font-family="JetBrains Mono" font-size="11" font-weight="400" fill="#16181d">│  └─ logger/</text>
+<text x="330" y="289" font-family="Inter" font-size="11" fill="#2b2f38">structured logs</text>
+<text x="24" y="310" xml:space="preserve" font-family="JetBrains Mono" font-size="11" font-weight="400" fill="#16181d">├─ tooling/</text>
+<text x="330" y="310" font-family="Inter" font-size="11" fill="#2b2f38">shared TypeScript, Vitest and Rspack configuration</text>
+<text x="24" y="331" xml:space="preserve" font-family="JetBrains Mono" font-size="11" font-weight="400" fill="#16181d">├─ scripts/bootstrap.ts</text>
+<text x="330" y="331" font-family="Inter" font-size="11" fill="#2b2f38">writes the .env files, starts containers, migrates</text>
+<text x="24" y="352" xml:space="preserve" font-family="JetBrains Mono" font-size="11" font-weight="400" fill="#16181d">├─ docker/compose.yaml</text>
+<text x="330" y="352" font-family="Inter" font-size="11" fill="#2b2f38">PostgreSQL and Valkey for local work</text>
+<text x="24" y="373" xml:space="preserve" font-family="JetBrains Mono" font-size="11" font-weight="400" fill="#16181d">├─ .github/workflows/ci.yml</text>
+<text x="330" y="373" font-family="Inter" font-size="11" fill="#2b2f38">CI, only when asked (GitLab: .gitlab-ci.yml)</text>
+<text x="24" y="394" xml:space="preserve" font-family="JetBrains Mono" font-size="11" font-weight="400" fill="#16181d">└─ package.json, turbo.json, ...</text>
+<text x="330" y="394" font-family="Inter" font-size="11" fill="#2b2f38">root: workspaces, tasks, formatter, linter</text>
+</svg>
