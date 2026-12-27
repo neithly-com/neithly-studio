@@ -2,6 +2,9 @@ import { useLayoutEffect, useSyncExternalStore } from "react";
 
 import { shownLanguage } from "#src/i18n/i18n";
 import { formatMs, perLanguage } from "#src/lib/format";
+
+/** How an absolute date is written: in the time of this browser, or in UTC. */
+export type TimeZone = "local" | "utc";
 import type { Preferences } from "#src/lib/preferences";
 
 // Dates and durations as a viewer chose to read them: relative or absolute, local or UTC. Every
@@ -114,7 +117,7 @@ function format(options: Intl.DateTimeFormatOptions & { timeZone?: string }) {
  */
 export function absolute(
   iso: string,
-  timeZone: Preferences["timeZone"],
+  timeZone: TimeZone,
   { milliseconds = false }: { milliseconds?: boolean } = {},
 ) {
   return format({
@@ -131,11 +134,7 @@ export function absolute(
  * « 02/11/2026 », or « Nov 2, 2026 » in English: the day of a date, in the zone the viewer chose,
  * for what is dated and not timed.
  */
-export function day(
-  iso: string,
-  timeZone: Preferences["timeZone"],
-  { long = false }: { long?: boolean } = {},
-) {
+export function day(iso: string, timeZone: TimeZone, { long = false }: { long?: boolean } = {}) {
   return format({
     // As `absolute`: the month in letters in English. `long` for a date written in a sentence.
     dateStyle: long ? "long" : shownLanguage() === "en" ? "medium" : "short",
