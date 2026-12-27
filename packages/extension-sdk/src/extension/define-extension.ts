@@ -4,6 +4,15 @@ import type { SettingDefinition, SettingsOf } from "../settings/setting";
 export type ConditionContext<S> = { settings: S; target: string };
 export type Condition<S> = (context: ConditionContext<S>) => boolean;
 
+/** What JSON holds. */
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly JsonValue[]
+  | { readonly [key: string]: JsonValue };
+
 /** A condition true for the applications of one kind: files of that framework only. */
 export const target =
   (kind: string): Condition<unknown> =>
@@ -34,6 +43,15 @@ export type ExtensionDefinition<D extends Record<string, SettingDefinition>> = {
   settings?: D;
   /** Patterns of paths copied only when their condition holds. */
   include?: Record<string, Condition<SettingsOf<D>>>;
+  /**
+   * The values a JSON file of the package starts with, by the settings chosen when it is added, at
+   * their paths in the file: `{ "data/scope.json": ({ settings }) => ({ "groups.source": settings.groups }) }`.
+   * Written once, when it is added: the file is the person's after that.
+   */
+  initial?: Record<
+    string,
+    (context: ConditionContext<SettingsOf<D>>) => Partial<Record<string, JsonValue>>
+  >;
   /** Patterns of paths never copied: tests, fixtures. */
   exclude?: readonly string[];
   [presentation: string]: unknown;

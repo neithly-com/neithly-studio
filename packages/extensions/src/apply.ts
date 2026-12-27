@@ -75,6 +75,7 @@ import { withExtensionsExport } from "./schema-export";
 import { readLocales, sayIn, type Words } from "./screens";
 import { broughtName, serviceName } from "./service-files";
 import { PROJECT_ANSWERS, unanswered } from "./services";
+import { startedWith } from "./set-values";
 import { linkExtensions } from "./sharing/link-extensions";
 import { LINKS_FILE } from "./sharing/links";
 import { asInstalled, databaseNames, isShortWriting } from "./short-writing";
@@ -625,6 +626,11 @@ export function planInstall(input: InstallInput): InstallResult {
           ),
         );
       }
+      // What the person chose in the add dialog starts a data file with (ADR 0112), once.
+      const started = previous ? undefined : startedWith(plan, path, theirs);
+      if (started !== undefined && "code" in started) {
+        problems.push(messageText({ ...started, path: target }));
+      } else if (started !== undefined) theirs = started.content;
       changes.set(target, input.mergedFile?.(target) ?? theirs);
     }
   }

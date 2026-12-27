@@ -614,6 +614,8 @@
     "cannotAnswer": "{{who}} ne répond pas au service {{service}}.",
     "stillUses": "{{path}} utilise encore l'événement {{event}} : il échouera sans l'extension.",
     "callsCut": "Des appels peuvent manquer à cette liste : la recherche dans le projet a été interrompue.",
+    "setNotJson": "{{path}} n'est pas un objet JSON : les valeurs de départ du plan ne peuvent pas y être écrites.",
+    "setCrossed": "{{path}} a « {{key}} » dans {{at}}, qui n'est pas un objet : les valeurs de départ du plan ne peuvent pas être écrites.",
     "spellingDropped": "Le projet écrit le même rôle de deux façons : « {{kept}} » est gardée, « {{dropped}} » ne l'est pas. Les personnes qui ont « {{dropped}} » n'auront aucun rôle.",
     "sameRoute": "{{key}} et {{other}} répondraient toutes les deux à {{route}} : donnez-leur des chemins différents.",
     "noRoute": "{{key}} n'a pas de route {{route}}.",

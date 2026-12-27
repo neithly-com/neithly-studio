@@ -61,6 +61,8 @@ declare module "@neithly-com/sdk" {
 }
 ```
 
+A choice made when the extension is added can also start a data file of the package. `initial` names the file and gives its values by their path in it, from the settings: `initial: { "data/scope.json": ({ settings }) => ({ "groups.source": settings.groups }) }`. They are written once, when the extension is added, and an update never writes them again: the file is the person's after that. The file must be a JSON object that the package copies.
+
 ## 3. Add a route
 
 <!-- example: fixtures/guide/src/hello.route.ts -->

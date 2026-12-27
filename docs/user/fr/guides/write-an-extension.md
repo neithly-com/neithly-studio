@@ -61,6 +61,8 @@ declare module "@neithly-com/sdk" {
 }
 ```
 
+Un choix fait à l'ajout de l'extension peut aussi donner leur départ aux valeurs d'un fichier de données du paquet. `initial` nomme le fichier et donne ses valeurs par leur chemin dans le fichier, à partir des réglages : `initial: { "data/scope.json": ({ settings }) => ({ "groups.source": settings.groups }) }`. Elles sont écrites une seule fois, à l'ajout, et une mise à jour ne les réécrit jamais : le fichier est à la personne ensuite. Le fichier doit être un objet JSON que le paquet copie.
+
 ## 3. Ajouter une route
 
 <!-- example: fixtures/guide/src/hello.route.ts -->

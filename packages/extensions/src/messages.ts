@@ -14,6 +14,10 @@ export const TEMPLATES = {
   noDatabase: "The project has no packages/db/src/schema.ts: add the database to it first",
   spellingDropped:
     "The roles of the project spell one name twice: {{kept}} is kept and {{dropped}} is not, so people who have {{dropped}} get no role",
+  setNotJson:
+    "{{path}} is not a JSON object: the values the plan starts it with cannot be written into it",
+  setCrossed:
+    "{{path}} has {{key}} in {{at}}, which is not an object: the values the plan starts it with cannot be written",
   noApplication: "Choose at least one application",
   notModule: "{{id}} is not a module",
   nameTaken:

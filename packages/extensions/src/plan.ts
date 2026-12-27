@@ -24,6 +24,8 @@ export const PLAN_VERSION = 1;
 
 const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
+/** A path in a JSON file, keys joined by dots: `groups.source`. */
+export const SET_PATH = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*$/;
 /** The name of a hook point and its version. */
 export const HOOK_POINT = /^[a-z]+(\.[a-z-]+)+@[1-9]\d*$/;
 
@@ -139,6 +141,18 @@ const operationSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("answer"), service: serviceAsked, file: packagePath }),
   /** A check of its own rules, run in the executor with the checks of the project (ADR 0092). */
   z.object({ op: z.literal("check"), file: packagePath }),
+  /**
+   * Values written into a JSON file the plan copies, at the first install only (ADR 0112): what a
+   * choice made in the add dialog starts a data file with. Each key is a path in the file, `a.b`.
+   */
+  z.object({
+    op: z.literal("set"),
+    file: packagePath,
+    values: z.record(z.string().regex(SET_PATH), z.json()).refine((each) => {
+      const size = Object.keys(each).length;
+      return size >= 1 && size <= 20;
+    }),
+  }),
   z.object({
     op: z.literal("env"),
     name: z.string().regex(ENV_NAME),
@@ -188,6 +202,7 @@ const SUFFIXES: Partial<Record<PlanOperation["op"], readonly string[]>> = {
   answer: [".answer.ts"],
   hook: [".hook.ts"],
   check: [".check.ts"],
+  set: [".json"],
 };
 
 /**
@@ -232,6 +247,9 @@ export function problemsOfPlan(plan: Plan, slug: string): string[] {
           problems.push(`${at}.name: a table of the extension starts with ${prefix}`);
         }
         once(`table ${operation.name}`, `The table ${operation.name}`);
+        break;
+      case "set":
+        once(`set ${operation.file}`, `The values written into ${operation.file}`);
         break;
       case "type":
         once(`type ${typeName(operation.file)}`, `The type ${typeName(operation.file)}`);

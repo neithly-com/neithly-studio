@@ -6,6 +6,7 @@ import { npmName, npmRange, type Plan, PLAN_VERSION, type PlanOperation, planKey
 import { plannedHooks } from "./planned-hooks";
 import { plannedWorkflows } from "./planned-workflows";
 import { serviceOperations } from "./service-operations";
+import { type InitialValues, initialOperations } from "./set-values";
 import { LINKS_FILE } from "./sharing/links";
 import { sharingProblems } from "./sharing/problems";
 import { providerName, withTablePrefix } from "./short-writing";
@@ -37,6 +38,8 @@ export interface BuildDefinition {
   targets?: readonly string[];
   settings?: Record<string, SettingDefinition>;
   include?: Record<string, Condition>;
+  /** The values a data file starts with, by the settings chosen when it is added (ADR 0112). */
+  initial?: InitialValues;
   engines?: Record<string, unknown>;
   permissions?: Record<string, unknown>;
   exclude?: readonly string[];
@@ -293,6 +296,7 @@ export function buildPlans(
     const code = Object.fromEntries(copied.map((path) => [path, files[path] ?? ""]));
     operations.push(...serviceOperations(definition.id, code, problems));
     for (const file of of(".check.ts")) operations.push({ op: "check", file });
+    operations.push(...initialOperations(definition.initial, { settings, target }));
     operations.push(...plannedHooks(copied, texts, problems));
     return {
       key: planKey(combination),

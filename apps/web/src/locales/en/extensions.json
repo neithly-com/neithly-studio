@@ -588,6 +588,8 @@
     "cannotAnswer": "{{who}} does not answer the service {{service}}.",
     "stillUses": "{{path}} still uses the event {{event}}: it fails without the extension.",
     "callsCut": "Some calls may not be listed: the search of the project was cut short.",
+    "setNotJson": "{{path}} is not a JSON object: the values the plan starts it with cannot be written into it.",
+    "setCrossed": "{{path}} has \"{{key}}\" in {{at}}, which is not an object: the values the plan starts it with cannot be written.",
     "spellingDropped": "The roles of the project spell one name twice: \"{{kept}}\" is kept and \"{{dropped}}\" is not. People who have \"{{dropped}}\" will get no role.",
     "sameRoute": "{{key}} and {{other}} would both answer {{route}}.",
     "noRoute": "{{key}} has no route {{route}}.",

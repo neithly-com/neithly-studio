@@ -4,10 +4,10 @@ import type { Plan, PlanOperation } from "./plan";
 
 /**
  * The operations that link nothing: they copy files, or fill a list of the project, or say what the
- * extension asks of it, or are run by the executor with the checks of the project, never by an
+ * extension asks of it, or start a data file (set), or are run by the executor with the checks of the project, never by an
  * application (a check).
  */
-const UNLINKED = ["files", "dependency", "env", "service", "ask", "check"] as const;
+const UNLINKED = ["files", "dependency", "env", "service", "ask", "check", "set"] as const;
 type Linked = Exclude<PlanOperation, { op: (typeof UNLINKED)[number] }>;
 
 const isLinked = (operation: PlanOperation): operation is Linked =>
