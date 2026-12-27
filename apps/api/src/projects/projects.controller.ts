@@ -107,7 +107,7 @@ import { invalid, OnAProject } from "#src/projects/on-a-project";
 import { ProjectsService } from "#src/projects/projects.service";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
-import { refuse } from "#src/refusals";
+import { missing, refuse } from "#src/refusals";
 
 /** The most runs the platform asks for in a page. */
 const MAX_RUNS_PER_PAGE = 100;
@@ -871,7 +871,7 @@ export class ProjectsController {
       (item) => item.applicationId === params.applicationId,
     );
     if (!(deployed && servesAdmin(deployed))) {
-      throw refuse.notFound("no_api_deployed", "No API of this id is deployed in this environment");
+      throw missing("apiDeployed");
     }
     // A production API opens its documentation to its admin key only: sent in the header, as the
     // admin API takes it. None kept (or one that no longer fits the address): asked without, as an

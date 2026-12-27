@@ -49,7 +49,7 @@ import {
 } from "#src/projects/environments/environment-key";
 import { environmentOf, lockProject } from "#src/projects/project-rows";
 import { KeyVault } from "#src/projects/repository/key-vault";
-import { refuse } from "#src/refusals";
+import { found, missing, refuse } from "#src/refusals";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type DeploymentRow = typeof deploymentsTable.$inferSelect;
@@ -329,11 +329,7 @@ export class ProjectsService {
   }
 
   private async project(projectId: string) {
-    const [project] = await this.read([projectId]);
-    if (!project) {
-      throw refuse.notFound("no_such_project", "No such project");
-    }
-    return project;
+    return found(await this.read([projectId]), "project");
   }
 
   private async environment(projectId: string, environmentId: string): Promise<Environment> {
@@ -341,7 +337,7 @@ export class ProjectsService {
       (item) => item.id === environmentId,
     );
     if (!environment) {
-      throw refuse.notFound("no_such_environment", "No such environment in this project");
+      throw missing("environment");
     }
     return environment;
   }
@@ -350,7 +346,7 @@ export class ProjectsService {
   async devEnvironmentId(projectId: string) {
     const dev = (await this.project(projectId)).environments.find((item) => item.deployedByTool);
     if (!dev) {
-      throw refuse.notFound("no_dev_environment", "This project has no Dev environment");
+      throw missing("devEnvironment");
     }
     return dev.id;
   }
@@ -367,7 +363,7 @@ export class ProjectsService {
       .set({ openedAt: sql`now()`, openedBy: by ?? null })
       .where(eq(projectsTable.id, projectId))
       .returning({ id: projectsTable.id });
-    if (updated.length === 0) throw refuse.notFound("no_such_project", "No such project");
+    if (updated.length === 0) throw missing("project");
   }
 
   /**
@@ -432,7 +428,7 @@ export class ProjectsService {
         .returning({ id: projectsTable.id });
     });
     if (renamed.length === 0) {
-      throw refuse.notFound("no_such_project", "No such project");
+      throw missing("project");
     }
     return this.project(projectId);
   }
@@ -461,7 +457,7 @@ export class ProjectsService {
       .from(projectsTable)
       .where(eq(projectsTable.id, projectId));
     if (exists === undefined) {
-      throw refuse.notFound("no_such_project", "No such project");
+      throw missing("project");
     }
     const now = new Date();
     try {
@@ -475,7 +471,7 @@ export class ProjectsService {
     } catch (error) {
       // The project was deleted since the check above: the foreign key says so, not a 500.
       if ((error as { cause?: { code?: string } }).cause?.code === "23503") {
-        throw refuse.notFound("no_such_project", "No such project");
+        throw missing("project");
       }
       throw error;
     }
@@ -489,7 +485,7 @@ export class ProjectsService {
       .from(projectImagesTable)
       .where(and(eq(projectImagesTable.projectId, projectId), eq(projectImagesTable.kind, kind)));
     if (row === undefined) {
-      throw refuse.notFound("no_such_image", "The project has no such image");
+      throw missing("image");
     }
     return row;
   }
@@ -508,7 +504,7 @@ export class ProjectsService {
       .where(eq(projectsTable.id, projectId))
       .returning({ id: projectsTable.id });
     if (deleted.length === 0) {
-      throw refuse.notFound("no_such_project", "No such project");
+      throw missing("project");
     }
   }
 
@@ -519,16 +515,19 @@ export class ProjectsService {
     { name, group }: z.output<typeof renameApplicationSchema>,
   ): Promise<Application> {
     try {
-      const [row] = await this.db
-        .update(applicationsTable)
-        .set({ name, ...(group === undefined ? {} : { group }) })
-        .where(
-          and(eq(applicationsTable.id, applicationId), eq(applicationsTable.projectId, projectId)),
-        )
-        .returning();
-      if (!row) {
-        throw refuse.notFound("no_such_application", "No such application in this project");
-      }
+      const row = found(
+        await this.db
+          .update(applicationsTable)
+          .set({ name, ...(group === undefined ? {} : { group }) })
+          .where(
+            and(
+              eq(applicationsTable.id, applicationId),
+              eq(applicationsTable.projectId, projectId),
+            ),
+          )
+          .returning(),
+        "application",
+      );
       return applicationOf(row);
     } catch (error) {
       throw conflictOf(error, name) ?? error;
@@ -551,39 +550,39 @@ export class ProjectsService {
       eq(environmentsTable.projectId, projectId),
     );
     const save = async (tx: Tx) => {
-      const [environment] = await tx
-        .update(environmentsTable)
-        .set({
-          name: body.name,
-          ...(body.icon === undefined ? {} : { icon: body.icon }),
-          ...(body.color === undefined ? {} : { color: body.color }),
-          ...(body.branch === undefined ? {} : { branch: body.branch }),
-          ...(body.protected === undefined ? {} : { protected: body.protected }),
-        })
-        .where(where)
-        .returning();
-      if (!environment) {
-        throw refuse.notFound("no_such_environment", "No such environment in this project");
-      }
+      const environment = found(
+        await tx
+          .update(environmentsTable)
+          .set({
+            name: body.name,
+            ...(body.icon === undefined ? {} : { icon: body.icon }),
+            ...(body.color === undefined ? {} : { color: body.color }),
+            ...(body.branch === undefined ? {} : { branch: body.branch }),
+            ...(body.protected === undefined ? {} : { protected: body.protected }),
+          })
+          .where(where)
+          .returning(),
+        "environment",
+      );
       if (body.variables) await writeVariables(tx, this.vault, environmentId, body.variables);
       return environment;
     };
     try {
       const deploysDev = await this.db.transaction(async (tx) => {
         await lockProject(tx, projectId);
-        const [before] = await tx
-          .select({
-            deployedByTool: environmentsTable.deployedByTool,
-            readByBrowser: environmentsTable.readByBrowser,
-            branch: environmentsTable.branch,
-            slug: environmentsTable.slug,
-            protected: environmentsTable.protected,
-          })
-          .from(environmentsTable)
-          .where(where);
-        if (!before) {
-          throw refuse.notFound("no_such_environment", "No such environment in this project");
-        }
+        const before = found(
+          await tx
+            .select({
+              deployedByTool: environmentsTable.deployedByTool,
+              readByBrowser: environmentsTable.readByBrowser,
+              branch: environmentsTable.branch,
+              slug: environmentsTable.slug,
+              protected: environmentsTable.protected,
+            })
+            .from(environmentsTable)
+            .where(where),
+          "environment",
+        );
         noManualDeployment(before, body.deployments, body.key);
         const { variables } = body;
         const givesVariables =
@@ -847,7 +846,7 @@ export class ProjectsService {
   private async open(environmentId: string, url: string, dev = false) {
     const kept = await environmentKey(this.db, this.vault, environmentId);
     if (!kept) {
-      throw refuse.notFound("no_key_kept", "No key is kept for this API");
+      throw missing("keyKept");
     }
     // An address the platform did not seal the key for: the row changed outside it.
     if (!kept.urls.includes(url)) {

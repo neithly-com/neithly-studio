@@ -17,7 +17,7 @@ import { ProjectAccess } from "#src/accounts/project-access";
 import type { SignedInRequest } from "#src/accounts/signed-in.guard";
 import { AdminClient, EnvironmentError } from "#src/projects/environments/admin-client";
 import { ProjectsService } from "#src/projects/projects.service";
-import { refuse } from "#src/refusals";
+import { missing, refuse } from "#src/refusals";
 
 /**
  * Tests an address before a form saves it: the admin API of an API, which says which application
@@ -51,7 +51,7 @@ export class ConnectionTestsController {
     @Body({ schema: connectionTestSchema }) body: z.output<typeof connectionTestSchema>,
   ): Promise<ConnectionResult> {
     if (body.stored && !(await this.access.reaches(request.account, body.stored.projectId))) {
-      throw refuse.notFound("no_such_project", "No such project");
+      throw missing("project");
     }
     const started = performance.now();
     const ms = () => Math.round(performance.now() - started);

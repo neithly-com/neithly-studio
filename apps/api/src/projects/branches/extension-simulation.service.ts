@@ -11,7 +11,7 @@ import { DraftsService } from "#src/projects/branches/drafts.service";
 import { ExtensionScreensService } from "#src/projects/branches/extension-screens.service";
 import { AdminClient } from "#src/projects/environments/admin-client";
 import { ProjectsService } from "#src/projects/projects.service";
-import { refuse } from "#src/refusals";
+import { missing, refuse } from "#src/refusals";
 
 /** What the app of Dev gives back: the rows, and nothing else. */
 const appAnswer = z.object({ rows: z.array(simulatedRowSchema).max(500) });
@@ -50,10 +50,7 @@ export class ExtensionSimulationService {
       (item) => item.extension === body.extension && holdsSimulation(item.screen),
     );
     if (!declared) {
-      throw refuse.notFound(
-        "no_simulation",
-        "No official extension of this name simulates here: its screen must be signed and hold a simulation",
-      );
+      throw missing("simulation");
     }
     const changes = await this.drafts.list(projectId, body.branch);
     const draftChanges = changes.drafts.filter((draft) =>
