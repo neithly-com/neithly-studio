@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
-import { ConflictException, Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import {
   CONTROLLER_FILE,
   extensionCalls,
@@ -96,7 +96,15 @@ import { refuse } from "#src/refusals";
 
 import { addressChanges, runtimeRewritten } from "./address-changes";
 import { BranchChanges } from "./branch-changes";
+import { droppedOf, notAccepted } from "./dropped-routes";
+import {
+  ExtensionNotAdded,
+  ExtensionNotRemoved,
+  RoutesNotChanged,
+  ServicesNotChanged,
+} from "./extension-refusals";
 import { globalPrefixOf } from "./global-prefix";
+import { writeNewPerson } from "./new-person";
 import {
   asksOfProject,
   matchInstalled,
@@ -111,58 +119,6 @@ export { planDefaultOf, planSettingsOf };
 
 /** A note past it is cut: a changelog is a few lines by version, and the preview is asked often. */
 const MAX_NOTE = 20_000;
-
-/** Why a module cannot be added: the API says it as `problem`, with the list of reasons. */
-export class ExtensionNotAdded extends ConflictException {
-  constructor(message: string, problems: string[]) {
-    super({
-      statusCode: 409,
-      problem: "extension_not_added",
-      message,
-      problems,
-      said: saidOf([message, ...problems]),
-    });
-  }
-}
-
-/** Why a module cannot be removed: the API says it as `problem`, with the list of reasons. */
-export class ExtensionNotRemoved extends ConflictException {
-  constructor(message: string, problems: string[]) {
-    super({
-      statusCode: 409,
-      problem: "extension_not_removed",
-      message,
-      problems,
-      said: saidOf([message, ...problems]),
-    });
-  }
-}
-
-/** Why routes of a module cannot be overridden so. */
-export class RoutesNotChanged extends ConflictException {
-  constructor(message: string, problems: string[]) {
-    super({
-      statusCode: 409,
-      problem: "routes_not_changed",
-      message,
-      problems,
-      said: saidOf(problems),
-    });
-  }
-}
-
-/** Why the services of a branch cannot be chosen so. */
-export class ServicesNotChanged extends ConflictException {
-  constructor(message: string, problems: string[]) {
-    super({
-      statusCode: 409,
-      problem: "services_not_changed",
-      message,
-      problems,
-      said: saidOf(problems),
-    });
-  }
-}
 
 /**
  * The modules of the projects (ADR 0051): what adding one to applications writes, shown first,
@@ -290,6 +246,7 @@ export class ProjectExtensionsService {
         dependencies: [],
         services: [],
         updates: [],
+        droppedRoutes: [],
         ...shared,
         problems: resolution.problems,
         said: saidOf([...resolution.problems, ...warnings]),
@@ -372,6 +329,7 @@ export class ProjectExtensionsService {
       ),
       services: this.servicesOf(slug, result.lock, work.lock, set),
       updates: this.updatesOf(result, work.lock, work.versions),
+      droppedRoutes: droppedOf(result, (each) => this.nameOf(each)),
       ...shared,
       problems: result.problems,
       warnings: [...resolution.warnings, ...result.warnings],
@@ -625,6 +583,10 @@ export class ProjectExtensionsService {
         `${installed.extension.name} cannot be added`,
         result?.problems ?? [],
       );
+    }
+    const left = notAccepted(result, body.dropRoutes, (each) => this.nameOf(each));
+    if (left.length > 0) {
+      throw new ExtensionNotAdded(`${installed.extension.name} cannot be added`, left);
     }
     if (result.changes.length === 0) {
       throw new ExtensionNotAdded(
@@ -1212,6 +1174,11 @@ export class ProjectExtensionsService {
       const nameOf = (each: string) => this.nameOf(each);
       if (asksTables) tableTypes = matchInstalled(result, slugs, chosen, files, nameOf);
       warnOfSignIns(result, slugs, files, nameOf);
+      if (asksTables && result.problems.length === 0) {
+        await writeNewPerson(result, slugs, files, (path) =>
+          this.read(projectId, body.branch, path),
+        );
+      }
     }
     if (unread.length > 0) {
       result.problems.push(

@@ -14,17 +14,21 @@ export type PeopleTable = {
   /** The name the table is exported by from `@repo/db`: `usersTable`. */
   export: string;
   /** The key of each column in the table: `email: "mail"` when the column of the e-mail is `mail`. */
-  columns: Record<string, string>;
+  columns: Partial<Record<(typeof NEW_PERSON_FIELDS)[number], string>>;
   /** The key of the column that identifies a row, which the workflow answers. */
   id: string;
 };
 
+/** The fields without which a row of a person cannot be written: the name is kept when the table has a place for it. */
+const REQUIRED_FIELDS = ["email"] as const;
+
 /**
- * The fields of `NEW_PERSON_FIELDS` the table has no column for, or none when it has them all: the
- * add is refused with them named, since a sign-up could not be written.
+ * The fields the table has no column for and the workflow cannot do without, or none: the add is
+ * refused with them named, since a sign-up could not be written. The name is left out when the
+ * table has no column for it: the workflow still takes it, as every sign-in sends it.
  */
 export function missingFields(columns: Readonly<Record<string, string | undefined>>) {
-  return NEW_PERSON_FIELDS.filter((field) => columns[field] === undefined);
+  return REQUIRED_FIELDS.filter((field) => columns[field] === undefined);
 }
 
 const identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;

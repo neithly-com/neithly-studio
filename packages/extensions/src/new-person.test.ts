@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 
+import { lockText, readLock } from "./lock";
 import { missingFields, NEW_PERSON_SLUG, newPersonSource } from "./new-person";
 
 const table = { export: "usersTable", id: "id", columns: { email: "mail", name: "name" } };
 
 describe("the workflow « New person » (#2002)", () => {
-  it("names the fields the table has no column for", () => {
+  it("names the field the table has no column for, the e-mail", () => {
     expect(missingFields({ email: "email", name: "name" })).toEqual([]);
-    expect(missingFields({ email: "email" })).toEqual(["name"]);
-    expect(missingFields({})).toEqual(["email", "name"]);
+    // The name goes where the table has a place for it: the workflow takes it anyway.
+    expect(missingFields({ email: "email" })).toEqual([]);
+    expect(missingFields({ name: "name" })).toEqual(["email"]);
   });
 
   it("adds the row in the columns of the table and answers its id", () => {
@@ -35,5 +37,15 @@ describe("the workflow « New person » (#2002)", () => {
     expect(() => newPersonSource({ ...table, columns: { email: "a b", name: "n" } })).toThrow(
       /not a name/,
     );
+  });
+});
+
+describe("the lock that says the workflow was written (#2002)", () => {
+  it("goes up to version 12, which a tool from before refuses", () => {
+    const lock = { version: 1, extensions: {}, newPerson: { file: "apps/api/x.workflow.ts" } };
+    const written = lockText(readLock(JSON.stringify(lock)));
+    expect(JSON.parse(written)).toMatchObject({ version: 12, newPerson: lock.newPerson });
+    expect(readLock(written).newPerson).toEqual(lock.newPerson);
+    expect(JSON.parse(lockText({ version: 1, extensions: {} })).version).toBe(1);
   });
 });

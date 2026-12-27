@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { normalRoute } from "@repo/element-index";
 import { addExtensionSchema } from "@repo/schemas";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { GitBranch, Route } from "lucide-react";
@@ -66,6 +66,7 @@ import {
   PlanWarnings,
 } from "#src/components/extensions/settings/plan-notices";
 import { type Renames, TableNames } from "#src/components/extensions/table-names";
+import { DroppedRoutes, useDroppedRoutes } from "#src/components/extensions/updates/dropped-routes";
 import {
   GoneNamesStep,
   isSettingsLoss,
@@ -104,6 +105,7 @@ export function AddModuleDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation(["extensions", "common"]);
+  const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<
     AddedExtension & { done: "add" | "update" | "remove" | "routes"; heading?: string }
@@ -194,6 +196,8 @@ export function AddModuleDialog({
             } catch (error) {
               const reason = refusal(error, extension.name) ?? repositoryRefusal(error as Error);
               setFailure(t("add.failed", { reason }));
+              // What it refused may have changed since the preview: read again, it says so where one answers.
+              void queryClient.invalidateQueries({ queryKey: ["extension-preview", project.id] });
             } finally {
               setBusy(false);
             }
@@ -422,6 +426,7 @@ function Choices({
   const replacement = said?.replacement ?? null;
 
   const shown = preview.data;
+  const dropped = useDroppedRoutes(shown);
   // A plan with problems lists no table, but the names stay on the screen to be corrected: the last
   // list the plan gave is kept.
   const [known, setKnown] = useState(shown?.renamable ?? []);
@@ -475,6 +480,7 @@ function Choices({
     apps.length > 0 &&
     shown !== undefined &&
     canWritePlan(shown, stay) &&
+    dropped.ready &&
     !preview.isFetching;
 
   const bringsPane =
@@ -489,6 +495,7 @@ function Choices({
           stay={stay}
           onStay={setStay}
         />
+        <DroppedRoutes preview={shown} {...dropped} />
         <Preview
           extensionName={extension.name}
           preview={shown}
@@ -512,7 +519,7 @@ function Choices({
           if (canContinue) setAt(steps[index + 1]!.id);
           return;
         }
-        if (ready) void onAdd(asked);
+        if (ready) void onAdd({ ...asked, ...dropped.sent });
       }}
     >
       {notice}

@@ -135,7 +135,11 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   them.
 - **The person can override a route after install**: its path, its access and its rate limit. The
   overrides are kept apart, in `nocode.extensions.json`, never in the package's files, so an update
-  keeps them.
+  keeps them. A route whose parameters alone are renamed is the same route: its override follows it,
+  as long as one new route alone can be it. A route that goes with an access or a rate limit of the
+  project is accepted by a person first, route by route (`droppedRoutes` of the preview,
+  `dropRoutes` of the add): without it the API refuses the plan. A list, not a yes: it says what was
+  read, and a route that appears since is refused. The MCP never sends it.
 - Decorators may come later, as sugar over the same `define…()` calls.
 
 ### The marketplace

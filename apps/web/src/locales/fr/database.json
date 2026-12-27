@@ -337,5 +337,9 @@
     "blocked": "Accès bloqué",
     "unblocked": "Accès rétabli",
     "typeName": "Pour confirmer, tapez le nom de l'environnement : <strong>{{name}}</strong>"
+  },
+  "noTableState": {
+    "heading": "Aucune table dans {{name}}",
+    "open": "Ouvrir l'éditeur"
   }
 }

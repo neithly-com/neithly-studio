@@ -1,3 +1,4 @@
+import { messageText } from "./messages";
 import type { Plan, PlanOperation } from "./plan";
 
 /**
@@ -153,10 +154,11 @@ export function elementsOff(input: {
   for (const id of asked ?? kept ?? []) {
     const element = elements.get(id);
     if (element === undefined) {
-      if (asked !== undefined) problems.push(`${id} is not an element of ${extension.id}`);
+      if (asked !== undefined)
+        problems.push(messageText({ code: "notElement", id, extension: extension.id }));
     } else if (lockOf(plan, element, optional) !== undefined) {
       if (asked !== undefined)
-        problems.push(`${id} cannot be turned off: ${extension.name} needs it`);
+        problems.push(messageText({ code: "elementLocked", id, name: extension.name }));
     } else off.add(id);
   }
   return { off, problems };

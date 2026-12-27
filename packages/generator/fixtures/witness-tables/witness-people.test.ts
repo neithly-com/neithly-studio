@@ -80,3 +80,38 @@ it("says to the console which table holds the people", async () => {
     ["clients", { id: "id", displayName: ["prenom", "nom"], blocked: ["bloque"] }],
   ]);
 });
+
+describe("the tab of the extensions on the row of a person", () => {
+  const act = (asked: object = {}) =>
+    asAdmin(app, "post", "/admin/v1/people/actions").send({
+      id,
+      extension: "nocode--teams",
+      action: "create-an-invitation",
+      ...asked,
+    });
+
+  it("has what the extension knows of them, and its action", async () => {
+    const { body } = await asAdmin(app, "get", `/admin/v1/people/extensions?id=${id}`).expect(200);
+    expect(body.person).toEqual({ id, name: "Léa Morel" });
+    expect(body.extensions).toMatchObject([
+      {
+        extension: "nocode--teams",
+        status: { en: "witness@example.fr" },
+        detail: { en: "Léa Morel is in a team." },
+        failed: false,
+        actions: [{ key: "create-an-invitation", name: { fr: "Créer une invitation" } }],
+      },
+    ]);
+  });
+
+  it("runs the action on that row, and says why it is refused", async () => {
+    const { body } = await act().expect(200);
+    expect(body).toMatchObject({ copy: `invite-${id}-witness@example.fr` });
+    await act({ action: "delete" }).expect(404);
+    await act({ id: "99999999999" }).expect(404);
+
+    await asAdmin(app, "patch", "/admin/v1/people").send({ id, blocked: true }).expect(200);
+    const refused = await act().expect(409);
+    expect(refused.body.message).toBe("This account is blocked");
+  });
+});

@@ -53,7 +53,8 @@ import {
   withoutDependencies,
 } from "./project-changes";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
-import { addressOf, lockedRoutes, shapeOf } from "./route-address";
+import { lockedRoutes, sharedAddresses, takenRoutes } from "./route-address";
+import { carryOverrides, type DroppedRoute } from "./route-overrides";
 import { withExtensionsExport } from "./schema-export";
 import { readLocales, sayIn, type Words } from "./screens";
 import { answerFile, answerTemplate, PROJECT_ANSWERS, SERVICES, unanswered } from "./services";
@@ -213,6 +214,8 @@ export type InstallResult = {
   tables: { original: string; name: string; columns: TypedColumn[] }[];
   /** What each extension updated no longer has, by its key: rows and values that would be lost. */
   gone: { key: string; names: GoneName[] }[];
+  /** The routes it takes out whose access or rate limit the project set, by extension. */
+  droppedRoutes: { key: string; routes: DroppedRoute[] }[];
 };
 
 /** The names `declared` gives the table and the columns that `content` declares too. */
@@ -326,29 +329,6 @@ function sameNames(lock: Lock, folders: readonly string[]) {
 }
 
 /**
- * The routes of `key` another extension of the same application answers already, the paths the person
- * gave included: the first one mounted would answer, and the other never.
- */
-function takenRoutes(lock: Lock, key: string) {
-  const own = lock.extensions[key]!;
-  const answered = (locked: LockedExtension) =>
-    locked.routes.map(({ method, path }) => {
-      const now = addressOf(locked, locked.overrides[`${method} ${path}`]?.path ?? path);
-      return { at: `${method} ${now}`, shape: `${method} ${shapeOf(now)}` };
-    });
-  return Object.entries(lock.extensions).flatMap(([other, locked]) => {
-    if (other === key || !locked.apps.some((app) => own.apps.includes(app))) return [];
-    const theirs = new Set(answered(locked).map((route) => route.shape));
-    return answered(own)
-      .filter((route) => theirs.has(route.shape))
-      .map(
-        (route) =>
-          `${key} and ${other} would both answer ${route.at}: give that route of ${other} another path first`,
-      );
-  });
-}
-
-/**
  * Writes the files the lock says, for every application it names, and the runtime they import: a
  * list written today may use what the runtime copied by an older tool lacks (ADR 0068).
  */
@@ -431,9 +411,7 @@ function variablesOf(extension: Extension): NonNullable<LockedExtension["variabl
 function baseOf(base: string | undefined, problems: string[]) {
   if (base === undefined || base === "") return {};
   if (!BASE_ADDRESS.test(base)) {
-    problems.push(
-      `The base address ${base} is not valid: start with a slash and use letters, digits, - and _ only, like /billing`,
-    );
+    problems.push(messageText({ code: "baseInvalid", base }));
     return {};
   }
   return { baseAddress: base };
@@ -485,7 +463,16 @@ export function planInstall(input: InstallInput): InstallResult {
 
   // Nothing more to say of a module that cannot go where it is asked.
   if (problems.length > 0) {
-    return { changes: [], lock, problems, warnings, merges: [], tables: [], gone: [] };
+    return {
+      changes: [],
+      lock,
+      problems,
+      warnings,
+      merges: [],
+      tables: [],
+      gone: [],
+      droppedRoutes: [],
+    };
   }
 
   // Tables kept by an earlier removal: the package declares them again, under the names they had,
@@ -813,6 +800,8 @@ export function planInstall(input: InstallInput): InstallResult {
   const routes = plan.operations.flatMap((each) =>
     each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
   );
+  const carried = carryOverrides(previous?.overrides ?? {}, routes);
+  warnings.push(...carried.warnings);
   const names =
     // The same version loses a name only with other settings (#2021).
     previous === undefined ||
@@ -842,9 +831,9 @@ export function planInstall(input: InstallInput): InstallResult {
             }),
             env: variables.map(({ name }) => name),
             settings: Object.keys(settings),
-            // The path a person gave a route is lost with the name it was given under.
+            // The path a person gave a route goes with it, unless the new version has it still.
             routes: lockedRoutes({
-              overrides: previous.overrides,
+              overrides: carried.overrides,
               ...baseOf(input.baseAddress ?? previous.baseAddress, []),
               routes,
             }).map(({ name }) => name),
@@ -907,7 +896,7 @@ export function planInstall(input: InstallInput): InstallResult {
     ...(asks.length > 0 ? { asks } : {}),
     ...(allows.length > 0 ? { allows } : {}),
     ...(answers.length > 0 ? { answers } : {}),
-    overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
+    overrides: carried.overrides,
     ...baseOf(input.baseAddress ?? previous?.baseAddress, problems),
   };
   forgetAnswers(lock);
@@ -922,6 +911,7 @@ export function planInstall(input: InstallInput): InstallResult {
   if (previous) warnings.push(...changedElsewhere(previous, settings, apps));
   if (previous) warnings.push(...changedPoints(previous, lock.extensions[slug]));
   problems.push(...sameNames(lock, appFolders), ...takenRoutes(lock, slug));
+  problems.push(...sharedAddresses(lock.extensions[slug]));
   const unlinked = linkExtensions(changes, lock);
   if (input.checkRelations !== false) {
     problems.push(...new Set([...lockProblems(lock), ...unlinked]));
@@ -941,6 +931,7 @@ export function planInstall(input: InstallInput): InstallResult {
       columns: typedColumnsOf(content),
     })),
     gone: names.length > 0 ? [{ key: slug, names }] : [],
+    droppedRoutes: carried.dropped.length > 0 ? [{ key: slug, routes: carried.dropped }] : [],
   };
 }
 
@@ -1033,19 +1024,6 @@ function changedPoints(previous: LockedExtension, next: LockedExtension) {
   ];
 }
 
-/** The overrides of the routes the new plan still has; a dropped one is said. */
-function keptOverrides(
-  overrides: Record<string, LockedOverride>,
-  routes: readonly { method: string; path: string }[],
-  warnings: string[],
-) {
-  const known = new Set(routes.map((route) => `${route.method} ${route.path}`));
-  for (const key of Object.keys(overrides)) {
-    if (!known.has(key)) warnings.push(`${key} is gone from this version: its override goes too`);
-  }
-  return Object.fromEntries(Object.entries(overrides).filter(([key]) => known.has(key)));
-}
-
 export type OverridesInput = {
   slug: string;
   /** By `METHOD /path` as the extension says it; a route left out takes its own settings again. */
@@ -1071,14 +1049,7 @@ export function planOverrides({ slug, overrides, projectFile, sdkFiles }: Overri
   for (const key of Object.keys(overrides)) {
     if (!known.has(key)) problems.push(`${slug} has no route ${key}`);
   }
-  const answered = new Map<string, string>();
-  for (const route of locked.routes) {
-    const key = `${route.method} ${route.path}`;
-    const at = `${route.method} ${addressOf(locked, overrides[key]?.path ?? route.path)}`;
-    const other = answered.get(at);
-    if (other) problems.push(`${key} and ${other} would both answer ${at}`);
-    answered.set(at, key);
-  }
+  problems.push(...sharedAddresses({ ...locked, overrides }));
   if (problems.length > 0) return { changes: [], lock, problems };
   // An empty override is no override.
   locked.overrides = Object.fromEntries(
@@ -1175,7 +1146,7 @@ export type RemoveInput = {
   checkServices?: boolean;
 };
 
-export type RemoveResult = Omit<InstallResult, "merges" | "tables" | "gone"> & {
+export type RemoveResult = Omit<InstallResult, "merges" | "tables" | "gone" | "droppedRoutes"> & {
   /** The tables kept, their rows with them, or dropped by the next migration. */
   tables: { name: string; kept: boolean }[];
 };
@@ -1361,6 +1332,7 @@ export function planInstallSet(
   const merges: FileMerge[] = [];
   const tables: InstallResult["tables"] = [];
   const gone: InstallResult["gone"] = [];
+  const droppedRoutes: InstallResult["droppedRoutes"] = [];
   const problems: string[] = [];
   const warnings: string[] = [];
   let lock: Lock = readLock(lockSource(inputs[0]?.projectFile ?? (() => undefined)));
@@ -1382,6 +1354,7 @@ export function planInstallSet(
     for (const change of result.changes) done.set(change.path, change.content);
     merges.push(...result.merges);
     gone.push(...result.gone);
+    droppedRoutes.push(...result.droppedRoutes);
     lock = result.lock;
   }
   if (problems.length === 0) {
@@ -1409,7 +1382,16 @@ export function planInstallSet(
   }
   // The tables stay: a name that is taken is changed there.
   if (problems.length > 0)
-    return { changes: [], lock, problems, warnings, merges: [], tables, gone: [] };
+    return {
+      changes: [],
+      lock,
+      problems,
+      warnings,
+      merges: [],
+      tables,
+      gone: [],
+      droppedRoutes: [],
+    };
   // Once all are there: one of them may answer what another asks for.
   const said = new Set(
     inputs.flatMap(({ extension }) => nowUnanswered(lacking, lock, extension.key)),
@@ -1423,6 +1405,7 @@ export function planInstallSet(
     merges,
     tables,
     gone,
+    droppedRoutes,
   };
 }
 

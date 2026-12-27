@@ -93,8 +93,8 @@ describe("Valkey", () => {
   const executorHash = createHash("sha256").update(secrets.executorValkeyPassword).digest("hex");
   const passwords = { api: secrets.valkeyPassword, executor: secrets.executorValkeyPassword };
   const executorLine =
-    `user executor on #${executorHash} ~p_* resetchannels -@all ` +
-    "+acl|setuser +acl|deluser +acl|save +scan +unlink +ping";
+    `user executor on #${executorHash} ~p_* ~m_* resetchannels -@all ` +
+    "+acl|setuser +acl|deluser +acl|save +acl|users +scan +unlink +ping";
 
   it("listens on this machine only, every write logged", () => {
     const config = valkeyConfig();
@@ -199,6 +199,15 @@ describe("services", () => {
     }
     expect(service("api", env).env.LOG_LEVEL).toBe("debug");
     expect(service("caddy", env).env.LOG_LEVEL).toBeUndefined();
+  });
+
+  it("let the container set the registry (ADR 0089) and a store per project (ADR 0095)", () => {
+    const env = { NPM_REGISTRY: "https://npm.example.com", SHARED_PACKAGES: "off" };
+    expect(service("executor", env).env).toMatchObject(env);
+    for (const name of Object.keys(env)) {
+      expect(service("api", env).env[name]).toBeUndefined();
+      expect(service("executor").env[name]).toBeUndefined();
+    }
   });
 
   it("serve plain http on port 80 without SITE_ADDRESS, and answer under the names it is given", () => {
