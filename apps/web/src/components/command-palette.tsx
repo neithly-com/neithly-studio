@@ -16,6 +16,11 @@ import type { ElementIndex } from "#src/api/generated/api.schemas";
 import { KIND_WORDS } from "#src/components/element-heading";
 import { guideLink } from "#src/components/guide/guide";
 import { LoadError, Loading } from "#src/components/load-state";
+import {
+  DEFAULT_ENVIRONMENT,
+  type Item,
+  useApplicationItems,
+} from "#src/components/palette-applications";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { Kbd } from "#src/components/ui/kbd";
@@ -42,16 +47,6 @@ import {
 import { setPreferences, usePreference } from "#src/lib/preferences";
 import { cn } from "#src/lib/utils";
 
-interface Item {
-  value: string;
-  label: string;
-  /** What it is, at the right: « Environnement », « Action ». */
-  hint: string;
-  run: () => unknown;
-  /** Listed only once something is typed: the pages of the environments one is not in. */
-  whenTyped?: boolean;
-}
-
 interface Group {
   value: string;
   items: Item[];
@@ -67,9 +62,6 @@ const ACTIONS = [
 ] as const;
 
 type Element = ElementIndex["elements"][number];
-
-/** The environment whose pages a project page lists, until the viewer has worked in another. */
-const DEFAULT_ENVIRONMENT = "dev";
 
 /** The pages of an environment the palette goes to, after its name. */
 const ENVIRONMENT_PAGES = [
@@ -247,6 +239,8 @@ export function CommandPalette({
     return places;
   }, [projects.data, admin, current?.slug, here, slug, lastEnvironments, navigate, t]);
 
+  const applications = useApplicationItems(projects.data?.projects ?? [], here, lastEnvironments);
+
   // A run id typed, or pasted: its label is what was typed, so that the filter keeps it.
   const typed = query.trim();
   const runId = isId(typed) ? typed : undefined;
@@ -282,9 +276,13 @@ export function CommandPalette({
         value: t("palette.groups.places"),
         items: typed === "" ? places.filter((place) => !place.whenTyped) : places,
       },
+      // After « Go to », not before: Enter on a project name must still open the project.
+      ...(typed !== "" && applications.length > 0
+        ? [{ value: t("palette.groups.applications"), items: applications }]
+        : []),
       { value: t("palette.groups.actions"), items: actions },
     ];
-  }, [places, elements, files, typed, runId, here, navigate, t]);
+  }, [places, applications, elements, files, typed, runId, here, navigate, t]);
 
   return (
     <DialogShell
