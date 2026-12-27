@@ -11,7 +11,6 @@ import { decidedWrites } from "./decided-writes";
 import { runFollows } from "./event-schema";
 import { readTexts } from "./extension-texts";
 import { readPermissionUses, type PermissionUseKind } from "./permission-uses";
-import { withoutExtension } from "./places";
 import {
   CONTROLLER_FILE,
   hasUnreadRoute,
@@ -21,15 +20,8 @@ import {
 } from "./routes";
 import { said } from "./say";
 import { fieldsOf, shapeOf } from "./schema-fields";
-import {
-  argumentsOf,
-  children,
-  findAll,
-  importedBy,
-  initializerOf,
-  type Source,
-  sourceOf,
-} from "./syntax";
+import { aliasesOf, httpMethodsOf } from "./service-methods";
+import { argumentsOf, children, importedBy, initializerOf, type Source, sourceOf } from "./syntax";
 import { constraintsOfColumn, readChecks, readIndexes } from "./table-checks";
 import { docAbove, docOf } from "./table-doc";
 import type {
@@ -37,7 +29,6 @@ import type {
   CodeFlow,
   ElementKind,
   FunctionStep,
-  HttpMethods,
   IndexedElement,
   EventConstant,
   IndexedEvent,
@@ -1127,23 +1118,6 @@ function functionFlows(source: Source, imports: Record<string, string>): CodeFlo
   });
 }
 
-/** The methods of each class of a file that call a service over HTTP in their own code. */
-function httpMethodsOf(path: string, source: Source): HttpMethods[] {
-  return findAll(source.top, (node) => node.name === "ClassDeclaration").flatMap((klass) => {
-    const name = klass.getChild("VariableDefinition");
-    const methods = (klass.getChild("ClassBody")?.getChildren("MethodDeclaration") ?? []).flatMap(
-      (method) => {
-        const methodName = method.getChild("PropertyDefinition");
-        const body = method.getChild("Block");
-        return methodName && body && callsHttp(body, source) ? [source.of(methodName)] : [];
-      },
-    );
-    return name && methods.length > 0
-      ? [{ place: `${withoutExtension(path)}#${source.of(name)}`, methods }]
-      : [];
-  });
-}
-
 /** Reads one file: the elements its suffix announces, its NestJS modules, its imports. */
 export function readFile(path: string, text: string): IndexedFile {
   const kind = kindOfPath(path);
@@ -1155,7 +1129,14 @@ export function readFile(path: string, text: string): IndexedFile {
       ...usersWritten(path, source),
       ...inRouteTransactions(path, source, importsOf(source)),
     );
-    const serviceCalls = serviceCallsInRouteTransactions(source, importsOf(source));
+    const aliases = aliasesOf(source);
+    const serviceCalls = serviceCallsInRouteTransactions(source, importsOf(source)).map((call) => ({
+      ...call,
+      reference: {
+        ...call.reference,
+        local: aliases[call.reference.local] ?? call.reference.local,
+      },
+    }));
     return {
       ...(serviceCalls.length > 0 ? { serviceCalls } : {}),
       path,
