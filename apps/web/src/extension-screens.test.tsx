@@ -136,6 +136,38 @@ const screens = {
       },
     },
     {
+      // The same switch, where the role and the profiles of a user are their own, read on Dev.
+      extension: "hello",
+      screen: {
+        ui: 1,
+        id: "choose-own",
+        width: "wide",
+        title: { en: "Counting for one", fr: "Compter pour un seul" },
+        at: "ui.project-page@1",
+        rank: 76,
+        body: [
+          {
+            type: "simulate",
+            title: { en: "Simulate", fr: "Simuler" },
+            roles: { document: "settings.json", path: "roles", key: "id", title: "name" },
+            profiles: { document: "settings.json", path: "profiles", key: "id", title: "name" },
+            roleFrom: { table: "app_user_roles", user: "user_id", value: "role_id" },
+            profilesFrom: { table: "app_user_profiles", user: "user_id", value: "profile_id" },
+            choose: {
+              person: {
+                label: { en: "User", fr: "Utilisateur" },
+                rows: { table: "app_people", label: "name", value: "id" },
+              },
+              group: {
+                label: { en: "Group", fr: "Groupe" },
+                rows: { table: "app_teams", label: "name", value: "id" },
+              },
+            },
+          },
+        ],
+      },
+    },
+    {
       extension: "hello",
       screen: {
         ui: 1,
@@ -1567,6 +1599,41 @@ describe("the screens of extensions", () => {
     expect(simulated[0]).not.toHaveProperty("person");
     // The rows of the group are the most their own rows could be.
     await expect.element(screen.getByText("au plus 25 sur 340")).toBeVisible();
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+
+  it("takes the role and the profiles of a chosen user, and lets them be picked for a group (#2210)", async () => {
+    document = JSON.stringify({
+      roles: [{ id: "manager", name: "Manager" }],
+      profiles: [
+        { id: "seller", name: "Seller" },
+        { id: "accountant", name: "Accountant" },
+      ],
+    });
+    window.history.replaceState(
+      null,
+      "",
+      "/projects/boutique/screens/hello/choose-own?branch=main",
+    );
+    const screen = await renderApp("/projects/boutique/screens/hello/choose-own?branch=main");
+    await screen.getByRole("combobox", { name: "Utilisateur" }).click();
+    await screen.getByRole("option", { name: "Alex Martin" }).click();
+    // Their own: nothing to pick for the role, it is read on Dev.
+    await expect
+      .element(screen.getByRole("button", { name: "Lancer la simulation" }))
+      .toBeEnabled();
+    expect(screen.getByRole("combobox", { name: "Rôle" }).elements()).toHaveLength(0);
+    await screen.getByRole("button", { name: "Lancer la simulation" }).click();
+    await expect.poll(() => simulated.length).toBe(1);
+    expect(simulated[0]).toMatchObject({
+      role: "manager",
+      profiles: ["seller", "accountant"],
+      person: "u2",
+    });
+    // A group has no role of its own: it is picked, as is the choice of profiles.
+    await screen.getByRole("button", { name: "Groupe" }).click();
+    await expect.element(screen.getByRole("combobox", { name: "Rôle" })).toBeVisible();
+    await expect.element(screen.getByText("Seller")).toBeVisible();
     window.history.replaceState(null, "", window.location.pathname);
   });
 
