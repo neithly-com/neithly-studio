@@ -9,7 +9,7 @@ import { type ImageInfo, imageProblems, readImage } from "./images";
 import { saidBy, secretColumnsIn, settingsIn } from "./manifest";
 import { permissionProblems } from "./permissions";
 import { planSchema, problemsOfPlan } from "./plan";
-import { routesOf } from "./route-address";
+import { isReserved, routesOf } from "./route-address";
 import { screenProblems } from "./screens";
 import { importedBy, relationsIn } from "./sharing/relations";
 import { isShortWriting, SHARING_SINCE, SHORT_WRITING_SINCE } from "./short-writing";
@@ -295,6 +295,12 @@ export function checkExtension({
     }
     for (const problem of problemsOfPlan(plan, slugOf(extension.id))) {
       problems.push(`${path}: ${problem}`);
+    }
+    for (const { method, path: at } of plan.operations.filter((each) => each.op === "route")) {
+      if (!isReserved(at)) continue;
+      problems.push(
+        `${path}: the route ${method} ${at} is on a reserved path, which a project answers itself: give it another one`,
+      );
     }
     for (const target of extension.targets ?? []) {
       for (const problem of missingHookPoints(plan, target, target)) {

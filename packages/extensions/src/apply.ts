@@ -53,7 +53,7 @@ import {
   withoutDependencies,
 } from "./project-changes";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
-import { lockedRoutes, sharedAddresses, takenRoutes } from "./route-address";
+import { addressProblems, lockedRoutes } from "./route-address";
 import { carryOverrides, type DroppedRoute } from "./route-overrides";
 import { withExtensionsExport } from "./schema-export";
 import { readLocales, sayIn, type Words } from "./screens";
@@ -912,8 +912,7 @@ export function planInstall(input: InstallInput): InstallResult {
   if (input.checkRelations !== false) warnings.push(...nowUnanswered(lacking, lock, slug));
   if (previous) warnings.push(...changedElsewhere(previous, settings, apps));
   if (previous) warnings.push(...changedPoints(previous, lock.extensions[slug]));
-  problems.push(...sameNames(lock, appFolders), ...takenRoutes(lock, slug));
-  problems.push(...sharedAddresses(lock.extensions[slug]));
+  problems.push(...sameNames(lock, appFolders), ...addressProblems(lock, slug));
   const unlinked = linkExtensions(changes, lock);
   if (input.checkRelations !== false) {
     problems.push(...new Set([...lockProblems(lock), ...unlinked]));
@@ -1051,13 +1050,12 @@ export function planOverrides({ slug, overrides, projectFile, sdkFiles }: Overri
   for (const key of Object.keys(overrides)) {
     if (!known.has(key)) problems.push(`${slug} has no route ${key}`);
   }
-  problems.push(...sharedAddresses({ ...locked, overrides }));
   if (problems.length > 0) return { changes: [], lock, problems };
   // An empty override is no override.
   locked.overrides = Object.fromEntries(
     Object.entries(overrides).filter(([, override]) => Object.keys(override).length > 0),
   );
-  problems.push(...takenRoutes(lock, slug));
+  problems.push(...addressProblems(lock, slug));
   if (problems.length > 0) return { changes: [], lock, problems };
   saveLock(changes, projectFile, lock);
   writeRegistries(changes, lock, locked.apps, sdkFiles, problems);

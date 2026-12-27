@@ -544,6 +544,7 @@
     "noExtension": "La branche n'a pas l'extension {{key}}.",
     "sameObject": "Les nœuds de {{key}} et de {{other}} s'appelleraient tous {{object}}.",
     "sameFunction": "{{file}} et {{other}} s'appelleraient tous les deux {{name}}.",
+    "reservedPath": "{{key}} répondrait à {{route}}, un chemin réservé du projet : donnez un autre chemin à cette route, ou une adresse de base à l’extension.",
     "routeTaken": "{{key}} et {{other}} répondraient toutes les deux à {{route}} : changez d'abord le chemin de cette route dans {{other}}.",
     "noAppModule": "apps/{{folder}} n'a pas de fichier src/app.module.ts, qui liste ses extensions.",
     "noModuleImports": "{{path}} n'a pas de @Module({ imports: [...] }) : ajoutez-y ExtensionsModule.forRoot(EXTENSIONS) à la main.",

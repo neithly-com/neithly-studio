@@ -93,6 +93,7 @@ export default route.get(
 - `return reply(status, body, headers)` answers with another status, 200 to 399, or with headers. Its body is cut to `output` too.
 - `errors` lists the statuses it throws, for the OpenAPI document.
 - An extension may be added with a base address (`/billing`): all its routes answer under it, after the prefix of the project, and an update keeps it. A route on `/` answers at the base address itself.
+- `/health`, `/swagger`, `/docs`, `/admin/v1` and all that is below them are reserved: the project answers there itself. `extension check` refuses a route on one of them, and so do the add, an update, and a base address or a path that would put it there.
 - `table("users", …)` is `basic_auth_users` in the project: the name of the extension is put before it at install. A column marked `secret` is named in `secretColumns` of `extension.json` by `extension build`: the tool shows it to nobody.
 - The enums, the indexes and the named `unique` of a table file take the same prefix: `pgEnum("status", …)` is `basic_auth_status`. With `defineTable`, write it yourself: `check` asks for it.
 - The project exports each table under a name of its own, `export default` included: `users` of Basic Auth is `basicAuthUsers` in `@repo/db`. Your code keeps importing `users` from its file. Write a `pgEnum` in a `*.table.ts` file and export it, or the migration does not make it.

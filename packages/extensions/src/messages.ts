@@ -60,6 +60,8 @@ const TEMPLATES = {
   routeTaken:
     "{{key}} and {{other}} would both answer {{route}}: give that route of {{other}} another path first",
   sameRoute: "{{key}} and {{other}} would both answer {{route}}",
+  reservedPath:
+    "{{key}} would answer {{route}}, a reserved path of the project: give that route another path, or the extension a base address",
   noRoute: "{{key}} has no route {{route}}",
   noAppModule: "apps/{{folder}} has no src/app.module.ts, which lists its extensions",
   noEngine:
