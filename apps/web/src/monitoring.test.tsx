@@ -267,7 +267,7 @@ describe("the monitoring of an environment", () => {
         "API principale",
         "Illisible",
         "https://api.boutique.fr",
-        "Clé refusée : vérifiez la clé ADMIN_API_KEY\nThe admin API refuses this key (HTTP 401)",
+        "Clé refusée : vérifiez la clé ADMIN_API_KEY",
       ],
       ["Site", "Répond", "https://boutique.fr", "HTTP 200"],
     ]);
@@ -297,7 +297,7 @@ describe("the monitoring of an environment", () => {
     expect(cellsOf(table)).toEqual([
       [
         "API principale\nIllisible\nhttps://api.boutique.fr",
-        "Clé refusée : vérifiez la clé ADMIN_API_KEY\nThe admin API refuses this key (HTTP 401)",
+        "Clé refusée : vérifiez la clé ADMIN_API_KEY",
       ],
       ["Site\nRépond\nhttps://boutique.fr", "HTTP 200"],
     ]);

@@ -1,6 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Undo2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
@@ -199,7 +199,7 @@ function GiveUpDialog({
             }
           }}
         >
-          <Undo2 aria-hidden /> {t("gone.discard")}
+          {t("gone.discard")}
         </Button>
       </ConfirmActions>
     </DialogShell>
