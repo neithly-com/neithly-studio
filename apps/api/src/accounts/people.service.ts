@@ -4,6 +4,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import {
   accountsTable,
   type Db,
+  type Tx,
   invitationProjectsTable,
   invitationsTable,
   projectMembersTable,
@@ -57,7 +58,7 @@ function personOf(row: typeof accountsTable.$inferSelect, projectIds: string[]):
 }
 
 /** The projects an account is assigned to. */
-const projectIdsOf = (tx: Db, accountId: string) =>
+const projectIdsOf = (tx: Tx, accountId: string) =>
   tx
     .select({ id: projectMembersTable.projectId })
     .from(projectMembersTable)
@@ -103,7 +104,7 @@ export class PeopleService {
    */
   private async changing<T>(
     accountId: string,
-    change: (tx: Db, row: typeof accountsTable.$inferSelect, lastAdmin: boolean) => Promise<T>,
+    change: (tx: Tx, row: typeof accountsTable.$inferSelect, lastAdmin: boolean) => Promise<T>,
   ) {
     return this.db.transaction(async (tx) => {
       await tx.execute(sql`lock table ${accountsTable} in exclusive mode`);
@@ -117,7 +118,7 @@ export class PeopleService {
         .where(and(eq(accountsTable.role, "admin"), isNull(accountsTable.disabledAt)));
       // A disabled admin signs in nowhere: removing or demoting them takes nothing away.
       const lastAdmin = row.role === "admin" && !row.disabledAt && (count?.admins ?? 0) <= 1;
-      return change(tx as unknown as Db, row, lastAdmin);
+      return change(tx, row, lastAdmin);
     });
   }
 
@@ -265,7 +266,7 @@ export class PeopleService {
       // role opens the tool with no password (D4).
       await this.log.note(
         { accountId: by.id, email: by.email, kind: "invitation_created", detail: role },
-        tx as unknown as Db,
+        tx,
       );
       return { ...this.invitationOf(row!, by.name, projects), token };
     });
@@ -345,7 +346,7 @@ export class PeopleService {
           kind: "invitation_revoked",
           detail: gone[0]!.role,
         },
-        tx as unknown as Db,
+        tx,
       );
     });
   }
@@ -397,13 +398,13 @@ export class PeopleService {
     const passwordHash = await hashPassword(body.password);
     try {
       const account = await this.db.transaction(async (tx) => {
-        const used = await takeInvitation(tx as unknown as Db, body.token);
+        const used = await takeInvitation(tx, body.token);
         if (!used) throw missing("invitationInvalid");
         const [row] = await tx
           .insert(accountsTable)
           .values({ email: body.email, name: body.name, passwordHash, role: used.role })
           .returning();
-        await addProjects(tx as unknown as Db, row!.id, used.projectIds);
+        await addProjects(tx, row!.id, used.projectIds);
         await this.log.note(
           {
             accountId: row!.id,
@@ -412,7 +413,7 @@ export class PeopleService {
             detail: used.role,
             actorId: used.createdBy,
           },
-          tx as unknown as Db,
+          tx,
         );
         return row!;
       });

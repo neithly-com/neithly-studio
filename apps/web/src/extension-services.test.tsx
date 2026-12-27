@@ -499,15 +499,23 @@ describe("the settings of an extension in a project", () => {
 
   it("say when the services could not be read, and stay open for the rest", async () => {
     withServices();
+    let refused = 0;
     worker.use(
-      http.get("*/projects/:projectId/services", () => new HttpResponse(null, { status: 500 })),
+      http.get("*/projects/:projectId/services", () => {
+        refused += 1;
+        return new HttpResponse(null, { status: 500 });
+      }),
     );
     const screen = await open();
     await expect.element(screen.getByText("Les services n'ont pas pu être lus.")).toBeVisible();
+    const before = refused;
     const test = screen.getByRole("switch", { name: "Mode test" });
     await test.click();
     // Read again, the services that fail once more leave what was changed.
     await screen.getByRole("button", { name: "Réessayer" }).click();
+    // Refused with all its retries before the answer changes: else one of them gets the services, and
+    // no button is left.
+    await expect.poll(() => refused).toBe(before * 2);
     await expect.element(test).not.toBeChecked();
     withServices();
     await screen.getByRole("button", { name: "Réessayer" }).click();

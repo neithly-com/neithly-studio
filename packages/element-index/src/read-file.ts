@@ -1203,6 +1203,9 @@ export function readFile(path: string, text: string): IndexedFile {
   let elements: IndexedElement[] = [];
   switch (kind) {
     case "workflow":
+      // That of an extension is a call, versioned by the tool (ADR 0097): nothing of it is edited as a
+      // workflow of the project is, and the engine names it by its own key.
+      if (IN_EXTENSION.test(path)) break;
       elements = readWorkflows(path, source, imports, problems);
       break;
     case "event":

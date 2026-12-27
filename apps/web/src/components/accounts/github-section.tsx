@@ -63,7 +63,7 @@ function Linked() {
                     onError: (error) =>
                       setProblem(
                         t("github.unlinkFailed", {
-                          reason: errorMessage(error as unknown as Error),
+                          reason: errorMessage(error),
                         }),
                       ),
                   })

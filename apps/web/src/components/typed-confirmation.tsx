@@ -61,7 +61,7 @@ export function TypedConfirmation({
       await onConfirm();
       close();
     } catch (error) {
-      setFailure(errorMessage(error as Error));
+      setFailure(errorMessage(error));
     } finally {
       setBusy(false);
     }

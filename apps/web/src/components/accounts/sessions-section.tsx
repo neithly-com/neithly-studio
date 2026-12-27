@@ -100,7 +100,7 @@ export function SessionsSection() {
                             onError: (error) =>
                               setProblem(
                                 t("sessions.closeFailed", {
-                                  reason: errorMessage(error as unknown as Error),
+                                  reason: errorMessage(error),
                                 }),
                               ),
                           },
@@ -130,9 +130,7 @@ export function SessionsSection() {
                 void queryClient.invalidateQueries({ queryKey: getReadSessionQueryKey() });
               },
               onError: (error) =>
-                setProblem(
-                  t("sessions.closeFailed", { reason: errorMessage(error as unknown as Error) }),
-                ),
+                setProblem(t("sessions.closeFailed", { reason: errorMessage(error) })),
             })
           }
         >

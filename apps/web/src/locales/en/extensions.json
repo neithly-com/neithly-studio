@@ -542,6 +542,8 @@
     "eventContent": "{{name}} {{version}} changes what the event {{event}} carries. A workflow under way may still read it as it was, so this version cannot replace the one of the project.",
     "eventKept": "{{name}} {{version}} no longer sends the event {{event}}, still used in {{files}}. It stays declared, but starts nothing any more.",
     "eventMaybeKept": "{{name}} {{version}} no longer sends the event {{event}}, which the project may still use. It stays declared, but starts nothing any more.",
+    "workflowKept": "{{name}} {{version}} changes the workflow \"{{workflow}}\". Its runs under way end with the code they started with, which the project keeps.",
+    "workflowDropped": "{{name}} {{version}} no longer has the workflow \"{{workflow}}\". The project keeps its code for the runs under way, and nothing starts it any more.",
     "serviceMissing": "{{id}} asks for the service {{service}}, and no one answers it in apps/{{folder}}. Each call fails until you choose who does in Project settings, Services.",
     "serviceNotAllowed": "{{id}} asks for the service {{service}}. Each call fails until you allow it in Project settings, Services.",
     "notAsked": "{{id}} does not ask for the service {{service}}.",

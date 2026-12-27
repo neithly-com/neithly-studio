@@ -46,8 +46,7 @@ export function PendingInvitations() {
       { invitationId },
       {
         onSuccess: () => queryClient.invalidateQueries({ queryKey: getListInvitationsQueryKey() }),
-        onError: (error) =>
-          setFailure(t("pending.failed", { reason: errorMessage(error as unknown as Error) })),
+        onError: (error) => setFailure(t("pending.failed", { reason: errorMessage(error) })),
       },
     );
   };

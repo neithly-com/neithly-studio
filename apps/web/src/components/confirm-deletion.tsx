@@ -109,7 +109,7 @@ export function ConfirmDeletion({
         requestAnimationFrame(() => focusAfter.current?.focus());
       }
     } catch (error) {
-      setFailure(t("confirmDeletion.failed", { reason: errorMessage(error as Error) }));
+      setFailure(t("confirmDeletion.failed", { reason: errorMessage(error) }));
     } finally {
       setBusy(false);
     }
