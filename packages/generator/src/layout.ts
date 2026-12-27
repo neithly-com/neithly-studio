@@ -215,10 +215,7 @@ export const BASE_OPERATIONS = new Map([
     "adminSetWorkflowEnabled",
   ].map((operation): [string, string] => [operation, "its admin API"]),
   ...[
-    "adminTestListBreakpoints",
-    "adminTestSetBreakpoints",
     "adminTestStartRun",
-    "adminTestResumeRun",
     "adminTestAdvanceRun",
     "adminTestEmitEvent",
     "adminTestListEvents",

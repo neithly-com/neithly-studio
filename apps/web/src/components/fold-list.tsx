@@ -25,13 +25,18 @@ export type FoldItem = {
   prefix?: string;
   /** An HTTP method, drawn as the routes of the console draw it, before the name. */
   method?: string;
-  /** A short tag at the right of the line ("Starts by itself"). */
+  /** A short tag at the right of the line, before what ends it ("Starts by itself"). */
   tag?: string;
   /** A class that colours the name (a file added, changed or removed). */
   tone?: string;
-  /** What ends the line: a control, or a value. It names itself by `nameId`, the id of the name. */
+  /** What ends the line: a control, or a value. It names itself by `nameId`, the id of the name,
+   *  and may be described by the note, whose id is `noteOf(nameId)`. */
   end?: (nameId: string) => ReactNode;
+  /** What the line opens under itself: its fields, once its control asks for them. */
+  below?: ReactNode;
 };
+
+export const noteOf = (nameId: string) => `${nameId}-note`;
 
 /** The lines of one kind, under one heading. */
 export type FoldGroup = {
@@ -133,22 +138,23 @@ function FoldRow({ item }: { item: FoldItem }) {
           <div className="flex min-w-0 flex-1 flex-col">
             <span id={name} className="flex min-w-0 items-center gap-2">
               {item.method !== undefined && <MethodPill method={item.method} />}
-              <span className={cn("truncate text-sm", item.code && "font-mono text-xs", item.tone)}>
+              <span className={cn("text-sm", item.code && "truncate font-mono text-xs", item.tone)}>
                 {item.prefix !== undefined && (
                   <span className="text-muted-foreground">{item.prefix}</span>
                 )}
                 {item.name}
               </span>
-              {/* A tag says it already, in the same colour. */}
-              {item.alert && item.tag === undefined && (
+              {/* A tag says it already, in the same colour, and a control is what answers it. */}
+              {item.alert && item.tag === undefined && item.end === undefined && (
                 <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-status-waiting" />
               )}
             </span>
             {item.note !== undefined && (
-              <span className="text-xs text-muted-foreground">{item.note}</span>
+              <span id={noteOf(name)} className="text-xs text-muted-foreground">
+                {item.note}
+              </span>
             )}
           </div>
-          {item.end?.(name)}
           {item.tag !== undefined && (
             <span
               className={cn(
@@ -159,8 +165,10 @@ function FoldRow({ item }: { item: FoldItem }) {
               {item.tag}
             </span>
           )}
+          {item.end?.(name)}
         </div>
       </Tooltip>
+      {item.below}
     </li>
   );
 }

@@ -82,7 +82,7 @@ const metaResponse = z
     commit: z.string().nullable(),
     /** Revision 5: whether the test mode is open (`/admin/v1/test`): in development, or on. */
     test: z.boolean(),
-    /** Revision 5: when this process started; the breakpoints of the test mode go with it. */
+    /** Revision 5: when this process started. */
     startedAt: z.iso.datetime({ offset: true }),
     /**
      * Revision 9: which process answers, as its telemetry names it (`service.instance.id`):

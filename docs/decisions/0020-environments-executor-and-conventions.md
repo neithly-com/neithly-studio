@@ -31,7 +31,7 @@ Postgres as the source of truth, BullMQ only for the wake-up, the `wf` tables.
   - **The console reads it directly from the browser**, on `http://localhost:<port>`, even when the
     tool is hosted on a remote server. Its data never goes through the server of the tool.
   - **Its admin key** stays in this browser.
-  - **The test mode runs on Local, and on Dev** (revision of 9 December 2026): breakpoints, "Advance
+  - **The test mode runs on Local, and on Dev** (revision of 9 December 2026): "Advance
     the time", sending events, test database. It runs all the applications of the project together.
     The tool does not start the local project: it shows "Connected to your local project", or "Start
     it with pnpm dev".
@@ -81,9 +81,11 @@ Postgres as the source of truth, BullMQ only for the wake-up, the `wf` tables.
   reader of the admin API, the health, the routes) is in a shared package,
   `@repo/environment-reader`. The client of the console serves from the browser the routes of an
   environment read by the browser, with the same answers as the API of the tool.
-- **The tools of the test mode** (breakpoint, advance the time, send an event, reset the database)
+- **The tools of the test mode** (advance the time, send an event, reset the database)
   are routes of the admin API active in development, and in Dev, which the executor starts with
-  `ADMIN_TEST_MODE=on` (revision of 9 December 2026).
+  `ADMIN_TEST_MODE=on` (revision of 9 December 2026). The breakpoints that this revision listed
+  were removed on 27 December 2026: no screen ever used them. A project made before keeps the
+  routes in its code, and the tool no longer calls them.
 - **A local project that is off** erases nothing: the console shows "Your local project does not
   respond", with the last values greyed.
 - **The site first.** A desktop application comes later, wrapping the same web application with

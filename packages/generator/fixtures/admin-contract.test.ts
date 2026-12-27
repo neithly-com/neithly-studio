@@ -44,7 +44,6 @@ import {
   adminStepStatsSchema,
   adminTablesSchema,
   adminTestAnswerSchema,
-  adminTestBreakpointsSchema,
   adminTestCreatedSchema,
   adminTestEmissionsSchema,
   adminWorkflowEnabledSchema,
@@ -283,16 +282,6 @@ describe("the admin API, as the platform reads it", () => {
   it("answers the test mode in the shape the console reads (revision 5)", async () => {
     const send = (method: "put" | "post", path: string, body: object) =>
       asAdmin(app, method, path).send(body);
-    const breakpoints = adminTestBreakpointsSchema.parse(
-      (
-        await send("put", "/admin/v1/test/breakpoints", {
-          breakpoints: [{ workflow: "contract-probe", step: "label" }],
-        }).expect(200)
-      ).body,
-    );
-    expect(breakpoints.breakpoints).toHaveLength(1);
-    await send("put", "/admin/v1/test/breakpoints", { breakpoints: [] }).expect(200);
-
     const emitted = adminTestCreatedSchema.parse(
       (
         await send("post", "/admin/v1/test/events", {

@@ -1328,15 +1328,12 @@ describe("adding a module to a project", () => {
     await userEvent.keyboard("{Escape}");
     await goOn(dialog, 2);
 
-    await expect
-      .element(dialog.getByText("L'adresse des routes de 2 extensions change"))
-      .toBeVisible();
-    await expect.element(dialog.getByRole("cell", { name: /\/api\/stripe$/ })).toBeVisible();
-    await expect.element(dialog.getByRole("cell", { name: "/auth", exact: true })).toBeVisible();
+    const addresses = dialog.getByRole("group").filter({ hasText: "Adresses qui changent" });
+    await expect.element(addresses.getByLabelText("2 à regarder")).toBeVisible();
+    await expect.element(addresses.getByText("Avant /stripe")).toBeVisible();
+    await expect.element(addresses.getByText("Après /api/stripe")).toBeVisible();
+    await expect.element(addresses.getByText("Après /api/auth")).toBeVisible();
     await expect.element(dialog.getByText(/Ce projet a le préfixe \/api/)).toBeVisible();
-    await expect
-      .element(dialog.getByText("Vous pouvez rester sur la version actuelle : rien n'est écrit."))
-      .toBeVisible();
   });
 
   const withOneApplication = (kinds: Record<string, string>) => {
@@ -2274,7 +2271,10 @@ describe("adding a module to a project", () => {
             { path: "packages/basic-auth/package.json", change: "removed" },
             { path: "neithly-studio.extensions.json", change: "changed" },
           ],
-          tables: [{ name: "basic_auth_users", kept: !deleteTables }],
+          tables: [
+            { name: "basic_auth_users", kept: !deleteTables, own: true },
+            { name: "magic_links", kept: true, own: false },
+          ],
           neededBy: [],
           globalPrefix: "/api",
           addressChanges: [
@@ -2311,24 +2311,31 @@ describe("adding a module to a project", () => {
     await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
     await screen.getByRole("button", { name: "Retirer de Boutique" }).click();
     const dialog = screen.getByRole("dialog", { name: "Retirer Basic Auth de Boutique ?" });
-    await expect.element(dialog.getByText(/Ses tables restent, avec leurs lignes/)).toBeVisible();
-    await expect.element(dialog.getByText(/2 fichiers partent/)).toBeVisible();
+    await expect
+      .element(dialog.getByText(/Le retrait arrive en brouillons sur main/))
+      .toBeVisible();
+    await expect.element(dialog.getByText(/^Gardée avec ses lignes/)).toBeVisible();
+    // The files are only there to be looked up: folded, those that change left out.
+    const files = dialog.getByRole("group").filter({ hasText: "Fichiers retirés" });
+    await expect.element(files.getByText("2", { exact: true })).toBeVisible();
+    await expect.element(files.getByText("packages/basic-auth/package.json")).not.toBeVisible();
     // What the extension says of its own removal, in the language of the console.
     await expect.element(dialog.getByText("Les connexions s'arrêtent")).toBeVisible();
     await expect.element(dialog.getByText("Plus personne ne peut se connecter.")).toBeVisible();
     // The other extensions of the project change address once the runtime is rewritten (#2091).
-    await expect
-      .element(dialog.getByText("L'adresse des routes de 1 extension change"))
-      .toBeVisible();
+    await expect.element(dialog.getByText("Adresses qui changent")).toBeVisible();
     await expect.element(dialog.getByText(/une fois l'extension retirée/)).toBeVisible();
-    await expect.element(dialog.getByRole("cell", { name: /\/api\/stripe$/ })).toBeVisible();
-    await expect.element(dialog.getByRole("cell", { name: "clients" })).toBeVisible();
-    await expect.element(dialog.getByRole("cell", { name: "fermé" })).toBeVisible();
+    await expect.element(dialog.getByText("Après /api/stripe")).toBeVisible();
+    await expect.element(dialog.getByText("clients")).toBeVisible();
+    await expect.element(dialog.getByText("fermé", { exact: true })).toBeVisible();
 
-    await dialog
-      .getByRole("checkbox", { name: "Supprimer aussi ses tables et leurs lignes" })
-      .click();
-    await expect.element(dialog.getByText(/La prochaine migration les supprime/)).toBeVisible();
+    await dialog.getByRole("combobox", { name: "basic_auth_users" }).selectOptions("Supprimer");
+    await expect.element(dialog.getByText(/La prochaine migration la supprime/)).toBeVisible();
+    // The choice says what it does, and the table of another extension stays.
+    await expect
+      .element(dialog.getByRole("combobox", { name: "basic_auth_users" }))
+      .toHaveAccessibleDescription(/La prochaine migration la supprime/);
+    await expect.element(dialog.getByText(/retirée avec elle : gardée/)).toBeVisible();
     const confirm = dialog.getByRole("button", { name: "Retirer en brouillons" });
     await expect.element(confirm).toBeDisabled();
     await dialog
@@ -2727,6 +2734,10 @@ describe("adding a module to a project", () => {
           addressChanges: [
             { extension: "Stripe", routes: 3, before: "/stripe", after: "/api/stripe" },
           ],
+          written: {
+            "POST /auth/login": { access: "public", rateLimit: { requests: 5, seconds: 60 } },
+            "GET /auth/me": { access: "user", rateLimit: null },
+          },
         }),
       ),
       http.put("*/projects/:projectId/extensions/:id/overrides", async ({ request }) => {
@@ -2744,18 +2755,25 @@ describe("adding a module to a project", () => {
     await screen.getByRole("button", { name: "Routes" }).click();
     const dialog = screen.getByRole("dialog", { name: "Routes de Basic Auth dans Boutique" });
     await expect
-      .element(dialog.getByText("L'adresse des routes de 1 extension change"))
+      .element(dialog.getByText("Adresses qui changent dans les autres extensions"))
       .toBeVisible();
     await expect.element(dialog.getByText(/une fois les routes changées/)).toBeVisible();
-    const paths = dialog.getByRole("textbox", { name: "Chemin" });
-    await paths.first().fill("/login");
+    // Each line says who may call it now: its author's words, or what the project changed.
+    await expect.element(dialog.getByText("tout le monde, 5 par 60 s")).toBeVisible();
+    await expect.element(dialog.getByText("la clé de l'API")).toBeVisible();
+    await expect.element(dialog.getByText("Modifiée")).toBeVisible();
+    expect(dialog.getByRole("textbox", { name: "Chemin" }).query()).toBeNull();
+    await dialog.getByRole("button", { name: "POST /auth/login Modifier" }).click();
+    await dialog.getByRole("textbox", { name: "Chemin" }).fill("/login");
     await dialog
       .getByRole("textbox", { name: "Requêtes permises pour POST /auth/login" })
       .fill("3");
     await dialog
       .getByRole("textbox", { name: "Fenêtre en secondes pour POST /auth/login" })
       .fill("60");
-    await dialog.getByLabelText("Accès").first().selectOptions("Personne : fermée");
+    await dialog.getByLabelText("Accès").selectOptions("Personne : fermée");
+    await dialog.getByRole("button", { name: "POST /auth/login Fermer" }).click();
+    await expect.element(dialog.getByText("personne, 3 par 60 s, répond sur /login")).toBeVisible();
     await dialog.getByRole("button", { name: "Enregistrer en brouillons" }).click();
 
     await expect
@@ -2834,7 +2852,8 @@ describe("adding a module to a project", () => {
         dialog.getByText("Le changement d'adresse des autres extensions n'a pas pu être vérifié."),
       )
       .toBeVisible();
-    await dialog.getByRole("textbox", { name: "Chemin" }).first().fill("/login");
+    await dialog.getByRole("button", { name: "POST /auth/login Modifier" }).click();
+    await dialog.getByRole("textbox", { name: "Chemin" }).fill("/login");
     await dialog.getByRole("button", { name: "Enregistrer en brouillons" }).click();
 
     await expect

@@ -23,7 +23,7 @@ import {
   branchNameSchema,
   extensionPreviewSchema,
   extensionRemovalSchema,
-  movedAddressesSchema,
+  routesPreviewSchema,
   extensionItemSchema,
   type ExtensionSourceQuery,
   extensionSourceQuerySchema,
@@ -38,6 +38,7 @@ import {
   projectExtensionsSchema,
   projectServicesSchema,
   type RemoveProjectExtension,
+  previewRemovalSchema,
   removeProjectExtensionSchema,
   type SetProjectServices,
   setProjectServicesSchema,
@@ -294,7 +295,7 @@ export class ExtensionsController {
   previewProjectExtensionRemoval(
     @Param({ schema: projectExtensionParams })
     { projectId, extensionId }: ProjectExtensionParams,
-    @Body({ schema: removeProjectExtensionSchema })
+    @Body({ schema: previewRemovalSchema })
     body: RemoveProjectExtension,
   ) {
     return this.projectExtensions.previewRemoval(projectId, extensionId, body);
@@ -321,7 +322,7 @@ export class ExtensionsController {
 
   /** The extensions whose address moves under the prefix of the project if these routes change. */
   @Route.post("projects/:projectId/extensions/:extensionId/overrides/preview", {
-    returns: { schema: movedAddressesSchema, id: "MovedAddresses", status: 200 },
+    returns: { schema: routesPreviewSchema, id: "RoutesPreview", status: 200 },
   })
   previewProjectExtensionOverrides(
     @Param({ schema: projectExtensionParams })

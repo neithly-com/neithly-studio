@@ -51,6 +51,7 @@ import { permissionProblems } from "@repo/extensions/permissions";
 import { type Plan, planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
 import { FORMER_RUNTIME_FILES, RUNTIME_TURBO } from "@repo/extensions/project-runtime";
 import { closedRows } from "@repo/extensions/removal-list";
+import { routeWritten } from "@repo/extensions/route-written";
 import {
   answerersOf,
   answerFile,
@@ -73,6 +74,7 @@ import type {
   ExtensionPreview,
   ExtensionRemoval,
   MovedAddresses,
+  RoutesPreview,
   ProjectExtensions,
   ProjectServices,
   RemoveProjectExtension,
@@ -95,7 +97,6 @@ import { refuse } from "#src/refusals";
 
 import { addressChanges, runtimeRewritten } from "./address-changes";
 import { BranchChanges } from "./branch-changes";
-import { droppedOf, notAccepted } from "./dropped-routes";
 import {
   ExtensionNotAdded,
   ExtensionNotRemoved,
@@ -104,6 +105,7 @@ import {
 } from "./extension-refusals";
 import { globalPrefixOf } from "./global-prefix";
 import { refuseUnknownFields, writeNewPerson } from "./new-person";
+import { routeSettingsOf } from "./route-settings";
 import {
   asksOfProject,
   matchInstalled,
@@ -157,7 +159,13 @@ export class ProjectExtensionsService {
         tables: locked.tables.map((table) => table.name),
         routes: locked.routes.map(({ method, path }) => ({ method, path })),
         providers: locked.providers.map(({ kind, name }) => ({ kind, name })),
-        overrides: locked.overrides,
+        // Those of a route that went wait in the lock for it to come back.
+        overrides: Object.fromEntries(
+          locked.routes.flatMap(({ method, path }) => {
+            const override = locked.overrides[`${method} ${path}`];
+            return override === undefined ? [] : [[`${method} ${path}`, override]];
+          }),
+        ),
         reason: locked.reason ?? "chosen",
         provides: [...((locked.provides as readonly string[] | undefined) ?? [])],
         requires: (locked.requires ?? []).map((each) => ({ ...each })),
@@ -244,7 +252,7 @@ export class ProjectExtensionsService {
         dependencies: [],
         services: [],
         updates: [],
-        droppedRoutes: [],
+        routeSettings: [],
         ...shared,
         problems: resolution.problems,
         said: saidOf([...resolution.problems, ...warnings]),
@@ -310,7 +318,7 @@ export class ProjectExtensionsService {
       })),
       services: this.servicesOf(slug, result.lock, work.lock, set),
       updates: this.updatesOf(result, work.lock, work.versions),
-      droppedRoutes: droppedOf(result, (each) => this.nameOf(each)),
+      routeSettings: routeSettingsOf(result, slug, (each) => this.nameOf(each)),
       ...shared,
       problems: result.problems,
       warnings: [...resolution.warnings, ...result.warnings],
@@ -572,10 +580,6 @@ export class ProjectExtensionsService {
         result?.problems ?? [],
       );
     }
-    const left = notAccepted(result, body.dropRoutes, (each) => this.nameOf(each));
-    if (left.length > 0) {
-      throw new ExtensionNotAdded(`${installed.extension.name} cannot be added`, left);
-    }
     if (result.changes.length === 0) {
       throw new ExtensionNotAdded(
         `${installed.extension.name} ${installed.extension.version} is already on ${body.branch}: nothing to change`,
@@ -627,7 +631,10 @@ export class ProjectExtensionsService {
         change:
           change.content === null ? "removed" : existing.has(change.path) ? "changed" : "added",
       })),
-      tables: result.tables,
+      tables: result.tables.map((table) => ({
+        ...table,
+        own: lock.extensions[slug]?.tables.some(({ name }) => name === table.name) ?? false,
+      })),
       problems: result.problems,
       warnings,
       said: saidOf([...result.problems, ...warnings]),
@@ -681,21 +688,40 @@ export class ProjectExtensionsService {
     return { branch: body.branch, files, extensions: [slug] };
   }
 
-  /** The extensions whose address moves under the prefix of the project if these routes change. */
+  /**
+   * The extensions whose address moves under the prefix of the project if these routes change, and
+   * what the author of each route wrote, which the project changes.
+   */
   async previewOverrides(
     projectId: string,
     slug: string,
     body: SetRouteOverrides,
-  ): Promise<MovedAddresses> {
+  ): Promise<RoutesPreview> {
     await this.branchCommits.refuseProtected(projectId, body.branch);
-    const { result } = await this.overridesPlan(projectId, slug, body);
+    const { reader, result } = await this.overridesPlan(projectId, slug, body);
     const lock = await this.lockOf(projectId, body.branch);
     const existing = await this.existingOf(
       projectId,
       body.branch,
       result.changes.filter((change) => change.content !== null).map((change) => change.path),
     );
-    return this.movedAddresses(projectId, body.branch, lock, slug, result.changes, existing, []);
+    const moved = await this.movedAddresses(
+      projectId,
+      body.branch,
+      lock,
+      slug,
+      result.changes,
+      existing,
+      [],
+    );
+    const written = await Promise.all(
+      // Those of the drafts, as the window lists them.
+      (result.lock.extensions[slug]?.routes ?? []).map(async ({ method, path, file }) => [
+        `${method} ${path}`,
+        routeWritten((await reader(`packages/${slug}/${file}`)) ?? ""),
+      ]),
+    );
+    return { ...moved, written: Object.fromEntries(written) };
   }
 
   private async overridesPlan(projectId: string, slug: string, body: SetRouteOverrides) {
@@ -1149,6 +1175,7 @@ export class ProjectExtensionsService {
         allowDeclared: body.allowDeclared === true,
         ...(body.services ? { services: body.services } : {}),
         ...(body.allow ? { allows: body.allow } : {}),
+        ...(body.openRoutes ? { openRoutes: body.openRoutes } : {}),
       },
       merge: (texts) => this.executor.mergeTexts(projectId, texts),
     });

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { applicationTypeSchema } from "./projects";
 import { branchNameSchema } from "./repository";
-import { acceptedRoutesSchema, droppedRoutesSchema, routeOverrideSchema } from "./route-overrides";
+import { openRoutesSchema, routeOverrideSchema, routeSettingsSchema } from "./route-overrides";
 import { say } from "./say";
 import { askedTypesSchema, tableMatchSchema } from "./table-types";
 
@@ -413,7 +413,7 @@ export const addExtensionSchema = z.object({
    * goes on. Only the console sends it; an extension a verified author declared stays refused.
    */
   allowDeclared: z.boolean().optional(),
-  dropRoutes: acceptedRoutesSchema.optional(),
+  openRoutes: openRoutesSchema.optional(),
   /**
    * The services each extension written may use (ADR 0104), by its key, in place of those it had.
    * One left out keeps what was agreed to, and a new service waits.
@@ -450,6 +450,18 @@ export const movedAddressesSchema = z.object({
   addressChanges: addressChangesSchema,
 });
 export type MovedAddresses = z.infer<typeof movedAddressesSchema>;
+
+/** The same, with what the author of each route wrote, by `METHOD /path`: null when it is not read. */
+export const routesPreviewSchema = movedAddressesSchema.extend({
+  written: z.record(
+    z.string(),
+    z.object({
+      access: z.enum(["public", "key", "user"]).nullable(),
+      rateLimit: z.object({ requests: z.number(), seconds: z.number() }).nullable(),
+    }),
+  ),
+});
+export type RoutesPreview = z.infer<typeof routesPreviewSchema>;
 
 /** What adding a module would write, before anything is: what the console shows. */
 export const extensionPreviewSchema = z.object({
@@ -584,7 +596,7 @@ export const extensionPreviewSchema = z.object({
       silent: z.array(z.string()),
     }),
   ),
-  droppedRoutes: droppedRoutesSchema,
+  routeSettings: routeSettingsSchema,
   /** The extensions it writes, dependencies first, the one asked for last (ADR 0091). */
   set: z.array(
     z.object({
@@ -648,21 +660,22 @@ export const extensionPreviewSchema = z.object({
 });
 export type ExtensionPreview = z.infer<typeof extensionPreviewSchema>;
 
+/** What a removal would write is asked before the name is typed: it needs no `confirm`. */
+export const previewRemovalSchema = z.object({
+  branch: branchNameSchema,
+  /** Its tables go too, with their rows, at the next migration. */
+  deleteTables: z.boolean().default(false),
+  /** The slug of the module typed again: needed to delete its tables. */
+  confirm: z.string().max(100).optional(),
+  /** Also remove the extensions that need it, those that need them first (ADR 0091). */
+  withDependants: z.boolean().default(false),
+});
+
 /** Removing a module from a project (ADR 0051), from a branch: its tables kept unless asked. */
-export const removeProjectExtensionSchema = z
-  .object({
-    branch: branchNameSchema,
-    /** Its tables go too, with their rows, at the next migration. */
-    deleteTables: z.boolean().default(false),
-    /** The slug of the module typed again: needed to delete its tables. */
-    confirm: z.string().max(100).optional(),
-    /** Also remove the extensions that need it, those that need them first (ADR 0091). */
-    withDependants: z.boolean().default(false),
-  })
-  .refine((body) => !body.deleteTables || body.confirm !== undefined, {
-    message: "Type the name of the module to delete its tables",
-    path: ["confirm"],
-  });
+export const removeProjectExtensionSchema = previewRemovalSchema.refine(
+  (body) => !body.deleteTables || body.confirm !== undefined,
+  { message: "Type the name of the module to delete its tables", path: ["confirm"] },
+);
 export type RemoveProjectExtension = z.infer<typeof removeProjectExtensionSchema>;
 
 /** What removing a module would write. */
@@ -675,7 +688,8 @@ export const extensionRemovalSchema = z.object({
   /** The extensions that go, in the order they go. */
   removes: z.array(z.string()),
   files: z.array(z.object({ path: z.string(), change: z.enum(["added", "changed", "removed"]) })),
-  tables: z.array(z.object({ name: z.string(), kept: z.boolean() })),
+  /** Those of the extensions removed along with it are not its `own`: they are always kept. */
+  tables: z.array(z.object({ name: z.string(), kept: z.boolean(), own: z.boolean() })),
   problems: z.array(z.string()),
   warnings: z.array(z.string()),
   said: saidSchema,
