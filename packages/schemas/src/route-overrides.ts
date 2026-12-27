@@ -59,7 +59,7 @@ export type DroppedRoutes = z.infer<typeof droppedRoutesSchema>;
 
 /**
  * The routes of `droppedRoutes` a person accepted to go on without, by the key of their extension.
- * Only the console sends it: one left out refuses the whole plan.
+ * With the routes it lists as `turnedOff`. Only the console sends it: one left out refuses the plan.
  */
 export const acceptedRoutesSchema = z.record(
   z.string().max(100),

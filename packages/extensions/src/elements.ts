@@ -144,6 +144,10 @@ type Installed = readonly { method: string; path: string }[];
 const routesOf = (ids: Iterable<string>) =>
   [...ids].flatMap((id) => (id.startsWith(ROUTE) ? [id.slice(ROUTE.length)] : []));
 
+/** Whether a route answered before, whatever its parameters are called now. */
+const answered = (key: string, installed: Installed) =>
+  installed.some((route) => sameRoute(keyOf(route), key));
+
 /**
  * What the lock kept, by the name each element has now: an update may rename the parameters of a
  * route. One that answered already is another route, whatever its names.
@@ -154,8 +158,9 @@ function followed(
   installed: Installed,
 ) {
   const gone = routesOf(kept.filter((id) => !elements.has(id)));
-  const taken = new Set([...routesOf(kept), ...installed.map(keyOf)]);
-  const free = routesOf(elements.keys()).filter((key) => !taken.has(key));
+  const free = routesOf(elements.keys()).filter(
+    (key) => !kept.includes(ROUTE + key) && !answered(key, installed),
+  );
   return new Map(
     kept.map((id) => {
       if (elements.has(id) || !id.startsWith(ROUTE)) return [id, id];
@@ -166,9 +171,10 @@ function followed(
 }
 
 /**
- * The elements that are off: those asked for, else those the lock kept. One an update no longer
- * finds is dropped, and a locked or unknown one that is asked for is a problem. A route the version
- * makes required again, or gives another path, is in `dropped`: a person accepts it first.
+ * The elements that are off: those asked for, else those the lock kept. A locked or unknown one that
+ * is asked for is a problem. A route the version makes required again, or gives another path, is in
+ * `dropped`: a person accepts it first. The lock goes on keeping (`saved`) one that is only absent:
+ * other settings or a later version may have it again.
  */
 export function elementsOff(input: {
   plan: Plan;
@@ -195,22 +201,26 @@ export function elementsOff(input: {
     } else off.add(id);
   }
 
-  const before = new Set([...installed.map(keyOf), ...routesOf(kept.values())]);
+  const now = new Set(kept.values());
   const added = routesOf(elements.keys()).filter(
-    (key) => !before.has(key) && !off.has(ROUTE + key),
+    (key) => !now.has(ROUTE + key) && !off.has(ROUTE + key) && !answered(key, installed),
   );
-  const dropped = [...kept].flatMap(([id, now]): DroppedRoute[] => {
+  const dropped = [...kept].flatMap(([id, to]): DroppedRoute[] => {
     if (!id.startsWith(ROUTE)) return [];
     const route = id.slice(ROUTE.length);
-    const element = elements.get(now);
+    const element = elements.get(to);
     if (element !== undefined) {
       // Still theirs to choose: when it is on, they asked for it.
       if (lockOf(plan, element, optional) === undefined) return [];
-      return [{ route, turnedOff: [now.slice(ROUTE.length)] }];
+      return [{ route, turnedOff: [to.slice(ROUTE.length)] }];
     }
     const alike = added.filter((key) => sameRoute(key, route));
     const turnedOff = alike.length > 0 ? alike : added;
     return turnedOff.length > 0 ? [{ route, turnedOff }] : [];
   });
-  return { off, problems, dropped };
+  const goes = new Set(dropped.map(({ route }) => ROUTE + route));
+  const absent = [...kept.keys()].filter(
+    (id) => !elements.has(kept.get(id) ?? id) && !goes.has(id),
+  );
+  return { off, saved: [...off, ...absent].sort(), problems, dropped };
 }

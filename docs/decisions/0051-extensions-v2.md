@@ -141,7 +141,9 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   `dropRoutes` of the add): without it the API refuses the plan. A list, not a yes: it says what was
   read, and a route that appears since is refused. The MCP never sends it.
 - **A route the person turned off** (ADR 0097) is kept by the same rule. When the new version needs
-  it, or may have it at another path, the same list says so (`turnedOff`: the routes that answer).
+  it, or may have it at another path, the same list says so (`turnedOff`: the routes that answer). The
+  person accepts it with those routes, so that a list that changed is read again. A route that is
+  only absent stays in the lock, for the settings or the version that have it again.
 - Decorators may come later, as sugar over the same `define…()` calls.
 
 ### The marketplace

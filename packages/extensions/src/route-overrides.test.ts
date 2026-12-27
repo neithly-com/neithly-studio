@@ -203,7 +203,28 @@ describe("the settings of the elements of an extension", () => {
       off: ["route:GET /orders/:id"],
     }).after;
     const next = install(file("/orders/:key"), both, { extension: extension(optional) });
-    expect(next.lock.extensions[KEY]?.off).toBeUndefined();
+    const { off, routes } = next.lock.extensions[KEY] ?? {};
+    expect(off).toEqual(["route:GET /orders/:id"]);
+    expect(routes).toMatchObject([{ path: "/orders/:key" }]);
     expect(next.droppedRoutes).toEqual([]);
+  });
+
+  it("stay in the lock while the route is absent, and are found again when it is back", () => {
+    const optional = ["route:GET /orders/:id"];
+    const without = install({}, before.after, { extension: extension([]) });
+    expect(without.lock.extensions[KEY]?.off).toEqual(optional);
+    const back = install(file("/orders/:id"), without.after, { extension: extension(optional) });
+    expect(back.lock.extensions[KEY]?.off).toEqual(optional);
+    expect(asked(file("/orders/:id"), [], without.after)).toEqual(toAccept("GET /orders/:id"));
+  });
+
+  it("ask nothing when the route is gone and another only renames its parameter", () => {
+    const other = (path: string) => ({ "src/two.route.ts": file(path)["src/one.route.ts"] });
+    const optional = ["route:GET /orders/:id"];
+    const both = install({ ...file("/orders/:id"), ...other("/bills/:id") }, undefined, {
+      extension: extension(optional, "1.0.0"),
+      off: optional,
+    }).after;
+    expect(asked(other("/bills/:key"), [], both)).toEqual([]);
   });
 });

@@ -13,7 +13,9 @@ const ACCESS = {
   user: "routes.accessUser",
 } as const;
 
-const idOf = ({ extension, route }: Dropped) => `${extension} ${route}`;
+// With the routes it lists: a list that changes is read again.
+const idOf = ({ extension, route, turnedOff = [] }: Dropped) =>
+  [extension, route, ...turnedOff].join(" ");
 
 // Absent from an API older than this console, as the desktop's may be.
 const droppedBy = (preview: ExtensionPreview | undefined): readonly Dropped[] =>
@@ -28,7 +30,9 @@ export function useDroppedRoutes(preview: ExtensionPreview | undefined) {
   const dropped = droppedBy(preview);
   const sent: Record<string, string[]> = {};
   for (const each of dropped) {
-    if (accepted.has(idOf(each))) (sent[each.extension] ??= []).push(each.route);
+    if (accepted.has(idOf(each))) {
+      (sent[each.extension] ??= []).push(each.route, ...(each.turnedOff ?? []));
+    }
   }
   return {
     accepted,

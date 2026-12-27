@@ -391,7 +391,7 @@ export const addExtensionSchema = z.object({
     .optional(),
   /**
    * The elements of the extension turned off, by id (ADR 0097): `route:POST /auth/forgot`. Left out,
-   * an update keeps those the project has; an empty list turns them all on. One that is locked or
+   * an update keeps those the project has; an empty list turns on all those the version has. One that is locked or
    * unknown is refused, with the reason.
    */
   off: z.array(z.string().max(300)).max(500).optional(),

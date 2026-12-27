@@ -252,7 +252,12 @@ describe("what a change of settings takes out", () => {
 
   it("waits for the choice on a route that a new version cannot keep, and says which answer", async () => {
     const route = "POST /auth/reset";
+    const sent: unknown[] = [];
     worker.use(
+      http.post("*/projects/:projectId/extensions/:id", async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({ branch: "dev", files: [], extensions: [AUTH] });
+      }),
       http.post("*/projects/:projectId/extensions/:id/preview", () =>
         HttpResponse.json({
           ...planOf(false),
@@ -272,7 +277,9 @@ describe("what a change of settings takes out", () => {
     const apply = screen.getByRole("button", { name: "Appliquer en brouillons" });
     await expect.element(apply).toBeDisabled();
     await warning.getByRole("checkbox").click();
-    await expect.element(apply).toBeEnabled();
+    await apply.click();
+    const accepted = { [AUTH]: [route, "POST /auth/forgot"] };
+    await expect.poll(() => sent).toMatchObject([{ dropRoutes: accepted }]);
   });
 
   it("shows a route to accept that appeared since the preview, once the add is refused", async () => {

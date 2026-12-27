@@ -1384,8 +1384,11 @@ describe("overriding the routes of a module", () => {
       response: { said: [{ message: { code: "routeOffToAccept", route: "GET /old" } }] },
     });
     expect(commits).toEqual([]);
-    const dropRoutes = { "alice--hello": ["GET /old"] };
-    await extensions.add("p", "alice--hello", { ...body, dropRoutes });
+    // The routes it lists are accepted with it: a list that changed since is read again.
+    const accept = (...routes: string[]) =>
+      extensions.add("p", "alice--hello", { ...body, dropRoutes: { "alice--hello": routes } });
+    await expect(accept("GET /old")).rejects.toMatchObject({ status: 409 });
+    await accept("GET /old", ...(droppedRoutes[0]?.turnedOff ?? []));
     expect(commits).toHaveLength(1);
   });
 });

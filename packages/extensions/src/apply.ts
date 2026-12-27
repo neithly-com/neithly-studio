@@ -865,7 +865,7 @@ export function planInstall(input: InstallInput): InstallResult {
     version: extension.version,
     settings,
     plan: planKey(plan.settings),
-    ...(off.size > 0 ? { off: [...off].sort() } : {}),
+    ...(chosen.saved.length > 0 ? { off: chosen.saved } : {}),
     apps: appFolders,
     source: input.source,
     files,

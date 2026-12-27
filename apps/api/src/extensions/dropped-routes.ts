@@ -34,7 +34,9 @@ export function notAccepted(
   nameOf: (key: string) => string,
 ): string[] {
   return droppedOf(result, nameOf)
-    .filter(({ extension, route }) => !accepted[extension]?.includes(route))
+    .filter(({ extension, route, turnedOff = [] }) =>
+      [route, ...turnedOff].some((each) => !accepted[extension]?.includes(each)),
+    )
     .map((each) => {
       const { name, route, turnedOff } = each;
       const version = result.lock.extensions[each.extension]?.version ?? "";
