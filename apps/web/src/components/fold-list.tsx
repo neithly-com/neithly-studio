@@ -17,6 +17,8 @@ export type FoldItem = {
   code?: boolean;
   /** What to know of it, in a few words under the name. */
   note?: ReactNode;
+  /** Said before the name, for the lines of `FoldLines` (a fact, not a member of a group). */
+  icon?: LucideIcon;
   /** Said over the line: where it is written. */
   origin?: string;
   /** Something to look at: its group says so in its heading, folded or not. */
@@ -66,6 +68,21 @@ export const linesOf = (groups: readonly Pick<FoldGroup, "folded" | "items">[]) 
   groups.reduce((sum, group) => sum + (group.folded === true ? 0 : group.items.length), 0);
 
 const alertsOf = (group: FoldGroup) => group.items.filter((item) => item.alert).length;
+
+/**
+ * Two or three facts to read before an action, as plain lines in one frame: an icon, what it is
+ * with a few words under it, and at the right what becomes of it ("Removed", "Kept"). Several things
+ * to read go in a `FoldList` instead; one alone is a sentence with no frame.
+ */
+export function FoldLines({ items }: { items: readonly FoldItem[] }) {
+  return (
+    <ul className="flex flex-col rounded-lg border">
+      {items.map((item) => (
+        <FoldRow key={item.key} item={item} flat />
+      ))}
+    </ul>
+  );
+}
 
 /**
  * Several things to read before an action, by kind: a heading with its icon, its count and a
@@ -135,18 +152,22 @@ export function FoldList({ groups }: { groups: readonly FoldGroup[] }) {
   );
 }
 
-function FoldRow({ item }: { item: FoldItem }) {
+function FoldRow({ item, flat = false }: { item: FoldItem; flat?: boolean }) {
   const name = useId();
   return (
     <li
       className={cn(
-        "border-b py-2 pr-3 pl-9 last:border-b-0",
+        "border-b py-2 pr-3 last:border-b-0",
+        flat ? "pl-3" : "pl-9",
         item.onSelect !== undefined && "relative cursor-pointer hover:bg-muted/50",
         item.selected && "bg-muted/60 shadow-[inset_2px_0_var(--primary)]",
       )}
     >
       <Tooltip content={item.origin}>
         <div className="flex min-w-0 items-center gap-2.5">
+          {item.icon !== undefined && (
+            <item.icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          )}
           <div className="flex min-w-0 flex-1 flex-col">
             <span id={name} className="flex min-w-0 items-center gap-2">
               {item.method !== undefined && <MethodPill method={item.method} />}
@@ -181,7 +202,9 @@ function FoldRow({ item }: { item: FoldItem }) {
           {item.tag !== undefined && (
             <span
               className={cn(
-                "shrink-0 rounded-full border px-2 text-xs leading-5 text-muted-foreground",
+                "shrink-0 text-xs text-muted-foreground",
+                // A line of `FoldLines` says what becomes of it in plain words, a group's in a pill.
+                !flat && "rounded-full border px-2 leading-5",
                 item.alert && "border-status-waiting/40 text-status-waiting",
               )}
             >

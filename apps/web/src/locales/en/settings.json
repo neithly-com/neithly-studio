@@ -30,15 +30,7 @@
       "relative": "Relative",
       "absolute": "Absolute"
     },
-    "example": "Example: {{date}}",
-    "timeZone": "Time zone",
-    "timeZoneLabel": "Time zone of the dates",
-    "timeZones": {
-      "local": "Local",
-      "utc": "UTC"
-    },
-    "exactOnHover": "Hover over any date to see its exact value, in local time and UTC.",
-    "exactWithAbsolute": "The “Absolute” format shows every date in full, in this time zone."
+    "example": "Example: {{date}}"
   },
   "lists": {
     "title": "Lists",
@@ -55,7 +47,7 @@
   "editor": {
     "title": "Editor",
     "secondaryFiles": "Secondary files",
-    "secondaryFilesHint": "In the explorer: the configuration of the tools wherever it is, the tooling, docker, scripts and .github folders, the packages that run the engine, the lockfile, migrations and .d.ts files. When hidden, the open file and files with a draft still show.",
+    "secondaryFilesHint": "Tool configuration, migrations and generated files. When hidden, the open file and files with a draft still show.",
     "secondaryFilesChoices": {
       "normal": "Normal",
       "dimmed": "Dimmed",
@@ -64,44 +56,11 @@
     "views": {
       "editorView": {
         "label": "View of workflows",
-        "hint": "Where a file of this kind opens, until a view is chosen in the editor. Saved in this browser.",
+        "hint": "The view a workflow opens in, until one is chosen in the editor.",
         "choices": {
           "organigram": "Flowchart",
           "pile": "Stack",
           "code": "Code"
-        }
-      },
-      "eventView": {
-        "label": "View of events",
-        "hint": "Where a file of this kind opens, until a view is chosen in the editor. Saved in this browser.",
-        "choices": {
-          "form": "Form",
-          "code": "Code"
-        }
-      },
-      "tableView": {
-        "label": "View of tables",
-        "hint": "Where a file of this kind opens, until a view is chosen in the editor. Saved in this browser.",
-        "choices": {
-          "form": "Form",
-          "code": "Code"
-        }
-      },
-      "csvView": {
-        "label": "View of csv files",
-        "hint": "Where a file of this kind opens, until a view is chosen in the editor. Saved in this browser.",
-        "choices": {
-          "table": "Table",
-          "source": "Source"
-        }
-      },
-      "markdownView": {
-        "label": "View of markdown files",
-        "hint": "Where a file of this kind opens, until a view is chosen in the editor. Saved in this browser.",
-        "choices": {
-          "split": "Side by side",
-          "source": "Source",
-          "preview": "Preview"
         }
       }
     },
@@ -111,20 +70,7 @@
       "lint": "Show the linter's errors",
       "lintHint": "The errors of the project's linter are drawn in the code, with the type errors.",
       "wrap": "Wrap long lines",
-      "wrapHint": "A line longer than the editor goes on under itself instead of scrolling.",
-      "size": "Size of the code",
-      "sizeHint": "The size of the text in the code editor.",
-      "sizes": {
-        "small": "Small",
-        "medium": "Medium",
-        "large": "Large"
-      },
-      "colors": "Colours of the code",
-      "colorsHint": "As the theme of the console, or always dark, even in the light theme.",
-      "colorChoices": {
-        "console": "As the console",
-        "dark": "Always dark"
-      }
+      "wrapHint": "A line longer than the editor goes on under itself instead of scrolling."
     }
   },
   "keyboard": {

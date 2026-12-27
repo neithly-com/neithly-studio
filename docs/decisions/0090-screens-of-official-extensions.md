@@ -141,18 +141,16 @@ flowchart LR
   end
 ```
 
-## Choosing a row, and the scenarios
+## Choosing a row
 
-Two choices made on 24 Dec 2026, with the coordinator for the owner:
+A choice made on 24 Dec 2026, with the coordinator for the owner:
 
 - A `picker` gives a screen a row of a table of the app (a person). Its value lives in the address
   of the page, never in a document, so a look at a person leaves no draft on the branch; the console
   reads the rows on Dev with the right of the database pages, and a secret or private column can
   neither label nor search. Rejected: a `select` field that writes the person into a draft.
-- Scenarios of a simulation will be one `scenarios.json` per extension, in its `data/` folder, with a
-  stable order and an id per scenario so that a diff stays readable; it holds the id of a person,
-  never a name or an e-mail. Rejected: one file per scenario. Built (`scenarios` of `simulate`); saying
-  when that person no longer exists is a follow-up.
+- Scenarios of a simulation (answers kept to replay) were built, then removed on 27 Dec 2026 before any
+  release: the owner had not asked for them, and only the Permissions extension used them.
 
 ## The sequence of the registry is kept in a file
 

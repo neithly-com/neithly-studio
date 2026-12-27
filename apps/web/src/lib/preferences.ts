@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { z } from "zod";
 
 import { browserLanguage, LANGUAGE_CODES } from "#src/i18n/languages";
+import type { TimeZone } from "#src/lib/time";
 
 // What each viewer sets for themselves, kept in this browser: the theme, the density, how dates
 // and durations read, the live refresh, the shortcuts, the columns of the tables, the width of the
@@ -44,7 +45,12 @@ export const preferencesSchema = z.object({
   density: z.enum(["compact", "comfort"]).catch("compact"),
   textSize: z.enum(["small", "medium", "large"]).catch("medium"),
   dates: z.enum(["relative", "absolute"]).catch("relative"),
-  timeZone: z.enum(["local", "utc"]).catch("local"),
+  // No setting since the clean-up of December 2026: a date's tooltip shows both the local time
+  // and UTC. A "utc" kept by an older version reads as local.
+  timeZone: z
+    .unknown()
+    .transform((): TimeZone => "local")
+    .catch("local"),
   /** Seconds between two reads of a list while it is live; 0: never. */
   live: z.union([z.literal(0), z.literal(2), z.literal(5), z.literal(10), z.literal(30)]).catch(5),
   /** One-key shortcuts (j, k, g r…), which a screen reader user may want off. */
@@ -64,15 +70,13 @@ export const preferencesSchema = z.object({
    */
   editorView: z.enum(["organigram", "pile", "code"]).catch("organigram"),
   /**
-   * The options of the code editor (feedback of 2026-12-19, page 27): long lines wrapped, the size
-   * of the code, the errors of the project's linter drawn, the file formatted by its formatter
-   * when Ctrl S saves it, and the colours of the code, as the console or always dark.
+   * The options of the code editor (feedback of 2026-12-19, page 27): long lines wrapped, the errors
+   * of the project's linter drawn, and the file formatted by its formatter when Ctrl S saves it.
+   * The code follows the size of the text and the theme of the console.
    */
   codeWrap: z.boolean().catch(false),
-  codeSize: z.enum(["small", "medium", "large"]).catch("medium"),
   codeLint: z.boolean().catch(true),
   formatOnSave: z.boolean().catch(false),
-  codeColors: z.enum(["console", "dark"]).catch("console"),
   /** The view an event file opens in (V3-evenement-table): its form by default. */
   eventView: z.enum(["form", "code"]).catch("form"),
   /** The view a table file opens in (gardening test of 2026-12-14, J3): its form by default. */

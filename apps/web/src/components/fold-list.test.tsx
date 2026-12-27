@@ -3,7 +3,7 @@ import { FileText, Plug, Table2 } from "lucide-react";
 import { expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 
-import { type FoldGroup, FoldList } from "#src/components/fold-list";
+import { type FoldGroup, FoldList, FoldLines } from "#src/components/fold-list";
 import { showLanguage } from "#src/i18n/i18n";
 
 const group = (id: string, count: number, more: Partial<FoldGroup> = {}): FoldGroup => ({
@@ -128,4 +128,21 @@ it("shows the alert of a folded group too", async () => {
   );
   // Two groups hold an alert: the first is open, the other is folded and still says it.
   await expect.element(screen.getByLabelText("1 to look at").nth(1)).toBeVisible();
+});
+
+it("draws two facts as plain lines: an icon, a note, and what becomes of each at the right", async () => {
+  const screen = await render(
+    <FoldLines
+      items={[
+        { key: "a", icon: Plug, name: "Sign-in", note: "Until it is reactivated.", tag: "Blocked" },
+        { key: "b", icon: FileText, name: "What was done", tag: "Kept" },
+      ]}
+    />,
+  );
+  await expect.element(screen.getByText("Sign-in")).toBeVisible();
+  await expect.element(screen.getByText("Until it is reactivated.")).toBeVisible();
+  await expect.element(screen.getByText("Blocked")).toBeVisible();
+  await expect.element(screen.getByText("Kept")).toBeVisible();
+  // No chevron: nothing to open.
+  expect(screen.getByRole("group").query()).toBeNull();
 });

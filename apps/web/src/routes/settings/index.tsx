@@ -33,43 +33,6 @@ const VIEWS = [
       ["code", "editor.views.editorView.choices.code"],
     ],
   },
-  {
-    key: "eventView",
-    label: "editor.views.eventView.label",
-    hint: "editor.views.eventView.hint",
-    choices: [
-      ["form", "editor.views.eventView.choices.form"],
-      ["code", "editor.views.eventView.choices.code"],
-    ],
-  },
-  {
-    key: "tableView",
-    label: "editor.views.tableView.label",
-    hint: "editor.views.tableView.hint",
-    choices: [
-      ["form", "editor.views.tableView.choices.form"],
-      ["code", "editor.views.tableView.choices.code"],
-    ],
-  },
-  {
-    key: "csvView",
-    label: "editor.views.csvView.label",
-    hint: "editor.views.csvView.hint",
-    choices: [
-      ["table", "editor.views.csvView.choices.table"],
-      ["source", "editor.views.csvView.choices.source"],
-    ],
-  },
-  {
-    key: "markdownView",
-    label: "editor.views.markdownView.label",
-    hint: "editor.views.markdownView.hint",
-    choices: [
-      ["split", "editor.views.markdownView.choices.split"],
-      ["source", "editor.views.markdownView.choices.source"],
-      ["preview", "editor.views.markdownView.choices.preview"],
-    ],
-  },
 ] as const;
 
 /** The options of the code editor that are on or off: their preference and their words. */
@@ -177,26 +140,6 @@ function SettingsPage() {
               ]}
             />
           </Setting>
-          <Setting
-            label={t("dates.timeZone")}
-            hint={
-              <>
-                {/* A finger has no tooltip: what shows the exact value then. */}
-                <span className="[@media(hover:none)]:hidden">{t("dates.exactOnHover")}</span>
-                <span className="[@media(hover:hover)]:hidden">{t("dates.exactWithAbsolute")}</span>
-              </>
-            }
-          >
-            <Segmented
-              label={t("dates.timeZoneLabel")}
-              value={preferences.timeZone}
-              onChange={set("timeZone")}
-              options={[
-                { value: "local", label: t("dates.timeZones.local") },
-                { value: "utc", label: t("dates.timeZones.utc") },
-              ]}
-            />
-          </Setting>
         </Section>
 
         <Section title={t("lists.title")}>
@@ -266,28 +209,6 @@ function SettingsPage() {
               />
             </Setting>
           ))}
-          <Setting label={t("editor.options.size")} hint={t("editor.options.sizeHint")}>
-            <Segmented
-              label={t("editor.options.size")}
-              value={preferences.codeSize}
-              onChange={set("codeSize")}
-              options={(["small", "medium", "large"] as const).map((value) => ({
-                value,
-                label: t(`editor.options.sizes.${value}`),
-              }))}
-            />
-          </Setting>
-          <Setting label={t("editor.options.colors")} hint={t("editor.options.colorsHint")}>
-            <Segmented
-              label={t("editor.options.colors")}
-              value={preferences.codeColors}
-              onChange={set("codeColors")}
-              options={(["console", "dark"] as const).map((value) => ({
-                value,
-                label: t(`editor.options.colorChoices.${value}`),
-              }))}
-            />
-          </Setting>
         </Section>
 
         <VersionSection />

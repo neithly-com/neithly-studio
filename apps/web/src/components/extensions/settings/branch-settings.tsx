@@ -180,7 +180,6 @@ export function BranchSettings({
             rows={asks.map((asked) => ({
               ...asked,
               on: isAllowed(asked, choice),
-              nobody: t("services.page.nobody"),
             }))}
             onAllow={(row, on) => {
               setChoice(withSwitch(choice, row, on));

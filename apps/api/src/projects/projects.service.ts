@@ -311,12 +311,15 @@ export class ProjectsService {
                 ? (row.keySetAt?.toISOString() ?? null)
                 : null,
           }));
+          const look = FIXED_ENVIRONMENTS.find((item) => item.slug === row.slug);
           return {
             id: row.id,
             slug: row.slug,
             name: row.name,
-            icon: row.icon as Environment["icon"],
-            color: row.color as Environment["color"],
+            // Each of the four takes the look of its kind (clean-up of December 2026): the
+            // columns keep what an older version let one choose, which is no longer read.
+            icon: look?.icon ?? null,
+            color: look?.color ?? null,
             branch: row.branch,
             protected: row.protected,
             deployedByTool: row.deployedByTool,
@@ -555,8 +558,6 @@ export class ProjectsService {
           .update(environmentsTable)
           .set({
             name: body.name,
-            ...(body.icon === undefined ? {} : { icon: body.icon }),
-            ...(body.color === undefined ? {} : { color: body.color }),
             ...(body.branch === undefined ? {} : { branch: body.branch }),
             ...(body.protected === undefined ? {} : { protected: body.protected }),
           })

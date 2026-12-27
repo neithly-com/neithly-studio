@@ -744,19 +744,18 @@ describe("the shell", () => {
       .toBeVisible();
   });
 
-  it("lists in the palette the pages of the tool, then those of each environment", async () => {
+  it("lists in the palette the pages of the tool, and those of an environment once its name is typed", async () => {
     const screen = await renderApp("/");
     await expect.element(screen.getByRole("heading", { name: "Projets", level: 1 })).toBeVisible();
 
     ctrlK();
-    await expect
-      .element(screen.getByRole("option", { name: /Production › Base de données/ }))
-      .toBeInTheDocument();
-    const said = screen
-      .getByRole("option")
-      .elements()
-      .map((option) => option.firstElementChild?.textContent);
-    expect(said.slice(0, 6)).toEqual([
+    await expect.element(screen.getByRole("option", { name: /^Préférences/ })).toBeInTheDocument();
+    const said = () =>
+      screen
+        .getByRole("option")
+        .elements()
+        .map((option) => option.firstElementChild?.textContent);
+    expect(said().slice(0, 6)).toEqual([
       "Projets",
       "Administration",
       "Extensions",
@@ -764,18 +763,33 @@ describe("the shell", () => {
       "Compte",
       "Préférences",
     ]);
-    expect(said.filter((label) => label?.startsWith("Boutique › Local"))).toEqual([
-      "Boutique › Local › Tableau de bord",
-      "Boutique › Local › Workflows",
-      "Boutique › Local › Runs",
-      "Boutique › Local › Base de données",
-    ]);
+    // None of the sixteen pages of the four environments of a project, before one is in it.
+    expect(said().filter((label) => label?.startsWith("Boutique › "))).toEqual([]);
 
     await screen.getByRole("combobox").fill("Local › Base");
+    await expect
+      .element(screen.getByRole("option", { name: /Boutique › Local › Base de données/ }))
+      .toBeInTheDocument();
     await userEvent.keyboard("{Enter}");
     await expect
       .poll(() => screen.router.state.location.pathname)
       .toBe(`/projects/boutique/environments/local/database`);
+  });
+
+  it("lists, in a project, the pages of the environment it is in, and of that one only", async () => {
+    const screen = await renderApp("/projects/boutique/environments/local");
+    await expect.element(screen.getByRole("heading", { name: /Tableau de bord/ })).toBeVisible();
+
+    ctrlK();
+    await expect
+      .element(screen.getByRole("option", { name: /Boutique › Local › Workflows/ }))
+      .toBeInTheDocument();
+    const said = screen
+      .getByRole("option")
+      .elements()
+      .map((option) => option.firstElementChild?.textContent);
+    expect(said.filter((label) => label?.startsWith("Boutique › ")).length).toBe(4);
+    expect(said.filter((label) => label?.startsWith("Boutique › Local"))).toHaveLength(4);
   });
 
   it("keeps People out of the palette for who is not an admin", async () => {

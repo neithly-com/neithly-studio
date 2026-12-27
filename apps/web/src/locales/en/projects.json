@@ -130,14 +130,8 @@
   },
   "appearance": {
     "none": "None",
-    "color": {
-      "project": "Icon color",
-      "environment": "Environment color"
-    },
-    "icon": {
-      "project": "Icon",
-      "environment": "Environment icon"
-    },
+    "color": "Icon color",
+    "icon": "Icon",
     "colors": {
       "slate": "Slate",
       "red": "Red",

@@ -1,46 +1,28 @@
 import { KEPT_VERSION } from "@repo/element-index";
 import { Link } from "@tanstack/react-router";
-import { Archive, ChevronDown, CircleX, Hourglass, TriangleAlert } from "lucide-react";
+import { Archive, CircleX, Hourglass, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useReadElementIndex } from "#src/api/generated/api";
 import type { ElementIndex, Project } from "#src/api/generated/api.schemas";
 import { BreakingActions, BreakingText, useBreaking } from "#src/components/breaking-version";
-import { KIND_WORDS, TriggerChip } from "#src/components/element-heading";
 import { QueryState } from "#src/components/load-state";
 import { RunsAtRisk, riskOf } from "#src/components/problems/runs-at-risk";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { useEnvironmentReadings } from "#src/components/runs-left";
 import { Button } from "#src/components/ui/button";
 import { textLink } from "#src/components/ui/text-link";
-import { i18n } from "#src/i18n/i18n";
-import { wordsOf } from "#src/i18n/words";
-import { extensionLabel, listedAs } from "#src/lib/extensions/workflow-element";
 import { projectEditorLink } from "#src/lib/links";
-import { setElementsFolded, usePreference } from "#src/lib/preferences";
 import { type Retiring, retiringOf } from "#src/lib/runs/retiring";
 import { partsOf, saidText } from "#src/lib/ui/said";
 import { cn } from "#src/lib/utils";
 
-type Element = ElementIndex["elements"][number];
-
-const ORDER = ["workflow", "event", "table", "function"] as const;
-const PLURALS = wordsOf(ORDER, (kind) => i18n.t(`editor:elements.kinds.${kind}`));
-
-const identityOf = (element: Element) =>
-  element.kind === "event" || element.kind === "table" ? element.name : element.slug;
-const labelOf = (element: Element) =>
-  element.kind === "extension-workflow"
-    ? extensionLabel(element.label)
-    : element.kind === "workflow" || element.kind === "function"
-      ? element.name
-      : undefined;
 const fileOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
 /**
- * The elements of a branch, as the execution server reads its code (ADR 0020), and what is wrong
- * with them: on the editor's home, each one a link to its file.
+ * What is wrong with the elements of a branch, as the execution server reads its code (ADR 0020),
+ * and the versions kept beside a workflow that can go: on the editor's home.
  */
 export function ElementIndexPanel({
   project,
@@ -58,10 +40,7 @@ export function ElementIndexPanel({
   const { t } = useTranslation("editor");
   const index = useReadElementIndex(project.id, { branch }, { query: { staleTime: 30_000 } });
   return (
-    <section aria-labelledby="elements-title" className="flex flex-col gap-3">
-      <h2 id="elements-title" className="text-sm font-semibold">
-        {t("elements.title")}
-      </h2>
+    <section aria-label={t("elements.title")} className="flex flex-col gap-3">
       <QueryState
         query={index}
         loading={t("elements.reading")}
@@ -168,21 +147,13 @@ function IndexBody({
   onRetire: ((path: string) => void) | undefined;
 }) {
   const { t } = useTranslation(["editor", "common"]);
-  // The kinds folded are the ones of the Elements panel of the editor: one choice for both.
-  const folded = usePreference((preferences) => preferences.elementsFolded[project.id]) ?? [];
   const link = (path: string) => projectEditorLink(project.slug, { branch, path });
   const retiring = useRetiring(project, index).filter(
     (entry) => entry.retiring.kind === "retirable" || entry.retiring.kind === "waiting",
   );
-  // Only the kinds listed below are shown: a branch with nothing else (one of an extension, which
-  // has nodes) says there is no element, rather than showing an empty panel.
-  const shown = index.elements.filter((element) =>
-    ORDER.some((kind) => kind === listedAs(element)),
-  );
-  if (shown.length === 0 && index.problems.length === 0) {
-    return <p className="text-sm text-muted-foreground">{t("elements.none")}</p>;
-  }
   const count = index.problems.length + retiring.length;
+  // The elements themselves are listed in the explorer: here, only what is wrong with them.
+  if (count === 0) return null;
   return (
     <>
       {count > 0 && (
@@ -275,72 +246,6 @@ function IndexBody({
           </ul>
         </div>
       )}
-      {ORDER.map((kind) => {
-        const elements = index.elements
-          .filter((element) => listedAs(element) === kind)
-          .toSorted((a, b) => (identityOf(a) ?? a.path).localeCompare(identityOf(b) ?? b.path));
-        if (elements.length === 0) return null;
-        return (
-          <div key={kind} className="flex flex-col gap-1">
-            <h3 className="text-xs font-medium text-muted-foreground">
-              <button
-                type="button"
-                aria-expanded={!folded.includes(kind)}
-                onClick={() =>
-                  setElementsFolded(
-                    project.id,
-                    folded.includes(kind)
-                      ? folded.filter((other) => other !== kind)
-                      : [...folded, kind],
-                  )
-                }
-                className="flex w-full items-center gap-1.5 rounded text-left outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                {PLURALS[kind]} · {elements.length}
-                <ChevronDown
-                  aria-hidden
-                  className={cn(
-                    "ml-auto size-3.5 shrink-0 transition-transform duration-fast",
-                    folded.includes(kind) && "-rotate-90",
-                  )}
-                />
-              </button>
-            </h3>
-            <ul hidden={folded.includes(kind)} className="flex flex-col gap-1 text-sm">
-              {elements.map((element) => (
-                <li
-                  key={`${element.path}:${element.at.from}`}
-                  className="flex min-w-0 items-center gap-2"
-                >
-                  <Link
-                    {...link(element.path)}
-                    className={cn("truncate font-mono", textLink)}
-                    title={`${KIND_WORDS[element.kind]} · ${element.path}`}
-                  >
-                    {identityOf(element) ?? fileOf(element.path)}
-                  </Link>
-                  {element.kind === "workflow" && severalVersions(element, elements) && (
-                    <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                      v{element.version}
-                    </span>
-                  )}
-                  {labelOf(element) !== undefined && (
-                    <span className="truncate text-xs text-muted-foreground">
-                      {labelOf(element)}
-                    </span>
-                  )}
-                  <TriggerChip element={element} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        );
-      })}
-      {index.truncated && (
-        <p className="text-xs text-muted-foreground">
-          {t("elements.truncated", { count: index.elements.length })}
-        </p>
-      )}
     </>
   );
 }
@@ -361,16 +266,4 @@ function useRetiring(project: Project, index: ElementIndex) {
     path: version.path,
     retiring: retiringOf(version.slug, version.version, readings),
   }));
-}
-
-/**
- * Whether the version of a workflow says something: past the first, or beside another kept with
- * the same name, where « v2 » alone left the first without its number (test of 2026-12-15).
- */
-function severalVersions(element: Element, among: readonly Element[]) {
-  if (element.kind !== "workflow") return false;
-  return (
-    element.version > 1 ||
-    among.some((other) => other !== element && identityOf(other) === identityOf(element))
-  );
 }

@@ -11,9 +11,10 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Drafts } from "#src/api/generated/api.schemas";
+import { DerivedSlugField } from "#src/components/derived-slug-field";
 import { type FieldRow, FieldRows, type FieldWords } from "#src/components/field-rows";
 import { FolderElementDialog, useModuleElement } from "#src/components/folder-element-dialog";
-import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
+import { Field } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { RequiredLabel } from "#src/components/ui/required-label";
 import { i18n } from "#src/i18n/i18n";
@@ -58,7 +59,6 @@ export function NewEventDialog({
 }) {
   const { t } = useTranslation(["creating", "common"]);
   const labelId = useId();
-  const nameId = useId();
   const [label, setLabel] = useState("");
   const [typedName, setTypedName] = useState<string>();
   const [rows, setRows] = useState<FieldRow[]>([]);
@@ -150,24 +150,19 @@ export function NewEventDialog({
           onChange={(changed) => setLabel(changed.target.value)}
         />
       </Field>
-      <Field>
-        <FieldLabel htmlFor={nameId}>{t("slug")}</FieldLabel>
-        <Input
-          id={nameId}
-          value={name}
-          className="font-mono"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder={t("event.nameExample")}
-          aria-invalid={takenBy !== undefined || badName}
-          onChange={(changed) => setTypedName(changed.target.value)}
-        />
-        {takenBy ? (
-          <FieldError>{t("nameOf", { file: fileName(takenBy.path) })}</FieldError>
-        ) : (
-          badName && <FieldError>{t("event.badName")}</FieldError>
-        )}
-      </Field>
+      <DerivedSlugField
+        value={name}
+        onChange={setTypedName}
+        placeholder={t("event.nameExample")}
+        invalid={takenBy !== undefined || badName}
+        error={
+          takenBy
+            ? t("nameOf", { file: fileName(takenBy.path) })
+            : badName
+              ? t("event.badName")
+              : undefined
+        }
+      />
       <FieldRows
         words={PAYLOAD}
         rows={rows}

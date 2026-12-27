@@ -83,6 +83,12 @@ forms; this guide says how they look and respond.
   turns it off, and a list offers the others. One that cannot go with those on is greyed there with
   why, in a few words; one that does not apply is not listed. In a table, the tags alone and a « + »,
   with no field around them.
+- Who may use a thing, among a few extensions, is a line of their tags, each pressed to allow or
+  refuse it (`components/extensions/services/allowed-tag.tsx`): in its colour with a check, or struck
+  through with a dashed edge. Its tooltip says what a click does, and nothing of a click to a reader.
+- What is wrong with a field at once, with nothing to choose (no one answers, a variable has no
+  value), is a `WarningIcon` (`components/ui/warning-icon.tsx`) at its right, never an amber sentence
+  under it: its tooltip says it, at a press too, and it is a link where another page puts it right.
 - A block that needs several fields (a rule, a constraint, an index) appears at once when its button is clicked, with all its fields; nothing is written while it is incomplete. It is given up with a red trash icon button. A check written in code is a code block over `value`, without `(value) =>`, that completes `value`.
 - A window that creates something has no help text under its fields, and no box that lists what it
   writes. A field the viewer must fill carries the **Required** tag (`RequiredLabel`). A text stays
@@ -188,8 +194,8 @@ forms; this guide says how they look and respond.
   badges show their icon alone; from three of them, on a bar narrower than 110rem too.
 - A pane beside the explorer lays itself out by its own width (container queries, `@container`),
   never by that of the window: its side column goes under when it is narrow.
-- The header holds the state badges, then what acts, then the discreet download of the desktop
-  application (`DesktopDownloadButton`), which only a browser shows. Local has no badge in a
+- The header holds the state badges, then what acts. The installer of the desktop application is
+  in the preferences only. Local has no badge in a
   browser (it is greyed in the switch); the application says when it is not linked.
 - The icon of the app is one file, `apps/web/public/app-icon.png` (the tab, the sidebar, the
   home screen), copied to `apps/desktop/build/icon.png`. It is provisional: replace both.

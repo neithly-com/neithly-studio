@@ -624,11 +624,20 @@
       "notify": "Refused: its messages will not leave, and the error will point to this setting.",
       "ai": "Refused: its questions to the model will fail."
     },
-    "nobody": {
-      "email": "No one sends the e-mails of this project. You can add {{name}} all the same, but what needs an e-mail will fail, with a message that points to this setting.",
-      "files": "No one keeps the files of this project. You can add {{name}} all the same, but what needs a file will fail, with a message that points to this setting.",
-      "notify": "No one sends the notifications of this project. You can add {{name}} all the same, but what needs to tell a person something will fail, with a message that points to this setting.",
-      "ai": "No AI model answers in this project. You can add {{name}} all the same, but what needs a model will fail, with a message that points to this setting."
+    "nobody": "No one answers “{{service}}”. The extensions allowed to use it get an error at each call.",
+    "choose": "Choose who answers.",
+    "chooseInProject": "Choose who answers in the project settings, Services tab.",
+    "noValue": {
+      "email_one": "<names>{{names}}</names> has no value in {{environment}}: no e-mail is sent.",
+      "email_other": "<names>{{names}}</names> have no value in {{environment}}: no e-mail is sent.",
+      "files_one": "<names>{{names}}</names> has no value in {{environment}}: no file is kept.",
+      "files_other": "<names>{{names}}</names> have no value in {{environment}}: no file is kept.",
+      "notify_one": "<names>{{names}}</names> has no value in {{environment}}: no notification is sent.",
+      "notify_other": "<names>{{names}}</names> have no value in {{environment}}: no notification is sent.",
+      "ai_one": "<names>{{names}}</names> has no value in {{environment}}: the model does not answer.",
+      "ai_other": "<names>{{names}}</names> have no value in {{environment}}: the model does not answer.",
+      "brought_one": "<names>{{names}}</names> has no value in {{environment}}: the calls to “{{service}}” fail.",
+      "brought_other": "<names>{{names}}</names> have no value in {{environment}}: the calls to “{{service}}” fail."
     },
     "before": {
       "email": "Version {{version}} sent no e-mail.",
@@ -640,7 +649,6 @@
       "does": "A service {{extension}} brings to the project",
       "allows": "Use the service {{extension}} brings",
       "refused": "Refused: each call to {{service}} will fail, and the error will point to this setting.",
-      "nobody": "No one answers {{service}} in this project. You can add {{name}} all the same, but what needs this service will fail, with a message that points to this setting.",
       "before": "Version {{version}} did not use {{service}}."
     },
     "intro": "What {{name}} may do with the services of the project.",
@@ -664,17 +672,20 @@
       "service": "Service",
       "who": "Who answers",
       "askedBy": "Asked for by",
-      "refused": "Refused",
       "loading": "Reading the services…",
       "failed": "The services could not be read.",
       "none": "No extension of {{branch}} asks for a service.",
       "saved": "Written as drafts on {{branch}}: nothing is committed.",
       "open": "Review in the editor",
       "notSaved": "The choice was not written: {{reason}}",
-      "nobody": "No one answers: each call fails.",
-      "missing": "<names>{{names}}</names> has no value in {{environment}}.",
-      "give": "Give a value",
-      "see": "See {{environment}}"
+      "allowed": "{{name}} may use it. Click to refuse.",
+      "refused": "{{name}} is refused. Click to allow.",
+      "press": "Click an extension to allow or refuse it.",
+      "see": "Click to see {{environment}}.",
+      "give_one": "Click to give it a value.",
+      "give_other": "Click to give them a value.",
+      "isAllowed": "{{name}} may use it.",
+      "isRefused": "{{name}} is refused."
     }
   },
   "updates": {

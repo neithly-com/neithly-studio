@@ -77,7 +77,6 @@ export function ServicesStep({
     named: names.length > 1,
     // One the person just gave to someone stays a choice.
     choosable: asked.unanswered.length > 0 || asked.service in choice.answerers,
-    nobody: wordsOf(asked).nobody(asked.extensionName),
   }));
   return (
     <div className="flex flex-col gap-3">

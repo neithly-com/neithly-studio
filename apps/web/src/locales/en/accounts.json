@@ -25,9 +25,15 @@
     "title": "Remove {{name}}?",
     "confirm": "Remove",
     "failed": "{{name}} could not be removed: {{reason}}",
-    "lostSignedOut": "{{name}} is signed out at once.",
-    "lostSignIn": "{{name}} can no longer sign in.",
-    "kept": "What was done in the projects."
+    "kept": {
+      "name": "What was done in the projects",
+      "tag": "Kept"
+    },
+    "access": {
+      "name": "Their access to the tool",
+      "note": "Signed out at once, and no way to sign in.",
+      "tag": "Removed"
+    }
   },
   "access": {
     "edit": "Change the access of {{name}}",
@@ -70,11 +76,16 @@
     "revoke": "Revoke the {{role}} invitation of {{date}}",
     "failed": "The invitation could not be revoked: {{reason}}",
     "revokeTitle": "Revoke the {{role}} invitation?",
-    "revokeChanges": "What changes",
-    "revokeLost": "The link stops working: whoever received it can no longer join the tool with it.",
-    "revokeKept": "What stays",
-    "revokeStays": "The accounts already made and the other invitations.",
-    "revokeAction": "Revoke"
+    "revokeAction": "Revoke",
+    "revokeLink": {
+      "name": "The link of this invitation",
+      "note": "Whoever received it can no longer join the tool with it.",
+      "tag": "Cut"
+    },
+    "revokeStays": {
+      "name": "Accounts and other invitations",
+      "tag": "Unchanged"
+    }
   },
   "accept": {
     "title": "Join the tool",
@@ -311,10 +322,16 @@
       "title": "Disable {{name}}?",
       "confirm": "Disable",
       "failed": "{{name}} could not be disabled: {{reason}}",
-      "signedOut": "{{name}} is signed out at once.",
-      "cannotSignIn": "{{name}} can no longer sign in, by password, passkey or API key, until you enable the account again.",
-      "cannotSignInGithub": "{{name}} can no longer sign in, by password, passkey, GitHub or API key, until you enable the account again.",
-      "kept": "Nothing that was done is lost."
+      "kept": {
+        "name": "What was done in the projects",
+        "tag": "Kept"
+      },
+      "signIn": {
+        "name": "Sign-in",
+        "note": "Password, passkeys and API keys, until you reactivate the account.",
+        "noteGithub": "Password, passkeys, GitHub and API keys, until you reactivate the account.",
+        "tag": "Blocked"
+      }
     },
     "enable": {
       "label": "Enable the account",
@@ -325,9 +342,9 @@
       "title": "Hand the admin role over to {{name}}?",
       "confirm": "Hand over",
       "failed": "The role could not be handed over: {{reason}}",
-      "becomesAdmin": "{{name}} becomes an admin, at once.",
-      "becomesDeveloper": "You become a developer.",
-      "final": "You cannot undo this on your own."
+      "final": "You cannot undo this on your own.",
+      "you": "You",
+      "change": "{{from}} → {{to}}"
     }
   }
 }

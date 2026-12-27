@@ -32,7 +32,7 @@
     "keyOnItsWay": "{{name}} does not have the key the tool keeps for it yet: it takes it as it restarts. If this lasts, redeploy it"
   },
   "uncounted": {
-    "noRuns": "It runs no workflow: it has no runs to count.",
+    "noRuns": "No workflow in this application.",
     "notNow": "Its runs cannot be read right now.",
     "notInDatabase": "Its runs are not counted here: it declares workflows that the environment database does not know.",
     "outdated": "Its runs are not counted separately: it does not describe its workflows. Update the code of the tool, in the settings of the project, to get revision 2 of the admin API.",
@@ -94,7 +94,6 @@
     "allUp": "Every application responds.",
     "sections": {
       "identity": "Identity",
-      "appearance": "Appearance",
       "branch": "Branch"
     },
     "branch": "Repository branch",
@@ -116,7 +115,6 @@
     "backToForm": "Back to the form",
     "saveAnyway": "Save anyway",
     "title": "{{name}} environment settings",
-    "titleHint": "Each connection is tested before saving.",
     "notConnected": "not connected: not tested",
     "noneConnected": "No application connected: nothing to test.",
     "protectedAdmin": "Read only in the editor. Only an admin lifts the protection or changes its branch.",

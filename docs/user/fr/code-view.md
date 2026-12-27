@@ -10,7 +10,7 @@ La complétion, les erreurs et la navigation marchent une fois les paquets de la
 
 ## Les réglages de l'éditeur
 
-**Préférences** › **Éditeur** vaut dans ce navigateur, pour tous les projets (formater en enregistrant, erreurs du linter, coupure des lignes, taille et couleurs).
+**Préférences** › **Éditeur** vaut dans ce navigateur, pour tous les projets (formater en enregistrant, erreurs du linter, coupure des lignes).
 
 ## Les fichiers Python
 

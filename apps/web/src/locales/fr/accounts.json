@@ -25,9 +25,15 @@
     "title": "Retirer {{name}} ?",
     "confirm": "Retirer",
     "failed": "{{name}} n'a pas pu être retiré : {{reason}}",
-    "lostSignedOut": "{{name}} est déconnecté tout de suite.",
-    "lostSignIn": "{{name}} ne peut plus se connecter.",
-    "kept": "Ce qui a été fait dans les projets."
+    "kept": {
+      "name": "Ce qui a été fait dans les projets",
+      "tag": "Gardé"
+    },
+    "access": {
+      "name": "Son accès à l'outil",
+      "note": "Déconnexion tout de suite, et plus aucune connexion.",
+      "tag": "Retiré"
+    }
   },
   "access": {
     "edit": "Changer l'accès de {{name}}",
@@ -71,11 +77,16 @@
     "revoke": "Révoquer l'invitation {{role}} du {{date}}",
     "failed": "L'invitation n'a pas pu être révoquée : {{reason}}",
     "revokeTitle": "Révoquer l'invitation {{role}} ?",
-    "revokeChanges": "Ce qui change",
-    "revokeLost": "Le lien ne marche plus : la personne qui l'a reçu ne peut plus rejoindre l'outil avec.",
-    "revokeKept": "Ce qui reste",
-    "revokeStays": "Les comptes déjà créés et les autres invitations.",
-    "revokeAction": "Révoquer"
+    "revokeAction": "Révoquer",
+    "revokeLink": {
+      "name": "Le lien de cette invitation",
+      "note": "La personne qui l'a reçu ne peut plus rejoindre l'outil avec.",
+      "tag": "Coupé"
+    },
+    "revokeStays": {
+      "name": "Comptes et autres invitations",
+      "tag": "Inchangés"
+    }
   },
   "accept": {
     "title": "Rejoindre l'outil",
@@ -313,10 +324,16 @@
       "title": "Désactiver {{name}} ?",
       "confirm": "Désactiver",
       "failed": "{{name}} n'a pas pu être désactivé : {{reason}}",
-      "signedOut": "{{name}} est déconnecté tout de suite.",
-      "cannotSignIn": "{{name}} ne peut plus se connecter, ni par mot de passe, clé d'accès ou clé d'API, jusqu'à ce que vous réactiviez le compte.",
-      "cannotSignInGithub": "{{name}} ne peut plus se connecter, ni par mot de passe, clé d'accès, GitHub ou clé d'API, jusqu'à ce que vous réactiviez le compte.",
-      "kept": "Rien de ce qui a été fait n'est perdu."
+      "kept": {
+        "name": "Ce qui a été fait dans les projets",
+        "tag": "Gardé"
+      },
+      "signIn": {
+        "name": "Connexion",
+        "note": "Mot de passe, clés d'accès et clés d'API, jusqu'à ce que vous réactiviez le compte.",
+        "noteGithub": "Mot de passe, clés d'accès, GitHub et clés d'API, jusqu'à ce que vous réactiviez le compte.",
+        "tag": "Bloquée"
+      }
     },
     "enable": {
       "label": "Réactiver le compte",
@@ -327,9 +344,9 @@
       "title": "Transmettre le rôle d'administrateur à {{name}} ?",
       "confirm": "Transmettre le rôle",
       "failed": "Le rôle n'a pas pu être transmis : {{reason}}",
-      "becomesAdmin": "{{name}} devient administrateur, tout de suite.",
-      "becomesDeveloper": "Vous devenez développeur.",
-      "final": "Vous ne pourrez pas l'annuler seul."
+      "final": "Vous ne pourrez pas l'annuler seul.",
+      "you": "Vous",
+      "change": "{{from}} → {{to}}"
     }
   }
 }

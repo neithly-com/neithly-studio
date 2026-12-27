@@ -408,15 +408,6 @@ never told in a sentence: the console draws the scope's mark (triangle for the g
 their own rows) and the total (`▲ of 340`), with the explanation in a tooltip and in the accessible
 name. `count: "depends"` is what an older simulator still says; it reads as the same mark.
 
-**Scenarios.** `"scenarios": { "document": "scenarios.json", "path": "scenarios" }` on the `simulate`
-component keeps answers to replay. The document is one per extension, in `data/` and declared as any
-document; the array at `path` holds, in the order they were made, `{ "id", "name", "role",
-"profiles": [], "person"?, "expect": { "table", "read"?, "create"?, "update"?, "delete"? } }`, each
-answer `yes`, `no` or `depends`. A person is kept by their id only, never their name or e-mail
-(a document is versioned in the project). "Add" keeps the role, profiles and person now chosen and the
-answers of the table picked; "Replay" runs each scenario on Dev, one after the other, and says for each
-action `expected "yes", got "no"`. Nothing is written by a replay, and the list is written as a draft. When the screen has a `picker` named by `personFrom`, a scenario whose person is no longer in that picker's table on Dev says so ("This person no longer exists"): its answers may differ for that reason. A lookup that fails says nothing.
-
 **Cost.** A simulator that measures it gives each row `cost: { index: "used" | "none" | "unknown", ms }`
 (the generated app's `withCost(db, query, count)`, `admin/simulation/cost.ts`): `ms` is how long
 the count took, and `index` whether an index can serve the filtered query, told with `explain`

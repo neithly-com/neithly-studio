@@ -765,7 +765,7 @@ describe("the dashboard of an environment", () => {
       .element(
         screen
           .getByRole("region", { name: "Applications" })
-          .getByText("Elle ne lance aucun workflow : elle n'a pas de runs à compter."),
+          .getByText("Aucun workflow dans cette application."),
       )
       .toBeVisible();
   });

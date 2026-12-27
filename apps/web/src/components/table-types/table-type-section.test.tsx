@@ -47,6 +47,15 @@ async function open(...types: Parameters<typeof typedProject>[0]) {
 }
 
 describe("the type of a table, in its form", () => {
+  it("is not there while no extension offers a type and the table has none", async () => {
+    worker.use(...typedProject([]).handlers);
+    const screen = await renderApp(editor);
+    await expect
+      .element(screen.getByRole("table", { name: "Colonnes de clients", exact: true }), SOON)
+      .toBeVisible();
+    expect(screen.getByRole("combobox", { name: "Type de la table" }).query()).toBeNull();
+  });
+
   it("says what is asked, of which kind, which column answers and who asks, once for two extensions", async () => {
     const { type, match } = await open(people, groups);
     await expect.element(type).toHaveValue("Utilisateurs");

@@ -36,7 +36,6 @@ const permissions = data(
   { shared: true },
 );
 const profiles = data("profiles", { profiles: list(shape({ id: string(), name: string() })) });
-const scenarios = data("scenarios", { scenarios: list(shape({ id: string(), name: string() })) });
 
 type Action = "read" | "create" | "update" | "delete";
 const actions: readonly { action: Action; label: string; icon: Icon; weight: number }[] = [
@@ -152,7 +151,6 @@ const simulation = [
   simulate("What this role and these profiles can do", {
     roles: { list: permissions.roles, key: "id", title: "name" },
     profiles: { list: profiles.profiles, key: "id", title: "name", from: "neithly-com--profiles" },
-    scenarios: scenarios.scenarios,
     person: false,
     choose: {
       person: { label: "User", rows: { table: "auth_users", label: "name", value: "id" } },

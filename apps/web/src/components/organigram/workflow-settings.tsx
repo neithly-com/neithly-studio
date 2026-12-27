@@ -1,5 +1,5 @@
 import type { IndexedWorkflow, SchemaShape, WorkflowEdit } from "@repo/element-index";
-import { Code, Fingerprint, ListOrdered, Lock, LogIn, Pencil, Undo2, Zap } from "lucide-react";
+import { Fingerprint, ListOrdered, Lock, LogIn, Pencil, Undo2, Zap } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
@@ -24,7 +24,6 @@ import { Switch } from "#src/components/ui/switch";
 import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
-import { fileName } from "#src/lib/editor/files";
 import { cn } from "#src/lib/utils";
 
 // The settings of a workflow (maquette V2-workflow-reglages), written in its `@Workflow({ … })`
@@ -315,21 +314,6 @@ export function WorkflowSettings({
   return (
     // A column in the middle of the pane, however wide: a form is read there, not against an edge.
     <div className={cn(pageColumn.form, "flex flex-col gap-4 p-4")}>
-      <p className="text-xs text-muted-foreground">
-        <Code aria-hidden className="mr-1.5 inline size-3.5 align-[-2px]" />
-        <Trans
-          t={t}
-          i18nKey="workflow.form"
-          values={{
-            form: workflow.form === "define" ? "defineWorkflow(…)" : "@Workflow(…)",
-            file: fileName(workflow.path),
-          }}
-          components={{
-            form: <code className="font-mono" />,
-            file: <code className="font-mono" />,
-          }}
-        />
-      </p>
       <Card icon={Zap} title={t("trigger.label")}>
         {start && changeable ? (
           start

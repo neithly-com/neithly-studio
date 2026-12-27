@@ -1,7 +1,7 @@
 import type { StatBucket } from "@repo/schemas";
 
 import { i18n, shownLanguage } from "#src/i18n/i18n";
-import type { Preferences } from "#src/lib/preferences";
+import type { TimeZone } from "#src/lib/time";
 
 // The windows of the charts (ADR 0026): the period the viewer picks, its buckets, where they start
 // and how their axis reads, on the hours and the days of the zone the viewer chose.
@@ -32,7 +32,7 @@ export const PERIODS: Record<StatPeriod, Period> = {
  * that each bar is a whole hour, or a whole day from midnight. It moves once a bucket: the query
  * that names it is not asked again under a new key every second.
  */
-export function windowStart(period: StatPeriod, now: number, timeZone: Preferences["timeZone"]) {
+export function windowStart(period: StatPeriod, now: number, timeZone: TimeZone) {
   const { bucket, count } = PERIODS[period];
   const start = new Date(now);
   const utc = timeZone === "utc";
@@ -83,7 +83,7 @@ export function bucketLabel(
   iso: string,
   // A minute too: the measures of an app over its last hour (revision 9).
   bucket: StatBucket | "1m",
-  timeZone: Preferences["timeZone"],
+  timeZone: TimeZone,
 ) {
   const zone = timeZone === "utc" ? { timeZone: "UTC" } : {};
   const at = Date.parse(iso);

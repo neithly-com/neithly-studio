@@ -805,7 +805,6 @@
     "lostFields_one": "<event>{{event}}</event> n'a pas le champ <fields>{{fields}}</fields> de <from>{{from}}</from> : le code de ce workflow qui le lit ne se compilera plus. Corrigez-le dans la vue Code.",
     "lostFields_many": "<event>{{event}}</event> n'a pas les champs <fields>{{fields}}</fields> de <from>{{from}}</from> : le code de ce workflow qui les lit ne se compilera plus. Corrigez-le dans la vue Code.",
     "lostFields_other": "<event>{{event}}</event> n'a pas les champs <fields>{{fields}}</fields> de <from>{{from}}</from> : le code de ce workflow qui les lit ne se compilera plus. Corrigez-le dans la vue Code.",
-    "form": "Ces réglages s'écrivent dans <form>{{form}}</form>, la forme que suit <file>{{file}}</file>.",
     "change": "Modifier <event>{{name}}</event>",
     "inputFromEvent": "L'entrée vient de l'événement <event>{{name}}</event> : ses champs se changent dans son fichier."
   },

@@ -33,31 +33,14 @@
       "title": "Checks of <code>{{branch}}</code>",
       "unread": "They could not be read. {{reason}}"
     },
-    "hint": "No file open: choose one in the explorer, or start from here.",
-    "changes": {
-      "none": "No pending changes.",
-      "open": "Open the changes",
-      "title": "Pending changes",
-      "counted": "Pending changes · {{count, number}}"
-    },
     "recent": {
       "title": "Recently opened",
       "none": "The files you open in this project will show here."
     },
     "create": {
-      "title": "Create",
-      "hint": "Or with a right click on a folder of the explorer.",
       "protected": "{{branch}} is protected: nothing is written on it.",
       "devMissing": "The work happens on a branch next to it, such as {{dev}}. The branch {{dev}} is not there yet.",
       "makeDev": "Create the branch {{dev}}"
-    },
-    "shortcuts": "Shortcuts",
-    "keys": {
-      "palette": "Go to…",
-      "search": "Search in the files",
-      "explorer": "Go back to the explorer",
-      "save": "Save the draft",
-      "all": "All the shortcuts"
     },
     "job": {
       "atStep": "{{state}}: {{step}}",
@@ -78,12 +61,10 @@
     }
   },
   "branch": {
-    "repositoryDefault": "default branch of the repository",
     "locked": "protected: it opens read-only",
     "readOnly": "Read-only",
     "environmentsMore_one": "{{first}} +{{count, number}} other",
     "environmentsMore_other": "{{first}} +{{count, number}} others",
-    "unfollowed": "No environment follows it.",
     "ofRepository": "Branches of the repository",
     "createFrom": "Create a branch from…",
     "mergeInto": "Merge into another branch…",
@@ -101,8 +82,6 @@
     "from": "Start from",
     "switch": "Switch to this branch",
     "create": "Create the branch",
-    "followed": "followed by {{environments}}",
-    "titled": "Branch <code>{{branch}}</code>",
     "folder": "Folder {{folder}}/",
     "folderClosed_one": "Folder {{folder}}/, {{count, number}} branch",
     "folderClosed_other": "Folder {{folder}}/, {{count, number}} branches",

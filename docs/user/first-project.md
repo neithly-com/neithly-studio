@@ -23,7 +23,7 @@ The project starts empty: no application, no database. **New application** bring
 
 A workflow runs in an API. In a project with none yet, **New workflow** from the root also asks the name and the folder of the API, and creates both.
 
-1. Choose **New workflow** at the home of the editor (in an API that exists, right-click `apps/api/src`).
+1. Choose **New workflow** in the **+** menu of the explorer (in an API that exists, right-click `apps/api/src`).
 2. Name it, choose **HTTP request**, the method `POST` and a path such as `/hello`. **Access** says who may call it: the key of the API (the default), a [signed-in user](access.md) or anyone.
 3. Choose **Create**: the workflow opens as a flowchart (the last view you chose is kept). Add nodes with a **+**.
 
