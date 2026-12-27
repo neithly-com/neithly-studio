@@ -22,15 +22,12 @@ import {
   useReadSession,
   useUpdateEnvironmentRow,
 } from "#src/api/generated/api";
-import type {
-  AdminRowsRowsItem,
-  AdminTablesTablesItem,
-  AdminTablesTablesItemColumnsItem,
-} from "#src/api/generated/api.schemas";
+import type { AdminRowsRowsItem, AdminTablesTablesItem } from "#src/api/generated/api.schemas";
 import { breakable } from "#src/components/database/breakable";
 import { BulkRowsDialog } from "#src/components/database/bulk-rows-dialog";
 import { cellText, instantOf } from "#src/components/database/column-kinds";
 import { ColumnMenu } from "#src/components/database/column-menu";
+import { columnSaid, orderSaid, widthOf } from "#src/components/database/column-said";
 import { DeleteRowsDialog } from "#src/components/database/delete-rows-dialog";
 import {
   activeFilters,
@@ -58,8 +55,11 @@ import { SavedViews } from "#src/components/database/saved-views";
 import { TablesHome } from "#src/components/database/tables-home";
 import { ExtensionTag } from "#src/components/extensions/extension-tag";
 import { LoadError, StaleNotice } from "#src/components/load-state";
+import { Cell, HeadCell, RowHead } from "#src/components/table/cells";
 import { ColumnsPanel } from "#src/components/table/columns-panel";
 import { ResizeHandle } from "#src/components/table/resize-handle";
+import { TableFrame } from "#src/components/table/table-frame";
+import { isWindowed } from "#src/components/table/use-table-window";
 import { Button } from "#src/components/ui/button";
 import { Checkbox } from "#src/components/ui/checkbox";
 import { CutText } from "#src/components/ui/cut-text";
@@ -97,53 +97,8 @@ export interface DataSearch {
   filters?: DataFilterNode[] | undefined;
 }
 
-const TIME = /^(timestamp|date|time)/;
-
-/** The width a column starts at, by what its type writes. */
-function typeWidth(type: string, phone: boolean) {
-  // A uuid of 36 characters took a whole phone and pushed the name and the e-mail out of the
-  // frame (S2, campaign 3): short there, its full value in the title of the cell.
-  if (type === "uuid") return phone ? 120 : 300;
-  if (TIME.test(type)) return 220;
-  if (/^(integer|smallint|bigint|real|double|numeric|boolean)/.test(type)) return 110;
-  if (/^jsonb?$/.test(type)) return 260;
-  return 180;
-}
-
-/**
- * The width a column starts at: what its type writes, and at least its name on one line beside
- * the button of its menu (`taux_horaire` was cut at 110 px, gardening test of 2026-12-13). A
- * character of the monospace font of 12 px is 7.2 px wide; the padding, the gap and the button
- * take 64.
- */
-function widthOf(column: AdminTablesTablesItemColumnsItem, phone: boolean) {
-  return Math.min(
-    MAX_WIDTH,
-    Math.max(typeWidth(column.type, phone), Math.ceil(column.name.length * 7.3) + 64),
-  );
-}
-
-/** The way a column is sorted, said under its name: a date, recent first; else up or down. */
-function orderSaid(type: string, order: "asc" | "desc") {
-  return i18n.t(`database:order.${TIME.test(type) ? "time" : "value"}.${order}`);
-}
-
-/** What a column is besides its type, under its name: its key. */
-function columnNotes(table: AdminTablesTablesItem, column: AdminTablesTablesItemColumnsItem) {
-  const key = table.foreignKeys.find((item) => item.columns.includes(column.name));
-  const parts: string[] = [];
-  if (table.primaryKey.includes(column.name)) parts.push(i18n.t("database:primaryKey"));
-  if (key) {
-    const index = key.columns.indexOf(column.name);
-    parts.push(`→ ${key.table}.${key.foreignColumns[index]}`);
-  }
-  return parts;
-}
-
-/** What a column is, said in words: its type, its key. */
-function columnSaid(table: AdminTablesTablesItem, column: AdminTablesTablesItemColumnsItem) {
-  return [column.type, ...columnNotes(table, column)].join(" · ");
-}
+/** The width of the frozen key: the one it was given, at most 7.5 rem on a phone (`--key-max`). */
+const keyWidth = (size: number) => `min(${size}px, var(--key-max, ${size}px))`;
 
 const helper = createColumnHelper<typeof layoutFeatures, AdminRowsRowsItem>();
 
@@ -592,23 +547,28 @@ function TableRows({
       ) : (
         <>
           <StaleNotice query={rows}>{t("rows.stale")}</StaleNotice>
-          <div className="min-w-0 overflow-x-auto rounded-xl border">
-            <table
-              aria-label={t("rows.of", { name: table.name })}
-              aria-busy={rows.isPlaceholderData}
-              className={cn(
-                "w-full border-separate border-spacing-0 text-sm transition-opacity duration-base ease-move",
-                rows.isPlaceholderData && "opacity-60 delay-wait",
-              )}
-              style={{ minWidth: grid.getTotalSize() }}
+          {/* The width of the frozen column of the boxes and the button, which the key sticks to. */}
+          <div className="[--select:72px] max-sm:[--key-max:7.5rem] pointer-coarse:[--select:128px]">
+            <TableFrame
+              label={t("rows.of", { name: table.name })}
+              regionLabel={t("rows.scrollable", { name: table.name })}
+              // The titles stay in view only in a big table: a frame of its own height scrolls itself.
+              room={
+                isWindowed(total ?? shown.length, grid.getVisibleLeafColumns().length)
+                  ? "window"
+                  : "content"
+              }
+              busy={rows.isPlaceholderData}
+              firstWidth="11rem"
             >
               <thead>
                 {grid.getHeaderGroups().map((group) => (
                   <tr key={group.id}>
-                    <th
-                      scope="col"
+                    <HeadCell
+                      frozen
                       // Middle, between the name of a column and its type, which fill the other headers.
-                      className="sticky left-0 z-1 border-b bg-background px-2 py-1.5 text-left align-middle pointer-coarse:py-3 pointer-coarse:pl-6"
+                      width="var(--select)"
+                      className="border-r-0 px-2 py-1.5 align-middle pointer-coarse:py-3 pointer-coarse:pl-6"
                     >
                       {writable ? (
                         // The label is its target, 24 px (44 under a finger): a pseudo-element
@@ -631,20 +591,24 @@ function TableRows({
                       ) : (
                         <span className="sr-only">{t("rows.one")}</span>
                       )}
-                    </th>
-                    {group.headers.map((header) => {
+                    </HeadCell>
+                    {group.headers.map((header, at) => {
                       const column = table.columns.find((item) => item.name === header.column.id)!;
                       const said = columnSaid(table, column);
                       const sorted = sort === column.name;
                       const under = sorted ? `${said} · ${orderSaid(column.type, order)}` : said;
                       return (
-                        <th
+                        <HeadCell
                           key={header.id}
-                          scope="col"
+                          // The first column shown is the key of the row: frozen beside the boxes.
+                          frozen={at === 0}
                           aria-sort={ariaSort(sorted, order === "desc")}
-                          style={{ width: header.getSize() }}
+                          width={at === 0 ? keyWidth(header.getSize()) : header.getSize()}
                           // Room above and below its sort button for a finger, 44 px.
-                          className="relative border-b bg-background px-3 py-1.5 text-left align-top font-medium pointer-coarse:py-3"
+                          className={cn(
+                            "px-3 py-1.5 align-top font-medium text-foreground pointer-coarse:py-3",
+                            at === 0 && "left-(--select)",
+                          )}
                         >
                           <span className="flex min-w-0 flex-col gap-0.5">
                             {/* Apart enough that a short name (« id ») keeps the room of a target
@@ -712,9 +676,11 @@ function TableRows({
                             }
                             active={header.column.getIsResizing()}
                           />
-                        </th>
+                        </HeadCell>
                       );
                     })}
+                    {/* Takes what the frame has left, so that every column keeps the width given to it. */}
+                    <HeadCell aria-hidden className="p-0" />
                   </tr>
                 ))}
               </thead>
@@ -737,11 +703,14 @@ function TableRows({
                         // On a chosen row, the blue of a link is under 4.5:1 in the light
                         // theme: a relation reads in the colour of the text, underlined.
                         open || pickedHere
-                          ? "[&_[data-relation]]:text-foreground [&_[data-relation]]:underline [&>td]:bg-selected"
-                          : "[&>td]:bg-background hover:[&>td]:bg-row-hover"
+                          ? "[&_[data-relation]]:text-foreground [&_[data-relation]]:underline [&>:is(td,th)]:bg-selected"
+                          : "[&>:is(td,th)]:bg-background hover:[&>:is(td,th)]:bg-row-hover"
                       }
                     >
-                      <td className="sticky left-0 z-1 border-b px-2 py-1 pointer-coarse:pl-6">
+                      <Cell
+                        style={{ width: "var(--select)", minWidth: "var(--select)" }}
+                        className="sticky left-0 z-10 px-2 py-1 pointer-coarse:pl-6"
+                      >
                         <span className="flex items-center gap-1">
                           {writable && (
                             <label className={box}>
@@ -761,21 +730,34 @@ function TableRows({
                             <PanelRight aria-hidden />
                           </IconButton>
                         </span>
-                      </td>
-                      {row.getVisibleCells().map((cell) => (
-                        <td
-                          key={cell.id}
-                          style={{ width: cell.column.getSize(), maxWidth: cell.column.getSize() }}
-                          className="border-b px-3 py-1.5 font-mono text-xs"
-                        >
-                          <grid.FlexRender cell={cell} />
-                        </td>
-                      ))}
+                      </Cell>
+                      {row.getVisibleCells().map((cell, at) => {
+                        const size = cell.column.getSize();
+                        const style =
+                          at === 0
+                            ? { width: keyWidth(size), maxWidth: keyWidth(size) }
+                            : { width: size, maxWidth: size };
+                        // The key stays at the left, beside the boxes, and wraps rather than is cut.
+                        return at === 0 ? (
+                          <RowHead
+                            key={cell.id}
+                            style={style}
+                            className="left-(--select) py-1.5 font-mono text-xs [&_.truncate]:overflow-visible [&_.truncate]:whitespace-normal"
+                          >
+                            <grid.FlexRender cell={cell} />
+                          </RowHead>
+                        ) : (
+                          <Cell key={cell.id} style={style} className="py-1.5 font-mono text-xs">
+                            <grid.FlexRender cell={cell} />
+                          </Cell>
+                        );
+                      })}
+                      <Cell aria-hidden className="p-0" />
                     </tr>
                   );
                 })}
               </tbody>
-            </table>
+            </TableFrame>
             {rows.data.rows.length === 0 && (
               <p className="px-3 py-6 text-center text-sm text-muted-foreground">
                 {active.length > 0 ? t("rows.noMatch") : t("emptyTable", { name: table.name })}

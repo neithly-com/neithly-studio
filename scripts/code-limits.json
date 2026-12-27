@@ -78,7 +78,7 @@
     "apps/web/src/components/database/bulk-rows-dialog.tsx": 365,
     "apps/web/src/components/database/bulk-rows.test.ts": 321,
     "apps/web/src/components/database/bulk-rows.ts": 321,
-    "apps/web/src/components/database/data-view.tsx": 906,
+    "apps/web/src/components/database/data-view.tsx": 871,
     "apps/web/src/components/database/filters-panel.tsx": 370,
     "apps/web/src/components/database/mcd-view.tsx": 435,
     "apps/web/src/components/database/relation-field.tsx": 372,

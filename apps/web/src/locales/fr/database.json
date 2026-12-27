@@ -139,6 +139,7 @@
     "loading": "Lecture des lignes…",
     "stale": "Les lignes n'ont pas pu être relues : la page montre la dernière lecture.",
     "of": "Lignes de {{name}}",
+    "scrollable": "Zone défilante des lignes de {{name}}",
     "pickPage": "Choisir les lignes de la page",
     "one": "Ligne",
     "pick": "Choisir la ligne {{name}}",

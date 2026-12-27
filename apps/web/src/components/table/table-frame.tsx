@@ -32,6 +32,7 @@ import { cn } from "#src/lib/utils";
  */
 export function TableFrame({
   label,
+  regionLabel,
   room,
   view,
   busy = false,
@@ -42,6 +43,12 @@ export function TableFrame({
 }: {
   /** What the table is, for a screen reader and for the keyboard stop of the frame. */
   label: string;
+  /**
+   * What the keyboard stop of the frame is called, when the table keeps its own name (a table a
+   * reader looks up by its name, as the rows of a table of the database). Alone, `label` names
+   * the stop and the table loses it: a name said once.
+   */
+  regionLabel?: string;
   room: "content" | "window";
   view?: { frame: RefObject<HTMLDivElement | null>; style: { maxHeight: number } | undefined };
   /** A refetch is under way: the rows are dimmed and the table says it is busy. */
@@ -108,7 +115,7 @@ export function TableFrame({
           style={style}
           // Reachable by keyboard when there is something to scroll: the arrows then scroll it.
           role={overflowing ? "region" : undefined}
-          aria-label={overflowing ? label : undefined}
+          aria-label={overflowing ? (regionLabel ?? label) : undefined}
           tabIndex={overflowing ? 0 : undefined}
           className={cn(
             "overscroll-x-contain rounded-md border outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -117,7 +124,7 @@ export function TableFrame({
         >
           <table
             // Named once: by the region when there is one, else by the table itself.
-            aria-label={overflowing ? undefined : label}
+            aria-label={overflowing && regionLabel === undefined ? undefined : label}
             aria-busy={busy || undefined}
             aria-rowcount={size ? size.rows + 1 : undefined}
             aria-colcount={size?.columns}
