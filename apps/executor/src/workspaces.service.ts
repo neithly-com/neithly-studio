@@ -50,7 +50,7 @@ import { DEV_MEMORY, DevProcess, killProcessesIn } from "#src/dev/dev-process";
 import { allocatePorts, appId, type DevConfig, devPassword, DevStore } from "#src/dev/dev-store";
 import { type AppEnv, ENV } from "#src/env";
 import { runExtensionChecks } from "#src/extension-checks";
-import { messageOf } from "#src/failures";
+import { isMissing, isThere, messageOf } from "#src/failures";
 import { Isolation, isolationEnabled, projectUser } from "#src/isolation";
 import {
   holdDeploy,
@@ -765,12 +765,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     const home = this.home(projectId);
     const dir = this.repositoryDir(projectId);
     // Before its account: a project without a workspace gets no user.
-    if (mustExist) {
-      try {
-        await stat(join(dir, "HEAD"));
-      } catch {
-        throw new NotFound("This project has no workspace", "no_workspace");
-      }
+    if (mustExist && !(await isThere(join(dir, "HEAD"), this.logger))) {
+      throw new NotFound("This project has no workspace", "no_workspace");
     }
     const account = await this.isolation.account(projectId, home);
     const gitAccount = await this.isolation.gitAccount(projectId, dir, account);
@@ -1585,8 +1581,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       await writeFile(path, next, "utf8");
       const home = this.home(projectId);
       await this.isolation.readable(work, home, await this.isolation.account(projectId, home));
-    } catch {
+    } catch (error) {
       // No workspace file or no lockfile: nothing to tidy, and the removal itself worked.
+      if (!isMissing(error)) {
+        this.logger.warn(`The decisions of ${projectId} are not tidied: ${messageOf(error)}`);
+      }
     }
   }
 
@@ -2257,17 +2256,11 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     }
     const home = this.home(id);
     if (this.closing.has(id)) throw new LanguageServerRefusal(CLOSE.notFound, "no_workspace");
-    try {
-      await stat(join(this.repositoryDir(id), "HEAD"));
-    } catch {
+    if (!(await isThere(join(this.repositoryDir(id), "HEAD"), this.logger))) {
       throw new LanguageServerRefusal(CLOSE.notFound, "no_workspace");
     }
     const installedDrafts =
-      drafts &&
-      (await stat(join(this.draftsFolder(id, name), "node_modules")).then(
-        () => true,
-        () => false,
-      ));
+      drafts && (await isThere(join(this.draftsFolder(id, name), "node_modules"), this.logger));
     const folder = installedDrafts ? this.draftsFolder(id, name) : this.workFolder(id, name);
     let command: ServerCommand;
     try {
@@ -2357,9 +2350,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
    */
   private async lintServer(folder: string): Promise<ServerCommand> {
     const program = join(folder, "node_modules", ".bin", "oxlint");
-    try {
-      await stat(program);
-    } catch {
+    if (!(await isThere(program, this.logger))) {
       throw new LanguageServerRefusal(CLOSE.notInstalled, "not_installed");
     }
     return { start: async () => ({ program, args: ["--lsp"], cwd: folder, env: {} }) };
@@ -2400,7 +2391,10 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
           const { repository } = await this.repository(projectId);
           return repository.head(branch);
         });
-      } catch {
+      } catch (error) {
+        if (!(error instanceof NotFound)) {
+          this.logger.warn(`The branch ${branch} of ${projectId} is not read: ${messageOf(error)}`);
+        }
         return refusal(CLOSE.notFound, "no_workspace");
       }
       if (head === null) return refusal(CLOSE.notFound, "no_workspace");
@@ -2409,10 +2403,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         // Installed and still no TypeScript (the project has none): another install would not
         // change that. Failed: the person decides.
         // Unless the folder was swept since (`sweepInactive`): it has no dependencies again.
-        const swept = await stat(join(this.workFolder(projectId, branch), "node_modules")).then(
-          () => false,
-          () => true,
-        );
+        const modules = join(this.workFolder(projectId, branch), "node_modules");
+        const swept = !(await isThere(modules, this.logger));
         if (!failed && !swept) return refusal(CLOSE.notInstalled, "not_installed");
         if (failed && !retry) return refusal(CLOSE.installFailed, "install_failed");
       }
@@ -2448,7 +2440,10 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
         const names = await repository.changedNames(installed.commit!, head);
         return names.some((name) => MANIFESTS.test(name) || name === LOCKFILE);
       });
-    } catch {
+    } catch (error) {
+      if (!(error instanceof NotFound)) {
+        this.logger.warn(`The changes of ${projectId} are not compared: ${messageOf(error)}`);
+      }
       return false;
     }
   }
@@ -2462,9 +2457,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   /** The project's TypeScript 7, once its checks installed it in the folder of the branch. */
   private async typescriptServer(folder: string): Promise<ServerCommand> {
     const locate = join(folder, "node_modules", "@typescript", "native", "lib", "getExePath.js");
-    try {
-      await stat(locate);
-    } catch {
+    if (!(await isThere(locate, this.logger))) {
       throw new LanguageServerRefusal(CLOSE.notInstalled, "not_installed");
     }
     return {
@@ -2497,9 +2490,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     if (!kind?.languageServer || !kind.run) {
       throw new LanguageServerRefusal(CLOSE.notFound, "no_language_server");
     }
-    try {
-      await stat(join(appFolder, kind.run.built));
-    } catch {
+    if (!(await isThere(join(appFolder, kind.run.built), this.logger))) {
       throw new LanguageServerRefusal(CLOSE.notInstalled, "not_installed");
     }
     const [program, ...args] = kind.languageServer.command;
@@ -2549,11 +2540,7 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       // A project being deleted, or deleted since its workspace was seen, keeps no Dev.
       const gone = new NotFound("This project has no workspace", "no_workspace");
       if (this.closing.has(projectId)) throw gone;
-      try {
-        await stat(join(this.repositoryDir(projectId), "HEAD"));
-      } catch {
-        throw gone;
-      }
+      if (!(await isThere(join(this.repositoryDir(projectId), "HEAD"), this.logger))) throw gone;
       const others = (await this.devStore.list(this.unreadableDev)).filter(
         (entry) => entry.projectId !== projectId,
       );
@@ -3910,6 +3897,7 @@ function summaryOf(head: string, index: ProjectIndex, truncated: boolean) {
         oldVersionUses(index.elements).map(({ at: _at, ...use }) => [JSON.stringify(use), use]),
       ).values(),
     ],
+    permissionUses: index.permissionUses,
     truncated,
   };
 }

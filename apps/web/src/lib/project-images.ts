@@ -14,9 +14,6 @@ export function projectImageUrl(
     : undefined;
 }
 
-/** Why a file is not taken, before it is sent: the same limits as the server's. */
-export type ImageRefusal = "type" | "size";
-
 /**
  * The longest side an image keeps when it has to be reduced: a banner spans a wide page, an icon
  * is drawn at 64 px at most, doubled or more on a dense screen.

@@ -11,7 +11,6 @@ import {
 } from "@repo/element-index";
 import { PERMISSIONS_FILE, ROLES_FILE } from "@repo/extensions/adopt-roles";
 import {
-  answerFile,
   engineFiles,
   eventConstant,
   eventName,
@@ -26,13 +25,14 @@ import {
   lockSource,
   askedBy,
   catalogOf,
-  planInstallSet,
   planOverrides,
   planRemoveSet,
+  planServices,
   pluggedHooks,
   readLock,
   SDK_FOLDER,
 } from "@repo/extensions/apply";
+import { CHANGELOG, mentions, notesBetween, silentVersions } from "@repo/extensions/changelog";
 import {
   type Candidate,
   type Catalog,
@@ -43,11 +43,20 @@ import {
   resolveInstall,
 } from "@repo/extensions/dependencies";
 import { extensionSchema } from "@repo/extensions/extension";
+import { goneLabel } from "@repo/extensions/gone-names";
 import { messageText, saidOf } from "@repo/extensions/messages";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { type Plan, planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
 import { FORMER_RUNTIME_FILES } from "@repo/extensions/project-runtime";
 import { closedRows } from "@repo/extensions/removal-list";
+import {
+  answerersOf,
+  answerFile,
+  PROJECT_ANSWERS,
+  SERVICES,
+  servicesAskedBy,
+  unansweredIn,
+} from "@repo/extensions/services";
 import {
   ExtensionStore,
   type InstalledExtension,
@@ -62,13 +71,17 @@ import type {
   ExtensionRemoval,
   MovedAddresses,
   ProjectExtensions,
+  ProjectServices,
   RemoveProjectExtension,
+  ServiceName,
+  SetProjectServices,
   SetRouteOverrides,
 } from "@repo/schemas";
 
 import { type ApiEnv, ENV } from "#src/env";
 import { GitHub } from "#src/extensions/github";
 import { type Listed, MarketplaceService } from "#src/extensions/marketplace.service";
+import { planMerged } from "#src/extensions/plan-merged";
 import { planDefaultOf, planSettingsOf } from "#src/extensions/plan-settings";
 import { sdkFiles } from "#src/extensions/sdk-files";
 import { ApplicationsService } from "#src/projects/applications.service";
@@ -76,7 +89,7 @@ import { messageOf } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import type { ReadShown } from "#src/projects/branches/shown-files";
-import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-client";
+import { ExecutorClient, ExecutorError, ifMissing } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
 
@@ -85,6 +98,9 @@ import { globalPrefixOf } from "./global-prefix";
 import { type ProjectRoute, takenByProject } from "./taken-routes";
 
 export { planDefaultOf, planSettingsOf };
+
+/** A note past it is cut: a changelog is a few lines by version, and the preview is asked often. */
+const MAX_NOTE = 20_000;
 
 /** Why a module cannot be added: the API says it as `problem`, with the list of reasons. */
 export class ExtensionNotAdded extends ConflictException {
@@ -118,6 +134,19 @@ export class RoutesNotChanged extends ConflictException {
     super({
       statusCode: 409,
       problem: "routes_not_changed",
+      message,
+      problems,
+      said: saidOf(problems),
+    });
+  }
+}
+
+/** Why the services of a branch cannot be chosen so. */
+export class ServicesNotChanged extends ConflictException {
+  constructor(message: string, problems: string[]) {
+    super({
+      statusCode: 409,
+      problem: "services_not_changed",
       message,
       problems,
       said: saidOf(problems),
@@ -249,6 +278,8 @@ export class ProjectExtensionsService {
         providers: [],
         hooks: [],
         dependencies: [],
+        services: [],
+        updates: [],
         ...shared,
         problems: resolution.problems,
         said: saidOf([...resolution.problems, ...warnings]),
@@ -321,11 +352,131 @@ export class ProjectExtensionsService {
       dependencies: plan.operations.flatMap((each) =>
         each.op === "dependency" ? Object.keys(each.catalog) : [],
       ),
+      services: this.servicesOf(slug, result.lock, work.lock, set),
+      updates: this.updatesOf(result, work.lock, work.versions),
       ...shared,
       problems: result.problems,
       warnings: [...resolution.warnings, ...result.warnings],
       said: saidOf([...result.problems, ...resolution.warnings, ...result.warnings]),
     };
+  }
+
+  /**
+   * The updates that lose a name (#1970): what is gone, beside what the author says of each version
+   * gone through. Whether a name was renamed is theirs to say: the tool only finds it missing.
+   */
+  private updatesOf(
+    { gone, lock }: InstallResult,
+    now: Lock,
+    versions: ReadonlyMap<string, readonly string[]>,
+  ): ExtensionPreview["updates"] {
+    return gone.map(({ key, names }) => {
+      const from = now.extensions[key]!.version;
+      const { version: to, source } = lock.extensions[key]!;
+      const stored = this.store.find(key)!;
+      const { slug, docs } = stored.extension;
+      const changelog = readExtensionFile(stored, docs?.changelog ?? CHANGELOG) ?? "";
+      const notes = notesBetween(changelog, from, to);
+      return {
+        key,
+        name: stored.extension.name,
+        from,
+        to,
+        repository: source.repository,
+        gone: names.map(({ kind, table, name }) => ({ kind, table: table ?? null, name })),
+        notes: notes.map(({ version, date, text }) => ({
+          version,
+          date,
+          text: text.length > MAX_NOTE ? `${text.slice(0, MAX_NOTE)}…` : text,
+          names: names.filter((each) => mentions(text, each, slug)).map(goneLabel),
+        })),
+        silent: silentVersions(versions.get(key) ?? [], notes, from, to),
+      };
+    });
+  }
+
+  /** The services the extensions of a set ask for, as `lock` would have them; `now` is the branch. */
+  private servicesOf(
+    slug: string,
+    lock: Lock,
+    now: Lock,
+    set: ExtensionPreview["set"],
+  ): ExtensionPreview["services"] {
+    // The one asked for first, then those it brings; not those it leaves as they are.
+    const written = set.filter(({ key, action }) => key === slug || action !== "keep");
+    return written.toReversed().flatMap(({ key, name }) =>
+      servicesAskedBy(lock, key).map((service) => ({
+        extension: key,
+        extensionName: name,
+        service,
+        allowed: now.extensions[key]?.asks?.includes(service)
+          ? (now.extensions[key].allows ?? []).includes(service)
+          : null,
+        ...this.answersOf(lock, service),
+        unanswered: unansweredIn(lock, key, service),
+      })),
+    );
+  }
+
+  /** Who answers a service, and who can. */
+  private answersOf(lock: Lock, service: ServiceName) {
+    const named = (key: string) => ({
+      key,
+      name: key === PROJECT_ANSWERS ? null : this.nameOf(key),
+    });
+    const who = lock.services?.[service];
+    return {
+      who: who === undefined ? null : named(who),
+      options: answerersOf(lock, service).map(named),
+    };
+  }
+
+  /** The services the extensions of a branch ask for, who answers and who may use them (ADR 0104). */
+  async services(projectId: string, branch: string): Promise<ProjectServices> {
+    const { read } = await this.drafts.shown(projectId, branch);
+    const lock = await this.lockOf(projectId, branch, async (path) => (await read(path))?.content);
+    const services = SERVICES.flatMap((service) => {
+      const askedBy = Object.entries(lock.extensions).flatMap(([key, locked]) =>
+        servicesAskedBy(lock, key).includes(service)
+          ? [
+              {
+                key,
+                id: locked.id,
+                name: this.nameOf(key),
+                allowed: (locked.allows ?? []).includes(service),
+                unanswered: unansweredIn(lock, key, service),
+              },
+            ]
+          : [],
+      );
+      return askedBy.length === 0 ? [] : [{ service, ...this.answersOf(lock, service), askedBy }];
+    });
+    return { branch, services };
+  }
+
+  /**
+   * Chooses who answers the services of a branch and who may use them, as its drafts: the lock file,
+   * the lists of its applications, and the file to fill in where the code of the project answers.
+   */
+  async setServices(projectId: string, { branch, services, allow }: SetProjectServices) {
+    await this.branchCommits.refuseProtected(projectId, branch);
+    const shown = await this.drafts.shown(projectId, branch);
+    const reader = async (path: string) => (await shown.read(path))?.content;
+    const lock = await this.lockOf(projectId, branch, reader);
+    const apps = [...new Set(Object.values(lock.extensions).flatMap((locked) => locked.apps))];
+    const project = await this.projectFiles(projectId, branch, [], apps, reader);
+    const result = planServices({
+      ...(services ? { services } : {}),
+      ...(allow ? { allows: allow } : {}),
+      projectFile: (path) => project.get(path),
+      sdkFiles: sdkFiles(),
+    });
+    if (result.problems.length > 0) {
+      throw new ServicesNotChanged("The services cannot change so", result.problems);
+    }
+    const changes = await this.changed(projectId, branch, result.changes, reader);
+    const files = await this.toDrafts(projectId, branch, shown, changes);
+    return { branch, files, extensions: Object.keys(allow ?? {}) };
   }
 
   /**
@@ -889,8 +1040,9 @@ export class ProjectExtensionsService {
             // The list the tool writes, where the constant is made.
             .filter((path) => !path.endsWith("/src/extensions.ts"));
           found.set(constant, users.toSorted());
-        } catch {
+        } catch (error) {
           // Nothing is told: it is kept.
+          this.logger.warn(`The search for ${constant} failed: ${messageOf(error)}`);
         }
       }),
     );
@@ -939,7 +1091,11 @@ export class ProjectExtensionsService {
             content: change.content,
           });
           return { ...change, content };
-        } catch {
+        } catch (error) {
+          // Refused, the code cannot be formatted; else the executor failed.
+          if (!(error instanceof ExecutorError && error.statusCode < 500)) {
+            this.logger.warn(`${change.path} is not formatted: ${messageOf(error)}`);
+          }
           return change;
         }
       }),
@@ -963,7 +1119,7 @@ export class ProjectExtensionsService {
     const reader = async (path: string) => (await shown.read(path))?.content;
     const lock = await this.lockOf(projectId, body.branch, reader);
     const apps = await this.appsOf(projectId, body.apps);
-    const { catalog, sources } = await this.catalog();
+    const { catalog, sources, versions } = await this.catalog();
     const resolution = resolveInstall({
       root: extension,
       lock,
@@ -975,6 +1131,8 @@ export class ProjectExtensionsService {
     });
     const previous = lock.extensions[slug];
     const none = {
+      lock,
+      versions,
       resolution,
       settings,
       key,
@@ -1004,7 +1162,13 @@ export class ProjectExtensionsService {
     }
 
     const slugs = inputs.map(({ step }) => step.key);
-    const project = await this.projectFiles(projectId, body.branch, slugs, body.apps, reader);
+    // Choosing a service writes the files of every application with an extension, not only of those
+    // the person picked: unread, the file they filled in there would be taken for a missing one.
+    const inApps =
+      body.services || body.allow
+        ? [...body.apps, ...Object.values(lock.extensions).flatMap((locked) => locked.apps)]
+        : body.apps;
+    const project = await this.projectFiles(projectId, body.branch, slugs, inApps, reader);
     const installs: InstallInput[] = [];
     // The versions installed that could not be read: what the person changed cannot be told apart.
     const unread: string[] = [];
@@ -1047,8 +1211,17 @@ export class ProjectExtensionsService {
     const usedInProject = await this.packagesInUse(projectId, body.branch, lock, asked);
     const tableInProject = await this.projectTables(projectId, body.branch, lock, installs, reader);
     for (const install of installs) Object.assign(install, { usedInProject, tableInProject });
-    const result: InstallResult = planInstallSet(installs, {
-      allowDeclared: body.allowDeclared === true,
+    const { result, conflicts } = await planMerged({
+      installs,
+      project,
+      reader,
+      head: (path) => this.read(projectId, body.branch, path),
+      options: {
+        allowDeclared: body.allowDeclared === true,
+        ...(body.services ? { services: body.services } : {}),
+        ...(body.allow ? { allows: body.allow } : {}),
+      },
+      merge: (texts) => this.executor.mergeTexts(projectId, texts),
     });
     if (unread.length > 0) {
       result.problems.push(
@@ -1059,15 +1232,6 @@ export class ProjectExtensionsService {
       );
       // They announce the replacement this refusal prevents.
       result.warnings = [];
-    }
-    // Both the person and the new version changed these: merged as git does, in conflict markers
-    // where they touch the same lines, to solve in the editor before the branch is merged.
-    const conflicts: string[] = [];
-    for (const merge of result.merges) {
-      const merged = await this.executor.mergeTexts(projectId, merge);
-      if (merged.conflicts > 0) conflicts.push(merge.path);
-      const change = result.changes.find((each) => each.path === merge.path);
-      if (change) change.content = merged.content;
     }
     if (result.problems.length === 0) {
       for (const each of slugs) {
@@ -1125,16 +1289,23 @@ export class ProjectExtensionsService {
   private async catalog(): Promise<{
     catalog: Catalog;
     sources: Map<string, (version: string) => PendingImport["from"]>;
+    /** The versions the registry lists, by key. */
+    versions: Map<string, string[]>;
   }> {
     const listed = await this.marketplace.entries();
     const byId = new Map<string, Candidate[]>();
     const sources = new Map<string, (version: string) => PendingImport["from"]>();
+    const versions = new Map<string, string[]>();
     const verifiedIds = new Set<string>();
     for (const entry of listed) {
       if (entry.badges.some((badge) => badge === "official" || badge === "verified")) {
         verifiedIds.add(entry.id);
       }
       sources.set(entry.key, (version) => importOf(entry, version));
+      versions.set(
+        entry.key,
+        entry.versions.map(({ version }) => version),
+      );
     }
     const add = (candidate: Candidate) => {
       const list = byId.get(candidate.extension.id) ?? [];
@@ -1194,7 +1365,7 @@ export class ProjectExtensionsService {
           .map(([id]) => id),
       isVerified: (id) => verifiedIds.has(id),
     };
-    return { catalog, sources };
+    return { catalog, sources, versions };
   }
 
   /** The changes that make a difference to `branch`: the content as the editor formats it. */
@@ -1378,9 +1549,7 @@ export class ProjectExtensionsService {
       ),
       ...engineFiles(folders),
       // What the project answers itself: a file that is there is never written again.
-      ...[...folders].flatMap((folder) =>
-        Object.keys(lock.services ?? {}).map((service) => answerFile(folder, service)),
-      ),
+      ...[...folders].flatMap((folder) => SERVICES.map((service) => answerFile(folder, service))),
     ];
     const read = reader ?? ((path: string) => this.read(projectId, branch, path));
     const files = new Map<string, string>();

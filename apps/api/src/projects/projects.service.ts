@@ -5,6 +5,7 @@ import {
   applicationsTable,
   accountsTable,
   type Db,
+  type Tx,
   deploymentsTable,
   environmentsTable,
   projectImagesTable,
@@ -51,7 +52,6 @@ import { environmentOf, lockProject } from "#src/projects/project-rows";
 import { KeyVault } from "#src/projects/repository/key-vault";
 import { found, missing, refuse } from "#src/refusals";
 
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type DeploymentRow = typeof deploymentsTable.$inferSelect;
 
 /** What a form says an environment deploys of an application. */

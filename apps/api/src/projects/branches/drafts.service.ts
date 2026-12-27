@@ -26,6 +26,7 @@ import { messageOf } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { composeRenames } from "#src/projects/branches/column-renames";
 import { DraftCommitChecks } from "#src/projects/branches/draft-commit-checks.service";
+import { keptRuns } from "#src/projects/branches/kept-runs";
 import {
   LOCKFILE,
   PACKAGE_FILE,
@@ -1274,6 +1275,9 @@ export class DraftsService {
     // the commit adds another file under that folder, it holds nothing, and it went in all the
     // same (test of 2026-12-13, J41). Left out, its draft is given up with the others.
     const kept = rows.filter((row) => !holdsOnlyAFolder(row, rows));
+    const onBranch = (path: string) => this.textOnBranch(projectId, body.branch, path);
+    const runs = await keptRuns(onBranch, kept, this.logger);
+    const withRuns = new Set(runs.map((change) => change.path));
     const keepers = await this.gitkeepChanges(projectId, body.branch, kept);
     const result = await this.repositories.commit(projectId, {
       branch: body.branch,
@@ -1283,15 +1287,16 @@ export class DraftsService {
       // A text goes as the project formats it; the executor reads a text when nothing says
       // otherwise.
       changes: [
-        ...(await this.repositories.formatChanges(
-          projectId,
-          body.branch,
-          kept.map((row) => ({
-            path: row.path,
-            content: row.content,
-            ...(row.encoding === "base64" && { encoding: "base64" as const }),
-          })),
-        )),
+        ...(await this.repositories.formatChanges(projectId, body.branch, [
+          ...kept
+            .filter((row) => !withRuns.has(row.path))
+            .map((row) => ({
+              path: row.path,
+              content: row.content,
+              ...(row.encoding === "base64" && { encoding: "base64" as const }),
+            })),
+          ...runs,
+        ])),
         ...keepers,
       ],
     });
@@ -1304,11 +1309,14 @@ export class DraftsService {
     await this.branchCommits.follow(projectId, {
       branch: body.branch,
       commit: result.commit,
-      paths: rows.map((row) => row.path),
+      paths: [...new Set([...rows.map((row) => row.path), ...withRuns])],
       renames: rows.flatMap((row) => row.renames),
       lockfileChecked,
     });
-    return { ...result, committed: kept.map((row) => row.path).toSorted() };
+    return {
+      ...result,
+      committed: [...new Set([...kept.map((row) => row.path), ...withRuns])].toSorted(),
+    };
   }
 }
 

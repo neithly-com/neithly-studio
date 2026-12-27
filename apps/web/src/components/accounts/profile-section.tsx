@@ -86,10 +86,7 @@ function AvatarRow() {
           announce(t("profile.avatar.saved"));
           void reload();
         },
-        onError: (error) =>
-          setProblem(
-            t("profile.avatar.failed", { reason: errorMessage(error as unknown as Error) }),
-          ),
+        onError: (error) => setProblem(t("profile.avatar.failed", { reason: errorMessage(error) })),
       },
     );
   }
@@ -132,9 +129,7 @@ function AvatarRow() {
                   void reload();
                 },
                 onError: (error) =>
-                  setProblem(
-                    t("profile.avatar.failed", { reason: errorMessage(error as unknown as Error) }),
-                  ),
+                  setProblem(t("profile.avatar.failed", { reason: errorMessage(error) })),
               })
             }
           >

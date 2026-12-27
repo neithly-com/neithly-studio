@@ -172,12 +172,10 @@
   "activity": {
     "title": "Activité",
     "hint": "Vos connexions et les changements qui touchent à la façon de vous connecter. Un changement que vous n'avez pas fait ? Changez votre mot de passe.",
-    "adminHint": "Les connexions et changements sensibles de tous les comptes.",
     "loading": "Chargement de l'activité…",
     "failed": "L'activité n'a pas pu être lue.",
     "none": "Rien pour l'instant.",
     "by": "par {{name}}",
-    "unknownBrowser": "navigateur inconnu",
     "events": {
       "sign_in": "Connexion",
       "sign_in_refused": "Connexion refusée",

@@ -1,5 +1,5 @@
 import { connectionTestSchema, servesAdmin } from "@repo/schemas";
-import { AppWindow, CircleX, Server } from "lucide-react";
+import { CircleX } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -15,6 +15,7 @@ import { Input } from "#src/components/ui/input";
 import { Switch } from "#src/components/ui/switch";
 import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
+import { FAMILY_ICONS, FAMILY_LABELS } from "#src/lib/application-family";
 import { usePreference } from "#src/lib/preferences";
 import { useCanWrite } from "#src/lib/rights";
 import { PROBLEM, PROBLEM_SHORT } from "#src/lib/runs/runs";
@@ -284,7 +285,7 @@ export function useConnectionTests() {
         ? await testConnection(body)
         : [...new Set(checked.error.issues.map((issue) => issue.message))].join("\n");
     } catch (failure) {
-      result = errorMessage(failure as Error);
+      result = errorMessage(failure);
     }
     if (turns.current[key] === turn) {
       const at = new Date().toISOString();
@@ -442,7 +443,7 @@ export function DeploymentFields({
   const { t } = useTranslation("environments");
   const canWrite = useCanWrite();
   const id = useId();
-  const Icon = application.type === "web" ? AppWindow : Server;
+  const Icon = FAMILY_ICONS[application.type];
   const where = environmentName.trim() || t("form.thisEnvironment");
   const testing = test?.status === "testing";
   const done = test?.status === "done" ? test : undefined;
@@ -456,7 +457,7 @@ export function DeploymentFields({
         <Icon aria-hidden className="size-4 text-muted-foreground" />
         <span className="font-medium">{application.name}</span>
         <span className="font-mono text-xs text-muted-foreground">
-          {application.slug} · {application.type === "web" ? "Web" : "API"}
+          {application.slug} · {FAMILY_LABELS[application.type]}
         </span>
       </div>
       <SwitchRow

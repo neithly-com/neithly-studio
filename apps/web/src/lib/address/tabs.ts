@@ -29,8 +29,7 @@ export type ExtensionPageTab = (typeof EXTENSION_PAGE_TABS)[number];
 
 /** The tabs of the administration page (`/people`, whose address stays): who, then what they did. */
 export const ADMIN_TABS = ["people", "activity"] as const;
-export type AdminTab = (typeof ADMIN_TABS)[number];
 
 /** The tabs of the settings of a project, in their order (V2-reglages). */
-export const PROJECT_SETTINGS_TABS = ["general", "repository", "update"] as const;
+export const PROJECT_SETTINGS_TABS = ["general", "repository", "services", "update"] as const;
 export type ProjectSettingsTab = (typeof PROJECT_SETTINGS_TABS)[number];
