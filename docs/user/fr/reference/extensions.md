@@ -64,6 +64,7 @@ La même extension, avec des fonctions qui disent d'abord leur nom et donnent le
 | `table(nom, colonnes)`                            | `@neithly-com/sdk/table` | `defineTable`                                                                           |
 | `secret(colonne)`                                 | `@neithly-com/sdk/table` | `privateColumn`                                                                         |
 | `event(nom, contenu)`                             | `@neithly-com/sdk`       | Un événement, dans un fichier `*.event.ts` : voir plus bas                              |
+| `workflow(nom, { on }, handler)`                  | `@neithly-com/sdk`       | Un workflow, dans un fichier `*.workflow.ts` : voir plus bas                            |
 | `toggle(nom)`, `choice(nom, [...])`               | `@neithly-com/sdk`       | `setting.boolean`, `setting.choice`                                                     |
 | `text(nom)`, `number(nom)`, `generated(nom)`      | `@neithly-com/sdk`       | `setting.string`, `setting.number`, `setting.secret` ; la variable est nommée pour vous |
 
@@ -171,6 +172,39 @@ Le code du projet l'importe depuis la liste de ses extensions :
 ```ts
 import { stripePaymentReceivedEvent } from "#src/extensions";
 ```
+
+## Workflows
+
+Une extension apporte des workflows, que le moteur de l'application lance. Un workflow démarre sur un événement de l'extension, ou à une heure.
+
+```ts
+// src/thank-customer.workflow.ts
+import { workflow } from "@neithly-com/sdk";
+
+import paymentReceived from "./payment-received.event";
+import { sendReceipt } from "./receipts";
+
+export default workflow(
+  "Thank the customer",
+  { on: paymentReceived },
+  async ({ input, step, sleep }) => {
+    await step("Send the receipt", () => sendReceipt(input.orderId), { attempts: 3 });
+    await sleep("7d");
+  },
+);
+```
+
+> Elle demande `"engines": { "neithly-studio": ">=2026.12.27" }`, et liste ses workflows dans `permissions.workflows` : `["thank-customer"]`.
+
+- À la place de `on`, `{ every: "day at 8:00", timezone: "Europe/Paris" }` le démarre à une heure, en UTC sans `timezone`. Aussi `"minute"`, `"15 minutes"` (un diviseur de 60), `"hour"`, `"monday at 8:00"` et `"month on 1 at 8:00"`.
+- Un workflow qui démarre à une heure démarre tout seul une fois l'application déployée : la fenêtre qui ajoute l'extension le dit.
+- Après un redémarrage, le code repart du début et passe les étapes déjà faites. Ce qui agit à l'extérieur va dans une `step`, les [services du projet](extensions.md#services-du-projet) compris, et `db` aussi, qui lève une erreur ailleurs.
+- Le travail d'une étape reçoit `idempotencyKey`, la même à chaque essai : donnez-la au service que vous appelez.
+- Une étape est connue par son nom. Pour changer ce nom dans une nouvelle version, gardez l'ancienne clé à côté : `{ key: "send-the-receipt" }`.
+- `extension check` compare avec la version d'avant, lue dans votre historique git : il dit quelles étapes ont changé de clé, et la `key` à garder.
+- Vous n'écrivez aucune version : un run finit avec le code avec lequel il a démarré, même si l'extension est mise à jour entre-temps.
+- Le fichier d'un workflow fait 100 Ko au plus.
+- L'application a besoin du moteur de workflows : l'installation le dit quand elle ne l'a pas.
 
 ## Services du projet
 

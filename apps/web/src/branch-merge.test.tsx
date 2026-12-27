@@ -73,6 +73,8 @@ const previewOf = () => ({
   routes: [],
   env: [],
   providers: [],
+  events: [],
+  workflows: [],
   hooks: [],
   dependencies: [],
   set: [],

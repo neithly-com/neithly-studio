@@ -4,7 +4,9 @@ import { useTranslation } from "react-i18next";
 
 import { previewProjectExtension } from "#src/api/generated/api";
 import type { ExtensionItem, Project } from "#src/api/generated/api.schemas";
+import { AddressChanges } from "#src/components/extensions/address-changes";
 import { DependencySet } from "#src/components/extensions/dependency-set";
+import { BringsList } from "#src/components/extensions/extension-brings";
 import { useServerMessages } from "#src/components/extensions/server-messages";
 import {
   canWritePlan,
@@ -13,6 +15,7 @@ import {
   PlanWarnings,
 } from "#src/components/extensions/settings/plan-notices";
 import { SettingsLoss } from "#src/components/extensions/updates/gone-names";
+import { useBringsOf } from "#src/components/extensions/what-it-brings";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 
 type Body = Parameters<typeof previewProjectExtension>[2];
@@ -83,6 +86,7 @@ export function PlanSaid({
 }) {
   const { t } = useTranslation("extensions");
   const { refusal } = useServerMessages();
+  const kindsOf = useBringsOf();
   if (shown === undefined) {
     if (error === undefined) return null;
     return (
@@ -93,6 +97,11 @@ export function PlanSaid({
       </p>
     );
   }
+  // The files and the rest are counted below: a workflow says here what starts it.
+  const startsAdded = kindsOf({
+    ...shown,
+    workflows: shown.workflows.filter((each) => each.added),
+  }).filter((kind) => kind.id === "workflows" && kind.items.length > 0);
   return (
     <div className="flex flex-col gap-2 text-sm empty:hidden">
       <SettingsLoss updates={shown.updates} />
@@ -102,6 +111,8 @@ export function PlanSaid({
       )}
       <PlanProblems preview={shown} extensionName={extensionName} />
       <PlanConflicts preview={shown} />
+      {startsAdded.length > 0 && <BringsList kinds={startsAdded} />}
+      <AddressChanges changes={shown.addressChanges} prefix={shown.globalPrefix} cause="settings" />
       <PlanWarnings preview={shown} extensionName={extensionName} />
     </div>
   );

@@ -22,6 +22,7 @@ import {
   project as base,
   signedIn,
 } from "#src/test-fixtures";
+import { emptyPreview } from "#src/test-preview";
 import { mockApi, renderApp } from "#src/testing";
 
 const STRIPE = "acme--stripe";
@@ -134,33 +135,11 @@ beforeEach(async () => {
 
 /** A plan with nothing to say but what is `given`. */
 const planOf = (given: Partial<ExtensionPreview>): ExtensionPreview => ({
-  globalPrefix: null,
-  baseAddress: null,
-  addressChanges: [],
-  tableTypes: [],
-  takenRoutes: [],
+  ...emptyPreview,
   plan: "test=true",
   settings: { test: true },
-  installed: null,
-  conflicts: [],
   files: [{ path: `packages/${STRIPE}/src/pay.ts`, change: "added" }],
   tables: ["stripe_payments"],
-  renamable: [],
-  routes: [],
-  env: [],
-  providers: [],
-  hooks: [],
-  dependencies: [],
-  services: [],
-  updates: [],
-  set: [],
-  choices: [],
-  satisfied: [],
-  declaredConflicts: [],
-  adaptations: [],
-  problems: [],
-  warnings: [],
-  said: [],
   ...given,
 });
 

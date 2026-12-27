@@ -89,8 +89,8 @@ type PullRequest = { number: number; head: { sha: string }; base: { ref: string 
 /**
  * How long to wait before asking again, when GitHub refuses a request for want of quota; none when
  * the refusal is of another kind, or when the quota comes back later than `limit`: the job then
- * ends in error, with the time to run it again, rather than hold a runner for most of an hour.
- * The token of a workflow has 1 000 requests an hour for the whole repository, all runs together.
+ * ends in error, with the time to run it again. The caller says how long it may hold a runner.
+ * The token of a workflow has 5 000 requests an hour for the whole repository, all runs together.
  */
 export function waitForQuota(
   response: { status: number; headers: { get(name: string): string | null } },
@@ -116,24 +116,44 @@ export function quotaResets(headers: { get(name: string): string | null }) {
   return "";
 }
 
-async function github<T>(path: string, init: RequestInit = {}) {
+/**
+ * The quota comes back every hour. This job waits for it: one that gave up left an approved pull
+ * request blocked, and the queue behind it, until someone ran it again. Nothing is written
+ * meanwhile, so what waits is not approved.
+ */
+const UNTIL_RESET = 61 * 60_000;
+
+/** How many times this run waited: what was read before a wait is too old to write a status from. */
+let waits = 0;
+
+/** Sends a request once. Nothing comes back when the quota was used up: it has waited, ask again. */
+async function send(path: string, init: RequestInit = {}, mayWait = true) {
+  const response = await fetch(`https://api.github.com/${path}`, {
+    ...init,
+    headers: {
+      authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+      accept: "application/vnd.github+json",
+      "content-type": "application/json",
+    },
+  });
+  if (response.ok) return response;
+  const text = await response.text();
+  const wait = mayWait ? waitForQuota(response, text, Date.now(), UNTIL_RESET) : undefined;
+  if (wait === undefined) {
+    throw new Error(`GitHub ${path}: ${response.status} ${text}${quotaResets(response.headers)}`);
+  }
+  console.log(`Quota of the API used up: waiting ${Math.ceil(wait / 1000)} s.`);
+  waits++;
+  // The rights are as old as the reviews.
+  permissions.clear();
+  await new Promise((resolve) => setTimeout(resolve, wait));
+  return undefined;
+}
+
+async function github<T>(path: string) {
   for (let attempt = 0; ; attempt++) {
-    const response = await fetch(`https://api.github.com/${path}`, {
-      ...init,
-      headers: {
-        authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
-        accept: "application/vnd.github+json",
-        "content-type": "application/json",
-      },
-    });
-    if (response.ok) return (await response.json()) as T;
-    const text = await response.text();
-    const wait = waitForQuota(response, text, Date.now());
-    if (wait === undefined || attempt >= 3) {
-      throw new Error(`GitHub ${path}: ${response.status} ${text}${quotaResets(response.headers)}`);
-    }
-    console.log(`Quota of the API used up: waiting ${Math.ceil(wait / 1000)} s.`);
-    await new Promise((resolve) => setTimeout(resolve, wait));
+    const response = await send(path, {}, attempt < 3);
+    if (response) return (await response.json()) as T;
   }
 }
 
@@ -173,11 +193,14 @@ async function trustedAmong(repository: string, logins: ReadonlySet<string>) {
 /**
  * Writes the status of a pull request on its last commit, or on the one the queue tests. It reads
  * again after it writes, until nothing is left to write: a review posted meanwhile has a run of its
- * own, whose status this one may have replaced with an older verdict.
+ * own, whose status this one may have replaced with an older verdict. For the same reason it writes
+ * nothing from what it read before a wait for the quota: a refusal may have come in that hour, and
+ * the queue would merge on the approval it replaced.
  */
 export async function report(repository: string, pull: PullRequest, queued?: string) {
   const commit = queued ?? pull.head.sha;
   for (let attempt = 0; attempt < 5; attempt++) {
+    const waitsBefore = waits;
     const reviews = (await all<Review>(`repos/${repository}/pulls/${pull.number}/reviews`)).filter(
       (review) => review.commit_id === pull.head.sha && verdictOf(review) !== undefined,
     );
@@ -187,13 +210,15 @@ export async function report(repository: string, pull: PullRequest, queued?: str
     const { statuses } = await github<{ statuses: { context: string; state: string }[] }>(
       `repos/${repository}/commits/${commit}/status?per_page=100`,
     );
+    if (waits !== waitsBefore) continue;
     const current = statuses.find((status) => status.context === CONTEXT)?.state;
     const status = statusToWrite(verdict, current, queued !== undefined);
     console.log(
       `#${pull.number} ${commit}: ${verdict ?? "no verdict"}, ${status?.state ?? "kept"}`,
     );
     if (!status) return;
-    await github(`repos/${repository}/statuses/${commit}`, {
+    // Refused for the quota, it is not sent again: the next turn reads the reviews first.
+    await send(`repos/${repository}/statuses/${commit}`, {
       method: "POST",
       body: JSON.stringify({ ...status, context: CONTEXT }),
     });

@@ -32,6 +32,7 @@ import {
   runsLink,
 } from "#src/lib/links";
 import { accentOf } from "#src/lib/ui/appearance";
+import { useInView } from "#src/lib/ui/in-view";
 import { cn } from "#src/lib/utils";
 
 /** The projects under one heading; `name` is `null` for those of no group, absent with no group. */
@@ -276,11 +277,14 @@ function Nothing({ label }: { label: string }) {
 function StateLink({ project, environment }: { project: Project; environment: Environment }) {
   const { t } = useTranslation(["projects", "common"]);
   const ids = placeOf(project, environment);
-  const health = useEnvironmentHealth(ids);
+  // Only a row on screen reads its state: a list of 200 projects made 800 reads at its opening.
+  const [watch, inView] = useInView<HTMLAnchorElement>();
+  const health = useEnvironmentHealth(ids, inView);
   const deploying = useDeploying(
     project.id,
     environment,
     !health.isError && outageOf(health.data, false) !== undefined,
+    inView,
   );
   const summary = summaryOf(health.data, health.isError, deploying);
   const label = t("common:labelled", { label: environment.name, text: summary.text });
@@ -322,6 +326,7 @@ function StateLink({ project, environment }: { project: Project; environment: En
     <Tooltip content={label}>
       <Link
         {...overviewLink(ids)}
+        ref={watch}
         className="inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-md outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
       >
         {/* Its column names it from 64rem; below, the cell does. */}

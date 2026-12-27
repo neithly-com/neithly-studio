@@ -25,6 +25,7 @@ import {
   typedProject,
 } from "#src/components/table-types/fixture";
 import { MAIN_API, project } from "#src/test-fixtures";
+import { emptyPreview } from "#src/test-preview";
 import { mockApi, renderApp } from "#src/testing";
 
 const worker = mockApi(getListProjectsMockHandler({ projects: [project] }));
@@ -56,28 +57,9 @@ const extensionOf = ({ key, name }: typeof BASIC): ExtensionItem => ({
   banner: null,
 });
 const preview = {
+  ...emptyPreview,
   plan: "",
-  settings: {},
-  installed: null,
-  conflicts: [],
   files: [{ path: "packages/db/src/table-types.ts", change: "added" }],
-  tables: [],
-  baseAddress: null,
-  takenRoutes: [],
-  globalPrefix: null,
-  addressChanges: [],
-  renamable: [],
-  routes: [],
-  env: [],
-  providers: [],
-  hooks: [],
-  dependencies: [],
-  set: [],
-  choices: [],
-  satisfied: [],
-  declaredConflicts: [],
-  adaptations: [],
-  warnings: [],
 };
 
 beforeEach(async () => {
