@@ -1926,6 +1926,26 @@ export const clientsTable = snakeCase.table("clients", {
     expect(kept).toContain("references(() => clientsTable.id");
     expect(kept).toContain("references(() => groupsTable.id");
   });
+
+  it("goes with what it asked before a change of its settings, which its lock no longer says", async () => {
+    const files = await added();
+    const lock = JSON.parse(files[LOCK_FILE]!) as { extensions: Record<string, object> };
+    const {
+      types: _,
+      people: __,
+      ...asksNothing
+    } = lock.extensions["alice--teams"] as {
+      types?: unknown;
+      people?: unknown;
+    };
+    files[LOCK_FILE] = JSON.stringify({ ...lock, extensions: { "alice--teams": asksNothing } });
+    const { extensions, commits } = service(files);
+    const removal = { branch: "main", deleteTables: true, withDependants: false };
+    await extensions.remove("p", "alice--teams", { ...removal, confirm: "alice--teams" });
+    const types = commits[0]!.changes.find(({ path }) => path === TYPES)?.content;
+    expect(types).toContain("clientsTable");
+    expect(types).not.toContain("alice--teams");
+  });
 });
 
 describe("an extension that asks for a service the project answers (ADR 0104)", () => {

@@ -205,11 +205,18 @@ export function matchInstalled(
 
 const asMessage = (problem: MatchProblem): Message => problem;
 
-/** The types of the project without what the extensions `keys` asked, once they are gone. */
-export function withoutMatches(branch: Files, keys: readonly string[]) {
-  const text = branch.get(TABLE_TYPES_PATH);
+/**
+ * The types of the project without what the extensions `keys` asked, once they are gone. Whatever the
+ * lock says they ask now: a change of their settings may have left what they asked before.
+ */
+export async function withoutMatches(
+  read: (path: string) => Promise<string | undefined>,
+  keys: readonly string[],
+) {
+  const text = await read(TABLE_TYPES_PATH);
   if (text === undefined) return [];
-  return [{ path: TABLE_TYPES_PATH, content: keys.reduce(withoutExtension, text) }];
+  const content = keys.reduce(withoutExtension, text);
+  return content === text ? [] : [{ path: TABLE_TYPES_PATH, content }];
 }
 
 /** The foreign keys of the project for the tables an extension leaves (`RemoveInput.realLinks`). */
