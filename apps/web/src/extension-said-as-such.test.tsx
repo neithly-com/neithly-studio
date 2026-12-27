@@ -144,7 +144,11 @@ describe("an extension the project already has", () => {
   });
 
   it("is not counted among those an add brings", async () => {
-    const set = [step("acme--rights", "Rights", "keep"), step(ORDERS, "Orders", "add")];
+    const set = [
+      step("acme--rights", "Rights", "keep"),
+      step("acme--files", "Files", "update"),
+      step(ORDERS, "Orders", "add"),
+    ];
     worker.use(
       http.post("*/projects/:projectId/extensions/:id/preview", () =>
         HttpResponse.json({ ...preview, installed: null, set }),
