@@ -481,7 +481,8 @@ function EnvironmentHead({
           <Tag
             tone={toneOf(look)}
             icon={outage && OUTAGE_TAG_ICONS[outage.kind]}
-            className="min-w-0 [&>span]:line-clamp-1 [&>span]:break-all [&>span]:whitespace-normal!"
+            clamp
+            className="min-w-0"
           >
             {look.short}
             {detail !== look.short && <span className="sr-only">{` : ${detail}`}</span>}

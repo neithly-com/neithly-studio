@@ -28,6 +28,7 @@ export function Tag({
   tone = "neutral",
   mono = false,
   icon: Icon,
+  clamp = false,
   className,
   children,
   ...rest
@@ -36,6 +37,12 @@ export function Tag({
   /** What comes from the code (a version, a path, an identifier, an enum value). */
   mono?: boolean;
   icon?: ComponentType<SVGProps<SVGSVGElement>>;
+  /**
+   * For a Tag in a column that must not widen: the text is cut to one line anywhere, with no
+   * ellipsis. `truncate` cannot wrap, so its minimum width would grow the column and scroll the
+   * table (#2196).
+   */
+  clamp?: boolean;
   /** Placement (margin, `shrink-0`), not the form. */
   className?: string;
   children: ReactNode;
@@ -53,7 +60,7 @@ export function Tag({
       {Icon && <Icon aria-hidden className="size-3 shrink-0" />}
       <CutText
         title={typeof children === "string" ? children : undefined}
-        className="min-w-0 truncate"
+        className={clamp ? "line-clamp-1 min-w-0 break-all" : "min-w-0 truncate"}
       >
         {children}
       </CutText>
