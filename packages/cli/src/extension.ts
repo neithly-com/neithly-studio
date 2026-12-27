@@ -10,6 +10,7 @@ import { checkExtension, compareVersions, type ImageInfo, readImage } from "@rep
 import { manifestOf } from "@repo/extensions/manifest";
 
 import { isShallow, previousVersion } from "#src/previous-version";
+import { broughtVersions } from "#src/sharing/brought";
 
 /**
  * `neithly-studio extension build | check` (ADR 0051): what an author of an extension runs in its
@@ -153,7 +154,7 @@ async function syncManifest(
   } catch {
     return undefined;
   }
-  const manifest = manifestOf(definition, files, plans, written);
+  const manifest = manifestOf(definition, files, plans, written, await broughtVersions(folder));
   if (JSON.stringify(manifest) === JSON.stringify(written)) return undefined;
   await writeFile(join(folder, "extension.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   const sameSettings =
