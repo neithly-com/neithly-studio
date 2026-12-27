@@ -37,7 +37,8 @@ export const lockedRoutes = (
  * gave included: the first one mounted would answer, and the other never.
  */
 export function takenRoutes(lock: Lock, key: string) {
-  const own = lock.extensions[key]!;
+  const own = lock.extensions[key];
+  if (own === undefined) return [];
   const answered = (locked: LockedExtension) =>
     locked.routes.map(({ method, path }) => {
       const now = addressOf(locked, locked.overrides[`${method} ${path}`]?.path ?? path);

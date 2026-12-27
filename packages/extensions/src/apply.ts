@@ -10,6 +10,7 @@ import {
 import { askedBefore, askedBy, catalogEntries, catalogOf, withCatalog } from "./catalog";
 import { type Change, Changes, lockSource, saveLock } from "./changes";
 import { dependantsOf, lockProblems } from "./dependencies";
+import { elementsOff, withoutElements } from "./elements";
 import { brokenEvent, eventFileProblem, eventName } from "./event-files";
 import type { Extension } from "./extension";
 import {
@@ -46,6 +47,7 @@ import { type Plan, planKey } from "./plan";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { addressOf, lockedRoutes, takenRoutes } from "./route-address";
 import { carryOverrides, type DroppedRoute } from "./route-overrides";
+import { withExtensionsExport } from "./schema-export";
 import { readLocales, sayIn, type Words } from "./screens";
 import { answerFile, answerTemplate, PROJECT_ANSWERS, SERVICES, unanswered } from "./services";
 import { asInstalled, databaseNames, isShortWriting } from "./short-writing";
@@ -160,6 +162,11 @@ export type InstallInput = {
    * project's to choose. Unknown means it does. The other extensions are read from the project.
    */
   usedInProject?: (name: string) => boolean;
+  /**
+   * The elements turned off (`elements.ts`). Absent keeps what the lock says, as an update does; an
+   * empty list turns them all on again.
+   */
+  off?: readonly string[];
   /** The file of the project that declares a table of this name, but those of the extensions. */
   tableInProject?: (name: string) => string | undefined;
   /** What the extensions written with this one ask for, by key: they change version together. */
@@ -416,7 +423,7 @@ function baseOf(base: string | undefined, problems: string[]) {
 
 /** What installing `input.extension` writes, or why it cannot. */
 export function planInstall(input: InstallInput): InstallResult {
-  const { extension, plan, apps, settings } = input;
+  const { extension, apps, settings } = input;
   // Its package and its entry in the lock go by its owner and its name (`owner--name`).
   const slug = extension.key;
   const problems: string[] = [];
@@ -440,6 +447,15 @@ export function planInstall(input: InstallInput): InstallResult {
     problems.push(`${folder} is already in the project, and is not ${extension.id}`);
   }
   if (apps.length === 0) problems.push("Choose at least one application");
+  const chosen = elementsOff({
+    plan: input.plan,
+    extension,
+    asked: input.off,
+    kept: previous?.off,
+  });
+  problems.push(...chosen.problems);
+  const off = chosen.off;
+  const plan = withoutElements(input.plan, off);
   for (const app of apps) {
     if (!(extension.targets ?? []).includes(app.kind)) {
       problems.push(
@@ -744,8 +760,7 @@ export function planInstall(input: InstallInput): InstallResult {
       problems.push(messageText({ code: "noDatabase" }));
     } else {
       if (tables.length > 0 && !schema.includes(`from "./extensions"`)) {
-        const separator = schema === "" || schema.endsWith("\n") ? "" : "\n";
-        changes.set(schemaPath, `${schema}${separator}export * from "./extensions";\n`);
+        changes.set(schemaPath, withExtensionsExport(schema));
       }
       const dbManifest = changes.get("packages/db/package.json");
       if (dbManifest !== undefined) {
@@ -853,6 +868,7 @@ export function planInstall(input: InstallInput): InstallResult {
     version: extension.version,
     settings,
     plan: planKey(plan.settings),
+    ...(off.size > 0 ? { off: [...off].sort() } : {}),
     apps: appFolders,
     source: input.source,
     files,
