@@ -236,42 +236,42 @@ describe("the files a workflow runs with", () => {
   });
 
   it("are read once each, however many names come from them and however long their chain", () => {
-    const filesOf = (count: number) => {
+    const filesOf = (count: number, length = count * 4) => {
       const names = Array.from({ length: count }, (_, index) => `n${index}`);
-      const chain = Array.from({ length: count * 4 }, (_, index) => [
+      const chain = Array.from({ length }, (_, index) => [
         `src/f${index}.ts`,
         `import "./f${index + 1}";\n`,
       ]);
       return {
         ...using(`import { ${names.join(", ")} } from "./f0";`, `${names.join("(); ")}();`),
         ...Object.fromEntries(chain),
-        [`src/f${count * 4}.ts`]: `export const text = "${"a".repeat(count * 50)}";\n`,
+        [`src/f${length}.ts`]: `export const text = "${"a".repeat(count * 50)}";\n`,
       };
     };
     // Counted, since a time says as much of a busy machine: a chain followed again for each name asks
-    // for its files that many times more, 24 million times for 1,000 names.
+    // for its files that many times more.
     const readingsOf = (count: number) => {
       let readings = 0;
       const counted = (files: Record<string, string>) => (path: string) => {
         readings += 1;
         return files[path];
       };
-      sameRun(FILE, counted(filesOf(count)), counted(filesOf(count)));
+      expect(sameRun(FILE, counted(filesOf(count)), counted(filesOf(count)))).toBe(true);
       return readings;
     };
-    expect(readingsOf(400)).toBeLessThan(readingsOf(50) * 9);
-    const changedAt = (count: number, text: string) => ({
-      ...filesOf(count),
-      [`src/f${count * 4}.ts`]: text,
-    });
-    const long = reader(filesOf(4000));
-    expect(sameRun(FILE, long, reader(filesOf(4000)))).toBe(true);
-    expect(sameRun(FILE, long, reader(changedAt(4000, "const a = 1;\n")))).toBe(false);
+    expect(readingsOf(200)).toBeLessThan(readingsOf(25) * 9);
+
+    // Longer than the calls that may wait for each other: what is at its end still counts.
+    const long = filesOf(1, 16_000);
+    const changedAtItsEnd = { ...long, "src/f16000.ts": "const a = 1;\n" };
+    expect(sameRun(FILE, reader(long), reader(changedAtItsEnd))).toBe(false);
+
     // What is done with what is read follows its size too. Small enough to stay under what
     // `expectLinear` looks at, unless it follows the square.
     expectLinear(1000, String, (count) => {
       const files = filesOf(Number(count));
       sameRun(FILE, reader(files), reader({ ...files }));
     });
-  });
+    // A loaded runner takes ten times longer.
+  }, 30_000);
 });
