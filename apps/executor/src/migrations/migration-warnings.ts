@@ -90,7 +90,7 @@ const ALTER_TABLE = new RegExp(
 );
 /** What an action of `ALTER TABLE` does that touches no row: nothing to say of it. */
 const HARMLESS_ACTION =
-  /^(?:ADD\s+(?:CONSTRAINT|PRIMARY|FOREIGN|EXCLUDE)\b|DROP\s+CONSTRAINT\b|RENAME\b|OWNER\s+TO\b|SET\s+SCHEMA\b|(?:ENABLE|DISABLE|FORCE|NO\s+FORCE)\s+ROW\b|VALIDATE\s+CONSTRAINT\b|ALTER\s+(?:COLUMN\s+)?\S+\s+(?:DROP\s+(?:NOT\s+NULL|DEFAULT|IDENTITY|EXPRESSION)|SET\s+(?:DEFAULT|STATISTICS|STORAGE|COMPRESSION)|ADD\s+GENERATED)\b)/i;
+  /^(?:ADD\s+(?:CONSTRAINT|PRIMARY|FOREIGN|EXCLUDE)\b|DROP\s+CONSTRAINT\b|RENAME\b|OWNER\s+TO\b|(?:ENABLE|DISABLE|FORCE|NO\s+FORCE)\s+ROW\b|VALIDATE\s+CONSTRAINT\b|ALTER\s+(?:COLUMN\s+)?\S+\s+(?:DROP\s+(?:NOT\s+NULL|DEFAULT|IDENTITY|EXPRESSION)|SET\s+(?:DEFAULT|STATISTICS|STORAGE|COMPRESSION)|ADD\s+GENERATED)\b)/i;
 
 /**
  * Rows the migration rewrites: a value given to those that have none, a foreign key's orphans
@@ -154,17 +154,41 @@ function splitOutside(text: string, separator: string) {
   return parts.map((part) => part.trim()).filter((part) => part !== "");
 }
 
+/**
+ * The text without its comments, `-- to the end of the line` and `/* … *\/`, read outside quotes and
+ * dollar quotes: a comment may hold an apostrophe, and a comment inside a statement may cut a name
+ * (`wf/**\/.runs`), which a reader of the statement must see whole. A comment becomes a space.
+ */
+function withoutComments(text: string) {
+  let out = "";
+  for (let at = 0; at < text.length;) {
+    const char = text[at]!;
+    const quoted =
+      char === "'" || char === '"' ? char : /^\$[A-Za-z_]*\$/.exec(text.slice(at))?.[0];
+    if (quoted !== undefined) {
+      const end = text.indexOf(quoted, at + quoted.length);
+      const next = end === -1 ? text.length : end + quoted.length;
+      out += text.slice(at, next);
+      at = next;
+    } else if (text.startsWith("--", at)) {
+      const end = text.indexOf("\n", at);
+      at = end === -1 ? text.length : end;
+      out += " ";
+    } else if (text.startsWith("/*", at)) {
+      const end = text.indexOf("*/", at + 2);
+      at = end === -1 ? text.length : end + 2;
+      out += " ";
+    } else {
+      out += char;
+      at++;
+    }
+  }
+  return out;
+}
+
 /** The statements of a migration, without its comments: drizzle-kit breaks between two. */
 function statementsOf(sql: string) {
-  return sql.split(BREAKPOINT).flatMap((part) =>
-    splitOutside(
-      part
-        .split(/\r?\n/)
-        .filter((line) => !line.trim().startsWith("--"))
-        .join("\n"),
-      ";",
-    ),
-  );
+  return sql.split(BREAKPOINT).flatMap((part) => splitOutside(withoutComments(part), ";"));
 }
 
 /** A statement to read, its `ALTER TABLE` taken apart: the table, and each action. */
@@ -299,8 +323,10 @@ export function migrationWarnings(path: string, sql: string): MigrationWarning[]
  * rows removed, its schema moved. Read anywhere in a statement, a `DO` block or an `EXECUTE`
  * string included, since a person who writes SQL by hand may write it any way.
  */
-const ENGINE_VERB = /\b(?:DROP\s+(?:SCHEMA|TABLE)|TRUNCATE|DELETE\s+FROM|ALTER\s+SCHEMA)\b/i;
-const ENGINE_NAME = /(?<![\w$])"?wf"?\s*\.|\bSCHEMA\s+(?:IF\s+EXISTS\s+)?"?wf"?(?![\w$])/i;
+const ENGINE_VERB =
+  /\b(?:DROP\s+(?:SCHEMA|TABLE)|TRUNCATE|DELETE\s+FROM|ALTER\s+SCHEMA|SET\s+SCHEMA|RENAME\s+TO)\b|\bsearch_path\b/i;
+const ENGINE_NAME =
+  /(?<![\w$])"?wf"?\s*\.|\bSCHEMA\s+(?:IF\s+EXISTS\s+)?"?wf"?(?![\w$])|\bsearch_path\b[^;]*(?<![\w$])"?wf"?(?![\w$])/i;
 
 /**
  * The statements of a migration the tool wrote that remove the workflow engine (its runs, its

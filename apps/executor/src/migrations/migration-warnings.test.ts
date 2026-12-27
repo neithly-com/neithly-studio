@@ -328,6 +328,30 @@ describe("the warnings of a migration written by hand", () => {
   });
 });
 
+describe("the comments of a migration written by hand", () => {
+  it("are not statements, and an apostrophe in one hides nothing after it", () => {
+    expect(
+      migrationWarnings(
+        PATH,
+        [
+          'CREATE INDEX "a" ON "orders" ("total"); -- done, it\'s fast',
+          "/* a note, with a ' and a ; */ TRUNCATE orders; -- it's gone",
+          "DROP TABLE drafts; /* last */",
+        ].join("\n"),
+      ),
+    ).toEqual([
+      { kind: "rows_deleted", path: PATH, table: "orders" },
+      { kind: "drop_table", path: PATH, table: "drafts" },
+    ]);
+  });
+
+  it("keep their text when it is in a string", () => {
+    expect(
+      migrationWarnings(PATH, "INSERT INTO t (a) VALUES ('-- not a comment'); DROP TABLE t;"),
+    ).toEqual([{ kind: "drop_table", path: PATH, table: "t" }]);
+  });
+});
+
 describe("the statements that remove the workflow engine, however they are written", () => {
   it.each([
     'DROP SCHEMA "wf" CASCADE;',
@@ -339,6 +363,10 @@ describe("the statements that remove the workflow engine, however they are writt
     'ALTER SCHEMA "wf" RENAME TO old;',
     'DO $$ BEGIN DROP TABLE "wf"."runs"; END $$;',
     "EXECUTE 'truncate wf.runs';",
+    "DROP TABLE wf/**/.runs;",
+    'ALTER TABLE "wf"."runs" SET SCHEMA public;',
+    "ALTER TABLE wf.runs RENAME TO old_runs;",
+    "SET search_path = wf, public;",
   ])("refuse %s", (sql) => {
     expect(engineDrops(sql)).toHaveLength(1);
   });
