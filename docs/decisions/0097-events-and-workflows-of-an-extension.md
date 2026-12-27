@@ -139,6 +139,37 @@ flowchart LR
 - **The engine side** refuses a field the workflow does not declare, a workflow that runs one at a time, `sleep`
   and `waitFor`; it runs the call in a savepoint, and writes nothing in `wf`.
 
+### Turning off an element
+
+The developer turns off, one by one, the workflows, events, tables, routes, variables and files an extension brings,
+at the add and at each update (owner, 26 December 2026; the screens are in #2069).
+
+```mermaid
+flowchart LR
+  classDef same fill:#f3f4f6,stroke:#8c959f,color:#1f2328
+  classDef added fill:#dcf5e3,stroke:#1a7f37,color:#1f2328
+  plans["plans/&lt;key&gt;.json<br/>(one per combination<br/>of plan settings)"]:::same --> filter["The tool leaves out<br/>the elements that are off"]:::added
+  lock["Lock: off = [ids]"]:::added --> filter
+  filter --> written["Files, variables, lists<br/>of the application"]:::same
+```
+
+- **An element has an id**, made by the tool from the plan (`table:<name>`, `route:<METHOD> <path>`,
+  `workflow:<file>`, `event:<file>`, `env:<NAME>`, `file:<path>`), a file being an element only when no other
+  operation names it. `elements.ts` lists them and leaves the ones that are off out of the plan.
+- **The lock keeps the elements that are off, not the active ones**: one that a later version adds arrives on, one it
+  drops is forgotten. It records them in `off` and goes to version 11, which a tool from before refuses rather than drop.
+- **It is not a plan setting.** The plans are written for each combination of the settings (at most 32): a choice per
+  element would multiply them.
+- **Everything is locked until the author says `optional`** in `extension.json`, by id: the tool cannot tell what the
+  code of the extension needs, and a file that imports a table breaks the build without it. `check` refuses an id no
+  plan has. A workflow an operation `call` runs is locked by the tool, which knows it. An update that makes an element
+  required again turns it back on; asking to turn off a locked or unknown element is refused, with the reason.
+- **An event is locked for now.** It is to be always turnable off, the file staying so the code still builds and
+  `emit` of an event that is off doing nothing (the engine refuses an event it does not know, in three places): that
+  is a task of its own, and the switch of an event waits for it.
+- **Left for later tasks**: the links between elements (turning off a route turns off the file and the variable that
+  only it used), turning off a table already created while keeping its data, and the screens.
+
 ### How they reach the engine
 
 The tool writes them in `src/extensions.ts` of the application, the file it owns whole:
