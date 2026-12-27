@@ -117,6 +117,38 @@ describe("the branches read from the files of the repository", () => {
     expect(await readDefaultBranch(dir)).toBe("main");
   });
 
+  it("loses no branch while git packs the refs and moves them", async () => {
+    const base = await outsideCommit({ "a.txt": "a" });
+    const names = Array.from({ length: 120 }, (_, index) => `race/b${index}`);
+    for (const name of names) await git(["update-ref", `refs/heads/${name}`, base]);
+    // Readers run while `pack-refs --prune` and `update-ref` rewrite the same refs.
+    const state = { working: true };
+    const writer = (async () => {
+      for (let round = 0; round < 12; round++) {
+        await git(["pack-refs", "--all", "--prune"]);
+        for (const name of names.slice(0, 20))
+          await git(["update-ref", `refs/heads/${name}`, base]);
+      }
+      state.working = false;
+    })();
+    const lost: number[] = [];
+    let reads = 0;
+    while (state.working) {
+      const seen = await readBranches(dir);
+      reads += 1;
+      const count = seen?.filter((branch) => branch.name.startsWith("race/")).length;
+      if (count !== undefined && count !== names.length) lost.push(count);
+      for (const name of [names[0]!, names[60]!, names[119]!]) {
+        const head = await readHead(dir, name);
+        if (head !== undefined && head !== base) lost.push(-1);
+      }
+    }
+    await writer;
+    expect(reads).toBeGreaterThan(5);
+    expect(lost).toEqual([]);
+    for (const name of names) await git(["update-ref", "-d", `refs/heads/${name}`]);
+  });
+
   it("is not fooled by a lock file, a missing parent folder or a name under a branch", async () => {
     const a = await readHead(dir, "main");
     await writeFile(join(dir, "refs", "heads", "dev.lock"), `${a}\n`);

@@ -68,11 +68,10 @@ export async function readBranches(
 ): Promise<{ name: string; head: string }[] | undefined> {
   try {
     if (!(await filesBackend(dir))) return undefined;
-    // Packed first, loose over them: the same order as `readHead`.
+    // Loose first, as git reads them (and `readHead`): `git pack-refs --prune` writes the new
+    // `packed-refs` and then removes the loose files, so what was loose and is gone by the time
+    // it is read is in the `packed-refs` read after. The other order loses a branch being packed.
     const heads = new Map<string, string>();
-    for (const [ref, object] of await packedRefs(dir)) {
-      if (ref.startsWith("refs/heads/")) heads.set(ref.slice("refs/heads/".length), object);
-    }
     const walk = async (relative: string): Promise<boolean> => {
       let entries;
       try {
@@ -91,7 +90,7 @@ export async function readBranches(
           try {
             object = (await readFile(join(dir, "refs", "heads", name), "utf8")).trim();
           } catch (error) {
-            // Deleted since the listing.
+            // Packed or deleted since the listing: `packed-refs` below says which.
             if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
             return false;
           }
@@ -102,6 +101,12 @@ export async function readBranches(
       return true;
     };
     if (!(await walk(""))) return undefined;
+    // The loose ref is the newer of the two: a packed line is added only where there is none.
+    for (const [ref, object] of await packedRefs(dir)) {
+      if (!ref.startsWith("refs/heads/")) continue;
+      const name = ref.slice("refs/heads/".length);
+      if (!heads.has(name)) heads.set(name, object);
+    }
     // As `git for-each-ref` lists them: by name.
     return [...heads]
       .map(([name, head]) => ({ name, head }))
