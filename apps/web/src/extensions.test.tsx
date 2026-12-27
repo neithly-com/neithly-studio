@@ -2080,6 +2080,21 @@ describe("adding a module to a project", () => {
       settings: { registration: false, session: "cookie" },
     });
 
+    // Written, it is still called an update.
+    worker.use(
+      http.post("*/projects/:projectId/extensions/:id", () =>
+        HttpResponse.json(
+          { branch: "main", files: [], extensions: ["basic-auth"] },
+          { status: 201 },
+        ),
+      ),
+    );
+    await dialog.getByRole("button", { name: "Mettre à jour en brouillons" }).click();
+    await expect.element(dialog.getByText(/est ajouté en brouillons sur main/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Fermer" }).last().click();
+    await screen.getByRole("button", { name: "Ajouter aux applications de Boutique" }).click();
+    await goOn(dialog);
+
     // No application left: nothing to add, and the sentence that asks for one is said once.
     await dialog.getByRole("button", { name: "Retour" }).click();
     await dialog.getByRole("button", { name: "Retour" }).click();
