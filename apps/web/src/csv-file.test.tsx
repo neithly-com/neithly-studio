@@ -118,9 +118,12 @@ const editor = "/projects/boutique/editor";
 
 type Screen = Awaited<ReturnType<typeof renderApp>>;
 
-/** The text of each cell of a table, row by row, its header first. */
+/**
+ * The text of each cell of a table, row by row, its header first. A frame that overflows (a long
+ * file) is named instead of its table, by the common base: it is found by its label.
+ */
 const cells = (screen: Screen, name: string) =>
-  [...screen.getByRole("table", { name }).element().querySelectorAll("tr")].map((row) =>
+  [...screen.getByLabelText(name, { exact: true }).element().querySelectorAll("tr")].map((row) =>
     [...row.querySelectorAll("th, td")].map((cell) => cell.textContent),
   );
 
@@ -208,7 +211,7 @@ describe("a CSV file", () => {
 
     const screen = await renderApp(`${editor}?path=${LONG}`);
     await expect
-      .element(screen.getByRole("table", { name: "Lignes de long.csv" }), SOON)
+      .element(screen.getByLabelText("Lignes de long.csv", { exact: true }), SOON)
       .toBeVisible();
     const rows = cells(screen, "Lignes de long.csv");
     expect(rows).toHaveLength(1001);

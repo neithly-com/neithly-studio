@@ -8,6 +8,8 @@ import { readBulkRows, ROWS_PER_REQUEST, rowsLeft } from "#src/components/databa
 import { sqlToCsv } from "#src/components/database/import-sql";
 import { RELATIONS_REVISION } from "#src/components/database/relations";
 import { FormError } from "#src/components/form";
+import { Cell, HeadCell, RowHead } from "#src/components/table/cells";
+import { TableFrame } from "#src/components/table/table-frame";
 import { Button } from "#src/components/ui/button";
 import { DialogActions, DialogShell } from "#src/components/ui/dialog";
 import { Textarea } from "#src/components/ui/textarea";
@@ -250,37 +252,48 @@ export function BulkRowsDialog({
             </p>
           )}
           {ready && (
-            <div className="overflow-x-auto rounded-lg border">
-              <table aria-label={t("bulk.preview")} className="w-full text-xs">
-                <thead className="bg-muted/40 text-left">
+            <div className="flex min-w-0 flex-col gap-1">
+              <TableFrame
+                label={t("bulk.preview")}
+                room="content"
+                firstWidth="3.5rem"
+                minWidth={`calc(3.5rem + ${ready.columns.length * 8}rem)`}
+              >
+                <thead>
                   <tr>
-                    <th scope="col" className="px-2 py-1 font-medium text-muted-foreground">
+                    <HeadCell frozen className="text-xs font-medium">
                       {t("bulk.number")}
-                    </th>
+                    </HeadCell>
                     {ready.columns.map((column) => (
-                      <th key={column} scope="col" className="px-2 py-1 font-mono font-medium">
+                      <HeadCell
+                        key={column}
+                        width="8rem"
+                        title={column}
+                        className="font-mono text-xs font-medium text-foreground"
+                      >
                         {column}
-                      </th>
+                      </HeadCell>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {ready.rows.slice(0, PREVIEWED).map((row, index) => (
                     // oxlint-disable-next-line react/no-array-index-key -- a row pasted has no key yet
-                    <tr key={index} className="border-t">
-                      <td
+                    <tr key={index}>
+                      <RowHead
                         className={cn(
-                          "px-2 py-1 text-muted-foreground",
+                          "text-xs text-muted-foreground",
                           wrongRows.has(index + 1) && "text-destructive",
                         )}
                       >
                         {index + 1}
-                      </td>
+                      </RowHead>
                       {ready.columns.map((column) => (
-                        <td
+                        <Cell
                           key={column}
+                          cut={column in row ? said(row[column]) : undefined}
                           data-invalid={wrong.has(`${index + 1} ${column}`) || undefined}
-                          className="max-w-48 truncate px-2 py-1 font-mono data-invalid:bg-destructive/15 data-invalid:text-destructive data-invalid:ring-1 data-invalid:ring-destructive data-invalid:ring-inset"
+                          className="px-3 py-1 font-mono text-xs [--cut:12rem] data-invalid:bg-destructive/15 data-invalid:text-destructive data-invalid:ring-1 data-invalid:ring-destructive data-invalid:ring-inset"
                         >
                           {column in row ? (
                             said(row[column])
@@ -289,14 +302,14 @@ export function BulkRowsDialog({
                               {t("bulk.default")}
                             </span>
                           )}
-                        </td>
+                        </Cell>
                       ))}
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </TableFrame>
               {ready.rows.length > PREVIEWED && (
-                <p className="border-t px-2 py-1 text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {t("bulk.more", { count: ready.rows.length - PREVIEWED })}
                 </p>
               )}
