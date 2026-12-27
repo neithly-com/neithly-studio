@@ -40,7 +40,7 @@ const TURBO = {
  */
 export function projectRuntime(
   files: readonly RuntimeFile[],
-  { database, types = false }: { database: boolean; types?: boolean },
+  { database, types }: { database: boolean; types: boolean },
 ): { path: string; content: string | null }[] {
   const shipped = new Set(files.map((file) => file.path));
   const drizzle = database && files.some((file) => file.needs === "drizzle-orm");
