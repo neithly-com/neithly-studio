@@ -19,7 +19,6 @@ import {
   type OutlineNode,
   type ScopeName,
   tableOf,
-  tableReferenceOf,
   toolNames,
   turnProblems,
   type Problem,
@@ -140,7 +139,7 @@ import { riskOf } from "#src/components/problems/runs-at-risk";
 import { ReferencesPanel } from "#src/components/references-panel";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { SavedElsewhere } from "#src/components/saved-elsewhere";
-import { keyOffset, TableForm, type TableFormEdits } from "#src/components/table-form";
+import { TableForms } from "#src/components/table-forms";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
@@ -161,7 +160,6 @@ import {
   STATUS_TEXT,
   type useLanguageServer,
 } from "#src/components/use-language-server";
-import { WritersOnly } from "#src/components/writers-only";
 import { answeredProblem } from "#src/lib/api-error";
 import { useFrameworkOf } from "#src/lib/applications-read";
 import { parseCsv } from "#src/lib/data/csv";
@@ -792,59 +790,6 @@ export function FilePane({
       if (languageServer?.status !== "ready") return inFileOnly();
       return commands.renameAt(from, renamed.key.name, renamed.edit.name, inFileOnly);
     });
-  };
-  // The tables a column added here can point at: those of the other files of the branch, its
-  // drafts read; one of this file would point at itself, which Drizzle types only by hand.
-  const relationTargets = useMemo(
-    () =>
-      (index.data?.elements ?? [])
-        .flatMap((element) =>
-          element.kind === "table" && element.path !== path ? [tableReferenceOf(element)] : [],
-        )
-        .filter((reference) => reference !== undefined)
-        .toSorted((a, b) => a.name.localeCompare(b.name)),
-    [index.data, path],
-  );
-  // A column of a table of the file added, made optional, taken off, or renamed by TypeScript at
-  // its name, which renames the code that reads it too.
-  const tableEdits: TableFormEdits = {
-    // A column added waits for the renames under way, as a field does (G18): written meanwhile, it
-    // was refused ("The code is still changing").
-    edit: (edit) =>
-      edit.kind === "column-add"
-        ? inTurn(async () => {
-            await shownSettled();
-            return fieldNow.current.edit(edit);
-          })
-        : visual.edit(edit),
-    rename: (column, next) => {
-      const text = elementFile?.text ?? "";
-      const key = keyOffset(text, column.name, column.at.from);
-      if (key === undefined) return Promise.resolve(t("file.columnInCode"));
-      return inTurn(async () => {
-        await shownSettled();
-        const now = fieldNow.current.shown;
-        // Its key again, by its rank among those of its name, in the file the others left.
-        const from =
-          now === undefined || now === text ? key : movedKey(text, now, column.name, key);
-        if (from === undefined) return t("code.typedMeanwhile", { name: column.name });
-        const at = from + (column.at.from - key);
-        // TypeScript does not answer or does not link the name (the branch is not installed, or it
-        // is not responding): the name changes in this file, as a field's does, rather than going
-        // back to the old one.
-        const inFileOnly = () =>
-          fieldNow.current.edit({ kind: "column-name", at, name: next }).then((refused) => {
-            if (refused === undefined) {
-              commands.say(t("code.fieldNotFollowed", { name: column.name, next }));
-            }
-            return refused;
-          });
-        if (languageServer?.status === "ready") {
-          return commands.renameAt(from, column.name, next, inFileOnly);
-        }
-        return inFileOnly();
-      });
-    },
   };
   const onAddField: AddField = (name) =>
     inTurn(async () => {
@@ -2310,26 +2255,22 @@ export function FilePane({
         </div>
       )}
       {tableForm && (
-        <div className="min-h-0 flex-1 overflow-auto" data-scroll="">
-          {/* Wider than a form of one column: the constraints and their buttons at the end of a row
-              were out of sight, in a page with room for them. */}
-          <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4">
-            {tablesHere.map((table, place) => (
-              <TableForm
-                key={table.declaredAs ?? place}
-                table={table}
-                place={place}
-                tables={relationTargets}
-                edits={tableEdits}
-                locked={locked}
-                oldVersionColumns={index.data?.oldVersionColumns}
-              />
-            ))}
-            <WritersOnly>
-              <p className="text-xs text-muted-foreground">{t("file.renameHint")}</p>
-            </WritersOnly>
-          </div>
-        </div>
+        <TableForms
+          path={path}
+          text={elementFile?.text ?? ""}
+          tables={tablesHere}
+          index={index.data}
+          edit={visual.edit}
+          turn={(run) =>
+            inTurn(async () => {
+              await shownSettled();
+              return run(() => fieldNow.current);
+            })
+          }
+          commands={commands}
+          typeScript={languageServer?.status === "ready"}
+          locked={locked}
+        />
       )}
       {csvTable && (
         <div className="min-h-0 flex-1 overflow-auto" data-scroll="">
