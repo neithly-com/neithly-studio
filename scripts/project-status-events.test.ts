@@ -115,7 +115,7 @@ function run(
   // What was written to the project: the item, the field and the value.
   const written = requests
     .filter((request) => request.body?.query?.includes("updateProjectV2ItemFieldValue"))
-    .map(({ body }) => [body?.variables.field, body?.variables.value]);
+    .map(({ body }) => [body?.variables?.field, body?.variables?.value]);
   return { status: result.status, out: result.stdout, err: result.stderr, requests, written };
 }
 
