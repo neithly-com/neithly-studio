@@ -126,6 +126,8 @@ describe("the runs under way keep the old code", () => {
     ["spread", "./wait", "src/wait.ts", "sleep(...D)"],
     ["written with the end of its output", "./wait.js", "src/wait.ts", "sleep(D)"],
     ["of a folder", "./wait", "src/wait/index.ts", "sleep(D)"],
+    ["of a folder, with its slash", "./wait/", "src/wait/index.ts", "sleep(D)"],
+    ["of its own folder", ".", "src/index.ts", "sleep(D)"],
     ["read from data", "./wait.json", "src/wait.json", "sleep(D)"],
   ])("when a value of another file, %s, changed", (_, source, path, use) => {
     const file = `import { D } from "${source}";\n${FILES[FILE]!.replace(`sleep("7d")`, use)}`;

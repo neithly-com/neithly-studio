@@ -17,7 +17,7 @@ export type ReadFile = (path: string) => string | undefined;
 /** Never kept twice: the runs read the tables of today, and an event only gains optional fields. */
 const SHARED = /\.(?:table|event)\.ts$/;
 
-const IMPORTED = /(\b(?:from|import)\s*(?:\(\s*)?)(["'])(\.{1,2}\/[^"']+)\2/g;
+const IMPORTED = /(\b(?:from|import)\s*(?:\(\s*)?)(["'])(\.{1,2}(?:\/[^"']*)?)\2/g;
 
 /** The files of its package a code imports, as it says them. */
 const importedBy = (text: string) => [...text.matchAll(IMPORTED)].map(([, , , from = ""]) => from);
@@ -47,11 +47,13 @@ function codeOf(path: string, read: ReadFile) {
 
 /** The file that `from` names in `file`, among those `read` knows. */
 function resolved(file: string, from: string, read: ReadFile) {
-  const path = posix.join(posix.dirname(file), from);
+  const path = posix.join(posix.dirname(file), from).replace(/\/$/, "");
   if (path.startsWith("..")) return undefined;
   // Without its ending it may be a folder, `./wait` for `wait/index.ts`, which is not to be read.
   const written = /\.(?:ts|js|json)$/.test(path) ? [path, path.replace(/\.js$/, ".ts")] : [];
-  return [...written, `${path}.ts`, `${path}/index.ts`].find((each) => read(each) !== undefined);
+  return [...written, `${path}.ts`, posix.join(path, "index.ts")].find(
+    (each) => read(each) !== undefined,
+  );
 }
 
 /** The files of the package that `file` runs with, itself included, but its tables and its events. */
