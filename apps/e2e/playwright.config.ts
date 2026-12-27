@@ -10,6 +10,8 @@ import {
   API_PORT,
   EXECUTOR_ORIGIN,
   EXECUTOR_PORT,
+  GITHUB_ORIGIN,
+  GITHUB_PORT,
   REGISTRY_ORIGIN,
   REGISTRY_PORT,
   WEB_ORIGIN,
@@ -20,6 +22,9 @@ import { leftOut, PROJECTS } from "#tests/projects";
 
 /** Only the tests that need the network. */
 const NETWORK = process.env.E2E_NETWORK === "1";
+
+/** The extensions the API imports, and the executor reads: a folder of their own, not the home of the user. */
+const EXTENSIONS_DIR = join(import.meta.dirname, ".extensions");
 
 /** What the API and the executor share: only the two of them know it. */
 const EXECUTOR_SECRET = "ab".repeat(32);
@@ -60,6 +65,12 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
+      command: "node fixtures/fake-github.ts",
+      url: `${GITHUB_ORIGIN}/health`,
+      env: { E2E_GITHUB_PORT: String(GITHUB_PORT) },
+      reuseExistingServer: false,
+    },
+    {
       // The execution server, for the pages that read the code of a project: a folder of its own
       // for the repositories, the fake registry for the packages, and no system user per project
       // (the image makes them, this machine does not).
@@ -70,6 +81,7 @@ export default defineConfig({
         PORT: String(EXECUTOR_PORT),
         HOST: "127.0.0.1",
         EXECUTOR_SECRET,
+        EXTENSIONS_DIR,
         WORKSPACES_DIR: join(import.meta.dirname, ".workspaces"),
         NPM_REGISTRY: REGISTRY_ORIGIN,
         ISOLATE: "off",
@@ -98,6 +110,12 @@ export default defineConfig({
         ENVIRONMENT_ADDRESSES: "any",
         EXECUTOR_URL: EXECUTOR_ORIGIN,
         EXECUTOR_SECRET,
+        // The extensions are imported from the fake GitHub, into a folder of their own, and the
+        // registry of official ones is not read from the network.
+        EXTENSION_GITHUB_API_URL: GITHUB_ORIGIN,
+        EXTENSION_GITHUB_CODELOAD_URL: GITHUB_ORIGIN,
+        EXTENSIONS_DIR,
+        EXTENSION_REGISTRY_URL: "off",
       },
       reuseExistingServer: false,
     },

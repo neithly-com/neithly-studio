@@ -109,7 +109,8 @@ export async function checkRestarts(project: string, folders: readonly [string, 
 
     letGo();
     const again = await launch(first, FIRST_PORT + 1);
-    await until("step done after a death", () => count("printed") === 1);
+    // "waiting" comes after the step is recorded: a death right after "printed" could precede it.
+    await until("step done after a death", () => count("waiting") === 1);
     // Its five seconds have just begun.
     await kill(again.child);
 
@@ -156,7 +157,7 @@ export async function checkUpdate(project: string, folder: string, changes: Witn
     letGo();
     const before = await launch(folder, FIRST_PORT + 4);
     await sell(before, "B2");
-    await until("run that waits", () => count("printed") === 1);
+    await until("run that waits", () => count("waiting") === 1);
     await kill(before.child);
 
     changes.update();

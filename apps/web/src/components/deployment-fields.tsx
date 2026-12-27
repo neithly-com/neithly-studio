@@ -17,6 +17,7 @@ import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
 import { FAMILY_ICONS, FAMILY_LABELS } from "#src/lib/application-family";
 import { usePreference } from "#src/lib/preferences";
+import { readerSaid } from "#src/lib/reader-said";
 import { useCanWrite } from "#src/lib/rights";
 import { PROBLEM, PROBLEM_SHORT } from "#src/lib/runs/runs";
 import { day } from "#src/lib/time";
@@ -162,11 +163,9 @@ export function resultText(result: ConnectionResult | string, slug: string) {
       ? i18n.t("environments:test.upAs", { ...values, self })
       : i18n.t("environments:test.upAsOther", { ...values, self, slug });
   }
-  return result.message
-    ? i18n.t("environments:test.failedSaying", {
-        problem: PROBLEM[result.state],
-        message: result.message,
-      })
+  const said = result.message ? readerSaid(result.message) : undefined;
+  return said
+    ? i18n.t("environments:test.failedSaying", { problem: PROBLEM[result.state], message: said })
     : i18n.t("environments:test.failed", { problem: PROBLEM[result.state] });
 }
 

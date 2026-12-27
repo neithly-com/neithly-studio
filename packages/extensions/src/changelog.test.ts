@@ -62,9 +62,17 @@ describe("the changelog of an extension", () => {
   });
 
   it("is read in a time that grows with its size alone", () => {
-    const start = performance.now();
-    readChangelog(`## 1.0.0\n${"[\n".repeat(200_000)}`);
-    expect(performance.now() - start).toBeLessThan(1000);
+    const timeOf = (lines: number) => {
+      const start = performance.now();
+      readChangelog(`## 1.0.0\n${"[\n".repeat(lines)}`);
+      return performance.now() - start;
+    };
+    timeOf(5000);
+    // Four times the size: about four times the time if it grows with the size alone, sixteen if it
+    // grows with its square. Against the time of the same machine, not a budget in seconds, which
+    // a loaded runner overran (1003 ms for 1000).
+    const small = timeOf(50_000);
+    expect(timeOf(200_000)).toBeLessThan(small * 8 + 100);
   });
 
   it("gives the versions an update goes through, the newest first, and those that say nothing", () => {

@@ -13,6 +13,7 @@ import { overallOf } from "#src/components/environment-switch";
 import { ApplicationRuns, useApplicationDays } from "#src/components/overview/application-runs";
 import { STATS_REVISION } from "#src/components/overview/run-charts";
 import type { UpState } from "#src/components/overview/tiles";
+import { ReaderSaidLine } from "#src/components/reader-said-line";
 import { lookOf, StateDisc } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { CutText } from "#src/components/ui/cut-text";
@@ -450,9 +451,7 @@ export function ApplicationCards({
                     <div className="flex flex-col gap-1 text-sm">
                       <p className="text-muted-foreground">
                         {problemSaid(state.state, environment)}
-                        {state.message && (
-                          <span className="block text-xs wrap-anywhere">{state.message}</span>
-                        )}
+                        {state.message && <ReaderSaidLine message={state.message} />}
                       </p>
                       {state.state === "refused" &&
                         environment?.deployedByTool !== true &&
