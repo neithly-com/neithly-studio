@@ -3,12 +3,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { AdminTablesTablesItem } from "#src/api/generated/api.schemas";
-import { breakable } from "#src/components/database/breakable";
 import { shortType } from "#src/components/database/column-kinds";
 import { ExtensionTag } from "#src/components/extensions/extension-tag";
 import { SearchField } from "#src/components/list-head";
 import { type NamedType, useTypeOfTables } from "#src/components/table-types/table-types";
 import { TypeTag } from "#src/components/table-types/type-tag";
+import { breakable } from "#src/components/table/cells";
 import { TypeBadge } from "#src/components/ui/type-badge";
 
 /** Whether a table answers a search: its name, or one of its columns, as typed anywhere in it. */

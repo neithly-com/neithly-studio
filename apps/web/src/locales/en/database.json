@@ -130,6 +130,7 @@
     "loading": "Reading the rows…",
     "stale": "The rows could not be refreshed: the page shows the last reading.",
     "of": "Rows of {{name}}",
+    "scrollable": "Scrollable area of the rows of {{name}}",
     "pickPage": "Select the rows of the page",
     "one": "Row",
     "pick": "Select the row {{name}}",

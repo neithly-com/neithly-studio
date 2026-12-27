@@ -4,9 +4,9 @@ import { TableFrameContext } from "#src/components/table/table-context";
 import { CutText } from "#src/components/ui/cut-text";
 import { cn } from "#src/lib/utils";
 
-/** A name of the code breaks after a dot or a dash, not in the middle of a word. */
-function breakable(text: string): ReactNode[] {
-  return text.split(/(?<=[.-])/).flatMap((part, at) =>
+/** A name of the code breaks after a dot, a dash or an underscore, not in the middle of a word. */
+export function breakable(text: string): ReactNode[] {
+  return text.split(/(?<=[._-])/).flatMap((part, at) =>
     // oxlint-disable-next-line react/no-array-index-key -- the parts of one string never reorder
     at === 0 ? [part] : [<wbr key={at} />, part],
   );
