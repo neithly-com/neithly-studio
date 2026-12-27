@@ -3,7 +3,7 @@ import { RadioGroup } from "@base-ui/react/radio-group";
 import { createProjectSchema, createRepositorySchema } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, FolderGit2, Sparkles } from "lucide-react";
+import { FolderGit2, Sparkles } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -32,6 +32,7 @@ import {
 } from "#src/components/repository-settings";
 import { useTakenName } from "#src/components/taken-name";
 import { Button, buttonVariants } from "#src/components/ui/button";
+import { Summary } from "#src/components/ui/disclosure";
 import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { RequiredLabel } from "#src/components/ui/required-label";
@@ -377,11 +378,7 @@ function NewProjectPage() {
                     onToggle={(event) => setRemoteOpen(event.currentTarget.open)}
                     className="group rounded-lg border"
                   >
-                    <summary className="flex h-10 cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-11 [&::-webkit-details-marker]:hidden">
-                      <ChevronRight
-                        aria-hidden
-                        className="size-4 text-muted-foreground transition-transform duration-fast group-open:rotate-90"
-                      />
+                    <Summary className="h-10 cursor-pointer items-center rounded-lg px-3 text-sm font-medium hover:bg-muted pointer-coarse:h-11">
                       <span>
                         <Trans
                           t={t}
@@ -391,7 +388,7 @@ function NewProjectPage() {
                           }}
                         />
                       </span>
-                    </summary>
+                    </Summary>
                     <div className="flex flex-col gap-4 border-t p-3">
                       {urlField}
                       {tokenField}

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { ExtensionPreview } from "#src/api/generated/api.schemas";
 import { useExtensionName } from "#src/components/extensions/extension-names";
+import { Summary } from "#src/components/ui/disclosure";
 
 /** A sentence of the server with its code, as the API gives them beside its problems (`said`). */
 type Said = ExtensionPreview["said"];
@@ -99,8 +100,8 @@ export function BrokenExtension({ error }: { error: unknown }) {
       <p className="text-destructive">
         {t("serverMessages.brokenPlan", { name: String(message["extension"]) })}
       </p>
-      <details className="text-xs text-muted-foreground">
-        <summary className="cursor-pointer">{t("serverMessages.details")}</summary>
+      <details className="group text-xs text-muted-foreground">
+        <Summary className="cursor-pointer items-center">{t("serverMessages.details")}</Summary>
         <ul className="mt-1 font-mono wrap-anywhere">
           {(error as Refusal)?.info?.problems?.map((problem) => (
             <li key={problem}>{problem}</li>

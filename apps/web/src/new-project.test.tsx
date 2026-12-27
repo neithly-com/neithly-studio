@@ -235,6 +235,10 @@ describe("a new project", () => {
     expect(url.elements()).toEqual([]);
 
     await screen.getByText(/^Dépôt distant/).click();
+    // The fold is the console's Summary, as every other disclosure.
+    expect(document.querySelector("summary[data-slot=summary]")?.textContent).toMatch(
+      /^Dépôt distant/,
+    );
     await url.fill("https://me:secret@github.com/equipe/support.git");
     await screen.getByText(/^Dépôt distant/).click();
     await expect.element(url).not.toBeInTheDocument();
