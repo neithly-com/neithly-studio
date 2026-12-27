@@ -72,7 +72,7 @@ export function registerExtensionTools(
     "preview_extension",
     {
       description:
-        'Says what adding an extension would write, before anything is: the extensions brought along or updated with it, the choices left to make (use), the conflicts, the routes it takes out whose access or rate limit the project set (droppedRoutes) and why it would be refused. Nothing is written. Read it, pass the choices in `use`, then call add_extension. Example: {projectId, extensionId: "permissions", branch: "dev", apps: ["api"]}.',
+        'Says what adding an extension would write, before anything is: the extensions brought along or updated with it, the choices left to make (use), the conflicts, the routes on which it cannot keep what the project set (droppedRoutes) and why it would be refused. Nothing is written. Read it, pass the choices in `use`, then call add_extension. Example: {projectId, extensionId: "permissions", branch: "dev", apps: ["api"]}.',
       inputSchema: addShape,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -86,7 +86,7 @@ export function registerExtensionTools(
     "add_extension",
     {
       description:
-        "Adds an extension and what it needs to applications of a branch, as DRAFTS of that branch: nothing is committed, the developer reads the drafts and commits them. All or nothing: if the plan has a problem, nothing is written. A conflict that an extension declares, and an update that takes out a route whose access or rate limit the project set (droppedRoutes of the preview), are refused here and left to a person in the console. Call preview_extension first. Needs the role Developer or Admin.",
+        "Adds an extension and what it needs to applications of a branch, as DRAFTS of that branch: nothing is committed, the developer reads the drafts and commits them. All or nothing: if the plan has a problem, nothing is written. A conflict that an extension declares, and an update that cannot keep what the project set on a route (droppedRoutes of the preview), are refused here and left to a person in the console. Call preview_extension first. Needs the role Developer or Admin.",
       inputSchema: addShape,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },

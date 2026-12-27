@@ -1,6 +1,6 @@
 import { messageText } from "./messages";
 import type { Plan, PlanOperation } from "./plan";
-import { renamedRoute } from "./route-overrides";
+import { type DroppedRoute, keyOf, renamedRoute, sameRoute } from "./route-overrides";
 
 /**
  * The elements of an extension the developer may turn off one by one (ADR 0097, "Turning off an
@@ -138,36 +138,53 @@ export function withoutElements(plan: Plan, off: ReadonlySet<string>): Plan {
 
 const ROUTE = "route:";
 
-/** What the lock kept, each element under the name it has now: an update may rename the parameters of a route. */
-function followed(kept: readonly string[], elements: ReadonlyMap<string, PlanElement>) {
-  const routes = (ids: Iterable<string>) =>
-    [...ids].flatMap((id) => (id.startsWith(ROUTE) ? [id.slice(ROUTE.length)] : []));
-  const gone = routes(kept.filter((id) => !elements.has(id)));
-  const free = routes(elements.keys()).filter((key) => !kept.includes(ROUTE + key));
-  return kept.map((id) => {
-    if (elements.has(id) || !id.startsWith(ROUTE)) return id;
-    const to = renamedRoute(id.slice(ROUTE.length), gone, free);
-    return to === undefined ? id : ROUTE + to;
-  });
+type Installed = readonly { method: string; path: string }[];
+
+/** The routes among these elements, as `METHOD /path`. */
+const routesOf = (ids: Iterable<string>) =>
+  [...ids].flatMap((id) => (id.startsWith(ROUTE) ? [id.slice(ROUTE.length)] : []));
+
+/**
+ * What the lock kept, by the name each element has now: an update may rename the parameters of a
+ * route. One that answered already is another route, whatever its names.
+ */
+function followed(
+  kept: readonly string[],
+  elements: ReadonlyMap<string, PlanElement>,
+  installed: Installed,
+) {
+  const gone = routesOf(kept.filter((id) => !elements.has(id)));
+  const taken = new Set([...routesOf(kept), ...installed.map(keyOf)]);
+  const free = routesOf(elements.keys()).filter((key) => !taken.has(key));
+  return new Map(
+    kept.map((id) => {
+      if (elements.has(id) || !id.startsWith(ROUTE)) return [id, id];
+      const to = renamedRoute(id.slice(ROUTE.length), gone, free);
+      return [id, to === undefined ? id : ROUTE + to];
+    }),
+  );
 }
 
 /**
  * The elements that are off: those asked for, else those the lock kept. One an update no longer
- * finds is dropped, and a locked or unknown one that is asked for is a problem. A version that makes
- * a kept one required again turns it back on, without a word.
+ * finds is dropped, and a locked or unknown one that is asked for is a problem. A route the version
+ * makes required again, or gives another path, is in `dropped`: a person accepts it first.
  */
 export function elementsOff(input: {
   plan: Plan;
   extension: { id: string; name: string; optional?: readonly string[] | undefined };
   asked: readonly string[] | undefined;
-  kept: readonly string[] | undefined;
+  /** What the lock says of the version installed. */
+  previous: { off?: readonly string[] | undefined; routes: Installed } | undefined;
 }) {
-  const { plan, extension, asked, kept } = input;
+  const { plan, extension, asked, previous } = input;
   const elements = new Map(planElements(plan).map((element) => [element.id, element]));
   const optional = new Set(extension.optional ?? []);
+  const installed = previous?.routes ?? [];
+  const kept = followed(previous?.off ?? [], elements, installed);
   const off = new Set<string>();
   const problems: string[] = [];
-  for (const id of asked ?? followed(kept ?? [], elements)) {
+  for (const id of asked ?? kept.values()) {
     const element = elements.get(id);
     if (element === undefined) {
       if (asked !== undefined)
@@ -177,5 +194,23 @@ export function elementsOff(input: {
         problems.push(messageText({ code: "elementLocked", id, name: extension.name }));
     } else off.add(id);
   }
-  return { off, problems };
+
+  const before = new Set([...installed.map(keyOf), ...routesOf(kept.values())]);
+  const added = routesOf(elements.keys()).filter(
+    (key) => !before.has(key) && !off.has(ROUTE + key),
+  );
+  const dropped = [...kept].flatMap(([id, now]): DroppedRoute[] => {
+    if (!id.startsWith(ROUTE)) return [];
+    const route = id.slice(ROUTE.length);
+    const element = elements.get(now);
+    if (element !== undefined) {
+      // Still theirs to choose: when it is on, they asked for it.
+      if (lockOf(plan, element, optional) === undefined) return [];
+      return [{ route, turnedOff: [now.slice(ROUTE.length)] }];
+    }
+    const alike = added.filter((key) => sameRoute(key, route));
+    const turnedOff = alike.length > 0 ? alike : added;
+    return turnedOff.length > 0 ? [{ route, turnedOff }] : [];
+  });
+  return { off, problems, dropped };
 }

@@ -54,7 +54,7 @@ import {
 } from "./project-changes";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { addressProblems, lockedRoutes } from "./route-address";
-import { carryOverrides, type DroppedRoute } from "./route-overrides";
+import { carryOverrides, droppedTogether, type DroppedRoute } from "./route-overrides";
 import { withExtensionsExport } from "./schema-export";
 import { readLocales, sayIn, type Words } from "./screens";
 import { answerFile, answerTemplate, PROJECT_ANSWERS, SERVICES, unanswered } from "./services";
@@ -447,7 +447,7 @@ export function planInstall(input: InstallInput): InstallResult {
     plan: input.plan,
     extension,
     asked: input.off,
-    kept: previous?.off,
+    previous,
   });
   problems.push(...chosen.problems);
   const off = chosen.off;
@@ -930,7 +930,7 @@ export function planInstall(input: InstallInput): InstallResult {
       columns: typedColumnsOf(content),
     })),
     gone: names.length > 0 ? [{ key: slug, names }] : [],
-    droppedRoutes: carried.dropped.length > 0 ? [{ key: slug, routes: carried.dropped }] : [],
+    droppedRoutes: droppedTogether(slug, carried.dropped, chosen.dropped),
   };
 }
 

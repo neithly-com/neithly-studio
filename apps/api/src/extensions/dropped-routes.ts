@@ -4,7 +4,7 @@ import type { AcceptedRoutes, DroppedRoutes } from "@repo/schemas";
 
 type Dropped = DroppedRoutes[number];
 
-/** The routes a plan takes out whose access or rate limit the project set, as the preview says them. */
+/** The routes a plan cannot keep what the project set on, as the preview says them. */
 export const droppedOf = (
   { droppedRoutes }: Pick<InstallResult, "droppedRoutes">,
   nameOf: (key: string) => string,
@@ -35,13 +35,17 @@ export function notAccepted(
 ): string[] {
   return droppedOf(result, nameOf)
     .filter(({ extension, route }) => !accepted[extension]?.includes(route))
-    .map((each) =>
-      messageText({
-        code: "routeToAccept",
-        name: each.name,
-        version: result.lock.extensions[each.extension]?.version ?? "",
-        route: each.route,
-        what: said(each),
-      }),
-    );
+    .map((each) => {
+      const { name, route, turnedOff } = each;
+      const version = result.lock.extensions[each.extension]?.version ?? "";
+      return turnedOff === undefined
+        ? messageText({ code: "routeToAccept", name, version, route, what: said(each) })
+        : messageText({
+            code: "routeOffToAccept",
+            name,
+            version,
+            route,
+            now: turnedOff.join(", "),
+          });
+    });
 }

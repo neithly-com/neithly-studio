@@ -250,6 +250,31 @@ describe("what a change of settings takes out", () => {
     await expect.poll(() => sent).toMatchObject([{}, { dropRoutes: accepted }]);
   });
 
+  it("waits for the choice on a route that a new version cannot keep, and says which answer", async () => {
+    const route = "POST /auth/reset";
+    worker.use(
+      http.post("*/projects/:projectId/extensions/:id/preview", () =>
+        HttpResponse.json({
+          ...planOf(false),
+          droppedRoutes: [
+            { extension: AUTH, name: "Auth", route, turnedOff: ["POST /auth/forgot"] },
+          ],
+        }),
+      ),
+    );
+    const screen = await renderApp(`/extensions/${AUTH}?project=boutique&tab=settings`);
+    await screen.getByRole("switch", { name: "Mot de passe oublié" }).click();
+    const warning = screen.getByRole("alert").filter({ hasText: route });
+    await expect.element(warning).toMatchTextContent(/que vous aviez désactivée/);
+    await expect
+      .element(warning)
+      .toMatchTextContent(/Répond après ce changement : POST \/auth\/forgot/);
+    const apply = screen.getByRole("button", { name: "Appliquer en brouillons" });
+    await expect.element(apply).toBeDisabled();
+    await warning.getByRole("checkbox").click();
+    await expect.element(apply).toBeEnabled();
+  });
+
   it("shows a route to accept that appeared since the preview, once the add is refused", async () => {
     let late = false;
     worker.use(

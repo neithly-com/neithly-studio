@@ -64,9 +64,14 @@ export function DroppedRoutes({
       role="alert"
       className="flex flex-col gap-1.5 rounded-lg border border-destructive/40 p-2.5 text-sm"
     >
-      <p className="text-destructive">{t("updates.dropped", { name: each.name })}</p>
+      <p className="text-destructive">
+        {t(each.turnedOff ? "updates.turnedOff" : "updates.dropped", { name: each.name })}
+      </p>
       <InlineCode className="self-start">{each.route}</InlineCode>
       <ul className="flex flex-col gap-0.5">
+        {each.turnedOff && (
+          <li>{t("updates.turnedOffNow", { routes: each.turnedOff.join(", ") })}</li>
+        )}
         {each.access !== undefined && <li>{t("updates.droppedAccess", { who: who(each) })}</li>}
         {each.rateLimit !== undefined && (
           <li>
@@ -76,7 +81,9 @@ export function DroppedRoutes({
           </li>
         )}
       </ul>
-      <p className="text-xs text-muted-foreground">{t("updates.droppedNext")}</p>
+      <p className="text-xs text-muted-foreground">
+        {t(each.turnedOff ? "updates.turnedOffNext" : "updates.droppedNext")}
+      </p>
       <label className="flex items-center gap-2">
         <Checkbox
           checked={accepted.has(idOf(each))}

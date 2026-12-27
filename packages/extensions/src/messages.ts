@@ -54,6 +54,8 @@ export const TEMPLATES = {
   overrideMoved: "{{route}} is now {{to}}: what the project changed on it is kept",
   routeToAccept:
     "{{name}} {{version}} has no route {{route}}, on which the project set {{what}}: accept to go on without it",
+  routeOffToAccept:
+    "{{name}} {{version}} cannot keep the choice of the project on the route {{route}} (now {{now}}): accept to go on without it",
   noExtension: "The branch has no extension {{key}}",
   sameObject: "The nodes of {{key}} and of {{other}} would both be called {{object}}",
   sameFunction: "{{file}} and {{other}} would both be called {{name}}",

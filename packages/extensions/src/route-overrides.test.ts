@@ -164,4 +164,46 @@ describe("the settings of the elements of an extension", () => {
     expect(offIn(file("/purchases/:id"), ["route:GET /purchases/:id"])).toBeUndefined();
     expect(offIn(file("/orders/:orderId"), [])).toBeUndefined();
   });
+
+  /** What an update asks to accept, from a version whose routes are these. */
+  const asked = (files: Record<string, string>, optional: string[], from = before.after) =>
+    install(files, from, { extension: extension(optional) }).droppedRoutes;
+  const toAccept = (...turnedOff: string[]) => [
+    { key: KEY, routes: [{ route: "GET /orders/:id", turnedOff }] },
+  ];
+
+  it("ask to accept a route the version needs, or one that may be it at another path", () => {
+    expect(asked(file("/orders/:id"), [])).toEqual(toAccept("GET /orders/:id"));
+    expect(asked(file("/orders/:orderId"), [])).toEqual(toAccept("GET /orders/:orderId"));
+    expect(asked(file("/purchases/:id"), [])).toEqual(toAccept("GET /purchases/:id"));
+    const two = { "src/two.route.ts": file("/orders/:b")["src/one.route.ts"] };
+    expect(asked({ ...file("/orders/:a"), ...two }, [])).toEqual(
+      toAccept("GET /orders/:a", "GET /orders/:b"),
+    );
+  });
+
+  it("ask nothing of a route that stays off, of one that is only gone, or once it was accepted", () => {
+    expect(asked(file("/orders/:orderId"), ["route:GET /orders/:orderId"])).toEqual([]);
+    expect(asked({}, [])).toEqual([]);
+    const { after } = install(file("/orders/:id"), before.after, { extension: extension([]) });
+    expect(asked(file("/orders/:id"), [], after)).toEqual([]);
+  });
+
+  it("ask nothing of a route the person turns on again", () => {
+    const again = { extension: extension(["route:GET /orders/:id"], "1.0.0"), off: [] };
+    expect(install(file("/orders/:id"), before.after, again).droppedRoutes).toEqual([]);
+  });
+
+  it("leave alone a route that answered already, whatever its parameter is called", () => {
+    const own = file("/orders/:id");
+    const files = { ...own, "src/two.route.ts": file("/orders/:key")["src/one.route.ts"] };
+    const optional = ["route:GET /orders/:id", "route:GET /orders/:key"];
+    const both = install(files, undefined, {
+      extension: extension(optional, "1.0.0"),
+      off: ["route:GET /orders/:id"],
+    }).after;
+    const next = install(file("/orders/:key"), both, { extension: extension(optional) });
+    expect(next.lock.extensions[KEY]?.off).toBeUndefined();
+    expect(next.droppedRoutes).toEqual([]);
+  });
 });

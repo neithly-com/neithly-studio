@@ -1366,6 +1366,28 @@ describe("overriding the routes of a module", () => {
     await accept(["POST /hello", "GET /hello/:id"]);
     expect(commits).toHaveLength(1);
   });
+
+  it("asks to accept the choice on a route that an update cannot keep", async () => {
+    const old = withOldHello("export default 0;\n");
+    const project = {
+      ...old,
+      [LOCK_FILE]: old[LOCK_FILE]!.replace(
+        /"routes":\[.*?\]/,
+        `"off":["route:GET /old"],"routes":[]`,
+      ),
+    };
+    const body = { branch: "main", apps: ["api"], settings: {} };
+    const { extensions, commits } = service(project);
+    const { droppedRoutes } = await extensions.preview("p", "alice--hello", body);
+    expect(droppedRoutes).toMatchObject([{ route: "GET /old", turnedOff: [expect.any(String)] }]);
+    await expect(extensions.add("p", "alice--hello", body)).rejects.toMatchObject({
+      response: { said: [{ message: { code: "routeOffToAccept", route: "GET /old" } }] },
+    });
+    expect(commits).toEqual([]);
+    const dropRoutes = { "alice--hello": ["GET /old"] };
+    await extensions.add("p", "alice--hello", { ...body, dropRoutes });
+    expect(commits).toHaveLength(1);
+  });
 });
 
 describe("another tab writing while a module is added or changed (#1709)", () => {

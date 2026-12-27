@@ -38,7 +38,7 @@ export const setRouteOverridesSchema = z.object({
 export type SetRouteOverrides = z.infer<typeof setRouteOverridesSchema>;
 
 /**
- * The routes a plan takes out whose access or rate limit the project set. Nothing is written until
+ * The routes a plan cannot keep what the project set on. Nothing is written until
  * the person accepts each one (`dropRoutes`). As loose as the lock file, which a person may edit.
  */
 export const droppedRoutesSchema = z.array(
@@ -51,6 +51,8 @@ export const droppedRoutesSchema = z.array(
     access: z.union([z.enum(["public", "key", "user"]), z.object({ role: z.string() })]).optional(),
     /** Null when the project had taken the limit away. */
     rateLimit: z.object({ requests: z.number(), seconds: z.number() }).nullable().optional(),
+    /** The project had turned it off: the routes of the new version that may be it, which answer. */
+    turnedOff: z.array(z.string()).optional(),
   }),
 );
 export type DroppedRoutes = z.infer<typeof droppedRoutesSchema>;

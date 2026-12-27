@@ -4,15 +4,17 @@ import { shapeOf } from "./route-address";
 
 type Route = { method: string; path: string };
 
-/** A route whose access or rate limit the project set, and that a plan takes out. */
+/** A route the project set something on, that a plan cannot keep. */
 export type DroppedRoute = Pick<LockedOverride, "access" | "rateLimit"> & {
   /** `METHOD /path`, as the version installed says it. */
   route: string;
+  /** The project had turned it off: the routes of the new version that may be it, which answer. */
+  turnedOff?: string[];
 };
 
 const PARAMETER = /:[A-Za-z0-9_]+/g;
 
-const keyOf = ({ method, path }: Route) => `${method} ${path}`;
+export const keyOf = ({ method, path }: Route) => `${method} ${path}`;
 
 /** The method stays apart: `shapeOf` lowers the case of a path. */
 function shapeOfKey(key: string) {
@@ -20,12 +22,15 @@ function shapeOfKey(key: string) {
   return `${method} ${shapeOf(path)}`;
 }
 
+/** Whether two routes are one for who calls them, whatever the names of their parameters. */
+export const sameRoute = (one: string, other: string) => shapeOfKey(one) === shapeOfKey(other);
+
 /**
  * The route of `free` that one of `gone` is under other parameter names, for who calls it the same
  * one: none when it could be several, or when several could be it.
  */
 export function renamedRoute(key: string, gone: readonly string[], free: readonly string[]) {
-  const alike = (other: string) => shapeOfKey(other) === shapeOfKey(key);
+  const alike = (other: string) => sameRoute(other, key);
   const [to, ...others] = free.filter(alike);
   return others.length === 0 && gone.filter(alike).length === 1 ? to : undefined;
 }
@@ -79,4 +84,11 @@ export function carryOverrides(
     });
   }
   return { overrides: Object.fromEntries(next), warnings, dropped };
+}
+
+/** What a plan cannot keep on the routes of an extension: one entry for each route. */
+export function droppedTogether(key: string, ...lists: readonly (readonly DroppedRoute[])[]) {
+  const byRoute = new Map<string, DroppedRoute>();
+  for (const each of lists.flat()) byRoute.set(each.route, { ...byRoute.get(each.route), ...each });
+  return byRoute.size > 0 ? [{ key, routes: [...byRoute.values()] }] : [];
 }

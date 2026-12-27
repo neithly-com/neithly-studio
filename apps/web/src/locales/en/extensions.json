@@ -517,6 +517,7 @@
     "overrideGone": "{{route}} is gone from this version: its override goes too.",
     "overrideMoved": "{{route}} is now {{to}}: what you changed on it is kept.",
     "routeToAccept": "{{name}} {{version}} no longer has the route {{route}}, which you had set: accept to go on without these settings.",
+    "routeOffToAccept": "{{name}} {{version}} cannot keep your choice on the route {{route}} (now {{now}}): accept to go on without it.",
     "noExtension": "The branch has no extension {{key}}.",
     "sameObject": "The nodes of {{key}} and of {{other}} would both be called {{object}}.",
     "sameFunction": "{{file}} and {{other}} would both be called {{name}}.",
@@ -697,6 +698,9 @@
     "droppedNoLimit": "Rate limit: none, you had taken it away",
     "droppedNext": "These settings go with it. If the new version has the route at another path, set it again from Routes.",
     "droppedRead": "I have read it, go on without these settings",
+    "turnedOff": "After this change, a route of {{name}} that you had turned off may answer again",
+    "turnedOffNow": "Turned off by you. Answers after this change: {{routes}}",
+    "turnedOffNext": "This choice cannot be kept. Set who may call these routes, and how often, from Routes.",
     "settings": {
       "title": "What this change takes out",
       "gone": "No longer there with these settings",

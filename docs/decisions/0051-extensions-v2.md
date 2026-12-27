@@ -140,6 +140,8 @@ edited, and to remove it. Extensions also need a place where anyone can publish 
   project is accepted by a person first, route by route (`droppedRoutes` of the preview,
   `dropRoutes` of the add): without it the API refuses the plan. A list, not a yes: it says what was
   read, and a route that appears since is refused. The MCP never sends it.
+- **A route the person turned off** (ADR 0097) is kept by the same rule. When the new version needs
+  it, or may have it at another path, the same list says so (`turnedOff`: the routes that answer).
 - Decorators may come later, as sugar over the same `define…()` calls.
 
 ### The marketplace
