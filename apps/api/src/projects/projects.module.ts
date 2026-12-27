@@ -35,6 +35,7 @@ import { EnvironmentApplicationsController } from "#src/projects/environments/en
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
 import { EnvironmentRowsController } from "#src/projects/environments/environment-rows.controller";
 import { EnvironmentRunsController } from "#src/projects/environments/environment-runs.controller";
+import { EnvironmentSettingsController } from "#src/projects/environments/environment-settings.controller";
 import { EnvironmentStateController } from "#src/projects/environments/environment-state.controller";
 import { EnvironmentStatsController } from "#src/projects/environments/environment-stats.controller";
 import { EnvironmentTablesController } from "#src/projects/environments/environment-tables.controller";
@@ -48,6 +49,7 @@ import { TestModeController } from "#src/projects/environments/test-mode.control
 import { JobsController } from "#src/projects/jobs.controller";
 import { PackagesController } from "#src/projects/packages/packages.controller";
 import { PackagesService } from "#src/projects/packages/packages.service";
+import { ProjectImagesController } from "#src/projects/project-images.controller";
 import { ProjectsController } from "#src/projects/projects.controller";
 import { ProjectsService } from "#src/projects/projects.service";
 import { ExecutorClient } from "#src/projects/repository/executor-client";
@@ -69,6 +71,8 @@ import { ViewsController } from "#src/projects/views.controller";
 @Module({
   controllers: [
     ProjectsController,
+    ProjectImagesController,
+    EnvironmentSettingsController,
     ConnectionTestsController,
     RepositoryController,
     ExtensionScreensController,
