@@ -152,6 +152,8 @@ describe("the tables of the project an extension works on, as it is added", () =
       .element(dialog.getByRole("combobox", { name: "Compte bloqué" }))
       .toHaveValue("bloque");
     expect(dialog.getByRole("combobox", { name: "Identifiant" }).query()).toBeNull();
+    // The table that has the type is the one taken: nothing says how to get another.
+    expect(dialog.getByText(/Pas de table/).query()).toBeNull();
     await expect.element(dialog.getByText("basic-auth").first()).toBeVisible();
     await expect.element(next).toBeEnabled();
     // Neither the identifier nor the name is said again: they stay as they are.
@@ -243,6 +245,12 @@ describe("the tables of the project an extension works on, as it is added", () =
     const { dialog, choose } = await open(SCOPE, [usersFor(SCOPE), translated]);
     await expect.element(dialog.getByRole("heading", { name: "Table Équipes" })).toBeVisible();
     await expect.element(dialog.getByRole("combobox", { name: "Table Équipes" })).toBeVisible();
+    // A type no table has says how to get one, with the words of the type and of its columns.
+    const hint = dialog.getByText(/^Pas de table de équipes/);
+    await expect.element(hint).toBeVisible();
+    expect(hint.element().textContent.replaceAll("\u00a0", " ")).toBe(
+      "Pas de table de équipes ? Choisissez « Créer une table » : Portée la crée avec « Libellé » et « Parent group ».",
+    );
     await choose("Table des utilisateurs", /^clients/);
     await choose("Table Équipes", /^equipes/);
     await expect.element(dialog.getByRole("combobox", { name: "Libellé" })).toBeVisible();

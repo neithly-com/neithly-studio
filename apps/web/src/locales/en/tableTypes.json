@@ -46,6 +46,8 @@
   "usersTable": "users",
   "nameColumn": "name",
   "optional": "optional",
+  "noTableHint": "No table of {{type}}? Choose “{{create}}”: {{extension}} creates it with {{columns}}.",
+  "quoted": "“{{text}}”",
   "optionalType": "Optional: a table can take this type later, in its form.",
   "reading": "Reading the tables of the project…",
   "unread": "The tables of the project could not be read. Try again in a moment.",

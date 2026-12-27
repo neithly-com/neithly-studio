@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useServerMessages } from "#src/components/extensions/server-messages";
 import { Loading, LoadError } from "#src/components/load-state";
 import { MatchTable } from "#src/components/table-types/match-table";
-import { type NamedType, typeLabel } from "#src/components/table-types/table-types";
+import { needLabel, type NamedType, typeLabel } from "#src/components/table-types/table-types";
 import { TypeTag } from "#src/components/table-types/type-tag";
 import type { AskedType, useAskedTypes } from "#src/components/table-types/use-asked-types";
 import { Combobox } from "#src/components/ui/combobox";
@@ -54,7 +54,7 @@ function TypeBlock({
   titled: boolean;
   disabled: boolean;
 }) {
-  const { t } = useTranslation("tableTypes");
+  const { t, i18n } = useTranslation("tableTypes");
   const id = useId();
   const { type, matching, typed, table, nameTaken } = each;
   const label = useStepLabel([type]);
@@ -99,6 +99,18 @@ function TypeBlock({
           ]}
           onValueChange={(name) => asked.pick(each, name === NEW ? undefined : name)}
         />
+      )}
+      {!typed && !matching?.created && type.extension && (
+        <p className="text-xs text-muted-foreground">
+          {t("noTableHint", {
+            type: typeLabel(type).toLocaleLowerCase(i18n.language),
+            create: t("createTable"),
+            extension: type.extension.name,
+            columns: new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(
+              each.lines.map(({ need }) => t("quoted", { text: needLabel(need) })),
+            ),
+          })}
+        </p>
       )}
       {!type.unique && !matching && (
         <p className="text-xs text-muted-foreground">{t("optionalType")}</p>
