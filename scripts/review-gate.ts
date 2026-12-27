@@ -90,7 +90,7 @@ type PullRequest = { number: number; head: { sha: string }; base: { ref: string 
  * How long to wait before asking again, when GitHub refuses a request for want of quota; none when
  * the refusal is of another kind, or when the quota comes back later than `limit`: the job then
  * ends in error, with the time to run it again, rather than hold a runner for most of an hour.
- * The token of a workflow has 1 000 requests an hour for the whole repository, all runs together.
+ * The token of a workflow has 5 000 requests an hour for the whole repository, all runs together.
  */
 export function waitForQuota(
   response: { status: number; headers: { get(name: string): string | null } },
@@ -116,6 +116,13 @@ export function quotaResets(headers: { get(name: string): string | null }) {
   return "";
 }
 
+/**
+ * The quota comes back every hour. This job waits for it: one that gave up left an approved pull
+ * request blocked, and the queue behind it, until someone ran it again. Nothing is written
+ * meanwhile, so what waits is not approved.
+ */
+const UNTIL_RESET = 61 * 60_000;
+
 async function github<T>(path: string, init: RequestInit = {}) {
   for (let attempt = 0; ; attempt++) {
     const response = await fetch(`https://api.github.com/${path}`, {
@@ -128,7 +135,7 @@ async function github<T>(path: string, init: RequestInit = {}) {
     });
     if (response.ok) return (await response.json()) as T;
     const text = await response.text();
-    const wait = waitForQuota(response, text, Date.now());
+    const wait = waitForQuota(response, text, Date.now(), UNTIL_RESET);
     if (wait === undefined || attempt >= 3) {
       throw new Error(`GitHub ${path}: ${response.status} ${text}${quotaResets(response.headers)}`);
     }

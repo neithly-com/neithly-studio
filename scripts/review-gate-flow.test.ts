@@ -131,4 +131,44 @@ describe("the gate, as it reads and writes GitHub", () => {
     await report("o/r", pull);
     expect(written).toEqual([]);
   });
+
+  it("waits for the quota to come back, writing nothing meanwhile, then reads the verdict", async () => {
+    vi.useFakeTimers({ now: Date.parse("2026-12-27T03:53:37Z") });
+    try {
+      const written = fakeGitHub({
+        reviews: [review("gate-writer", APPROVED)],
+        permissions: { "gate-writer": "write" },
+        statuses: [],
+      });
+      const answers = vi.mocked(fetch);
+      const reset = String(Date.parse("2026-12-27T04:48:09Z") / 1000);
+      answers.mockResolvedValueOnce(
+        Response.json(
+          { message: "API rate limit exceeded for installation." },
+          {
+            status: 403,
+            headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": reset },
+          },
+        ),
+      );
+      const reported = report("o/r", pull);
+      await vi.advanceTimersByTimeAsync(54 * 60_000);
+      expect(answers).toHaveBeenCalledTimes(1);
+      expect(written).toEqual([]);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await reported;
+      expect(written.map((w) => w.body.state)).toEqual(["success"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("approves nothing when GitHub refuses for another reason", async () => {
+    const written = fakeGitHub({ reviews: [], permissions: {}, statuses: [] });
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json({ message: "Resource not accessible by integration" }, { status: 403 }),
+    );
+    await expect(report("o/r", pull)).rejects.toThrow("Resource not accessible");
+    expect(written).toEqual([]);
+  });
 });
