@@ -89,8 +89,18 @@ describe("permission uses", () => {
       readFile("apps/api/src/orders/orders.controller.ts", "export class A {}").permissionUses,
     ).toBeUndefined();
     expect(
-      readFile("apps/api/src/orders/orders.service.ts", controller).permissionUses,
+      readFile("apps/api/src/orders/orders.dto.ts", controller).permissionUses,
     ).toBeUndefined();
+  });
+
+  it("reads a service as code, where the permission is checked once for several routes", () => {
+    const uses = readFile("apps/api/src/orders/orders.service.ts", controller).permissionUses;
+    expect(uses?.map((use) => use.kind)).toEqual(["code", "code", "code"]);
+    expect(uses?.map((use) => use.name)).toEqual(
+      readFile("apps/api/src/orders/orders.controller.ts", controller).permissionUses?.map(
+        (use) => use.name,
+      ),
+    );
   });
 
   it("gathers the uses of a branch, and gives way to a draft over a file", () => {

@@ -43,6 +43,7 @@ const PICTURES: Picture[] = [
   { name: "drawer-return", path: source.SETTLE, open: click(/^Rendre/) },
   { name: "drawer-loop", path: source.SETTLE, open: click(/Pour chaque/) },
   { name: "workflow-settings", path: source.RESERVE, open: click(/Réglages/, "tab") },
+  { name: "workflow-settings-http", path: source.CONFIRM, open: click(/Réglages/, "tab") },
   { name: "workflow-documentation", path: source.RESERVE, open: click(/Documentation/, "tab") },
   { name: "table", path: source.ORDERS_TABLE },
   { name: "table-with-reference", path: source.ITEMS_TABLE },
