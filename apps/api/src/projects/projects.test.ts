@@ -4935,6 +4935,50 @@ export class ShipOrderWorkflowV1 {
       .expect(404);
   });
 
+  it("gives the element index of a branch with its drafts only when asked (#2093)", async () => {
+    const id = await newProject();
+    await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);
+    await api()
+      .post(`/projects/${id}/repository/branches`)
+      .send({ name: "work", from: "main" })
+      .expect(201);
+    const committed = await api()
+      .get(`/projects/${id}/repository/index`)
+      .query({ branch: "work" })
+      .expect(200);
+    await api()
+      .put(`/projects/${id}/repository/drafts`)
+      .send({
+        branch: "work",
+        path: "apps/api/src/orders/notes.workflow.ts",
+        content: "export class Notes {}\n",
+        base: committed.body.head,
+        baseSha: null,
+      })
+      .expect(200);
+
+    // Without the query, the commit alone, as before.
+    await api().get(`/projects/${id}/repository/index`).query({ branch: "work" }).expect(200);
+    expect(executor.calls.at(-1)).toMatchObject({ action: "index" });
+    await api()
+      .get(`/projects/${id}/repository/index`)
+      .query({ branch: "work", drafts: "false" })
+      .expect(200);
+    expect(executor.calls.at(-1)).toMatchObject({ action: "index" });
+
+    // With it, the executor is given the drafts of the branch.
+    const drafted = await api()
+      .get(`/projects/${id}/repository/index`)
+      .query({ branch: "work", drafts: "true" })
+      .expect(200);
+    expect(executor.calls.at(-1)).toMatchObject({ action: "indexWithDrafts" });
+    expect(drafted.body).toMatchObject({ branch: "work", head: committed.body.head });
+    await api()
+      .get(`/projects/${id}/repository/index`)
+      .query({ branch: "work", drafts: "yes" })
+      .expect(400);
+  });
+
   it("relays the schema of an event field by field, as the executor read it (G3)", async () => {
     const id = await newProject();
     await api().put(`/projects/${id}/repository`).send({ start: "empty" }).expect(201);

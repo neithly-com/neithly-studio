@@ -25,15 +25,7 @@ import {
   type OnApplicationShutdown,
   type OnModuleInit,
 } from "@nestjs/common";
-import {
-  breakingWithoutVersion,
-  indexProject,
-  KEPT_VERSION,
-  oldVersionUses,
-  type ProjectIndex,
-  readFile,
-  versionStarts,
-} from "@repo/element-index";
+import { type DraftSource, KEPT_VERSION, readFile, versionStarts } from "@repo/element-index";
 import {
   generatedBytes,
   type Lock,
@@ -43,6 +35,7 @@ import {
 } from "@repo/extensions/apply";
 import { withoutDecisions } from "@repo/schemas/builds";
 
+import { BranchIndexes, HISTORY_LIMITS, INDEX_LIMITS } from "#src/branch-index";
 import { type Account, baseEnv, CommandError, runCommand } from "#src/command";
 import { type AppRun, runOf, spawnOf } from "#src/dev/app-run";
 import { DevBackends, DevUnavailable } from "#src/dev/dev-backends";
@@ -168,19 +161,10 @@ export const exePathScript = (locate: string) =>
     "console.log(exe({ fs, module, path, url }));",
   ].join(" ");
 
-/** What the element index reads of a branch: its element files and modules, each this small. */
-const INDEX_LIMITS = { files: 2000, bytes: 512 * 1024 };
 /** The most paths the list of a branch's files gives: the palette's, not a copy of the repository. */
 const FILES_LIMIT = 20_000;
-/**
- * How far back the index looks for where the version of each workflow started (ADR 0022): the
- * last commits that touched a workflow file, and of those, the last ones of each file.
- */
-const HISTORY_LIMITS = { commits: 500, perFile: 50, bytes: INDEX_LIMITS.bytes };
 /** How far back the code of a version is looked for, and how many files are read at a time. */
 const SOURCE_LIMITS = { commits: 2000, bytes: INDEX_LIMITS.bytes, batch: 100 };
-/** The indexes kept, by project and commit: a commit's index never changes. */
-const KEPT_INDEXES = 32;
 /**
  * What a search reads of a branch: its text files, each up to 1 MiB, the first 5,000 by path and
  * 32 MiB in all. A larger file is rarely code, and a project past these is left partly unread.
@@ -436,7 +420,6 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   /** The one copy of the packages the projects link from; undefined when each keeps its own. */
   private readonly sharedStore: SharedStore | undefined;
   private readonly locks = new Locks();
-  private readonly indexes = new Map<string, Promise<ReturnType<typeof summaryOf>>>();
   /** The replays of migrations, by project and heads, the oldest first (K29). */
   private readonly replays = new Map<string, Promise<MigrationCheck>>();
   private readonly board = new JobBoard();
@@ -448,6 +431,8 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
   /** The applications of Dev that run, by project then by application. */
   private readonly devApps = new Map<string, Map<string, DevProcess>>();
   private readonly logger = new Logger(WorkspacesService.name);
+  /** The element indexes of the branches, by commit and with drafts (`branch-index.ts`). */
+  private readonly indexes = new BranchIndexes(this.logger);
   /** The language servers of each project, starting or running. */
   private readonly languageServers = new Map<string, Set<LanguageServerSlot>>();
   /** The projects being deleted: their jobs skip what is left, nothing of theirs starts. */
@@ -3378,60 +3363,23 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
     return this.locks.read(projectId, async () => {
       const { repository } = await this.repository(projectId);
       const head = await repository.requireHead(branch);
-      const key = `${projectId}\n${head}`;
-      let index = this.indexes.get(key);
-      if (!index) {
-        // Kept from the start, not from its end: the reads that come meanwhile wait for this one.
-        index = this.readIndex(repository, head);
-        this.indexes.set(key, index);
-        index.catch(() => this.indexes.delete(key));
-        for (const old of this.indexes.keys()) {
-          if (this.indexes.size <= KEPT_INDEXES) break;
-          this.indexes.delete(old);
-        }
-      }
-      return { branch, ...(await index) };
+      return { branch, ...(await this.indexes.commit(projectId, repository, head)) };
     });
   }
 
-  private async readIndex(repository: Repository, head: string) {
-    const { files, truncated } = await repository.elementSources(head, INDEX_LIMITS);
-    const index = indexProject(files);
-    index.problems.push(...(await this.versionProblems(repository, head, files)));
-    return summaryOf(head, index, truncated);
-  }
-
   /**
-   * The workflows whose code breaks the runs of their version against the commit where it
-   * started (ADR 0022): code committed outside the tool, which raises the version itself. A
-   * history that cannot be read leaves the check out, never the index.
+   * The same index with the drafts of the branch over its head (#2093): what the branch will be
+   * once committed. Said so when it cannot be made (`atCommit`) and how long it took (`tookMs`).
    */
-  private async versionProblems(
-    repository: Repository,
-    head: string,
-    files: { path: string; text: string }[],
-  ) {
-    const workflows = files.filter(
-      (file) => file.path.endsWith(".workflow.ts") && !KEPT_VERSION.test(file.path),
-    );
-    try {
-      const histories = await repository.workflowHistory(
-        head,
-        workflows.map((file) => file.path),
-        HISTORY_LIMITS,
-      );
-      return workflows.flatMap((file) => {
-        const problem = breakingWithoutVersion(
-          file.path,
-          file.text,
-          histories.get(file.path) ?? [],
-        );
-        return problem ? [problem] : [];
-      });
-    } catch (error) {
-      this.logger.warn(`The versions of ${head} cannot be checked: ${(error as Error).message}`);
-      return [];
-    }
+  async indexWithDrafts(projectId: string, branch: string, drafts: DraftSource[]) {
+    // The lock is held to read the head, not while the index is made: a commit is immutable, and a
+    // writer of the project would wait for seconds behind a computation it does not touch.
+    const { repository, head } = await this.locks.read(projectId, async () => {
+      const { repository } = await this.repository(projectId);
+      return { repository, head: await repository.requireHead(branch) };
+    });
+    const made = await this.indexes.withDrafts(projectId, repository, branch, head, drafts);
+    return { branch, ...made };
   }
 
   /**
@@ -3879,27 +3827,6 @@ export class WorkspacesService implements OnModuleInit, OnApplicationShutdown {
       return this.summary(repository);
     });
   }
-}
-
-/** An index as the API gives it: each workflow without its outline. */
-function summaryOf(head: string, index: ProjectIndex, truncated: boolean) {
-  return {
-    head,
-    elements: index.elements.map((element) => {
-      if (element.kind !== "workflow") return element;
-      const { outline: _outline, declared: _declared, ...summary } = element;
-      return summary;
-    }),
-    problems: index.problems,
-    // The outlines stay here: what the old versions use goes with the summary, each once.
-    oldVersionColumns: [
-      ...new Map(
-        oldVersionUses(index.elements).map(({ at: _at, ...use }) => [JSON.stringify(use), use]),
-      ).values(),
-    ],
-    permissionUses: index.permissionUses,
-    truncated,
-  };
 }
 
 /** The variable that gives the address of an application: `billing-api` → `APP_URL_BILLING_API`. */

@@ -241,6 +241,14 @@ export const indexProblemSchema = saidSchema.extend({
 
 export const elementIndexQuerySchema = z.object({ branch: branchNameSchema });
 
+/**
+ * The index of a branch: with `drafts` ("true"), the drafts of the branch are over its head, as the
+ * branch will be once committed (#2093). Without them, the commit's index, as before.
+ */
+export const elementIndexReadQuerySchema = elementIndexQuerySchema.extend({
+  drafts: z.enum(["true", "false"]).default("false"),
+});
+
 /** The workflow whose versions are read in the history of a branch. */
 export const versionHistoryQuerySchema = elementIndexQuerySchema.extend({
   slug: z.string().min(1).max(200),
@@ -321,6 +329,13 @@ export const elementIndexSchema = z.object({
   permissionUses: z.array(permissionUseSchema).default([]),
   /** Some element files were left out: too many, or too large. */
   truncated: z.boolean(),
+  /**
+   * With drafts asked: the index could not be made with them (it took too long, or failed), and is
+   * the commit's. The problems then are those of the last commit.
+   */
+  atCommit: z.boolean().optional(),
+  /** With drafts asked: how long the index took to make, in milliseconds. */
+  tookMs: z.number().optional(),
 });
 
 export type ElementIndex = z.output<typeof elementIndexSchema>;
