@@ -6,13 +6,12 @@ type RateLimit = { requests: number; seconds: number };
 const SECONDS: Readonly<Record<string, number>> = { sec: 1, min: 60, hour: 3600, day: 86_400 };
 
 /**
- * What each key of the first object from `start` is given, as tokens. A value a spread may change
+ * What each key of the object that opens at `open` is given, as tokens: none when none opens there. A value a spread may change
  * is not known, so only the keys after the last spread are there, and of a key said twice, the last.
  */
-function valuesOf(tokens: readonly string[], start = 0) {
+function valuesOf(tokens: readonly string[], open: number) {
   const values = new Map<string, string[]>();
-  const open = tokens.indexOf("{", start);
-  if (open === -1) return values;
+  if (tokens[open] !== "{") return values;
   let depth = 0;
   let entry: string[] = [];
   for (const token of tokens.slice(open + 1)) {
@@ -31,9 +30,11 @@ function valuesOf(tokens: readonly string[], start = 0) {
   return values;
 }
 
-/** The text a value is, alone: neither a constant nor a computed one. */
-const textIn = (value: readonly string[] = []) =>
-  value.length === 1 ? /^(["'`])([^"'`$\\]*)\1$/.exec(value[0] ?? "")?.[2] : undefined;
+/** The text a value is, alone or `as const`: neither a constant nor a computed one. */
+const textIn = ([text = "", ...rest]: readonly string[] = []) =>
+  rest.length === 0 || rest.join(" ") === "as const"
+    ? /^(["'`])([^"'`$\\]*)\1$/.exec(text)?.[2]
+    : undefined;
 
 /** `limit: "10/min"` of a short route, `rateLimit: { requests: 10, seconds: 60 }` of a long one. */
 function limitIn(values: ReadonlyMap<string, string[]>): RateLimit | null {
@@ -42,8 +43,7 @@ function limitIn(values: ReadonlyMap<string, string[]>): RateLimit | null {
   const seconds = SECONDS[window];
   if (seconds !== undefined) return { requests: Number(requests), seconds };
   const long = values.get("rateLimit") ?? [];
-  if (long[0] !== "{") return null;
-  const inside = valuesOf(long);
+  const inside = valuesOf(long, 0);
   const numberOf = (key: string) => Number(inside.get(key)?.join(""));
   const read = { requests: numberOf("requests"), seconds: numberOf("seconds") };
   return read.requests > 0 && read.seconds > 0 ? read : null;
@@ -60,13 +60,15 @@ export function routeWritten(text: string): {
   const tokens = [...text.matchAll(CODE_TOKENS)]
     .map(([token]) => token)
     .filter((token) => !isComment(token) && token.trim() !== "");
-  const call = tokens.findIndex(
-    (token, at) =>
-      (token === "defineRoute" && tokens[at + 1] === "(") ||
-      (token === "route" && tokens[at + 1] === "." && tokens[at + 3] === "("),
+  // Its options are an argument of their own: `defineRoute({`, `route.get(path, {`.
+  const long = tokens.findIndex((token, at) => token === "defineRoute" && tokens[at + 1] === "(");
+  const short = tokens.findIndex(
+    (token, at) => token === "route" && tokens[at + 1] === "." && tokens[at + 3] === "(",
   );
-  if (call === -1) return { access: null, rateLimit: null };
-  const values = valuesOf(tokens, call);
+  const values =
+    short === -1
+      ? valuesOf(tokens, long === -1 ? -1 : long + 2)
+      : valuesOf(tokens, tokens[short + 5] === "," ? short + 6 : -1);
   const access = textIn(values.get("access"));
   return {
     access: access === "public" || access === "key" || access === "user" ? access : null,

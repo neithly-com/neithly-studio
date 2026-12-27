@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { overrideOf, rowOf } from "#src/components/extensions/route-fields";
+import { overrideOf, rowOf, withLimit } from "#src/components/extensions/route-fields";
 
 it.each([
   {},
@@ -15,4 +15,12 @@ it.each([
 it("goes by the limit typed over the absence of one", () => {
   const row = { ...rowOf({ rateLimit: null }), requests: "5", seconds: "60" };
   expect(overrideOf(row)).toEqual({ rateLimit: { requests: 5, seconds: 60 } });
+});
+
+it("means the limit of the author once one was typed and emptied, not before", () => {
+  const unlimited = rowOf({ rateLimit: null });
+  expect(overrideOf(withLimit(unlimited, { requests: "a" }))).toEqual({ rateLimit: null });
+  const typed = withLimit(withLimit(unlimited, { requests: "5" }), { seconds: "60 s" });
+  expect(overrideOf(typed)).toEqual({ rateLimit: { requests: 5, seconds: 60 } });
+  expect(overrideOf(withLimit(withLimit(typed, { requests: "" }), { seconds: "" }))).toEqual({});
 });

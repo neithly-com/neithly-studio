@@ -46,6 +46,14 @@ export function overrideOf(row: Row): Override {
   return override;
 }
 
+/** The row once the person types in its limit: digits only, and a limit from then on. */
+export function withLimit(row: Row, typed: Partial<Pick<Row, "requests" | "seconds">>): Row {
+  const requests = (typed.requests ?? row.requests).replace(/\D/g, "");
+  const seconds = (typed.seconds ?? row.seconds).replace(/\D/g, "");
+  const isTyped = requests !== "" || seconds !== "";
+  return { ...row, requests, seconds, unlimited: row.unlimited && !isTyped };
+}
+
 /** What the project changes on a route: its path, who may call it, its rate limit. */
 export function RouteFields({
   route,
@@ -61,7 +69,6 @@ export function RouteFields({
   const { t } = useTranslation("extensions");
   const id = useId();
   const key = `${route.method} ${route.path}`;
-  const digits = (value: string) => value.replace(/\D/g, "");
   return (
     <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-t pt-3 pb-1 text-sm">
       <label htmlFor={`${id}-path`}>{t("routes.path")}</label>
@@ -97,9 +104,7 @@ export function RouteFields({
           value={row.requests}
           disabled={disabled}
           className="w-20"
-          onChange={(event) =>
-            onChange({ ...row, requests: digits(event.target.value), unlimited: false })
-          }
+          onChange={(event) => onChange(withLimit(row, { requests: event.target.value }))}
         />
         <span className="text-muted-foreground">{t("routes.per")}</span>
         <Input
@@ -108,9 +113,7 @@ export function RouteFields({
           value={row.seconds}
           disabled={disabled}
           className="w-20"
-          onChange={(event) =>
-            onChange({ ...row, seconds: digits(event.target.value), unlimited: false })
-          }
+          onChange={(event) => onChange(withLimit(row, { seconds: event.target.value }))}
         />
         <span className="text-muted-foreground">{t("routes.secondsUnit")}</span>
       </div>

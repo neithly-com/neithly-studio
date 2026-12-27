@@ -28,6 +28,11 @@ it.each([
   ['route.get("/a", { access: "user", ...shared }, () => 1)', null, null],
   ['route.get("/a", { ...shared, access: "user", limit: "10/min" }, () => 1)', "user", LIMIT],
   ['route.get("/a", { access: open ? "public" : "user" }, () => 1)', null, null],
+  ['route.get("/a", { access: "user" as const }, () => 1)', "user", null],
+  // Only its own options, given as such.
+  ['route.get("/a", shared, () => ({ access: "public" }))', null, null],
+  ['route.get("/a", withDefaults({ access: "public" }), () => 1)', null, null],
+  ['defineRoute(config); const other = { access: "public" };', null, null],
   ["export const a = 1;", null, null],
 ])("reads who may call a route and its limit: %s", (text, access, rateLimit) => {
   expect(routeWritten(text)).toEqual({ access, rateLimit });
