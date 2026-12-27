@@ -25,6 +25,7 @@
     "commit": "Committed on {{branch}}.",
     "deploy": "Dev is being deployed from {{branch}}."
   },
+  "loadFailed": "The request could not be opened.",
   "refuse": "Refuse",
   "refused": "Request refused. The assistant is told.",
   "askedWith": "Asked with your key “{{key}}”",

@@ -5,6 +5,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { useListConfirmations } from "#src/api/generated/api";
 import type { ConfirmationsConfirmationsItem } from "#src/api/generated/api.schemas";
 import { Button } from "#src/components/ui/button";
+import { announce } from "#src/lib/ui/announce";
 import { deferred } from "#src/lib/ui/deferred";
 import { pageHeading } from "#src/lib/ui/focus";
 
@@ -102,7 +103,10 @@ export function ConfirmationBanner() {
           finalFocus={() =>
             button.current?.isConnected ? button.current : (pageHeading() ?? true)
           }
-          onFailure={() => setShown(undefined)}
+          onFailure={() => {
+            setShown(undefined);
+            announce(t("loadFailed"));
+          }}
         />
       )}
     </>

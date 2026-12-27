@@ -25,6 +25,7 @@
     "commit": "Commit fait sur {{branch}}.",
     "deploy": "Dev se déploie depuis {{branch}}."
   },
+  "loadFailed": "La demande n'a pas pu s'ouvrir.",
   "refuse": "Refuser",
   "refused": "Demande refusée. L'IA est prévenue.",
   "askedWith": "Demandé avec votre clé « {{key}} »",
