@@ -6,7 +6,6 @@ import { previewProjectExtension } from "#src/api/generated/api";
 import type { ExtensionItem, Project } from "#src/api/generated/api.schemas";
 import { AddressChanges } from "#src/components/extensions/address-changes";
 import { DependencySet } from "#src/components/extensions/dependency-set";
-import { BringsList } from "#src/components/extensions/extension-brings";
 import { useServerMessages } from "#src/components/extensions/server-messages";
 import {
   canWritePlan,
@@ -17,6 +16,7 @@ import {
 import { DroppedRoutes, useDroppedRoutes } from "#src/components/extensions/updates/dropped-routes";
 import { SettingsLoss } from "#src/components/extensions/updates/gone-names";
 import { useBringsOf } from "#src/components/extensions/what-it-brings";
+import { FoldList } from "#src/components/fold-list";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 
 type Body = Parameters<typeof previewProjectExtension>[2];
@@ -117,7 +117,7 @@ export function PlanSaid({
       <DroppedRoutes preview={shown} {...dropped} />
       <PlanProblems preview={shown} extensionName={extensionName} />
       <PlanConflicts preview={shown} />
-      {startsAdded.length > 0 && <BringsList kinds={startsAdded} />}
+      {startsAdded.length > 0 && <FoldList groups={startsAdded} />}
       <AddressChanges changes={shown.addressChanges} prefix={shown.globalPrefix} cause="settings" />
       <PlanWarnings preview={shown} extensionName={extensionName} />
     </div>

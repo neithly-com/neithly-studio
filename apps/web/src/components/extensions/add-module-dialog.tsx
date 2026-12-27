@@ -26,7 +26,6 @@ import { Consequence } from "#src/components/confirmation";
 import { AddressChanges } from "#src/components/extensions/address-changes";
 import { CommunityNotice } from "#src/components/extensions/community-notice";
 import { DependencySet } from "#src/components/extensions/dependency-set";
-import { ALL_OPEN_UP_TO, brought, BringsList } from "#src/components/extensions/extension-brings";
 import {
   defaultSettings,
   type Settings,
@@ -73,6 +72,7 @@ import {
   SettingsLoss,
 } from "#src/components/extensions/updates/gone-names";
 import { useBringsOf } from "#src/components/extensions/what-it-brings";
+import { ALL_OPEN_UP_TO, linesOf, FoldList } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { TypesStep, useStepLabel } from "#src/components/table-types/types-step";
@@ -459,7 +459,7 @@ function Choices({
   // A small extension with nothing else to ask is one window, with no steps: the branch, the
   // applications and what it brings under them (mockup P4).
   const single =
-    shown !== undefined && steps.length === 2 && brought(kindsOf(shown)) <= ALL_OPEN_UP_TO;
+    shown !== undefined && steps.length === 2 && linesOf(kindsOf(shown)) <= ALL_OPEN_UP_TO;
   if (single) steps.splice(1, 1);
 
   // By its name: a setting changed may bring a step before the one shown.
@@ -810,7 +810,7 @@ function Preview({
       )}
       <PlanConflicts preview={preview} />
       <AddressChanges changes={preview.addressChanges} prefix={preview.globalPrefix} />
-      <BringsList kinds={kindsOf(preview)} />
+      <FoldList groups={kindsOf(preview)} />
       <PlanWarnings preview={preview} extensionName={extensionName} />
     </div>
   );
