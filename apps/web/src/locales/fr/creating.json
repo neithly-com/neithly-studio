@@ -71,8 +71,7 @@
     "title": "Nouvelle table",
     "badName": "Minuscules, chiffres et _, sans chiffre au début",
     "nameExample": "livraisons",
-    "key": "clé",
-    "onCreation": "à la création"
+    "key": "clé"
   },
   "function": {
     "nothing": "rien ne fournirait la fonction",

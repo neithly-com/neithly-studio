@@ -6,6 +6,7 @@ import type { ExtensionContext } from "../extension/context";
 import { givenBy, type HandlerContext } from "../extension/register";
 import { type Described, type SchemaOf, schemaOf } from "../extension/shape";
 import { error } from "../route/error";
+import { stepCheck } from "../workflow/step-check";
 import { answerError } from "./answer-error";
 
 /**
@@ -102,6 +103,8 @@ export function service<const F extends Functions>(
     [name, described]: readonly [string, ServiceFunction],
     input: unknown,
   ) => {
+    // An e-mail sent between two steps would go again each time the run goes on.
+    stepCheck.getStore()?.(`${own}.${name}`);
     if (!mayUse(asker)) {
       throw error(
         503,

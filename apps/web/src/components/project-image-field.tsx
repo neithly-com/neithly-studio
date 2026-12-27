@@ -35,7 +35,7 @@ function useProjectImage(project: Project, kind: ProjectImageKind) {
         iconImageAt: saved.iconImageAt,
       }));
     } catch (error) {
-      setFailure(refusalOf(error as Error & { status?: number }));
+      setFailure(refusalOf(error));
     } finally {
       setBusy(false);
     }
@@ -52,7 +52,7 @@ function useProjectImage(project: Project, kind: ProjectImageKind) {
         read = await readImageFile(file, kind);
       } catch (error) {
         // A file that cannot be read any more: moved, or gone with its drive.
-        setFailure(refusalOf(error as Error));
+        setFailure(refusalOf(error));
         setBusy(false);
         return;
       }
@@ -157,7 +157,7 @@ export function ProjectBannerField({ project }: { project: Project }) {
       const saved = await renameProject(project.id, { name: project.name, banner });
       write(project.id, (current) => ({ ...current, banner: saved.banner }));
     } catch (error) {
-      setColorFailure(refusalOf(error as Error & { status?: number }));
+      setColorFailure(refusalOf(error));
     }
   };
   return (

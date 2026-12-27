@@ -1062,6 +1062,7 @@
       "controllerPrefix": "Préfixe du chemin",
       "controllerFolder": "Dossier",
       "controllerNameMissing": "Nommez le contrôleur.",
+      "controllerUnlisted": "pas encore dans le module",
       "controllerExists": "{{path}} existe déjà.",
       "workflowChoice": "Workflow",
       "workflowExisting": "Workflow existant",

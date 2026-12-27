@@ -960,6 +960,7 @@ export function EditorWorkspace({
           project={project}
           branch={branch}
           folder={place ?? (path ? folderOf(path) : firstApi ? `apps/${firstApi.slug}/src` : "")}
+          openPath={path}
           drafts={drafts.data}
           open={creating === "route"}
           onOpenChange={(open) => setCreating(open ? "route" : undefined)}

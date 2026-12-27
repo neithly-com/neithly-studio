@@ -3,10 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { Logger } from "@nestjs/common";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LOCK_FILE } from "@repo/extensions/apply";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { ApiEnv } from "#src/env";
 import { ExtensionScreensService } from "#src/projects/branches/extension-screens.service";
+import { ExecutorError } from "#src/projects/repository/executor-client";
 
 // A key made here: the real one is the owner's (ADR 0090).
 const pair = (await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"])) as unknown as {
@@ -113,5 +115,30 @@ describe("the registry of official extensions, as the service holds it", () => {
       expect(await held.officialFiles(name, "1.0.0")).toBeUndefined();
       expect(await held.officialFiles("permissions", name)).toBeUndefined();
     }
+  });
+});
+
+describe("the screens of a branch, when a file is not read", () => {
+  const of = (error: Error) =>
+    new ExtensionScreensService(
+      {
+        EXTENSION_REGISTRY_FILE: join(tmpdir(), "no-registry.json"),
+        EXTENSIONS_DIR: join(tmpdir(), "no-extensions"),
+        EXTENSION_SCREENS: "official",
+      } as unknown as ApiEnv,
+      {
+        fileList: async () => ({ paths: [LOCK_FILE] }),
+        file: () => Promise.reject(error),
+      } as never,
+      { list: async () => ({ drafts: [] }) } as never,
+    ).of("p", "main");
+
+  it("logs an executor that does not answer, not a file that is gone", async () => {
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => {});
+    onTestFinished(() => warn.mockRestore());
+    expect((await of(new ExecutorError(404, "not_found", "Gone"))).screens).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+    expect((await of(new ExecutorError(503, "executor_unavailable", "Down"))).screens).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(`${LOCK_FILE} of p is not read: Down`);
   });
 });

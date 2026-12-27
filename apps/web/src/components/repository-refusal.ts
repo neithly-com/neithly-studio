@@ -77,6 +77,6 @@ export function repositoryRefusal(error: unknown) {
         ? i18n.t("forms:commit.followsPattern", { pattern: said })
         : i18n.t("forms:commit.conventional");
     default:
-      return errorMessage(error as Error);
+      return errorMessage(error);
   }
 }
