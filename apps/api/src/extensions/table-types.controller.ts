@@ -25,6 +25,7 @@ export class TableTypesController {
   /** What the tables of a branch are for (ADR 0100), and what the extensions ask of them, drafts included. */
   @Route.get("projects/:projectId/table-types", {
     returns: { schema: tableTypesSchema, id: "TableTypes" },
+    errors: { 409: "table-types.ts is not written the way the tool does (table_types_unread)" },
   })
   readTableTypes(
     @Param({ schema: projectParams }) { projectId }: ProjectParams,

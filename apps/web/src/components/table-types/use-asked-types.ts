@@ -71,7 +71,7 @@ export function useAskedTypes({
       branch,
       of: { ...(now?.branch === branch ? now.of : {}), [type]: matching },
     }));
-  const known = read.data?.types ?? [];
+  const known = read.types ?? [];
   const tables = ownTables(index.data?.elements);
 
   // A table that is gone is asked again: nothing could be matched to it.
@@ -83,7 +83,7 @@ export function useAskedTypes({
     const typed = typedOf(type.type);
     return typed ? !answers(type, typed) : type.unique || !installed;
   });
-  const ready = read.data !== undefined && index.data !== undefined;
+  const ready = read.types !== undefined && index.data !== undefined;
   const types = toAsk.map((type): AskedType => {
     const typed = typedOf(type.type);
     const lines = linesOf(type, typed);
@@ -115,7 +115,9 @@ export function useAskedTypes({
     types,
     tables,
     ready,
-    failed: (read.isError && !read.data) || index.failed,
+    failed: !!read.error || index.failed,
+    /** Why the types cannot be read, as the server answered. */
+    error: read.error,
     retry: () => Promise.all([read.refetch(), index.retry()]),
     /** The types that a table of the project has, by table: it takes no other. */
     taken: new Map(known.flatMap((type) => type.tables.map(({ table }) => [table, type] as const))),

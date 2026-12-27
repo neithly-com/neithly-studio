@@ -239,9 +239,9 @@ export const realLinksIn =
   (branch: Files) => (path: string, text: string, types: Readonly<Record<string, string>>) =>
     withRealLinks(path, text, types, branch);
 
-/** The types of a project, and the tables that have each. */
+/** The types of a project, and the tables that have each; none when its file cannot be read. */
 export const typesOf = (lock: Lock, branch: Files, nameOf: (key: string) => string) =>
-  shownTypes(allTypes(lock), branch, nameOf);
+  typedTablesIn(branch) && shownTypes(allTypes(lock), branch, nameOf);
 
 /** What changing the type of a table, or its columns, writes in the branch, and why it could not. */
 export function retyped(

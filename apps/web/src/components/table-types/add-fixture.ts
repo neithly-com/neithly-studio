@@ -1,5 +1,5 @@
 // The server the window that adds an extension talks to, for an extension that asks for tables.
-import { HttpResponse, http } from "msw";
+import { HttpResponse, http, type PathParams } from "msw";
 
 import { getListExtensionsMockHandler } from "#src/api/generated/api.msw";
 import type {
@@ -62,19 +62,25 @@ export function addHandlers(
     http.get("*/projects/:projectId/extensions", () =>
       HttpResponse.json({ branch: "main", extensions: [] }),
     ),
-    http.post("*/projects/:projectId/extensions/:id/preview", async ({ request }) => {
-      const body = (await request.json()) as AddProjectExtensionBody;
-      previewed.push(body);
-      const problems = body.tableTypes ? [] : ["Choose the table of the type"];
-      return HttpResponse.json({ ...preview, tableTypes: asked, problems });
-    }),
-    http.post("*/projects/:projectId/extensions/:id", async ({ request }) => {
-      sent.push((await request.json()) as AddProjectExtensionBody);
-      return HttpResponse.json(
-        { branch: "main", files: [], extensions: [added.key] },
-        { status: 201 },
-      );
-    }),
+    http.post<PathParams, AddProjectExtensionBody>(
+      "*/projects/:projectId/extensions/:id/preview",
+      async ({ request }) => {
+        const body = await request.json();
+        previewed.push(body);
+        const problems = body.tableTypes ? [] : ["Choose the table of the type"];
+        return HttpResponse.json({ ...preview, tableTypes: asked, problems });
+      },
+    ),
+    http.post<PathParams, AddProjectExtensionBody>(
+      "*/projects/:projectId/extensions/:id",
+      async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(
+          { branch: "main", files: [], extensions: [added.key] },
+          { status: 201 },
+        );
+      },
+    ),
     http.get("*/marketplace", () =>
       HttpResponse.json({ extensions: [], fetchedAt: "2026-12-26T00:00:00.000Z", stale: false }),
     ),

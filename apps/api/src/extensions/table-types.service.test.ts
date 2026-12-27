@@ -110,6 +110,16 @@ describe("the types of the tables of a branch (ADR 0100)", () => {
     ]);
   });
 
+  it("are refused, never given as none, when their file is written another way", async () => {
+    const { types } = service({ ...PROJECT, [TYPES]: "export default buildTypes();\n" });
+    const error = await types.read("p", "main").catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toMatchObject({
+      problem: "table_types_unread",
+      said: [{ message: { code: "typesUnread", path: TYPES } }],
+    });
+  });
+
   it("are given, changed and taken off in the drafts", async () => {
     const { types, files } = service();
     const given = await types.set("p", { branch: "main", match: people });

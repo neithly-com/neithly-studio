@@ -65,6 +65,7 @@
   "form": {
     "reading": "Reading the type of the table…",
     "unread": "The type of the table could not be read.",
-    "usesUnread": "Whether an extension uses the column {{column}} could not be read: nothing changed. Try again in a moment."
+    "usesUnread": "Whether an extension uses the column {{column}} could not be read: nothing changed. Try again in a moment.",
+    "usesUnreadFor": "Whether an extension uses the column {{column}} could not be read: nothing changed. {{reason}}"
   }
 }

@@ -1,6 +1,6 @@
 import type { IndexedTable } from "@repo/element-index";
 import { useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -50,7 +50,14 @@ export function useTableTyping({
   const read = useTableTypes(projectId, branch);
   const tables = ownTables(index?.elements);
 
-  const set: SetType = async (change) => {
+  // The change under way: what it writes counts for the next question.
+  const writing = useRef<Promise<unknown>>(undefined);
+  const set: SetType = (change) => {
+    const written = write(change);
+    writing.current = written;
+    return written;
+  };
+  const write: SetType = async (change) => {
     try {
       await settle();
       const { files } = await setTableType(projectId, { branch, ...change });
@@ -72,8 +79,15 @@ export function useTableTyping({
     }
   };
 
-  /** The types, asked again when they are not known: what uses a column is never guessed. */
-  const readTypes = async () => read.data?.types ?? (await read.refetch()).data?.types;
+  /** The types as they are now, those on screen may be older: what uses a column is never guessed. */
+  const readTypes = async () => {
+    await writing.current;
+    return read.refetch();
+  };
+  const unread = (column: string, error: unknown) => {
+    const reason = refusal(error, "");
+    return reason ? t("form.usesUnreadFor", { column, reason }) : t("form.usesUnread", { column });
+  };
 
   /** The table as it is matched, with the type it has. */
   const typedOf = (types: Types, table: IndexedTable) =>
@@ -136,10 +150,12 @@ export function useTableTyping({
       const { name } = table;
       const own = name !== undefined && tables.some((each) => each.name === name);
       if (!own) return null;
-      const types = read.data?.types;
+      const { types } = read;
       if (!types) {
-        return read.isError ? (
-          <LoadError onRetry={read.refetch}>{t("form.unread")}</LoadError>
+        return read.error ? (
+          <LoadError onRetry={read.refetch}>
+            {refusal(read.error, "") ?? t("form.unread")}
+          </LoadError>
         ) : (
           <Loading>{t("form.reading")}</Loading>
         );
@@ -163,14 +179,14 @@ export function useTableTyping({
             ? table.columns.find(({ at }) => at.from === edit.at)?.name
             : undefined;
         if (column === undefined) return edits.edit(edit);
-        const types = await readTypes();
-        if (!types) return t("form.usesUnread", { column });
+        const { types, error } = await readTypes();
+        if (!types) return unread(column, error);
         const uses = usesOf(types, table, column);
         return uses.length > 0 ? t("usedBy", { column, uses: listOf(uses) }) : edits.edit(edit);
       },
       rename: async (column, name) => {
-        const types = await readTypes();
-        if (!types) return t("form.usesUnread", { column: column.name });
+        const { types, error } = await readTypes();
+        if (!types) return unread(column.name, error);
         return (await edits.rename(column, name)) ?? renamed(types, table, column.name, name);
       },
     }),

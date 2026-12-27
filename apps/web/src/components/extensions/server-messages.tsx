@@ -11,8 +11,8 @@ const KEYS = new Set(["needed", "key", "other", "name", "broken"]);
 const keyOf = (value: string) =>
   /^[\w.-]+\/[\w.-]+$/.test(value) ? value.replace("/", "--") : value;
 
-/** Why an add or a removal was refused, as the body of the error gives it. */
-type Refusal = { info?: { problems?: string[]; said?: Said } };
+/** Why an add or a removal was refused, as the body of the error gives it: none without an error. */
+type Refusal = { info?: { problems?: string[]; said?: Said } } | null | undefined;
 
 /**
  * The sentences of the server on an add or a removal, said by the console in its language (#1730).
@@ -64,7 +64,7 @@ export function useServerMessages() {
     say,
     /** The reasons of a refusal, when the server gave codes for them. */
     refusal: (error: unknown, extension: string) => {
-      const { problems, said } = (error as Refusal).info ?? {};
+      const { problems, said } = (error as Refusal)?.info ?? {};
       // A broken plan is said by its own sentence, not by its technical reasons.
       const broken = brokenPlanOf(error);
       if (broken) return sayKnown(broken);
@@ -76,7 +76,7 @@ export function useServerMessages() {
 }
 
 const brokenPlanOf = (error: unknown) =>
-  (error as Refusal).info?.said?.find((each) => each.message.code === "brokenPlan")?.message;
+  (error as Refusal)?.info?.said?.find((each) => each.message.code === "brokenPlan")?.message;
 
 export const isBrokenExtension = (error: unknown) => brokenPlanOf(error) !== undefined;
 
@@ -93,7 +93,7 @@ export function BrokenExtension({ error }: { error: unknown }) {
       <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer">{t("serverMessages.details")}</summary>
         <ul className="mt-1 font-mono wrap-anywhere">
-          {(error as Refusal).info?.problems?.map((problem) => (
+          {(error as Refusal)?.info?.problems?.map((problem) => (
             <li key={problem}>{problem}</li>
           ))}
         </ul>

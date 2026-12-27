@@ -182,26 +182,28 @@ describe("the type of a table, in its form", () => {
       .toEqual({ branch: "main", leaves: { type: "users", table: "clients" } });
   });
 
-  it("says that the type is unread, tries again, and changes no column before it is known", async () => {
-    const { state, handlers } = typedProject([people]);
-    state.unread = "types";
-    worker.use(...handlers);
-    const screen = await renderApp(editor);
-    await expect
-      .element(screen.getByText("Impossible de lire le type de la table."), SOON)
-      .toBeVisible();
+  it("keeps a column chosen a moment ago, whose change is still being written", async () => {
+    const { state, screen, choose } = await open(people);
+    let answer = () => {};
+    state.hold = new Promise((resolve) => (answer = resolve));
+    await choose("E-mail", /^prenom/);
+    await expect.poll(() => state.sent.length).toBe(1);
     const columns = screen.getByRole("table", { name: "Colonnes de clients", exact: true });
-    await columns.getByRole("button", { name: "Retirer la colonne bloque" }).click();
+    await columns.getByRole("button", { name: "Retirer la colonne prenom" }).click();
+    state.types = [
+      {
+        ...people,
+        tables: people.tables.map((each) => ({
+          ...each,
+          name: [],
+          columns: { [BASIC.key]: { email: "prenom" } },
+        })),
+      },
+    ];
+    answer();
     await expect
-      .element(screen.getByText(/si une extension utilise la colonne bloque/), SOON)
+      .element(screen.getByText(/La colonne prenom est utilisée pour : E-mail/), SOON)
       .toBeVisible();
-    expect(state.drafts.size).toBe(0);
-
-    state.unread = undefined;
-    await screen.getByRole("button", { name: "Réessayer" }).click();
-    await expect
-      .element(screen.getByRole("combobox", { name: "Type de la table" }), SOON)
-      .toHaveValue("Utilisateurs");
   });
 
   it("is only shown to who may not write, on a table that has one", async () => {

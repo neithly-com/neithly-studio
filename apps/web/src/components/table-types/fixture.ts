@@ -130,10 +130,14 @@ export function typedProject(types: TableTypesTypesItem[]) {
     refuse?: JsonBodyType;
     /** The types, or the index of the branch, cannot be read. */
     unread?: "types" | "index";
+    /** Why the types cannot be read, as the server says it. */
+    why?: JsonBodyType;
     /** A change waits for it before it is answered. */
     hold?: Promise<void>;
     drafts: Map<string, string>;
-  } = { types, sent: [], drafts: new Map() };
+    /** How many times the types were read. */
+    reads: number;
+  } = { types, sent: [], reads: 0, drafts: new Map() };
   const draftOf = (path: string, content: string) => ({
     branch: "main",
     path,
@@ -149,14 +153,15 @@ export function typedProject(types: TableTypesTypesItem[]) {
     http.get("*/projects/:projectId/repository/index", () =>
       state.unread === "index" ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(index),
     ),
-    http.get("*/projects/:projectId/table-types", ({ request }) =>
-      state.unread === "types"
-        ? new HttpResponse(null, { status: 500 })
+    http.get("*/projects/:projectId/table-types", ({ request }) => {
+      state.reads += 1;
+      return state.unread === "types"
+        ? HttpResponse.json(state.why ?? null, { status: state.why ? 409 : 500 })
         : HttpResponse.json({
             branch: new URL(request.url).searchParams.get("branch"),
             types: state.types,
-          }),
-    ),
+          });
+    }),
     http.put<PathParams, SetTableTypeBody>(
       "*/projects/:projectId/table-types",
       async ({ request }) => {

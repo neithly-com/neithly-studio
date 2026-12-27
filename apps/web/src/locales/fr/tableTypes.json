@@ -67,6 +67,7 @@
   "form": {
     "reading": "Lecture du type de la table…",
     "unread": "Impossible de lire le type de la table.",
-    "usesUnread": "Impossible de savoir si une extension utilise la colonne {{column}} : rien n'a changé. Réessayez dans un instant."
+    "usesUnread": "Impossible de savoir si une extension utilise la colonne {{column}} : rien n'a changé. Réessayez dans un instant.",
+    "usesUnreadFor": "Impossible de savoir si une extension utilise la colonne {{column}} : rien n'a changé. {{reason}}"
   }
 }

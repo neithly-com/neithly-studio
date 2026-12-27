@@ -1,4 +1,5 @@
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import { TABLE_TYPES_PATH } from "@repo/element-index";
 import { LOCK_FILES, lockSource, readLock } from "@repo/extensions/apply";
 import { messageText, saidOf } from "@repo/extensions/messages";
 import { ExtensionStore } from "@repo/extensions/store";
@@ -11,19 +12,15 @@ import { ExecutorClient } from "#src/projects/repository/executor-client";
 import { BranchChanges } from "./branch-changes";
 import { retyped, tableFiles, typesOf } from "./table-matches";
 
-/** Why a table cannot take a type, or a column answer what is asked. */
-class TypeNotChanged extends ConflictException {
-  constructor(problems: string[]) {
-    const message = "The type of the table cannot change so";
-    super({
-      statusCode: 409,
-      problem: "table_type_not_changed",
-      message,
-      problems,
-      said: saidOf([message, ...problems]),
-    });
-  }
-}
+/** Refused with its reasons, and their codes for the console to say them. */
+const refused = (problem: string, message: string, problems: string[]) =>
+  new ConflictException({
+    statusCode: 409,
+    problem,
+    message,
+    problems,
+    said: saidOf([message, ...problems]),
+  });
 
 /** What the tables of a project are for (ADR 0100): read and changed in the drafts of a branch. */
 @Injectable()
@@ -38,14 +35,23 @@ export class TableTypesService {
 
   async read(projectId: string, branch: string): Promise<TableTypes> {
     const { lock, files } = await this.branch(projectId, branch);
-    return { branch, types: typesOf(lock, files, (key) => this.nameOf(key)) };
+    const types = typesOf(lock, files, (key) => this.nameOf(key));
+    // Never as tables with no type: a column an extension uses would look free.
+    if (!types) {
+      const problem = messageText({ code: "typesUnread", path: TABLE_TYPES_PATH });
+      throw refused("table_types_unread", "The types of the tables cannot be read", [problem]);
+    }
+    return { branch, types };
   }
 
   async set(projectId: string, body: SetTableType) {
     await this.branchCommits.refuseProtected(projectId, body.branch);
     const { lock, files, shown, reader } = await this.branch(projectId, body.branch);
     const { problems, changes } = retyped(lock, files, body, (key) => this.nameOf(key));
-    if (problems.length > 0) throw new TypeNotChanged(problems.map(messageText));
+    if (problems.length > 0) {
+      const message = "The type of the table cannot change so";
+      throw refused("table_type_not_changed", message, problems.map(messageText));
+    }
     const made = await this.changes.changed(projectId, body.branch, changes, reader);
     return {
       branch: body.branch,

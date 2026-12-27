@@ -2,6 +2,7 @@ import { isSqlName, USERS_TYPE } from "@repo/element-index";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useServerMessages } from "#src/components/extensions/server-messages";
 import { Loading, LoadError } from "#src/components/load-state";
 import { MatchTable } from "#src/components/table-types/match-table";
 import { typeLabel } from "#src/components/table-types/table-types";
@@ -22,9 +23,10 @@ export function TypesStep({
   disabled: boolean;
 }) {
   const { t } = useTranslation("tableTypes");
+  const { refusal } = useServerMessages();
   if (!asked.ready) {
     return asked.failed ? (
-      <LoadError onRetry={asked.retry}>{t("unread")}</LoadError>
+      <LoadError onRetry={asked.retry}>{refusal(asked.error, "") ?? t("unread")}</LoadError>
     ) : (
       <Loading>{t("reading")}</Loading>
     );

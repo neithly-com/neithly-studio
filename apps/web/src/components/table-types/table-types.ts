@@ -1,12 +1,13 @@
 import type { TableColumn } from "@repo/element-index";
 import { TABLE_TYPES_PATH, USERS_TYPE } from "@repo/element-index";
+import { useState } from "react";
 
 import {
   getReadTableTypesQueryKey,
   useListDrafts,
   useReadTableTypes,
 } from "#src/api/generated/api";
-import type { TableTypesTypesItem } from "#src/api/generated/api.schemas";
+import type { TableTypes, TableTypesTypesItem } from "#src/api/generated/api.schemas";
 import { TYPE_NAMES } from "#src/components/column-type";
 import type { IndexWithDrafts } from "#src/components/index-with-drafts";
 import { i18n } from "#src/i18n/i18n";
@@ -43,7 +44,7 @@ export function useTableTypes(
   );
   const draft = drafts.data?.drafts.find(({ path }) => path === TABLE_TYPES_PATH);
   const params = { branch: named ?? "" };
-  return useReadTableTypes(projectId, params, {
+  const read = useReadTableTypes(projectId, params, {
     query: {
       queryKey: [
         ...getReadTableTypesQueryKey(projectId, params),
@@ -51,21 +52,32 @@ export function useTableTypes(
         draft?.updatedAt,
       ],
       enabled: enabled && named !== undefined && !(branch && drafts.isPending),
-      // Those of before stay while they are read again, on the same branch.
-      placeholderData: (before) => (before?.branch === named ? before : undefined),
       retry: false,
       staleTime: 10_000,
     },
   });
+  // Those of before stay on screen while they are read again, and when that fails: a new draft is
+  // another key, which has nothing of its own yet.
+  const [last, setLast] = useState<{ projectId: string; data: TableTypes }>();
+  if (read.data && read.data !== last?.data) setLast({ projectId, data: read.data });
+  const kept = last?.projectId === projectId && last.data.branch === named ? last.data : undefined;
+  return {
+    types: (read.data ?? kept)?.types,
+    /** Why there are none to show, when they cannot be read. */
+    error: (read.data ?? kept) ? undefined : read.error,
+    /** Read again now: `data` only when that succeeded. */
+    refetch: async () => {
+      const { data, error } = await read.refetch();
+      return error ? { error } : { types: data?.types };
+    },
+  };
 }
 
 /** The type of each table that has one, by table name. Empty when unread: a tag is a decoration. */
 export function useTypeOfTables(projectId: string, branch: string | null | undefined) {
   const read = useTableTypes(projectId, branch);
   return new Map<string, NamedType>(
-    (read.data?.types ?? []).flatMap((type) =>
-      type.tables.map(({ table }) => [table, type] as const),
-    ),
+    (read.types ?? []).flatMap((type) => type.tables.map(({ table }) => [table, type] as const)),
   );
 }
 
