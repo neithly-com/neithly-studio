@@ -20,6 +20,7 @@ import {
 // (@repo/environment-reader), and the project on this machine called by this browser with the key
 // it keeps. Neither the data of Local nor its key reach the server of the tool.
 import {
+  actOnPersonSchema,
   adminCallProblemsSchema,
   adminCallsSchema,
   adminDeletedSchema,
@@ -52,6 +53,7 @@ import {
   filtersUseIn,
   insertRowSchema,
   insertRowsSchema,
+  personExtensionsQuerySchema,
   rankedStatsQuerySchema,
   rowsQuerySchema,
   RUN_SORTS,
@@ -74,6 +76,7 @@ import { z } from "zod";
 
 import { forgetPlans, keepHealth, keepPlan, keptPlan } from "#src/lib/local/kept";
 import { localKey, onLocalKeys } from "#src/lib/local/key";
+import { localAction, localPersonExtensions } from "#src/lib/local/person-extensions";
 
 /** The most runs a page asks for, as the API of the tool allows. */
 const MAX_RUNS_PER_PAGE = 100;
@@ -543,6 +546,10 @@ const WRITES = {
 
 type WriteMethod = keyof typeof WRITES;
 
+/** What the extensions of an environment know of a person, and their actions on them (ADR 0100). */
+const PERSON_ROUTE =
+  /\/projects\/([0-9a-f-]{36})\/environments\/([0-9a-f-]{36})\/people\/(extensions|actions)$/;
+
 const isWrite = (method: string): method is WriteMethod => Object.hasOwn(WRITES, method);
 
 /** The JSON a request of the generated client sends; none for a body that is not. */
@@ -633,6 +640,31 @@ export async function localAnswer(
         action.slice(4),
         options.body,
       );
+    } catch (error) {
+      return answerOf(error);
+    }
+  }
+  const [, project, environment, ofPerson] = PERSON_ROUTE.exec(address.pathname) ?? [];
+  if (project !== undefined && environment !== undefined) {
+    await listed(options.signal);
+    const local = registry.get(environment);
+    if (!local) return undefined;
+    const ids = { projectId: project, environmentId: environment };
+    const asked = {
+      ...local,
+      admin,
+      call: <T>(applicationId: string, ask: (target: AdminTarget) => Promise<T>) =>
+        reader.application(ids, applicationId, ask),
+    };
+    try {
+      if (ofPerson === "extensions" && method === "GET") {
+        const { id } = personExtensionsQuerySchema.parse(Object.fromEntries(address.searchParams));
+        return json(200, await localPersonExtensions(asked, id));
+      }
+      if (ofPerson === "actions" && method === "POST") {
+        return json(200, await localAction(asked, actOnPersonSchema.parse(jsonOf(options.body))));
+      }
+      return undefined;
     } catch (error) {
       return answerOf(error);
     }

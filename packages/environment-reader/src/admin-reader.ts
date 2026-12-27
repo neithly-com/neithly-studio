@@ -652,13 +652,19 @@ export class AdminReader {
   async act<Schema extends z.ZodType>(
     target: AdminTarget,
     path: string,
-    { method = "POST", body, schema }: { method?: "POST" | "PUT"; body?: unknown; schema: Schema },
+    {
+      method = "POST",
+      body,
+      schema,
+      timeoutMs,
+    }: { method?: "POST" | "PUT"; body?: unknown; schema: Schema; timeoutMs?: number },
   ): Promise<z.output<Schema>> {
     await this.require(target, "actions");
     const url = new URL(`${target.url}/admin/v1/${path}`);
     const response = await this.transport(target, url, {
       method,
       body: JSON.stringify(body ?? {}),
+      ...(timeoutMs !== undefined && { timeoutMs }),
     });
     if (response.status === 400 || response.status === 404 || response.status === 409) {
       const reason = reasonOf(parse(await this.text(target, path, response)));
