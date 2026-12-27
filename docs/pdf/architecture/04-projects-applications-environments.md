@@ -41,6 +41,8 @@ For an API, the tool reads its **admin API** (below): its workflows and routes, 
 
 The project page ([figure 1](01-overview.md), chapter 1) shows one row per application and one column per environment. A cell stays empty ("No application") until you give the address where that application runs in that environment. The tool flags an environment whose running commit is behind its branch.
 
+The branches in this table are those of your project's repository. The tool's own source code has branches with the same names, which are a different thing ([chapter 9](09-backup-and-updates.md)).
+
 | Environment | Where it runs        | Branch by default           | Who deploys it                                                 |
 | ----------- | -------------------- | --------------------------- | -------------------------------------------------------------- |
 | Local       | Your machine         | `dev`                       | You, with `pnpm dev` in your clone, or the desktop application |

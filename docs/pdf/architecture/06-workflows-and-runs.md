@@ -72,7 +72,7 @@ This explains the rules to follow:
 2. **A step may run twice.** If the process dies after the effect and before the record, the step starts again. For an outside service, pass `stepInfo().idempotencyKey`, a key that stays the same at each attempt; for a database write, use `transactional: true`, so the write and the record happen together.
 3. **One step at a time**, each with `await`. Steps are recorded in order, so two at once would have no stable order to replay: `Promise.all` is refused. Write one `await` after another.
 4. **No state on `this`**: one class instance serves all runs.
-5. A step returns plain data (JSON, dates, `BigInt`), 256 KiB at most by default.
+5. A step returns plain data (JSON, dates, `BigInt`), of limited size.
 
 Failures are handled where you decide. A step has `attempts` (1 by default) and a `backoff`: three attempts with a backoff of 1 second wait 1 s, then 2 s, so two waits. When every attempt has failed, the error goes up into the workflow; `onFailure: { action: "skip", value }` continues with a fallback instead. A step can name an `undo` method: when a later step fails, the engine calls the undo methods from the latest to the oldest. An undo may itself run more than once, so it must be safe to repeat.
 
@@ -110,7 +110,7 @@ Several applications of a project share the database, each with its own engine, 
 | Transaction block  | `transaction(name, fn)` keeps the writes of several steps together or not at all; it refuses `sleep` and `waitFor`                                                                                                                                                  |
 | Idempotency key    | A request carries an `Idempotency-Key` header: the same key and input gives the first answer, for 24 hours, as Stripe does                                                                                                                                          |
 | Steps per run      | 10 000 at most (`maxSteps`); past it, the run fails                                                                                                                                                                                                                 |
-| Event chain        | 20 links at most (`maxEventChain`): an event that starts a run that emits an event that starts a run… Both limits stop a workflow that loops on itself; a workflow can set its own                                                                                  |
+| Event chain        | 20 links at most (`maxEventChain`): an event that starts a run that emits an event that starts a run… Both limits stop a workflow that loops on itself (ADR 0082); a workflow can set its own                                                                       |
 | Retention          | By default, finished runs are deleted after 90 days (`RUN_RETENTION_DAYS`, `0` keeps all), because personal data may not be kept longer than needed (GDPR)                                                                                                          |
 | Schedule           | One run when a worker is back after missed times, not one per missed time                                                                                                                                                                                           |
 

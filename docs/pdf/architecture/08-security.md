@@ -19,7 +19,7 @@ Everyone signs in with their own account: an e-mail, a name and a password, chec
 - **Failed sign-ins are counted**, and an unknown e-mail costs the same time and gets the same answer as a wrong password, so a guesser learns nothing about which accounts exist.
 - **Invitations.** Nobody signs up on their own. An admin makes a link for a role. It works once, ends after 7 days, and is given to the person by hand: the tool sends no e-mail.
 
-An admin can reset a password with a link that works once for an hour, disable an account (the person is signed out at once), or remove it. The **Activity** tab of **Administration** keeps the sign-ins and sensitive changes for 180 days.
+An admin can reset a password with a link that works once for an hour, disable an account (the person is signed out at once), or remove it. The **Activity** tab of **Administration** keeps the sign-ins and sensitive changes for a limited time.
 
 ## Roles
 
@@ -61,7 +61,7 @@ An API key has the rights of its account, or read-only rights if you made it so.
 
 A project is code that a person wrote, and the tool runs it: installs its packages, checks it, and runs its Dev environment. This is the riskiest part, so it is kept away from the API.
 
-- **User code never runs in the API.** The API only asks the **execution server** to act, through a closed list of routes, never a free command ([chapter 3](03-console-api-and-execution-server.md) explains how).
+- **User code never runs in the API.** See [chapter 3](03-console-api-and-execution-server.md).
 - **The API is the only caller.** Every request carries `EXECUTOR_SECRET`, a secret made at the first start. The execution server listens only inside the container and is not published.
 - **One system user per project.** Each project has its own folder, its own system user, and time limits on its commands. The code of a project, including install scripts, sees neither the tool's database nor `/data/secrets.json`.
 - **No Docker socket.** The tool does not need to control the Docker daemon. Only the optional updater holds the socket, in a separate container.

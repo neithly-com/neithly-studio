@@ -62,7 +62,7 @@ If a process stops, the supervisor starts it again, waiting a little longer each
 
 ## Secrets and the volume
 
-At the first start, the supervisor makes six random secrets and writes them to `/data/secrets.json`, a file only root can read: four passwords (the API and the execution server each get one for PostgreSQL and one for Valkey) and two keys, `EXECUTOR_SECRET` and `ENVIRONMENT_KEYS_SECRET`. [Security](08-security.md) says what each one protects. A newer image may add a secret that the file lacks; a file that is damaged stops the start instead of being replaced, because making `ENVIRONMENT_KEYS_SECRET` again would make every sealed key unreadable.
+At the first start, the supervisor makes six random secrets (four database passwords and two keys) and writes them to `/data/secrets.json`, a file only root can read. [Security](08-security.md) lists them and says what each one protects. A newer image may add a secret that the file lacks; a file that is damaged stops the start instead of being replaced, because making `ENVIRONMENT_KEYS_SECRET` again would make every sealed key unreadable.
 
 `/data` holds the database, Valkey's files, the git repositories of the projects, the tools that extensions install, the extensions, Caddy's certificates, and `secrets.json`. It is the only thing to back up, and secrets.json must be copied apart from the server (chapter 9). Never remove it.
 

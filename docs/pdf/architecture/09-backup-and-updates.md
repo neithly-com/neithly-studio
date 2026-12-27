@@ -34,7 +34,7 @@ When `docker logs neithly-studio` says `refusing to start`, these are the two li
 
 ### Versions and tags
 
-The tool is itself developed in a repository with three branches, each with an image tag. These are the tool's own branches, not the branches of a project ([chapter 4](04-projects-applications-environments.md)). You choose which one your installation follows.
+The tool is itself developed in a repository with three branches, each with an image tag. These are the branches of the tool's own source code. They share the names `dev`, `staging` and `main` with the three branches every project has ([chapter 4](04-projects-applications-environments.md)), but they are two different things: a project's branches hold your code, these hold the tool. You choose which one your installation follows.
 
 | Branch    | Tag                                   | What it is                                    |
 | --------- | ------------------------------------- | --------------------------------------------- |
@@ -81,10 +81,7 @@ A different kind of update has a similar name. A project holds some code that th
 
 Copies, repositories and images all live on the same disk, so the tool watches the free space.
 
-| Free space   | The console shows                                   |
-| ------------ | --------------------------------------------------- |
-| Under 2 GB   | A mark in the top bar                               |
-| Under 500 MB | A banner on every page: the tool may no longer save |
+When it runs low, the console shows a mark in the top bar; when it is nearly gone, a banner on every page says that the tool may no longer save.
 
 Safe to remove: unused images and build caches (`docker image prune -a`, `docker builder prune`), and old copies in the `backups` folder, keeping the latest. Never remove the volume. Never run `docker system prune` during an update: it would remove the previous version, which is kept until the new one is checked. Size the disk for the compressed copies of `/data` that you keep.
 
