@@ -337,6 +337,8 @@ export const projectServicesSchema = z.object({
       service: serviceNameSchema,
       who: answererSchema.nullable(),
       options: z.array(answererSchema),
+      /** The variables who answers reads, when it is an extension: an environment may lack one. */
+      variables: z.array(z.string()),
       askedBy: z.array(
         z.object({
           key: z.string(),

@@ -100,6 +100,7 @@ An extension can ask the project to send an e-mail, keep a file, notify a person
 
 - **Who answers** is an extension of the branch that can (one that sends e-mails, for instance), **Code of the project**, or **No one**. With the code of the project, the tool adds a file to fill in, such as `apps/api/src/email.answer.ts`, once.
 - A service you refuse, or that no one answers, does not stop the add: each call fails with a message that points to the setting. An extension answers only in the applications it was added to.
+- A variable that the extension that answers reads, and that an environment has no value for, is named under it in **Project settings**, then **Services**, with a link to that environment. Its value is never shown.
 - An extension added in another way than the window, by an assistant for instance, waits for your agreement.
 - Removing the extension that answers a service names those that use it.
 - When the branch has an older version than the tool, only the services change in **Settings**: update the extension on the branch to change the rest. To take it out of a single application, remove it, then add it to the others.
