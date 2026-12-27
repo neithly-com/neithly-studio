@@ -188,7 +188,9 @@ export function rowsOf({ label, find, needs, keyOf, named }: Source): Rows<Needs
           throw new RangeError(`${need} is not an identifier`);
         }
         // Drizzle writes a column by its name in the code of the table, not in the database.
-        return [Object.entries(table).find(([, each]) => each === column)![0], value] as const;
+        const name = Object.entries(table).find(([, each]) => each === column)?.[0];
+        if (name === undefined) throw new Error(`${need} is not a column of the table`);
+        return [name, value] as const;
       });
       if (written.length === 0) throw new TypeError("An update needs a value to write");
       if (!identifierKind(key).accepts(id)) return undefined;

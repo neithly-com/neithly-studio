@@ -9,6 +9,7 @@ export const emptyPreview: ExtensionPreview = {
   files: [],
   tables: [],
   baseAddress: null,
+  tableTypes: [],
   takenRoutes: [],
   addressChanges: [],
   globalPrefix: null,

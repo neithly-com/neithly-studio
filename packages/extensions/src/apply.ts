@@ -23,6 +23,14 @@ import { hookNeeds, missingHookPoints } from "./hook-points";
 import { keepOldCode } from "./keep-old-code";
 import { lastNumbers, setGone } from "./keep-runs";
 import {
+  asksTables,
+  keptName,
+  keptPath,
+  keptTables,
+  lockedNeeds,
+  type RealLinks,
+} from "./keep-tables";
+import {
   BASE_ADDRESS,
   type Lock,
   type LockedExtension,
@@ -81,8 +89,8 @@ export { eventConstant } from "./node-names";
 export { answerFile } from "./services";
 export { appRegistry, engineFiles, withExtensionsModule } from "./sockets/nestjs";
 
-/** Where the tables of a module removed without its data are kept, by slug. */
-export const KEPT_FOLDER = "packages/db/src/kept";
+export { asksTables, KEPT_FOLDER, keptPath } from "./keep-tables";
+
 /** What `packages/db` exports of the tables of the extensions. */
 const DB_EXTENSIONS = "packages/db/src/extensions.ts";
 /** Where the runtime of the extensions lives in a project: the tool's, written again on each change. */
@@ -201,11 +209,6 @@ function namesOf(declared: string, content: string): TableRename {
   return { ...(name === undefined ? {} : { name }), columns: Object.fromEntries(columns) };
 }
 
-/** The name of a kept table file in its folder: its name without folders nor extension. */
-const keptName = (file: string) => file.split("/").at(-1)!.replace(/\.ts$/, "");
-/** Where the declaration of a kept table of `slug` is, from its file in the module. */
-export const keptPath = (slug: string, file: string) =>
-  `${KEPT_FOLDER}/${slug}/${keptName(file)}.ts`;
 /** A `package.json` with `dependencies` added, as `workspace:*` or `catalog:`. */
 function withDependencies(text: string, dependencies: Record<string, string>) {
   const manifest = JSON.parse(text) as { dependencies?: Record<string, string> };
@@ -366,7 +369,8 @@ function writeRegistries(
   merges: readonly FileMerge[] = [],
 ) {
   const database = catalogOf(changes.get("pnpm-workspace.yaml") ?? "").has("drizzle-orm");
-  for (const file of projectRuntime(sdkFiles, { database })) {
+  const types = Object.values(lock.extensions).some(asksTables);
+  for (const file of projectRuntime(sdkFiles, { database, types })) {
     const path = `${SDK_FOLDER}/${file.path}`;
     const now = changes.get(path);
     if (file.content === null) {
@@ -680,7 +684,9 @@ export function planInstall(input: InstallInput): InstallResult {
   problems.push(...entries.problems);
   warnings.push(...entries.warnings);
   const { dependencies: framework, tsconfig } = hookNeeds(plan);
-  for (const needed of ["zod", ...(tables.length > 0 ? ["drizzle-orm"] : []), ...framework]) {
+  const asksTables = plan.operations.some(({ op }) => op === "type" || op === "people");
+  const usesDrizzle = tables.length > 0 || asksTables;
+  for (const needed of ["zod", ...(usesDrizzle ? ["drizzle-orm"] : []), ...framework]) {
     if (!catalog.has(needed) && !(needed in entries.written)) {
       problems.push(
         messageText({ code: "missingPackage", package: needed, extension: extension.name }),
@@ -691,7 +697,7 @@ export function planInstall(input: InstallInput): InstallResult {
   const packageDependencies: Record<string, string> = {
     "@repo/extension-sdk": "workspace:*",
     zod: "catalog:",
-    ...(tables.length > 0 ? { "drizzle-orm": "catalog:" } : {}),
+    ...(usesDrizzle ? { "drizzle-orm": "catalog:" } : {}),
     ...Object.fromEntries([...framework, ...Object.keys(wanted)].map((name) => [name, "catalog:"])),
   };
   changes.set(
@@ -754,14 +760,14 @@ export function planInstall(input: InstallInput): InstallResult {
     }
   }
 
-  // The tables, through packages/db.
-  if (tables.length > 0) {
+  // The tables, its own and those of the project it works on, through packages/db.
+  if (usesDrizzle) {
     const schemaPath = "packages/db/src/schema.ts";
     const schema = changes.get(schemaPath);
     if (schema === undefined) {
       problems.push(messageText({ code: "noDatabase" }));
     } else {
-      if (!schema.includes(`from "./extensions"`)) {
+      if (tables.length > 0 && !schema.includes(`from "./extensions"`)) {
         const separator = schema === "" || schema.endsWith("\n") ? "" : "\n";
         changes.set(schemaPath, `${schema}${separator}export * from "./extensions";\n`);
       }
@@ -769,7 +775,11 @@ export function planInstall(input: InstallInput): InstallResult {
       if (dbManifest !== undefined) {
         changes.set(
           "packages/db/package.json",
-          withDependencies(dbManifest, { [`@repo/${slug}`]: "workspace:*" }),
+          withDependencies(dbManifest, {
+            ...(tables.length > 0 ? { [`@repo/${slug}`]: "workspace:*" } : {}),
+            // `table-types.ts` is written with it.
+            ...(asksTables ? { "@repo/extension-sdk": "workspace:*" } : {}),
+          }),
         );
       }
     }
@@ -883,6 +893,7 @@ export function planInstall(input: InstallInput): InstallResult {
     ),
     ...lockedParts(plan),
     ...(events.length > 0 ? { events } : {}),
+    ...lockedNeeds(plan),
     ...(workflows.length > 0 ? { workflows } : {}),
     ...(keptWorkflows.length > 0 ? { keptWorkflows } : {}),
     ...(asks.length > 0 ? { asks } : {}),
@@ -1159,6 +1170,7 @@ export type RemoveInput = {
    * `package.json`, with a warning. Unknown means kept.
    */
   imported?: (app: string, name: string) => boolean;
+  realLinks?: RealLinks;
   /** Whether it says the services no one answers any more; `planRemoveSet` says them at the end. */
   checkServices?: boolean;
 };
@@ -1179,6 +1191,7 @@ export function planRemove({
   projectFile,
   sdkFiles,
   imported,
+  realLinks,
   checkServices = true,
 }: RemoveInput): RemoveResult {
   const problems: string[] = [];
@@ -1202,21 +1215,10 @@ export function planRemove({
   // Its tables, kept unless asked: the declaration first, before the package goes.
   const keep = !deleteTables && locked.tables.length > 0;
   if (keep) {
-    for (const table of locked.tables) {
-      const content = projectFile(`${folder}/${table.file}`);
-      if (content === undefined) {
-        problems.push(
-          `${folder}/${table.file} is not there: the table ${table.name} cannot be kept`,
-        );
-        continue;
-      }
-      if (/from "\.{1,2}\//.test(content)) {
-        warnings.push(
-          `${table.file} imports other files of the module: check ${KEPT_FOLDER}/${slug} builds`,
-        );
-      }
-      changes.set(keptPath(slug, table.file), content);
-    }
+    const kept = keptTables({ slug, locked, projectFile, realLinks });
+    problems.push(...kept.problems);
+    warnings.push(...kept.warnings);
+    for (const { path, content } of kept.files) changes.set(path, content);
     lock.kept = {
       ...lock.kept,
       [slug]: {

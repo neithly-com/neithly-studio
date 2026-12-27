@@ -1,6 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { buildPlans } from "@repo/extensions/build";
+
 // The modules of the tests, as an import leaves them in the folder of an instance.
 
 /** A module of the tool itself, by its id: what it writes besides depends on the project. */
@@ -103,6 +105,42 @@ export function bellModule(folder: string) {
       ],
     }),
   );
+}
+
+/** A module that works on the tables of the project (ADR 0100), with a table of its own. */
+export function teamsModule(folder: string) {
+  const files = {
+    "src/people.ts": `import { column, users } from "@neithly-com/sdk/table";
+import { boolean, text } from "drizzle-orm/pg-core";
+
+export const people = users.with({
+  email: column("E-mail", text(), { unique: true, ignoreCase: true }),
+  blocked: column("Blocked account", boolean(), { optional: true }),
+});
+`,
+    "src/groups.type.ts": `import { column, tableType } from "@neithly-com/sdk/table";
+import { text } from "drizzle-orm/pg-core";
+
+export const groups = tableType("Groups", { unique: true, columns: { name: column("Name", text()) } });
+`,
+    "src/members.table.ts": `import { table } from "@neithly-com/sdk/table";
+
+import { groups } from "./groups.type";
+import { people } from "./people";
+
+export const members = table("members", {
+  person: people.link().primaryKey(),
+  group: groups.link().notNull(),
+});
+`,
+  };
+  relatedModule(folder, "teams", {
+    permissions: { tables: ["teams_members"] },
+    engines: { "neithly-studio": ">=2026.12.27" },
+  });
+  for (const [path, content] of Object.entries(files)) writeFileSync(join(folder, path), content);
+  const { plans } = buildPlans({ id: "alice/teams", targets: ["nestjs"] }, files);
+  writeFileSync(join(folder, "plans/default.json"), JSON.stringify(plans[0]!.plan));
 }
 
 /** A module that asks for services of the project, or answers one (ADR 0104). */

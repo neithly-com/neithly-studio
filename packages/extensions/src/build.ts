@@ -1,6 +1,7 @@
 import { matchesGlob } from "node:path";
 
 import { CODE_TOKENS, isComment } from "./code-text";
+import { emptiedColumnProblems } from "./emptied-columns";
 import { eventFileProblem, eventLabel } from "./event-files";
 import { slugOf } from "./extension";
 import {
@@ -16,6 +17,7 @@ import { plannedWorkflows } from "./planned-workflows";
 import { sdkImportProblem, serviceAnswered, servicesAsked } from "./services";
 import { providerName, withTablePrefix } from "./short-writing";
 import { nameProblems } from "./table-names";
+import { tableNeedsOf } from "./table-needs";
 
 /**
  * What `neithly-studio extension build` makes of the sources of a module (ADR 0051): a plan per combination
@@ -287,7 +289,12 @@ export function buildPlans(
       const name = tableName(withTablePrefix(files[file]!, slug));
       if (name === undefined) problems.push(`${file}: no table name written as a string`);
       else operations.push({ op: "table", name, file });
+      problems.push(...emptiedColumnProblems(file, files[file]!));
     }
+    const needs = tableNeedsOf(Object.fromEntries(copied.map((path) => [path, files[path]!])));
+    problems.push(...needs.problems);
+    for (const type of needs.types) operations.push({ op: "type", ...type });
+    for (const asked of needs.users) operations.push({ op: "people", ...asked });
     for (const definitionOf of Object.values(definition.settings ?? {})) {
       if (!("env" in definitionOf)) continue;
       if (definitionOf.type === "secret") {

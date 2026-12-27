@@ -6,6 +6,7 @@ export * from "./admin";
 export * from "./element-index";
 export * from "./extension-screens";
 export * from "./extensions";
+export * from "./table-types";
 export {
   screen as extensionScreenSchema,
   type Screen as ExtensionScreen,

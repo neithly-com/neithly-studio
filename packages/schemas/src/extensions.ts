@@ -3,6 +3,7 @@ import { z } from "zod";
 import { applicationTypeSchema } from "./projects";
 import { branchNameSchema } from "./repository";
 import { say } from "./say";
+import { askedTypesSchema, tableMatchSchema } from "./table-types";
 
 // The extensions of an instance (ADR 0036), as the API and the console share them: each imported
 // from a folder of a public GitHub repository. The tool ships none.
@@ -386,6 +387,11 @@ export const addExtensionSchema = z.object({
     )
     .optional(),
   /**
+   * The tables of the project the extensions work on (ADR 0100): the preview says which are asked for
+   * (`tableTypes`).
+   */
+  tableTypes: z.array(tableMatchSchema).max(20).optional(),
+  /**
    * The extension chosen for each capability it asks for, by capability (ADR 0091): `auth.user@1`
    * to `neithly-com/basic-auth`. The tool never chooses between several.
    */
@@ -477,6 +483,8 @@ export const extensionPreviewSchema = z.object({
       ),
     }),
   ),
+  /** What the extensions ask of the tables of the project, and what answers it so far (ADR 0100). */
+  tableTypes: askedTypesSchema,
   routes: z.array(z.object({ method: z.string(), path: z.string() })),
   /** The events it sends, by the text of each and the file that says it (ADR 0097). */
   events: z.array(
