@@ -93,7 +93,8 @@ export function addExtension(
     source: { repository: id, folder: "", commit: "0".repeat(40) },
     extensionFile,
     projectFile: fileOf(project),
-    baseFile: first,
+    // As the tool gives it: nothing for a file the version installed did not have, its plan here.
+    baseFile: (path) => (paths.includes(path) ? first(path) : undefined),
     sdkFiles,
   });
   const written = write(project, { ...added, problems: [...built.problems, ...added.problems] });
