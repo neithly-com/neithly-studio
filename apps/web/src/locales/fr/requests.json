@@ -56,7 +56,6 @@
     "marked_many": "{{branch}} contient encore des marqueurs de conflit dans {{count, number}} de fichiers",
     "marked_other": "{{branch}} contient encore des marqueurs de conflit dans {{count, number}} fichiers",
     "markedWhy": "Fusionner les mettrait dans {{target}}, dont le code ne se lirait plus. Réglez-les sur {{source}}, puis fusionnez.",
-    "markedList": "Fichiers qui contiennent encore des marqueurs de conflit",
     "checks": "Les vérifications de {{branch}} ont échoué",
     "checksAt": "L'étape en échec : {{step}}. La fusion apporte ce code dans {{target}} malgré tout.",
     "checksAlone": "La fusion apporte ce code dans {{target}} malgré tout.",
@@ -64,13 +63,16 @@
     "migrationLine": "{{path}} s'arrête sur : {{message}}",
     "rows": "La fusion apporte des migrations qui peuvent échouer sur les lignes de {{target}}",
     "rowsLost": "La fusion apporte des migrations qui suppriment des données de {{target}}",
-    "rowsList": "Changements que les migrations font aux lignes",
     "migrationUnknown": "Les migrations n'ont pas pu être essayées",
     "migrationUnknownLine": "On n'a pas pu dire si elles s'appliquent à une base : elles peuvent arrêter le déploiement de {{target}}.",
     "extensions": "La fusion laisse dans {{target}} des extensions qui se contredisent",
     "extensionsConflict": "Les fichiers de lock des extensions sont en conflit",
     "extensionsConflictLine": "Git n'a pas pu réunir les fichiers de lock des deux branches : réglez-les dans l'éditeur, sinon les extensions de {{target}} peuvent se contredire.",
-    "extensionsWhy": "Chaque branche est valide seule, pas ensemble. Avant de fusionner, réglez-le sur {{source}} : remettez l'extension qu'une branche a retirée, ou retirez celle qui en a besoin."
+    "extensionsWhy": "Chaque branche est valide seule, pas ensemble. Avant de fusionner, réglez-le sur {{source}} : remettez l'extension qu'une branche a retirée, ou retirez celle qui en a besoin.",
+    "groupLost": "Données supprimées",
+    "groupSql": "SQL à relire",
+    "groupRows": "Lignes qui peuvent échouer",
+    "settle": "À régler"
   },
   "fix": {
     "lacks": "{{name}} a besoin de {{lacks}}, que {{source}} n'a plus.",

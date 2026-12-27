@@ -338,6 +338,8 @@ describe("merging the branch worked on from its menu", () => {
     const dialog = await openDialog(screen);
 
     await expect.element(dialog.getByText("Les vérifications de dev ont échoué")).toBeVisible();
+    // Read inside the group of what is left to settle, whose heading counts it.
+    await expect.element(dialog.getByText("À régler", { exact: true })).toBeVisible();
     const merge = dialog.getByRole("button", { name: "Fusionner quand même" });
     await expect.element(merge).toBeVisible();
     // A warning, not a refusal: the name of the protected environment still opens it.
@@ -461,6 +463,7 @@ describe("merging the branch worked on from its menu", () => {
     const screen = await renderApp("/projects/boutique/editor");
     const dialog = await openDialog(screen);
 
+    await expect.element(dialog.getByText("À régler", { exact: true })).toBeVisible();
     await expect.element(dialog.getByText("Une migration ne s'applique pas")).toBeVisible();
     await expect.element(dialog.getByText(/0007_clients_phone/)).toBeVisible();
     await expect
@@ -598,11 +601,14 @@ describe("merging the branch worked on from its menu", () => {
         dialog.getByText("La fusion apporte des migrations qui suppriment des données de main"),
       )
       .toBeVisible();
-    const list = dialog.getByRole("list", {
-      name: "Changements que les migrations font aux lignes",
-    });
-    await expect.element(list.getByText(/tables du moteur de workflows/)).toBeVisible();
-    await expect.element(list.getByText(/rendue obligatoire/)).toBeVisible();
+    // Data lost is announced, and read in its group; what may only fail goes in the other.
+    await expect.element(dialog.getByRole("alert").first()).toBeVisible();
+    await expect.element(dialog.getByText("Données supprimées", { exact: true })).toBeVisible();
+    await expect
+      .element(dialog.getByText("Lignes qui peuvent échouer", { exact: true }))
+      .toBeVisible();
+    await expect.element(dialog.getByText(/tables du moteur de workflows/)).toBeVisible();
+    await expect.element(dialog.getByText(/rendue obligatoire/)).toBeVisible();
     const merge = dialog.getByRole("button", { name: "Fusionner quand même" });
     await expect.element(merge).toBeVisible();
     await dialog.getByRole("textbox", { name: /Production/ }).fill("Production");
@@ -621,11 +627,8 @@ describe("merging the branch worked on from its menu", () => {
     const screen = await renderApp("/projects/boutique/editor");
     const dialog = await openDialog(screen);
 
-    const list = dialog.getByRole("list", {
-      name: "Fichiers qui contiennent encore des marqueurs de conflit",
-    });
-    await expect.element(list.getByText("packages/basic-auth/src/login.ts")).toBeVisible();
-    await expect.element(list.getByText("packages/basic-auth/src/register.ts")).toBeVisible();
+    await expect.element(dialog.getByText("packages/basic-auth/src/login.ts")).toBeVisible();
+    await expect.element(dialog.getByText("packages/basic-auth/src/register.ts")).toBeVisible();
     await expect
       .element(dialog.getByRole("button", { name: "Fusionner", exact: true }))
       .toBeDisabled();

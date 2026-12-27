@@ -278,7 +278,8 @@
       "why_settings": "This project has the prefix {{prefix}}: once the settings are changed, the routes of all its extensions answer under it. The applications that call them must change their address.",
       "unchecked": "The change of address of the other extensions could not be checked."
     },
-    "baseExample": "Example: {{route}}"
+    "baseExample": "Example: {{route}}",
+    "readFirst": "To read before adding"
   },
   "update": {
     "done": "{{name}} is updated as drafts on {{branch}}. Nothing is committed: read the changes in the editor, then commit them. A change of its tables is made by the migration the tool writes when you merge."
