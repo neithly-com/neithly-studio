@@ -459,7 +459,7 @@ function EnvironmentHead({
         </span>
         <Link
           {...overviewLink(place)}
-          className={cn("font-medium underline-offset-4 hover:underline", "hit-area")}
+          className="hit-area shrink-0 font-medium underline-offset-4 hover:underline"
         >
           {environment.name}
         </Link>
@@ -475,12 +475,13 @@ function EnvironmentHead({
         <Tooltip content={detail}>
           <span
             className={cn(
-              "inline-flex shrink-0 items-center gap-1 rounded-full border border-current/30 px-1.5 text-[0.7rem] leading-4 font-medium",
+              // Short of room, it gives way before the name and the gear.
+              "inline-flex min-w-0 items-center gap-1 rounded-full border border-current/30 px-1.5 text-[0.7rem] leading-4 font-medium",
               look.tone,
             )}
           >
-            {outage && <OutageIcon kind={outage.kind} className="size-3" />}
-            {look.short}
+            {outage && <OutageIcon kind={outage.kind} className="size-3 shrink-0" />}
+            <span className="truncate">{look.short}</span>
             {detail !== look.short && <span className="sr-only">{` : ${detail}`}</span>}
           </span>
         </Tooltip>
@@ -491,7 +492,7 @@ function EnvironmentHead({
           {...environmentSettingsLink(place)}
           aria-label={t("matrix.settingsOf", { name: environment.name })}
           title={t("matrix.settingsOf", { name: environment.name })}
-          className="hit-area ml-auto text-muted-foreground hover:text-foreground [&_svg]:size-3.5"
+          className="hit-area ml-auto shrink-0 text-muted-foreground hover:text-foreground [&_svg]:size-3.5"
         >
           <Settings aria-hidden />
         </Link>
