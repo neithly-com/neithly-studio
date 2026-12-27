@@ -16,7 +16,9 @@
     "generate": "tsr generate && orval",
     "lint": "oxlint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "screens": "vitest run -c vitest.screens.config.ts",
+    "screens:update": "vitest run -c vitest.screens.config.ts --update"
   },
   "dependencies": {
     "@base-ui/react": "catalog:",
