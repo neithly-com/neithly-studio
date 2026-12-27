@@ -10,6 +10,8 @@ import type { RowFields } from "#src/components/extension-screens/row-fields";
 import type { TableComponent, useTableData } from "#src/components/extension-screens/table-data";
 import { cn } from "#src/lib/utils";
 
+type LeadingFields = NonNullable<NonNullable<RowFields["rule"]>["fields"]>;
+
 /** The header row of the grid of fields: the title, the fields beside it, the columns, what ends the row. */
 export function GridHead({
   component,
@@ -23,7 +25,7 @@ export function GridHead({
   virtual,
 }: {
   component: TableComponent;
-  leading: NonNullable<RowFields["rule"]>["fields"] & {};
+  leading: LeadingFields;
   say: ReturnType<typeof useTableData>["say"];
   columns: ReturnType<typeof useTableData>["columns"];
   /** The indexes of the columns drawn, and the space of those out of view before and after them. */
