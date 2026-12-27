@@ -20,6 +20,7 @@ export * from "./packages";
 export * from "./project-routes";
 export * from "./projects";
 export * from "./repository";
+export * from "./route-overrides";
 export * from "./test-mode";
 export * from "./tool";
 export * from "./secrets";

@@ -44,7 +44,7 @@ import { eventConstant, nodeFunction, nodesObject } from "./node-names";
 import { packageManifest } from "./package-manifest";
 import { type Plan, planKey } from "./plan";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
-import { addressOf, lockedRoutes, shapeOf } from "./route-address";
+import { addressOf, lockedRoutes, takenRoutes } from "./route-address";
 import { readLocales, sayIn, type Words } from "./screens";
 import { answerFile, answerTemplate, PROJECT_ANSWERS, SERVICES, unanswered } from "./services";
 import { asInstalled, databaseNames, isShortWriting } from "./short-writing";
@@ -318,29 +318,6 @@ function sameNames(lock: Lock, folders: readonly string[]) {
     }
   }
   return [...problems];
-}
-
-/**
- * The routes of `key` another extension of the same application answers already, the paths the person
- * gave included: the first one mounted would answer, and the other never.
- */
-function takenRoutes(lock: Lock, key: string) {
-  const own = lock.extensions[key]!;
-  const answered = (locked: LockedExtension) =>
-    locked.routes.map(({ method, path }) => {
-      const now = addressOf(locked, locked.overrides[`${method} ${path}`]?.path ?? path);
-      return { at: `${method} ${now}`, shape: `${method} ${shapeOf(now)}` };
-    });
-  return Object.entries(lock.extensions).flatMap(([other, locked]) => {
-    if (other === key || !locked.apps.some((app) => own.apps.includes(app))) return [];
-    const theirs = new Set(answered(locked).map((route) => route.shape));
-    return answered(own)
-      .filter((route) => theirs.has(route.shape))
-      .map(
-        (route) =>
-          `${key} and ${other} would both answer ${route.at}: give that route of ${other} another path first`,
-      );
-  });
 }
 
 /**

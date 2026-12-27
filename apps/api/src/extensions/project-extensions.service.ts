@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
-import { ConflictException, Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import {
   CONTROLLER_FILE,
   extensionCalls,
@@ -95,6 +95,12 @@ import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
 
 import { addressChanges, runtimeRewritten } from "./address-changes";
+import {
+  ExtensionNotAdded,
+  ExtensionNotRemoved,
+  RoutesNotChanged,
+  ServicesNotChanged,
+} from "./extension-refusals";
 import { globalPrefixOf } from "./global-prefix";
 import {
   asksOfProject,
@@ -109,58 +115,6 @@ export { planDefaultOf, planSettingsOf };
 
 /** A note past it is cut: a changelog is a few lines by version, and the preview is asked often. */
 const MAX_NOTE = 20_000;
-
-/** Why a module cannot be added: the API says it as `problem`, with the list of reasons. */
-export class ExtensionNotAdded extends ConflictException {
-  constructor(message: string, problems: string[]) {
-    super({
-      statusCode: 409,
-      problem: "extension_not_added",
-      message,
-      problems,
-      said: saidOf([message, ...problems]),
-    });
-  }
-}
-
-/** Why a module cannot be removed: the API says it as `problem`, with the list of reasons. */
-export class ExtensionNotRemoved extends ConflictException {
-  constructor(message: string, problems: string[]) {
-    super({
-      statusCode: 409,
-      problem: "extension_not_removed",
-      message,
-      problems,
-      said: saidOf([message, ...problems]),
-    });
-  }
-}
-
-/** Why routes of a module cannot be overridden so. */
-export class RoutesNotChanged extends ConflictException {
-  constructor(message: string, problems: string[]) {
-    super({
-      statusCode: 409,
-      problem: "routes_not_changed",
-      message,
-      problems,
-      said: saidOf(problems),
-    });
-  }
-}
-
-/** Why the services of a branch cannot be chosen so. */
-export class ServicesNotChanged extends ConflictException {
-  constructor(message: string, problems: string[]) {
-    super({
-      statusCode: 409,
-      problem: "services_not_changed",
-      message,
-      problems,
-      said: saidOf(problems),
-    });
-  }
-}
 
 /** A branch as the editor showed it at one moment. */
 type Shown = { head: string; read: ReadShown };
