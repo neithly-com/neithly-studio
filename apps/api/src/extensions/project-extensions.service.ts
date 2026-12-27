@@ -97,14 +97,12 @@ import { BranchChanges } from "./branch-changes";
 import { globalPrefixOf } from "./global-prefix";
 import {
   asksOfProject,
-  dropPeople,
   matchInstalled,
-  mayLeaveOut,
   realLinksIn,
   tableFiles,
-  warnOfSignIns,
   withoutMatches,
 } from "./table-matches";
+import { dropPeople, mayLeaveOut, warnOfSignIns } from "./table-people";
 import { type ProjectRoute, takenByProject } from "./taken-routes";
 
 export { planDefaultOf, planSettingsOf };
