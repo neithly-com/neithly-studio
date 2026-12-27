@@ -691,7 +691,7 @@ const PAGES: {
     given: rows,
   })),
   // The home of the editor and its windows, then a file of each kind.
-  ...[undefined, "Open the changes", "Move to…", "Discard"].map((opens) => ({
+  ...[undefined, /^Changes/, "Move to…", "Discard"].map((opens) => ({
     path: `/projects/${project.slug}/editor`,
     heading: "Editor",
     given: branched,
@@ -719,7 +719,10 @@ const PAGES: {
     heading: "Editor",
     given: branched,
     called: `a new ${kind}`,
-    clicks: [["button", `New ${kind}`]] satisfies Clicks,
+    clicks: [
+      ["button", "Create an element"],
+      ["menuitem", `New ${kind}`],
+    ] satisfies Clicks,
   })),
   { path: "/help/versions", heading: "How versions work" },
   { path: "/settings", heading: "Preferences" },
