@@ -6,6 +6,7 @@ import { contextOf, type InstalledExtension } from "../extension/installed";
 import { givenBy } from "../extension/register";
 import { lentServices } from "../node/run-node";
 import { cronOfEvery, stepKey } from "./reading";
+import { checkedBy, type StepCheck, stepCheck } from "./step-check";
 import type { ExtensionWorkflow, RunStep, SleepDuration, StepRun } from "./workflow";
 
 /** What the application gives of its engine to run a workflow, as its own workflows import it. */
@@ -54,21 +55,12 @@ function stepsOf(parts: WorkflowParts): RunStep {
   };
 }
 
-/**
- * The database in a workflow, within a step only: the code around the steps runs again each time
- * the run goes on, and would write again.
- */
-function inSteps<Db>(db: Db, stepInfo: WorkflowParts["stepInfo"]): Db {
+/** The database in a workflow, within a step only. */
+function inSteps<Db>(db: Db, check: StepCheck): Db {
   if (typeof db !== "object" || db === null) return db;
   return new Proxy(db, {
     get(target, property) {
-      try {
-        stepInfo();
-      } catch {
-        throw new Error(
-          "db is used in a step of a workflow only: what is around the steps runs again each time the run goes on",
-        );
-      }
+      check("db");
       const value: unknown = Reflect.get(target, property);
       return typeof value === "function" ? value.bind(target) : value;
     },
@@ -124,13 +116,16 @@ function classOf(
   class ExtensionWorkflowRun {
     async run(input: unknown) {
       const given = givenBy(contextOf(extension, lentServices()));
-      return workflow.run({
-        ...given,
-        db: inSteps(given.db, parts.stepInfo),
-        input,
-        step: stepsOf(parts),
-        sleep: (duration) => parts.sleep(duration),
-      });
+      const check = checkedBy(parts.stepInfo);
+      return stepCheck.run(check, async () =>
+        workflow.run({
+          ...given,
+          db: inSteps(given.db, check),
+          input,
+          step: stepsOf(parts),
+          sleep: (duration) => parts.sleep(duration),
+        }),
+      );
     }
   }
   parts.Workflow({

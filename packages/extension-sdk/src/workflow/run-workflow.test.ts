@@ -3,9 +3,10 @@ import type { DynamicModule, Type } from "@nestjs/common";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import type { InstalledExtension } from "../extension/installed";
-import { event, type ExtensionWorkflow, workflow } from "../index";
+import { contextOf, type InstalledExtension } from "../extension/installed";
+import { email, event, type ExtensionWorkflow, workflow } from "../index";
 import { lendToNodes } from "../node/run-node";
+import { testAnswers } from "../service/service";
 import { workflowsModule, type WorkflowParts } from "./run-workflow";
 
 const paid = event("Payment received", { orderId: z.string() });
@@ -205,5 +206,27 @@ describe("what the code of a workflow is given", () => {
     expect(await run(within)).toEqual(["a"]);
     const around = workflow("Out", { every: "hour" }, ({ db }) => read(db));
     await expect(run(around)).rejects.toThrow("db is used in a step of a workflow only");
+  });
+
+  it("asks for a service in a step only, for the same reason", async () => {
+    const sent: string[] = [];
+    const answer = email.answer({ send: ({ to }) => void sent.push(to) });
+    const answers = new Map([
+      [answer.service, { answer, context: () => contextOf(EXTENSION, {}) }],
+    ]);
+    const { run } = engine();
+    const send = () => email.send({ to: "ada@example.com", subject: "Thanks", text: "Paid" });
+    const within = workflow("In", { every: "hour" }, ({ step }) => step("Send it", send));
+    await testAnswers.run(answers, () => run(within));
+    expect(sent).toEqual(["ada@example.com"]);
+
+    const around = workflow("Out", { every: "hour" }, async ({ step }) => {
+      await step("Prepare", () => 1);
+      await send();
+    });
+    await expect(testAnswers.run(answers, () => run(around))).rejects.toThrow(
+      "email.send is used in a step of a workflow only",
+    );
+    expect(sent).toHaveLength(1);
   });
 });

@@ -175,7 +175,8 @@ extension uses only its own events in this version. Those of another extension c
   cover the workflows of the project too, is #1883.
 - **`step`** gives its function `idempotencyKey` and `attempt`, to pass to the service called.
 - **`db`** in a workflow works inside a step only. Outside, it throws: that code runs again at each
-  resume, and would write again.
+  resume, and would write again. So do the services of ADR 0104: `email.send` between two steps would send
+  its e-mail again.
 - **`every`** is a closed list, typed: `"minute"`, `"5 minutes"` (a divisor of 60), `"hour"`, `"day at 8:00"`,
   `"monday at 8:00"`, `"month on 1 at 8:00"`. It becomes the cron expression of ADR 0077. `timezone` is `UTC`
   when left out, and the preview shows it. The type leaves the minutes of a time open (`8:75` compiles): every
