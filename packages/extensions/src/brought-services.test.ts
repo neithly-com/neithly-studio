@@ -81,7 +81,7 @@ describe("an extension that brings a service", () => {
 
   it("is known in the project by the key of its extension", () => {
     expect(lockOf(withPayment)).toMatchObject({
-      version: 12,
+      version: 13,
       extensions: {
         "acme--payment": {
           brings: [{ service: NAME, file: "src/payment.service.ts", label: "Payments" }],

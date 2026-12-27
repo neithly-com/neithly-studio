@@ -41,3 +41,5 @@ Screens that were about to change when `packages-routes.ts` was written, not tak
 | `routes.md` | The Settings tab of a route (PR 1887) |
 | `commit.md` | The changes window (PR 1898)          |
 | `access.md` | The permission screens                |
+
+Left out on purpose (27 Dec), because the screens still change: the window that adds an extension and the settings of an extension (#2069, #2080, #2086, #1956), and the permissions screens (simulation, heat map, scenarios, Used by).

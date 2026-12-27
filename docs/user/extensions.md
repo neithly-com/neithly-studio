@@ -27,6 +27,8 @@ The **Dependencies** tab says what the extension gives, then what it needs as a 
 
 A version the registry revokes is marked on its card, and its page asks you to update it.
 
+The list of official extensions is signed. The tool reads it about every hour and checks its signature; a copy that fails the check, or is older than the one it has, is dropped, and with no network it keeps the last good copy. When that copy is past its date, the page of an extension's screen says so.
+
 ## An extension that is not maintained
 
 Its author, or the registry when the author no longer answers, can say that an extension is **unmaintained**, with a sentence and the extension to use instead. Then:
@@ -110,6 +112,10 @@ An extension can ask the project to send an e-mail, keep a file, notify a person
 - Removing the extension that answers a service names those that use it.
 - When the branch has an older version than the tool, only the services change in **Settings**: update the extension on the branch to change the rest. To take it out of a single application, remove it, then add it to the others.
 
+## Checks an extension brings
+
+An extension can bring checks of its own. They run with the checks of the branch, and the problems they find are listed in the **Problems** of the editor, as error rows under their file. Only the last finished run of the checks counts.
+
 ## Extensions that need or exclude each other
 
 An extension can say what it needs, what it does not go with, and what it adapts to. The dialog shows the result before anything is written:
@@ -158,6 +164,8 @@ pnpm neithly-studio extension init <folder> --id <owner>/<name> [--model screens
 pnpm neithly-studio extension build <folder>
 pnpm neithly-studio extension check <folder>
 ```
+
+The screens of an extension are written in TypeScript with the SDK (`screen`, `section`, `grid`, `tabs`…) or in JSON: both give the same screen. The README of the SDK package lists the parts.
 
 To see the screens of your extension while you write them, run `pnpm neithly-studio extension preview <folder>` and open the address it prints (on your machine only). The page redraws when you save a file, lists the missing texts of each language, and writes nothing in your folder. Counts and simulations come from made-up data; the screen of a third-party extension is never shown in the tool itself.
 

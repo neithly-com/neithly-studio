@@ -15,6 +15,7 @@ import {
   pascal,
 } from "./edit-module";
 import { quoted, Refusal, refuse, Writer } from "./edit-writer";
+import { listedIn } from "./listed-workflow";
 import { resolveImport } from "./places";
 import { classes, importsOf } from "./read-file";
 import { withRouteAccess, withRouteRoles } from "./route-access";
@@ -888,14 +889,7 @@ export function createWorkflow(
     const { className } = namesOf(workflow.slug);
     const files: WrittenFile[] = [{ path, text: workflowSource(workflow), added: true }];
 
-    // The module: what it imports, then what it lists.
-    let [moduleText] = edited(module.path, module.text, (writer) => {
-      moduleIn(writer);
-      syncImports(writer, [], [className], own);
-    });
-    [moduleText] = edited(module.path, moduleText, (writer) =>
-      addToModule(writer, moduleIn(writer), "providers", className),
-    );
+    let moduleText = listedIn(module, className, own);
 
     if (workflow.trigger.type === "http") {
       const served = addRoute(workflow, { path: module.path, text: moduleText }, controller, {

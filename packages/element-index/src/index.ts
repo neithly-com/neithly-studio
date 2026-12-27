@@ -73,6 +73,7 @@ export {
 } from "./table-types";
 export { hiddenEffects } from "./helper-effects";
 export { controllerFilesOf, reregisterMovedFile } from "./move-registrations";
+export { createCalledWorkflow } from "./create-called-workflow";
 export { checkNewModule, createModule, moduleClassOf, modulePathOf } from "./create-module";
 export {
   afterDeletion,

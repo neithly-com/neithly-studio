@@ -32,6 +32,7 @@
     "./secret-columns": "./src/secret-columns.ts",
     "./removal-list": "./src/removal-list.ts",
     "./messages": "./src/messages.ts",
+    "./new-person": "./src/new-person.ts",
     "./screens": "./src/screens.ts",
     "./lock-services": "./src/lock-services.ts",
     "./services": "./src/services.ts",

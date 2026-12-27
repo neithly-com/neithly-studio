@@ -26,6 +26,7 @@ describe("the examples of the guide to write an extension", () => {
         "fixtures/guide/src/hello.route.ts",
         "fixtures/guide/src/count-words.node.ts",
         "fixtures/guide/src/notes.table.ts",
+        "fixtures/guide/public.ts",
       ]);
       for (const { file, code } of examples) {
         expect(code, file).toBe(readFileSync(resolve(import.meta.dirname, "..", file), "utf8"));
