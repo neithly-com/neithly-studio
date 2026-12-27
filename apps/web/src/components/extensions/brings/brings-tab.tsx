@@ -44,7 +44,7 @@ export function BringsTab({ extension, project }: { extension: ExtensionItem; pr
     return (
       <p role={preview.isError ? "alert" : "status"} className="text-sm text-muted-foreground">
         {preview.isError
-          ? t("bringsTab.failed", { branch, reason: repositoryRefusal(preview.error as Error) })
+          ? t("bringsTab.failed", { branch, reason: repositoryRefusal(preview.error) })
           : t("bringsTab.reading")}
       </p>
     );

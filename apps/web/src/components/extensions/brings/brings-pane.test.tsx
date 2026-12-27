@@ -151,4 +151,8 @@ it("shows the list and the pane together, as the tab does", async () => {
     </div>,
   );
   await expect.element(screen.getByRole("heading", { name: "Thank the customer" })).toBeVisible();
+  // The list is there, with the kinds the pane shows, and says where it was read.
+  await expect.element(screen.getByRole("navigation")).toBeVisible();
+  await expect.element(screen.getByText("Blocs")).toBeVisible();
+  await expect.element(screen.getByText("Lu sur local, dans api")).toBeVisible();
 });
