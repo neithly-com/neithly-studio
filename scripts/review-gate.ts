@@ -175,7 +175,7 @@ async function trustedAmong(repository: string, logins: ReadonlySet<string>) {
  * again after it writes, until nothing is left to write: a review posted meanwhile has a run of its
  * own, whose status this one may have replaced with an older verdict.
  */
-async function report(repository: string, pull: PullRequest, queued?: string) {
+export async function report(repository: string, pull: PullRequest, queued?: string) {
   const commit = queued ?? pull.head.sha;
   for (let attempt = 0; attempt < 5; attempt++) {
     const reviews = (await all<Review>(`repos/${repository}/pulls/${pull.number}/reviews`)).filter(

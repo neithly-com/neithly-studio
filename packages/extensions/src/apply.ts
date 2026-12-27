@@ -11,6 +11,13 @@ import { askedBefore, askedBy, catalogEntries, catalogOf, withCatalog } from "./
 import { dependantsOf, lockProblems } from "./dependencies";
 import { brokenEvent, eventFileProblem, eventName, KEPT_IN_PACKAGE } from "./event-files";
 import type { Extension } from "./extension";
+import {
+  columnNames,
+  goneNames,
+  type GoneName,
+  personalColumns,
+  type VersionNames,
+} from "./gone-names";
 import { hookNeeds, missingHookPoints } from "./hook-points";
 import {
   asksTables,
@@ -186,6 +193,8 @@ export type InstallResult = {
   merges: FileMerge[];
   /** The tables it brings with the names they will have, for the console to let a person rename them. */
   tables: { original: string; name: string; columns: TypedColumn[] }[];
+  /** What each extension updated no longer has, by its key: rows and values that would be lost. */
+  gone: { key: string; names: GoneName[] }[];
 };
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
@@ -515,7 +524,7 @@ export function planInstall(input: InstallInput): InstallResult {
 
   // Nothing more to say of a module that cannot go where it is asked.
   if (problems.length > 0) {
-    return { changes: [], lock, problems, warnings, merges: [], tables: [] };
+    return { changes: [], lock, problems, warnings, merges: [], tables: [], gone: [] };
   }
 
   // Tables kept by an earlier removal: the package declares them again, under the names they had,
@@ -863,6 +872,35 @@ export function planInstall(input: InstallInput): InstallResult {
     }
     seen.add(now);
   }
+  const names =
+    previous === undefined || previous.version === extension.version
+      ? []
+      : goneNames(
+          namesBefore(previous, base, (file) => input.projectFile(`${folder}/${file}`)),
+          {
+            tables: shown.map(({ original, name, file }) => {
+              const was = previous.tables.find(
+                (table) => table.file === file || tableNameOf(base(table.file) ?? "") === original,
+              );
+              const given = was && base(was.file);
+              // In a file of another name, nothing of the person is merged: the names are the author's.
+              const ours = was?.file === file ? input.projectFile(`${folder}/${file}`) : undefined;
+              const theirs = inProject(file, input.extensionFile(file)) ?? "";
+              return {
+                name,
+                original,
+                columns: columnNames(
+                  theirs,
+                  given === undefined || ours === undefined
+                    ? undefined
+                    : personalColumns(given, ours),
+                ),
+              };
+            }),
+            env: variables.map(({ name }) => name),
+            settings: Object.keys(settings),
+          },
+        );
   const appFolders = [...new Set([...(previous?.apps ?? []), ...apps.map((app) => app.folder)])];
   const routes = plan.operations.flatMap((each) =>
     each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
@@ -954,6 +992,35 @@ export function planInstall(input: InstallInput): InstallResult {
       name,
       columns: typedColumnsOf(content),
     })),
+    gone: names.length > 0 ? [{ key: slug, names }] : [],
+  };
+}
+
+/**
+ * The names of the version installed that hold something of the person, as the project has them. A
+ * column they took out is theirs to know, and those of a version that cannot be read are not said.
+ */
+function namesBefore(
+  previous: LockedExtension,
+  base: (file: string) => string | undefined,
+  projectFile: (file: string) => string | undefined,
+): VersionNames {
+  return {
+    tables: previous.tables.map(({ name, file }) => {
+      const given = base(file);
+      const ours = projectFile(file);
+      if (given === undefined || ours === undefined) return { name, original: name, columns: [] };
+      const there = new Set(columnsOf(ours).map((column) => column.name));
+      return {
+        name,
+        original: tableNameOf(given) ?? name,
+        columns: columnNames(given, personalColumns(given, ours)).filter((column) =>
+          there.has(column.name),
+        ),
+      };
+    }),
+    env: previous.env.map(({ name }) => name),
+    settings: Object.keys(previous.settings),
   };
 }
 
@@ -1169,7 +1236,7 @@ export type RemoveInput = {
   checkServices?: boolean;
 };
 
-export type RemoveResult = Omit<InstallResult, "merges" | "tables"> & {
+export type RemoveResult = Omit<InstallResult, "merges" | "tables" | "gone"> & {
   /** The tables kept, their rows with them, or dropped by the next migration. */
   tables: { name: string; kept: boolean }[];
 };
@@ -1357,19 +1424,22 @@ function overlay(
  */
 export function planInstallSet(
   inputs: readonly InstallInput[],
-  options: { allowDeclared?: boolean } = {},
+  options: { allowDeclared?: boolean } & Pick<ServicesInput, "services" | "allows"> = {},
 ): InstallResult {
   const done = new Map<string, string | null>();
   const merges: FileMerge[] = [];
   const tables: InstallResult["tables"] = [];
+  const gone: InstallResult["gone"] = [];
   const problems: string[] = [];
   const warnings: string[] = [];
   let lock: Lock = readLock(lockSource(inputs[0]?.projectFile ?? (() => undefined)));
   const lacking = unanswered(lock);
   const together = new Map(inputs.map((each) => [each.extension.key, askedBy(each.plan)]));
   for (const input of inputs) {
+    const allow = options.allows?.[input.extension.key] ?? input.allow;
     const result = planInstall({
       ...input,
+      ...(allow ? { allow } : {}),
       together,
       projectFile: overlay(input.projectFile, done),
       checkRelations: false,
@@ -1380,13 +1450,29 @@ export function planInstallSet(
     if (result.problems.length > 0) break;
     for (const change of result.changes) done.set(change.path, change.content);
     merges.push(...result.merges);
+    gone.push(...result.gone);
     lock = result.lock;
   }
   if (problems.length === 0) {
     problems.push(...lockProblems(lock, { conflicts: options.allowDeclared !== true }));
   }
+  // Chosen with the install, and written once all are there: one of them may be who answers.
+  const { services, allows } = options;
+  const [first] = inputs;
+  if (problems.length === 0 && first && (services || allows)) {
+    const chosen = planServices({
+      ...(services ? { services } : {}),
+      ...(allows ? { allows } : {}),
+      projectFile: overlay(first.projectFile, done),
+      sdkFiles: first.sdkFiles,
+    });
+    problems.push(...chosen.problems);
+    for (const change of chosen.changes) done.set(change.path, change.content);
+    lock = chosen.lock;
+  }
   // The tables stay: a name that is taken is changed there.
-  if (problems.length > 0) return { changes: [], lock, problems, warnings, merges: [], tables };
+  if (problems.length > 0)
+    return { changes: [], lock, problems, warnings, merges: [], tables, gone: [] };
   // Once all are there: one of them may answer what another asks for.
   const said = new Set(
     inputs.flatMap(({ extension }) => nowUnanswered(lacking, lock, extension.key)),
@@ -1399,6 +1485,7 @@ export function planInstallSet(
     warnings,
     merges,
     tables,
+    gone,
   };
 }
 
