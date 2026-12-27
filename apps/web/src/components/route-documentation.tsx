@@ -14,6 +14,8 @@ import {
   WEB,
 } from "#src/components/organigram/documentation-bar";
 import type { RouteEdit } from "#src/components/route-dialogs";
+import { Cell, HeadCell, RowHead } from "#src/components/table/cells";
+import { TableFrame } from "#src/components/table/table-frame";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { Select } from "#src/components/ui/select";
@@ -199,24 +201,24 @@ export function RouteDocumentation({
           {((doc && doc.inputs.length > 0) || onEdit) && (
             <section className="flex flex-col gap-1.5">
               <h3 className="text-sm font-medium">{t("flows.doc.inputs")}</h3>
-              <table className="w-full text-left text-sm">
-                <thead className="text-xs text-muted-foreground">
+              <TableFrame label={t("flows.doc.inputs")} room="content" firstWidth="9rem">
+                <thead>
                   <tr>
-                    <th className="py-1 pr-3 font-normal">{t("flows.doc.name")}</th>
-                    <th className="py-1 pr-3 font-normal">{t("flows.doc.where")}</th>
-                    <th className="py-1 font-normal">{t("flows.doc.descriptionColumn")}</th>
-                    <th className="w-8" />
+                    <HeadCell frozen>{t("flows.doc.name")}</HeadCell>
+                    <HeadCell width="9rem">{t("flows.doc.where")}</HeadCell>
+                    <HeadCell width="12rem">{t("flows.doc.descriptionColumn")}</HeadCell>
+                    <HeadCell width="3rem" />
                   </tr>
                 </thead>
                 <tbody>
                   {(doc?.inputs ?? []).map((each) => (
-                    <tr key={`${each.in}:${each.name}`} className="border-t align-middle">
-                      <td className="py-1.5 pr-3 font-mono">{each.name}</td>
-                      <td className="py-1.5 pr-3 text-muted-foreground">
+                    <tr key={`${each.in}:${each.name}`}>
+                      <RowHead className="font-mono">{each.name}</RowHead>
+                      <Cell className="text-muted-foreground">
                         {t(`flows.doc.${each.in}`)}
                         {each.required === true && ` · ${t("flows.doc.required")}`}
-                      </td>
-                      <td className="py-1.5 pr-2">
+                      </Cell>
+                      <Cell>
                         {onEdit ? (
                           <DescriptionCell
                             label={t("flows.doc.inputDescription", { name: each.name })}
@@ -233,8 +235,8 @@ export function RouteDocumentation({
                         ) : (
                           each.description
                         )}
-                      </td>
-                      <td>
+                      </Cell>
+                      <Cell>
                         {onEdit && (
                           <IconButton
                             label={t("flows.doc.removeInput", { name: each.name })}
@@ -250,12 +252,12 @@ export function RouteDocumentation({
                             <Trash2 aria-hidden className="size-3.5" />
                           </IconButton>
                         )}
-                      </td>
+                      </Cell>
                     </tr>
                   ))}
                   {onEdit && (
-                    <tr className="border-t align-middle">
-                      <td className="py-1.5 pr-3">
+                    <tr>
+                      <RowHead>
                         <Input
                           id={ids.input}
                           aria-label={t("flows.doc.newInput")}
@@ -264,8 +266,8 @@ export function RouteDocumentation({
                           onChange={(event) => setInput({ ...input, name: event.target.value })}
                           className="h-7 font-mono"
                         />
-                      </td>
-                      <td className="py-1.5 pr-3">
+                      </RowHead>
+                      <Cell>
                         <Select
                           aria-label={t("flows.doc.where")}
                           className="w-28"
@@ -277,9 +279,9 @@ export function RouteDocumentation({
                           <option value="query">{t("flows.doc.query")}</option>
                           <option value="path">{t("flows.doc.path")}</option>
                         </Select>
-                      </td>
-                      <td />
-                      <td>
+                      </Cell>
+                      <Cell />
+                      <Cell>
                         <IconButton
                           label={t("flows.doc.addInput")}
                           disabled={input.name.trim() === ""}
@@ -294,31 +296,31 @@ export function RouteDocumentation({
                         >
                           <Plus aria-hidden className="size-4" />
                         </IconButton>
-                      </td>
+                      </Cell>
                     </tr>
                   )}
                 </tbody>
-              </table>
+              </TableFrame>
             </section>
           )}
           {((doc && doc.responses.length > 0) || onEdit) && (
             <section className="flex flex-col gap-1.5">
               <h3 className="text-sm font-medium">{t("flows.doc.responses")}</h3>
-              <table className="w-full text-left text-sm">
-                <thead className="text-xs text-muted-foreground">
+              <TableFrame label={t("flows.doc.responses")} room="content" firstWidth="6rem">
+                <thead>
                   <tr>
-                    <th className="w-20 py-1 pr-3 font-normal">{t("flows.doc.status")}</th>
-                    <th className="py-1 font-normal">{t("flows.doc.descriptionColumn")}</th>
-                    <th className="w-8" />
+                    <HeadCell frozen>{t("flows.doc.status")}</HeadCell>
+                    <HeadCell width="12rem">{t("flows.doc.descriptionColumn")}</HeadCell>
+                    <HeadCell width="3rem" />
                   </tr>
                 </thead>
                 <tbody>
                   {(doc?.responses ?? []).map((response) => (
-                    <tr key={response.status} className="border-t align-middle">
-                      <td className={`py-1.5 pr-3 font-mono ${statusColor(response.status)}`}>
+                    <tr key={response.status}>
+                      <RowHead className={`font-mono ${statusColor(response.status)}`}>
                         {response.status}
-                      </td>
-                      <td className="py-1.5 pr-2">
+                      </RowHead>
+                      <Cell>
                         {onEdit ? (
                           <DescriptionCell
                             label={t("flows.doc.responseDescription", { status: response.status })}
@@ -335,8 +337,8 @@ export function RouteDocumentation({
                         ) : (
                           response.description
                         )}
-                      </td>
-                      <td>
+                      </Cell>
+                      <Cell>
                         {onEdit && (
                           <IconButton
                             label={t("flows.doc.removeResponse", { status: response.status })}
@@ -352,12 +354,12 @@ export function RouteDocumentation({
                             <Trash2 aria-hidden className="size-3.5" />
                           </IconButton>
                         )}
-                      </td>
+                      </Cell>
                     </tr>
                   ))}
                   {onEdit && (
-                    <tr className="border-t align-middle">
-                      <td className="py-1.5 pr-3">
+                    <tr>
+                      <RowHead>
                         <Input
                           id={ids.status}
                           aria-label={t("flows.doc.newStatus")}
@@ -367,8 +369,8 @@ export function RouteDocumentation({
                           onChange={(event) => setStatus({ ...status, code: event.target.value })}
                           className="h-7 font-mono"
                         />
-                      </td>
-                      <td className="py-1.5 pr-2">
+                      </RowHead>
+                      <Cell>
                         <Input
                           aria-label={t("flows.doc.newResponse")}
                           placeholder={t("flows.doc.newResponse")}
@@ -378,8 +380,8 @@ export function RouteDocumentation({
                           }
                           className="h-7"
                         />
-                      </td>
-                      <td>
+                      </Cell>
+                      <Cell>
                         <IconButton
                           label={t("flows.doc.addResponse")}
                           disabled={!/^[1-5]\d\d$/.test(status.code.trim())}
@@ -394,11 +396,11 @@ export function RouteDocumentation({
                         >
                           <Plus aria-hidden className="size-4" />
                         </IconButton>
-                      </td>
+                      </Cell>
                     </tr>
                   )}
                 </tbody>
-              </table>
+              </TableFrame>
             </section>
           )}
           {examples.map((response) => (
