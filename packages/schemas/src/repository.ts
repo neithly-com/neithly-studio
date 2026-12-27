@@ -1168,18 +1168,18 @@ export type StartChecks = z.output<typeof startChecksSchema>;
 export const migrationFixSchema = z.discriminatedUnion("action", [
   z.object({
     table: z.string().min(1).max(63),
-    column: z.string().min(1).max(63),
+    column: z.string().min(1).max(1000),
     action: z.literal("value"),
     value: z.string().max(10_000),
   }),
   z.object({
     table: z.string().min(1).max(63),
-    column: z.string().min(1).max(63),
+    column: z.string().min(1).max(1000),
     action: z.literal("optional"),
   }),
   z.object({
     table: z.string().min(1).max(63),
-    column: z.string().min(1).max(63),
+    column: z.string().min(1).max(1000),
     action: z.literal("undo"),
   }),
 ]);
@@ -1199,6 +1199,23 @@ export const migrationBlockerSchema = z.discriminatedUnion("kind", [
     choices: z.array(z.string()).optional(),
     /** A required column that is also a foreign key: no value settles it, a row must exist. */
     references: z.literal(true).optional(),
+    tableRows: z.number().int(),
+    rows: z.number().int(),
+  }),
+  /**
+   * A unique column, or group of columns, that rows already break: how many rows hold a value
+   * another holds too, never a value. Only undoing the change settles it: the tool never picks
+   * which row stays.
+   */
+  z.object({
+    kind: z.literal("duplicate"),
+    migration: z.string(),
+    table: z.string(),
+    /** The columns joined by ", ": what a fix names it by. */
+    column: z.string(),
+    columns: z.array(z.string()),
+    /** The uniqueness takes `Ann` and `ann` for one value. */
+    ignoreCase: z.literal(true).optional(),
     tableRows: z.number().int(),
     rows: z.number().int(),
   }),

@@ -21,6 +21,10 @@ export const environmentParamsSchema = projectParamsSchema.extend({ environmentI
 
 export type EnvironmentParams = z.output<typeof environmentParamsSchema>;
 
+/** The address of a route on one application deployed in an environment. */
+export const deploymentParamsSchema = environmentParamsSchema.extend({ applicationId: z.uuid() });
+export type DeploymentParams = z.output<typeof deploymentParamsSchema>;
+
 export const tableParamsSchema = environmentParamsSchema.extend({ table: tableNameSchema });
 
 export type TableParams = z.output<typeof tableParamsSchema>;

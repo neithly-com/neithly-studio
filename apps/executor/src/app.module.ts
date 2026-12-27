@@ -8,6 +8,7 @@ import { TerminusModule } from "@nestjs/terminus";
 import { createLoggerOptions } from "@repo/logger";
 import { LoggerModule } from "nestjs-pino";
 
+import { BranchIndexController } from "#src/branch-index.controller";
 import { type AppEnv, ENV, EnvModule } from "#src/env";
 import { HealthController } from "#src/health.controller";
 import { LanguageServerGateway } from "#src/language-servers/language-server.gateway";
@@ -27,7 +28,13 @@ import { WorkspacesService } from "#src/workspaces.service";
     }),
     TerminusModule,
   ],
-  controllers: [HealthController, WorkspacesController, ToolchainsController, PackagesController],
+  controllers: [
+    HealthController,
+    WorkspacesController,
+    BranchIndexController,
+    ToolchainsController,
+    PackagesController,
+  ],
   providers: [
     WorkspacesService,
     PackagesService,

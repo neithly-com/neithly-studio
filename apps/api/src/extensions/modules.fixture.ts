@@ -151,7 +151,11 @@ export function servicesModule(
 ) {
   relatedModule(folder, id, {
     engines: { "neithly-studio": ">=2026.12.28" },
-    permissions: { asks, answers: answers ? [answers] : [] },
+    permissions: {
+      asks,
+      answers: answers ? [answers] : [],
+      env: answers ? [`${id.toUpperCase()}_HOST`] : [],
+    },
   });
   const file = `src/${answers ? `${id}.answer` : id}.ts`;
   writeFileSync(
@@ -168,7 +172,12 @@ export function servicesModule(
       operations: [
         { op: "files", paths: [file] },
         ...asks.map((service) => ({ op: "ask", service })),
-        ...(answers ? [{ op: "answer", service: answers, file }] : []),
+        ...(answers
+          ? [
+              { op: "answer", service: answers, file },
+              { op: "env", name: `${id.toUpperCase()}_HOST` },
+            ]
+          : []),
       ],
     }),
   );

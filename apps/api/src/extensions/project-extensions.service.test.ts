@@ -1826,12 +1826,14 @@ describe("an extension that asks for a service the project answers (ADR 0104)", 
         service: "email",
         who: null,
         options: [CODE],
+        variables: [],
         askedBy: [{ ...asked, allowed: false, unanswered: ["api"] }],
       },
       {
         service: "files",
         who: CODE,
         options: [CODE],
+        variables: [],
         askedBy: [{ ...asked, allowed: true, unanswered: [] }],
       },
     ]);
@@ -1865,6 +1867,27 @@ describe("an extension that asks for a service the project answers (ADR 0104)", 
       // SMTP is in the other application only.
       expect.objectContaining({ allowed: true, unanswered: ["api"] }),
       expect.objectContaining({ allowed: true, unanswered: [] }),
+    ]);
+  });
+
+  it("names the variables of the extension that answers, and none once no one does (#2018)", async () => {
+    let project = await after(PROJECT, (each) => each.add("p", SMTP, add));
+    project = await after(project, (each) => each.add("p", INVOICES, add));
+    project = await after(project, (each) =>
+      each.setServices("p", { branch: "main", services: { email: SMTP } }),
+    );
+    const variables = async () =>
+      (await listed(project)).map((each) => [each.service, each.variables]);
+    expect(await variables()).toEqual([
+      ["email", ["SMTP_HOST"]],
+      ["files", []],
+    ]);
+    project = await after(project, (each) =>
+      each.setServices("p", { branch: "main", services: { email: null } }),
+    );
+    expect(await variables()).toEqual([
+      ["email", []],
+      ["files", []],
     ]);
   });
 

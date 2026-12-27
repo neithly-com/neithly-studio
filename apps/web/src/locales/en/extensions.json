@@ -640,7 +640,10 @@
       "saved": "Written as drafts on {{branch}}: nothing is committed.",
       "open": "Review in the editor",
       "notSaved": "The choice was not written: {{reason}}",
-      "nobody": "No one answers: each call fails."
+      "nobody": "No one answers: each call fails.",
+      "missing": "<names>{{names}}</names> has no value in {{environment}}.",
+      "give": "Give a value",
+      "see": "See {{environment}}"
     }
   },
   "updates": {

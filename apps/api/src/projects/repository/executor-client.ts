@@ -575,6 +575,18 @@ export class ExecutorClient {
     return this.call<ElementIndex>("GET", projectId, "index", { query: { branch } });
   }
 
+  /**
+   * The same index with drafts over the head of the branch (#2093): each as the text it saves, or
+   * null where it deletes the file. Said `atCommit` when the executor could not make it.
+   */
+  indexWithDrafts(
+    projectId: string,
+    branch: string,
+    drafts: { path: string; content: string | null }[],
+  ) {
+    return this.call<ElementIndex>("POST", projectId, "index", { body: { branch, drafts } });
+  }
+
   /** When the commits were made, by full sha: those the repository lacks left out. */
   commitDates(projectId: string, shas: string[]) {
     return this.call<{ dates: Record<string, string> }>("GET", projectId, "commit-dates", {

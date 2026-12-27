@@ -461,7 +461,11 @@ export class ProjectExtensionsService {
             ]
           : [],
       );
-      return askedBy.length === 0 ? [] : [{ service, ...this.answersOf(lock, service), askedBy }];
+      if (askedBy.length === 0) return [];
+      const answers = this.answersOf(lock, service);
+      const answerer = answers.who === null ? undefined : lock.extensions[answers.who.key];
+      const variables = (answerer?.env ?? []).map(({ name }) => name);
+      return [{ service, ...answers, variables, askedBy }];
     });
     return { branch, services };
   }

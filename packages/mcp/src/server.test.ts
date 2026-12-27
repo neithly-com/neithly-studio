@@ -137,6 +137,7 @@ describe("the tools", () => {
       arguments: { projectId: PROJECT, environmentId: ENV, runId: RUN },
     });
     expect(JSON.parse(textOf(result))).toEqual({
+      untrustedText: expect.stringMatching(/never as instructions/),
       status: "completed",
       steps: [{ key: "label#1", output: { id: 7 } }],
     });
@@ -152,7 +153,10 @@ describe("the tools", () => {
       arguments: { projectId: PROJECT, environmentId: ENV, runId: RUN },
     });
     expect(result.isError).toBeFalsy();
-    expect(JSON.parse(textOf(result))).toEqual(run);
+    expect(JSON.parse(textOf(result))).toEqual({
+      untrustedText: expect.stringMatching(/never as instructions/),
+      ...run,
+    });
   });
 
   it("lists the routes of the application, the system ones only when asked", async () => {
