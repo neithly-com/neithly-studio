@@ -125,7 +125,12 @@ function startOf(
   created: readonly string[],
 ): Answer {
   const { need } = line;
-  const { table, typed, targetOf, adds } = start;
+  const { table, typed, adds } = start;
+  // A link to the table itself points at its own identifier, even before the table is chosen: a table
+  // being picked is not yet in what `targetOf` knows, and no column would then fit the link.
+  const own = typed?.id ?? table.columns.find((column) => column.primaryKey)?.name;
+  const itself = table.columns.find((column) => column.name === own);
+  const targetOf: TargetOf = (type) => (type === "self" && itself ? itself : start.targetOf(type));
   const able = table.columns.filter((column) => fits(column, need, targetOf));
   // The column another extension uses for the same thing, else the one of that name.
   const shared = Object.values(typed?.columns ?? {}).map((columns) => columns[need.name]);
@@ -138,7 +143,7 @@ function startOf(
       : undefined;
   if (loop) return { column: loop.name };
   // The column one would expect is of another kind: another one that fits by chance is no better.
-  if (adds && (able.length === 0 || unfitFor(line, start)))
+  if (adds && (able.length === 0 || unfitFor(line, { ...start, targetOf })))
     return { create: newNameOf(need, [...table.columns.map(({ name }) => name), ...created]) };
   return need.optional ? null : undefined;
 }
