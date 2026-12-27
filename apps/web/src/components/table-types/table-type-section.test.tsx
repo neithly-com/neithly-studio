@@ -135,8 +135,9 @@ describe("the type of a table, in its form", () => {
     await choose("Type de la table", /^Aucun/);
     const dialog = screen.getByRole("alertdialog", { name: "Retirer le type Utilisateurs ?" });
     await expect
-      .element(dialog.getByText(/Basic Auth et GitHub Auth ne trouveront plus les personnes/))
+      .element(dialog.getByText("Basic Auth et GitHub Auth", { exact: true }))
       .toBeVisible();
+    await expect.element(dialog.getByText(/Elles ne trouvent plus les personnes/)).toBeVisible();
     await dialog.getByRole("button", { name: "Annuler" }).click();
     await expect.element(type).toHaveValue("Utilisateurs");
     expect(state.sent).toEqual([]);

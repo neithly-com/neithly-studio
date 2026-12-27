@@ -2,8 +2,9 @@ import { Dialog } from "@base-ui/react/dialog";
 import { saveEnvironmentSchema, servesAdmin } from "@repo/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { Boxes, Server } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
 import {
   getListProjectsQueryKey,
@@ -15,12 +16,7 @@ import {
 } from "#src/api/generated/api";
 import type { Environment, Project, Projects } from "#src/api/generated/api.schemas";
 import { BranchSelect } from "#src/components/branch-select";
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
 import {
   type DeploymentApplication,
   type DeploymentDraft,
@@ -43,6 +39,7 @@ import {
 } from "#src/components/deployment-fields";
 import { DevReset } from "#src/components/dev-reset";
 import { DevVariablesCard, emptyVariables, variablesChange } from "#src/components/dev-variables";
+import { FoldLines } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { TypedConfirmation } from "#src/components/typed-confirmation";
@@ -731,10 +728,22 @@ export function EnvironmentForm({
         onClose={() => setRemoving(undefined)}
         title={t("removal.title", { names: removing, where: environment.name })}
         name={environment.name}
-        risk="warning"
-        lostTitle={t("removal.changes")}
-        lost={t("removal.lost", { count: removed.length, where: environment.name })}
-        kept={t("removal.kept", { count: removed.length })}
+        lines={[
+          {
+            key: "tool",
+            icon: Boxes,
+            name: t("removal.inTool"),
+            note: t("removal.lost", { count: removed.length, where: environment.name }),
+            tag: t("removal.removed", { count: removed.length }),
+          },
+          {
+            key: "host",
+            icon: Server,
+            name: t("removal.atHost"),
+            note: t("removal.kept", { count: removed.length }),
+            tag: t("removal.unchanged", { count: removed.length }),
+          },
+        ]}
         action={t("removal.confirm", { where: environment.name })}
         onConfirm={() => {
           void save(true);
@@ -752,25 +761,20 @@ export function EnvironmentForm({
         className="max-w-[27.5rem] p-5"
       >
         <div className="flex flex-col gap-4">
-          <ConfirmHeading title={t("form.saveAnywayTitle")} risk="warning" />
+          <ConfirmHeading plain title={t("form.saveAnywayTitle")} />
           <Consequences>
-            <Consequence
-              tone="warning"
-              title={t("form.unexpected", { count: failures?.length ?? 0 })}
-            >
-              {(failures ?? []).map(({ application, text }) => (
-                <Trans
-                  key={application.slug}
-                  t={t}
-                  i18nKey="form.failureOf"
-                  values={{ name: application.name, text }}
-                  components={{ name: <span className="font-medium" /> }}
-                />
-              ))}
-            </Consequence>
-            <Consequence tone="note">
-              {t("form.savedAllTheSame", { count: failures?.length ?? 0 })}
-            </Consequence>
+            <p className="text-sm text-muted-foreground">
+              {t("form.unexpected", { count: failures?.length ?? 0 })}
+            </p>
+            <FoldLines
+              items={(failures ?? []).map(({ application, text }) => ({
+                key: application.slug,
+                icon: Server,
+                name: application.name,
+                note: text,
+                alert: true,
+              }))}
+            />
           </Consequences>
           <ConfirmActions>
             <Dialog.Close render={<Button variant="ghost" />}>{t("form.backToForm")}</Dialog.Close>
