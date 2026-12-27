@@ -56,7 +56,7 @@ pnpm neithly-studio extension build <folder>
 pnpm neithly-studio extension check <folder>
 ```
 
-`check` dit ce qui manque avant de publier. Pour une nouvelle version, ajoutez `--since <tag>` avec le tag de la précédente : il refuse alors un événement dont le contenu a changé, ce qui casserait les projets qui l'utilisent. Poussez-la ensuite sur un dépôt GitHub public et importez-la dans l'outil.
+`check` dit ce qui manque avant de publier. Poussez-la ensuite sur un dépôt GitHub public et importez-la dans l'outil.
 
 ### Quand une version retire ou renomme quelque chose
 
@@ -69,7 +69,7 @@ L'outil ne renomme rien dans les projets des autres. Avant une mise à jour, il 
 - `BASIC_AUTH_TOKEN_TTL` is replaced by `BASIC_AUTH_SESSION_LENGTH`, same value in seconds.
 ```
 
-`check` compare votre extension à sa version précédente, dans l'historique de git, et refuse un nom disparu que votre journal n'explique pas. Il lui faut tout l'historique : `check` le dit quand un clone partiel ne contient pas la version précédente.
+`check` compare votre extension à sa version précédente, dans l'historique de git, et refuse un nom disparu que votre journal n'explique pas. Il refuse aussi un événement dont le contenu a changé, ce qui casserait les projets qui l'utilisent, et dit quelles étapes de vos workflows ont changé de nom. Il lui faut tout l'historique : `check` le dit quand un clone partiel ne contient pas la version précédente.
 
 ## Ensuite
 

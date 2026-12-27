@@ -212,8 +212,8 @@ export default workflow(
 - The work of a step is given `idempotencyKey`, the same at each attempt, to pass to the service it calls.
 
 The author writes no version. The tool sets it at an update, and hands `workflowsModule` the former code
-beside the new: a run ends with the code it started with. `extension check --since <tag>` says which steps
-changed key since a release, and gives the `key` to keep.
+beside the new: a run ends with the code it started with. `extension check` says which steps changed
+key since the version before in git, and gives the `key` to keep.
 
 ## Hooking into the application
 

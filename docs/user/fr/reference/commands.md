@@ -29,4 +29,3 @@
 | `pnpm neithly-studio extension init <folder> --id <owner>/<name>` | Commence une extension ; `--model screens`, `nodes` ou `sign-in` choisit de quoi partir |
 | `pnpm neithly-studio extension build <folder>`                    | Écrit les plans d'une extension                                                         |
 | `pnpm neithly-studio extension check <folder>`                    | Dit ce qui manque avant de la publier                                                   |
-| `pnpm neithly-studio extension check <folder> --since <tag>`      | Dit aussi ce qui a changé depuis la dernière version publiée                            |

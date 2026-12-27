@@ -81,8 +81,8 @@ workflow off then apply to them with no code of their own.
   });
   ```
 
-  `check --since <tag>` compares each workflow with the last version published, read in the git repository of the
-  author: the command needs no network. When a key is gone and another
+  `check` compares each workflow with the version before, read in the git history of the author as for the
+  names an update loses (#1970): the command needs no network. When a key is gone and another
   has come in its place, it says so and gives the `key` to paste. An author who does not listen puts no
   run in danger: the change is then a breaking one, and the old code is kept (below).
 
