@@ -9,6 +9,7 @@ import { BranchMergesController } from "#src/projects/branches/branch-merges.con
 import { BranchMergesService } from "#src/projects/branches/branch-merges.service";
 import { BranchProtectionService } from "#src/projects/branches/branch-protection.service";
 import { BranchesService } from "#src/projects/branches/branches.service";
+import { DraftMigrationsService } from "#src/projects/branches/draft-migrations.service";
 import { DraftsController } from "#src/projects/branches/drafts.controller";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { ExtensionDocumentsService } from "#src/projects/branches/extension-documents.service";
@@ -29,6 +30,8 @@ import { LOOKUP } from "#src/projects/environments/addresses";
 import { AdminClient } from "#src/projects/environments/admin-client";
 import { ConnectionTestsController } from "#src/projects/environments/connection-tests.controller";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
+import { EnvironmentRunsController } from "#src/projects/environments/environment-runs.controller";
+import { EnvironmentStatsController } from "#src/projects/environments/environment-stats.controller";
 import { EnvironmentVariablesService } from "#src/projects/environments/environment-variables.service";
 import { HiddenStatsService } from "#src/projects/environments/hidden-stats.service";
 import { PeopleAccessController } from "#src/projects/environments/people-access.controller";
@@ -65,6 +68,8 @@ import { ViewsController } from "#src/projects/views.controller";
     DraftsController,
     JobsController,
     ViewsController,
+    EnvironmentRunsController,
+    EnvironmentStatsController,
     ApplicationsController,
     DevController,
     TestModeController,
@@ -96,6 +101,7 @@ import { ViewsController } from "#src/projects/views.controller";
     BranchesService,
     BranchMergesService,
     ToolCodeService,
+    DraftMigrationsService,
     DraftsService,
     ExtensionScreensService,
     ExtensionRegistryFeed,

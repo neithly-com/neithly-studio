@@ -201,8 +201,8 @@ export default route.post("/webhook", { access: "public", body }, async ({ body,
 
 `workflow(name, { on }, handler)` in a `*.workflow.ts` file is a workflow of the extension, which the engine of
 the application runs (ADR 0097): `run-workflow.ts` makes it a class with the `@Workflow` of the application, known as
-`acme--stripe--thank-customer`. The tool refuses to install one yet: an update has to keep the code
-of the runs under way first (#1940).
+`acme--stripe--thank-customer`. The tool refuses to install one yet: its preview has to say
+what starts by itself first (#1939).
 
 ```ts
 import paymentReceived from "./payment-received.event";
@@ -224,6 +224,10 @@ export default workflow(
 - A step is known by a key made from its name. To change that name later, keep the former key beside it:
   `{ key: "send-the-receipt" }`. Two names that make one key are refused.
 - The work of a step is given `idempotencyKey`, the same at each attempt, to pass to the service it calls.
+
+The author writes no version. The tool sets it at an update, and hands `workflowsModule` the former code
+beside the new: a run ends with the code it started with. `extension check` says which steps changed
+key since the version before in git, and gives the `key` to keep.
 
 ## Hooking into the application
 

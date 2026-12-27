@@ -1,7 +1,13 @@
 import { APPLICATION_FAMILIES } from "@repo/extensions";
 import { z } from "zod";
 
-import { adminAppSchema, runStatusSchema, variableNameSchema } from "./admin";
+import {
+  adminAppSchema,
+  RUN_SORTS,
+  runConditionsSchema,
+  runStatusSchema,
+  variableNameSchema,
+} from "./admin";
 import { branchNameSchema } from "./repository";
 import { say } from "./say";
 
@@ -819,6 +825,27 @@ export type SaveView = z.output<typeof saveViewSchema>;
 /** The address of a route on one project. */
 export const projectParamsSchema = z.object({ projectId: z.uuid() });
 export type ProjectParams = z.output<typeof projectParamsSchema>;
+
+/** The address of a route on one environment of a project. */
+export const environmentParamsSchema = projectParamsSchema.extend({ environmentId: z.uuid() });
+export type EnvironmentParams = z.output<typeof environmentParamsSchema>;
+
+export const runParamsSchema = environmentParamsSchema.extend({ runId: z.uuid() });
+export type RunParams = z.output<typeof runParamsSchema>;
+
+export const stepParamsSchema = runParamsSchema.extend({ key: z.string().min(1) });
+export type StepParams = z.output<typeof stepParamsSchema>;
+
+/** The most runs the platform asks for in a page. */
+export const MAX_RUNS_PER_PAGE = 100;
+
+export const runsQuerySchema = runConditionsSchema.extend({
+  sort: z.enum(RUN_SORTS).optional(),
+  order: z.enum(["asc", "desc"]).optional(),
+  after: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(MAX_RUNS_PER_PAGE).optional(),
+});
+export type RunsQuery = z.output<typeof runsQuerySchema>;
 
 export const viewParamsSchema = projectParamsSchema.extend({ viewId: z.uuid() });
 export type ViewParams = z.output<typeof viewParamsSchema>;

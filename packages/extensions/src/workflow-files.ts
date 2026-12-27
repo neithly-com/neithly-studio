@@ -180,3 +180,15 @@ export function readWorkflow(
     ? { label, problems: [start, ...problems] }
     : { label, start, problems };
 }
+
+/** The steps written in the file of a workflow, in their order: the name of each by its key. */
+export function stepsOf(source: string): Map<string, string> {
+  const { rest } = importsOf(tokensOf(source));
+  const at = rest.findIndex((token, index) => token === "workflow" && rest[index + 1] === "(");
+  const handler = at < 0 ? undefined : partsIn(rest, at + 1)?.parts[2];
+  return new Map(
+    stepCalls(handler ?? []).flatMap(({ key, name }) =>
+      key === undefined || name === undefined ? [] : [[key, name] as const],
+    ),
+  );
+}

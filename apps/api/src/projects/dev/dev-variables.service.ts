@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { type Db } from "@repo/db";
 import { generatedBytes } from "@repo/extensions/apply";
 import { ExtensionStore } from "@repo/extensions/store";
@@ -6,6 +6,7 @@ import { type DevVariables, isToolVariable } from "@repo/schemas";
 import { z } from "zod";
 
 import { DB } from "#src/database";
+import { messageOf } from "#src/projects/background";
 import { DEV_BRANCH } from "#src/projects/dev/dev.service";
 import { storedNames, storedVariables } from "#src/projects/dev/stored-variables";
 import { EnvironmentVariablesService } from "#src/projects/environments/environment-variables.service";
@@ -38,6 +39,8 @@ const lockSchema = z.object({
  */
 @Injectable()
 export class DevVariablesService {
+  private readonly logger = new Logger(DevVariablesService.name);
+
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(KeyVault) private readonly vault: KeyVault,
@@ -114,10 +117,12 @@ export class DevVariablesService {
 
   /** The secrets of the modules that the executor makes for Dev. */
   private generated(lock: string | null) {
+    if (lock === null) return new Set<string>();
     let parsed: z.output<typeof lockSchema>;
     try {
-      parsed = lockSchema.parse(JSON.parse(lock ?? ""));
-    } catch {
+      parsed = lockSchema.parse(JSON.parse(lock));
+    } catch (error) {
+      this.logger.warn(`The lock of the extensions is not read: ${messageOf(error)}`);
       return new Set<string>();
     }
     const { extensions } = this.extensions.read();
