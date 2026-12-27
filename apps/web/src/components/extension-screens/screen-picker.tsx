@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { useListEnvironmentRows, useListProjects } from "#src/api/generated/api";
 import type { Where } from "#src/components/extension-screens/document-field";
+import { useResolvedRows } from "#src/components/extension-screens/picked-rows";
 import { usePicked } from "#src/components/extension-screens/screen-picked";
 import { FormError } from "#src/components/form";
 import { Combobox } from "#src/components/ui/combobox";
@@ -40,7 +41,8 @@ export function PickerView({
   const [value, setValue] = usePicked(component.name);
   const [typed, setTyped] = useState("");
   const asked = useDebounced(typed.trim(), REST_MS);
-  const { table, label, value: key } = component.rows;
+  const resolved = useResolvedRows(component.rows, where);
+  const { table = "", label = "", value: key = "" } = resolved ?? {};
   const projects = useListProjects();
   const project = projects.data?.projects.find(
     (one) => one.id === where.projectId || one.slug === where.projectId,
@@ -60,7 +62,7 @@ export function PickerView({
         filter: JSON.stringify([{ column: label, op: "contains", value: asked }]),
       }),
     },
-    { query: { ...options, enabled: dev !== undefined } },
+    { query: { ...options, enabled: dev !== undefined && resolved !== undefined } },
   );
   // The row of the value, named even when the list does not hold it (a reload, a link).
   const named = useListEnvironmentRows(
@@ -72,7 +74,12 @@ export function PickerView({
       columns: `${key},${label}`,
       filter: JSON.stringify([{ column: key, op: "eq", value }]),
     },
-    { query: { retry: retryUnlessEnvironment, enabled: dev !== undefined && value !== "" } },
+    {
+      query: {
+        retry: retryUnlessEnvironment,
+        enabled: dev !== undefined && resolved !== undefined && value !== "",
+      },
+    },
   );
   const rows = found.data?.rows ?? [];
   const choices = new Map<string, string>();

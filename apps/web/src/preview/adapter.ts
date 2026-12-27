@@ -134,6 +134,23 @@ export function routesOf(
       }),
     },
     {
+      // Where the people are, for a picker of `{ tool: "people" }` (the rows below are empty).
+      name: "readEnvironmentTables",
+      method: "GET",
+      path: new RegExp(`^${base}/environments/[^/]+/tables$`),
+      handle: () => ({
+        tables: [
+          {
+            name: "people",
+            columns: [],
+            primaryKey: ["id"],
+            foreignKeys: [],
+            people: { id: "id", displayName: ["name"], blocked: [] },
+          },
+        ],
+      }),
+    },
+    {
       name: "listEnvironmentRows",
       method: "GET",
       path: new RegExp(`^${base}/environments/[^/]+/tables/[^/]+/rows$`),
