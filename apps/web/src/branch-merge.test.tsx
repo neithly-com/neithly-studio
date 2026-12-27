@@ -337,7 +337,7 @@ describe("merging the branch worked on from its menu", () => {
     const screen = await renderApp("/projects/boutique/editor");
     const dialog = await openDialog(screen);
 
-    await expect.element(dialog.getByText("Les vérifications de dev ont échoué")).toBeVisible();
+    await expect.element(dialog.getByText("Vérifications en échec", { exact: true })).toBeVisible();
     // Read inside the group of what is left to settle, whose heading counts it.
     await expect.element(dialog.getByText("À régler", { exact: true })).toBeVisible();
     const merge = dialog.getByRole("button", { name: "Fusionner quand même" });
@@ -366,7 +366,7 @@ describe("merging the branch worked on from its menu", () => {
     const dialog = await openDialog(screen);
 
     await expect
-      .element(dialog.getByText("La fusion laisse dans main des extensions qui se contredisent"))
+      .element(dialog.getByText(/Chaque branche est valide seule, pas ensemble/))
       .toBeVisible();
     // Said in French, from the code of the sentence: never the English the server wrote.
     await expect
@@ -480,6 +480,9 @@ describe("merging the branch worked on from its menu", () => {
 
     await expect.element(dialog.getByText("À régler", { exact: true })).toBeVisible();
     await expect.element(dialog.getByText("Une migration ne s'applique pas")).toBeVisible();
+    // The count of the group, said in the sentence above it, and the way to the migration on its line.
+    await expect.element(dialog.getByText(/1 point à régler/)).toBeVisible();
+    await expect.element(dialog.getByRole("link", { name: "Voir" })).toBeVisible();
     await expect.element(dialog.getByText(/0007_clients_phone/)).toBeVisible();
     await expect
       .element(dialog.getByRole("button", { name: "Fusionner quand même" }))
