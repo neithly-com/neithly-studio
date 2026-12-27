@@ -8,6 +8,7 @@
 .claude/agents/release.md
 .claude/agents/reviewer.md
 .claude/agents/test-plan.md
+.claude/commands/audit.md
 .claude/commands/end-session.md
 .claude/commands/feature.md
 .claude/commands/fix.md
