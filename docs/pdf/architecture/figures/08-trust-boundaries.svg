@@ -1,0 +1,63 @@
+<svg viewBox="0 0 760 440" xmlns="http://www.w3.org/2000/svg" font-family="Inter, sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5bd0"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8b909c"/></marker>
+  </defs>
+  <text x="6" y="30" font-size="9.5" font-weight="600" letter-spacing="1.4" fill="#4a5bd0" font-family="Inter, sans-serif">OUTSIDE</text>
+  <rect x="6" y="46" width="140" height="64" rx="8" fill="#fff" stroke="#c9cdd6"/>
+  <text x="76" y="72" text-anchor="middle" font-size="12" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">A person</text>
+  <text x="76" y="90" text-anchor="middle" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">browser, HTTPS, cookie</text>
+  <rect x="6" y="128" width="140" height="64" rx="8" fill="#fff" stroke="#c9cdd6"/>
+  <text x="76" y="154" text-anchor="middle" font-size="12" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">An AI assistant</text>
+  <text x="76" y="172" text-anchor="middle" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">MCP, an API key</text>
+  <!-- container -->
+  <rect x="176" y="14" width="400" height="414" rx="12" fill="#fff" stroke="#16181d" stroke-width="1.4"/>
+  <text x="192" y="34" font-size="9.5" font-weight="600" letter-spacing="1.4" fill="#4a5bd0" font-family="Inter, sans-serif">THE TOOL: ONE DOCKER IMAGE</text>
+  <rect x="196" y="50" width="360" height="44" rx="8" fill="#f5f6f9" stroke="#c9cdd6"/>
+  <text x="210" y="69" font-size="12" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">Caddy</text>
+  <text x="210" y="84" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">the only process reachable from outside</text>
+  <text x="542" y="69" text-anchor="end" font-size="9.5" fill="#4a5bd0" font-family="JetBrains Mono, monospace">80 · 443</text>
+  <rect x="316" y="130" width="240" height="80" rx="8" fill="#e8ebfb" stroke="#4a5bd0"/>
+  <text x="330" y="150" font-size="12" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">API</text>
+  <text x="330" y="167" font-size="10" fill="#4a5bd0" font-family="Inter, sans-serif">asks a session on every route</text>
+  <text x="330" y="181" font-size="10" fill="#4a5bd0" font-family="Inter, sans-serif">checks the role: admin, developer, reader</text>
+  <text x="330" y="195" font-size="10" fill="#4a5bd0" font-family="Inter, sans-serif">the only one that opens the sealed keys</text>
+  <rect x="196" y="130" width="90" height="80" rx="8" fill="#f5f6f9" stroke="#c9cdd6"/>
+  <text x="208" y="150" font-size="12" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">Database</text>
+  <text x="208" y="167" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">accounts,</text>
+  <text x="208" y="181" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">sessions,</text>
+  <text x="208" y="195" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">sealed keys</text>
+  <rect x="196" y="218" width="90" height="36" rx="6" fill="#fff" stroke="#8b909c" stroke-dasharray="3 3"/>
+  <text x="208" y="233" font-size="10" fill="#16181d" font-family="JetBrains Mono, monospace">secrets.json</text>
+  <text x="208" y="247" font-size="9" fill="#6b7280" font-family="Inter, sans-serif">a file in /data</text>
+  <!-- executor -->
+  <rect x="196" y="262" width="360" height="152" rx="10" fill="#fff" stroke="#8b909c" stroke-dasharray="5 4"/>
+  <text x="210" y="284" font-size="12" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">Execution server</text>
+  <text x="210" y="300" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">answers only the API, through a closed list of routes</text>
+  <rect x="212" y="318" width="160" height="46" rx="6" fill="#f5f6f9" stroke="#c9cdd6"/>
+  <text x="224" y="338" font-size="10.5" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">Project A</text>
+  <text x="224" y="353" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">its own system user</text>
+  <rect x="380" y="318" width="160" height="46" rx="6" fill="#f5f6f9" stroke="#c9cdd6"/>
+  <text x="392" y="338" font-size="10.5" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">Project B</text>
+  <text x="392" y="353" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">its own system user</text>
+  <text x="210" y="390" font-size="10" fill="#2b2f38" font-family="Inter, sans-serif">Code of a project runs here, never in the API, and sees</text>
+  <text x="210" y="404" font-size="10" fill="#2b2f38" font-family="Inter, sans-serif">neither the tool's database nor its secrets.</text>
+  <!-- environments -->
+  <text x="754" y="30" text-anchor="end" font-size="9.5" font-weight="600" letter-spacing="1.4" fill="#4a5bd0" font-family="Inter, sans-serif">YOUR ENVIRONMENTS</text>
+  <rect x="634" y="130" width="120" height="80" rx="8" fill="#fff" stroke="#c9cdd6"/>
+  <text x="646" y="152" font-size="12" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">Staging,</text>
+  <text x="646" y="168" font-size="12" font-weight="600" fill="#16181d" font-family="Inter, sans-serif">Production</text>
+  <text x="646" y="186" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">deployed APIs,</text>
+  <text x="646" y="199" font-size="10" fill="#6b7280" font-family="Inter, sans-serif">each with a key</text>
+  <!-- arrows -->
+  <line x1="146" y1="72" x2="194" y2="72" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
+  <path d="M146 160 H160 V84 H194" fill="none" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="436" y1="94" x2="436" y2="128" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
+  <text x="444" y="114" font-size="9" fill="#6b7280" font-family="JetBrains Mono, monospace">/api</text>
+  <line x1="316" y1="170" x2="288" y2="170" stroke="#8b909c" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#ag)"/>
+  <line x1="436" y1="210" x2="436" y2="260" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
+  <text x="444" y="240" font-size="9" fill="#6b7280" font-family="JetBrains Mono, monospace">EXECUTOR_SECRET</text>
+  <line x1="556" y1="170" x2="632" y2="170" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
+  <text x="594" y="144" text-anchor="middle" font-size="9" fill="#6b7280" font-family="Inter, sans-serif">calls with the</text>
+  <text x="594" y="156" text-anchor="middle" font-size="9" fill="#6b7280" font-family="Inter, sans-serif">admin key</text>
+</svg>

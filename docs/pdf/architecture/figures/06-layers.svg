@@ -1,0 +1,41 @@
+<svg viewBox="0 0 760 322" xmlns="http://www.w3.org/2000/svg" font-family="Inter, sans-serif">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4a5bd0"/></marker><marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8b909c"/></marker></defs>
+<rect x="6" y="6" width="560" height="62" rx="10" fill="#fff" stroke="#c9cdd6"/>
+<text x="22" y="28" font-family="Inter" font-size="13" font-weight="600" fill="#16181d">Workflow code</text>
+<text x="22" y="46" font-family="Inter" font-size="10" fill="#6b7280">your .workflow.ts classes: run(), @Step methods, sleep, waitFor, emit</text>
+<rect x="6" y="94" width="560" height="104" rx="10" fill="#e8ebfb" stroke="#4a5bd0"/>
+<text x="22" y="116" font-family="Inter" font-size="13" font-weight="600" fill="#16181d">The engine: three duties (packages/workflow, inside each API)</text>
+<rect x="22" y="128" width="164" height="54" rx="8" fill="#fff" stroke="#4a5bd0"/>
+<text x="34" y="148" font-family="Inter" font-size="11" font-weight="600" fill="#16181d">Worker</text>
+<text x="34" y="164" font-family="Inter" font-size="10" fill="#6b7280">runs and replays runs</text>
+<rect x="198" y="128" width="164" height="54" rx="8" fill="#fff" stroke="#4a5bd0"/>
+<text x="210" y="148" font-family="Inter" font-size="11" font-weight="600" fill="#16181d">Dispatcher</text>
+<text x="210" y="164" font-family="Inter" font-size="10" fill="#6b7280">delivers events</text>
+<rect x="374" y="128" width="176" height="54" rx="8" fill="#fff" stroke="#4a5bd0"/>
+<text x="386" y="148" font-family="Inter" font-size="11" font-weight="600" fill="#16181d">Catch-up task</text>
+<text x="386" y="164" font-family="Inter" font-size="10" fill="#6b7280">finds what is due</text>
+<rect x="6" y="236" width="270" height="86" rx="10" fill="#f5f6f9" stroke="#16181d" stroke-width="1.4"/>
+<text x="22" y="258" font-family="Inter" font-size="13" font-weight="600" fill="#16181d">PostgreSQL, schema wf</text>
+<text x="22" y="276" font-family="Inter" font-size="10" fill="#2b2f38">runs, steps (the journal), events,</text>
+<text x="22" y="290" font-family="Inter" font-size="10" fill="#2b2f38">versions, instances (running processes)</text>
+<text x="22" y="308" font-family="Inter" font-size="10" font-weight="600" fill="#4a5bd0">the truth: all the state</text>
+<rect x="296" y="236" width="270" height="86" rx="10" fill="#fff" stroke="#c9cdd6" stroke-dasharray="5 4"/>
+<text x="312" y="258" font-family="Inter" font-size="13" font-weight="600" fill="#16181d">Valkey, with BullMQ</text>
+<text x="312" y="276" font-family="Inter" font-size="10" fill="#2b2f38">one queue per application, wf-wake-id</text>
+<text x="312" y="290" font-family="Inter" font-size="10" fill="#2b2f38">and one for schedules</text>
+<text x="312" y="308" font-family="Inter" font-size="10" font-weight="600" fill="#6b7280">only wake-ups: lose it, lose nothing</text>
+<line x1="286" y1="68" x2="286" y2="92" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M141 198 V234" stroke="#4a5bd0" stroke-width="1.6" marker-end="url(#ar)" fill="none"/>
+<path d="M416 198 V234" stroke="#8b909c" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#ag)" fill="none"/>
+<text x="150" y="220" font-family="Inter" font-size="9" fill="#6b7280">reads and records every step</text>
+<text x="426" y="220" font-family="Inter" font-size="9" fill="#6b7280">wake-up messages</text>
+<rect x="596" y="6" width="158" height="316" rx="10" fill="none"/>
+<text x="596" y="30" font-family="Inter" font-size="10" font-weight="600" fill="#16181d">Reading the figure</text>
+<text x="596" y="50" font-family="Inter" font-size="10" fill="#6b7280">Solid arrows: the engine</text>
+<text x="596" y="64" font-family="Inter" font-size="10" fill="#6b7280">reads and writes its state.</text>
+<text x="596" y="84" font-family="Inter" font-size="10" fill="#6b7280">Dashed arrows: messages</text>
+<text x="596" y="98" font-family="Inter" font-size="10" fill="#6b7280">that carry no state.</text>
+<text x="596" y="124" font-family="Inter" font-size="10" fill="#6b7280">Each API of a project has</text>
+<text x="596" y="138" font-family="Inter" font-size="10" fill="#6b7280">its own engine, and all</text>
+<text x="596" y="152" font-family="Inter" font-size="10" fill="#6b7280">share one database.</text>
+</svg>
