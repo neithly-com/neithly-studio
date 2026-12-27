@@ -228,8 +228,8 @@ function EnvironmentPills({ project }: { project: Project }) {
 /**
  * An environment on the card of its project: a dot of its colour, its name, and what needs a look
  * (its failures, or what does not answer); all of it in its tooltip and, after its name, for a
- * screen reader. A link to its dashboard. Its name is its text, not an `aria-label`: a label
- * would have to hold the count it shows too (WCAG 2.5.3).
+ * screen reader. A link to its dashboard. Its accessible name comes from its content, never an
+ * `aria-label`: a label must hold the text shown (WCAG 2.5.3, axe `label-content-name-mismatch`).
  */
 function EnvironmentPill({ project, environment }: { project: Project; environment: Environment }) {
   const { t } = useTranslation(["projects", "common"]);
@@ -253,12 +253,11 @@ function EnvironmentPill({ project, environment }: { project: Project; environme
     // Grown from nothing, each to its own width at most: the room is shared out evenly, so a long
     // name gives way before a short one, and never past its dot and its mark.
     <li className="max-w-fit min-w-16 grow basis-0">
-      {/* Its name can be cut: its whole state is its label and its tooltip, no native `title`. */}
+      {/* Its name can be cut: the whole name is the title of its text, the whole state its tooltip. */}
       <Tooltip content={label}>
         <Link
           {...overviewLink(ids)}
           ref={watch}
-          aria-label={label}
           className="inline-flex min-h-[max(1.5rem,24px)] max-w-full items-center gap-1.5 rounded-full border px-2 text-xs font-medium transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 active:transition-none pointer-coarse:min-h-11"
         >
           <span
@@ -268,11 +267,16 @@ function EnvironmentPill({ project, environment }: { project: Project; environme
               accentOf(environment)?.swatch ?? "bg-muted-foreground",
             )}
           />
-          <span className="truncate">{environment.name}</span>
+          <CutText title={environment.name} className="truncate">
+            {environment.name}
+          </CutText>
           {unasked ? (
             <span aria-hidden className="size-3.5 shrink-0" />
           ) : (
             <SummaryMark summary={summary} />
+          )}
+          {!unasked && (
+            <span className="sr-only">{t("common:afterLabel", { text: summary.text })}</span>
           )}
         </Link>
       </Tooltip>
