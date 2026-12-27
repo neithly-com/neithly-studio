@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { expect, test } from "@playwright/test";
 
 import { call } from "#fixtures/platform";
@@ -9,8 +11,11 @@ import { call } from "#fixtures/platform";
 test("finds a package on npm, reads its page, adds it to the changes and takes it back", async ({
   page,
 }) => {
+  // pnpm resolves the repository's own pnpm and node runtime besides the package: more than the 30 s
+  // of a test, which left the project behind for the retry.
+  test.setTimeout(180_000);
   const project = await call<{ id: string }>("POST", "/projects", {
-    name: "Packages journey",
+    name: `Packages journey ${randomUUID().slice(0, 8)}`,
     applications: [{ slug: "api", name: "API", type: "api" }],
   });
   try {
@@ -27,7 +32,7 @@ test("finds a package on npm, reads its page, adds it to the changes and takes i
     const done = page.getByText("Added to your changes", { exact: false });
     const failed = page.getByText("The change failed");
     // Either one, then the failure said in full: pnpm's own words are what a run has to show.
-    await expect(done.or(failed).first()).toBeVisible({ timeout: 60_000 });
+    await expect(done.or(failed).first()).toBeVisible({ timeout: 150_000 });
     expect(await failed.allTextContents()).toEqual([]);
     await expect(done).toBeVisible();
     await expect(page.getByRole("button", { name: /Changes · 1/ })).toBeVisible();
@@ -44,7 +49,7 @@ test("finds a package on npm, reads its page, adds it to the changes and takes i
 
 test("warns of a critical flaw before adding a package that has one", async ({ page }) => {
   const project = await call<{ id: string }>("POST", "/projects", {
-    name: "Packages flaw",
+    name: `Packages flaw ${randomUUID().slice(0, 8)}`,
     applications: [{ slug: "api", name: "API", type: "api" }],
   });
   try {
