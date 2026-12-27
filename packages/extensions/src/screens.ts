@@ -641,14 +641,6 @@ const component: z.ZodType<Component> = z.lazy(() =>
             group: z.object({ when, label: text, rows: pickedRows }).optional(),
           })
           .optional(),
-        /**
-         * Answers the author kept to replay: an array of a document of the extension, one scenario per
-         * element (`{ id, name, role, profiles, person?, expect }`, see `docs/dev/extension-screens.md`).
-         * Only the id of a person is kept, never their name or e-mail.
-         */
-        scenarios: z
-          .object({ document: z.string().min(1), path: z.string().min(1).max(200) })
-          .optional(),
       })
       // Without a picker to name the person, the screen would wait for one forever: `personFrom`, or
       // the user that `choose` picks.
@@ -876,7 +868,6 @@ export type Component =
         | undefined;
       roleFrom?: { table: string; user: string; value: string } | undefined;
       profilesFrom?: { table: string; user: string; value: string } | undefined;
-      scenarios?: { document: string; path: string } | undefined;
     }
   | {
       type: "picker";

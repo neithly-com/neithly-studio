@@ -118,4 +118,11 @@ describe("the result of a simulation", () => {
     await expect.poll(() => screen.getByText("orders").elements().length).toBe(0);
     window.history.replaceState(null, "", window.location.pathname);
   });
+
+  it("asks for a person or a group, not a role, while nothing is chosen (#2349)", async () => {
+    const screen = await renderApp("/projects/boutique/screens/hello/choose?branch=main");
+    await expect
+      .element(screen.getByText(/Choisissez une personne ou un groupe, puis lancez la simulation/))
+      .toBeVisible();
+  });
 });
