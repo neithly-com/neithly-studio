@@ -113,7 +113,7 @@
     "discard": "Discard",
     "unread": "The drafts of the branch could not be read. {{reason}}",
     "one": "draft",
-    "discardHint": "What has changed in this file since the last commit is lost. This cannot be undone.",
+    "discardHint": "The file goes back to its last commit. This cannot be undone.",
     "keep": "Keep the draft",
     "discardOne": "Discard the draft",
     "unsaved": "The draft of {{file}} is not saved yet.",
