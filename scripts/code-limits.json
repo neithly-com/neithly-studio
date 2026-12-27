@@ -16,7 +16,7 @@
     "apps/api/src/projects/branches/pieces.service.ts": 407,
     "apps/api/src/projects/dev/dev.service.ts": 424,
     "apps/api/src/projects/environments/addresses.test.ts": 402,
-    "apps/api/src/projects/projects.controller.ts": 981,
+    "apps/api/src/projects/projects.controller.ts": 682,
     "apps/api/src/projects/projects.service.ts": 960,
     "apps/api/src/projects/projects.test.ts": 13297,
     "apps/api/src/projects/repository/executor-client.ts": 894,
