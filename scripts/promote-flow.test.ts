@@ -32,7 +32,14 @@ const answer = (value) => process.stdout.write(JSON.stringify(value));
 if (path.includes("/actions/workflows/ci.yml/runs")) answer(JSON.parse(readFileSync(dir + "/runs.json", "utf8")));
 else if (path.includes("/jobs")) answer({ jobs: JSON.parse(readFileSync(dir + "/jobs.json", "utf8")) });
 else if (path.endsWith("/comments") && args.includes("POST")) {
+  const { execFileSync } = require("node:child_process");
   require("node:fs").writeFileSync(dir + "/comment.json", readFileSync(0, "utf8"));
+  // Where staging is when the checklist is posted, and a promotion that lands at that moment.
+  require("node:fs").writeFileSync(
+    dir + "/staging-at-post.txt",
+    execFileSync("git", ["-C", dir + "/origin.git", "rev-parse", "staging"], { encoding: "utf8" }),
+  );
+  if (existsSync(dir + "/while-posting.sh")) execFileSync("sh", [dir + "/while-posting.sh"]);
   answer({ id: 41, html_url: "https://github.test/comment/41" });
 } else if (args.includes("DELETE")) answer({});
 else { console.error("unexpected " + args.join(" ")); process.exit(1); }
@@ -142,10 +149,12 @@ const commentBody = () => JSON.parse(readFileSync(join(setup.dir, "comment.json"
 
 describe("promote, end to end", () => {
   it("fast-forwards staging to a green commit, with the checklist on the commit first", () => {
-    const { head } = start({});
+    const { base, head } = start({});
     const done = promote();
     expect(done.status).toBe(0);
     expect(stagingAt()).toBe(head);
+    // The checklist is on the commit before staging moves.
+    expect(readFileSync(join(setup.dir, "staging-at-post.txt"), "utf8").trim()).toBe(base);
     expect(done.out).toContain(`staging is at ${head.slice(0, 8)}`);
     const body = commentBody();
     expect(body).toContain("feat(web): a page (#12)");
@@ -225,6 +234,7 @@ describe("promote, end to end", () => {
   it("takes the checklist back, and shows the error of the push, when staging refuses it", () => {
     const { base } = start({});
     const hook = join(setup.origin, "hooks", "pre-receive");
+    mkdirSync(join(setup.origin, "hooks"), { recursive: true });
     writeFileSync(hook, "#!/bin/sh\necho 'staging is locked' >&2\nexit 1\n");
     chmodSync(hook, 0o755);
     const done = promote();
@@ -232,6 +242,20 @@ describe("promote, end to end", () => {
     expect(done.err).toContain("staging is locked");
     expect(stagingAt()).toBe(base);
     expect(calls()).toContain('"DELETE"');
+    expect(calls()).toContain("comments/41");
+  });
+
+  it("never forces the push: a promotion that landed meanwhile is kept, and the checklist taken back", () => {
+    const { base } = start({});
+    git(setup.work, "checkout", "-q", "-b", "other", base);
+    const other = commit(setup.work, "fix: lands during the wait", { "other.txt": "x" });
+    writeFileSync(
+      join(setup.dir, "while-posting.sh"),
+      `git -C '${setup.work}' push -q origin ${other}:refs/heads/staging\n`,
+    );
+    const done = promote();
+    expect(done.status).toBe(1);
+    expect(stagingAt()).toBe(other);
     expect(calls()).toContain("comments/41");
   });
 });
