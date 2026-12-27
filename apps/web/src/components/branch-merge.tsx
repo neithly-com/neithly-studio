@@ -20,6 +20,7 @@ import { ResolveBranchConflicts } from "#src/components/branch-conflicts";
 import { BranchSelect } from "#src/components/branch-select";
 import { ConfirmHeading } from "#src/components/confirmation";
 import { MergeFixes } from "#src/components/extensions/merge-fixes";
+import { useServerMessages } from "#src/components/extensions/server-messages";
 import { type FoldItem, FoldList } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
 import { failedStepOf } from "#src/components/job-words";
@@ -164,7 +165,11 @@ export function BranchMergeDialog({
     { source, target: target ?? "" },
     { query: { enabled: open && mergeable && target !== undefined } },
   );
-  const extensionProblems = extensions.data?.problems ?? [];
+  const { say } = useServerMessages();
+  // Said in the language of the console, from the codes the API gives; one without a code as written.
+  const extensionProblems = (extensions.data?.problems ?? []).map((problem) =>
+    say(extensions.data?.said, problem),
+  );
   const extensionConflict = extensions.data?.conflict === true;
   const extensionFixes = extensions.data?.fixes ?? [];
   // What Dev would refuse of the migrations the merge brings, tried on its rows: only when the

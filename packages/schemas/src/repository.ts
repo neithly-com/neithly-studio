@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { saidSchema } from "./said";
 import { say } from "./say";
 
 // The git repository of a project, which the executor holds (ADR 0020), as the API and the pages
@@ -1289,6 +1290,8 @@ export const branchComparisonSchema = z.object({
  */
 export const extensionCheckSchema = z.object({
   problems: z.array(z.string()),
+  /** The codes of those sentences, so that the console says them in its language. */
+  said: saidSchema,
   conflict: z.boolean(),
   /**
    * What the merge dialog offers to settle a missing extension (mockup 7): the extension that
