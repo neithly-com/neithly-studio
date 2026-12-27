@@ -5,7 +5,7 @@ import { and, asc, count, eq } from "drizzle-orm";
 
 import { DB } from "#src/database";
 import { lockProject } from "#src/projects/project-rows";
-import { refuse } from "#src/refusals";
+import { found, refuse } from "#src/refusals";
 
 /**
  * The workflows a project leaves out of the statistics of its console (ADR 0022): a filter of
@@ -16,13 +16,13 @@ export class HiddenStatsService {
   constructor(@Inject(DB) private readonly db: Db) {}
 
   async list(projectId: string): Promise<HiddenStats> {
-    const [project] = await this.db
-      .select({ id: projectsTable.id })
-      .from(projectsTable)
-      .where(eq(projectsTable.id, projectId));
-    if (!project) {
-      throw refuse.notFound("no_such_project", "No such project");
-    }
+    found(
+      await this.db
+        .select({ id: projectsTable.id })
+        .from(projectsTable)
+        .where(eq(projectsTable.id, projectId)),
+      "project",
+    );
     const rows = await this.db
       .select({ workflow: hiddenStatsTable.workflow })
       .from(hiddenStatsTable)

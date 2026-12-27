@@ -286,7 +286,7 @@ export default screen("Permissions", { at: "project", width: "wide" }, [
   A new row's id is `generated("p_")`; `byId` and `every` write the `{id}` and `*` of `removeAlso`;
   `both` is a place with named fields and values by row, column or field.
 - The screens of the permissions extensions (PRs 23 to 26 of the extensions repository) are written again
-  in `packages/extension-sdk/src/screens/fixtures/ts/`, and `pr-screens.test.ts` checks that each gives
+  in `packages/extensions/src/written-screens/fixtures/ts/`, and `pr-screens.test.ts` checks that each gives
   the console the same screen as the JSON written by hand (`fixtures/pr/`, with their English texts). What
   the format does not know yet (`table.usedBy`) is written by the SDK and dropped by the schema, as it is
   from the hand-written JSON: the test lists that key, so it fails the day the format learns it and the

@@ -11,6 +11,13 @@ import { askedBefore, askedBy, catalogEntries, catalogOf, withCatalog } from "./
 import { dependantsOf, lockProblems } from "./dependencies";
 import { brokenEvent, eventFileProblem, eventName, KEPT_IN_PACKAGE } from "./event-files";
 import type { Extension } from "./extension";
+import {
+  columnNames,
+  goneNames,
+  type GoneName,
+  personalColumns,
+  type VersionNames,
+} from "./gone-names";
 import { hookNeeds, missingHookPoints } from "./hook-points";
 import {
   BASE_ADDRESS,
@@ -22,11 +29,14 @@ import {
   moduleOf,
   readLock,
 } from "./lock";
+import { lockedParts, lockedWorkflows } from "./locked-parts";
 import { messageText } from "./messages";
 import { eventConstant, nodeFunction, nodesObject } from "./node-names";
+import { packageManifest } from "./package-manifest";
 import { type Plan, planKey } from "./plan";
 import { projectRuntime, type RuntimeFile } from "./project-runtime";
 import { readLocales, sayIn, type Words } from "./screens";
+import { answerFile, answerTemplate, PROJECT_ANSWERS, SERVICES, unanswered } from "./services";
 import { asInstalled, databaseNames, isShortWriting } from "./short-writing";
 import { LOCKED_KIND, SOCKETS } from "./sockets";
 import {
@@ -44,6 +54,7 @@ import {
   type TypedColumn,
   typedColumnsOf,
 } from "./tables";
+import { workflowSizeProblem } from "./workflow-files";
 
 /**
  * What installing an extension writes in a project (ADR 0051), worked out from its plan and the
@@ -64,7 +75,8 @@ export { type Lock, LOCK_FILE, type LockedExtension, readLock } from "./lock";
 export { eventName } from "./event-files";
 export { type PluggedHook, pluggedHooks } from "./hook-points";
 export { eventConstant } from "./node-names";
-export { appRegistry, ENGINE_SOURCE, engineFile, withExtensionsModule } from "./sockets/nestjs";
+export { answerFile } from "./services";
+export { appRegistry, engineFiles, withExtensionsModule } from "./sockets/nestjs";
 
 /** The name of the lock before the rename: read, and replaced at the next change. */
 export const OLD_LOCK_FILE = "nocode.extensions.json";
@@ -124,6 +136,11 @@ export type InstallInput = {
    */
   reason?: "chosen" | "dependency";
   /**
+   * The services the person lets it use, of those it asks for (ADR 0104). An update keeps what was
+   * agreed to, and a service it did not ask for before waits for an agreement of its own.
+   */
+  allow?: readonly string[];
+  /**
    * Whether the lock as it would be is judged as a whole: what each extension needs is there and
    * none refuses another. `planInstallSet` turns it off for each step and judges the last.
    */
@@ -168,6 +185,8 @@ export type InstallResult = {
   merges: FileMerge[];
   /** The tables it brings with the names they will have, for the console to let a person rename them. */
   tables: { original: string; name: string; columns: TypedColumn[] }[];
+  /** What each extension updated no longer has, by its key: rows and values that would be lost. */
+  gone: { key: string; names: GoneName[] }[];
 };
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
@@ -275,26 +294,6 @@ function dbRegistry(
     ...(lines.length === 0 ? ["export {};"] : []),
     "",
   ].join("\n");
-}
-
-/** The package.json of the package of an extension in the project, with a `tsconfig.json` or not. */
-function packageManifest(
-  slug: string,
-  dependencies: Record<string, string>,
-  tsconfig: string | undefined,
-) {
-  return json({
-    name: `@repo/${slug}`,
-    private: true,
-    type: "module",
-    exports: { "./*": "./*.ts" },
-    dependencies: Object.fromEntries(
-      Object.entries(dependencies).sort(([a], [b]) => (a < b ? -1 : 1)),
-    ),
-    ...(tsconfig === undefined
-      ? {}
-      : { devDependencies: { "@repo/tsconfig": "workspace:*", "@types/node": "catalog:" } }),
-  });
 }
 
 /** Whether a file of a plan goes to the project, for the kinds of its applications. */
@@ -416,6 +415,14 @@ function writeRegistries(
     } else if (!sameFile(path, now, file.content)) changes.set(path, file.content);
   }
   for (const folder of apps) {
+    // Asked of its code, a service has a file to fill in, in each application with an extension.
+    const isUsed = Object.values(lock.extensions).some((locked) => locked.apps.includes(folder));
+    for (const [service, who] of Object.entries(lock.services ?? {})) {
+      const path = answerFile(folder, service);
+      if (isUsed && who === PROJECT_ANSWERS && changes.get(path) === undefined) {
+        changes.set(path, answerTemplate(service));
+      }
+    }
     const { files, problem } = SOCKETS[LOCKED_KIND]!(lock, folder, (path) => changes.get(path));
     for (const file of files) changes.set(file.path, file.content);
     if (problem !== undefined) problems.push(problem);
@@ -513,7 +520,7 @@ export function planInstall(input: InstallInput): InstallResult {
 
   // Nothing more to say of a module that cannot go where it is asked.
   if (problems.length > 0) {
-    return { changes: [], lock, problems, warnings, merges: [], tables: [] };
+    return { changes: [], lock, problems, warnings, merges: [], tables: [], gone: [] };
   }
 
   // Tables kept by an earlier removal: the package declares them again, under the names they had,
@@ -551,7 +558,7 @@ export function planInstall(input: InstallInput): InstallResult {
     ].flatMap((text) => (text === undefined ? [] : databaseNames(text))),
   );
   const inProject = (path: string, text: string | undefined) =>
-    text === undefined ? undefined : asInstalled(path, text, extension.slug, named);
+    text === undefined ? undefined : asInstalled(path, text, extension, named);
   const base = (path: string) => (previous ? inProject(path, input.baseFile?.(path)) : undefined);
   let short = false;
   for (const operation of plan.operations) {
@@ -590,6 +597,10 @@ export function planInstall(input: InstallInput): InstallResult {
             ),
           );
         }
+      }
+      if (path.endsWith(".workflow.ts")) {
+        const problem = workflowSizeProblem(path, theirs);
+        if (problem !== undefined) problems.push(problem);
       }
       const table = plan.operations.find((each) => each.op === "table" && each.file === path);
       if (table?.op === "table") {
@@ -673,7 +684,6 @@ export function planInstall(input: InstallInput): InstallResult {
   const events = plan.operations.flatMap((each) =>
     each.op === "event" ? [{ file: each.file, label: each.label }] : [],
   );
-  const calls = plan.operations.flatMap((each) => (each.op === "call" ? [each.workflow] : []));
   const sent = new Set(events.map(({ file }) => eventName(file)));
   const movedToKept = new Set<string>();
   for (const [name, { file, label, text }] of eventsBefore) {
@@ -747,7 +757,10 @@ export function planInstall(input: InstallInput): InstallResult {
     ...(tables.length > 0 ? { "drizzle-orm": "catalog:" } : {}),
     ...Object.fromEntries([...framework, ...Object.keys(wanted)].map((name) => [name, "catalog:"])),
   };
-  changes.set(`${folder}/package.json`, packageManifest(slug, packageDependencies, tsconfig));
+  changes.set(
+    `${folder}/package.json`,
+    packageManifest(slug, packageDependencies, tsconfig, extension.language),
+  );
   const configPath = `${folder}/tsconfig.json`;
   if (tsconfig !== undefined) {
     changes.set(configPath, json({ extends: tsconfig, include: ["src"] }));
@@ -849,18 +862,53 @@ export function planInstall(input: InstallInput): InstallResult {
     }
     seen.add(now);
   }
+  const names =
+    previous === undefined || previous.version === extension.version
+      ? []
+      : goneNames(
+          namesBefore(previous, base, (file) => input.projectFile(`${folder}/${file}`)),
+          {
+            tables: shown.map(({ original, name, file }) => {
+              const was = previous.tables.find(
+                (table) => table.file === file || tableNameOf(base(table.file) ?? "") === original,
+              );
+              const given = was && base(was.file);
+              // In a file of another name, nothing of the person is merged: the names are the author's.
+              const ours = was?.file === file ? input.projectFile(`${folder}/${file}`) : undefined;
+              const theirs = inProject(file, input.extensionFile(file)) ?? "";
+              return {
+                name,
+                original,
+                columns: columnNames(
+                  theirs,
+                  given === undefined || ours === undefined
+                    ? undefined
+                    : personalColumns(given, ours),
+                ),
+              };
+            }),
+            env: variables.map(({ name }) => name),
+            settings: Object.keys(settings),
+          },
+        );
   const appFolders = [...new Set([...(previous?.apps ?? []), ...apps.map((app) => app.folder)])];
   const routes = plan.operations.flatMap((each) =>
     each.op === "route" ? [{ method: each.method, path: each.path, file: each.file }] : [],
   );
-  const hooks = plan.operations.flatMap((each) =>
-    each.op === "hook"
-      ? [{ at: each.at, file: each.file, ...(each.order ? { order: each.order } : {}) }]
-      : [],
+  const workflows = lockedWorkflows(plan);
+  const asks = plan.operations.flatMap((each) => (each.op === "ask" ? [each.service] : []));
+  const answers = plan.operations.flatMap((each) =>
+    each.op === "answer" ? [{ service: each.service, file: each.file }] : [],
   );
-  const checks = plan.operations.flatMap((each) =>
-    each.op === "check" ? [{ file: each.file }] : [],
+  const allows = asks.filter(
+    (service) => input.allow?.includes(service) || previous?.allows?.includes(service),
   );
+  for (const service of asks) {
+    // One already refused was a choice: an update does not ask again.
+    if (allows.includes(service) || previous?.asks?.includes(service)) continue;
+    warnings.push(messageText({ code: "serviceNotAllowed", id: extension.id, service }));
+  }
+  const lacking = unanswered(lock);
   const reason = input.reason ?? previous?.reason ?? "chosen";
   lock.extensions[slug] = {
     ...(reason === "dependency" ? { reason } : {}),
@@ -895,13 +943,26 @@ export function planInstall(input: InstallInput): InstallResult {
     nodes: plan.operations.flatMap((each) =>
       each.op === "node" ? [{ file: each.file, category: each.category }] : [],
     ),
-    ...(hooks.length > 0 ? { hooks } : {}),
-    ...(checks.length > 0 ? { checks } : {}),
+    ...lockedParts(plan),
     ...(events.length > 0 ? { events } : {}),
-    ...(calls.length > 0 ? { calls } : {}),
+    ...(workflows.length > 0 ? { workflows } : {}),
+    ...(asks.length > 0 ? { asks } : {}),
+    ...(allows.length > 0 ? { allows } : {}),
+    ...(answers.length > 0 ? { answers } : {}),
     overrides: keptOverrides(previous?.overrides ?? {}, routes, warnings),
     ...baseOf(input.baseAddress ?? previous?.baseAddress, problems),
   };
+  forgetAnswers(lock);
+  // The first that can answer does. One that could already was left out by a choice of the project.
+  for (const { service } of answers) {
+    if (lock.services?.[service] !== undefined) continue;
+    if (previous?.answers?.some((before) => before.service === service)) continue;
+    lock.services = { ...lock.services, [service]: slug };
+    if (previous) {
+      warnings.push(messageText({ code: "serviceTaken", name: extension.name, service }));
+    }
+  }
+  if (input.checkRelations !== false) warnings.push(...nowUnanswered(lacking, lock, slug));
   if (previous) warnings.push(...changedElsewhere(previous, settings, apps));
   if (previous) warnings.push(...changedPoints(previous, lock.extensions[slug]));
   problems.push(...sameNames(lock, appFolders), ...takenRoutes(lock, slug));
@@ -920,7 +981,60 @@ export function planInstall(input: InstallInput): InstallResult {
       name,
       columns: typedColumnsOf(content),
     })),
+    gone: names.length > 0 ? [{ key: slug, names }] : [],
   };
+}
+
+/**
+ * The names of the version installed that hold something of the person, as the project has them. A
+ * column they took out is theirs to know, and those of a version that cannot be read are not said.
+ */
+function namesBefore(
+  previous: LockedExtension,
+  base: (file: string) => string | undefined,
+  projectFile: (file: string) => string | undefined,
+): VersionNames {
+  return {
+    tables: previous.tables.map(({ name, file }) => {
+      const given = base(file);
+      const ours = projectFile(file);
+      if (given === undefined || ours === undefined) return { name, original: name, columns: [] };
+      const there = new Set(columnsOf(ours).map((column) => column.name));
+      return {
+        name,
+        original: tableNameOf(given) ?? name,
+        columns: columnNames(given, personalColumns(given, ours)).filter((column) =>
+          there.has(column.name),
+        ),
+      };
+    }),
+    env: previous.env.map(({ name }) => name),
+    settings: Object.keys(previous.settings),
+  };
+}
+
+/** A service whose answerer is gone, or no longer answers it, has nobody. */
+function forgetAnswers(lock: Lock) {
+  const services = Object.entries(lock.services ?? {}).filter(
+    ([service, who]) =>
+      who === PROJECT_ANSWERS ||
+      lock.extensions[who]?.answers?.some((answer) => answer.service === service),
+  );
+  if (services.length > 0) lock.services = Object.fromEntries(services);
+  else delete lock.services;
+}
+
+/**
+ * The services no one answers since a change, one line each; those the extension `added` asks for
+ * are said even when they had nobody before.
+ */
+function nowUnanswered(before: ReturnType<typeof unanswered>, lock: Lock, added?: string) {
+  const at = (each: { key: string; service: string; folder: string }) =>
+    `${each.key} ${each.service} ${each.folder}`;
+  const known = new Set(before.map(at));
+  return unanswered(lock)
+    .filter((each) => each.key === added || !known.has(at(each)))
+    .map(({ id, service, folder }) => messageText({ code: "serviceMissing", id, service, folder }));
 }
 
 /**
@@ -1017,6 +1131,62 @@ export function planOverrides({ slug, overrides, projectFile, sdkFiles }: Overri
   return { changes: changes.list(), lock, problems };
 }
 
+export type ServicesInput = {
+  /** Who answers each service named: the key of an extension, `project`, or null for nobody. */
+  services?: Record<string, string | null>;
+  /** The services each extension named may use from now on, by its key, in place of those it had. */
+  allows?: Record<string, readonly string[]>;
+  projectFile: (path: string) => string | undefined;
+  sdkFiles: SdkFiles;
+};
+
+/**
+ * What choosing who answers the services, and who may use them, writes (ADR 0104): the lock file, the lists of the
+ * applications, and the file to fill in where the code of the project answers. That file stays when
+ * another answers next: it is the project's.
+ */
+export function planServices({ services = {}, allows = {}, projectFile, sdkFiles }: ServicesInput) {
+  const problems: string[] = [];
+  const changes = new Changes(projectFile);
+  const lock = readLock(lockSource(projectFile));
+  const lacking = unanswered(lock);
+  for (const [service, who] of Object.entries(services)) {
+    const isKnown = (SERVICES as readonly string[]).includes(service);
+    const answers =
+      who === PROJECT_ANSWERS ||
+      lock.extensions[who ?? ""]?.answers?.some((answer) => answer.service === service);
+    if (!isKnown || (who !== null && !answers)) {
+      problems.push(messageText({ code: "cannotAnswer", who: who ?? "", service }));
+    }
+  }
+  for (const [key, allowed] of Object.entries(allows)) {
+    const locked = lock.extensions[key];
+    for (const service of allowed) {
+      if (!locked?.asks?.includes(service)) {
+        problems.push(messageText({ code: "notAsked", id: key, service }));
+      }
+    }
+    if (!locked) continue;
+    // In the order it asks for them, whatever that of the choice.
+    const kept = (locked.asks ?? []).filter((service) => allowed.includes(service));
+    if (kept.length > 0) locked.allows = kept;
+    else delete locked.allows;
+  }
+  if (problems.length > 0) return { changes: [], lock, problems, warnings: [] };
+  const chosen = Object.entries({ ...lock.services, ...services });
+  lock.services = Object.fromEntries(
+    chosen.flatMap(([service, who]) => (who === null ? [] : [[service, who] as const])),
+  );
+  forgetAnswers(lock);
+  saveLock(changes, projectFile, lock);
+  writeRegistries(changes, lock, appsOf(lock), sdkFiles, problems);
+  return { changes: changes.list(), lock, problems, warnings: nowUnanswered(lacking, lock) };
+}
+
+/** Every application that has an extension. */
+const appsOf = (lock: Lock) =>
+  new Set(Object.values(lock.extensions).flatMap((locked) => locked.apps));
+
 /** A `package.json` without `dependencies` named. */
 function withoutDependencies(text: string, names: readonly string[]) {
   const manifest = JSON.parse(text) as { dependencies?: Record<string, string> };
@@ -1050,9 +1220,11 @@ export type RemoveInput = {
    * `package.json`, with a warning. Unknown means kept.
    */
   imported?: (app: string, name: string) => boolean;
+  /** Whether it says the services no one answers any more; `planRemoveSet` says them at the end. */
+  checkServices?: boolean;
 };
 
-export type RemoveResult = Omit<InstallResult, "merges" | "tables"> & {
+export type RemoveResult = Omit<InstallResult, "merges" | "tables" | "gone"> & {
   /** The tables kept, their rows with them, or dropped by the next migration. */
   tables: { name: string; kept: boolean }[];
 };
@@ -1068,6 +1240,7 @@ export function planRemove({
   projectFile,
   sdkFiles,
   imported,
+  checkServices = true,
 }: RemoveInput): RemoveResult {
   const problems: string[] = [];
   const warnings: string[] = [];
@@ -1144,7 +1317,10 @@ export function planRemove({
   }
 
   // What links the project to it.
+  const lacking = unanswered(lock);
   delete lock.extensions[slug];
+  forgetAnswers(lock);
+  if (checkServices) warnings.push(...nowUnanswered(lacking, lock));
   const dependency = `@repo/${slug}`;
   for (const app of locked.apps) {
     const manifestPath = `apps/${app}/package.json`;
@@ -1246,18 +1422,22 @@ function overlay(
  */
 export function planInstallSet(
   inputs: readonly InstallInput[],
-  options: { allowDeclared?: boolean } = {},
+  options: { allowDeclared?: boolean } & Pick<ServicesInput, "services" | "allows"> = {},
 ): InstallResult {
   const done = new Map<string, string | null>();
   const merges: FileMerge[] = [];
   const tables: InstallResult["tables"] = [];
+  const gone: InstallResult["gone"] = [];
   const problems: string[] = [];
   const warnings: string[] = [];
   let lock: Lock = readLock(lockSource(inputs[0]?.projectFile ?? (() => undefined)));
+  const lacking = unanswered(lock);
   const together = new Map(inputs.map((each) => [each.extension.key, askedBy(each.plan)]));
   for (const input of inputs) {
+    const allow = options.allows?.[input.extension.key] ?? input.allow;
     const result = planInstall({
       ...input,
+      ...(allow ? { allow } : {}),
       together,
       projectFile: overlay(input.projectFile, done),
       checkRelations: false,
@@ -1268,13 +1448,34 @@ export function planInstallSet(
     if (result.problems.length > 0) break;
     for (const change of result.changes) done.set(change.path, change.content);
     merges.push(...result.merges);
+    gone.push(...result.gone);
     lock = result.lock;
   }
   if (problems.length === 0) {
     problems.push(...lockProblems(lock, { conflicts: options.allowDeclared !== true }));
   }
+  // Chosen with the install, and written once all are there: one of them may be who answers.
+  const { services, allows } = options;
+  const [first] = inputs;
+  if (problems.length === 0 && first && (services || allows)) {
+    const chosen = planServices({
+      ...(services ? { services } : {}),
+      ...(allows ? { allows } : {}),
+      projectFile: overlay(first.projectFile, done),
+      sdkFiles: first.sdkFiles,
+    });
+    problems.push(...chosen.problems);
+    for (const change of chosen.changes) done.set(change.path, change.content);
+    lock = chosen.lock;
+  }
   // The tables stay: a name that is taken is changed there.
-  if (problems.length > 0) return { changes: [], lock, problems, warnings, merges: [], tables };
+  if (problems.length > 0)
+    return { changes: [], lock, problems, warnings, merges: [], tables, gone: [] };
+  // Once all are there: one of them may answer what another asks for.
+  const said = new Set(
+    inputs.flatMap(({ extension }) => nowUnanswered(lacking, lock, extension.key)),
+  );
+  warnings.push(...said);
   return {
     changes: [...done].map(([path, content]) => ({ path, content })),
     lock,
@@ -1282,6 +1483,7 @@ export function planInstallSet(
     warnings,
     merges,
     tables,
+    gone,
   };
 }
 
@@ -1295,8 +1497,13 @@ export function planRemoveSet(inputs: readonly RemoveInput[]): RemoveResult {
   const warnings: string[] = [];
   const tables: RemoveResult["tables"] = [];
   let lock: Lock = readLock(lockSource(inputs[0]?.projectFile ?? (() => undefined)));
+  const lacking = unanswered(lock);
   for (const input of inputs) {
-    const result = planRemove({ ...input, projectFile: overlay(input.projectFile, done) });
+    const result = planRemove({
+      ...input,
+      projectFile: overlay(input.projectFile, done),
+      checkServices: false,
+    });
     problems.push(...result.problems);
     warnings.push(...result.warnings);
     if (result.problems.length > 0) break;
@@ -1305,6 +1512,7 @@ export function planRemoveSet(inputs: readonly RemoveInput[]): RemoveResult {
     lock = result.lock;
   }
   if (problems.length > 0) return { changes: [], lock, problems, warnings, tables: [] };
+  warnings.push(...nowUnanswered(lacking, lock));
   return {
     changes: [...done].map(([path, content]) => ({ path, content })),
     lock,

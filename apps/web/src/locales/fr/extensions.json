@@ -142,13 +142,18 @@
     "pending_many": "{{count}} réglages modifiés · {{files}} fichiers seraient réécrits en brouillons sur {{branch}}, rien n'est commité.",
     "pending_other": "{{count}} réglages modifiés · {{files}} fichiers seraient réécrits en brouillons sur {{branch}}, rien n'est commité.",
     "done": "Appliqué en brouillons sur {{branch}}.",
-    "apply": "Appliquer en brouillons"
+    "apply": "Appliquer en brouillons",
+    "installedVersion": "Cette branche a la version {{installed}}, et cet outil la {{version}} : mettez-la à jour sur la branche pour changer ses applications et ses réglages.",
+    "unread": "Les extensions de la branche n'ont pas pu être lues.",
+    "services": "Services autorisés",
+    "kept": "Pour la retirer d'une application, retirez-la du projet, puis ajoutez-la à celles qui la gardent."
   },
   "add": {
     "pickApps": "Choisissez au moins une application pour voir ce que le module écrit.",
     "open": "Ajouter aux applications de {{project}}",
     "openProject": "Ouvrez un projet pour ajouter ce module à ses applications.",
     "title": "Ajouter {{name}} à {{project}}",
+    "titleUpdate": "Mettre à jour {{name}} dans {{project}}",
     "reading": "Lecture des applications du projet…",
     "unread": "Les applications du projet n'ont pas pu être lues. Réessayez dans un instant.",
     "apps": "Applications ({{targets}})",
@@ -254,6 +259,7 @@
       "env": "Variables",
       "packages": "Paquets"
     },
+    "updateTitle": "Mettre à jour {{name}} de {{from}} à {{to}}",
     "baseAddress": "Adresse de base",
     "baseHint": "Toutes les routes de l'extension répondent sous cette adresse, après le préfixe du projet. L'adresse d'une seule route reste modifiable ensuite.",
     "baseWrong": "Une adresse de base commence par une barre oblique et contient des lettres, des chiffres, des tirets et des tirets bas, séparés par des barres obliques, par exemple /facturation.",
@@ -269,7 +275,26 @@
       "note": "Déjà servie par {{file}}"
     },
     "baseHintPrefix": "Toutes les routes de l'extension répondent sous cette adresse, après le préfixe {{prefix}} du projet. L'adresse d'une seule route reste modifiable ensuite.",
-    "baseKept": "Conservée depuis l'ajout : une mise à jour ne la change pas. L'adresse d'une seule route reste modifiable."
+    "baseKept": "Conservée depuis l'ajout : une mise à jour ne la change pas. L'adresse d'une seule route reste modifiable.",
+    "addressChanges": {
+      "title_one": "L'adresse des routes de {{count}} extension change",
+      "title_many": "L'adresse des routes de {{count}} extensions change",
+      "title_other": "L'adresse des routes de {{count}} extensions change",
+      "extension": "Extension",
+      "before": "Avant",
+      "after": "Après",
+      "routes_one": "{{count}} route",
+      "routes_many": "{{count}} routes",
+      "routes_other": "{{count}} routes",
+      "why_update": "Ce projet a le préfixe {{prefix}} : en mettant à jour, les routes de toutes ses extensions répondent sous ce préfixe. Les applications qui les appellent doivent changer d'adresse.",
+      "stay_update": "Vous pouvez rester sur la version actuelle : rien n'est écrit.",
+      "why_remove": "Ce projet a le préfixe {{prefix}} : une fois l'extension retirée, les routes des autres extensions répondent sous ce préfixe. Les applications qui les appellent doivent changer d'adresse.",
+      "why_routes": "Ce projet a le préfixe {{prefix}} : une fois les routes changées, les routes de toutes ses extensions répondent sous ce préfixe. Les applications qui les appellent doivent changer d'adresse.",
+      "stay_remove": "Vous pouvez renoncer : rien n'est écrit tant que vous ne confirmez pas.",
+      "stay_routes": "Vous pouvez renoncer : rien n'est écrit tant que vous ne confirmez pas.",
+      "unchecked": "Le changement d'adresse des autres extensions n'a pas pu être vérifié."
+    },
+    "baseExample": "Exemple : {{route}}"
   },
   "remove": {
     "open": "Retirer de {{project}}",
@@ -411,7 +436,9 @@
       "requires": "Extensions demandées",
       "noChange": "Comme la version installée",
       "needs": "Demande",
-      "checks": "Contrôle"
+      "checks": "Contrôle",
+      "notesLoading": "Lecture des notes…",
+      "notesFailed": "Les notes n'ont pas pu être lues."
     }
   },
   "community": {
@@ -536,14 +563,116 @@
     "stepStillCalls": "{{path}}, étape {{step}}, appelle encore {{call}} : cet appel échouera sans l'extension.",
     "stillCalls": "{{path}} appelle encore {{call}} : cet appel échouera sans l'extension.",
     "noEngine": "apps/{{folder}} n'a pas de moteur de workflows, dont {{id}} a besoin pour ses événements ou ses workflows. Ajoutez-lui d'abord les workflows, ou mettez à jour le code de l'outil.",
+    "noSchedules": "Le moteur de workflows du projet ne sait pas démarrer un workflow à heure fixe, ce que demande {{id}}. Mettez d'abord à jour le code de l'outil.",
     "eventField": "{{name}} {{version}} change {{field}} dans l'événement {{event}}. Un workflow en cours peut encore le lire comme avant : cette version ne peut pas remplacer celle du projet.",
     "eventContent": "{{name}} {{version}} change le contenu de l'événement {{event}}. Un workflow en cours peut encore le lire comme avant : cette version ne peut pas remplacer celle du projet.",
     "eventKept": "{{name}} {{version}} n'envoie plus l'événement {{event}}, encore utilisé dans {{files}}. Il reste déclaré, mais ne démarre plus rien.",
     "eventMaybeKept": "{{name}} {{version}} n'envoie plus l'événement {{event}}, que le projet utilise peut-être encore. Il reste déclaré, mais ne démarre plus rien.",
+    "serviceMissing": "{{id}} demande le service {{service}}, et personne n'y répond dans apps/{{folder}}. Chaque appel échoue tant que vous n'avez pas choisi qui répond dans Réglages du projet, Services.",
+    "serviceNotAllowed": "{{id}} demande le service {{service}}. Chaque appel échoue tant que vous ne l'avez pas autorisé dans Réglages du projet, Services.",
+    "notAsked": "{{id}} ne demande pas le service {{service}}.",
+    "serviceTaken": "{{name}} répond maintenant au service {{service}}, auquel personne ne répondait.",
+    "cannotAnswer": "{{who}} ne répond pas au service {{service}}.",
     "stillUses": "{{path}} utilise encore l'événement {{event}} : il échouera sans l'extension.",
     "callsCut": "Des appels peuvent manquer à cette liste : la recherche dans le projet a été interrompue.",
     "spellingDropped": "Le projet écrit le même rôle de deux façons : « {{kept}} » est gardée, « {{dropped}} » ne l'est pas. Les personnes qui ont « {{dropped}} » n'auront aucun rôle.",
     "sameRoute": "{{key}} et {{other}} répondraient toutes les deux à {{route}} : donnez-leur des chemins différents.",
     "noRoute": "{{key}} n'a pas de route {{route}}."
+  },
+  "services": {
+    "title": "Services",
+    "name": {
+      "email": "E-mails",
+      "files": "Fichiers",
+      "notify": "Notifications",
+      "ai": "Modèle d'IA"
+    },
+    "does": {
+      "email": "Envoyer un e-mail",
+      "files": "Garder un fichier et le relire",
+      "notify": "Prévenir une personne",
+      "ai": "Poser une question à un modèle"
+    },
+    "allows": {
+      "email": "Envoyer un e-mail depuis votre adresse",
+      "files": "Garder un fichier et le relire",
+      "notify": "Prévenir une personne par votre service de messages",
+      "ai": "Interroger votre modèle, à vos frais"
+    },
+    "refused": {
+      "email": "Refusé : ses e-mails ne partiront pas, et l'erreur renverra à ce réglage.",
+      "files": "Refusé : elle ne pourra ni garder ni relire de fichier.",
+      "notify": "Refusé : ses messages ne partiront pas, et l'erreur renverra à ce réglage.",
+      "ai": "Refusé : ses questions au modèle échoueront."
+    },
+    "nobody": {
+      "email": "Personne n'envoie les e-mails dans ce projet. Vous pouvez ajouter {{name}} quand même, mais ce qui a besoin d'un e-mail échouera, avec un message qui renvoie à ce réglage.",
+      "files": "Personne ne garde les fichiers dans ce projet. Vous pouvez ajouter {{name}} quand même, mais ce qui a besoin d'un fichier échouera, avec un message qui renvoie à ce réglage.",
+      "notify": "Personne n'envoie les notifications dans ce projet. Vous pouvez ajouter {{name}} quand même, mais ce qui a besoin de prévenir une personne échouera, avec un message qui renvoie à ce réglage.",
+      "ai": "Aucun modèle d'IA ne répond dans ce projet. Vous pouvez ajouter {{name}} quand même, mais ce qui a besoin d'un modèle échouera, avec un message qui renvoie à ce réglage."
+    },
+    "before": {
+      "email": "La version {{version}} n'envoyait pas d'e-mail.",
+      "files": "La version {{version}} ne gardait pas de fichier.",
+      "notify": "La version {{version}} n'envoyait pas de notification.",
+      "ai": "La version {{version}} ne se servait pas de votre modèle d'IA."
+    },
+    "intro": "Ce que {{name}} pourra faire avec les services du projet.",
+    "introMany": "Ce que {{names}} pourront faire avec les services du projet.",
+    "more_one": "{{name}} {{version}} demande un service de plus",
+    "more_many": "{{name}} {{version}} demande {{count}} services de plus",
+    "more_other": "{{name}} {{version}} demande {{count}} services de plus",
+    "new": "Nouveau",
+    "by": "Par {{name}}",
+    "byProject": "Par le code du projet",
+    "byNobody": "Personne ne répond",
+    "forExtension": "pour {{name}}",
+    "allow": "{{name}} : {{service}}",
+    "answers": "{{service}} : qui répond",
+    "nobodyChoice": "Personne",
+    "projectChoice": "Code du projet",
+    "elsewhere": "{{name}} répond, mais n'est pas dans {{apps}} : ajoutez-la à cette application, ou choisissez qui répond.",
+    "projectFile": "Votre code répond : complétez {{file}}, ajouté en brouillon.",
+    "page": {
+      "intro": "Ce que les extensions demandent au projet. Choisissez une fois qui répond : toutes les extensions passent par ce choix.",
+      "branch": "Branche",
+      "service": "Service",
+      "who": "Qui répond",
+      "askedBy": "Demandé par",
+      "refused": "Refusé",
+      "loading": "Lecture des services…",
+      "failed": "Les services n'ont pas pu être lus.",
+      "none": "Aucune extension de {{branch}} ne demande de service.",
+      "saved": "C'est écrit en brouillons sur {{branch}} : rien n'est commité.",
+      "open": "Relire dans l'éditeur",
+      "notSaved": "Le choix n'a pas été écrit : {{reason}}",
+      "nobody": "Personne ne répond : chaque appel échoue."
+    }
+  },
+  "updates": {
+    "title": "Noms qui disparaissent",
+    "found": "Ce que l'outil constate",
+    "gone": "N'existe plus en {{version}}",
+    "lost": "Perdu si vous ne faites rien",
+    "kind": {
+      "table": "Table",
+      "column": "Colonne",
+      "variable": "Variable",
+      "setting": "Réglage"
+    },
+    "loss": {
+      "table": "La table et toutes ses lignes, dans chaque environnement",
+      "column": "Ses valeurs, dans chaque environnement",
+      "variable": "Sa valeur : elle n'est plus lue",
+      "setting": "Votre choix : il n'est plus lu"
+    },
+    "rename": "Si c'est un renommage, choisissez « Renommage de… » quand l'outil écrira la migration, et copiez la valeur des variables. L'outil ne renomme rien à votre place.",
+    "notes": "Notes de l'auteur",
+    "speaksOf": "parle de",
+    "more": "Afficher la suite",
+    "silent_one": "L'auteur n'a écrit aucune note pour la version {{versions}}. Demandez-lui si ces noms ont été renommés ou supprimés.",
+    "silent_many": "L'auteur n'a écrit aucune note pour les versions {{versions}}. Demandez-lui si ces noms ont été renommés ou supprimés.",
+    "silent_other": "L'auteur n'a écrit aucune note pour les versions {{versions}}. Demandez-lui si ces noms ont été renommés ou supprimés.",
+    "report": "Signaler un problème"
   }
 }

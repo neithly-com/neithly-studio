@@ -15,7 +15,7 @@ import { AccountsService } from "#src/accounts/accounts.service";
 import { ApiKeysService } from "#src/accounts/api-keys.service";
 import { ProjectAccess } from "#src/accounts/project-access";
 import { sessionTokenOf } from "#src/accounts/session-cookie";
-import { refuse } from "#src/refusals";
+import { missing, refuse } from "#src/refusals";
 
 const OPEN = "accounts:open";
 const ADMIN = "accounts:admin";
@@ -168,7 +168,7 @@ export class SignedInGuard implements CanActivate {
   private async checkProject(who: Account, params: Record<string, string>) {
     const project = projectParams.safeParse(params);
     if (project.success && !(await this.access.reaches(who, project.data.projectId))) {
-      throw refuse.notFound("no_such_project", "No such project");
+      throw missing("project");
     }
   }
 }

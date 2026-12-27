@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { indexProject } from "./index";
+import { indexProject, readFile, serviceProblemsOf } from "./index";
 
 const CONTROLLER = "apps/api/src/clients/clients.controller.ts";
 const MAILER = "apps/api/src/mail/mailer.service.ts";
@@ -100,5 +100,21 @@ describe("a service that calls over HTTP, called in a transaction of a route", (
   it("says nothing when the service file is not in the project", () => {
     const text = controller(`${insert}\n      await this.mailer.send(body.name);`);
     expect(codes([{ path: CONTROLLER, text }])).toEqual([]);
+  });
+});
+
+describe("the warnings for one controller, from the services it is given", () => {
+  const insert = "      await tx.insert(clientsTable).values({ name: body.name });";
+  const text = controller(`${insert}\n      await this.mailer.send(body.name);`);
+
+  it("says it for the controller read alone, the services being those of the drafts", () => {
+    const problems = serviceProblemsOf(readFile(CONTROLLER, text), [readFile(MAILER, MAIL)]);
+    expect(problems.map((problem) => [problem.code, problem.path])).toEqual([
+      ["http-in-transaction", CONTROLLER],
+    ]);
+  });
+
+  it("says nothing while the service is not among those read", () => {
+    expect(serviceProblemsOf(readFile(CONTROLLER, text), [])).toEqual([]);
   });
 });

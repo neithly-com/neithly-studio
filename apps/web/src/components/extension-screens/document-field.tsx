@@ -28,6 +28,7 @@ import {
   type ScreenOf,
   writeAt,
 } from "#src/lib/extension-screens";
+import { logFailure } from "#src/lib/log-failure";
 import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
@@ -144,7 +145,8 @@ export function useExtensionDocument(where: Where, file: string) {
     setFailed(false);
     try {
       await write(where, file, change);
-    } catch {
+    } catch (error) {
+      logFailure(`The change of ${file} was not written`, error);
       setFailed(true);
     }
   }

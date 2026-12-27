@@ -34,7 +34,7 @@ import {
   textIfAny,
 } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
-import { refuse } from "#src/refusals";
+import { found, missing, refuse } from "#src/refusals";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Row = typeof applicationsTable.$inferSelect;
@@ -245,12 +245,14 @@ export class ApplicationsService {
    * executor answering, the applications are as last read, and the problem says why.
    */
   async read(projectId: string): Promise<ApplicationsRead> {
-    const [project] = await this.db
-      .select({ id: projectsTable.id, repository: repositoriesTable.projectId })
-      .from(projectsTable)
-      .leftJoin(repositoriesTable, eq(repositoriesTable.projectId, projectsTable.id))
-      .where(eq(projectsTable.id, projectId));
-    if (!project) throw refuse.notFound("no_such_project", "No such project");
+    const project = found(
+      await this.db
+        .select({ id: projectsTable.id, repository: repositoriesTable.projectId })
+        .from(projectsTable)
+        .leftJoin(repositoriesTable, eq(repositoriesTable.projectId, projectsTable.id))
+        .where(eq(projectsTable.id, projectId)),
+      "project",
+    );
     const asLastRead = async (problem: ApplicationsRead["problem"]): Promise<ApplicationsRead> => ({
       branch: null,
       devBranch: null,
@@ -389,8 +391,7 @@ export class ApplicationsService {
   async remove(projectId: string, applicationId: string, { isAdmin }: { isAdmin: boolean }) {
     const read = await this.read(projectId);
     const application = read.applications.find((candidate) => candidate.id === applicationId);
-    if (!application)
-      throw refuse.notFound("no_such_application", "No such application in this project");
+    if (!application) throw missing("application");
     if (application.missingSince === null && read.problem !== "no_repository") {
       throw refuse.conflict(
         "application_folder_exists",
@@ -412,8 +413,7 @@ export class ApplicationsService {
         )
         .returning({ id: applicationsTable.id });
     });
-    if (!deleted)
-      throw refuse.notFound("no_such_application", "No such application in this project");
+    if (!deleted) throw missing("application");
   }
 }
 

@@ -3,11 +3,9 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 
-import { buildPlans } from "@repo/extensions/build";
 import { screenJsonSchema } from "@repo/extensions/screens";
-import { SHORT_WRITING_SINCE } from "@repo/extensions/short-writing";
 
-import { buildExtension, definitionIn, ExtensionError, readExtension } from "#src/extension";
+import { buildExtension, ExtensionError } from "#src/extension";
 import { VERSIONS } from "#src/versions";
 
 /**
@@ -59,21 +57,6 @@ function placeholderIcon() {
     chunk("IDAT", deflateSync(rows)),
     chunk("IEND", Buffer.alloc(0)),
   ]);
-}
-
-/** What the plans do, as the manifest has to announce it to the person who installs. */
-async function permissionsOf(folder: string) {
-  const { files } = await readExtension(folder);
-  const { plans } = buildPlans(definitionIn(files)!, files);
-  const lists = { tables: new Set<string>(), routes: new Set<string>(), env: new Set<string>() };
-  for (const operation of plans.flatMap(({ plan }) => plan.operations)) {
-    if (operation.op === "table") lists.tables.add(operation.name);
-    if (operation.op === "route") lists.routes.add(`${operation.method} ${operation.path}`);
-    if (operation.op === "env") lists.env.add(operation.name);
-  }
-  return Object.fromEntries(
-    Object.entries(lists).flatMap(([list, names]) => (names.size > 0 ? [[list, [...names]]] : [])),
-  );
 }
 
 const readme = (title: string, model: Model) => `# ${title}
@@ -140,20 +123,6 @@ export async function initExtension(folder: string, id: string, model: Model) {
   // `*.screen.json` is (ADR 0090).
   if (model === "screens") await writeJson("screens/screen.schema.json", screenJsonSchema());
 
-  await writeJson("extension.json", {
-    manifest: 2,
-    kind: "module",
-    id,
-    name: title,
-    version: "0.1.0",
-    description: `${title}, a module of the tool.`,
-    license: "MIT",
-    icon: "assets/icon.png",
-    targets: ["nestjs"],
-    permissions: await permissionsOf(folder),
-    docs: { readme: "README.md" },
-    engines: { plan: "1", "neithly-studio": `>=${SHORT_WRITING_SINCE}` },
-  });
   await writeJson("package.json", {
     name,
     private: true,

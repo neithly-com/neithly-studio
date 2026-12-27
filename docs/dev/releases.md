@@ -112,11 +112,20 @@ branch `task/release-changelog`, with the notes of every release that
 `@neithly-com/sdk` (`packages/extension-sdk`) and `neithly-studio` (`packages/cli`) are what an author of an
 extension installs ([ADR 0098](../decisions/0098-packages-for-extension-authors.md)). Their `build`
 writes each in its `dist`, and the CI packs them, tries them outside of the repository
-(`node scripts/npm-packages.ts`) and keeps the two files with its run. **Nothing publishes them yet**: that waits for the
-account of the owner on npm ([#1942](https://github.com/neithly-com/neithly-studio/issues/1942)).
+(`node scripts/npm-packages.ts`) and keeps the two files with its run.
 
 Each has a version of its own, in its `package.json`: raise it in the pull request that changes what
-an author sees, with `VERSIONS` of `packages/cli/src/versions.ts` (a test compares them).
+an author sees, with `VERSIONS` of `packages/cli/src/versions.ts` (a test compares them). Once that
+version is on `main`, `.github/workflows/publish-npm.yml` packs and tries both again, then publishes
+each one whose version npm lacks. A version published cannot be taken back: the next one replaces it.
+
+- **No token exists**: npm recognises the workflow by its file name ("trusted publisher"). Do not
+  rename it, and give the right to publish (`id-token: write`) to no job that installs a dependency.
+- **The first version of a package is published by hand**, by its owner: npm lets no workflow create
+  one. The steps are in [#1942](https://github.com/neithly-com/neithly-studio/issues/1942). Until then the
+  workflow leaves the package aside with a warning, and authors use the files of the CI.
+- **If it fails**, run it again (Actions > Publish on npm > Run workflow, on `main`): what is
+  published already is left alone.
 
 ## The image
 

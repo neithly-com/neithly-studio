@@ -5,11 +5,13 @@ import { parseArgs } from "node:util";
 import type { Transport } from "@repo/environment-reader";
 
 import { checkEnvironment } from "#src/check";
+import { checkExtensionFully, isLevel, LEVELS } from "#src/check-extension";
 import { readCode } from "#src/code";
 import { CONFIG_FILE, ConfigError, keyOf, keyVariable, readConfig } from "#src/config";
-import { runDev, spawnCommand } from "#src/dev";
+import { runDev } from "#src/dev";
 import { devAssets } from "#src/dev-assets";
-import { buildExtension, checkExtensionFolder, ExtensionError } from "#src/extension";
+import { spawnCommand } from "#src/dev-process";
+import { buildExtension, ExtensionError } from "#src/extension";
 import { initExtension, isModel, MODELS } from "#src/init";
 import { assetsFromFolder, embeddedAssets, startPreview } from "#src/preview";
 import { report, reportProject } from "#src/report";
@@ -36,7 +38,7 @@ or the command was misused.
 
        neithly-studio extension init <folder> --id <owner/name> [--model screens|nodes|sign-in]
        neithly-studio extension build [<folder>]
-       neithly-studio extension check [<folder>]
+       neithly-studio extension check [<folder>] [--level files|build|tests]
        neithly-studio extension preview [<folder>]
        neithly-studio extension dev [<folder>] [--with <folder>]... [--set <name>=<value>]... [--port <port>]
 
@@ -44,7 +46,11 @@ For the author of an extension (ADR 0051). init starts a module in an empty fold
 a model: a screen (screens, the default), nodes of the editor (nodes) or a sign-in. build writes
 plans/<settings>.json of a module from its extension.ts and the suffixes of its files. check reads
 the extension without building a project: its manifest, its description, icon, README and license,
-its plans against those build writes, its permissions against what its plans do.
+its plans against those build writes, its permissions against what its plans do, and the names gone
+since the version before in its git history, which its changelog has to explain. It goes on in a witness
+project (the starter of the tool, where the extension is installed, linted, type-checked and built),
+then runs the tests of the extension: three levels, each said by name, a failure names the file and the
+line. --level runs one of them.
 dev makes a test project in <folder>/.neithly-studio (an API, with pnpm), installs the extension in it as the
 tool does and installs it again at each save, with the server of the project running. The extensions it
 requires are installed too, from the folders beside it or --with. --set chooses the setting a plan is
@@ -79,6 +85,7 @@ export async function run(
         with: { type: "string", multiple: true },
         set: { type: "string", multiple: true },
         port: { type: "string" },
+        level: { type: "string" },
         model: { type: "string" },
         root: { type: "string" },
         json: { type: "boolean" },
@@ -181,12 +188,14 @@ async function runExtension(
     with: withFolders = [],
     set = [],
     port = "3000",
+    level,
   }: {
     id?: string | undefined;
     model?: string | undefined;
     with?: string[] | undefined;
     set?: string[] | undefined;
     port?: string | undefined;
+    level?: string | undefined;
   },
   io: Io,
   env: Readonly<Record<string, string | undefined>>,
@@ -198,13 +207,20 @@ async function runExtension(
   }
   try {
     if (command === "check") {
-      const problems = await checkExtensionFolder(folder);
-      if (problems.length === 0) {
-        io.out("The extension passes the first level of the check.\n");
-        return 0;
+      if (level !== undefined && !isLevel(level)) {
+        io.err(`--level ${level} is not a level: ${LEVELS.join(", ")}\n`);
+        return 2;
       }
-      io.out(problems.map((problem) => `✗ ${problem}\n`).join(""));
-      return 1;
+      return await checkExtensionFully({
+        folder,
+        with: withFolders,
+        settings: set,
+        assets: devAssets(),
+        command: spawnCommand,
+        out: io.out,
+        err: io.err,
+        level,
+      });
     }
     if (command === "dev") {
       if (!/^\d+$/.test(port) || Number(port) > 65535) {
@@ -254,7 +270,8 @@ async function runExtension(
         ? await initExtension(folder, id!, model)
         : await buildExtension(folder);
     io.out(built.plans.map((plan) => `Wrote ${plan}\n`).join(""));
-    if (built.settingsWritten) io.out("Wrote the settings of extension.json\n");
+    if (built.manifest === "settings") io.out("Wrote the settings of extension.json\n");
+    if (built.manifest === "whole" && command === "build") io.out("Wrote extension.json\n");
     io.out(built.problems.map((problem) => `✗ ${problem}\n`).join(""));
     return built.problems.length === 0 ? 0 : 1;
   } catch (error) {
