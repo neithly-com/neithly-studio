@@ -1,19 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { type InstallInput, LOCK_FILE, planEditedRuns, planRemove, readLock } from "./apply";
-import { withWorkflowsPoint } from "./fixtures";
 import { FILES, KEY, LIST, PROJECT, THANK, applied, install } from "./workflows.fixture";
 
 // The workflows of an extension updated, removed or edited by hand (ADR 0097): their runs under way end
 // with the code they started with.
 
 describe("the workflows of an extension updated", () => {
-  let takeBack = () => {};
-  beforeAll(() => {
-    takeBack = withWorkflowsPoint();
-  });
-  afterAll(() => takeBack());
-
   const BODY = `async ({ step }) => { await step("Send", () => send(1)); }`;
   const V1 = {
     ...FILES,
