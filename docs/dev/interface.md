@@ -230,7 +230,7 @@ state at the right, no group) and the buttons. Reference: removing a person
 ![Removing a person: two plain lines, what is removed and what is kept](../images/forms/confirmation-lines.png)
 
 **A confirmation of one fact.** The same heading and one muted sentence, with no frame and no group.
-Reference: giving up a draft (`components/give-up-draft-dialog.tsx`).
+Reference: unlinking the remote (`components/repository-settings.tsx`); giving up a draft is the same form.
 
 ![Unlinking the remote: one sentence under the title](../images/forms/confirmation-sentence.png)
 
