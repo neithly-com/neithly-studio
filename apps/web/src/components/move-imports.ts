@@ -14,6 +14,7 @@ import { searchRepository } from "#src/api/generated/api";
 import { formatted, readShown, settledFile, sourceOf } from "#src/components/new-element";
 import { i18n } from "#src/i18n/i18n";
 import { folderOf } from "#src/lib/editor/files";
+import { logFailure } from "#src/lib/log-failure";
 
 // The imports a file moved from the explorer breaks, named again at its new place (F-deplacer):
 // the files that import it, found by a search of the branch, and its own imports, seen from its
@@ -53,7 +54,8 @@ export async function importersOf(projectId: string, branch: string, move: FileM
         .filter((path) => readsImports(path) && path !== move.from && path !== move.to),
       complete: !found.truncated && !found.partial && !found.timedOut,
     };
-  } catch {
+  } catch (error) {
+    logFailure("The search for the files that import it did not answer", error);
     return { paths: [], complete: false };
   }
 }

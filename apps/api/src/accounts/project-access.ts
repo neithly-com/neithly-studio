@@ -5,7 +5,7 @@ import { and, eq, exists, or } from "drizzle-orm";
 
 import { DB } from "#src/database";
 import { isForeignKeyViolation } from "#src/postgres-errors";
-import { refuse } from "#src/refusals";
+import { missing } from "#src/refusals";
 
 /** The projects someone reaches: their ids, or `undefined` for all of them. */
 export type Reach = ReadonlySet<string> | undefined;
@@ -95,7 +95,7 @@ export async function orNoSuchProject<T>(write: () => Promise<T>) {
   try {
     return await write();
   } catch (error) {
-    if (isForeignKeyViolation(error)) throw refuse.notFound("no_such_project", "No such project");
+    if (isForeignKeyViolation(error)) throw missing("project");
     throw error;
   }
 }

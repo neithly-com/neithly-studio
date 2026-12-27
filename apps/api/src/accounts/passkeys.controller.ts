@@ -17,7 +17,7 @@ import {
 import { PasskeysService } from "#src/accounts/passkeys.service";
 import { agentOf, sessionCookie } from "#src/accounts/session-cookie";
 import { type SignedInRequest, signedInAccount } from "#src/accounts/signed-in.guard";
-import { refuse } from "#src/refusals";
+import { missing } from "#src/refusals";
 import { Route } from "#src/routes/route";
 
 /**
@@ -92,7 +92,7 @@ export class PasskeysController {
     @Req() request: SignedInRequest,
   ) {
     if (!(await this.passkeys.remove(signedInAccount(request), passkeyId, agentOf(request)))) {
-      throw refuse.notFound("no_such_passkey", "No such passkey");
+      throw missing("passkey");
     }
   }
 }

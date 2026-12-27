@@ -2,6 +2,7 @@ import { lookup } from "node:dns";
 
 import { Module } from "@nestjs/common";
 
+import { ApplicationsController } from "#src/projects/applications.controller";
 import { ApplicationsService } from "#src/projects/applications.service";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { BranchMergesController } from "#src/projects/branches/branch-merges.controller";
@@ -48,6 +49,7 @@ import { HostClient } from "#src/projects/repository/repository-hosts";
 import { RepositoryController } from "#src/projects/repository/repository.controller";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { ToolCodeService } from "#src/projects/repository/tool-code.service";
+import { ViewsController } from "#src/projects/views.controller";
 
 /**
  * The projects of the platform, their applications and environments, where each environment
@@ -62,6 +64,8 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     ExtensionScreensController,
     DraftsController,
     JobsController,
+    ViewsController,
+    ApplicationsController,
     DevController,
     TestModeController,
     RunActionsController,
