@@ -1,7 +1,7 @@
 import type { EnvironmentProblem } from "@repo/schemas";
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AppWindow, ChevronRight, Layers, Lock, Server, Settings } from "lucide-react";
+import { ChevronRight, Layers, Lock, Settings } from "lucide-react";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -26,6 +26,7 @@ import { CutText } from "#src/components/ui/cut-text";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
+import { FAMILY_ICONS, FAMILY_LABELS } from "#src/lib/application-family";
 import { byGroup } from "#src/lib/application-groups";
 import { awaitsTheTool, useFrameworkOf } from "#src/lib/applications-read";
 import { commitLink } from "#src/lib/commit-link";
@@ -329,7 +330,7 @@ function ApplicationHead({
   home: EnvironmentPlace | undefined;
 }) {
   const { t } = useTranslation("projects");
-  const kind = application.type === "web" ? "Web" : "API";
+  const kind = FAMILY_LABELS[application.type];
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2">
@@ -579,7 +580,7 @@ function Cell({
   const base = lookOf(true, state, health.failed, deploying);
   const stale = failedDeploy?.runs != null && !deploying && isUp(base) ? failedDeploy : undefined;
   const look = stale ? deployFailedLook(base) : base;
-  const Icon = application.type === "web" ? AppWindow : Server;
+  const Icon = FAMILY_ICONS[application.type];
   const figures = state?.figures;
   return (
     <div className="flex flex-col gap-1">

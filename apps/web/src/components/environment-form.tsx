@@ -106,7 +106,7 @@ function kindOf(environment: Environment) {
 }
 
 /** Why the server refused, in the words of the page. */
-function refusalOf(error: Error & { status?: number; info?: unknown }) {
+function refusalOf(error: unknown) {
   // The generated client keeps the body of the answer in `info`: what the server said. Two
   // refusals have words of the form; another problem is the executor's, which deploys Dev as it
   // is saved, or any refusal of the API: said as the repository says it.
@@ -297,7 +297,7 @@ export function EnvironmentForm({
       setKeyDraft(emptyKey());
       setSaved(true);
     } catch (error) {
-      setFailure(refusalOf(error as Error & { status?: number }));
+      setFailure(refusalOf(error));
     } finally {
       setSending(false);
     }

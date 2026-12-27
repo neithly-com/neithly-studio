@@ -86,7 +86,7 @@ export class PasswordResetsService {
         .returning();
       await this.log.note(
         { accountId: used.accountId, email: row!.email, kind: "password_reset_used", userAgent },
-        tx as unknown as Db,
+        tx,
       );
       return updated!;
     });

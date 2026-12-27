@@ -11,6 +11,9 @@ const failed = (error: unknown) => error as Failed | null | undefined;
 /** The HTTP status of a failed request; nothing when it got no answer. */
 export const statusOf = (error: unknown) => failed(error)?.status;
 
+/** What the API answered with its refusal, whole. */
+export const answeredInfo = (error: unknown): unknown => failed(error)?.info;
+
 /** The code the API gives its refusal. */
 export const answeredProblem = (error: unknown) => failed(error)?.info?.problem;
 
