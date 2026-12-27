@@ -1,5 +1,4 @@
 import {
-  applyDecorators,
   Body,
   Controller,
   Delete,
@@ -11,7 +10,6 @@ import {
   Patch,
   Post,
   Put,
-  Query,
   Req,
   Res,
   SerializeOptions,
@@ -19,57 +17,38 @@ import {
   UseFilters,
 } from "@nestjs/common";
 import {
-  ApiFailedDependencyResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiProduces,
-  ApiQuery,
   ApiResponse,
   ApiServiceUnavailableResponse,
   ApiTags,
 } from "@nestjs/swagger";
-import { asQuery, routesOf } from "@repo/environment-reader";
 import {
-  applicationRoutesSchema,
-  adminLogsQuerySchema,
-  adminLogsSchema,
-  adminMetricsQuerySchema,
-  adminMetricsSchema,
   createProjectSchema,
-  environmentErrorSchema,
-  environmentHealthSchema,
-  environmentPlanSchema,
-  environmentVariablesSchema,
   environmentSchema,
   PROJECT_IMAGE_KINDS,
   projectImageSchema,
   projectSchema,
   projectsSchema,
   renameProjectSchema,
-  LOG_LEVELS,
-  METRIC_WINDOWS,
-  MAX_LOG_LINES,
   saveEnvironmentSchema,
-  servesAdmin,
 } from "@repo/schemas";
 import { z } from "zod";
 
 import { ProjectAccess } from "#src/accounts/project-access";
 import { AdminRole, ForReaders, type SignedInRequest } from "#src/accounts/signed-in.guard";
 import { AdminClient, EnvironmentErrorFilter } from "#src/projects/environments/admin-client";
-import { documentationPage } from "#src/projects/environments/documentation-page";
 import { EnvironmentHealthService } from "#src/projects/environments/environment-health";
 import { EnvironmentVariablesService } from "#src/projects/environments/environment-variables.service";
-import { OnAnEnvironment, readByBrowser } from "#src/projects/environments/on-an-environment";
 import { SecretColumnsService } from "#src/projects/environments/secret-columns.service";
 import { invalid, OnAProject } from "#src/projects/on-a-project";
 import { ProjectsService } from "#src/projects/projects.service";
 import { ExecutorErrorFilter } from "#src/projects/repository/executor-client";
 import { RepositoryService } from "#src/projects/repository/repository.service";
-import { missing } from "#src/refusals";
 
 const projectParams = z.object({ projectId: z.uuid() });
 const projectImageParams = projectParams.extend({ kind: z.enum(PROJECT_IMAGE_KINDS) });
@@ -84,53 +63,6 @@ interface ImageAnswer extends HeadersAnswer {
   status(code: number): unknown;
 }
 const environmentParams = projectParams.extend({ environmentId: z.uuid() });
-const deploymentParams = environmentParams.extend({ applicationId: z.uuid() });
-
-/** Revision 9: what the end of the log of an API is read by. */
-const LOG_QUERY = [
-  ApiQuery({
-    name: "after",
-    required: false,
-    description: "The lines after this number: what came since the last read",
-    schema: { type: "integer", minimum: 0 },
-  }),
-  ApiQuery({
-    name: "level",
-    required: false,
-    description: "From this level up",
-    schema: { type: "string", enum: [...LOG_LEVELS] },
-  }),
-  ApiQuery({
-    name: "q",
-    required: false,
-    description: "Words of the line, in any case",
-    schema: { type: "string", maxLength: 200 },
-  }),
-  ApiQuery({
-    name: "traceId",
-    required: false,
-    description: "The lines of one trace: those of one request",
-    schema: { type: "string", pattern: "^[0-9a-f]{32}$" },
-  }),
-  ApiQuery({
-    name: "runId",
-    required: false,
-    description: "The lines that name this run",
-    schema: { type: "string", format: "uuid" },
-  }),
-  ApiQuery({
-    name: "limit",
-    required: false,
-    schema: { type: "integer", minimum: 1, maximum: MAX_LOG_LINES },
-  }),
-];
-
-/**
- * A route that relays what the admin API of an environment answers about it. It is not
- * serialized again: AdminClient.get gives what `schema` read of the answer, and nothing else.
- */
-const RelaysAnEnvironment = (schema: z.ZodType, id: string, ...more: string[]) =>
-  applyDecorators(OnAnEnvironment(...more), ApiOkResponse({ standardSchema: schema.meta({ id }) }));
 
 /**
  * The projects of the platform, their environments, and what each environment's admin API says
@@ -303,142 +235,5 @@ export class ProjectsController {
       // After a failure too, which may come once the save is committed.
       this.health.forgetHealth(params.environmentId);
     }
-  }
-
-  /**
-   * How each application of the environment answers, and its runs split between them: read by
-   * one API, the next one when it fails. Never a 424: what failed is the state of each.
-   */
-  @Get(":projectId/environments/:environmentId/health")
-  @OnAProject("No such environment in this project", "projectId", "environmentId")
-  @readByBrowser
-  @SerializeOptions({ schema: environmentHealthSchema })
-  @ApiOkResponse({ standardSchema: environmentHealthSchema.meta({ id: "EnvironmentHealth" }) })
-  readEnvironmentHealth(
-    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
-  ) {
-    return this.health.health(params);
-  }
-
-  /**
-   * The routes an API of the environment serves, as the OpenAPI it serves says: what each takes,
-   * gives and is for. Read without its key: the document is public.
-   */
-  @Get(":projectId/environments/:environmentId/applications/:applicationId/routes")
-  @RelaysAnEnvironment(applicationRoutesSchema, "ApplicationRoutes", "applicationId")
-  @SerializeOptions({ schema: applicationRoutesSchema })
-  async readApplicationRoutes(
-    @Param({ schema: deploymentParams }) params: z.output<typeof deploymentParams>,
-  ) {
-    const document = await this.openApiOf(params);
-    return { readAt: new Date().toISOString(), routes: routesOf(document) };
-  }
-
-  /**
-   * The documentation of an API of the environment as a page, for the people signed in to the tool:
-   * the console links it for Dev, whose address only the server of the tool reaches (ADR 0020).
-   */
-  @Get(":projectId/environments/:environmentId/applications/:applicationId/documentation")
-  @readByBrowser
-  @OnAProject(
-    "No such project or environment, or no such API deployed in it",
-    "projectId",
-    "environmentId",
-    "applicationId",
-  )
-  @ApiFailedDependencyResponse({
-    description: "The environment does not answer, or answers otherwise",
-    standardSchema: environmentErrorSchema.meta({ id: "EnvironmentError" }),
-  })
-  @ApiProduces("text/html")
-  @ApiResponse({ status: 200, description: "The page" })
-  async readApplicationDocumentation(
-    @Param({ schema: deploymentParams }) params: z.output<typeof deploymentParams>,
-    @Res({ passthrough: true }) answer: HeadersAnswer,
-  ) {
-    const { html, policy } = documentationPage(await this.openApiOf(params));
-    answer.setHeader("Content-Type", "text/html; charset=utf-8");
-    answer.setHeader("Content-Security-Policy", policy);
-    answer.setHeader("Cache-Control", "private, no-store");
-    return html;
-  }
-
-  private async openApiOf(params: z.output<typeof deploymentParams>) {
-    const deployed = (await this.projects.deployed(params)).find(
-      (item) => item.applicationId === params.applicationId,
-    );
-    if (!(deployed && servesAdmin(deployed))) {
-      throw missing("apiDeployed");
-    }
-    // A production API opens its documentation to its admin key only: sent in the header, as the
-    // admin API takes it. None kept (or one that no longer fits the address): asked without, as an
-    // API generated before still answers anyone.
-    const key = (await deployed.target().catch(() => undefined))?.key;
-    return this.admin.openApi(deployed.url, { dev: deployed.dev, ...(key ? { key } : {}) });
-  }
-
-  /**
-   * Revision 9: what an API of the environment measures of itself since it started, in memory: its
-   * process, and its requests by route, by minute over the last hour or by hour over 24 h.
-   */
-  @Get(":projectId/environments/:environmentId/applications/:applicationId/metrics")
-  @RelaysAnEnvironment(adminMetricsSchema, "AdminMetrics", "applicationId")
-  @ApiQuery({
-    name: "window",
-    required: false,
-    description: "The last hour by minute, or the last 24 hours by hour: the hour when not given",
-    schema: { type: "string", enum: [...METRIC_WINDOWS] },
-  })
-  async readApplicationMetrics(
-    @Param({ schema: deploymentParams }) params: z.output<typeof deploymentParams>,
-    @Query({ schema: adminMetricsQuerySchema }) query: z.output<typeof adminMetricsQuerySchema>,
-  ) {
-    return this.health.application(params, params.applicationId, async (target) => {
-      await this.admin.require(target, "metrics");
-      return this.admin.get(target, "metrics", adminMetricsSchema, { query: asQuery(query) });
-    });
-  }
-
-  /** Revision 9: the last lines an API of the environment wrote, oldest first, in memory. */
-  @Get(":projectId/environments/:environmentId/applications/:applicationId/logs")
-  @RelaysAnEnvironment(adminLogsSchema, "AdminLogs", "applicationId")
-  @applyDecorators(...LOG_QUERY)
-  async readApplicationLogs(
-    @Param({ schema: deploymentParams }) params: z.output<typeof deploymentParams>,
-    @Query({ schema: adminLogsQuerySchema }) query: z.output<typeof adminLogsQuerySchema>,
-  ) {
-    return this.health.application(params, params.applicationId, async (target) => {
-      await this.admin.require(target, "logs");
-      return this.admin.get(target, "logs", adminLogsSchema, { query: asQuery(query) });
-    });
-  }
-
-  /** What each API of the environment says it runs: read now, or kept from its last answer. */
-  @Get(":projectId/environments/:environmentId/plan")
-  @OnAProject("No such environment in this project", "projectId", "environmentId")
-  @readByBrowser
-  @SerializeOptions({ schema: environmentPlanSchema })
-  @ApiOkResponse({ standardSchema: environmentPlanSchema.meta({ id: "EnvironmentPlan" }) })
-  readEnvironmentPlan(
-    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
-  ) {
-    return this.health.plan(params);
-  }
-
-  /**
-   * Which variables each API of the environment lacks of what its code expects: their names, never
-   * a value (ADR 0043). Read against the `.env.example` of the branch the environment runs.
-   */
-  @Get(":projectId/environments/:environmentId/variables")
-  @OnAProject("No such environment in this project", "projectId", "environmentId")
-  @readByBrowser
-  @SerializeOptions({ schema: environmentVariablesSchema })
-  @ApiOkResponse({
-    standardSchema: environmentVariablesSchema.meta({ id: "EnvironmentVariables" }),
-  })
-  readEnvironmentVariables(
-    @Param({ schema: environmentParams }) params: z.output<typeof environmentParams>,
-  ) {
-    return this.variables.read(params);
   }
 }
