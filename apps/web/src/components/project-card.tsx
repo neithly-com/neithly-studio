@@ -32,6 +32,7 @@ import {
 } from "#src/lib/links";
 import { projectImageUrl } from "#src/lib/project-images";
 import { accentOf, PLACE_COLOR } from "#src/lib/ui/appearance";
+import { useInView } from "#src/lib/ui/in-view";
 import { cn } from "#src/lib/utils";
 
 /**
@@ -235,11 +236,14 @@ function EnvironmentPills({ project }: { project: Project }) {
 function EnvironmentPill({ project, environment }: { project: Project; environment: Environment }) {
   const { t } = useTranslation(["projects", "common"]);
   const ids = placeOf(project, environment);
-  const health = useEnvironmentHealth(ids);
+  // Only a pill on screen reads its state: a home page of 200 projects made 800 reads at its opening.
+  const [watch, inView] = useInView<HTMLAnchorElement>();
+  const health = useEnvironmentHealth(ids, inView);
   const deploying = useDeploying(
     project.id,
     environment,
     !health.isError && outageOf(health.data, false) !== undefined,
+    inView,
   );
   const summary = summaryOf(health.data, health.isError, deploying);
   const label = t("common:labelled", { label: environment.name, text: summary.text });
@@ -249,6 +253,7 @@ function EnvironmentPill({ project, environment }: { project: Project; environme
     <li className="max-w-fit min-w-16 grow basis-0">
       <Link
         {...overviewLink(ids)}
+        ref={watch}
         title={label}
         className="inline-flex min-h-[max(1.5rem,24px)] max-w-full items-center gap-1.5 rounded-full border px-2 text-xs font-medium transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 active:transition-none pointer-coarse:min-h-11"
       >

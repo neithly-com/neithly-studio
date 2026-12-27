@@ -47,7 +47,7 @@ import { goneLabel } from "@repo/extensions/gone-names";
 import { messageText, saidOf } from "@repo/extensions/messages";
 import { permissionProblems } from "@repo/extensions/permissions";
 import { type Plan, planKey, planSchema, problemsOfPlan } from "@repo/extensions/plan";
-import { FORMER_RUNTIME_FILES } from "@repo/extensions/project-runtime";
+import { FORMER_RUNTIME_FILES, RUNTIME_TURBO } from "@repo/extensions/project-runtime";
 import { closedRows } from "@repo/extensions/removal-list";
 import {
   answerersOf,
@@ -57,6 +57,7 @@ import {
   servicesAskedBy,
   unansweredIn,
 } from "@repo/extensions/services";
+import { startProblems, startsOf } from "@repo/extensions/starts";
 import {
   ExtensionStore,
   type InstalledExtension,
@@ -95,6 +96,13 @@ import { refuse } from "#src/refusals";
 
 import { addressChanges, runtimeRewritten } from "./address-changes";
 import { globalPrefixOf } from "./global-prefix";
+import {
+  asksOfProject,
+  matchInstalled,
+  realLinksIn,
+  tableFiles,
+  withoutMatches,
+} from "./table-matches";
 import { type ProjectRoute, takenByProject } from "./taken-routes";
 
 export { planDefaultOf, planSettingsOf };
@@ -271,9 +279,11 @@ export class ProjectExtensionsService {
         files: [],
         tables: [],
         renamable: [],
+        tableTypes: [],
         routes: plan.operations.flatMap((each) =>
           each.op === "route" ? [{ method: each.method, path: each.path }] : [],
         ),
+        ...startsOf(work.written),
         env: [],
         providers: [],
         hooks: [],
@@ -335,9 +345,11 @@ export class ProjectExtensionsService {
           ? result.tables.map((table) => table.name)
           : plan.operations.flatMap((each) => (each.op === "table" ? [each.name] : [])),
       renamable: result.tables,
+      tableTypes: work.tableTypes,
       routes: plan.operations.flatMap((each) =>
         each.op === "route" ? [{ method: each.method, path: each.path }] : [],
       ),
+      ...startsOf(work.written),
       env: plan.operations.flatMap((each) =>
         each.op === "env" ? [{ name: each.name, secret: each.secret ?? false }] : [],
       ),
@@ -1062,6 +1074,9 @@ export class ProjectExtensionsService {
       body.withDependants && slug in lock.extensions ? removalSet(lock, slug) : [slug];
     const project = await this.projectFiles(projectId, body.branch, removes, [], reader);
     const imported = await this.importedPackages(projectId, body.branch, removes, project);
+    const files = asksOfProject(lock, removes)
+      ? await this.tableFiles(projectId, body.branch, reader)
+      : undefined;
     // The tables of the others that go with it are kept unless the person asked for them all.
     const result = planRemoveSet(
       removes.map((each) => ({
@@ -1070,9 +1085,23 @@ export class ProjectExtensionsService {
         projectFile: (path: string) => project.get(path),
         sdkFiles: sdkFiles(),
         imported,
+        ...(files ? { realLinks: realLinksIn(files) } : {}),
       })),
     );
+    if (files && result.problems.length === 0) {
+      result.changes.push(...withoutMatches(files, removes));
+    }
     return { result, removes, shown, lock };
+  }
+
+  /** The files that say the tables of the project and their types, as the editor shows them. */
+  private async tableFiles(
+    projectId: string,
+    branch: string,
+    reader: (path: string) => Promise<string | undefined>,
+  ) {
+    const { paths } = await this.executor.fileList(projectId, branch);
+    return tableFiles(paths, reader);
   }
 
   /**
@@ -1144,6 +1173,8 @@ export class ProjectExtensionsService {
       installed,
       previous,
       conflicts: [] as string[],
+      written: [{ plan, extension: null, before: previous }],
+      tableTypes: [] as ExtensionPreview["tableTypes"],
     };
 
     // The versions of the set that the instance does not hold: imported first, from the registry.
@@ -1174,6 +1205,8 @@ export class ProjectExtensionsService {
         : body.apps;
     const project = await this.projectFiles(projectId, body.branch, slugs, inApps, reader);
     const installs: InstallInput[] = [];
+    /** The plans written, that of the extension asked for first; not those it leaves as they are. */
+    const written: Parameters<typeof startsOf>[0][number][] = [];
     // The versions installed that could not be read: what the person changed cannot be told apart.
     const unread: string[] = [];
     for (const { step, stored } of inputs) {
@@ -1187,6 +1220,10 @@ export class ProjectExtensionsService {
       const base = before ? await this.baseOf(stored, before) : undefined;
       if (before && !base) unread.push(`${stored.extension.name} ${before.version}`);
       const eventUsers = await this.eventUsers(projectId, body.branch, step.key, before, stepPlan);
+      if (here || step.action !== "keep") {
+        const extension = here ? null : stored.extension.name;
+        written.unshift({ plan: stepPlan, extension, before });
+      }
       installs.push({
         extension: stored.extension,
         plan: stepPlan,
@@ -1227,6 +1264,12 @@ export class ProjectExtensionsService {
       },
       merge: (texts) => this.executor.mergeTexts(projectId, texts),
     });
+    let tableTypes = none.tableTypes;
+    if (result.problems.length === 0 && asksOfProject(result.lock, slugs)) {
+      const files = await this.tableFiles(projectId, body.branch, reader);
+      const chosen = body.tableTypes ?? [];
+      tableTypes = matchInstalled(result, slugs, chosen, files, (each) => this.nameOf(each));
+    }
     if (unread.length > 0) {
       result.problems.push(
         ...unread.map(
@@ -1249,7 +1292,7 @@ export class ProjectExtensionsService {
       // empty change otherwise (E4).
       result.changes = await this.changed(projectId, body.branch, result.changes, reader);
     }
-    return { ...none, conflicts, pending, result, read: shown };
+    return { ...none, written, conflicts, tableTypes, pending, result, read: shown };
   }
 
   /** The plan of an extension for its settings, read and checked: what it does is what it announced. */
@@ -1275,6 +1318,10 @@ export class ProjectExtensionsService {
       ),
       ...permissionProblems(read.data, extension, `plans/${key}.json`),
     ];
+    // Its files are read once the plan itself holds: none of them is there twice.
+    if (planProblems.length === 0) {
+      planProblems.push(...startProblems(read.data, (path) => readExtensionFile(installed, path)));
+    }
     if (planProblems.length > 0) {
       throw new ExtensionNotAdded(
         messageText({ code: "brokenPlan", extension: extension.name }),
@@ -1539,7 +1586,7 @@ export class ProjectExtensionsService {
       ...slugs.flatMap((slug) =>
         (lock.kept?.[slug]?.tables ?? []).map((table) => keptPath(slug, table.file)),
       ),
-      ...[...sdkFiles().map((file) => file.path), ...FORMER_RUNTIME_FILES].map(
+      ...[...sdkFiles().map((file) => file.path), ...FORMER_RUNTIME_FILES, RUNTIME_TURBO].map(
         (path) => `${SDK_FOLDER}/${path}`,
       ),
       ...[...folders].flatMap((folder) =>

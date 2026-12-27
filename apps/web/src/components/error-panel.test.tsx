@@ -64,15 +64,13 @@ describe("the reading of a stack", () => {
     ]);
   });
 
-  it("takes linear time on a line made to make an expression backtrack", () => {
+  it("does not parse a line made to make an expression backtrack: it is cut, and names no file", () => {
     // A message the engine keeps whole in the stack, which looks like a frame: « at x ( ( ( … ».
-    const stack = `Error: boom\n    at x ${" (".repeat(30_000)}`;
-    const started = performance.now();
+    // Not timed: past its first 1000 characters, no expression that looks for a place reads it.
+    const { frames } = parseStack(`Error: boom\n    at x ${" (".repeat(30_000)}:1:1)`);
 
-    const { frames } = parseStack(stack);
-
-    expect(performance.now() - started).toBeLessThan(50);
-    expect(frames).toHaveLength(1);
+    expect(frames).toEqual([expect.objectContaining({ file: null, line: null, column: null })]);
+    expect(frames[0]!.fn).toBe(`x ${" (".repeat(499)}…`);
   });
 
   it("reads no more of a stack than its first 64 000 characters", () => {

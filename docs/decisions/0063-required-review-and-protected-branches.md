@@ -63,6 +63,11 @@ reviews made on the owner's machine can come from another account, `eunbi-the-fe
 - An approved pull request from a fork waits for the next push to `dev` to get its status. Running the
   last `Review` run of `dev` again gives it at once.
   If it is refused while it is in the queue, it must be taken out by hand: its run cannot write there.
+- The workflows share one quota of the API, 5,000 requests an hour. Out of it, the run waits for its
+  return, up to an hour, and writes nothing meanwhile, nor from what it read before the wait: the pull request stays blocked, then gets its
+  verdict without anyone running the job again (27 December 2026). The status of the Roadmap
+  project (`scripts/project-status.ts`) used most of it, one request per epic and feature at each run: it now
+  reads the sub-issues with the items of the project.
 - The rules live in the settings of GitHub, not in the repository: changing them leaves no commit.
 - The changelog of a release reaches `dev` through a pull request
   ([ADR 0065](0065-changelog-by-pull-request.md)), which needs an approval as any other.

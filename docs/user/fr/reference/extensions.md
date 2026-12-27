@@ -64,6 +64,7 @@ La même extension, avec des fonctions qui disent d'abord leur nom et donnent le
 | `table(nom, colonnes)`                            | `@neithly-com/sdk/table` | `defineTable`                                                                           |
 | `secret(colonne)`                                 | `@neithly-com/sdk/table` | `privateColumn`                                                                         |
 | `event(nom, contenu)`                             | `@neithly-com/sdk`       | Un événement, dans un fichier `*.event.ts` : voir plus bas                              |
+| `workflow(nom, { on }, handler)`                  | `@neithly-com/sdk`       | Un workflow, dans un fichier `*.workflow.ts` : voir plus bas                            |
 | `toggle(nom)`, `choice(nom, [...])`               | `@neithly-com/sdk`       | `setting.boolean`, `setting.choice`                                                     |
 | `text(nom)`, `number(nom)`, `generated(nom)`      | `@neithly-com/sdk`       | `setting.string`, `setting.number`, `setting.secret` ; la variable est nommée pour vous |
 
@@ -102,6 +103,28 @@ export default route.get(
 - Une route écrite pour `user` demande toujours un utilisateur : ouverte à une clé à l'installation, elle répond 401.
 - `settings` contient aussi ce qui est gardé dans une variable. Une variable absente, ou un secret plus court que demandé, fait échouer l'appel qui la lit.
 - `access` vaut `public`, `key` ou `user`, jamais un rôle : vous ne pouvez pas connaître les rôles d'un projet. La personne qui installe l'extension peut en exiger un, route par route.
+
+## Tables du projet
+
+Une extension peut travailler sur des tables que le projet a déjà, comme ses clients, plutôt que sur une table à elle. Elle demande des colonnes sous ses propres noms :
+
+```ts
+// people.ts
+import { column, users } from "@neithly-com/sdk/table";
+import { boolean, text } from "drizzle-orm/pg-core";
+
+export const people = users.with({
+  email: column("E-mail", text(), { unique: true, ignoreCase: true }),
+  blocked: column("Blocked account", boolean(), { optional: true }),
+});
+```
+
+- La personne qui ajoute l'extension dit quelle table contient les utilisateurs, et quelle colonne répond à chaque demande. Une colonne ou une table qui manque peut être créée à ce moment-là.
+- Une nouvelle colonne est toujours facultative dans la base : la table peut avoir des lignes. Une valeur peut donc être `null`.
+- `people.find(db, { email })`, `people.list(db, { where, limit })` et `people.update(db, id, values)` lisent et écrivent avec vos noms. `people.has("blocked")` dit si une colonne facultative a été associée.
+- `people.link()` est la colonne d'une table à vous qui désigne une personne : ses lignes partent avec la personne.
+- `tableType("Groups", { unique: true, columns: { … } })`, seul dans `groups.type.ts`, apporte un type à vous. `unique: false` permet à plusieurs tables de l'avoir.
+- Les réponses sont dans `packages/db/src/table-types.ts` du projet. Retirer l'extension les enlève et laisse les colonnes.
 
 ## Événements
 
@@ -148,6 +171,39 @@ Le code du projet l'importe depuis la liste de ses extensions :
 ```ts
 import { stripePaymentReceivedEvent } from "#src/extensions";
 ```
+
+## Workflows
+
+Une extension apporte des workflows, que le moteur de l'application lance. Un workflow démarre sur un événement de l'extension, ou à une heure.
+
+```ts
+// src/thank-customer.workflow.ts
+import { workflow } from "@neithly-com/sdk";
+
+import paymentReceived from "./payment-received.event";
+import { sendReceipt } from "./receipts";
+
+export default workflow(
+  "Thank the customer",
+  { on: paymentReceived },
+  async ({ input, step, sleep }) => {
+    await step("Send the receipt", () => sendReceipt(input.orderId), { attempts: 3 });
+    await sleep("7d");
+  },
+);
+```
+
+> Elle demande `"engines": { "neithly-studio": ">=2026.12.27" }`, et liste ses workflows dans `permissions.workflows` : `["thank-customer"]`.
+
+- À la place de `on`, `{ every: "day at 8:00", timezone: "Europe/Paris" }` le démarre à une heure, en UTC sans `timezone`. Aussi `"minute"`, `"15 minutes"` (un diviseur de 60), `"hour"`, `"monday at 8:00"` et `"month on 1 at 8:00"`.
+- Un workflow qui démarre à une heure démarre tout seul une fois l'application déployée : la fenêtre qui ajoute l'extension le dit.
+- Après un redémarrage, le code repart du début et passe les étapes déjà faites. Ce qui agit à l'extérieur va dans une `step`, les [services du projet](extensions.md#services-du-projet) compris, et `db` aussi, qui lève une erreur ailleurs.
+- Le travail d'une étape reçoit `idempotencyKey`, la même à chaque essai : donnez-la au service que vous appelez.
+- Une étape est connue par son nom. Pour changer ce nom dans une nouvelle version, gardez l'ancienne clé à côté : `{ key: "send-the-receipt" }`.
+- `extension check` compare avec la version d'avant, lue dans votre historique git : il dit quelles étapes ont changé de clé, et la `key` à garder.
+- Vous n'écrivez aucune version : un run finit avec le code avec lequel il a démarré, même si l'extension est mise à jour entre-temps.
+- Le fichier d'un workflow fait 100 Ko au plus.
+- L'application a besoin du moteur de workflows : l'installation le dit quand elle ne l'a pas.
 
 ## Services du projet
 

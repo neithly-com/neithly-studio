@@ -11,6 +11,7 @@ import { BranchProtectionService } from "#src/projects/branches/branch-protectio
 import { BranchesService } from "#src/projects/branches/branches.service";
 import { DraftCommitChecks } from "#src/projects/branches/draft-commit-checks.service";
 import { DraftMigrationsService } from "#src/projects/branches/draft-migrations.service";
+import { DraftMovesService } from "#src/projects/branches/draft-moves.service";
 import { DraftsController } from "#src/projects/branches/drafts.controller";
 import { DraftsService } from "#src/projects/branches/drafts.service";
 import { ExtensionDocumentsService } from "#src/projects/branches/extension-documents.service";
@@ -53,6 +54,7 @@ import { ExecutorClient } from "#src/projects/repository/executor-client";
 import { Formatter } from "#src/projects/repository/formatter";
 import { KeyVault } from "#src/projects/repository/key-vault";
 import { LanguageServerRelay } from "#src/projects/repository/language-server.relay";
+import { RemoteAddresses } from "#src/projects/repository/remote-addresses";
 import { HostClient } from "#src/projects/repository/repository-hosts";
 import { RepositoryController } from "#src/projects/repository/repository.controller";
 import { RepositoryService } from "#src/projects/repository/repository.service";
@@ -105,12 +107,14 @@ import { ViewsController } from "#src/projects/views.controller";
     Formatter,
     RepositoryService,
     HostClient,
+    RemoteAddresses,
     BranchProtectionService,
     BranchCommits,
     BranchesService,
     BranchMergesService,
     ToolCodeService,
     DraftCommitChecks,
+    DraftMovesService,
     DraftMigrationsService,
     DraftsService,
     ExtensionScreensService,

@@ -1,0 +1,57 @@
+import { takenOtherwise } from "./source-tokens";
+import { callsOf, type filesRead, targetOf, type targetsIn } from "./table-needs";
+
+// What a file asks of the tables in a way the tool does not read (ADR 0100): refused where the
+// extension is built, since the project would be asked nothing and the code fail as it runs.
+
+const TABLE_SDK = /^"(?:@neithly-com\/sdk|@repo\/extension-sdk)\/table"$/;
+
+type Read = ReturnType<typeof filesRead>[number];
+
+/** Where a name of the SDK is used otherwise than in the calls read: handed on, kept, renamed. */
+function usedOtherwise(tokens: readonly string[], name: string | undefined, method?: string) {
+  const read = new Set(callsOf(tokens, name, method).map(({ at }) => at));
+  return tokens.some(
+    (token, at) =>
+      token === name &&
+      !read.has(at) &&
+      // `row.users`, `{ users: … }`: not the one of the SDK.
+      tokens[at - 1] !== "." &&
+      tokens[at + 1] !== ":",
+  );
+}
+
+/** The names a table points at a row by, which the file that makes them does not give it. */
+const lostTargets = ({ file, names, rest }: Read, targets: ReturnType<typeof targetsIn>) =>
+  [...names]
+    .filter(
+      ([name, from]) =>
+        /^"\.\.?\//.test(from) &&
+        callsOf(rest, name, "link").length > 0 &&
+        !targets.has(targetOf(file, name, from)),
+    )
+    .map(([name]) => name);
+
+/** What could not be read of a file, one line each. */
+export function unreadAsks(read: Read, targets: ReturnType<typeof targetsIn>): string[] {
+  const { file, tokens, rest, sdk } = read;
+  const problems: string[] = [];
+  if (takenOtherwise(tokens, TABLE_SDK, ["users", "tableType"])) {
+    problems.push(
+      `${file}: it takes the SDK of tables whole or hands it on; write import { users } from "@neithly-com/sdk/table" in each file that uses it`,
+    );
+  }
+  if (usedOtherwise(rest, sdk.users, "with") || usedOtherwise(rest, sdk.tableType)) {
+    problems.push(
+      `${file}: users and tableType are only called where they are imported, as users.with({ … }) and tableType("Groups", { … }), with no type between < and >`,
+    );
+  }
+  if (file.endsWith(".table.ts")) {
+    for (const name of lostTargets(read, targets)) {
+      problems.push(
+        `${file}: import ${name} from the file that makes it, not from one that hands it on`,
+      );
+    }
+  }
+  return problems;
+}

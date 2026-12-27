@@ -1,8 +1,7 @@
 # 0097. Events and workflows brought by an extension
 
-Date: 26 December 2026. Status: accepted, steps 1 (events, #1938) and 2 (workflows,
-#1939) built but for the lines of the preview, step 3 (#1940) built. The point
-`workflow.definitions@1` is declared with those lines (task #1856, feature #1849).
+Date: 26 December 2026. Status: accepted, built: events (#1938), workflows
+(#1939), updates and removals (#1940) (task #1856, feature #1849).
 
 The owner approved the writing on the author's side on 25 December 2026, and the diagram below on
 26 December 2026. This record lifts the refusal of the
@@ -279,9 +278,8 @@ Each is a pull request, once #1851 and #1852 are in `dev`:
 1. **Events**: the point, `emit` in routes and nodes, the constants, the triggers of the editor, and at an update the
    refusal of a breaking shape and the events kept.
 2. **Reading and running workflows**: `on` and `every`, the keys of the steps, the preview (mockup first for its new
-   lines). Tested in a generated project whose process is killed during a step and during a sleep. The tool does
-   not declare `workflow.definitions@1` yet, so every install of one is still refused, a plan written by hand
-   included.
+   lines). Tested in a generated project whose process is killed during a step and during a sleep. The tool
+   declares `workflow.definitions@1` last, with the lines of the preview.
 3. **Updates and removals**: versions, kept code, `check` against the last version published. Tested in a
    generated project updated while a run waits, then without the extension and with it again. The point is
    declared with the lines of the preview of step 2: nothing that starts by itself is installed before the

@@ -34,6 +34,15 @@ const withOperation = (operation: unknown) => ({
 });
 
 describe("the plan of an extension", () => {
+  it("holds a thousand operations at most", () => {
+    const of = (length: number) => ({
+      ...basicAuth,
+      operations: Array.from({ length }, () => basicAuth.operations[0]),
+    });
+    expect(planSchema.safeParse(of(1000)).success).toBe(true);
+    expect(planSchema.safeParse(of(1001)).success).toBe(false);
+  });
+
   it("is read when its shape is right, and has no problem", () => {
     const plan = planSchema.parse(basicAuth);
     expect(problemsOfPlan(plan, "basic-auth")).toEqual([]);
