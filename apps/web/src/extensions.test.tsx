@@ -2755,6 +2755,7 @@ describe("adding a module to a project", () => {
     await dialog
       .getByRole("textbox", { name: "Fenêtre en secondes pour POST /auth/login" })
       .fill("60");
+    await dialog.getByLabelText("Accès").first().selectOptions("Personne : fermée");
     await dialog.getByRole("button", { name: "Enregistrer en brouillons" }).click();
 
     await expect
@@ -2764,7 +2765,11 @@ describe("adding a module to a project", () => {
       {
         branch: "main",
         overrides: {
-          "POST /auth/login": { path: "/login", rateLimit: { requests: 3, seconds: 60 } },
+          "POST /auth/login": {
+            path: "/login",
+            access: "closed",
+            rateLimit: { requests: 3, seconds: 60 },
+          },
           "GET /auth/me": { access: "key" },
         },
       },

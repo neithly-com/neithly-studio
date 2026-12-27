@@ -12,7 +12,7 @@ import {
 import type { ApplicationConfig } from "@nestjs/core";
 import { defer, isObservable, lastValueFrom, mergeAll } from "rxjs";
 
-import type { RouteResult } from "../route/define-route";
+import type { ProjectAccess, RouteResult } from "../route/define-route";
 import { errorBody } from "../route/error";
 
 /**
@@ -86,7 +86,7 @@ export type ExtensionRouteInfo = {
   extension: string;
   method: string;
   path: string;
-  access: "public" | "user" | "key" | { role: string };
+  access: ProjectAccess;
 };
 
 /** A handler for the guards to read the route on: one per route, since the metadata is its own. */

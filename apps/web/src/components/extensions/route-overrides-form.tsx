@@ -43,7 +43,7 @@ function overrideOf(row: Row): Override {
   const override: Override = {};
   if (row.path.trim() !== "") override.path = row.path.trim();
   if (row.access.startsWith("role:")) override.access = { role: row.access.slice(5) };
-  else if (row.access !== "") override.access = row.access as "public" | "key" | "user";
+  else if (row.access !== "") override.access = row.access as "public" | "key" | "user" | "closed";
   if (row.requests !== "" && row.seconds !== "") {
     override.rateLimit = { requests: Number(row.requests), seconds: Number(row.seconds) };
   }
@@ -173,6 +173,7 @@ export function RouteOverridesForm({
                   <option value="public">{t("routes.accessPublic")}</option>
                   <option value="key">{t("routes.accessKey")}</option>
                   <option value="user">{t("routes.accessUser")}</option>
+                  <option value="closed">{t("routes.accessClosed")}</option>
                   {row.access.startsWith("role:") && (
                     <option value={row.access}>{row.access.slice(5)}</option>
                   )}

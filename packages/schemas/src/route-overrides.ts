@@ -11,7 +11,7 @@ export const routeOverrideSchema = z.object({
     .optional(),
   access: z
     .union([
-      z.enum(["public", "key", "user"]),
+      z.enum(["public", "key", "user", "closed"]),
       z.object({
         role: z
           .string()
@@ -48,7 +48,9 @@ export const droppedRoutesSchema = z.array(
     name: z.string(),
     /** `METHOD /path`, as the version installed says it. */
     route: z.string(),
-    access: z.union([z.enum(["public", "key", "user"]), z.object({ role: z.string() })]).optional(),
+    access: z
+      .union([z.enum(["public", "key", "user", "closed"]), z.object({ role: z.string() })])
+      .optional(),
     /** Null when the project had taken the limit away. */
     rateLimit: z.object({ requests: z.number(), seconds: z.number() }).nullable().optional(),
   }),

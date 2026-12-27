@@ -344,6 +344,7 @@
     "accessPublic": "Tout le monde",
     "accessKey": "La clé de l'API",
     "accessUser": "Un utilisateur connecté",
+    "accessClosed": "Personne : fermée",
     "rateLimit": "Limite de débit",
     "requests": "Requêtes permises pour {{route}}",
     "seconds": "Fenêtre en secondes pour {{route}}",

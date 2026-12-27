@@ -324,6 +324,7 @@
     "accessPublic": "Anyone",
     "accessKey": "The key of the API",
     "accessUser": "A user signed in",
+    "accessClosed": "Nobody: closed",
     "rateLimit": "Rate limit",
     "requests": "Requests allowed for {{route}}",
     "seconds": "Window in seconds for {{route}}",
