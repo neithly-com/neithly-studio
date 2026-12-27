@@ -121,7 +121,7 @@
     "failed": "The list could not be read."
   },
   "usedBy": {
-    "none": "No use found by the tool",
+    "none": "What uses {{name}}: nothing found",
     "kind": {
       "route": "Route",
       "workflow": "Workflow",
@@ -129,10 +129,18 @@
       "schedule": "Scheduled start",
       "code": "Code"
     },
-    "kindFiles_one": "{{kind}} · {{count}} file",
-    "kindFiles_other": "{{kind}} · {{count}} files",
-    "others_one": "and {{count}} other",
-    "others_other": "and {{count}} others",
-    "hint": "Hover an icon to list the files, the first ones only."
+    "title": "What uses",
+    "open": "What uses {{name}}",
+    "nothing": "The tool found nothing that asks for it in the code of {{branch}}. It does not read every file, so a use may exist elsewhere.",
+    "hint": "Everything that asks for it in the code of {{branch}}.",
+    "close": "Close",
+    "nothingYet": "Nothing yet"
+  },
+  "row": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit {{name}}",
+    "remove": "Remove {{name}}",
+    "actions": "Actions"
   }
 }

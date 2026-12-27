@@ -101,7 +101,19 @@ export type GridRows = ProjectTables | ListRef<Named>;
 /** Under the title of each row: the non-empty values at these paths of the row, joined by « · ». */
 export type RowSubtitle = readonly { path: string; text?: string }[];
 
-function rowsOf(rows: GridRows, subtitle?: RowSubtitle) {
+/**
+ * Rows of a list that the table itself changes (Named permissions): `fields` are drawn after the
+ * title, with their paths inside the row (`row.table`); a pencil turns them into inputs, `add`
+ * opens an empty row, `removable` puts a trash on each row.
+ */
+export type RowEditing = {
+  fields?: readonly Part[];
+  add?: { label: string; default: unknown };
+  removable?: boolean;
+  editable?: boolean;
+};
+
+function rowsOf(rows: GridRows, subtitle?: RowSubtitle, editing?: RowEditing) {
   if ("tool" in rows) return { tool: rows.tool, extensionTables: rows.extensionTables };
   return {
     document: rows[DOCUMENT].file,
@@ -109,6 +121,10 @@ function rowsOf(rows: GridRows, subtitle?: RowSubtitle) {
     key: "id",
     title: "name",
     ...(subtitle === undefined ? {} : { subtitle }),
+    ...(editing?.fields === undefined ? {} : { fields: editing.fields }),
+    ...(editing?.add === undefined ? {} : { add: editing.add }),
+    ...(editing?.removable ? { removable: true } : {}),
+    ...(editing?.editable ? { editable: true } : {}),
   };
 }
 
@@ -117,12 +133,13 @@ function table(
   columns: readonly Part[],
   more: object,
   subtitle?: RowSubtitle,
+  editing?: RowEditing,
 ): Part {
   const documents = "tool" in rows ? [] : [rows[DOCUMENT]];
   return made(
-    { type: "table", rows: rowsOf(rows, subtitle), search: false, columns, ...more },
+    { type: "table", rows: rowsOf(rows, subtitle, editing), search: false, columns, ...more },
     documents,
-    columns,
+    [...columns, ...(editing?.fields ?? [])],
   );
 }
 
@@ -135,6 +152,8 @@ export type GridOptions = {
   rowSubtitle?: RowSubtitle;
   /** A last column, « Used by »: where the code of the app checks what each row names. */
   usedBy?: { title: string; tool: "permissions" };
+  /** For rows that are a list of a document: their fields as columns, an add, a pencil, a trash. */
+  rowEditing?: RowEditing;
 };
 
 /** A grid of fields: a row for each table (or each row of a list), the given columns across. */
@@ -149,6 +168,7 @@ export function grid(rows: GridRows, options: GridOptions, columns: readonly Par
       ...(options.usedBy === undefined ? {} : { usedBy: options.usedBy }),
     },
     options.rowSubtitle,
+    options.rowEditing,
   );
 }
 

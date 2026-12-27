@@ -113,7 +113,13 @@ export function useTableData(component: TableComponent, where: Where, search: st
   const apps = new Set(uses.map((use) => /^apps\/([^/]+)\//.exec(use.path)?.[1])).size;
 
   const extensionTables = "tool" in component.rows && component.rows.extensionTables;
-  const allRows: { key: string; title: string; subtitle?: string }[] =
+  const allRows: {
+    key: string;
+    title: string;
+    subtitle?: string;
+    index?: number;
+    value?: unknown;
+  }[] =
     "tool" in component.rows
       ? (index.data?.elements ?? [])
           .flatMap((element) =>
@@ -129,7 +135,7 @@ export function useTableData(component: TableComponent, where: Where, search: st
       : (() => {
           const rule = component.rows;
           const found = readAt(valueRead(rule.extension, where, rule.document), rule.path);
-          return (Array.isArray(found) ? found : []).flatMap((row) => {
+          return (Array.isArray(found) ? found : []).flatMap((row, index) => {
             const key = readAt(row, rule.key);
             const title = readAt(row, rule.title);
             // One muted line under the title: what each path holds, said by its own text if any.
@@ -141,7 +147,7 @@ export function useTableData(component: TableComponent, where: Where, search: st
               })
               .join(" · ");
             return typeof key === "string" && typeof title === "string"
-              ? [{ key, title, subtitle }]
+              ? [{ key, title, subtitle, index, value: row }]
               : [];
           });
         })();

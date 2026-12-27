@@ -206,7 +206,7 @@ export function fill(template: string, vars: Vars) {
  * The tables of the project, or the columns of the one another field holds, as the tool knows its
  * code at the branch (changes included): the options of a `select` that names what the database has.
  */
-function useProjectNames(
+export function useProjectNames(
   where: Where,
   from: FieldComponent["from"],
   value: unknown,
