@@ -29,6 +29,7 @@ import {
 } from "#src/components/overview/run-charts";
 import type { UpState } from "#src/components/overview/tiles";
 import { Panel, PanelQuery } from "#src/components/panel";
+import { ReaderSaidLine } from "#src/components/reader-said-line";
 import { lookOf, StateDisc, type useEnvironmentHealth } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { Combobox } from "#src/components/ui/combobox";
@@ -49,7 +50,6 @@ import {
   workflowLink,
   workflowsLink,
 } from "#src/lib/links";
-import { readerSaid } from "#src/lib/reader-said";
 import { useCalls } from "#src/lib/runs/calls";
 import { useRunsOfTheDay } from "#src/lib/runs/day-stats";
 import { hiddenAmong, NONE_HIDDEN, statsWithout, useHiddenStats } from "#src/lib/runs/hidden-stats";
@@ -244,11 +244,7 @@ export function Applications({
                           (state.state !== "up" ? (
                             <>
                               {PROBLEM[state.state]}
-                              {state.message && readerSaid(state.message) !== undefined && (
-                                <span className="block text-xs wrap-anywhere">
-                                  {readerSaid(state.message)}
-                                </span>
-                              )}
+                              {state.message && <ReaderSaidLine message={state.message} />}
                             </>
                           ) : !servesAdmin(application) ? (
                             state.http ? (
