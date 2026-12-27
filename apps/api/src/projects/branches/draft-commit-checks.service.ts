@@ -36,7 +36,7 @@ export class DraftCommitChecks {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(ExecutorClient) private readonly executor: ExecutorClient,
-    @Inject(KeyWarnings) private readonly keyWarnings: KeyWarnings,
+    @Inject(KeyWarnings) readonly keyWarnings: KeyWarnings,
   ) {}
 
   /**

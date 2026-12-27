@@ -375,7 +375,8 @@ export class DevService {
    * « Redéployer »: Dev deployed again from the head of its branch, its job to follow. Held as a
    * commit is when the migration of the branch could not be written: whoever was told so may have
    * no other way to bring a fix to Dev, and asks for it `anyway`, « Déployer quand même ». An API
-   * key does not go past it: its deploy is held like any other, and says so.
+   * key does not go past it: asked after a deploy of this very commit was held, it is refused, and
+   * otherwise its deploy is held like any other.
    */
   async deployNow(
     projectId: string,
@@ -383,11 +384,15 @@ export class DevService {
     { anyway, viaKey }: { anyway: boolean; viaKey: boolean },
   ) {
     await devEnvironmentOf(this.db, projectId, environmentId);
+    if (viaKey && anyway) {
+      // Read before: the executor answers a deploy with its job queued, and holds it afterwards.
+      const { head, job } = await this.state(projectId, environmentId);
+      if (job?.held !== undefined && job.commit === head) {
+        this.keyWarnings.refuse("Not deployed", [{ kind: "migration_unwritten" }]);
+      }
+    }
     const job = await this.redeploy(projectId, { anyway: anyway && !viaKey });
     if (!job) throw missing("notDeployedByTool");
-    if (viaKey && anyway && job.held !== undefined) {
-      this.keyWarnings.refuse("Not deployed", [{ kind: "migration_unwritten" }]);
-    }
     return job;
   }
 

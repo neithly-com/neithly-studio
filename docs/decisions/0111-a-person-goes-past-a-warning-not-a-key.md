@@ -17,10 +17,11 @@ assistant should settle by itself what it can; what it cannot settle is a person
   uses: a script with a key is held as the MCP server is.
 - **What holds a key**:
   - a merge whose migrations may fail on the rows already there or lose data, or whose source has
-    checks that did not pass on the commit it takes; settling conflicts, for the migrations it brings
-    to the source;
-  - a commit of a possible secret, or of drafts whose checks did not pass as they are saved now;
+    checks that did not pass on the commit it takes;
+  - a commit of a possible secret, or of drafts whose checks did not pass: those it takes, as they are saved now;
   - a deploy of Dev held because the migration of its branch could not be written.
+- **Settling conflicts is not for a key**: it commits texts typed in the request, which no check has
+  read. The assistant writes the files as drafts instead.
 - **Checks that did not run are not a warning**: the answer is `checks_needed`, with the job when one
   runs already. The MCP server starts them, waits 40 s, and asks again.
 - **A warning is refused** with `confirmation_required` and the list of what holds it. The parameters
@@ -64,8 +65,9 @@ flowchart TB
 - A script that commits or merges with a key runs the checks first
   (`POST /projects/:id/repository/checks`) and waits for them.
 - An install that fails (the registry is down) holds a commit too: nothing says what the code is worth.
-- The checks are those of all the drafts of the branch. A commit of a part of them is held to the same
-  result, not to one of its own; the merge after it reads the checks of the commit.
+- The checks take `paths`, the drafts a commit will take. Which drafts each job read is kept in
+  memory: after a restart they run again.
+- Dev holds a deploy after it answered: a key learns it from the job, and only then may ask to go past.
 - The errors of the editor are found by the MCP server, not by the API: they stop its tools, not
   another client.
 - A commit made on the branch of Dev is deployed with its migration without a merge: the change of

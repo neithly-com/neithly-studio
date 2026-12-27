@@ -1060,6 +1060,8 @@ export const startChecksSchema = z.object({
    * (the owner, 2026-12-13). Not asked, or with no draft: the commit alone, as after a commit.
    */
   drafts: z.boolean().default(false),
+  /** Of the drafts, those a commit will take: all of them when left out. */
+  paths: z.array(repositoryPathSchema).min(1).max(1000).optional(),
 });
 export type StartChecks = z.output<typeof startChecksSchema>;
 

@@ -1,10 +1,20 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { type Db, draftsTable } from "@repo/db";
 import type { HeldWarning, Job } from "@repo/schemas";
-import { and, eq } from "drizzle-orm";
 
-import { DB } from "#src/database";
 import { ExecutorClient, ExecutorError } from "#src/projects/repository/executor-client";
+
+/** A draft as it was saved: saved again, it is another. */
+interface SavedDraft {
+  path: string;
+  updatedAt: Date;
+}
+
+/** The executor keeps 20 jobs a project: enough for those of many projects at work. */
+const MOST_JOBS = 5000;
+
+/** What tells a set of drafts from any other, whatever their order. */
+const setOf = (rows: readonly SavedDraft[]) =>
+  JSON.stringify(rows.map((row) => `${row.updatedAt.getTime()} ${row.path}`).toSorted());
 
 /** One warning in a sentence, for the script or the assistant that is refused. */
 function sayWarning(warning: HeldWarning) {
@@ -35,10 +45,22 @@ function sayWarning(warning: HeldWarning) {
  */
 @Injectable()
 export class KeyWarnings {
-  constructor(
-    @Inject(DB) private readonly db: Db,
-    @Inject(ExecutorClient) private readonly executor: ExecutorClient,
-  ) {}
+  constructor(@Inject(ExecutorClient) private readonly executor: ExecutorClient) {}
+
+  /**
+   * The drafts each job of checks read, in memory as the jobs of the executor are: a restart runs the
+   * checks again. The job itself only counts them, which two sets of drafts may share.
+   */
+  private readonly read = new Map<string, string>();
+
+  /** Keeps which drafts a job of checks reads, so that a commit of the same ones is known. */
+  remember(jobId: string, rows: readonly SavedDraft[]) {
+    this.read.set(jobId, setOf(rows));
+    for (const oldest of this.read.keys()) {
+      if (this.read.size <= MOST_JOBS) break;
+      this.read.delete(oldest);
+    }
+  }
 
   /** Refuses an action its warnings hold; `what` was not done, in a word or two. */
   refuse(what: string, warnings: HeldWarning[]) {
@@ -64,30 +86,19 @@ export class KeyWarnings {
   }
 
   /**
-   * The checks of the drafts of a branch over its head, all of them, as they are saved now. The
-   * rows about to be committed must be those the checks read: one saved again since is not.
+   * The checks of the very drafts a commit takes, over the head of their branch: not of others that
+   * the branch holds, which could make up for what these break.
    */
   async ofDrafts(
     projectId: string,
     branch: string,
-    { commit, rows }: { commit: string; rows: readonly { path: string; updatedAt: Date }[] },
+    { commit, rows }: { commit: string; rows: readonly SavedDraft[] },
   ) {
-    const saved = await this.db
-      .select({ path: draftsTable.path, updatedAt: draftsTable.updatedAt })
-      .from(draftsTable)
-      .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, branch)));
-    const times = new Map(saved.map((draft) => [draft.path, draft.updatedAt.getTime()]));
-    if (rows.some((row) => times.get(row.path) !== row.updatedAt.getTime())) {
-      throw new ExecutorError(409, "draft_changed", "A draft was saved again: read it first");
-    }
-    const savedAt = Math.max(...times.values());
+    const taken = setOf(rows);
     return this.ofChecks(
       projectId,
       branch,
-      (job) =>
-        job.drafts?.count === saved.length &&
-        Date.parse(job.drafts.savedAt) === savedAt &&
-        (job.commit === commit || waits(job)),
+      (job) => this.read.get(job.id) === taken && (job.commit === commit || waits(job)),
     );
   }
 

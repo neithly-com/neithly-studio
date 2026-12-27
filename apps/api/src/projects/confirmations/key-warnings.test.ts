@@ -41,10 +41,15 @@ describe("the warnings an API key meets", () => {
     });
 
   /** Runs the checks of a branch as the console asks them, and ends them as said. */
-  async function checked(branch: string, ended: Partial<Job> = {}, drafts = false) {
+  async function checked(
+    branch: string,
+    ended: Partial<Job> = {},
+    drafts = false,
+    paths?: string[],
+  ) {
     const { body } = await api()
       .post(`/projects/${id}/repository/checks`)
-      .send({ branch, drafts })
+      .send({ branch, drafts, paths })
       .expect(202);
     const job = executor.jobsOf.get(id)!.find((one) => one.id === body.id)!;
     Object.assign(job, { status: "passed", commit: head(branch), ...ended });
@@ -191,23 +196,22 @@ describe("the warnings an API key meets", () => {
       expect(body.problem).toBe("branch_moved");
     });
 
-    it("does not bring such migrations by settling conflicts either", async () => {
+    it("cannot be prepared by settling conflicts, whose texts no check has read", async () => {
       await change("dev", { "orders.md": "other\n" });
-      warnOf(LOSS);
       const settle = () =>
         api()
           .post(`/projects/${id}/branch-merges/conflicts?source=work&target=dev`)
           .send({
             expected: { source: head("work"), target: head("dev") },
-            files: [{ path: "orders.md", keep: "source" }],
+            files: [{ path: "orders.md", content: SECRET_LINE }],
           });
       const before = head("work");
       const key = asKey();
-      const { body } = await settle().expect(409);
-      expect(body.problem).toBe("confirmation_required");
+      await settle().expect(403);
       expect(head("work")).toBe(before);
       key.mockRestore();
-      expect((await settle()).body).not.toHaveProperty("problem");
+      await settle().expect(201);
+      expect(head("work")).not.toBe(before);
     });
   });
 
@@ -219,15 +223,36 @@ describe("the warnings an API key meets", () => {
       await commit(["a.md"]).expect(201);
     });
 
-    it("waits for new checks when a draft was saved since", async () => {
+    it("waits for new checks when a draft it takes was saved since", async () => {
       await save("a.md", "# A\n");
       await checked("work", {}, true);
-      await save("b.md", "# B\n");
+      await api()
+        .put(`/projects/${id}/repository/drafts`)
+        .send({
+          branch: "work",
+          path: "a.md",
+          content: "# A 2\n",
+          encoding: "utf-8",
+          base: head("work"),
+          baseSha: null,
+        })
+        .expect(200);
       const before = head("work");
       asKey();
       const { body } = await commit(["a.md"]).expect(409);
       expect(body.problem).toBe("checks_needed");
       expect(head("work")).toBe(before);
+    });
+
+    it("needs the checks of the drafts it takes, not of others beside them", async () => {
+      await save("a.md", "# A\n");
+      await save("b.md", "# B\n");
+      await checked("work", {}, true);
+      asKey();
+      expect((await commit(["a.md"]).expect(409)).body.problem).toBe("checks_needed");
+      await checked("work", {}, true, ["a.md"]);
+      expect(executor.checks.at(-1)!.drafts!.changes.map((one) => one.path)).toEqual(["a.md"]);
+      await commit(["a.md"]).expect(201);
     });
 
     it("says at once a secret and the checks that failed, whatever the caller accepts", async () => {
@@ -261,18 +286,16 @@ describe("the warnings an API key meets", () => {
       const dev = environments.find((one) => one.slug === "dev")!;
       return api().post(`/projects/${id}/environments/${dev.id}/dev/deploy`).send(body);
     };
-    /** The migration of the branch of Dev could not be written: its deploys are held. */
-    const hold = () => {
-      const deployDev = executor.deployDev.bind(executor);
-      vi.spyOn(executor, "deployDev").mockImplementation(async (project, input) => {
-        const made = await deployDev(project, input);
-        if (!input.anyway) Object.assign(made.job, { status: "failed", held: "migration" });
-        return made;
-      });
+    /** The latest deploy was held once it was answered, as the executor holds one. */
+    const hold = (commit: string) => {
+      const job = executor.jobsOf.get(id)!.find((one) => one.kind === "dev")!;
+      Object.assign(job, { status: "failed", held: "migration", commit });
     };
 
-    it("is held for a key that asks it anyway, and not for a person", async () => {
-      hold();
+    it("held on this commit stays so for a key that asks it anyway, and not for a person", async () => {
+      await deploy({});
+      hold(head("dev"));
+      const count = executor.deploysAnyway.length;
       const key = asKey();
       const refused = await deploy({ anyway: true });
       expect(refused.status).toBe(409);
@@ -280,10 +303,18 @@ describe("the warnings an API key meets", () => {
         problem: "confirmation_required",
         warnings: [{ kind: "migration_unwritten" }],
       });
-      expect(executor.deploysAnyway.at(-1)).toBe(false);
+      expect(executor.deploysAnyway).toHaveLength(count);
       key.mockRestore();
       expect((await deploy({ anyway: true })).status).toBe(202);
       expect(executor.deploysAnyway.at(-1)).toBe(true);
+    });
+
+    it("is made for a key, never past what holds it, once the branch moved", async () => {
+      await deploy({});
+      hold("f".repeat(40));
+      asKey();
+      expect((await deploy({ anyway: true })).status).toBe(202);
+      expect(executor.deploysAnyway.at(-1)).toBe(false);
     });
 
     it("is made for a key when nothing holds it", async () => {

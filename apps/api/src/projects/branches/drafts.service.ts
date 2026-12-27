@@ -267,7 +267,13 @@ export class DraftsService {
         updatedAt: draftsTable.updatedAt,
       })
       .from(draftsTable)
-      .where(and(eq(draftsTable.projectId, projectId), eq(draftsTable.branch, body.branch)));
+      .where(
+        and(
+          eq(draftsTable.projectId, projectId),
+          eq(draftsTable.branch, body.branch),
+          body.paths && inArray(draftsTable.path, body.paths),
+        ),
+      );
     if (rows.length === 0) return this.executor.startChecks(projectId, body.branch);
     // By code point, as git sorts paths, so the job lists them as the commit would.
     const sorted = rows.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
@@ -280,10 +286,12 @@ export class DraftsService {
       body.branch,
       sorted.map(({ path, content, encoding }) => ({ path, content, encoding })),
     );
-    return this.executor.startChecks(projectId, body.branch, {
+    const job = await this.executor.startChecks(projectId, body.branch, {
       savedAt: new Date(savedAt).toISOString(),
       changes,
     });
+    this.checks.keyWarnings.remember(job.id, rows);
+    return job;
   }
 
   /**

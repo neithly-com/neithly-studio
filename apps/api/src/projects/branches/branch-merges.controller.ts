@@ -143,8 +143,12 @@ export class BranchMergesController {
     return this.merges.conflict(projectId, source, target, path);
   }
 
-  /** Settles them all by a merge commit of `target` on `source`: the merge is then a fast-forward. */
+  /**
+   * Settles them all by a merge commit of `target` on `source`: the merge is then a fast-forward.
+   * Not for an API key (ADR 0111): the commit holds texts typed here, that no check has read.
+   */
   @Route.post("conflicts", {
+    noKeys: true,
     returns: { schema: resolvedConflictsSchema, id: "ResolvedConflicts" },
   })
   @OnTheMerges()
@@ -154,14 +158,7 @@ export class BranchMergesController {
     @Body({ schema: resolveConflictsSchema }) body: ResolveConflicts,
     @Req() request: SignedInRequest,
   ) {
-    return this.merges.resolve(
-      projectId,
-      source,
-      target,
-      body,
-      commitAuthorOf(request),
-      request.viaKey === true,
-    );
+    return this.merges.resolve(projectId, source, target, body, commitAuthorOf(request));
   }
 
   /** A fast-forward, else a merge commit; then the target pushed when there is a remote. */

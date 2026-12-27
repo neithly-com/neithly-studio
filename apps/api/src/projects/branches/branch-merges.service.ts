@@ -109,12 +109,10 @@ export class BranchMergesService {
    */
   private async migrationWarnings(
     projectId: string,
-    source: string,
     target: string,
     expected: { source: string; target: string | null },
-    compared?: BranchComparison,
+    comparison: BranchComparison,
   ): Promise<HeldWarning[]> {
-    const comparison = compared ?? (await this.executor.compare(projectId, source, target));
     if (comparison.source.head !== expected.source || comparison.target.head !== expected.target) {
       throw new ExecutorError(409, "branch_moved", "A branch moved since: compare them again");
     }
@@ -150,19 +148,9 @@ export class BranchMergesService {
     target: string,
     body: z.output<typeof resolveConflictsSchema>,
     author: CommitAuthor,
-    viaKey = false,
   ) {
     await this.repositories.existing(projectId);
     await this.branchCommits.refuseProtected(projectId, source);
-    // It merges the target into the source: what the target brings there is held as any merge is.
-    if (viaKey) {
-      const { expected } = body;
-      const heads = { source: expected.target, target: expected.source };
-      this.keyWarnings.refuse(
-        "Conflicts not settled",
-        await this.migrationWarnings(projectId, target, source, heads),
-      );
-    }
     const marked = body.files.filter(
       (file) => "content" in file && hasConflictMarks(file.content, source, target),
     );
@@ -222,7 +210,7 @@ export class BranchMergesService {
     if (viaKey) {
       const { expected } = body;
       this.keyWarnings.refuse("Not merged", [
-        ...(await this.migrationWarnings(projectId, source, target, expected, comparison)),
+        ...(await this.migrationWarnings(projectId, target, expected, comparison)),
         ...(await this.keyWarnings.ofCommit(projectId, source, expected.source)),
       ]);
     }
