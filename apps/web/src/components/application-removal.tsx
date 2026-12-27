@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { deleteApplication } from "#src/api/generated/api";
 import type { Application, ApplicationsRead, Project } from "#src/api/generated/api.schemas";
 import { ConfirmDeletion } from "#src/components/confirm-deletion";
+import { applicationDeletionLines } from "#src/components/deletion-lines";
 import type { WriteProject } from "#src/components/project-writes";
 import { RemoveApplication } from "#src/components/remove-application";
 import { statusOf } from "#src/lib/api-error";
@@ -63,9 +64,7 @@ export function FolderState({
               branch: read?.branch ?? t("common:defaultBranch"),
               dev: read?.devBranch,
             })
-          : t("applications.unrecognised", {
-              reason: t(`applications.reason.${reason}`),
-            })}
+          : t("applications.unrecognised", { reason: t(`applications.reason.${reason}`) })}
       </span>
     </span>
   );
@@ -115,41 +114,11 @@ export function ApplicationRemoval({
       triggerLabel={t("applications.deleteNamed", { name: application.name })}
       triggerVariant="ghost"
       focusAfter={focusAfter}
-      forgets={[
-        ...(environments.length > 0
-          ? [
-              {
-                name: t("applications.forgets.addresses.name", {
-                  count: environments.length,
-                }),
-                note: t("applications.forgets.addresses.note", {
-                  names: environments.map((environment) => environment.name).join(", "),
-                }),
-              },
-            ]
-          : []),
-        ...(keys.length > 0
-          ? [
-              {
-                name: t("applications.forgets.keys.name", {
-                  count: keys.length,
-                }),
-              },
-            ]
-          : []),
-        {
-          name: t("applications.forgets.read.name"),
-          note: t("applications.forgets.read.note"),
-        },
-      ]}
-      keeps={{
-        name: t(
-          application.upcoming ? "applications.keepsUpcoming.name" : "applications.keeps.name",
-        ),
-        note: t(
-          application.upcoming ? "applications.keepsUpcoming.note" : "applications.keeps.note",
-        ),
-      }}
+      {...applicationDeletionLines(t, {
+        environments,
+        keys: keys.length,
+        upcoming: application.upcoming,
+      })}
       again={keys.length > 0 ? t("applications.again") : undefined}
       onDelete={async () => {
         await deleteApplication(project.id, application.id).catch((failed: unknown) => {

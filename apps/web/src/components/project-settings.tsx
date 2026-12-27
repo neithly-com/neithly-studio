@@ -12,6 +12,7 @@ import {
 import type { Project } from "#src/api/generated/api.schemas";
 import { AppearanceFields } from "#src/components/appearance-fields";
 import { ConfirmDeletion } from "#src/components/confirm-deletion";
+import { projectDeletionLines } from "#src/components/deletion-lines";
 import { ProjectServices } from "#src/components/extensions/services/project-services";
 import { FormError } from "#src/components/form";
 import { ProjectBannerField, ProjectIconImageField } from "#src/components/project-image-field";
@@ -68,6 +69,13 @@ export function ProjectSettings({
   const hasRepository = repository === undefined || repository.createdAt !== null;
   const onlyHere = repository !== undefined && hasRepository && repository.remote === null;
   const dev = project.environments.find((environment) => environment.deployedByTool);
+  const lines = projectDeletionLines(t, project, {
+    hasRepository,
+    remoteUrl: repository?.remote?.url,
+    onlyHere,
+    dev,
+    keys: keys.length,
+  });
   const general = (
     <>
       <NameSection project={project} write={write} />
@@ -92,85 +100,7 @@ export function ProjectSettings({
               kind="project"
               name={project.name}
               label={t("settings.delete")}
-              deletes={
-                hasRepository
-                  ? [
-                      repository?.remote
-                        ? t("settings.deletes.copy", {
-                            url: repository.remote.url,
-                            returnObjects: true,
-                          })
-                        : onlyHere
-                          ? t("settings.deletes.onlyRepository", {
-                              returnObjects: true,
-                            })
-                          : t("settings.deletes.repository", {
-                              returnObjects: true,
-                            }),
-                      t("settings.deletes.drafts", { returnObjects: true }),
-                      ...(dev
-                        ? [
-                            t("settings.deletes.dev", {
-                              name: dev.name,
-                              returnObjects: true,
-                            }),
-                          ]
-                        : []),
-                    ]
-                  : []
-              }
-              forgets={[
-                ...(project.environments.length > 0
-                  ? [
-                      {
-                        name: t("settings.forgets.environments.name", {
-                          count: project.environments.length,
-                        }),
-                        note: t("settings.forgets.environments.note", {
-                          names: project.environments
-                            .map((environment) => environment.name)
-                            .join(", "),
-                        }),
-                      },
-                    ]
-                  : []),
-                ...(keys.length > 0
-                  ? [
-                      {
-                        name: t("settings.forgets.keys.name", {
-                          count: keys.length,
-                        }),
-                      },
-                    ]
-                  : []),
-                ...(project.applications.length > 0
-                  ? [
-                      {
-                        name: t("settings.forgets.applications.name", {
-                          count: project.applications.length,
-                        }),
-                        note: t("settings.forgets.applications.note", {
-                          names: project.applications
-                            .map((application) => application.name)
-                            .join(", "),
-                        }),
-                      },
-                    ]
-                  : []),
-                {
-                  name: t("settings.forgets.read.name"),
-                  note: t("settings.forgets.read.note"),
-                },
-              ]}
-              keeps={{
-                name: t(hasRepository && dev ? "settings.keepsOthers.name" : "settings.keeps.name"),
-                note: [
-                  t(hasRepository && dev ? "settings.keepsOthers.note" : "settings.keeps.note"),
-                  onlyHere ? t("settings.downloadFirst") : undefined,
-                ]
-                  .filter(Boolean)
-                  .join(" "),
-              }}
+              {...lines}
               again={keys.length > 0 ? t("settings.again") : undefined}
               onDelete={async () => {
                 // Already gone (another tab): deleted all the same.
@@ -242,10 +172,7 @@ function NameSection({ project, write }: { project: Project; write: Write }) {
   const projects = useListProjects();
   const canWrite = useCanWrite();
   const [name, setName] = useState(project.name);
-  const [look, setLook] = useState({
-    icon: project.icon,
-    color: project.color,
-  });
+  const [look, setLook] = useState({ icon: project.icon, color: project.color });
   const [description, setDescription] = useState(project.description);
   const [tags, setTags] = useState<string[]>(project.tags);
   const [group, setGroup] = useState(project.group ?? "");

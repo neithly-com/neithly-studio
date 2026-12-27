@@ -38,12 +38,7 @@ const boutique: Project = {
           ...environment,
           deployments: [
             ...environment.deployments,
-            {
-              applicationId: SITE,
-              url: "http://localhost:5173",
-              connected: true,
-              keySetAt: null,
-            },
+            { applicationId: SITE, url: "http://localhost:5173", connected: true, keySetAt: null },
           ],
         }
       : environment,
@@ -94,9 +89,7 @@ describe("the banner and the icon of a project, from its settings (R40)", () => 
       }),
       // The bytes the address of the image gives: the page only needs it to answer.
       http.get("*/projects/:projectId/images/:kind", () =>
-        HttpResponse.arrayBuffer(PNG_BYTES.buffer, {
-          headers: { "content-type": "image/png" },
-        }),
+        HttpResponse.arrayBuffer(PNG_BYTES.buffer, { headers: { "content-type": "image/png" } }),
       ),
     );
     return sent;
@@ -116,10 +109,7 @@ describe("the banner and the icon of a project, from its settings (R40)", () => 
     expect(sent).toEqual([
       {
         kind: "banner",
-        body: {
-          contentType: "image/png",
-          data: btoa(String.fromCharCode(...PNG_BYTES)),
-        },
+        body: { contentType: "image/png", data: btoa(String.fromCharCode(...PNG_BYTES)) },
       },
     ]);
     // An image stands in for the colour: only its own actions remain.
@@ -159,9 +149,7 @@ describe("the banner and the icon of a project, from its settings (R40)", () => 
     const sent: unknown[] = [];
     let banner: Project["banner"] = null;
     worker.use(
-      getListProjectsMockHandler(() => ({
-        projects: [{ ...boutique, banner }],
-      })),
+      getListProjectsMockHandler(() => ({ projects: [{ ...boutique, banner }] })),
       getRenameProjectMockHandler(async ({ request }) => {
         const body = (await request.json()) as { banner: Project["banner"] };
         sent.push(body);
@@ -183,9 +171,7 @@ describe("the banner and the icon of a project, from its settings (R40)", () => 
 describe("the settings of a project", () => {
   it("shows its parts in tabs, the general one first, each at its own address", async () => {
     const screen = await renderApp(settings);
-    const tabs = screen.getByRole("tablist", {
-      name: "Parties des réglages du projet",
-    });
+    const tabs = screen.getByRole("tablist", { name: "Parties des réglages du projet" });
     await expect.element(tabs).toBeVisible();
     expect(
       tabs
@@ -329,9 +315,7 @@ describe("the settings of a project", () => {
   it("takes a project out of its group by choosing none", async () => {
     const sent: unknown[] = [];
     worker.use(
-      getListProjectsMockHandler({
-        projects: [{ ...boutique, group: "Clients" }],
-      }),
+      getListProjectsMockHandler({ projects: [{ ...boutique, group: "Clients" }] }),
       getRenameProjectMockHandler(async ({ request }) => {
         sent.push(await request.json());
         return { ...boutique, group: null };
@@ -359,9 +343,7 @@ describe("the settings of a project", () => {
       tags: ["client", "Interne"],
     };
     worker.use(
-      getListProjectsMockHandler({
-        projects: [{ ...boutique, tags: ["propre"] }, atelier],
-      }),
+      getListProjectsMockHandler({ projects: [{ ...boutique, tags: ["propre"] }, atelier] }),
       getRenameProjectMockHandler(async ({ request }) => {
         sent.push(await request.json());
         return { ...boutique, tags: ["propre", "client"] };
@@ -371,9 +353,7 @@ describe("the settings of a project", () => {
     const general = screen.getByRole("form", { name: "Projet" });
     const field = general.getByRole("combobox", { name: "Tags" });
     await field.click();
-    const list = general.getByRole("listbox", {
-      name: "Tags des autres projets",
-    });
+    const list = general.getByRole("listbox", { name: "Tags des autres projets" });
     // Those of the other projects only, not its own.
     await expect.element(list.getByRole("option", { name: "client" })).toBeVisible();
     await expect.element(list.getByRole("option", { name: "Interne" })).toBeVisible();
@@ -447,12 +427,7 @@ describe("the settings of a project", () => {
       getListProjectsMockHandler({
         projects: [
           boutique,
-          {
-            ...boutique,
-            id: "0198f0b2-0000-7000-8000-0000000000fe",
-            slug: "stock",
-            name: "Stock",
-          },
+          { ...boutique, id: "0198f0b2-0000-7000-8000-0000000000fe", slug: "stock", name: "Stock" },
         ],
       }),
     );
@@ -472,11 +447,7 @@ describe("the settings of a project", () => {
     worker.use(
       http.patch("*/projects/:projectId", () =>
         HttpResponse.json(
-          {
-            statusCode: 409,
-            problem: "project_name_unavailable",
-            message: "Taken",
-          },
+          { statusCode: 409, problem: "project_name_unavailable", message: "Taken" },
           { status: 409 },
         ),
       ),
@@ -625,9 +596,7 @@ describe("the settings of a project", () => {
     const screen = await renderApp(settings);
 
     await screen.getByRole("button", { name: "Supprimer le projet…" }).click();
-    const dialog = screen.getByRole("alertdialog", {
-      name: "Supprimer le projet Boutique ?",
-    });
+    const dialog = screen.getByRole("alertdialog", { name: "Supprimer le projet Boutique ?" });
     await expect.element(dialog.getByText("Ses 2 environnements")).toBeVisible();
     await expect.element(dialog.getByText("Local, Production")).toBeVisible();
     await expect.element(dialog.getByText("Ses 2 applications déclarées")).toBeVisible();
@@ -643,10 +612,7 @@ describe("the settings of a project", () => {
   });
 
   describe("the download of its code, where its deletion sends to", () => {
-    const branch = (name: string) => ({
-      name,
-      head: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b",
-    });
+    const branch = (name: string) => ({ name, head: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b" });
     const open = async (branches: string[]) => {
       worker.use(
         getListProjectsMockHandler({
@@ -670,10 +636,7 @@ describe("the settings of a project", () => {
         http.get("*/projects/:projectId/repository", () =>
           HttpResponse.json({
             ...localRepository,
-            workspace: {
-              defaultBranch: "main",
-              branches: branches.map(branch),
-            },
+            workspace: { defaultBranch: "main", branches: branches.map(branch) },
           }),
         ),
       );
@@ -683,9 +646,7 @@ describe("the settings of a project", () => {
     it("gives the branch Dev runs, beside the main one", async () => {
       const screen = await open(["main", "dev"]);
       await expect.element(screen.getByText("Branche principale : main")).toBeVisible();
-      const link = screen.getByRole("link", {
-        name: "Télécharger le code de dev",
-      });
+      const link = screen.getByRole("link", { name: "Télécharger le code de dev" });
       await expect.element(link).toHaveAttribute("download");
       const url = new URL(link.element().getAttribute("href")!, location.origin);
       expect(url.pathname).toMatch(/\/repository\/archive$/);
@@ -716,9 +677,7 @@ describe("the settings of a project", () => {
       );
       const screen = await renderApp(settings);
       await screen.getByRole("button", { name: "Supprimer le projet…" }).click();
-      return screen.getByRole("alertdialog", {
-        name: "Supprimer le projet Boutique ?",
-      });
+      return screen.getByRole("alertdialog", { name: "Supprimer le projet Boutique ?" });
     }
 
     it("says its repository lives only there, and that the base of Dev goes with its data", async () => {
@@ -753,11 +712,7 @@ describe("the settings of a project", () => {
     });
 
     it("erases nothing of a project with no repository, whose applications run elsewhere", async () => {
-      const dialog = await openDeletion({
-        ...localRepository,
-        createdAt: null,
-        workspace: null,
-      });
+      const dialog = await openDeletion({ ...localRepository, createdAt: null, workspace: null });
 
       await expect.element(dialog.getByText(/^Rien n'est supprimé/)).toBeVisible();
       await expect.element(dialog.getByText("Supprimé pour de bon")).not.toBeInTheDocument();
@@ -769,9 +724,7 @@ describe("the settings of a project", () => {
       const dialog = await openDeletion(localRepository);
 
       await expect.element(dialog.getByText(/téléchargez-le d'abord/)).toBeInTheDocument();
-      const title = dialog.getByRole("heading", {
-        name: "Supprimer le projet Boutique ?",
-      });
+      const title = dialog.getByRole("heading", { name: "Supprimer le projet Boutique ?" });
       await expect.element(title).toBeInViewport({ ratio: 1 });
       await expect
         .element(dialog.getByRole("button", { name: "Je veux supprimer Boutique" }))
@@ -912,9 +865,7 @@ describe("the settings of a project", () => {
       serveRepository();
       const screen = await renderApp(settings);
       await screen.getByRole("button", { name: "Nouvelle application" }).click();
-      const dialog = screen.getByRole("dialog", {
-        name: "Nouvelle application",
-      });
+      const dialog = screen.getByRole("dialog", { name: "Nouvelle application" });
 
       await dialog.getByRole("combobox", { name: "Type" }).fill("zzz");
       await expect.element(screen.getByText("Rien ne correspond à « zzz ».")).toBeVisible();
@@ -924,9 +875,7 @@ describe("the settings of a project", () => {
       const sent = serveRepository();
       const screen = await renderApp(settings);
       await screen.getByRole("button", { name: "Nouvelle application" }).click();
-      const dialog = screen.getByRole("dialog", {
-        name: "Nouvelle application",
-      });
+      const dialog = screen.getByRole("dialog", { name: "Nouvelle application" });
       const folder = dialog.getByRole("textbox", { name: /^Dossier/ });
 
       await dialog.getByRole("textbox", { name: "Nom" }).fill("Facturation");
@@ -951,9 +900,7 @@ describe("the settings of a project", () => {
         .toHaveValue("API (NestJS)");
       await folder.fill("billing");
       await dialog
-        .getByRole("button", {
-          name: "Revenir au dossier tiré du nom : apps/facturation",
-        })
+        .getByRole("button", { name: "Revenir au dossier tiré du nom : apps/facturation" })
         .click();
       await expect.element(folder).toHaveValue("facturation");
       await folder.fill("billing");
@@ -964,9 +911,7 @@ describe("the settings of a project", () => {
       await expect
         .poll(() => screen.router.state.location.pathname)
         .toBe("/projects/boutique/editor");
-      expect(screen.router.state.location.search).toEqual({
-        branch: "feature",
-      });
+      expect(screen.router.state.location.search).toEqual({ branch: "feature" });
       expect(sent).toEqual([
         {
           name: "Facturation",
@@ -983,9 +928,7 @@ describe("the settings of a project", () => {
       const sent = serveRepository();
       const screen = await renderApp(settings);
       await screen.getByRole("button", { name: "Nouvelle application" }).click();
-      const dialog = screen.getByRole("dialog", {
-        name: "Nouvelle application",
-      });
+      const dialog = screen.getByRole("dialog", { name: "Nouvelle application" });
 
       await dialog.getByRole("textbox", { name: "Nom" }).fill("Facturation");
       const type = dialog.getByRole("combobox", { name: "Type" });
@@ -1023,9 +966,7 @@ describe("the settings of a project", () => {
       );
       const screen = await renderApp(settings);
       await screen.getByRole("button", { name: "Nouvelle application" }).click();
-      const dialog = screen.getByRole("dialog", {
-        name: "Nouvelle application",
-      });
+      const dialog = screen.getByRole("dialog", { name: "Nouvelle application" });
       const folder = dialog.getByRole("textbox", { name: /^Dossier/ });
 
       await dialog.getByRole("textbox", { name: "Nom" }).fill("Facturation");
@@ -1075,9 +1016,7 @@ describe("the settings of a project", () => {
       worker.use(getListProjectsMockHandler({ projects: [locked(["main"])] }));
       const screen = await renderApp(settings);
       await screen.getByRole("button", { name: "Nouvelle application" }).click();
-      const dialog = screen.getByRole("dialog", {
-        name: "Nouvelle application",
-      });
+      const dialog = screen.getByRole("dialog", { name: "Nouvelle application" });
       const branch = dialog.getByRole("button", { name: "Branche" });
 
       await expect.element(branch).toHaveTextContent("feature");
@@ -1092,9 +1031,7 @@ describe("the settings of a project", () => {
       worker.use(getListProjectsMockHandler({ projects: [locked(["main", "feature"])] }));
       const screen = await renderApp(settings);
       await screen.getByRole("button", { name: "Nouvelle application" }).click();
-      const dialog = screen.getByRole("dialog", {
-        name: "Nouvelle application",
-      });
+      const dialog = screen.getByRole("dialog", { name: "Nouvelle application" });
 
       await expect
         .element(
@@ -1163,9 +1100,7 @@ describe("the repository of a project", () => {
     );
     const screen = await renderApp(repositoryTab);
     const section = screen.getByRole("region", { name: "Dépôt" });
-    const table = screen.getByRole("table", {
-      name: "Branches des environnements",
-    });
+    const table = screen.getByRole("table", { name: "Branches des environnements" });
     const productionRow = table.getByRole("row").filter({ hasText: "Production" });
     await expect.element(productionRow.getByText("main", { exact: true })).toBeVisible();
     await section.getByRole("textbox", { name: "Branche principale" }).fill("trunk");
@@ -1224,9 +1159,7 @@ describe("the repository of a project", () => {
       .fill("https://github.com/equipe/boutique.git");
     // The token is given once, in a dialog: the form says it is given, never what it is.
     await section.getByRole("button", { name: "Indiquer le jeton" }).click();
-    const dialog = screen.getByRole("dialog", {
-      name: "Indiquer le jeton d'accès",
-    });
+    const dialog = screen.getByRole("dialog", { name: "Indiquer le jeton d'accès" });
     await dialog.getByLabelText("Jeton d'accès").fill("ghp_a-token-3f9a");
     await dialog.getByRole("button", { name: "Valider" }).click();
     await expect.element(dialog).not.toBeInTheDocument();
@@ -1254,10 +1187,7 @@ describe("the repository of a project", () => {
       )
       .toBeVisible();
     expect(sent).toEqual([
-      {
-        url: "https://github.com/equipe/boutique.git",
-        token: "ghp_a-token-3f9a",
-      },
+      { url: "https://github.com/equipe/boutique.git", token: "ghp_a-token-3f9a" },
     ]);
   });
 
@@ -1266,11 +1196,7 @@ describe("the repository of a project", () => {
       repositoryOf(localRepository),
       http.put("*/projects/:projectId/repository/remote", () =>
         HttpResponse.json(
-          {
-            statusCode: 424,
-            problem: "remote_workflows",
-            message: "workflows",
-          },
+          { statusCode: 424, problem: "remote_workflows", message: "workflows" },
           { status: 424 },
         ),
       ),
@@ -1321,9 +1247,7 @@ describe("the repository of a project", () => {
     const screen = await renderApp(repositoryTab);
     const section = screen.getByRole("region", { name: "Dépôt" });
     await section.getByRole("button", { name: "Délier le dépôt" }).click();
-    const dialog = screen.getByRole("alertdialog", {
-      name: "Délier le dépôt ?",
-    });
+    const dialog = screen.getByRole("alertdialog", { name: "Délier le dépôt ?" });
     await dialog.getByRole("button", { name: "Annuler" }).click();
     await expect.element(dialog).not.toBeInTheDocument();
     expect(calls).toBe(0);
@@ -1338,11 +1262,7 @@ describe("the repository of a project", () => {
       repositoryOf(localRepository),
       http.put("*/projects/:projectId/repository/remote", () =>
         HttpResponse.json(
-          {
-            statusCode: 409,
-            problem: "remote_not_empty",
-            message: "not empty",
-          },
+          { statusCode: 409, problem: "remote_not_empty", message: "not empty" },
           { status: 409 },
         ),
       ),
@@ -1399,10 +1319,7 @@ describe("the repository of a project", () => {
     worker.use(
       repositoryOf({
         ...linkedRepository,
-        remote: {
-          ...linkedRepository.remote!,
-          host: { kind: "forgejo", chosen: false },
-        },
+        remote: { ...linkedRepository.remote!, host: { kind: "forgejo", chosen: false } },
       }),
     );
     const forgejo = await renderApp(repositoryTab);
@@ -1538,19 +1455,12 @@ describe("the repository of a project", () => {
         sent.push(body);
         return body.host === "auto"
           ? HttpResponse.json(
-              {
-                statusCode: 424,
-                problem: "remote_unreachable",
-                message: "unreachable",
-              },
+              { statusCode: 424, problem: "remote_unreachable", message: "unreachable" },
               { status: 424 },
             )
           : HttpResponse.json({
               ...linkedRepository,
-              remote: {
-                ...linkedRepository.remote!,
-                host: { kind: body.host, chosen: true },
-              },
+              remote: { ...linkedRepository.remote!, host: { kind: body.host, chosen: true } },
             });
       }),
     );
@@ -1592,10 +1502,7 @@ describe("the repository of a project", () => {
       http.put("*/projects/:projectId/repository/commit-convention", async ({ request }) => {
         const body = await request.json();
         sent.push(body);
-        return HttpResponse.json({
-          ...linkedRepository,
-          commitConvention: body,
-        });
+        return HttpResponse.json({ ...linkedRepository, commitConvention: body });
       }),
     );
     const screen = await renderApp(repositoryTab);
@@ -1634,10 +1541,7 @@ describe("the repository of a project", () => {
             defaultBranch: "main",
             branches: [
               ...linkedRepository.workspace!.branches,
-              {
-                name: "staging",
-                head: "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
-              },
+              { name: "staging", head: "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432" },
             ],
           },
         });
@@ -1682,9 +1586,7 @@ describe("the branches of the environments", () => {
       }),
     );
     const screen = await renderApp(repositoryTab);
-    const table = screen.getByRole("table", {
-      name: "Branches des environnements",
-    });
+    const table = screen.getByRole("table", { name: "Branches des environnements" });
     await expect.element(table.getByRole("row", { name: /Production main oui/ })).toBeVisible();
     await expect.element(table.getByRole("row", { name: /Local — non/ })).toBeVisible();
     await expect
@@ -1729,9 +1631,7 @@ describe("the branches of the environments", () => {
       }),
     );
     const screen = await renderApp(repositoryTab);
-    const table = screen.getByRole("table", {
-      name: "Branches des environnements",
-    });
+    const table = screen.getByRole("table", { name: "Branches des environnements" });
     const row = (name: string) => table.getByRole("row").filter({ hasText: name });
 
     await expect
@@ -1784,10 +1684,7 @@ describe("the branches of the environments", () => {
       ],
     };
     const branches = (...names: string[]) =>
-      names.map((name) => ({
-        name,
-        head: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b",
-      }));
+      names.map((name) => ({ name, head: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b" }));
     let repository: Repository = {
       ...localRepository,
       workspace: { defaultBranch: "main", branches: branches("main", "dev") },
@@ -1797,9 +1694,7 @@ describe("the branches of the environments", () => {
       http.get("*/projects/:projectId/repository", () => HttpResponse.json(repository)),
     );
     const screen = await renderApp(repositoryTab);
-    const table = screen.getByRole("table", {
-      name: "Branches des environnements",
-    });
+    const table = screen.getByRole("table", { name: "Branches des environnements" });
     const branchOf = (screen: { getByRole: typeof table.getByRole }, name: string) =>
       screen
         .getByRole("table", { name: "Branches des environnements" })
@@ -1826,11 +1721,7 @@ describe("the branches of the environments", () => {
     repository = { ...localRepository, workspace: null };
     const down = await renderApp(repositoryTab);
     await expect
-      .element(
-        down.getByText("Le serveur d'exécution ne répond pas", {
-          exact: false,
-        }),
-      )
+      .element(down.getByText("Le serveur d'exécution ne répond pas", { exact: false }))
       .toBeVisible();
     expect(down.getByText(/absente/).query()).toBeNull();
   });

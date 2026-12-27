@@ -54,12 +54,7 @@ const boutique: Project = {
           ...environment,
           deployments: [
             ...environment.deployments,
-            {
-              applicationId: SITE,
-              url: "http://localhost:5173",
-              connected: true,
-              keySetAt: null,
-            },
+            { applicationId: SITE, url: "http://localhost:5173", connected: true, keySetAt: null },
           ],
         }
       : environment,
@@ -287,10 +282,7 @@ describe("the page of an application", () => {
     worker.use(
       getListProjectsMockHandler(() => ({ projects: [renamed] })),
       getRenameApplicationMockHandler(async ({ request, params }) => {
-        const body = (await request.json()) as {
-          name: string;
-          group: string | null;
-        };
+        const body = (await request.json()) as { name: string; group: string | null };
         sent.push(body);
         const current = project.applications.find((one) => one.id === params.applicationId)!;
         const next = { ...current, ...body };
@@ -324,19 +316,14 @@ describe("the page of an application", () => {
     const sent: unknown[] = [];
     worker.use(
       getRenameApplicationMockHandler(async ({ request }) => {
-        const body = (await request.json()) as {
-          name: string;
-          group: string | null;
-        };
+        const body = (await request.json()) as { name: string; group: string | null };
         sent.push(body);
         return { ...project.applications[0]!, ...body };
       }),
     );
     const screen = await renderApp(`${api}?tab=settings`);
     await pick(screen.getByRole("combobox", { name: "Groupe" }), "Nouveau groupe…");
-    const named = screen.getByRole("textbox", {
-      name: "Nom du nouveau groupe",
-    });
+    const named = screen.getByRole("textbox", { name: "Nom du nouveau groupe" });
     await expect.element(named).toHaveFocus();
     // Nothing is sent for a name left empty: the field closes.
     await userEvent.keyboard("{Enter}");
@@ -352,19 +339,11 @@ describe("the page of an application", () => {
   });
 
   it("deletes an application whose folder is gone in two steps from its tab of settings, then goes back to the project", async () => {
-    const gone = {
-      ...project.applications[0]!,
-      missingSince: "2026-12-07T10:00:00.000Z",
-    };
+    const gone = { ...project.applications[0]!, missingSince: "2026-12-07T10:00:00.000Z" };
     let deleted = 0;
     worker.use(
       getListProjectsMockHandler(() => ({
-        projects: [
-          {
-            ...project,
-            applications: [gone, ...project.applications.slice(1)],
-          },
-        ],
+        projects: [{ ...project, applications: [gone, ...project.applications.slice(1)] }],
       })),
       getReadApplicationsMockHandler({
         branch: "main",
@@ -398,24 +377,13 @@ describe("the page of an application", () => {
   });
 
   it("leaves to an admin the removal of an application that Production deploys", async () => {
-    const gone = {
-      ...project.applications[0]!,
-      missingSince: "2026-12-07T10:00:00.000Z",
-    };
+    const gone = { ...project.applications[0]!, missingSince: "2026-12-07T10:00:00.000Z" };
     worker.use(
       http.get("*/session", () =>
-        HttpResponse.json({
-          ...signedIn,
-          account: { ...signedIn.account, role: "developer" },
-        }),
+        HttpResponse.json({ ...signedIn, account: { ...signedIn.account, role: "developer" } }),
       ),
       getListProjectsMockHandler({
-        projects: [
-          {
-            ...project,
-            applications: [gone, ...project.applications.slice(1)],
-          },
-        ],
+        projects: [{ ...project, applications: [gone, ...project.applications.slice(1)] }],
       }),
       getReadApplicationsMockHandler({
         branch: "main",
@@ -435,27 +403,15 @@ describe("the page of an application", () => {
       )
       .toBeVisible();
     await expect
-      .element(
-        screen.getByRole("button", {
-          name: `Supprimer l'application ${gone.name}…`,
-        }),
-      )
+      .element(screen.getByRole("button", { name: `Supprimer l'application ${gone.name}…` }))
       .not.toBeInTheDocument();
   });
 
   it("says both branches when its folder is gone from that of Dev too (N3)", async () => {
-    const gone = {
-      ...project.applications[0]!,
-      missingSince: "2026-12-07T10:00:00.000Z",
-    };
+    const gone = { ...project.applications[0]!, missingSince: "2026-12-07T10:00:00.000Z" };
     worker.use(
       getListProjectsMockHandler({
-        projects: [
-          {
-            ...project,
-            applications: [gone, ...project.applications.slice(1)],
-          },
-        ],
+        projects: [{ ...project, applications: [gone, ...project.applications.slice(1)] }],
       }),
       getReadApplicationsMockHandler({
         branch: "main",
@@ -479,18 +435,10 @@ describe("the page of an application", () => {
   });
 
   it("says why a folder is no longer an application, and offers to delete it", async () => {
-    const gone = {
-      ...project.applications[0]!,
-      missingSince: "2026-12-07T10:00:00.000Z",
-    };
+    const gone = { ...project.applications[0]!, missingSince: "2026-12-07T10:00:00.000Z" };
     worker.use(
       getListProjectsMockHandler({
-        projects: [
-          {
-            ...project,
-            applications: [gone, ...project.applications.slice(1)],
-          },
-        ],
+        projects: [{ ...project, applications: [gone, ...project.applications.slice(1)] }],
       }),
       getReadApplicationsMockHandler({
         branch: "main",
@@ -508,11 +456,7 @@ describe("the page of an application", () => {
       .element(screen.getByText("Pas reconnue : Son package.json n'est pas un objet JSON."))
       .toBeVisible();
     await expect
-      .element(
-        screen.getByRole("button", {
-          name: `Supprimer l'application ${gone.name}…`,
-        }),
-      )
+      .element(screen.getByRole("button", { name: `Supprimer l'application ${gone.name}…` }))
       .toBeVisible();
   });
 
@@ -524,12 +468,7 @@ describe("the page of an application", () => {
     };
     worker.use(
       getListProjectsMockHandler({
-        projects: [
-          {
-            ...project,
-            applications: [upcoming, ...project.applications.slice(1)],
-          },
-        ],
+        projects: [{ ...project, applications: [upcoming, ...project.applications.slice(1)] }],
       }),
       getReadApplicationsMockHandler({
         branch: "main",
@@ -550,11 +489,7 @@ describe("the page of an application", () => {
         ),
       )
       .toBeVisible();
-    await screen
-      .getByRole("button", {
-        name: `Supprimer l'application ${upcoming.name}…`,
-      })
-      .click();
+    await screen.getByRole("button", { name: `Supprimer l'application ${upcoming.name}…` }).click();
     await expect
       .element(
         screen
@@ -628,18 +563,10 @@ describe("the page of an application", () => {
         }),
       ),
       http.post("*/projects/:projectId/repository/search", () =>
-        HttpResponse.json({
-          files: [],
-          truncated: false,
-          partial: false,
-          timedOut: false,
-        }),
+        HttpResponse.json({ files: [], truncated: false, partial: false, timedOut: false }),
       ),
       http.post("*/projects/:projectId/repository/drafts/delete", async ({ request }) => {
-        const body = (await request.json()) as {
-          path: string;
-          deletes: string[];
-        };
+        const body = (await request.json()) as { path: string; deletes: string[] };
         sent.push(body);
         deleted = [body.path, ...body.deletes];
         return HttpResponse.json({
@@ -651,9 +578,7 @@ describe("the page of an application", () => {
     );
     const screen = await renderApp(`${site}?tab=settings`);
     await screen.getByRole("button", { name: "Retirer l'application Site du code…" }).click();
-    const dialog = screen.getByRole("alertdialog", {
-      name: "Supprimer le dossier site ?",
-    });
+    const dialog = screen.getByRole("alertdialog", { name: "Supprimer le dossier site ?" });
     await expect
       .element(dialog.getByText(/^Ses 2 fichiers seront supprimés de dev au prochain commit/))
       .toBeVisible();
@@ -784,11 +709,7 @@ describe("the page of an application", () => {
                     {
                       version: 1,
                       // As the definition writes it: the route is the same.
-                      trigger: {
-                        type: "http",
-                        method: "POST",
-                        path: "/orders/:id/pay",
-                      },
+                      trigger: { type: "http", method: "POST", path: "/orders/:id/pay" },
                       emits: [],
                       waits: [],
                     },
@@ -821,9 +742,7 @@ describe("the page of an application", () => {
     await expect
       .element(section.getByRole("link", { name: "pay-order" }))
       .toHaveAttribute("href", "/projects/boutique/environments/local/workflows/pay-order");
-    const body = section.getByRole("region", {
-      name: "Corps de POST /orders/{id}/pay",
-    });
+    const body = section.getByRole("region", { name: "Corps de POST /orders/{id}/pay" });
     await expect.element(body.getByText('un de : "card", "transfer"')).toBeVisible();
     await expect.element(body.getByText("500 caractères au plus")).toBeVisible();
     await expect
@@ -957,11 +876,7 @@ describe("the page of an application", () => {
         "*/projects/:projectId/environments/:environmentId/applications/:applicationId/routes",
         () =>
           HttpResponse.json(
-            {
-              statusCode: 424,
-              problem: "outdated",
-              message: "serves no /swagger-json",
-            },
+            { statusCode: 424, problem: "outdated", message: "serves no /swagger-json" },
             { status: 424 },
           ),
       ),
@@ -1091,11 +1006,7 @@ describe("the page of an application", () => {
         () =>
           failing
             ? HttpResponse.json(
-                {
-                  statusCode: 424,
-                  problem: "unreachable",
-                  message: "did not answer",
-                },
+                { statusCode: 424, problem: "unreachable", message: "did not answer" },
                 { status: 424 },
               )
             : HttpResponse.json(apiRoutes),
@@ -1209,12 +1120,7 @@ describe("the page of an application", () => {
     const screen = await renderApp("/projects/boutique/environments/local/apps/nowhere");
 
     await expect
-      .element(
-        screen.getByRole("heading", {
-          name: "Application introuvable",
-          level: 1,
-        }),
-      )
+      .element(screen.getByRole("heading", { name: "Application introuvable", level: 1 }))
       .toBeVisible();
   });
 });
@@ -1242,13 +1148,7 @@ describe("the measures and the log of an API on its page", () => {
           cpu: [0.1],
           eventLoopP50: [1],
           eventLoopP99: [2],
-          current: {
-            rss: 180,
-            heapUsed: 60,
-            cpu: 0.1,
-            eventLoopP50: 1,
-            eventLoopP99: 2,
-          },
+          current: { rss: 180, heapUsed: 60, cpu: 0.1, eventLoopP50: 1, eventLoopP99: 2 },
         },
         routes: [
           {
@@ -1293,11 +1193,7 @@ describe("the measures and the log of an API on its page", () => {
       .element(screen.getByRole("tab", { name: "Monitoring" }))
       .toHaveAttribute("aria-selected", "true");
     await expect
-      .element(
-        section.getByRole("img", {
-          name: /^Mémoire, maintenant : Totale \(RSS\) 180 Mo/,
-        }),
-      )
+      .element(section.getByRole("img", { name: /^Mémoire, maintenant : Totale \(RSS\) 180 Mo/ }))
       .toBeVisible();
     await expect.element(section.getByRole("rowheader", { name: "POST /orders" })).toBeVisible();
     // Nothing to come any more: its resources are in their tabs.
