@@ -33,6 +33,7 @@
     "./messages": "./src/messages.ts",
     "./screens": "./src/screens.ts",
     "./services": "./src/services.ts",
+    "./sharing": "./src/sharing/index.ts",
     "./short-writing": "./src/short-writing.ts",
     "./starts": "./src/starts.ts",
     "./signature": "./src/signature.ts",

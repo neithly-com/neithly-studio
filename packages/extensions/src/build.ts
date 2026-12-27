@@ -14,6 +14,8 @@ import {
 } from "./plan";
 import { plannedWorkflows } from "./planned-workflows";
 import { sdkImportProblem, serviceAnswered, servicesAsked } from "./services";
+import { LINKS_FILE } from "./sharing/links";
+import { sharingProblems } from "./sharing/problems";
 import { providerName, withTablePrefix } from "./short-writing";
 import { nameProblems } from "./table-names";
 import { tableOperations } from "./table-operations";
@@ -75,6 +77,8 @@ const NOT_COPIED = [
   // The types of its author's editor: several extensions compile together in a project, and each
   // would say its own settings (ADR 0096).
   "neithly.d.ts",
+  // The tool writes its own in a project (ADR 0109).
+  LINKS_FILE,
 ];
 
 /** The values each plan setting takes: a boolean both, a choice each of its options. */
@@ -269,6 +273,8 @@ export function buildPlans(
       problems.push(`include: ${pattern} names no file of the extension`);
     }
   }
+
+  problems.push(...sharingProblems(definition.id, sources, files));
 
   const catalog = neededPackages(files["package.json"], problems);
   const plans = planCombinations(definition.settings).map((combination): BuiltPlan => {

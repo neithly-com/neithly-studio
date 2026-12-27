@@ -1,10 +1,12 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 
-import { type Change, planInstall, planRemove } from "@repo/extensions/apply";
+import { planInstall, planRemove } from "@repo/extensions/apply";
 import { buildPlans } from "@repo/extensions/build";
 import { extensionSchema } from "@repo/extensions/extension";
 import { runtimeFiles } from "@repo/extensions/runtime-files";
+
+import { fileOf, write } from "./check-files";
 
 const PLATFORM = resolve(import.meta.dirname, "../../..");
 const FIXTURES = resolve(import.meta.dirname, "../fixtures");
@@ -52,26 +54,6 @@ export const TEAMS = {
 /** The files of a witness extension, by their path in it. */
 export const witnessFile = (folder: string) => (path: string) =>
   readFileSync(join(FIXTURES, folder, path.replace(/^src\//, "")), "utf8");
-
-export const fileOf = (project: string) => (path: string) => {
-  const file = join(project, path);
-  return existsSync(file) ? readFileSync(file, "utf8") : undefined;
-};
-
-/** Writes the changes of an extension in `project`, and gives the files it wrote. */
-export function write(
-  project: string,
-  { changes, problems }: { changes: Change[]; problems: string[] },
-) {
-  if (problems.length > 0) throw new Error(`The witness extension: ${problems.join(", ")}`);
-  for (const { path, content } of changes) {
-    const file = join(project, path);
-    mkdirSync(dirname(file), { recursive: true });
-    if (content === null) rmSync(file, { force: true });
-    else writeFileSync(file, content);
-  }
-  return changes.filter((change) => change.content !== null).map((change) => change.path);
-}
 
 /** Adds a witness extension to applications of `project`, by what the tool uses for it. */
 export function addExtension(
