@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   ACTIONS_WIDTH,
   COLUMN_WIDTH,
-  FIRST_COLUMN,
+  USED_BY_WIDTH,
   LEADING_WIDTH,
 } from "#src/components/extension-screens/grid-size";
 import type { RowFields } from "#src/components/extension-screens/row-fields";
@@ -15,6 +15,7 @@ type LeadingFields = NonNullable<NonNullable<RowFields["rule"]>["fields"]>;
 /** The header row of the grid of fields: the title, the fields beside it, the columns, what ends the row. */
 export function GridHead({
   component,
+  first,
   leading,
   say,
   columns,
@@ -25,6 +26,8 @@ export function GridHead({
   virtual,
 }: {
   component: TableComponent;
+  /** The width of the first column in the windowed grid. */
+  first: number;
   leading: LeadingFields;
   say: ReturnType<typeof useTableData>["say"];
   columns: ReturnType<typeof useTableData>["columns"];
@@ -44,7 +47,7 @@ export function GridHead({
             "px-3 py-2 font-normal",
             virtual && "sticky top-0 left-0 z-30 bg-background",
           )}
-          style={virtual ? { width: FIRST_COLUMN } : undefined}
+          style={virtual ? { width: first } : undefined}
         >
           {component.rowTitle ? say(component.rowTitle) : null}
         </th>
@@ -66,6 +69,7 @@ export function GridHead({
               style={virtual ? { width: COLUMN_WIDTH } : undefined}
               className={cn(
                 "px-3 py-2 font-normal",
+                !virtual && "min-w-32",
                 virtual && "sticky top-0 z-20 bg-background",
                 column.startsGroup && "border-l",
               )}
@@ -85,7 +89,7 @@ export function GridHead({
         {component.usedBy && (
           <th
             className="border-l px-3 py-2 font-normal"
-            style={virtual ? { width: COLUMN_WIDTH } : undefined}
+            style={virtual ? { width: USED_BY_WIDTH } : undefined}
           >
             {say(component.usedBy.title)}
           </th>

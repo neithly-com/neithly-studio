@@ -9,7 +9,9 @@ import { useFrameRoom } from "#src/components/extension-screens/frame-room";
 import { GridHead } from "#src/components/extension-screens/grid-head";
 import {
   COLUMN_WIDTH,
+  FIRST_COLUMN,
   ROW_HEIGHT,
+  TITLE_WIDTH,
   tableWidth,
   VIRTUAL_FROM,
 } from "#src/components/extension-screens/grid-size";
@@ -48,6 +50,7 @@ export function FieldGrid({
   const leading = rule?.fields ?? [];
   const actions = rule !== undefined && (rule.editable || rule.removable);
   const { say, rows, columns } = data;
+  const first = rule ? TITLE_WIDTH : FIRST_COLUMN;
   const virtual = rows.length * columns.length >= VIRTUAL_FROM;
   const { frame, style } = useFrameRoom(virtual);
   // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual hands out functions by design; this component re-renders with the list it measures.
@@ -87,6 +90,7 @@ export function FieldGrid({
           virtual
             ? {
                 width: tableWidth({
+                  first,
                   leading: leading.length,
                   columns: columnsInView.getTotalSize(),
                   usedBy: component.usedBy !== undefined,
@@ -102,6 +106,7 @@ export function FieldGrid({
       >
         <GridHead
           component={component}
+          first={first}
           leading={leading}
           say={say}
           columns={columns}
@@ -139,7 +144,7 @@ export function FieldGrid({
                   scope="row"
                   className={cn(
                     "px-3 py-2 text-left font-mono font-normal [overflow-wrap:anywhere]",
-                    !virtual && "min-w-44",
+                    !virtual && (rule ? "min-w-64" : "min-w-44"),
                     virtual && "sticky left-0 z-10 border-b bg-background",
                   )}
                 >
