@@ -48,6 +48,7 @@ import { HostClient } from "#src/projects/repository/repository-hosts";
 import { RepositoryController } from "#src/projects/repository/repository.controller";
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { ToolCodeService } from "#src/projects/repository/tool-code.service";
+import { ViewsController } from "#src/projects/views.controller";
 
 /**
  * The projects of the platform, their applications and environments, where each environment
@@ -62,6 +63,7 @@ import { ToolCodeService } from "#src/projects/repository/tool-code.service";
     ExtensionScreensController,
     DraftsController,
     JobsController,
+    ViewsController,
     DevController,
     TestModeController,
     RunActionsController,

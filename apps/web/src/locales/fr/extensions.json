@@ -283,7 +283,8 @@
       "routes_many": "{{count}} routes",
       "routes_other": "{{count}} routes",
       "stay": "Vous pouvez rester sur la version actuelle : rien n'est écrit."
-    }
+    },
+    "baseExample": "Exemple : {{route}}"
   },
   "remove": {
     "open": "Retirer de {{project}}",

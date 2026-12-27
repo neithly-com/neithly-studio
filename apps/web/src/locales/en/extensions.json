@@ -264,7 +264,8 @@
       "routes_one": "{{count}} route",
       "routes_other": "{{count}} routes",
       "stay": "You can stay on the current version: nothing is written."
-    }
+    },
+    "baseExample": "Example: {{route}}"
   },
   "remove": {
     "open": "Remove from {{project}}",
