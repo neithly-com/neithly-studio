@@ -520,6 +520,7 @@
     "noExtension": "The branch has no extension {{key}}.",
     "sameObject": "The nodes of {{key}} and of {{other}} would both be called {{object}}.",
     "sameFunction": "{{file}} and {{other}} would both be called {{name}}.",
+    "reservedPath": "{{key}} would answer {{route}}, a reserved path of the project: give that route another path, or the extension a base address.",
     "routeTaken": "{{key}} and {{other}} would both answer {{route}}: give that route of {{other}} another path first.",
     "noAppModule": "apps/{{folder}} has no src/app.module.ts, which lists its extensions.",
     "noModuleImports": "{{path}} has no @Module({ imports: [...] }): add ExtensionsModule.forRoot(EXTENSIONS) to it by hand.",

@@ -75,6 +75,7 @@ describe("messages the console says in its own words (#1730)", () => {
     { code: "sameObject", key: "Some key", other: "Some other", object: "Some object" },
     { code: "sameFunction", file: "Some file", other: "Some other", name: "Basic Auth" },
     { code: "routeTaken", key: "Some key", other: "Some other", route: "GET /a" },
+    { code: "reservedPath", key: "Some key", route: "GET /health" },
     { code: "noAppModule", folder: "web" },
     { code: "noModuleImports", path: "apps/api/src/a.ts" },
     { code: "tableNotThere", path: "apps/api/src/a.ts", table: "posts_items" },

@@ -186,7 +186,7 @@ A tool older than `fields` refuses it at the type check of the project: an exten
 `event(name, content)` in a `*.event.ts` file is an event of the extension, and the `emit` a handler is given
 sends it to the engine of the application (ADR 0097), under the key of the extension and the name of
 the file: `acme--stripe.payment-received`. Only its own events: `emit` throws on another one. A test
-finds what was sent in the `emitted` of its context.
+finds what was sent in the `emitted` of its context, or in `app.events` of `testExtension`.
 
 ```ts
 import paymentReceived from "./payment-received.event";
@@ -311,9 +311,11 @@ const answer = await app.post("/auth/login", { email: "ada@example.com", passwor
 // answer.status is 401. `app.as({ id: "u1", roles: ["admin"] }).get("/admin")` calls as that user.
 ```
 
-The access, the rate limit (kept across the calls), the check of the input and of the output run as
-in an application. A secret the tool generates is there with a fixed value, and a variable is read
-from `env`. What the extension sends as events cannot be read yet (#1856).
+The access, the rate limit (kept across the calls) and the check of the input run as in an
+application; the `output` of a route is documentation and types there too, and is not checked at run
+time. A secret the tool generates is there with a fixed value, and a variable is read from `env`.
+What the extension sends as events is read in `app.events`, in order, with its content as the event
+says it.
 
 A route its settings leave out answers 404. Pass the same `RateLimiter` to several calls to see
 its rate limit at work.

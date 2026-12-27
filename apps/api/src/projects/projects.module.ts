@@ -44,8 +44,11 @@ import { EnvironmentStatsController } from "#src/projects/environments/environme
 import { EnvironmentTablesController } from "#src/projects/environments/environment-tables.controller";
 import { EnvironmentVariablesService } from "#src/projects/environments/environment-variables.service";
 import { HiddenStatsService } from "#src/projects/environments/hidden-stats.service";
-import { PeopleAccessController } from "#src/projects/environments/people-access.controller";
-import { PeopleAccessService } from "#src/projects/environments/people-access.service";
+import { PeopleAccessController } from "#src/projects/environments/people/people-access.controller";
+import { PeopleAccessService } from "#src/projects/environments/people/people-access.service";
+import { PeopleLog } from "#src/projects/environments/people/people-log";
+import { PersonExtensionsController } from "#src/projects/environments/people/person-extensions.controller";
+import { PersonExtensionsService } from "#src/projects/environments/people/person-extensions.service";
 import { RunActionsController } from "#src/projects/environments/run-actions.controller";
 import { SecretColumnsService } from "#src/projects/environments/secret-columns.service";
 import { TestModeController } from "#src/projects/environments/test-mode.controller";
@@ -101,6 +104,7 @@ import { ViewsController } from "#src/projects/views.controller";
     TestModeController,
     RunActionsController,
     PeopleAccessController,
+    PersonExtensionsController,
     BranchMergesController,
     PackagesController,
   ],
@@ -118,6 +122,8 @@ import { ViewsController } from "#src/projects/views.controller";
     EnvironmentVariablesService,
     SecretColumnsService,
     PeopleAccessService,
+    PeopleLog,
+    PersonExtensionsService,
     ExecutorClient,
     Formatter,
     RepositoryService,

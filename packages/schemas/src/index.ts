@@ -17,6 +17,7 @@ export {
   sayIn,
 } from "@repo/extensions/screens";
 export * from "./packages";
+export * from "./person-extensions";
 export * from "./project-routes";
 export * from "./repository-routes";
 export * from "./projects";
