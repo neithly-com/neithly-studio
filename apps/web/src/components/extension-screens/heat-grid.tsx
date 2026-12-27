@@ -1,7 +1,11 @@
+import { useTranslation } from "react-i18next";
+
 import { type Where } from "#src/components/extension-screens/document-field";
 import { ICONS } from "#src/components/extension-screens/document-field";
-import { useFrameRoom } from "#src/components/extension-screens/frame-room";
 import type { TableComponent, useTableData } from "#src/components/extension-screens/table-data";
+import { HeadCell, Cell, RowHead } from "#src/components/table/cells";
+import { TableFrame } from "#src/components/table/table-frame";
+import { CutText } from "#src/components/ui/cut-text";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { cn } from "#src/lib/utils";
 
@@ -52,92 +56,94 @@ export function HeatGrid({
   data: ReturnType<typeof useTableData>;
 }) {
   const { say, rows, columns, weightOf, detailOf, stepOf } = data;
-  const { frame, style } = useFrameRoom(true);
+  const { t } = useTranslation("screens");
   return (
     <>
-      <div ref={frame} style={style} className="overflow-auto rounded-md border">
-        <table
-          style={{ minWidth: `${9 + columns.length * 5}rem` }}
-          className="w-full table-fixed border-separate border-spacing-0 text-sm"
-        >
-          <thead>
-            <tr className="text-center text-muted-foreground">
-              <th className="sticky top-0 left-0 z-30 w-36 bg-background px-2 text-left font-normal">
-                {component.rowTitle ? say(component.rowTitle) : null}
-              </th>
-              {columns.map((column) => (
-                <th
-                  key={`${column.where.extension}/${column.key}`}
-                  // A heat map names its columns and nothing else; the columns another extension
-                  // brings (the profiles) are tinted, the detail is in the cell.
-                  className={cn(
-                    "sticky top-0 z-20 bg-background px-1 py-2 font-normal",
-                    column.where.extension !== where.extension && "text-status-waiting",
-                  )}
-                >
-                  <Tooltip content={column.title}>
-                    <span className="block truncate">{column.title}</span>
-                  </Tooltip>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.key}>
-                <th
-                  scope="row"
-                  className="sticky left-0 z-10 bg-background px-2 text-left font-mono text-xs font-normal"
-                >
-                  <Tooltip content={row.title}>
-                    <span className="block truncate">{row.title}</span>
-                  </Tooltip>
-                  {row.subtitle && (
-                    <span className="block font-sans text-xs text-muted-foreground">
-                      {row.subtitle}
-                    </span>
-                  )}
-                </th>
-                {columns.map((column) => {
-                  // A role that goes beyond every right is a cell like the others, the strongest.
-                  const step = column.bypass
-                    ? heat.scale.at(-1)
-                    : stepOf(weightOf(row.key, column));
-                  const detail = column.bypass ? [column.bypass] : detailOf(row.key, column);
-                  const said = step ? say(step.label) : "";
-                  return (
-                    <td key={`${column.where.extension}/${column.key}`} className="p-0.5">
-                      <Tooltip
-                        content={
-                          <span className="block">
-                            <span className="block font-medium">
-                              {row.title} · {column.title}
-                            </span>
-                            <span className="block">
-                              {detail.length > 0 ? detail.join(" · ") : said}
-                            </span>
-                          </span>
-                        }
-                      >
-                        <span
-                          role="img"
-                          aria-label={`${row.title}, ${column.title}: ${said}`}
-                          className={cn(
-                            "relative block h-7 w-full rounded-sm border",
-                            HEAT[step?.tone ?? "neutral"],
-                          )}
-                        >
-                          <Level level={step ? heat.scale.indexOf(step) : 0} />
-                        </span>
-                      </Tooltip>
-                    </td>
-                  );
-                })}
-              </tr>
+      <TableFrame
+        label={
+          component.rowTitle
+            ? t("grid.label", { rows: say(component.rowTitle) })
+            : t("grid.unnamed")
+        }
+        room="window"
+        firstWidth="9rem"
+        minWidth={`${9 + columns.length * 5}rem`}
+      >
+        <thead>
+          <tr>
+            <HeadCell frozen className="border-b-0 px-2">
+              {component.rowTitle ? say(component.rowTitle) : null}
+            </HeadCell>
+            {columns.map((column) => (
+              <HeadCell
+                key={`${column.where.extension}/${column.key}`}
+                // A heat map names its columns and nothing else; the columns another extension
+                // brings (the profiles) are tinted, the detail is in the cell.
+                className={cn(
+                  "border-b-0 px-1 text-center",
+                  column.where.extension !== where.extension && "text-status-waiting",
+                )}
+              >
+                <Tooltip content={column.title}>
+                  <span className="block truncate">{column.title}</span>
+                </Tooltip>
+              </HeadCell>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.key}>
+              <RowHead className="border-b-0 px-2 py-0 font-mono text-xs">
+                <CutText title={row.title} className="block truncate">
+                  {row.title}
+                </CutText>
+                {row.subtitle && (
+                  <span className="block font-sans text-xs text-muted-foreground">
+                    {row.subtitle}
+                  </span>
+                )}
+              </RowHead>
+              {columns.map((column) => {
+                // A role that goes beyond every right is a cell like the others, the strongest.
+                const step = column.bypass ? heat.scale.at(-1) : stepOf(weightOf(row.key, column));
+                const detail = column.bypass ? [column.bypass] : detailOf(row.key, column);
+                const said = step ? say(step.label) : "";
+                return (
+                  <Cell
+                    key={`${column.where.extension}/${column.key}`}
+                    className="border-b-0 p-0.5"
+                  >
+                    <Tooltip
+                      content={
+                        <span className="block">
+                          <span className="block font-medium">
+                            {row.title} · {column.title}
+                          </span>
+                          <span className="block">
+                            {detail.length > 0 ? detail.join(" · ") : said}
+                          </span>
+                        </span>
+                      }
+                    >
+                      <span
+                        role="img"
+                        aria-label={`${row.title}, ${column.title}: ${said}`}
+                        className={cn(
+                          "relative block h-7 w-full rounded-sm border",
+                          HEAT[step?.tone ?? "neutral"],
+                        )}
+                      >
+                        <Level level={step ? heat.scale.indexOf(step) : 0} />
+                      </span>
+                    </Tooltip>
+                  </Cell>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </TableFrame>
       <ul className="flex flex-wrap gap-4 text-xs text-muted-foreground">
         {heat.scale.map((step, at) => {
           const Icon = step.icon ? ICONS[step.icon] : undefined;
