@@ -1178,6 +1178,7 @@ export function readFile(path: string, text: string): IndexedFile {
       imports: importsOf(source),
       problems,
       httpMethods: httpMethodsOf(path, source),
+      ...usesOf(path, source, "code"),
     };
   }
   if (kind === undefined && EXTENSIONS_FILE.test(path)) {
