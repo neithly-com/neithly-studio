@@ -29,17 +29,27 @@ export const TICKETS = {
   ],
 };
 
+/** It asks for two services (ADR 0104): files, which it keeps itself, and e-mails. */
+export const LETTERS = {
+  folder: "witness-services",
+  id: "nocode/letters",
+  paths: ["src/send-letter.route.ts", "src/kept.answer.ts"],
+};
+
 /** The files of a witness extension, by their path in it. */
 export const witnessFile = (folder: string) => (path: string) =>
   readFileSync(join(FIXTURES, folder, path.replace(/^src\//, "")), "utf8");
 
-const fileOf = (project: string) => (path: string) => {
+export const fileOf = (project: string) => (path: string) => {
   const file = join(project, path);
   return existsSync(file) ? readFileSync(file, "utf8") : undefined;
 };
 
 /** Writes the changes of an extension in `project`, and gives the files it wrote. */
-function write(project: string, { changes, problems }: { changes: Change[]; problems: string[] }) {
+export function write(
+  project: string,
+  { changes, problems }: { changes: Change[]; problems: string[] },
+) {
   if (problems.length > 0) throw new Error(`The witness extension: ${problems.join(", ")}`);
   for (const { path, content } of changes) {
     const file = join(project, path);

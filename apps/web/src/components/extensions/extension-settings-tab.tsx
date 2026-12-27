@@ -182,7 +182,7 @@ function BranchSettings({
               await addProjectExtension(project.id, extension.id, { branch, apps, settings }),
             );
           } catch (error) {
-            const reason = refusal(error, extension.name) ?? repositoryRefusal(error as Error);
+            const reason = refusal(error, extension.name) ?? repositoryRefusal(error);
             setFailure(t("add.failed", { reason }));
           } finally {
             setBusy(false);

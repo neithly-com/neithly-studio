@@ -1,13 +1,13 @@
-import { execFile } from "node:child_process";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
 import { join, relative, sep } from "node:path";
-import { promisify } from "node:util";
 import { runInNewContext } from "node:vm";
 
+import { readFile as readElements } from "@repo/element-index";
 import * as sdk from "@repo/extension-sdk";
-import { type BuildDefinition, buildPlans, manifestSettings } from "@repo/extensions/build";
-import { checkExtension, compareReleases, type ImageInfo, readImage } from "@repo/extensions/check";
+import { type BuildDefinition, type BuiltPlan, buildPlans } from "@repo/extensions/build";
+import { checkExtension, type ImageInfo, readImage } from "@repo/extensions/check";
+import { manifestOf } from "@repo/extensions/manifest";
 
 /**
  * `neithly-studio extension build | check` (ADR 0051): what an author of an extension runs in its
@@ -127,72 +127,49 @@ export async function buildExtension(folder: string) {
   for (const name of await readdir(join(folder, "plans"))) {
     if (name.endsWith(".json") && !wanted.has(name)) await rm(join(folder, "plans", name));
   }
-  const settingsWritten = await syncSettings(folder, definition, files);
   return {
     plans: built.plans.map(({ key }) => `plans/${key}.json`),
     problems: built.problems,
-    settingsWritten,
+    manifest: await syncManifest(folder, definition, files, built.plans),
   };
 }
 
 /**
- * The settings of `extension.json` are those of `extension.ts` (E2): without them the tool asks
- * nothing at the add and finds no plan. Written when they differ, the labels already there kept.
+ * `extension.json` as the code says it (ADR 0099), written when it differs: a module has nothing to
+ * say twice, and without its settings the tool would find no plan (E2). One that is not JSON is
+ * left to its author, `check` says it.
  */
-async function syncSettings(
+async function syncManifest(
   folder: string,
   definition: BuildDefinition,
   files: Record<string, string>,
-) {
-  if (files["extension.json"] === undefined) return false;
-  let manifest: Record<string, unknown>;
+  plans: BuiltPlan[],
+): Promise<"settings" | "whole" | undefined> {
+  let written: Record<string, unknown> = {};
   try {
-    manifest = JSON.parse(files["extension.json"]) as Record<string, unknown>;
+    written = JSON.parse(files["extension.json"] ?? "{}") as Record<string, unknown>;
   } catch {
-    return false;
+    return undefined;
   }
-  const settings = manifestSettings(definition.settings, manifest.settings);
-  if (JSON.stringify(settings) === JSON.stringify(manifest.settings ?? {})) return false;
-  if (Object.keys(settings).length === 0) delete manifest.settings;
-  else manifest.settings = settings;
+  const manifest = manifestOf(definition, files, plans, written);
+  if (JSON.stringify(manifest) === JSON.stringify(written)) return undefined;
   await writeFile(join(folder, "extension.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-  return true;
+  const sameSettings =
+    JSON.stringify(manifest.settings ?? {}) === JSON.stringify(written.settings ?? {});
+  return files["extension.json"] === undefined || sameSettings ? "whole" : "settings";
 }
 
-const git = async (folder: string, args: readonly string[]) =>
-  (await promisify(execFile)("git", ["-C", folder, ...args], { maxBuffer: 64 * 1024 * 1024 }))
-    .stdout;
-
-/** The events and the workflows of an extension as the commit or the tag `since` has them. */
-async function releaseOf(folder: string, since: string) {
-  try {
-    // Resolved first: what follows is given a commit, never an option of git.
-    const commit = (
-      await git(folder, ["rev-parse", "--verify", "--end-of-options", `${since}^{commit}`])
-    ).trim();
-    const listed = await git(folder, ["ls-tree", "-r", "-z", "--name-only", commit, "--", "."]);
-    const paths = listed.split("\0").filter((path) => /\.(?:event|workflow)\.ts$/.test(path));
-    const texts = paths.map(async (path) => {
-      const text = await git(folder, ["show", `${commit}:./${path}`]);
-      return [path, text] as const;
-    });
-    return Object.fromEntries(await Promise.all(texts));
-  } catch (error) {
-    const { stderr, message = "" }: { stderr?: string; message?: string } =
-      error instanceof Error ? error : {};
-    const said = stderr?.trim() || message;
-    throw new ExtensionError(`${since} cannot be read in the git repository of ${folder}: ${said}`);
-  }
-}
-
-/**
- * What the extension changes of its last release, the commit or the tag `since`, that the projects
- * which have it would feel (ADR 0097).
- */
-export async function compareWithRelease(folder: string, since: string) {
-  const { files } = await readExtension(folder);
-  return compareReleases(await releaseOf(folder, since), files);
-}
+/** What the nodes of an extension show in the editor, as its code writes it. */
+const textsOfNodes = (files: Record<string, string>) =>
+  Object.entries(files)
+    .filter(([path]) => path.endsWith(".node.ts"))
+    .flatMap(([path, text]) => readElements(path, text).elements)
+    .flatMap((element) =>
+      element.kind === "node"
+        ? [element.label, element.description, ...Object.values(element.fieldLabels ?? {})]
+        : [],
+    )
+    .flatMap((texts) => texts?.en ?? []);
 
 /** The first level of the check: the problems, none when it passes. */
 export async function checkExtensionFolder(folder: string) {
@@ -204,5 +181,11 @@ export async function checkExtensionFolder(folder: string) {
   } catch {
     manifest = undefined;
   }
-  return checkExtension({ manifest, definition: definitionIn(files), files, images });
+  return checkExtension({
+    manifest,
+    definition: definitionIn(files),
+    files,
+    images,
+    texts: textsOfNodes(files),
+  });
 }

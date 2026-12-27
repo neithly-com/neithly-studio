@@ -35,7 +35,7 @@ export default route.get(
 );
 ```
 
-The path is also listed in `permissions` of `extension.json`: change both together.
+`npm run build` lists the path in `extension.json`, which it writes from your code: what the person reads before adding your extension is always what it does.
 
 ## 3. Build and check
 

@@ -142,6 +142,7 @@
     "open": "Add to the applications of {{project}}",
     "openProject": "Open a project to add this module to its applications.",
     "title": "Add {{name}} to {{project}}",
+    "titleUpdate": "Update {{name}} in {{project}}",
     "reading": "Reading the applications of the project…",
     "unread": "The applications of the project could not be read. Try again in a moment.",
     "apps": "Applications ({{targets}})",
@@ -252,7 +253,18 @@
       "note": "Already served by {{file}}"
     },
     "baseHintPrefix": "Every route of the extension answers under this address, after the {{prefix}} prefix of the project. The address of a single route can still be changed afterwards.",
-    "baseKept": "Kept from the addition: an update does not change it. The address of a single route can still be changed."
+    "baseKept": "Kept from the addition: an update does not change it. The address of a single route can still be changed.",
+    "addressChanges": {
+      "title_one": "The address of the routes of {{count}} extension changes",
+      "title_other": "The address of the routes of {{count}} extensions changes",
+      "why": "This project has the prefix {{prefix}}: once updated, the routes of all its extensions answer under it. The applications that call them must change their address.",
+      "extension": "Extension",
+      "before": "Before",
+      "after": "After",
+      "routes_one": "{{count}} route",
+      "routes_other": "{{count}} routes",
+      "stay": "You can stay on the current version: nothing is written."
+    }
   },
   "remove": {
     "open": "Remove from {{project}}",
@@ -519,6 +531,11 @@
     "eventMaybeKept": "{{name}} {{version}} no longer sends the event {{event}}, which the project may still use. It stays declared, but starts nothing any more.",
     "workflowKept": "{{name}} {{version}} changes the workflow \"{{workflow}}\". Its runs under way end with the code they started with, which the project keeps.",
     "workflowDropped": "{{name}} {{version}} no longer has the workflow \"{{workflow}}\". The project keeps its code for the runs under way, and nothing starts it any more.",
+    "serviceMissing": "{{id}} asks for the service {{service}}, and no one answers it in apps/{{folder}}. Each call fails until you choose who does in Project settings, Services.",
+    "serviceNotAllowed": "{{id}} asks for the service {{service}}. Each call fails until you allow it in Project settings, Services.",
+    "notAsked": "{{id}} does not ask for the service {{service}}.",
+    "serviceTaken": "{{name}} now answers the service {{service}}, which no one did.",
+    "cannotAnswer": "{{who}} does not answer the service {{service}}.",
     "stillUses": "{{path}} still uses the event {{event}}: it fails without the extension.",
     "callsCut": "Some calls may not be listed: the search of the project was cut short.",
     "spellingDropped": "The roles of the project spell one name twice: \"{{kept}}\" is kept and \"{{dropped}}\" is not. People who have \"{{dropped}}\" will get no role.",

@@ -35,7 +35,7 @@ export default route.get(
 );
 ```
 
-Le chemin figure aussi dans `permissions` de `extension.json` : changez les deux ensemble.
+`npm run build` inscrit le chemin dans `extension.json`, qu'il écrit d'après votre code : ce que la personne lit avant d'ajouter votre extension est toujours ce qu'elle fait.
 
 ## 3. Construire et vérifier
 

@@ -7,16 +7,13 @@ import type { Transport } from "@repo/environment-reader";
 import { checkEnvironment } from "#src/check";
 import { readCode } from "#src/code";
 import { CONFIG_FILE, ConfigError, keyOf, keyVariable, readConfig } from "#src/config";
-import { runDev, spawnCommand } from "#src/dev";
+import { runDev } from "#src/dev";
 import { devAssets } from "#src/dev-assets";
-import {
-  buildExtension,
-  checkExtensionFolder,
-  compareWithRelease,
-  ExtensionError,
-} from "#src/extension";
+import { spawnCommand } from "#src/dev-process";
+import { buildExtension, checkExtensionFolder, ExtensionError } from "#src/extension";
 import { initExtension, isModel, MODELS } from "#src/init";
 import { assetsFromFolder, embeddedAssets, startPreview } from "#src/preview";
+import { compareWithRelease } from "#src/release";
 import { report, reportProject } from "#src/report";
 import { checkProject } from "#src/static";
 import { fetchTransport } from "#src/transport";
@@ -273,7 +270,8 @@ async function runExtension(
         ? await initExtension(folder, id!, model)
         : await buildExtension(folder);
     io.out(built.plans.map((plan) => `Wrote ${plan}\n`).join(""));
-    if (built.settingsWritten) io.out("Wrote the settings of extension.json\n");
+    if (built.manifest === "settings") io.out("Wrote the settings of extension.json\n");
+    if (built.manifest === "whole" && command === "build") io.out("Wrote extension.json\n");
     io.out(built.problems.map((problem) => `✗ ${problem}\n`).join(""));
     return built.problems.length === 0 ? 0 : 1;
   } catch (error) {

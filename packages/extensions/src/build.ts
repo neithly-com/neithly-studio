@@ -1,6 +1,7 @@
 import { matchesGlob } from "node:path";
 
-import { eventFileProblem, eventLabel, eventName } from "./event-files";
+import { CODE_TOKENS, isComment } from "./code-text";
+import { eventFileProblem, eventLabel } from "./event-files";
 import { slugOf } from "./extension";
 import {
   HOOK_POINT,
@@ -11,9 +12,10 @@ import {
   type PlanOperation,
   planKey,
 } from "./plan";
+import { plannedWorkflows } from "./planned-workflows";
+import { sdkImportProblem, serviceAnswered, servicesAsked } from "./services";
 import { providerName, withTablePrefix } from "./short-writing";
 import { nameProblems } from "./table-names";
-import { readWorkflow } from "./workflow-files";
 
 /**
  * What `neithly-studio extension build` makes of the sources of a module (ADR 0051): a plan per combination
@@ -34,9 +36,13 @@ type Condition = (context: { settings: Record<string, unknown>; target: string }
 /** What `defineExtension` gives, as far as the plans need it. */
 export interface BuildDefinition {
   id: string;
+  /** The language of its texts: English when not said. */
+  language?: string;
   targets?: readonly string[];
   settings?: Record<string, SettingDefinition>;
   include?: Record<string, Condition>;
+  engines?: Record<string, unknown>;
+  permissions?: Record<string, unknown>;
   exclude?: readonly string[];
 }
 
@@ -112,11 +118,12 @@ function settingsFor(
 export function manifestSettings(
   settings: BuildDefinition["settings"] = {},
   written: unknown = {},
+  translated: (label: Label) => Label = (label) => label,
 ): Record<string, unknown> {
   const labels = (written ?? {}) as Record<string, { label?: unknown } | undefined>;
   return Object.fromEntries(
     Object.entries(settings).map(([name, definition]) => {
-      const label = definition.label ?? labels[name]?.label;
+      const label = definition.label ? translated(definition.label) : labels[name]?.label;
       return [
         name,
         { ...definition, ...(label === undefined ? {} : { label }) } as Record<string, unknown>,
@@ -135,14 +142,12 @@ function given(text: string, key: string) {
  * values hold (`run: () => ({ body: { order: "last" } })`), nor its comments.
  */
 function ownKeys(text: string, call: string) {
-  const tokens =
-    /\/\/.*|\/\*[^]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|[^]/g;
   let depth = 0;
   let own = "";
-  for (const [token] of text.slice(Math.max(0, text.indexOf(call))).matchAll(tokens)) {
+  for (const [token] of text.slice(Math.max(0, text.indexOf(call))).matchAll(CODE_TOKENS)) {
     if (/^[)\]}]$/.test(token)) depth -= 1;
     // Inside the parenthesis of the call, then the brace of its object.
-    if (depth === 2 && !/^\/[/*]/.test(token)) own += token;
+    if (depth === 2 && !isComment(token)) own += token;
     if (/^[([{]$/.test(token)) depth += 1;
     // Its object ends: what follows, the handler of a short function, says nothing of it.
     if (depth <= 1 && own !== "") break;
@@ -327,14 +332,18 @@ export function buildPlans(
       } else operations.push({ op: "event", file, label });
       if (problem !== undefined) problems.push(problem);
     }
-    for (const file of of(".workflow.ts")) {
-      const { label, start, problems: found } = readWorkflow(file, files[file]!);
-      problems.push(...found);
-      if (label === undefined || start === undefined) continue;
-      if (!("on" in start)) operations.push({ op: "workflow", file, label, ...start });
-      else if (copied.includes(start.on)) {
-        operations.push({ op: "workflow", file, label, on: eventName(start.on) });
-      } else problems.push(`${file}: it starts on ${start.on}, which is not among its files`);
+    operations.push(...plannedWorkflows(of(".workflow.ts"), copied, files, problems));
+    for (const file of copied) {
+      const problem = sdkImportProblem(file, files[file]!);
+      if (problem !== undefined) problems.push(problem);
+    }
+    const asked = new Set(copied.flatMap((file) => servicesAsked(file, files[file]!)));
+    for (const service of [...asked].sort()) operations.push({ op: "ask", service });
+    for (const file of of(".answer.ts")) {
+      const service = serviceAnswered(files[file]!);
+      if (service === undefined) {
+        problems.push(`${file}: no export default email.answer({ … }), of a service of the SDK`);
+      } else operations.push({ op: "answer", service, file });
     }
     for (const file of of(".check.ts")) operations.push({ op: "check", file });
     for (const file of of(".hook.ts")) {

@@ -24,17 +24,22 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import type { Documents } from "@repo/definition";
+import { planServices } from "@repo/extensions/apply";
 import { withWorkflowsPoint } from "@repo/extensions/fixtures";
+import { runtimeFiles } from "@repo/extensions/runtime-files";
 
 import { blockDocument, type BlockDocument, blockFilesOf, importBlock } from "./blocks";
 import { checkRestarts, checkUpdate } from "./check-restarts";
 import {
   addExtension,
   changesOf,
+  fileOf,
+  LETTERS,
   removeExtension,
   TICKETS,
   WITNESS,
   witnessFile,
+  write,
 } from "./check-witness";
 import { projectName } from "./monorepo";
 import { ALL_PIECES, type Piece } from "./pieces";
@@ -494,6 +499,19 @@ async function check(keep: boolean) {
   cpSync(
     join(FIXTURES, TICKETS.folder, "witness-events.test.ts"),
     join(PROJECT, "apps/api/src/witness-events.test.ts"),
+  );
+  // One that asks for services, and the file the project is given to answer one itself.
+  written.push(...addExtension(PROJECT, LETTERS).written);
+  const chosen = planServices({
+    services: { email: "project" },
+    allows: { "nocode--letters": ["email", "files"] },
+    projectFile: fileOf(PROJECT),
+    sdkFiles: runtimeFiles(join(PLATFORM, "packages/extension-sdk")),
+  });
+  written.push(...write(PROJECT, chosen));
+  cpSync(
+    join(FIXTURES, LETTERS.folder, "witness-services.test.ts"),
+    join(PROJECT, "apps/api/src/witness-services.test.ts"),
   );
   moveToOwnPorts();
 

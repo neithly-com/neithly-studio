@@ -552,6 +552,10 @@ describe("neithly-studio extension", () => {
     expect(io.text).not.toContain("✗");
     const read = async (path: string) => JSON.parse(await readFile(join(folder, path), "utf8"));
     const { operations } = await read("plans/hashing=scrypt,registration=true.json");
+    const daily = { every: "day at 8:00", timezone: "Europe/Paris" };
+    const workflow = (name: string, label: string, start: object) => {
+      return { op: "workflow", file: `src/${name}.workflow.ts`, label, ...start };
+    };
     expect(operations.slice(1)).toEqual([
       { op: "table", name: "basic_auth_users", file: "src/users.table.ts" },
       { op: "env", name: "BASIC_AUTH_TOKEN_TTL", default: "3600" },
@@ -563,25 +567,25 @@ describe("neithly-studio extension", () => {
       { op: "route", method: "GET", path: "/auth/key", file: "src/secret-key.route.ts" },
       { op: "route", method: "POST", path: "/webhook", file: "src/webhook.route.ts" },
       { op: "event", file: "src/payment-received.event.ts", label: "Payment received" },
-      {
-        op: "workflow",
-        file: "src/clean-up.workflow.ts",
-        label: "Forget the old accounts",
-        every: "day at 8:00",
-        timezone: "Europe/Paris",
-      },
-      {
-        op: "workflow",
-        file: "src/thank-customer.workflow.ts",
-        label: "Thank the customer",
-        on: "payment-received",
-      },
+      workflow("clean-up", "Forget the old accounts", daily),
+      workflow("thank-customer", "Thank the customer", { on: "payment-received" }),
     ]);
     expect(operations[0].paths).not.toContain("neithly.d.ts");
     expect((await read("extension.json")).settings.secret).toMatchObject({
       env: "BASIC_AUTH_SECRET",
       generate: 32,
     });
+
+    // The text of an event is one of the code: its translation is not one too many.
+    await mkdir(join(folder, "locales"), { recursive: true });
+    await writeFile(
+      join(folder, "locales", "fr.json"),
+      JSON.stringify({ "Payment received": "Paiement reçu", "Payment lost": "Paiement perdu" }),
+    );
+    const checked = output();
+    await run(["extension", "check", folder], {}, checked);
+    expect(checked.text).toContain('nothing says "Payment lost" any more');
+    expect(checked.text).not.toContain('nothing says "Payment received"');
   });
 
   it("builds the plans from extension.ts, its conditions run, and the check sees them out of date", async () => {
