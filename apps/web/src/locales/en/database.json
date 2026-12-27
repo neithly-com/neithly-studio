@@ -88,7 +88,10 @@
     "confirm_one": "Delete the row",
     "confirm_other": "Delete the {{count, number}} rows",
     "maybe": "Nothing is deleted, unless the answer was lost: {{why}}",
-    "failed": "Nothing is deleted. {{why}}"
+    "failed": "Nothing is deleted. {{why}}",
+    "groupDeleted": "Rows deleted",
+    "groupChanged": "Rows changed",
+    "groupRefused": "Rows that refuse it"
   },
   "filters": {
     "value": "Value",

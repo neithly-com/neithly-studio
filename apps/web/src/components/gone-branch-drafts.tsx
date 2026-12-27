@@ -13,12 +13,7 @@ import {
 } from "#src/api/generated/api";
 import type { GoneDraftBranchesBranchesItem, Project } from "#src/api/generated/api.schemas";
 import { BranchSelect } from "#src/components/branch-select";
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
 import { FormError } from "#src/components/form";
 import { repositoryRefusal } from "#src/components/repository-settings";
 import { Time } from "#src/components/time";
@@ -178,11 +173,12 @@ function GiveUpDialog({
           />
         }
         target={gone.branch}
+        plain
       />
       <Consequences>
-        <Consequence tone="lost" title={t("shell:confirmation.lost")}>
+        <p className="text-sm text-muted-foreground">
           {t("gone.discardHint", { count: gone.files })}
-        </Consequence>
+        </p>
       </Consequences>
       <FormError message={refusal} />
       <ConfirmActions>

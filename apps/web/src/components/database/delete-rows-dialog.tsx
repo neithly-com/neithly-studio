@@ -1,18 +1,13 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { Trash2 } from "lucide-react";
+import { Link2, ShieldAlert, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation, Trans } from "react-i18next";
 
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
 import { type Pointing, pointingSaid, refuses } from "#src/components/database/pointing-rows";
+import { type FoldGroup, type FoldItem, FoldList } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
-import { CutText } from "#src/components/ui/cut-text";
 import { DialogShell } from "#src/components/ui/dialog";
 import { sentenceLink } from "#src/components/ui/text-link";
 
@@ -54,7 +49,7 @@ export function DeleteRowsDialog({
   /** Shows the rows that point at the one deleted, in their table. */
   onShow: (pointing: Pointing) => void;
 }) {
-  const { t } = useTranslation(["database", "common", "shell"]);
+  const { t } = useTranslation(["database", "common"]);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [wasOpen, setWasOpen] = useState(open);
@@ -77,6 +72,60 @@ export function DeleteRowsDialog({
     }
   };
 
+  const named = keys.slice(0, NAMED).join(", ");
+  const line = (item: Pointing): FoldItem => ({
+    key: `${item.table}:${item.columns.join(",")}`,
+    name: item.table,
+    code: true,
+    note: pointingSaid(item, count),
+    alert: refuses(item),
+    end:
+      item.value === undefined
+        ? undefined
+        : () => (
+            <button type="button" className={sentenceLink} onClick={() => onShow(item)}>
+              {t("delete.show", { count: item.count })}
+            </button>
+          ),
+  });
+  const groups = (found: readonly Pointing[]): FoldGroup[] => {
+    const goes = found.filter((item) => item.onDelete === "cascade");
+    const changes = found.filter((item) => item.onDelete !== "cascade" && !refuses(item));
+    return [
+      {
+        id: "deleted",
+        label: t("delete.groupDeleted"),
+        icon: Trash2,
+        color: "red",
+        count: String(count + goes.reduce((sum, item) => sum + item.count, 0)),
+        items: [
+          {
+            key: "rows",
+            name: table,
+            code: true,
+            note: count > NAMED ? `${named} ${t("delete.more", { count: count - NAMED })}` : named,
+          },
+          ...goes.map(line),
+        ],
+      },
+      {
+        id: "changed",
+        label: t("delete.groupChanged"),
+        icon: Link2,
+        color: "amber",
+        count: String(changes.reduce((sum, item) => sum + item.count, 0)),
+        items: changes.map(line),
+      },
+      {
+        id: "refused",
+        label: t("delete.groupRefused"),
+        icon: ShieldAlert,
+        color: "red",
+        items: found.filter(refuses).map(line),
+      },
+    ];
+  };
+
   return (
     <DialogShell
       alert
@@ -87,6 +136,7 @@ export function DeleteRowsDialog({
       className="flex w-[min(calc(100vw-2rem),28rem)] flex-col gap-4 p-5"
     >
       <ConfirmHeading
+        plain
         title={
           <Trans
             t={t}
@@ -97,41 +147,13 @@ export function DeleteRowsDialog({
         }
       />
       <Consequences>
-        <Consequence tone="lost" title={t("shell:confirmation.lost")}>
-          {[
-            <span key="keys" className="flex flex-col gap-0.5 font-mono text-xs">
-              {keys.slice(0, NAMED).map((key) => (
-                <CutText key={key} className="truncate" title={key}>
-                  {key}
-                </CutText>
-              ))}
-              {count > NAMED && (
-                <span className="font-sans">{t("delete.more", { count: count - NAMED })}</span>
-              )}
-            </span>,
-            t("delete.forGood", { count, environment }),
-          ]}
-        </Consequence>
+        <p className="text-sm text-muted-foreground">
+          {t("delete.forGood", { count, environment })}
+        </p>
         {pointing === undefined ? (
-          <p className="px-1 text-sm text-muted-foreground">{t("delete.looking", { count })}</p>
+          <p className="text-sm text-muted-foreground">{t("delete.looking", { count })}</p>
         ) : (
-          pointing.map((item) => (
-            <Consequence
-              key={`${item.table}:${item.columns.join(",")}`}
-              tone={refuses(item) ? "lost" : "warning"}
-              alert={refuses(item)}
-            >
-              {pointingSaid(item, count)}
-              {item.value !== undefined && (
-                <>
-                  {" "}
-                  <button type="button" className={sentenceLink} onClick={() => onShow(item)}>
-                    {t("delete.show", { count: item.count })}
-                  </button>
-                </>
-              )}
-            </Consequence>
-          ))
+          <FoldList groups={groups(pointing)} />
         )}
       </Consequences>
       {failure !== undefined && <FormError message={failure} />}

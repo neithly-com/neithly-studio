@@ -1,49 +1,20 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useQuery } from "@tanstack/react-query";
-import { GitMerge, RefreshCw, Trash2 } from "lucide-react";
+import { Code, GitMerge, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { getReadDraftQueryKey, readDraft } from "#src/api/generated/api";
-import {
-  ConfirmActions,
-  ConfirmHeading,
-  Consequence,
-  Consequences,
-} from "#src/components/confirmation";
+import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/confirmation";
+import { FoldList } from "#src/components/fold-list";
 import { LoadError } from "#src/components/load-state";
 import { Time } from "#src/components/time";
 import { Button } from "#src/components/ui/button";
 import { DialogShell } from "#src/components/ui/dialog";
 import { type DiffLine, diffLines } from "#src/lib/editor/diff";
-import { cn } from "#src/lib/utils";
 
 /** As the other deletions draw their red button on a dialog, for the contrast of its text. */
 const onDialog = "dark:bg-destructive/15 dark:hover:bg-destructive/25";
-
-/** The changes of the draft saved elsewhere that the text here does not have. */
-function Lines({ lines }: { lines: readonly DiffLine[] }) {
-  const { t } = useTranslation("editor");
-  return (
-    <ul
-      aria-label={t("elsewhere.lines")}
-      className="max-h-40 shrink-0 overflow-auto rounded-lg border px-3 py-2 font-mono text-xs leading-5"
-    >
-      {lines.map((line, index) => (
-        <li
-          key={index}
-          className={cn(
-            "whitespace-pre",
-            line.kind === "added" ? "text-status-completed" : "text-destructive",
-          )}
-        >
-          {line.kind === "added" ? "+ " : "- "}
-          {line.text}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /**
  * What theirs changed in the committed file, less what mine changed the same way: what replacing
@@ -97,7 +68,7 @@ export function SavedElsewhere({
   onTake: () => void;
   onKeep: () => void;
 }) {
-  const { t } = useTranslation(["editor", "common", "shell"]);
+  const { t } = useTranslation(["editor", "common"]);
   const [asked, setAsked] = useState(false);
   // Beside the draft the pane shows, which stays the one this text was typed over.
   const theirs = useQuery({
@@ -157,7 +128,7 @@ export function SavedElsewhere({
         onOpenChange={setAsked}
         className="flex max-h-[calc(100dvh-2rem)] w-[min(calc(100vw-2rem),32rem)] flex-col gap-4 p-5"
       >
-        <ConfirmHeading title={t(`elsewhere.title${of}`, { name })} target={path} />
+        <ConfirmHeading plain title={t(`elsewhere.title${of}`, { name })} target={path} />
         {theirs.isError && !read ? (
           <LoadError onRetry={() => theirs.refetch()}>{t("elsewhere.unread")}</LoadError>
         ) : !read ? (
@@ -166,25 +137,35 @@ export function SavedElsewhere({
           </p>
         ) : (
           <Consequences>
-            <Consequence tone="lost" title={t(`elsewhere.lost${of}`, { name })}>
-              {text === null
-                ? t("elsewhere.lostDeletion")
-                : lines === null
-                  ? t("elsewhere.lostUnknown")
-                  : lines.length === 0
-                    ? t("elsewhere.lostNothing")
-                    : t("elsewhere.lostLines", {
-                        added: t("elsewhere.added", { count: added }),
-                        removed: t("elsewhere.removed", { count: removed }),
-                      })}
-            </Consequence>
-            {lines !== null && lines.length > 0 && <Lines lines={lines} />}
-            <Consequence tone="warning" title={t("elsewhere.toKnow")}>
-              {t(`elsewhere.theirEditor${of}`, { name })}
-            </Consequence>
-            <Consequence tone="kept" title={t("elsewhere.stays")}>
-              {t("elsewhere.committed")}
-            </Consequence>
+            <p className="text-sm text-muted-foreground">{t(`elsewhere.intro${of}`, { name })}</p>
+            {text === null || lines === null || lines.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {text === null
+                  ? t("elsewhere.lostDeletion")
+                  : lines === null
+                    ? t("elsewhere.lostUnknown")
+                    : t("elsewhere.lostNothing")}
+              </p>
+            ) : (
+              <FoldList
+                groups={[
+                  {
+                    id: "lines",
+                    label: t(`elsewhere.lost${of}`, { name }),
+                    icon: Code,
+                    color: "red",
+                    count: `+${added} −${removed}`,
+                    items: lines.map((line, index) => ({
+                      key: String(index),
+                      // A no-break space keeps the indentation the line has: it is what is lost.
+                      name: `${line.kind === "added" ? "+" : "−"} ${line.text.replace(/^ +/, (spaces) => "\u00a0".repeat(spaces.length))}`,
+                      code: true,
+                      tone: line.kind === "added" ? "text-status-completed" : "text-destructive",
+                    })),
+                  },
+                ]}
+              />
+            )}
           </Consequences>
         )}
         <ConfirmActions>

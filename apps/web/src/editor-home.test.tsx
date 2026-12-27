@@ -482,7 +482,6 @@ describe("the state on the home of the editor", () => {
   // next ones, « Supprimer » greyed on it (test of 2026-12-15, L6).
   describe("a migration that does not apply (L6)", () => {
     const [RAYON, BACK] = ["20261215100000_rayon", "20261215110000_rayon_back"];
-    const LIST = "Migrations à retirer";
     let blocking: { failed: string | null; migrations: string[]; heldBy: string | null };
     const sent: unknown[] = [];
 
@@ -542,11 +541,17 @@ describe("the state on the home of the editor", () => {
     it("lists it with those after it, removes them, and follows the deploy", async () => {
       blocking = { failed: RAYON!, migrations: [RAYON!, BACK!], heldBy: null };
       const { screen, header, removal } = await openRemoval();
+      await expect.element(removal.getByText(RAYON!, { exact: true })).toBeVisible();
+      await expect.element(removal.getByText(BACK!, { exact: true })).toBeVisible();
+      await expect.element(removal.getByText("Échoue", { exact: true })).toBeVisible();
+      // The one after it says so; what to know next is there, folded.
+      await expect.element(removal.getByText("Vient après elle")).toBeVisible();
+      await expect.element(removal.getByText("À savoir ensuite")).toBeVisible();
       await expect
-        .element(removal.getByRole("list", { name: LIST }))
-        .toHaveTextContent(`${RAYON}${BACK}`);
+        .element(removal.getByText(/L'outil réécrit ensuite la migration qui manque/))
+        .toBeInTheDocument();
       await expect
-        .element(removal.getByText(/^Dev n'en a rien appliqué : ses données ne bougent pas\./))
+        .element(removal.getByText(/Dev n'en a rien appliqué : ses données ne bougent pas\./))
         .toBeVisible();
 
       const remove = removal.getByRole("button", { name: "Retirer 2 migrations" });
@@ -575,8 +580,11 @@ describe("the state on the home of the editor", () => {
       await expect
         .element(removal.getByText(/a peut-être déjà appliqué une de ces migrations/))
         .toMatchTextContent("Staging a peut-être");
-      await expect.element(removal.getByRole("list", { name: LIST })).toHaveTextContent(RAYON!);
+      await expect.element(removal.getByText(RAYON!, { exact: true })).toBeVisible();
       expect(removal.getByRole("button", { name: /^Retirer/ }).query()).toBeNull();
+      // Held by another environment: the list stays, with neither tag nor the next steps.
+      await expect.element(removal.getByText("Échoue", { exact: true })).not.toBeInTheDocument();
+      await expect.element(removal.getByText("À savoir ensuite")).not.toBeInTheDocument();
       await removal.getByRole("button", { name: "Fermer" }).click();
       await expect.element(removal).not.toBeInTheDocument();
       expect(sent).toEqual([]);
