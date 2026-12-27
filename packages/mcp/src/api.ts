@@ -10,14 +10,16 @@ export interface Credentials {
   headers?: Record<string, string>;
 }
 
+/** Why the API refused: its code, the job of the checks it waits for, and the warnings that hold it. */
+export type Refusal = Omit<z.output<typeof refusalSchema>, "message">;
+
 /** A call the API refused or could not answer, in a sentence for the assistant that asked. */
 export class ApiError extends Error {
   /** The status the API answered, when it answered. */
   constructor(
     message: string,
     readonly status?: number,
-    /** Why the API refused it, when it gave a code, and the job of the checks it waits for. */
-    readonly refusal: { problem?: string | undefined; jobId?: string | undefined } = {},
+    readonly refusal: Refusal = {},
   ) {
     super(message);
   }
@@ -42,6 +44,7 @@ const refusalSchema = z.object({
   message: z.union([z.string(), z.array(z.string()).transform((all) => all.join("; "))]).optional(),
   problem: z.string().optional(),
   jobId: z.string().optional(),
+  warnings: z.array(z.object({ kind: z.string(), jobId: z.string().optional() })).optional(),
 });
 
 /** What a refusal of the API says: nothing more than its status when it is not one of its own. */

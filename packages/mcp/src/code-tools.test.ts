@@ -472,7 +472,37 @@ export class AppModule {}
     expect(seen.find((call) => call.path === `${REPO}/checks`)!.body).toEqual({
       branch: "feature/x",
       drafts: true,
+      paths: ["a.md"],
     });
+  });
+
+  it("gives what the checks wrote when they failed before the call", async () => {
+    const { client, seen } = await connect({
+      [`GET /session`]: () => json({ account: { name: "Ada", email: "ada@test.dev" } }),
+      [`GET ${REPO}/jobs/j1`]: () =>
+        json({
+          id: "j1",
+          status: "failed",
+          steps: [{ name: "checks", status: "failed", output: "TS2307: Cannot find module" }],
+        }),
+      [`POST ${REPO}/commits`]: () =>
+        json(
+          {
+            statusCode: 409,
+            problem: "confirmation_required",
+            message: "Not committed: the checks did not pass",
+            warnings: [{ kind: "checks_failed", jobId: "j1" }],
+          },
+          409,
+        ),
+    });
+    const refused = await client.callTool({
+      name: "commit_changes",
+      arguments: { projectId: P, branch: "feature/x", message: "x", paths: ["a.md"] },
+    });
+    expect(refused.isError).toBe(true);
+    expect(textOf(refused)).toContain("TS2307");
+    expect(seen.some((call) => call.path === `${REPO}/checks`)).toBe(false);
   });
 
   const clockWorkflow = `import { Workflow } from "#src/workflows/workflow.decorator";

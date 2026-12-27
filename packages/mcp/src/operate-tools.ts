@@ -118,8 +118,13 @@ export function registerOperateTools(server: McpServer, api: Api, { writes }: { 
 
   act(
     "run_checks",
-    'Starts the checks of a branch (types, lint, tests of the project), as after a commit; `drafts: true` checks the uncommitted files too. Answers the job: follow it with get_job. Example: {projectId, branch: "mcp/orders", drafts: true}.',
-    { projectId, branch, drafts: z.boolean().optional() },
+    'Starts the checks of a branch (types, lint, tests of the project), as after a commit; `drafts: true` checks the uncommitted files too, or only those of `paths`, as a commit of them would be. Answers the job: follow it with get_job. Example: {projectId, branch: "mcp/orders", drafts: true}.',
+    {
+      projectId,
+      branch,
+      drafts: z.boolean().optional(),
+      paths: z.array(z.string().max(1024)).min(1).max(1000).optional(),
+    },
     ({ projectId: project, ...body }) => [`${repository(project)}/checks`, body],
   );
   act(

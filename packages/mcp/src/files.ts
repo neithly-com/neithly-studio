@@ -151,7 +151,8 @@ interface Job {
 
 /**
  * Runs the checks of a branch with its drafts (types, lint, tests) and waits for them: what they
- * say, or the job to follow when they take longer. `jobId` waits for checks that run already.
+ * say, or the job to follow when they take longer. `paths` keeps to
+ * the drafts a commit takes; `jobId` waits for checks that run already.
  */
 export async function checkDrafts(
   api: Api,
@@ -162,10 +163,17 @@ export async function checkDrafts(
     pauseMs = 3000,
     drafts = true,
     jobId,
-  }: { deadline?: number; pauseMs?: number; drafts?: boolean; jobId?: string | undefined } = {},
+    paths,
+  }: {
+    deadline?: number;
+    pauseMs?: number;
+    drafts?: boolean;
+    jobId?: string | undefined;
+    paths?: string[] | undefined;
+  } = {},
 ) {
   let job = (await (jobId === undefined
-    ? api.send("POST", `${repository(project)}/checks`, { branch, drafts })
+    ? api.send("POST", `${repository(project)}/checks`, { branch, drafts, paths })
     : api.get(`${repository(project)}/jobs/${jobId}`))) as Job;
   for (;;) {
     if (job.status === "passed") return { status: job.status, jobId: job.id };
@@ -195,24 +203,34 @@ export async function onceChecked(
   api: Api,
   project: string,
   branch: string,
-  { drafts, doing }: { drafts: boolean; doing: string },
+  { paths, doing }: { paths?: string[]; doing: string },
   send: () => Promise<unknown>,
 ) {
+  const checked = (jobId: string | undefined) =>
+    checkDrafts(api, project, branch, {
+      drafts: paths !== undefined,
+      paths,
+      deadline: Date.now() + GATE_WAIT_MS,
+      jobId,
+    });
   try {
     return await send();
   } catch (error) {
-    if (!(error instanceof ApiError && error.refusal.problem === "checks_needed")) throw error;
-    const result = await checkDrafts(api, project, branch, {
-      drafts,
-      deadline: Date.now() + GATE_WAIT_MS,
-      jobId: error.refusal.jobId,
-    });
+    if (!(error instanceof ApiError)) throw error;
+    // Failed before this call: what they wrote is in their job, not in the refusal.
+    const failed = error.refusal.warnings?.find((one) => one.kind === "checks_failed")?.jobId;
+    if (failed !== undefined) {
+      const { output = "" } = await checked(failed);
+      throw new ApiError(`${error.message}. ${output}`, error.status, error.refusal);
+    }
+    if (error.refusal.problem !== "checks_needed") throw error;
+    const result = await checked(error.refusal.jobId);
     if (result.status === "passed") return send();
     if (result.status === "failed") {
       throw new ApiError(
         result.step === "checks"
           ? `Not ${doing}: the checks of ${branch} failed. Fix these errors, then call again. ${result.output ?? ""}`
-          : `Not ${doing}: the ${result.step ?? "first"} step failed before the checks could read the code (get_job ${result.jobId}). Call run_checks to try again, then call again. ${result.output ?? ""}`,
+          : `Not ${doing}: the ${result.step ?? "first"} step failed before the checks could read the code (get_job ${result.jobId}). Call again once the cause is gone: run_checks tries them anew. ${result.output ?? ""}`,
       );
     }
     throw new ApiError(

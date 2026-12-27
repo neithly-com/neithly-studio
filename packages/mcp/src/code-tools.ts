@@ -344,7 +344,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
   );
   write(
     "commit_changes",
-    'Commits drafts of a branch (all of them, or the `paths` given), with the account as the author, and pushes the branch when the project has a remote. Refused if a draft is behind its branch or holds conflicts, if a draft is a file the .gitignore of the project leaves out (not tracked yet), or if a draft looks like it holds a secret (an environment file with a key, a private key, a key of a known service): the answer says where; discard the draft and use a variable of the environment. The checks of the drafts (types, lint, tests) must pass first: they run, up to 40 s, and if they fail nothing is committed and their errors come back; if they are still running, the answer gives the job to follow, then call again. Errors of the editor in the files to commit (as write_file lists them, e.g. an effect outside a step) stop it too, and warnings come back in `problems`, among them a route that is public (no `@ForKey()` or `@ForUser()`) and was not. Going past any of these is for a person, in the console. The same `migrationWarnings` as write_file come back for the tables it commits (they stop nothing). Committing a table also writes its migration, in a second commit (`chore: database migration`) a few seconds later: the answer does not hold it, and merge_branches called at once answers 409 until it is written, so wait about 5 s (or call get_job / list_branches) before merging. Example: {projectId, branch, message: "feat: add the orders table"}.',
+    'Commits drafts of a branch (all of them, or the `paths` given), with the account as the author, and pushes the branch when the project has a remote. Refused if a draft is behind its branch or holds conflicts, if a draft is a file the .gitignore of the project leaves out (not tracked yet), or if a draft looks like it holds a secret (an environment file with a key, a private key, a key of a known service): the answer says where; discard the draft and use a variable of the environment. The checks of the drafts it commits (types, lint, tests) must pass first: they run, up to 40 s, and if they fail nothing is committed and their errors come back; if they are still running, the answer gives the job to follow, then call again. Errors of the editor in the files to commit (as write_file lists them, e.g. an effect outside a step) stop it too, and warnings come back in `problems`, among them a route that is public (no `@ForKey()` or `@ForUser()`) and was not. Going past any of these is for a person, in the console. The same `migrationWarnings` as write_file come back for the tables it commits (they stop nothing). Committing a table also writes its migration, in a second commit (`chore: database migration`) a few seconds later: the answer does not hold it, and merge_branches called at once answers 409 until it is written, so wait about 5 s (or call get_job / list_branches) before merging. Example: {projectId, branch, message: "feat: add the orders table"}.',
     {
       projectId,
       branch,
@@ -393,7 +393,7 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
                 })),
               ),
             );
-      const made = await onceChecked(api, project, name, { drafts: true, doing: "committed" }, () =>
+      const made = await onceChecked(api, project, name, { paths: files, doing: "committed" }, () =>
         api.send("POST", `${repository(project)}/commits`, {
           branch: name,
           message,
@@ -466,20 +466,15 @@ export function registerCodeTools(server: McpServer, api: Api, { writes }: { wri
         );
       }
       const author = await authorOf(api);
-      const merged = await onceChecked(
-        api,
-        project,
-        source,
-        { drafts: false, doing: "merged" },
-        () =>
-          api.send(
-            "POST",
-            `/projects/${project}/branch-merges?source=${encodeURIComponent(source)}&target=${encodeURIComponent(target)}`,
-            {
-              expected: { source: comparison.source.head, target: comparison.target.head },
-              author,
-            },
-          ),
+      const merged = await onceChecked(api, project, source, { doing: "merged" }, () =>
+        api.send(
+          "POST",
+          `/projects/${project}/branch-merges?source=${encodeURIComponent(source)}&target=${encodeURIComponent(target)}`,
+          {
+            expected: { source: comparison.source.head, target: comparison.target.head },
+            author,
+          },
+        ),
       );
       const problems = editor.warnings;
       return { ...(merged as object), ...(problems.length > 0 && { problems }) };
