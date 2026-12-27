@@ -163,10 +163,15 @@ export function heatmap(
   columns: readonly Part[],
   options: GridOptions & { scale: readonly HeatStep[] },
 ): Part {
-  return table(rows, columns, {
-    search: options.search ?? false,
-    heat: { scale: options.scale },
-    ...(options.rowTitle === undefined ? {} : { rowTitle: options.rowTitle }),
-    ...(options.legend === undefined ? {} : { legend: options.legend }),
-  });
+  return table(
+    rows,
+    columns,
+    {
+      search: options.search ?? false,
+      heat: { scale: options.scale },
+      ...(options.rowTitle === undefined ? {} : { rowTitle: options.rowTitle }),
+      ...(options.legend === undefined ? {} : { legend: options.legend }),
+    },
+    options.rowSubtitle,
+  );
 }

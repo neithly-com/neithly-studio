@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { boolean, data, grid, list, shape, string } from "./index";
+import { boolean, data, grid, heatmap, list, shape, string } from "./index";
 
 describe("grid rows from a list", () => {
   it("says a subtitle under the title of each row", () => {
@@ -24,5 +24,14 @@ describe("grid rows from a list", () => {
     expect(grid({ tool: "tables", extensionTables: false }, {}, [])).toMatchObject({
       rows: { tool: "tables" },
     });
+  });
+
+  it("says it on a heat map too, which the Overview draws", () => {
+    const named = data("named", { roles: list(shape({ id: string(), name: string() })) });
+    const built = heatmap(named.roles, [], {
+      scale: [{ max: 100, tone: "info", label: "Any" }],
+      rowSubtitle: [{ path: "table" }],
+    });
+    expect(built).toMatchObject({ rows: { subtitle: [{ path: "table" }] }, heat: {} });
   });
 });
