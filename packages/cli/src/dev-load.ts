@@ -157,9 +157,3 @@ export function planOf(loaded: Loaded, given: readonly string[]) {
   const plan = built.plans[at < 0 ? 0 : at]?.plan;
   return { plan, problems: built.problems, chosen };
 }
-
-/** Whether the plan of an extension makes a table: then the project it runs in has a database. */
-export function hasTables(loaded: Loaded, given: readonly string[]) {
-  const plan = planOf(loaded, given).plan;
-  return plan?.operations.some((operation) => operation.op === "table") ?? false;
-}

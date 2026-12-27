@@ -459,4 +459,5 @@ private key means a new pair, a new public key in the tool and a new release.
 `.neithly-studio/dev-project`, installs the extension with `planInstallSet` and watches the folder.
 The base of the generator and the runtime files are carried by the bundle (`dev-assets-embedded.ts`,
 swapped by `build.ts`); from the sources they are read from the repository. To run it from the
-repository, the tests call `startDev` with a fake `Command`; `src/bin.ts` needs the bundle.
+repository, the tests call `startDev` with a fake `Command`; `src/bin.ts` needs the bundle. What the project
+holds besides an API (a database, the workflow engine) comes from the plans (`dev-pieces.ts`).
