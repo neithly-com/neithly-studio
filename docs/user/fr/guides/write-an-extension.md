@@ -4,7 +4,7 @@ Ce guide suit une extension, `ada/word-tools`, d'un dossier vide à sa publicati
 
 ## Avant de commencer
 
-- `check` et `dev` construisent un projet de test avec pnpm et la version de Node qu'il demande : il leur faut pnpm, et l'accès réseau au registre npm et à l'endroit où pnpm télécharge Node (`nodejs.org`, ou `unofficial-builds.nodejs.org` pour certaines plateformes). Derrière un pare-feu, autorisez ces hôtes ou installez vous-même la version de Node que le message nomme.
+- `check` et `dev` construisent un projet de test avec pnpm et la version de Node qu'il demande : il leur faut pnpm, et l'accès réseau au registre npm et à l'endroit où pnpm télécharge Node (`nodejs.org`, ou `unofficial-builds.nodejs.org` pour certaines plateformes). Si votre réseau filtre les accès, autorisez ces hôtes ou installez vous-même la version de Node que le message nomme.
 - `@neithly-com/sdk` et `neithly-studio` ne sont pas encore sur npm. En attendant, demandez les deux fichiers `.tgz` à la personne qui vous a donné ce guide (l'étape 1 dit où les mettre).
 
 ## 1. Commencer
