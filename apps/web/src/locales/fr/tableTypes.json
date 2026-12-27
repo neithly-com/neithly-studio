@@ -53,16 +53,18 @@
   "leave": {
     "title": "Retirer le type {{type}} ?",
     "titleChange": "Remplacer le type {{type}} ?",
-    "warning": "Ce qui ne marchera plus",
-    "users_one": "{{extensions}} ne trouvera plus les personnes du projet : la connexion s'arrête tant qu'aucune table n'a ce type.",
-    "users_many": "{{extensions}} ne trouveront plus les personnes du projet : la connexion s'arrête tant qu'aucune table n'a ce type.",
-    "users_other": "{{extensions}} ne trouveront plus les personnes du projet : la connexion s'arrête tant qu'aucune table n'a ce type.",
-    "other_one": "{{extensions}} ne trouvera plus ses lignes tant qu'aucune table n'a ce type.",
-    "other_many": "{{extensions}} ne trouveront plus leurs lignes tant qu'aucune table n'a ce type.",
-    "other_other": "{{extensions}} ne trouveront plus leurs lignes tant qu'aucune table n'a ce type.",
-    "kept": "La table, ses colonnes et ses lignes restent.",
+    "kept": "La table, ses colonnes et ses lignes",
     "confirm": "Retirer le type",
-    "confirmChange": "Remplacer le type"
+    "confirmChange": "Remplacer le type",
+    "users_one": "Elle ne trouve plus les personnes du projet, tant qu'aucune table n'a ce type.",
+    "users_many": "Elles ne trouvent plus les personnes du projet, tant qu'aucune table n'a ce type.",
+    "users_other": "Elles ne trouvent plus les personnes du projet, tant qu'aucune table n'a ce type.",
+    "other_one": "Elle ne trouve plus ses lignes tant qu'aucune table n'a ce type.",
+    "other_many": "Elles ne trouvent plus leurs lignes tant qu'aucune table n'a ce type.",
+    "other_other": "Elles ne trouvent plus leurs lignes tant qu'aucune table n'a ce type.",
+    "usersTag": "Connexion arrêtée",
+    "otherTag": "Lignes introuvables",
+    "keptTag": "Gardées"
   },
   "form": {
     "reading": "Lecture du type de la table…",

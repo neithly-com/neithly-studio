@@ -63,12 +63,12 @@
     "title": "Undo the migration?",
     "confirm": "Undo the migration",
     "failed": "Nothing is undone: {{why}}",
-    "lostTitle": "Undone",
     "lost": "The changes of the tables since the last version Dev ran, and the migrations Dev has not applied: they leave {{branch}}, in a commit.",
-    "keptTitle": "Stays",
-    "keptChanges": "Your other changes.",
-    "keptTables": "A table that is new since: no row needs it.",
-    "keptRows": "The rows of Dev: nothing of it was applied."
+    "linesTables": "Table changes",
+    "linesRows": "Rows of Dev and new tables",
+    "linesOther": "Your other changes",
+    "tagLost": "Undone",
+    "tagKept": "Kept"
   },
   "none": {
     "title": "Nothing to fix",
