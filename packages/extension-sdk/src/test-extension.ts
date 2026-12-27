@@ -146,7 +146,7 @@ async function contributions(
 
 /**
  * Installs the extension in a test and answers calls to its routes as an application would: the
- * access, the rate limit, the check of the input and of the output, with no project, no server
+ * access, the rate limit, the check of the input, with no project, no server
  * and no database (`services` lends a fake one). The events its routes send are read in
  * `app.events`.
  *

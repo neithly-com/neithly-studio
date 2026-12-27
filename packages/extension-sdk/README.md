@@ -311,9 +311,11 @@ const answer = await app.post("/auth/login", { email: "ada@example.com", passwor
 // answer.status is 401. `app.as({ id: "u1", roles: ["admin"] }).get("/admin")` calls as that user.
 ```
 
-The access, the rate limit (kept across the calls), the check of the input and of the output run as
-in an application. A secret the tool generates is there with a fixed value, and a variable is read
-from `env`. What the extension sends as events cannot be read yet (#1856).
+The access, the rate limit (kept across the calls) and the check of the input run as in an
+application; the `output` of a route is documentation and types there too, and is not checked at run
+time. A secret the tool generates is there with a fixed value, and a variable is read from `env`.
+What the extension sends as events is read in `app.events`, in order, with its content as the event
+says it.
 
 A route its settings leave out answers 404. Pass the same `RateLimiter` to several calls to see
 its rate limit at work.
