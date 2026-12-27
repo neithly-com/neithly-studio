@@ -253,7 +253,8 @@
       "note": "Already served by {{file}}"
     },
     "baseHintPrefix": "Every route of the extension answers under this address, after the {{prefix}} prefix of the project. The address of a single route can still be changed afterwards.",
-    "baseKept": "Kept from the addition: an update does not change it. The address of a single route can still be changed."
+    "baseKept": "Kept from the addition: an update does not change it. The address of a single route can still be changed.",
+    "baseExample": "Example: {{route}}"
   },
   "remove": {
     "open": "Remove from {{project}}",

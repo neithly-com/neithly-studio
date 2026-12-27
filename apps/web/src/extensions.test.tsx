@@ -1259,6 +1259,10 @@ describe("adding a module to a project", () => {
     expect(asked.some((body) => body.baseAddress === "b")).toBe(false);
 
     await field.fill("/billing");
+    // A real route of the extension, at the address it will answer (mockup 02).
+    await expect
+      .element(dialog.getByText("Exemple : POST /api/billing/webhook", { exact: true }))
+      .toBeVisible();
     await expect
       .element(dialog.getByText(/GET \/api\/billing\/payments est déjà servie par le projet/))
       .toBeVisible();

@@ -590,6 +590,14 @@ function Choices({
                       : t("add.baseHint")}
                 </p>
               )}
+              {!baseWrong && baseAddress !== "" && shown?.routes[0] !== undefined && (
+                // A real route of the extension at the address it will answer (mockup 02).
+                <p className="font-mono text-xs text-muted-foreground">
+                  {t("add.baseExample", {
+                    route: `${shown.routes[0].method} ${normalRoute(shown.globalPrefix ?? "", baseAddress, shown.routes[0].path)}`,
+                  })}
+                </p>
+              )}
               {!baseWrong && shown !== undefined && shown.takenRoutes.length > 0 && (
                 <Consequence
                   tone="warning"
