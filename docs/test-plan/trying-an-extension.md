@@ -62,3 +62,10 @@
 | Cond. | Expected                                                                                                                     | Status and tests                                |
 | ----- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | N     | The first extension with a table takes the empty export out of `packages/db/src/schema.ts`: the project passes its own lint. | covered: `extensions/src/schema-export.test.ts` |
+
+## The events a tested extension sends (#1858)
+
+| Cond. | Expected                                                                                                      | Status and tests                                    |
+| ----- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| N     | The events the routes sent are read in `app.events`, in order, with their content as the event says it.       | covered: `extension-sdk/src/test-extension.test.ts` |
+| I     | A call a route refuses (input not valid) sends no event; `app.as(user)` shares the events of its application. | covered: `extension-sdk/src/test-extension.test.ts` |

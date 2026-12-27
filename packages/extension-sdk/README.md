@@ -186,7 +186,7 @@ A tool older than `fields` refuses it at the type check of the project: an exten
 `event(name, content)` in a `*.event.ts` file is an event of the extension, and the `emit` a handler is given
 sends it to the engine of the application (ADR 0097), under the key of the extension and the name of
 the file: `acme--stripe.payment-received`. Only its own events: `emit` throws on another one. A test
-finds what was sent in the `emitted` of its context.
+finds what was sent in the `emitted` of its context, or in `app.events` of `testExtension`.
 
 ```ts
 import paymentReceived from "./payment-received.event";
