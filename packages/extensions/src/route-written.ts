@@ -60,15 +60,19 @@ export function routeWritten(text: string): {
   const tokens = [...text.matchAll(CODE_TOKENS)]
     .map(([token]) => token)
     .filter((token) => !isComment(token) && token.trim() !== "");
-  // Its options are an argument of their own: `defineRoute({`, `route.get(path, {`.
-  const long = tokens.findIndex((token, at) => token === "defineRoute" && tokens[at + 1] === "(");
-  const short = tokens.findIndex(
-    (token, at) => token === "route" && tokens[at + 1] === "." && tokens[at + 3] === "(",
+  const isShort = (at: number) =>
+    tokens[at] === "route" &&
+    tokens[at + 1] === "." &&
+    /^(?:get|post|put|patch|delete)$/.test(tokens[at + 2] ?? "") &&
+    tokens[at + 3] === "(";
+  // The first of the file is its route: one after it is in its handler.
+  const call = tokens.findIndex(
+    (token, at) => (token === "defineRoute" && tokens[at + 1] === "(") || isShort(at),
   );
-  const values =
-    short === -1
-      ? valuesOf(tokens, long === -1 ? -1 : long + 2)
-      : valuesOf(tokens, tokens[short + 5] === "," ? short + 6 : -1);
+  // Its options are an argument of their own: `defineRoute({`, `route.get(path, {`.
+  const values = isShort(call)
+    ? valuesOf(tokens, tokens[call + 5] === "," ? call + 6 : -1)
+    : valuesOf(tokens, call === -1 ? -1 : call + 2);
   const access = textIn(values.get("access"));
   return {
     access: access === "public" || access === "key" || access === "user" ? access : null,

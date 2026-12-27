@@ -6,8 +6,9 @@ import type { AddedExtension, Project, ProjectServices } from "#src/api/generate
 import { BranchSelect } from "#src/components/branch-select";
 import { ExtensionTag } from "#src/components/extensions/extension-tag";
 import { useServerMessages } from "#src/components/extensions/server-messages";
-import { MissingValues } from "#src/components/extensions/services/missing-values";
+import { AllowedTag } from "#src/components/extensions/services/allowed-tag";
 import { useAnswerers } from "#src/components/extensions/services/service-rows";
+import { ServiceWarning } from "#src/components/extensions/services/service-warning";
 import { useServiceWords } from "#src/components/extensions/services/service-words";
 import type { ServiceChoices } from "#src/components/extensions/services/services-step";
 import {
@@ -19,8 +20,8 @@ import { FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
 import { Combobox } from "#src/components/ui/combobox";
-import { Switch } from "#src/components/ui/switch";
 import { useCanWrite } from "#src/lib/rights";
+import { cn } from "#src/lib/utils";
 
 type Service = ProjectServices["services"][number];
 
@@ -90,30 +91,40 @@ export function ProjectServices({ project }: { project: Project }) {
           services.length === 0 ? (
             <p className="text-sm">{t("services.page.none", { branch })}</p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full min-w-xl table-fixed text-sm">
-                <thead className="border-b bg-muted/30 text-left text-xs text-muted-foreground">
-                  <tr>
-                    {(["service", "who", "askedBy"] as const).map((column) => (
-                      <th key={column} scope="col" className="px-3 py-2 font-medium">
-                        {t(`services.page.${column}`)}
-                      </th>
+            <div className="flex flex-col gap-3">
+              <div className="overflow-x-auto rounded-lg border">
+                <table className="w-full min-w-xl table-fixed text-sm">
+                  <thead className="border-b bg-muted/30 text-left text-xs text-muted-foreground">
+                    <tr>
+                      {(["service", "who", "askedBy"] as const).map((column) => (
+                        <th
+                          key={column}
+                          scope="col"
+                          className={cn("px-3 py-2 font-medium", column !== "askedBy" && "w-[31%]")}
+                        >
+                          {t(`services.page.${column}`)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {services.map((service) => (
+                      <ServiceLine
+                        key={service.service}
+                        project={project}
+                        service={service}
+                        services={services}
+                        canWrite={canWrite}
+                        disabled={busy}
+                        onChoose={choose}
+                      />
                     ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {services.map((service) => (
-                    <ServiceLine
-                      key={service.service}
-                      project={project}
-                      service={service}
-                      services={services}
-                      disabled={busy || !canWrite}
-                      onChoose={choose}
-                    />
-                  ))}
-                </tbody>
-              </table>
+                  </tbody>
+                </table>
+              </div>
+              {canWrite && (
+                <p className="text-xs text-muted-foreground">{t("services.page.press")}</p>
+              )}
             </div>
           )
         }
@@ -128,16 +139,18 @@ function ServiceLine({
   project,
   service: { service, brought, who, options, variables, askedBy },
   services,
+  canWrite,
   disabled,
   onChoose,
 }: {
   project: Project;
   service: Service;
   services: readonly Service[];
+  canWrite: boolean;
   disabled: boolean;
   onChoose: (choices: ServiceChoices) => Promise<void>;
 }) {
-  const { t, i18n } = useTranslation("extensions");
+  const { t } = useTranslation("extensions");
   const answerers = useAnswerers();
   const { Icon, name, does } = useServiceWords()({ service, brought });
   const elsewhere = [
@@ -165,45 +178,39 @@ function ServiceLine({
         </span>
       </th>
       <td className="px-3 py-3">
-        <Combobox
-          aria-label={t("services.answers", { service: name })}
-          options={answerers(options)}
-          value={who?.key ?? ""}
-          disabled={disabled}
-          onValueChange={(next) => void onChoose({ services: { [service]: next || null } })}
-        />
-        {elsewhere.length > 0 && (
-          <p className="mt-1 text-xs text-status-waiting">
-            {who === null
-              ? t("services.page.nobody")
-              : t("services.elsewhere", {
-                  name: who.name,
-                  apps: new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(
-                    elsewhere,
-                  ),
-                })}
-          </p>
-        )}
-        {/* Absent from an API older than this console, as the desktop's may be. */}
-        <MissingValues project={project} variables={variables ?? []} />
+        <span className="flex items-center gap-1">
+          <span className="min-w-0 flex-1">
+            <Combobox
+              aria-label={t("services.answers", { service: name })}
+              options={answerers(options)}
+              value={who?.key ?? ""}
+              disabled={disabled || !canWrite}
+              onValueChange={(next) => void onChoose({ services: { [service]: next || null } })}
+            />
+          </span>
+          {/* Kept free with no icon: the fields of all the lines have the same width. */}
+          <span className="size-8 shrink-0 pointer-coarse:size-11">
+            <ServiceWarning
+              project={project}
+              service={{ service, brought, who }}
+              lacking={elsewhere}
+              // Absent from an API older than this console, as the desktop's may be.
+              variables={variables ?? []}
+            />
+          </span>
+        </span>
       </td>
       <td className="px-3 py-3">
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-wrap gap-1.5">
           {askedBy.map((by) => (
-            <li key={by.key} className="flex items-center justify-between gap-3">
-              <span className="flex min-w-0 items-center gap-2">
-                <ExtensionTag id={by.id} />
-                {!by.allowed && (
-                  <span className="text-xs text-status-waiting">{t("services.page.refused")}</span>
-                )}
-              </span>
-              <Switch
-                aria-label={t("services.allow", { name: by.name, service: name })}
-                checked={by.allowed}
+            <li key={by.key} className="flex max-w-full">
+              <AllowedTag
+                id={by.id}
+                service={name}
+                allowed={by.allowed}
+                readOnly={!canWrite}
                 disabled={disabled}
-                onCheckedChange={(on) =>
-                  void onChoose({ allow: { [by.key]: allowedOf(by.key, on) } })
-                }
+                onAllow={(on) => void onChoose({ allow: { [by.key]: allowedOf(by.key, on) } })}
               />
             </li>
           ))}

@@ -1,5 +1,5 @@
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
-import { type ReactElement, type ReactNode, useState } from "react";
+import { type MouseEvent, type ReactElement, type ReactNode, useRef, useState } from "react";
 
 import { NOTCH_CLASS, SURFACE } from "#src/components/ui/menu";
 import { cn } from "#src/lib/utils";
@@ -12,13 +12,17 @@ import { cn } from "#src/lib/utils";
  */
 export function Tooltip({
   content,
+  pressed = false,
   children,
 }: {
   /** Nothing to say (a text that is not there yet, a hint that does not apply): the child with no tooltip. */
   content: ReactNode | undefined;
+  /** For a child that does nothing else: a press shows it too, the only way on a touch screen. */
+  pressed?: boolean;
   children: ReactElement<Record<string, unknown>>;
 }) {
   const [open, setOpen] = useState(false);
+  const isHeld = useRef(false);
   // Kept in the tree, off: a child whose hint comes and goes is never remounted (it would lose its
   // focus).
   const silent = content === undefined || content === null || content === "" || content === false;
@@ -33,13 +37,35 @@ export function Tooltip({
         if (details.reason === "escape-key") {
           details.cancel();
           details.allowPropagation();
+          isHeld.current = false;
           setOpen(false);
           return;
         }
+        // A touch is said to hover then leave, at once: it closes as another place is touched.
+        if (!next && isHeld.current && details.reason === "trigger-hover") {
+          details.cancel();
+          return;
+        }
+        isHeld.current = false;
         setOpen(next);
       }}
     >
-      <TooltipPrimitive.Trigger render={children} />
+      <TooltipPrimitive.Trigger
+        render={children}
+        closeOnClick={!pressed}
+        {...(pressed
+          ? {
+              onClick: (event: MouseEvent) => {
+                // A mouse shows it already, and closes it as it leaves.
+                const { nativeEvent } = event;
+                isHeld.current = !(
+                  nativeEvent instanceof PointerEvent && nativeEvent.pointerType === "mouse"
+                );
+                setOpen(true);
+              },
+            }
+          : {})}
+      />
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Positioner
           sideOffset={8}

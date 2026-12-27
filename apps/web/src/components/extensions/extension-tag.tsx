@@ -20,6 +20,16 @@ export function extensionOfPath(path: string) {
   return match ? `${match[1]}/${match[2]}` : undefined;
 }
 
+/** The shape of a tag, whatever its colour. */
+export const TAG_SHAPE =
+  "inline-flex max-w-full shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium";
+
+/** How the tag of an extension looks: its colour, the same everywhere. */
+export function tagLook(id: string) {
+  const color = tagColorOf(id);
+  return cn(TAG_SHAPE, color.tint, color.text);
+}
+
 /**
  * The tag of what an extension brought into the project (a table, later a route or a node): its
  * name on the colour of that extension, so that a table of the project's own is told from one the
@@ -27,17 +37,9 @@ export function extensionOfPath(path: string) {
  */
 export function ExtensionTag({ id, className }: { id: string; className?: string }) {
   const { t } = useTranslation("extensions");
-  const color = tagColorOf(id);
   return (
     <Tooltip content={t("tag.of", { name: extensionName(id) })}>
-      <span
-        className={cn(
-          "inline-flex max-w-full shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium",
-          color.tint,
-          color.text,
-          className,
-        )}
-      >
+      <span className={cn(tagLook(id), className)}>
         <Blocks aria-hidden className="size-3 shrink-0" />
         <span className="truncate">{extensionName(id)}</span>
       </span>

@@ -86,9 +86,9 @@ mockApi(
 
 it("is gone from the services as soon as its value is saved", async () => {
   const screen = await renderApp("/projects/boutique/settings?tab=services");
-  const missing = screen.getByText(/^SMTP_HOST sans valeur dans Dev\./);
+  const missing = screen.getByRole("link", { name: /^SMTP_HOST est sans valeur dans Dev/ });
   await expect.element(missing).toBeVisible();
-  await screen.getByRole("link", { name: "Donner une valeur" }).click();
+  await missing.click();
   await screen.getByRole("textbox", { name: `Valeur de ${NAME}` }).fill("smtp.example.com");
   await screen.getByRole("button", { name: "Enregistrer" }).click();
   await expect.element(screen.getByText("Enregistré.")).toBeVisible();

@@ -3,11 +3,13 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ExtensionPreview } from "#src/api/generated/api.schemas";
-import { Consequence } from "#src/components/confirmation";
 import { ExtensionTag } from "#src/components/extensions/extension-tag";
+import { useUnanswered } from "#src/components/extensions/services/service-warning";
 import { useServiceWords } from "#src/components/extensions/services/service-words";
 import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
+import { WarningIcon } from "#src/components/ui/warning-icon";
+import { useCanWrite } from "#src/lib/rights";
 
 /** A service of the project (ADR 0104), and who can answer it, as the API says them. */
 export type AskedService = ExtensionPreview["services"][number];
@@ -31,13 +33,12 @@ export type ServiceRow = AskedService & {
   named?: boolean;
   /** Choosing who answers, offered here; else only said. */
   choosable?: boolean;
-  /** What to know when no one answers it. */
-  nobody: string;
 };
 
 /**
  * The services one or several extensions ask for: what each lets them do, who answers, and the
- * switch by which the person agrees to it. Refused or with no one to answer, a line says what fails.
+ * switch by which the person agrees to it. Refused, a line says what fails; with no one
+ * to answer, the icon beside who answers does.
  */
 export function ServiceRows({
   rows,
@@ -76,20 +77,18 @@ function Row({
   onAnswerer: ((service: string, who: string | null) => void) | undefined;
   disabled: boolean;
 }) {
-  const { t, i18n } = useTranslation("extensions");
+  const { t } = useTranslation("extensions");
   const id = useId();
   const answerers = useAnswerers();
   const { service, who, on, unanswered } = row;
   const { Icon, name, allows, refused } = useServiceWords()(row);
-  const lacking = on && unanswered.length > 0;
-  const missing = !lacking
-    ? undefined
-    : who === null
-      ? row.nobody
-      : t("services.elsewhere", {
-          name: who.name,
-          apps: new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(unanswered),
-        });
+  const canWrite = useCanWrite();
+  const isChosenHere = onAnswerer !== undefined && row.choosable === true;
+  const warning = useUnanswered()(
+    row,
+    on ? unanswered : [],
+    canWrite ? (isChosenHere ? "services.choose" : "services.chooseInProject") : undefined,
+  );
   return (
     <li className="flex flex-col gap-1.5 px-3 py-2.5 text-sm">
       <div className="flex items-center gap-3">
@@ -111,13 +110,12 @@ function Row({
           </span>
           <span className="text-xs text-muted-foreground">{allows}</span>
         </label>
-        {onAnswerer && row.choosable && on ? (
+        {isChosenHere && on ? (
           <Select
             aria-label={t("services.answers", { service: name })}
             value={who?.key ?? ""}
             disabled={disabled}
             wrapperClassName="w-44 shrink-0"
-            className={lacking ? "border-status-waiting" : undefined}
             onChange={(event) => onAnswerer(service, event.target.value || null)}
           >
             {answerers(row.options).map((option) => (
@@ -135,6 +133,7 @@ function Row({
                 : t("services.by", { name: who.name })}
           </span>
         )}
+        {warning !== undefined && <WarningIcon label={warning} />}
         <Switch
           id={id}
           aria-label={t("services.allow", { name: row.extensionName, service: name })}
@@ -149,7 +148,6 @@ function Row({
           {refused}
         </p>
       )}
-      {missing !== undefined && <Consequence tone="warning">{missing}</Consequence>}
     </li>
   );
 }

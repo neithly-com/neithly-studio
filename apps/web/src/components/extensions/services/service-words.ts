@@ -9,6 +9,8 @@ type Named = Pick<ExtensionPreview["services"][number], "service" | "brought">;
 const ICONS = { email: Mail, files: FileText, notify: Bell, ai: Sparkles };
 const isOfTool = (service: string): service is keyof typeof ICONS => service in ICONS;
 
+type NoValue = `services.noValue.${keyof typeof ICONS | "brought"}`;
+
 type Words = {
   Icon: LucideIcon;
   name: string;
@@ -16,8 +18,8 @@ type Words = {
   does: string;
   allows: string;
   refused: string;
-  /** What to know when no one answers it: `asker` may be added all the same. */
-  nobody: (asker: string) => string;
+  /** The sentence for a variable with no value, and what it is given beside the names. */
+  noValue: readonly [NoValue, { service?: string }];
   /** What the version of the branch did without it. */
   before: (version: string) => string;
 };
@@ -36,7 +38,7 @@ export function useServiceWords() {
         does: t(`services.does.${service}`),
         allows: t(`services.allows.${service}`),
         refused: t(`services.refused.${service}`),
-        nobody: (name) => t(`services.nobody.${service}`, { name }),
+        noValue: [`services.noValue.${service}`, {}],
         before: (version) => t(`services.before.${service}`, { version }),
       };
     }
@@ -49,7 +51,7 @@ export function useServiceWords() {
       does: t("services.brought.does", { extension }),
       allows: t("services.brought.allows", { extension }),
       refused: t("services.brought.refused", { service: name }),
-      nobody: (asker) => t("services.brought.nobody", { service: name, name: asker }),
+      noValue: ["services.noValue.brought", { service: name }],
       before: (version) => t("services.brought.before", { service: name, version }),
     };
   };
