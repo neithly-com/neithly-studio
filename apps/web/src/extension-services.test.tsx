@@ -223,7 +223,7 @@ describe("the services an extension asks for when it is added", () => {
     const { dialog } = await openStep("Ajouter Stripe à Boutique");
     const who = dialog.getByRole("combobox", { name: "Fichiers : qui répond" });
     await expect.element(who).toHaveValue("");
-    const missing = dialog.getByText(/Personne ne garde les fichiers dans ce projet/);
+    const missing = dialog.getByRole("button", { name: /^Personne ne répond à « Fichiers »/ });
     await expect.element(missing).toBeVisible();
 
     await who.selectOptions("Code du projet");
@@ -274,7 +274,7 @@ describe("the services an extension asks for when it is added", () => {
       .element(dialog.getByText("Se servir du service que Paiement apporte"))
       .toBeVisible();
     await expect
-      .element(dialog.getByText(/Personne ne répond à Paiements dans ce projet/))
+      .element(dialog.getByRole("button", { name: /^Personne ne répond à « Paiements »/ }))
       .toBeVisible();
     await dialog
       .getByRole("combobox", { name: "Paiements : qui répond" })
@@ -390,11 +390,14 @@ describe("the services of a project", () => {
   it("say who answers and who asks, and each choice is written as drafts at once", async () => {
     withServices();
     const screen = await open();
-    const ai = screen.getByRole("switch", { name: "Stripe : Modèle d'IA" });
-    await expect.element(ai).not.toBeChecked();
-    await expect.element(screen.getByText("Refusé")).toBeVisible();
+    const ai = screen.getByRole("button", { name: "stripe : Modèle d'IA" });
+    await expect.element(ai).toHaveAttribute("aria-pressed", "false");
+    await ai.hover();
+    await expect
+      .element(screen.getByText("stripe est refusée. Cliquez pour autoriser."))
+      .toBeVisible();
     await ai.click();
-    await expect.element(ai).toBeChecked();
+    await expect.element(ai).toHaveAttribute("aria-pressed", "true");
     await expect.element(screen.getByText(/C'est écrit en brouillons sur dev/)).toBeVisible();
 
     const who = screen.getByRole("combobox", { name: "E-mails : qui répond" });
@@ -406,7 +409,7 @@ describe("the services of a project", () => {
     await who.click();
     await screen.getByRole("option", { name: "Personne" }).click();
     await expect
-      .element(screen.getByText("Personne ne répond : chaque appel échoue."))
+      .element(screen.getByRole("button", { name: /^Personne ne répond à « E-mails »/ }))
       .toBeVisible();
     expect(sent.choices).toEqual([
       { branch: "dev", allow: { [STRIPE]: ["email", "files", "ai"] } },
@@ -431,7 +434,7 @@ describe("the services of a project", () => {
     const row = screen.getByRole("row", { name: /Paiements/ });
     await expect.element(row.getByText("Un service que Paiement apporte au projet")).toBeVisible();
     await expect.element(row.getByText("payment", { exact: true })).toBeVisible();
-    await row.getByRole("switch", { name: "Stripe : Paiements" }).click();
+    await row.getByRole("button", { name: "stripe : Paiements" }).click();
     await expect
       .poll(() => sent.choices)
       .toEqual([{ branch: "dev", allow: { [STRIPE]: ["email", "files"] } }]);
@@ -465,12 +468,16 @@ describe("the services of a project", () => {
       }),
     );
     const screen = await open();
-    await expect.element(screen.getByText(/^SMTP_HOST sans valeur dans Dev\./)).toBeVisible();
-    await expect
-      .element(screen.getByRole("link", { name: "Donner une valeur" }))
-      .toHaveAttribute("href", "/projects/boutique/environments/dev/settings");
+    const said =
+      "SMTP_HOST est sans valeur dans Dev : aucun e-mail ne part. Cliquez pour lui donner une valeur.";
     // Neither a variable no service reads, nor what an environment could not tell.
-    expect(screen.getByText(/sans valeur dans/).elements()).toHaveLength(1);
+    const warning = screen.getByRole("link", { name: /sans valeur dans/ });
+    await expect.element(warning).toHaveAccessibleName(said);
+    await expect
+      .element(warning)
+      .toHaveAttribute("href", "/projects/boutique/environments/dev/settings");
+    await warning.hover();
+    await expect.element(screen.getByText("Cliquez pour lui donner une valeur.")).toBeVisible();
   });
 
   it("send to the environment for a value the tool does not hold", async () => {
@@ -492,10 +499,11 @@ describe("the services of a project", () => {
     );
     const screen = await open();
     await expect
-      .element(screen.getByText(/^SMTP_HOST et SMTP_PASSWORD sans valeur dans Production\./))
-      .toBeVisible();
-    await expect
-      .element(screen.getByRole("link", { name: "Voir Production" }))
+      .element(
+        screen.getByRole("link", {
+          name: "SMTP_HOST et SMTP_PASSWORD sont sans valeur dans Production : aucun e-mail ne part. Cliquez pour voir Production.",
+        }),
+      )
       .toHaveAttribute("href", "/projects/boutique/environments/production");
   });
 
@@ -510,10 +518,10 @@ describe("the services of a project", () => {
       ),
     );
     const screen = await open();
-    const files = screen.getByRole("switch", { name: "Stripe : Fichiers" });
+    const files = screen.getByRole("button", { name: "stripe : Fichiers" });
     await files.click();
     await expect.element(screen.getByText(/Le choix n'a pas été écrit/)).toBeVisible();
-    await expect.element(files).toBeChecked();
+    await expect.element(files).toHaveAttribute("aria-pressed", "true");
   });
 
   it("are read by a reader, who changes nothing", async () => {
@@ -524,7 +532,9 @@ describe("the services of a project", () => {
       ),
     );
     const screen = await open();
-    await expect.element(screen.getByRole("switch", { name: "Stripe : Fichiers" })).toBeDisabled();
+    const files = screen.getByRole("button", { name: "stripe : Fichiers" });
+    await expect.element(files).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText(/^Cliquez sur une extension/).elements()).toHaveLength(0);
     await expect
       .element(screen.getByRole("combobox", { name: "E-mails : qui répond" }))
       .toBeDisabled();
