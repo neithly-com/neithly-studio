@@ -17,63 +17,20 @@ import {
   unprefixed,
 } from "../hook/run-hooks";
 import { lendToNodes } from "../node/run-node";
-import { inOwnTable } from "../provider/people";
-import { people } from "../provider/project-people";
 import { roleOf, roleRefOf, setRoleOf } from "../provider/roles";
 import { lentServices, servicesMissing } from "../provider/services";
-import { checked, type PersonCheck, type SignedIn, signedInOf } from "../provider/sign-in";
+import { checked, type PersonCheck, signedInOf } from "../provider/sign-in";
 import type { RouteResult } from "../route/define-route";
 import { errorBody } from "../route/error";
 import { openApiPathsOf } from "../route/openapi";
 import { RateLimiter } from "../route/rate-limit";
-import { type MountedRoute, type RawRequest, routesToMount, runRoute } from "../route/run-route";
+import { type MountedRoute, routesToMount, runRoute } from "../route/run-route";
 import { allowedIn, answersOf } from "../service/answers";
 import { lendAnswers } from "../service/service";
+import { knownPeople, refusedBy } from "./known-people";
 import { loggable } from "./loggable";
 import { behindProject, handlerOf, prefixed } from "./project-rules";
-
-export type Request = IncomingMessage & {
-  body?: unknown;
-  query?: unknown;
-  params?: unknown;
-  ip?: string;
-  path?: string;
-  baseUrl?: string;
-};
-
-function headersOf(request: IncomingMessage) {
-  return Object.fromEntries(
-    Object.entries(request.headers).map(([name, value]) => [
-      name,
-      Array.isArray(value) ? value.join(", ") : value,
-    ]),
-  );
-}
-
-/**
- * What a request is, without what it carries. Its path is the one Express finds the route by, which
- * reads the address its own way (`ws://host/orders`, `/orders#a`): reading it here again could let a
- * hook judge another path than the one that answers. Nest mounts a middleware on the whole path, so
- * a part of it is in `baseUrl`. A slash at the end changes no route: it is left out.
- */
-export function requestOf(request: Request): ExtensionRequest {
-  const path = `${request.baseUrl ?? ""}${request.path ?? (request.url ?? "/").split("?")[0]!}`;
-  return {
-    method: request.method ?? "GET",
-    path: path.replace(/(?<=.)\/$/, ""),
-    headers: headersOf(request),
-    ip: request.ip ?? request.socket.remoteAddress,
-  };
-}
-
-function rawOf(request: Request): RawRequest {
-  return {
-    ...requestOf(request),
-    body: request.body,
-    query: request.query ?? {},
-    params: request.params ?? {},
-  };
-}
+import { rawOf, type Request, requestOf } from "./request";
 
 /** Mounts the routes as the module starts, before the app answers anything. */
 export class ExtensionRoutes implements OnModuleInit {
@@ -276,7 +233,7 @@ export class ExtensionRoutes implements OnModuleInit {
   async signedInOf(request: IncomingMessage) {
     const signedIn = await this.recognised(request);
     const known = this.people();
-    return signedIn && known && (await this.refusedBy(known, signedIn)) ? null : signedIn;
+    return signedIn && known && (await refusedBy(known, signedIn)) ? null : signedIn;
   }
 
   /**
@@ -284,17 +241,7 @@ export class ExtensionRoutes implements OnModuleInit {
    * `own` tells a table of the project from `auth_users`, where a caller has a row at their first call.
    */
   people() {
-    const table = people?.table();
-    if (!people || !table) return undefined;
-    const known = people;
-    const db = () => this.services().db;
-    return {
-      table,
-      own: inOwnTable(known),
-      isAskedBy: (extension: string) => known.isAskedBy(extension),
-      find: (id: string) => known.find(db(), id),
-      block: (id: string, blocked: boolean) => known.block(db(), id, blocked),
-    };
+    return knownPeople(() => this.services().db);
   }
 
   /**
@@ -306,27 +253,11 @@ export class ExtensionRoutes implements OnModuleInit {
     const known = this.people();
     if (!known) return this.check;
     return async (signedIn) => {
-      const refused = await this.refusedBy(known, signedIn);
+      const refused = await refusedBy(known, signedIn);
       if (refused) return { refused };
       if (this.check) return this.check(signedIn);
       return { role: (await this.roleOf(signedIn.user.id)) ?? null };
     };
-  }
-
-  private async refusedBy(
-    known: NonNullable<ReturnType<ExtensionRoutes["people"]>>,
-    { user, extension }: SignedIn,
-  ) {
-    // The id 5 of an extension that keeps its own accounts is not the row 5 of the project.
-    if (known.own && !known.isAskedBy(extension)) {
-      return { status: 401, message: "This account comes from another sign-in method" } as const;
-    }
-    const person = await known.find(user.id);
-    if (person?.blocked) return { status: 403, message: "This account is blocked" } as const;
-    if (!person && known.own) {
-      return { status: 401, message: "This account no longer exists" } as const;
-    }
-    return undefined;
   }
 
   /** The role a roles provider gives a person, or undefined when none is installed (ADR 0092). */
