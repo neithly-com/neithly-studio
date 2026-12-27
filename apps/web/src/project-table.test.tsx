@@ -117,19 +117,36 @@ describe("the list of projects with 8 environments", () => {
     }
   });
 
-  it("keeps the 16 px of a state icon", async () => {
+  it("keeps the 16 px of a state icon in a link squeezed to a few pixels", async () => {
     await listAt(1366);
-    await expect.poll(() => document.querySelector("main td a svg")).not.toBeNull();
-    // `size-4` as the console draws it, from a probe: the icon must keep it in the narrowest cell.
+    // `size-4` as the console draws it, from a probe.
     const probe = document.body.appendChild(document.createElement("span"));
     probe.className = "size-4 inline-block";
     const size = probe.getBoundingClientRect().width;
     probe.remove();
     const icons = () => [...document.querySelectorAll('main td a svg[class*="lucide-circle"]')];
     await expect.poll(() => icons().length).toBeGreaterThan(0);
+    // A link far narrower than its icon: without `shrink-0` the flex row would shrink the icon.
     for (const icon of icons()) {
+      const link = icon.closest("a")!;
+      link.style.width = "4px";
+      expect(link.getBoundingClientRect().width).toBeLessThan(size);
       expect(icon.getBoundingClientRect().width).toBeCloseTo(size, 1);
     }
+  });
+
+  it("keeps the corner of the project column in view when the frame scrolls", async () => {
+    await listAt(1366);
+    await expect.poll(() => frame()).toBeDefined();
+    const element = frame()!;
+    element.scrollLeft = element.scrollWidth;
+    const corner = document.querySelector<HTMLElement>("main thead th")!;
+    expect(corner.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      element.getBoundingClientRect().left - 1,
+    );
+    expect(corner.getBoundingClientRect().left).toBeLessThan(
+      element.getBoundingClientRect().left + 20,
+    );
   });
 
   it("keeps the cards under 64 rem of the page, with the page still", async () => {
