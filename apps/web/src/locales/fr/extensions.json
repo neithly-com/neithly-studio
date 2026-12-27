@@ -304,6 +304,9 @@
     },
     "baseExample": "Exemple : {{route}}"
   },
+  "update": {
+    "done": "{{name}} est mis à jour en brouillons sur {{branch}}. Rien n'est commité : relisez les changements dans l'éditeur, puis commitez-les. Un changement de ses tables est fait par la migration que l'outil écrit à la fusion."
+  },
   "remove": {
     "open": "Retirer de {{project}}",
     "title": "Retirer {{name}} de {{project}}",

@@ -1,5 +1,6 @@
 import "../styles.css";
 import { describe, expect, it } from "vitest";
+import { page } from "vitest/browser";
 
 import {
   getListEnvironmentRunsMockHandler,
@@ -92,4 +93,41 @@ describe("the overview of a project and the deploy of Dev", () => {
     await expect.element(screen.getByText("Répond").first()).toBeVisible();
     expect(screen.getByText("Déploiement en échec").elements()).toHaveLength(0);
   });
+});
+
+/** Of several words, it goes to the next line rather than pushing the gear. */
+const LONG = "Pre production for the partners of the north";
+const NEXT = "Voir l’environnement suivant";
+
+it("keeps the gear of each environment in its cell when the state has no room (#2196)", async () => {
+  await page.viewport(1440, 900);
+  const environments = ["Local", "Dev", LONG, "Production"].map((name, index) => ({
+    ...boutique.environments[0]!,
+    id: `0198f0b2-0000-7000-8000-0000000000e${index}`,
+    slug: name.toLowerCase().replaceAll(" ", "-"),
+    name,
+    protected: index > 1,
+    deployedByTool: false,
+    deployments: [],
+  }));
+  worker.use(
+    getListProjectsMockHandler({ projects: [{ ...boutique, environments }] }),
+    getReadEnvironmentHealthMockHandler({
+      ...health,
+      environment: { state: "none" },
+      applications: [],
+    }),
+  );
+  const screen = await renderApp("/projects/boutique");
+  await expect
+    .element(screen.getByRole("columnheader", { name: /Production.*Sans application/ }))
+    .toBeVisible();
+  // Nothing is hidden at the right: the arrow that brings the next column would show.
+  expect(screen.getByRole("button", { name: NEXT }).elements()).toHaveLength(0);
+  for (const { name } of environments) {
+    const cell = screen.getByRole("columnheader", { name: new RegExp(`^${name}`) }).element();
+    const gear = screen.getByRole("link", { name: `Réglages de ${name}`, exact: true }).element();
+    const inside = cell.getBoundingClientRect().right - gear.getBoundingClientRect().right;
+    expect(inside, name).toBeGreaterThan(8);
+  }
 });

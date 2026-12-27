@@ -285,6 +285,9 @@
     },
     "baseExample": "Example: {{route}}"
   },
+  "update": {
+    "done": "{{name}} is updated as drafts on {{branch}}. Nothing is committed: read the changes in the editor, then commit them. A change of its tables is made by the migration the tool writes when you merge."
+  },
   "remove": {
     "open": "Remove from {{project}}",
     "title": "Remove {{name}} from {{project}}",
