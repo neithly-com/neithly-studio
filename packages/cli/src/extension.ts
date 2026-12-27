@@ -3,9 +3,11 @@ import { stripTypeScriptTypes } from "node:module";
 import { join, relative, sep } from "node:path";
 import { runInNewContext } from "node:vm";
 
+import { readFile as readElements } from "@repo/element-index";
 import * as sdk from "@repo/extension-sdk";
-import { type BuildDefinition, buildPlans, manifestSettings } from "@repo/extensions/build";
+import { type BuildDefinition, type BuiltPlan, buildPlans } from "@repo/extensions/build";
 import { checkExtension, type ImageInfo, readImage } from "@repo/extensions/check";
+import { manifestOf } from "@repo/extensions/manifest";
 
 import { isShallow, previousVersion } from "#src/previous-version";
 
@@ -127,37 +129,49 @@ export async function buildExtension(folder: string) {
   for (const name of await readdir(join(folder, "plans"))) {
     if (name.endsWith(".json") && !wanted.has(name)) await rm(join(folder, "plans", name));
   }
-  const settingsWritten = await syncSettings(folder, definition, files);
   return {
     plans: built.plans.map(({ key }) => `plans/${key}.json`),
     problems: built.problems,
-    settingsWritten,
+    manifest: await syncManifest(folder, definition, files, built.plans),
   };
 }
 
 /**
- * The settings of `extension.json` are those of `extension.ts` (E2): without them the tool asks
- * nothing at the add and finds no plan. Written when they differ, the labels already there kept.
+ * `extension.json` as the code says it (ADR 0099), written when it differs: a module has nothing to
+ * say twice, and without its settings the tool would find no plan (E2). One that is not JSON is
+ * left to its author, `check` says it.
  */
-async function syncSettings(
+async function syncManifest(
   folder: string,
   definition: BuildDefinition,
   files: Record<string, string>,
-) {
-  if (files["extension.json"] === undefined) return false;
-  let manifest: Record<string, unknown>;
+  plans: BuiltPlan[],
+): Promise<"settings" | "whole" | undefined> {
+  let written: Record<string, unknown> = {};
   try {
-    manifest = JSON.parse(files["extension.json"]) as Record<string, unknown>;
+    written = JSON.parse(files["extension.json"] ?? "{}") as Record<string, unknown>;
   } catch {
-    return false;
+    return undefined;
   }
-  const settings = manifestSettings(definition.settings, manifest.settings);
-  if (JSON.stringify(settings) === JSON.stringify(manifest.settings ?? {})) return false;
-  if (Object.keys(settings).length === 0) delete manifest.settings;
-  else manifest.settings = settings;
+  const manifest = manifestOf(definition, files, plans, written);
+  if (JSON.stringify(manifest) === JSON.stringify(written)) return undefined;
   await writeFile(join(folder, "extension.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-  return true;
+  const sameSettings =
+    JSON.stringify(manifest.settings ?? {}) === JSON.stringify(written.settings ?? {});
+  return files["extension.json"] === undefined || sameSettings ? "whole" : "settings";
 }
+
+/** What the nodes of an extension show in the editor, as its code writes it. */
+const textsOfNodes = (files: Record<string, string>) =>
+  Object.entries(files)
+    .filter(([path]) => path.endsWith(".node.ts"))
+    .flatMap(([path, text]) => readElements(path, text).elements)
+    .flatMap((element) =>
+      element.kind === "node"
+        ? [element.label, element.description, ...Object.values(element.fieldLabels ?? {})]
+        : [],
+    )
+    .flatMap((texts) => texts?.en ?? []);
 
 /** The first level of the check: the problems, none when it passes, and what it could not do. */
 export async function checkExtensionFolder(folder: string) {
@@ -178,5 +192,9 @@ export async function checkExtensionFolder(folder: string) {
         ]
       : [];
   const definition = definitionIn(files);
-  return { problems: checkExtension({ manifest, definition, files, images, previous }), notes };
+  const texts = textsOfNodes(files);
+  return {
+    problems: checkExtension({ manifest, definition, files, images, previous, texts }),
+    notes,
+  };
 }

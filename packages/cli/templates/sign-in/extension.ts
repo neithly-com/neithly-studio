@@ -4,6 +4,9 @@ export default defineExtension({
   id: "ada/my-extension",
   name: "My extension",
   version: "0.1.0",
+  description: "My extension, a module of the tool.",
+  license: "MIT",
+  icon: "assets/icon.png",
   targets: ["nestjs"],
   settings: {
     registration: toggle("Let people sign up", { default: true }),

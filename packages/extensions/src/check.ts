@@ -1,13 +1,15 @@
-import { type BuildDefinition, buildPlans, manifestSettings } from "./build";
+import { type BuildDefinition, buildPlans } from "./build";
 import { CHANGELOG, mentions, readChangelog } from "./changelog";
 import { engineVersion, type Extension, extensionSchema, slugOf, toolEngine } from "./extension";
 import { columnNames, goneLabel, goneNames, type VersionNames } from "./gone-names";
 import { missingHookPoints } from "./hook-points";
 import { type ImageInfo, imageProblems, readImage } from "./images";
+import { saidBy, secretColumnsIn, settingsIn } from "./manifest";
 import { permissionProblems } from "./permissions";
 import { planSchema, problemsOfPlan } from "./plan";
 import { screenProblems } from "./screens";
 import { isShortWriting, SHORT_WRITING_SINCE } from "./short-writing";
+import { unusedTexts } from "./unused-texts";
 
 /**
  * The first level of `neithly-studio extension check` (ADR 0051): what can be told of an extension from its
@@ -26,6 +28,8 @@ export interface CheckInput {
   images: Readonly<Record<string, ImageInfo>>;
   /** The version before this one: its files, for what this one no longer has. */
   previous?: { version: string; files: Readonly<Record<string, string>> } | undefined;
+  /** The texts its nodes show, read from their code: what its `locales/` may translate. */
+  texts?: readonly string[];
 }
 
 export { type ImageInfo, readImage };
@@ -125,12 +129,37 @@ function unexplainedNames(
     });
 }
 
+/**
+ * What the code says and `extension.json` does not (ADR 0099): each field `extension.ts` gives, and
+ * each secret column, which a manifest left behind would let the tool show.
+ */
+function notWritten(
+  said: Record<string, unknown> & { secretColumns: Record<string, string[]> },
+  manifest: Record<string, unknown>,
+) {
+  const { id: _id, secretColumns, ...presented } = said;
+  const differs = (left: unknown, right: unknown) =>
+    JSON.stringify(canonical(left)) !== JSON.stringify(canonical(right));
+  const problems = Object.entries(presented)
+    .filter(([field, value]) => differs(value, manifest[field]))
+    .map(([field]) => `extension.json: ${field} is not what extension.ts says`);
+  const declared = (manifest.secretColumns ?? {}) as Record<string, string[] | undefined>;
+  for (const [file, columns] of Object.entries(secretColumns)) {
+    const missing = columns.filter((column) => !declared[file]?.includes(column));
+    if (missing.length > 0) {
+      problems.push(`extension.json: secretColumns does not name ${missing.join(", ")} of ${file}`);
+    }
+  }
+  return problems.map((problem) => `${problem}: run neithly-studio extension build`);
+}
+
 export function checkExtension({
   manifest,
   definition,
   files,
   images,
   previous,
+  texts = [],
 }: CheckInput): string[] {
   if (manifest === undefined) return ["extension.json is missing, or is not JSON"];
   const parsed = extensionSchema.safeParse(manifest);
@@ -185,13 +214,22 @@ export function checkExtension({
     );
   }
 
+  // Only of the short writing: its texts are in the code, where a word that changes leaves its
+  // translations behind. The keys of an older extension are its own.
+  if (short) {
+    const labels = Object.values(definition.settings ?? {}).flatMap((each) => each.label?.en ?? []);
+    problems.push(...unusedTexts(files, extension.removal, [...labels, ...texts]));
+  }
+
   const built = buildPlans(definition, files);
   problems.push(...built.problems);
+  const said = { ...saidBy(definition), secretColumns: secretColumnsIn(files, built.plans) };
+  problems.push(...notWritten(said, manifest as Record<string, unknown>));
   // The settings are written twice, in `extension.ts` and in `extension.json`: they must agree.
   const written = (manifest as { settings?: unknown }).settings;
   if (
     JSON.stringify(canonical(written ?? {})) !==
-    JSON.stringify(canonical(manifestSettings(definition.settings, written)))
+    JSON.stringify(canonical(settingsIn(definition, files, written)))
   ) {
     problems.push(
       "extension.json: settings are not what extension.ts says: run neithly-studio extension build",

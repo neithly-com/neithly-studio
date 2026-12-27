@@ -93,6 +93,7 @@ import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-cli
 import { RepositoryService } from "#src/projects/repository/repository.service";
 import { refuse } from "#src/refusals";
 
+import { addressChanges } from "./address-changes";
 import { globalPrefixOf } from "./global-prefix";
 import { type ProjectRoute, takenByProject } from "./taken-routes";
 
@@ -264,6 +265,7 @@ export class ProjectExtensionsService {
         installed: previous?.version ?? null,
         baseAddress: (body.baseAddress ?? previous?.baseAddress) || null,
         takenRoutes: [],
+        addressChanges: [],
         globalPrefix: null,
         conflicts: [],
         files: [],
@@ -289,6 +291,11 @@ export class ProjectExtensionsService {
     );
     const existing = await this.existingOf(projectId, body.branch, [...before]);
     const locked = result.lock.extensions[slug];
+    const globalPrefix = locked
+      ? await this.globalPrefix(projectId, body.branch, locked.apps, (path) =>
+          this.read(projectId, body.branch, path),
+        )
+      : null;
     const takenRoutes = locked
       ? takenByProject(
           locked,
@@ -309,11 +316,19 @@ export class ProjectExtensionsService {
       installed: previous?.version ?? null,
       baseAddress: result.lock.extensions[slug]?.baseAddress ?? null,
       takenRoutes,
-      globalPrefix: locked
-        ? await this.globalPrefix(projectId, body.branch, locked.apps, (path) =>
-            this.read(projectId, body.branch, path),
-          )
-        : null,
+      globalPrefix,
+      addressChanges: addressChanges(result.lock.extensions, {
+        prefix: globalPrefix,
+        // The copy of the runtime of the project is rewritten: its routes file differs.
+        rewritten: result.changes.some(
+          (change) =>
+            change.path === `${SDK_FOLDER}/src/nestjs/extension-routes.ts` &&
+            change.content !== null &&
+            existing.has(change.path),
+        ),
+        ...(previous === undefined ? { added: slug } : {}),
+        nameOf: (each) => this.nameOf(each),
+      }),
       conflicts,
       files: result.changes.map((change) => ({
         path: change.path,

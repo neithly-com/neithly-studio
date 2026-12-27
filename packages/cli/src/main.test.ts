@@ -485,12 +485,10 @@ describe("neithly-studio extension", () => {
     git("init", "-q");
     save();
 
-    const manifest = JSON.parse(await read("extension.json"));
-    manifest.permissions.tables = ["shop_accounts"];
-    await writeFile(
-      join(folder, "extension.json"),
-      JSON.stringify({ ...manifest, version: "2.0.0" }),
-    );
+    // The version and the tables are those of the code: `build` writes them in the manifest.
+    const module = await read("extension.ts");
+    expect(module).toContain('version: "0.1.0"');
+    await writeFile(join(folder, "extension.ts"), module.replace("0.1.0", "2.0.0"));
     const file = "src/users.table.ts";
     await writeFile(join(folder, file), (await read(file)).replace('"users"', '"accounts"'));
     expect(await run(["extension", "build", folder], {}, output())).toBe(0);
@@ -620,6 +618,17 @@ describe("neithly-studio extension", () => {
       env: "BASIC_AUTH_SECRET",
       generate: 32,
     });
+
+    // The text of an event is one of the code: its translation is not one too many.
+    await mkdir(join(folder, "locales"), { recursive: true });
+    await writeFile(
+      join(folder, "locales", "fr.json"),
+      JSON.stringify({ "Payment received": "Paiement reçu", "Payment lost": "Paiement perdu" }),
+    );
+    const checked = output();
+    await run(["extension", "check", folder], {}, checked);
+    expect(checked.text).toContain('nothing says "Payment lost" any more');
+    expect(checked.text).not.toContain('nothing says "Payment received"');
   });
 
   it("builds the plans from extension.ts, its conditions run, and the check sees them out of date", async () => {

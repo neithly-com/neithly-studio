@@ -24,6 +24,7 @@
     "./check": "./src/check.ts",
     "./gone-names": "./src/gone-names.ts",
     "./images": "./src/images.ts",
+    "./manifest": "./src/manifest.ts",
     "./permissions": "./src/permissions.ts",
     "./secret-columns": "./src/secret-columns.ts",
     "./removal-list": "./src/removal-list.ts",
@@ -40,6 +41,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@repo/words": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
