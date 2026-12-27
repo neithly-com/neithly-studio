@@ -7,6 +7,7 @@ import { announcedBy, sinceOf } from "./permissions";
 import { readLocales, readScreens } from "./screens";
 import { importedBy, relationsIn } from "./sharing/relations";
 import { isShortTable, isShortWriting, SHARING_SINCE, SHORT_WRITING_SINCE } from "./short-writing";
+import { DESCRIPTION_KEY, translationsOf } from "./type-texts";
 
 /**
  * The `extension.json` that the code of a module says (ADR 0099): `extension.ts` presents it, its
@@ -89,6 +90,10 @@ export function settingsIn(
   );
 }
 
+/** The description of a module in each language its `locales/` have it in, as its manifest says. */
+export const descriptionsIn = (files: Readonly<Record<string, string>>) =>
+  translationsOf(readLocales({ ...files }).messages, DESCRIPTION_KEY);
+
 /** Without the lists and objects that hold nothing: a manifest leaves them out. */
 const filled = (value: Json) =>
   Object.fromEntries(
@@ -153,6 +158,8 @@ export function manifestOf(
     name: slugOf(definition.id),
     ...written,
     ...saidBy(definition),
+    // After `written`: a translation that is gone from `locales/` goes from the manifest too.
+    descriptions: descriptionsIn(files),
     ...relationsIn(importedBy(files, plans), { ...written, ...definition }, versions),
     settings: settingsIn(definition, files, written.settings),
     secretColumns: allSecrets(

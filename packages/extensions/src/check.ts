@@ -5,13 +5,14 @@ import { engineVersion, type Extension, extensionSchema, slugOf, toolEngine } fr
 import { columnNames, goneLabel, goneNames, type VersionNames } from "./gone-names";
 import { missingHookPoints } from "./hook-points";
 import { type ImageInfo, imageProblems, readImage } from "./images";
-import { saidBy, secretColumnsIn, settingsIn } from "./manifest";
+import { descriptionsIn, saidBy, secretColumnsIn, settingsIn } from "./manifest";
 import { permissionProblems } from "./permissions";
 import { planSchema, problemsOfPlan } from "./plan";
 import { isReserved, routesOf } from "./route-address";
 import { screenProblems } from "./screens";
 import { importedBy, relationsIn } from "./sharing/relations";
 import { isShortWriting, SHARING_SINCE, SHORT_WRITING_SINCE } from "./short-writing";
+import { textKeysOf } from "./type-texts";
 import { unusedTexts } from "./unused-texts";
 
 /**
@@ -228,19 +229,21 @@ export function checkExtension({
     );
   }
 
-  // Only of the short writing: its texts are in the code, where a word that changes leaves its
-  // translations behind. The keys of an older extension are its own.
-  if (short) {
-    const labels = Object.values(definition.settings ?? {}).flatMap((each) => each.label?.en ?? []);
-    problems.push(...unusedTexts(files, extension.removal, [...labels, ...texts]));
-  }
-
   const built = buildPlans(definition, files);
   problems.push(...built.problems);
+  // Only of the short writing: its texts are in the code, where a word that changes leaves its
+  // translations behind. The keys of an older extension are its own, those of the types and of the
+  // description are keys on purpose (ADR 0100, 0099).
+  if (short) {
+    const labels = Object.values(definition.settings ?? {}).flatMap((each) => each.label?.en ?? []);
+    const keys = textKeysOf(built.plans.flatMap(({ plan }) => plan.operations));
+    problems.push(...unusedTexts(files, extension.removal, [...labels, ...texts, ...keys]));
+  }
   const manifestFields = manifest as Record<string, unknown>;
   const imported = importedBy(files, built.plans);
   const said = {
     ...saidBy(definition),
+    descriptions: descriptionsIn(files),
     ...relationsIn(imported, { ...manifestFields, ...definition }),
     secretColumns: secretColumnsIn(files, built.plans),
   };
