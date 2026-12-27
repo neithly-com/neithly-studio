@@ -427,7 +427,7 @@ export default signIn("Email and password", async ({ request, settings, db }) =>
 `hook.beforeRequest` et `hook.personCreated` prennent une option avant le handler, `{ order: "first" | "last" }`, et `hook.nestModule(module, { order })` après le module. `check("Rules point to existing roles", async ({ read, list, problem }) => { … })` lit le projet et dit chaque défaut avec `problem`.
 
 - `kind: "roles"` dit quel rôle a une personne (`roleOf`, et `setRole` pour en donner un). L'extension Permissions est celle qui le fait.
-- `kind: "service"` prête un objet aux autres extensions, sous la clé de son dossier (`neithly-com--profiles`). Une extension le lit avec `context.use("neithly-com--profiles")`, et seulement si elle a déclaré cette extension dans `requires` ou `integrates`.
+- `kind: "service"` prête un objet aux autres extensions, sous la clé de son dossier (`acme--payment`). Une extension le lit avec `context.use("acme--payment")`, et seulement si elle a déclaré cette extension dans `requires` ou `integrates`.
 - `context.use` ne rend `undefined` que pour une extension qui n'est pas installée. Pour une extension installée mais non déclarée, ou dont le service a échoué, il lève une erreur, et l'application ne démarre pas tant qu'un service déclaré ne peut pas être construit : un droit ne s'ouvre jamais par une panne.
 - `context.caller` est la personne qui a appelé la route qui a lancé l'exécution (`id` et `role`), en lecture seule. Il est vide pour un événement, une planification ou une exécution reprise.
 
@@ -477,7 +477,7 @@ Un fichier `*.check.ts` exporte `defineCheck({ name, run })`. `run` reçoit le p
 | `api.roles@1`          | Le rôle d'une personne : le fournisseur `roles` que les gardes interrogent                                                                                                                                                                    |
 | `api.services@1`       | Un service prêté aux autres extensions : le fournisseur `service`                                                                                                                                                                             |
 | `api.person-created@1` | Appelée quand l'application fait une personne, y compris après une suppression : effacer ce que l'extension gardait sous cet id, pour qu'une personne refaite ne reprenne rien. Si elle échoue, la personne n'est pas faite et l'appel échoue |
-| `api.simulation@1`     | Répond à la simulation de Dev : pour un rôle, des profils et éventuellement une personne, dit ce qu'ils pourraient faire, avec les règles de l'extension ; elle lit, n'écrit jamais                                                           |
+| `api.simulation@1`     | Répond à la simulation de Dev : pour un rôle et éventuellement une personne, dit ce qu'ils pourraient faire, avec les règles de l'extension ; elle lit, n'écrit jamais                                                                        |
 | `api.person-status@1`  | Ce que l'extension sait d'une personne, pour sa ligne dans la console ; elle lit, n'écrit jamais                                                                                                                                              |
 | `api.person-action@1`  | Une action sur une personne : `action(…)` la fait                                                                                                                                                                                             |
 

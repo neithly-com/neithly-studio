@@ -13,9 +13,6 @@ import { Switch } from "#src/components/ui/switch";
 export type AskedService = ExtensionPreview["services"][number];
 type Answerer = NonNullable<AskedService["who"]>;
 
-/** The code of the project answers: the key the API gives it. */
-export const PROJECT_CODE = "project";
-
 /** The choices of who answers: the extensions that can, the code of the project, no one. */
 export function useAnswerers() {
   const { t } = useTranslation("extensions");

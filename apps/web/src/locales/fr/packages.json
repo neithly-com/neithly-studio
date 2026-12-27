@@ -111,7 +111,6 @@
     "usedIn_other": "Utilisé dans {{count}} fichiers",
     "advisories": {
       "title": "Failles connues",
-      "none": "Aucune faille connue pour cette version.",
       "unknown": "Le registre n'a pas pu dire si cette version a une faille connue.",
       "severity": {
         "info": "Info",

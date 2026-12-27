@@ -532,6 +532,7 @@ export function workflowsIn(
         imports,
         klass,
         problems,
+        slug: source.string(source.properties(decorator.object).get("slug")),
       });
     }
     const indexed = workflowFrom(

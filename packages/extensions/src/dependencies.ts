@@ -1,7 +1,7 @@
 import { isExclusive } from "./capabilities";
 import { type Extension, keyOf, toolAccepts, toolEngine } from "./extension";
 import type { Lock, LockedExtension } from "./lock";
-import { compareVersions, parseRange, parseVersion, versionInRange } from "./versions";
+import { compareVersions, parseVersion, versionInRange } from "./versions";
 
 /**
  * How extensions depend on each other and refuse each other (ADR 0091). Pure: what the registry
@@ -827,10 +827,4 @@ function dependantsOfSet(lock: Lock, gone: readonly string[]) {
     }
   }
   return [...found];
-}
-
-/** The range of versions a requirement names, readable: for the messages and the console. */
-export function describeRange(range: string | undefined) {
-  if (range === undefined) return "any version";
-  return parseRange(range) ? range : `an unreadable range (${range})`;
 }

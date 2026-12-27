@@ -27,6 +27,13 @@ export async function writeNewPerson(
 ) {
   if (result.lock.newPerson !== undefined || result.problems.length > 0) return;
   const askers = keys.filter((key) => result.lock.extensions[key]?.people !== undefined);
+  // The workflow is what a sign-in sends its people to, and a sign-in asks for the e-mail: an
+  // extension that only reads the people (a role, a group) has nobody to sign up, so it neither
+  // writes the workflow nor needs a column for it. The next add of one that asks does (#2303).
+  const asksEmail = askers.some((key) =>
+    (result.lock.extensions[key]?.people ?? []).some((asked) => asked.name === "email"),
+  );
+  if (!asksEmail) return;
   const app = askers.flatMap((key) => result.lock.extensions[key]?.apps ?? [])[0];
   const people = typedTablesIn(afterInstall(branch, result))?.find(
     (typed) => typed.type === USERS_TYPE,

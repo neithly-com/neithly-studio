@@ -26,13 +26,13 @@ Each release has a [milestone](https://github.com/neithly-com/neithly-studio/mil
   packages that several projects of the tool share.
 - **Simple API routes** without a workflow, documented in Swagger and edited from the visual views,
   with a settings tab for each route and a Transaction block that groups steps in one.
-- **Permissions** in the generated applications: roles, rights per table, scopes, profiles and named
+- **Permissions** in the generated applications: roles, rights per table, scopes and named
   permissions, with a rights overview, a simulation for a person or a group, and an example shop.
 - **More room for extensions**: their own screens, what they depend on, their icons and banners, a
   signed list of the official ones, and the existing extensions moved to the new format. An
   extension can work on the tables of the project by their type (the people of the project, for
   example), be added in steps with the base address of its routes, share functions and services with
-  others, and have parts of it turned off.
+  others.
 - **E-mail (SMTP) and S3 file storage extensions**, which choose who answers a service of the
   project.
 - **Warnings before data is lost**: migrations written by hand are read as well as the generated
@@ -125,6 +125,6 @@ These need a discussion before anything is built. Comments are welcome.
 - **Extensions and their marketplace** ([ADR 0051](docs/decisions/0051-extensions-v2.md)): FastAPI,
   Django and Go applications beside NestJS, and modules such as sign-in.
 - **Signed-in users and roles** in generated applications.
-- **A new console**: project pages and groups, database screens, a guide inside the tool, a desktop
-  application and an MCP server.
+- **A new console**: project pages and groups, database screens, a guide inside the tool and an MCP
+  server.
 - **One Docker image**, for x86-64 and ARM, updated from the console.
