@@ -1,6 +1,6 @@
 import { Popover } from "@base-ui/react/popover";
 import { useRouterState } from "@tanstack/react-router";
-import { Activity, LoaderCircle } from "lucide-react";
+import { Activity, LoaderCircle, TriangleAlert } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -163,6 +163,8 @@ export function ActivityMenu() {
       >
         {running > 0 ? (
           <LoaderCircle aria-hidden className="animate-spin" />
+        ) : problems > 0 ? (
+          <TriangleAlert aria-hidden />
         ) : (
           <Activity aria-hidden />
         )}
