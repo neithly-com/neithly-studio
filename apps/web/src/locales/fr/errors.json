@@ -138,6 +138,7 @@
     "passkey_exists": "Cette clé d'accès est déjà faite.",
     "passkey_request_ended": "La demande de clé d'accès est terminée : recommencez.",
     "passkey_unverified": "La clé d'accès n'a pas pu être vérifiée.",
+    "passkeys_off": "Ce serveur n'offre pas les clés d'accès.",
     "password_has_identity": "Ce mot de passe contient votre nom ou votre adresse : choisissez-en un autre.",
     "password_too_common": "Ce mot de passe est de ceux que tout le monde essaie en premier : choisissez-en un autre.",
     "read_by_browser": "Cet environnement est lu par le navigateur, sur la machine de son développeur : la plateforme ne l'appelle jamais.",

@@ -131,6 +131,7 @@
     "passkey_exists": "This passkey is already made.",
     "passkey_request_ended": "The request to make a passkey ended: ask again.",
     "passkey_unverified": "The passkey could not be verified.",
+    "passkeys_off": "Passkeys are not offered by this server.",
     "password_has_identity": "This password holds your name or your address: choose another.",
     "password_too_common": "This password is one that everybody tries first: choose another.",
     "read_by_browser": "This environment is read by the browser, on the machine of its developer: the platform never calls it.",
