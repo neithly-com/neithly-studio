@@ -863,7 +863,9 @@ export function planInstall(input: InstallInput): InstallResult {
     seen.add(now);
   }
   const names =
-    previous === undefined || previous.version === extension.version
+    // The same version loses a name only with other settings (#2021).
+    previous === undefined ||
+    (previous.version === extension.version && previous.plan === planKey(plan.settings))
       ? []
       : goneNames(
           namesBefore(previous, base, (file) => input.projectFile(`${folder}/${file}`)),

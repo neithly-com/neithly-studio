@@ -645,6 +645,12 @@
     "more": "Show more",
     "silent_one": "The author wrote no note for version {{versions}}. Ask them whether these names were renamed or removed.",
     "silent_other": "The author wrote no note for versions {{versions}}. Ask them whether these names were renamed or removed.",
-    "report": "Report a problem"
+    "report": "Report a problem",
+    "settings": {
+      "title": "What this change takes out",
+      "gone": "No longer there with these settings",
+      "lost": "Lost if you go on",
+      "keep": "To keep them, put the settings back as they were."
+    }
   }
 }

@@ -673,6 +673,12 @@
     "silent_one": "L'auteur n'a écrit aucune note pour la version {{versions}}. Demandez-lui si ces noms ont été renommés ou supprimés.",
     "silent_many": "L'auteur n'a écrit aucune note pour les versions {{versions}}. Demandez-lui si ces noms ont été renommés ou supprimés.",
     "silent_other": "L'auteur n'a écrit aucune note pour les versions {{versions}}. Demandez-lui si ces noms ont été renommés ou supprimés.",
-    "report": "Signaler un problème"
+    "report": "Signaler un problème",
+    "settings": {
+      "title": "Ce que ce changement retire",
+      "gone": "N'existe plus avec ces réglages",
+      "lost": "Perdu si vous continuez",
+      "keep": "Pour les garder, remettez les réglages comme avant."
+    }
   }
 }

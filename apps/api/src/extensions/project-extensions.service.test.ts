@@ -1116,6 +1116,55 @@ describe("updating a module of a project", () => {
     expect((await extensions.preview("p", "alice--pay", body)).updates).toEqual([]);
   });
 
+  it("says the names other settings of the same version take out, with no note (#2021)", async () => {
+    const project = {
+      ...PROJECT,
+      "packages/alice--hello/src/hello.route.ts": "export default 1;\n",
+      [LOCK_FILE]: JSON.stringify({
+        version: 1,
+        extensions: {
+          "alice--hello": {
+            id: "alice/hello",
+            version: "1.0.0",
+            settings: { loud: true },
+            plan: "loud=true",
+            apps: ["api"],
+            source: { repository: "alice/extensions", folder: "hello", commit: "c".repeat(40) },
+            files: ["src/hello.route.ts"],
+            tables: [],
+            env: [{ name: "HELLO_VOLUME", secret: false }],
+            routes: [],
+            providers: [],
+            nodes: [],
+            overrides: {},
+          },
+        },
+      }),
+    };
+    const { extensions } = service(project);
+    const preview = async (loud: boolean) =>
+      (
+        await extensions.preview("p", "alice--hello", {
+          branch: "main",
+          apps: ["api"],
+          settings: { loud },
+        })
+      ).updates;
+    expect(await preview(false)).toEqual([
+      {
+        key: "alice--hello",
+        name: "Hello",
+        from: "1.0.0",
+        to: "1.0.0",
+        repository: "alice/extensions",
+        gone: [{ kind: "variable", table: null, name: "HELLO_VOLUME" }],
+        notes: [],
+        silent: [],
+      },
+    ]);
+    expect(await preview(true)).toEqual([]);
+  });
+
   it("refuses the update when the version installed cannot be read, and writes nothing (#1710)", async () => {
     const { extensions, commits } = service(withOldHello("export default 0; // mine\n"), {
       down: true,

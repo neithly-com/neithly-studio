@@ -88,6 +88,8 @@ A new version may remove or rename a table, a column, a variable or a setting. T
 
 The tool renames nothing for you. For a table or a column that was renamed, choose **Rename of…** when the tool writes the migration: the rows are kept. For a variable, copy its value under the new name in each environment.
 
+A change of settings can take names out too, in the same version: turning off a part of an extension may remove its table. The list **What this change takes out** is then under the settings, in the window and in the **Settings** tab, before anything is written. Put the settings back as they were to keep them.
+
 ## Services an extension asks for
 
 An extension can ask the project to send an e-mail, keep a file, notify a person or question an AI model. It never knows who does it: the project chooses once, for all its extensions, and agrees to each of them.
