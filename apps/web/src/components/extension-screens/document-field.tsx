@@ -194,6 +194,29 @@ export function generated(
   return value;
 }
 
+/**
+ * The row of `generated`, its name made free. A default name written as a text is the same at each
+ * add, so a row whose name another row of the list already has is numbered: "New role 2". `name`
+ * is the path of the name inside a row; a name written as plain text is left as it is.
+ */
+export function newRow(
+  value: unknown,
+  language: string,
+  messages: Messages,
+  name: string | undefined,
+  others: readonly unknown[],
+): unknown {
+  const row = generated(value, language, messages);
+  if (name === undefined || defaultTextKey(readAt(value, name)) === undefined) return row;
+  const said = readAt(row, name);
+  // Still a key when it has no text: it is left as written.
+  if (typeof said !== "string") return row;
+  const taken = new Set(others.map((other) => readAt(other, name)));
+  let free = said;
+  for (let number = 2; taken.has(free); number++) free = `${said} ${number}`;
+  return writeAt(row, name, free);
+}
+
 /** The keys a cell may use in its paths: its row, its column, and the `key` of its field. */
 export interface Vars {
   row?: string;

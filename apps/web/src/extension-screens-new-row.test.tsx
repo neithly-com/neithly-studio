@@ -47,6 +47,16 @@ const screens = {
       add: { label: "Add a row", default: { key: "roles.new" } },
       maxItems: 50,
     }),
+    screen("named", {
+      type: "list",
+      document: "rights.json",
+      path: "roles",
+      item: [
+        { type: "field", document: "rights.json", path: "name", label: "Name", control: "text" },
+      ],
+      add: { label: "Add a named row", default: { name: { key: "roles.new" } } },
+      maxItems: 50,
+    }),
     screen("table", {
       type: "table",
       rows: {
@@ -98,6 +108,9 @@ const screens = {
 };
 
 let written: { roles: Record<string, string>[] }[] = [];
+// What the document of the branch holds before anything is written.
+let stored: { roles: Record<string, string>[] } = { roles: [] };
+const names = () => written.at(-1)?.roles.map((role) => role.name);
 
 mockApi(
   http.get("*/projects", () => HttpResponse.json({ projects: [project] })),
@@ -117,7 +130,7 @@ mockApi(
       commit: HEAD,
       size: 12,
       encoding: "utf-8",
-      content: '{"roles":[]}',
+      content: JSON.stringify(written.at(-1) ?? stored),
     }),
   ),
   http.get("*/projects/:projectId/repository/index", () =>
@@ -140,6 +153,7 @@ mockApi(
 
 beforeEach(() => {
   written = [];
+  stored = { roles: [] };
 });
 
 const open = (id: string) => renderApp(`/projects/boutique/screens/hello/${id}?branch=main`);
@@ -166,5 +180,51 @@ describe("the row an add button makes (#2513)", () => {
     const page = await open("table");
     await page.getByRole("button", { name: "Add in the table" }).click();
     await expect.element(page.getByRole("textbox", { name: "Role" })).toHaveValue("Nouveau rôle");
+  });
+});
+
+describe("the name of a second new row (#2518)", () => {
+  it("numbers the new card of a tree while the earlier ones keep their default name", async () => {
+    const page = await open("tree");
+    const add = page.getByRole("button", { name: "Add a role" });
+    for (const count of [1, 2, 3]) {
+      await add.click();
+      await vi.waitFor(() => expect(written).toHaveLength(count));
+    }
+    expect(names()).toEqual(["Nouveau rôle", "Nouveau rôle 2", "Nouveau rôle 3"]);
+  });
+
+  it("takes the first free name once an earlier row was renamed", async () => {
+    stored = {
+      roles: [
+        { id: "a", name: "Editor" },
+        { id: "b", name: "Nouveau rôle 2" },
+      ],
+    };
+    const page = await open("tree");
+    await expect.element(page.getByText("Editor")).toBeVisible();
+    await page.getByRole("button", { name: "Add a role" }).click();
+    await vi.waitFor(() => expect(written).toHaveLength(1));
+    expect(names()).toEqual(["Editor", "Nouveau rôle 2", "Nouveau rôle"]);
+  });
+
+  it("numbers the new row of a list by its first text field", async () => {
+    stored = { roles: [{ name: "Nouveau rôle" }] };
+    const page = await open("named");
+    await expect.element(page.getByRole("textbox", { name: "Name" })).toHaveValue("Nouveau rôle");
+    await page.getByRole("button", { name: "Add a named row" }).click();
+    await vi.waitFor(() => expect(written).toHaveLength(1));
+    expect(names()).toEqual(["Nouveau rôle", "Nouveau rôle 2"]);
+  });
+
+  it("opens a second row of a table with a name that can be saved", async () => {
+    stored = { roles: [{ id: "a", name: "Nouveau rôle" }] };
+    const page = await open("table");
+    await expect.element(page.getByText("Nouveau rôle")).toBeVisible();
+    await page.getByRole("button", { name: "Add in the table" }).click();
+    await expect.element(page.getByRole("textbox", { name: "Role" })).toHaveValue("Nouveau rôle 2");
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await vi.waitFor(() => expect(written).toHaveLength(1));
+    expect(names()).toEqual(["Nouveau rôle", "Nouveau rôle 2"]);
   });
 });

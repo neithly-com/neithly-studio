@@ -181,6 +181,10 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   `{ "key": "roles.new" }` is the text of that key in the language of the console, saved as data in the
   row: it is not translated afterwards. The `key` field of the row itself stays data, and `check` asks
   for the text in `locales/en.json` like any other key.
+- When the name of the new row is such a text and another row of the list already has it, it is numbered
+  ("New role", "New role 2"), with the first number that is free. The name is `card.title` in a `tree`,
+  `rows.title` in a `table` and the first `text` field of the `item` in a `list`. A name written as plain
+  text is not numbered, and neither is a rename.
 
 ## Cards nested by a parent (`tree`)
 
