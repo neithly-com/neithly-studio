@@ -54,7 +54,7 @@ import { SavedViews } from "#src/components/database/saved-views";
 import { TablesHome } from "#src/components/database/tables-home";
 import { ExtensionTag } from "#src/components/extensions/extension-tag";
 import { LoadError, StaleNotice } from "#src/components/load-state";
-import { breakable, Cell, HeadCell, RowHead } from "#src/components/table/cells";
+import { breakable, Cell, HeadCell, ROW_STATES, RowHead } from "#src/components/table/cells";
 import { ColumnsPanel } from "#src/components/table/columns-panel";
 import { ResizeHandle } from "#src/components/table/resize-handle";
 import { TableFrame } from "#src/components/table/table-frame";
@@ -699,14 +699,13 @@ function TableRows({
                   return (
                     <tr
                       key={row.id}
-                      className={
-                        // Opaque, as the chosen run: the pinned first cell covers what scrolls.
-                        // On a chosen row, the blue of a link is under 4.5:1 in the light
-                        // theme: a relation reads in the colour of the text, underlined.
-                        open || pickedHere
-                          ? "[&_[data-relation]]:text-foreground [&_[data-relation]]:underline [&>:is(td,th)]:bg-selected"
-                          : "[&>:is(td,th)]:bg-background hover:[&>:is(td,th)]:bg-row-hover"
-                      }
+                      data-state={open || pickedHere ? "selected" : undefined}
+                      // Chosen, the blue of a link is under 4.5:1 (light theme): a relation is underlined.
+                      className={cn(
+                        ROW_STATES,
+                        (open || pickedHere) &&
+                          "[&_[data-relation]]:text-foreground [&_[data-relation]]:underline",
+                      )}
                     >
                       <Cell
                         style={{ width: "var(--select)", minWidth: "var(--select)" }}
