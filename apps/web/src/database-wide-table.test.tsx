@@ -64,8 +64,9 @@ const sizes: Record<string, [number, number]> = {
   edge399: [133, 3],
   edge400: [100, 4],
 };
-// One word of 120 characters, with nothing to break after: it must still stop at three lines.
-const LONG_NAME = "a".repeat(120);
+// One word of 400 characters, with nothing to break after: it runs over more than three lines of the
+// widest column, and must still stop at three (120 fitted in two, which proved nothing).
+const LONG_NAME = "a".repeat(400);
 const all = [
   ...Object.entries(sizes).map(([name, [, count]]) => wide(name, count)),
   { ...wide("named", 3), columns: [column("id", "text", true), column(LONG_NAME), column("b")] },
@@ -266,6 +267,14 @@ describe("a very long name of a column", () => {
     expect(text?.getAttribute("title")).toBe(LONG_NAME);
     const lineHeight = Number.parseFloat(getComputedStyle(text!).lineHeight);
     expect(text!.getBoundingClientRect().height).toBeLessThanOrEqual(lineHeight * 3 + 1);
+    // The cut is what holds it: the name would run over more than three lines without it (its
+    // text is taller than its box), and the same text freed of the clamp is taller than three lines.
+    expect(text!.scrollHeight).toBeGreaterThan(text!.clientHeight);
+    const clamp = [...text!.classList].filter((name) => name.startsWith("line-clamp"));
+    text!.classList.remove(...clamp);
+    const freed = text!.getBoundingClientRect().height;
+    text!.classList.add(...clamp);
+    expect(freed).toBeGreaterThan(lineHeight * 3 + 1);
     // The button still works.
     await sort.click();
     await expect.poll(() => asked.at(-1)?.sort).toBe(LONG_NAME);
