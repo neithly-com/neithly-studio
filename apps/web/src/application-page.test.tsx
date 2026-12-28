@@ -742,7 +742,7 @@ describe("the page of an application", () => {
     await expect
       .element(section.getByRole("link", { name: "pay-order" }))
       .toHaveAttribute("href", "/projects/boutique/environments/local/workflows/pay-order");
-    const body = section.getByRole("region", { name: "Corps de POST /orders/{id}/pay" });
+    const body = section.getByRole("table", { name: "Corps de POST /orders/{id}/pay" });
     await expect.element(body.getByText('un de : "card", "transfer"')).toBeVisible();
     await expect.element(body.getByText("500 caractères au plus")).toBeVisible();
     await expect
@@ -772,7 +772,7 @@ describe("the page of an application", () => {
     await section.getByText("/orders/{id}/pay").click();
 
     await expect
-      .element(section.getByRole("region", { name: "Corps de POST /orders/{id}/pay" }))
+      .element(section.getByRole("table", { name: "Corps de POST /orders/{id}/pay" }))
       .toBeVisible();
     await expect.element(section.getByText(/curl/)).not.toBeInTheDocument();
   });
