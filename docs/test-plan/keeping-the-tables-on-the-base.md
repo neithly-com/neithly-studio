@@ -1,0 +1,7 @@
+## Keeping the tables on the common base
+
+| Cond. | Expected                                                                                                                                                                                                                                            | Status and test                             |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| N     | A file of the console that writes no `<table>`, `<th>`, `<td>`, `<caption>`, `<colgroup>` or `role` of table, grid or treegrid by hand passes; a file on the base (`components/table/`) may write the `<thead>`, `<tbody>` and `<tr>` of its frame. | covered: `scripts/hand-made-tables.test.ts` |
+| I     | A file outside `scripts/hand-made-tables.json` that writes a table by hand fails, naming its line (mutation proven); a word in a string or a comment is not a table.                                                                                | covered: `scripts/hand-made-tables.test.ts` |
+| E     | An exception that no longer holds a table, or whose file is gone, fails: the list only shrinks, and each entry has a reason.                                                                                                                        | covered: `scripts/hand-made-tables.test.ts` |
