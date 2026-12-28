@@ -10,6 +10,7 @@ const DESKTOP_SPECS = [
   "**/packages.spec.ts",
   "**/extension-update.spec.ts",
   "**/routes.spec.ts",
+  "**/permissions.spec.ts",
 ];
 
 /**

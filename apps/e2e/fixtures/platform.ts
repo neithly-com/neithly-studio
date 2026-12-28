@@ -60,9 +60,9 @@ export async function cleaning<T>(
  */
 export async function withProject<T>(
   name: string,
-  body: (project: { id: string }) => Promise<T>,
+  body: (project: { id: string; slug: string }) => Promise<T>,
 ): Promise<T> {
-  const project = await call<{ id: string }>("POST", "/projects", {
+  const project = await call<{ id: string; slug: string }>("POST", "/projects", {
     name: `${name} ${randomUUID().slice(0, 8)}`,
     applications: [{ slug: "api", name: "API", type: "api" }],
   });
