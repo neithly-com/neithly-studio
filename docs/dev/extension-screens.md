@@ -177,6 +177,10 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   no columns. Every extension writes only in its own `data/`.
 - In a `list`, `add.default` may hold `{ "$generate": "id" }`: an identifier made once when the row is
   added, kept for good.
+- In the `default` of any add button (`list`, `tree`, rows of a `table`), a value written as
+  `{ "key": "roles.new" }` is the text of that key in the language of the console, saved as data in the
+  row: it is not translated afterwards. The `key` field of the row itself stays data, and `check` asks
+  for the text in `locales/en.json` like any other key.
 
 ## Cards nested by a parent (`tree`)
 

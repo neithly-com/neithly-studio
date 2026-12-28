@@ -154,7 +154,7 @@ export function TreeView({ component, where }: { component: TreeComponent; where
   // Added to a list that was not read, a card would be saved as the whole document.
   const unread = document.isError && document.data === undefined;
   const add = (parent: string | undefined) => {
-    const base = generated(component.add?.default);
+    const base = generated(component.add?.default, i18n.language, where.messages);
     const made = typeof base === "object" && base !== null ? (base as Row) : {};
     const fresh: Row = { ...made };
     if (idOf(fresh) === undefined) fresh[component.id] = crypto.randomUUID().slice(0, 8);

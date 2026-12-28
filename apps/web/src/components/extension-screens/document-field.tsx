@@ -1,5 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
-import { type ExtensionScreenComponent, type Messages, sayIn } from "@repo/schemas";
+import { defaultTextKey, type ExtensionScreenComponent, type Messages, sayIn } from "@repo/schemas";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Circle, Eye, Minus, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -162,11 +162,19 @@ export function useExtensionDocument(where: Where, file: string) {
 }
 
 /**
- * A new row may ask for an identifier made once, when it is added: `{ "$generate": "id" }`
- * becomes a short random id that is kept for good (a role or a permission must keep its own).
+ * The row an add button makes from its default. It may ask for an identifier made once:
+ * `{ "$generate": "id" }` becomes a short random id that is kept for good (a role or a permission
+ * must keep its own). A value written as a text key becomes the text of the extension in the
+ * language of the console, since it is saved as data and no longer translated afterwards.
  */
-export function generated(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(generated);
+export function generated(
+  value: unknown,
+  language: string,
+  messages: Messages,
+  inRow = false,
+): unknown {
+  const inside = (inner: unknown) => generated(inner, language, messages, true);
+  if (Array.isArray(value)) return value.map(inside);
   if (value !== null && typeof value === "object") {
     const object = value as Record<string, unknown>;
     // `{ "$generate": "id", "prefix": "r_" }`: the prefix is kept, a short random id follows.
@@ -178,9 +186,10 @@ export function generated(value: unknown): unknown {
     ) {
       return `${prefix}${crypto.randomUUID().slice(0, 8).replaceAll("-", "")}`;
     }
-    return Object.fromEntries(
-      Object.entries(object).map(([key, inner]) => [key, generated(inner)]),
-    );
+    const key = inRow ? defaultTextKey(object) : undefined;
+    // With no text for the key, the value stays as written: it may be data.
+    if (key !== undefined) return sayIn(language, { key }, messages) || value;
+    return Object.fromEntries(Object.entries(object).map(([name, inner]) => [name, inside(inner)]));
   }
   return value;
 }

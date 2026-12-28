@@ -292,7 +292,12 @@ function ListView({ component, where }: { component: ListComponent; where: Where
         rows.length >= component.maxItems ||
         (document.isError && document.data === undefined)
       }
-      onClick={() => void save(component.path, [...rows, generated(component.add?.default)])}
+      onClick={() =>
+        void save(component.path, [
+          ...rows,
+          generated(component.add?.default, i18n.language, where.messages),
+        ])
+      }
     >
       {sayIn(i18n.language, component.add.label, where.messages)}
     </Button>

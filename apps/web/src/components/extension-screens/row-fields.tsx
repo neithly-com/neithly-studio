@@ -35,6 +35,8 @@ const NEW = "\u0000new";
 export function useRowFields(component: TableComponent, where: Where, rows: readonly TableRow[]) {
   const rule = "document" in component.rows ? component.rows : undefined;
   const canWrite = useCanWrite();
+  const { i18n } = useTranslation("screens");
+  const fresh = (value: unknown) => generated(value, i18n.language, where.messages);
   const { document, save } = useExtensionDocument(where, rule?.document ?? "");
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -63,7 +65,7 @@ export function useRowFields(component: TableComponent, where: Where, rows: read
   const commit = async () => {
     if (!rule || !valid) return;
     if (editing === NEW) {
-      await save(rule.path, [...items, made(generated(rule.add?.default))]);
+      await save(rule.path, [...items, made(fresh(rule.add?.default))]);
     } else {
       const at = rows.find((row) => row.key === editing)?.index;
       if (at === undefined) return;
@@ -82,7 +84,7 @@ export function useRowFields(component: TableComponent, where: Where, rows: read
     valid,
     setDraft,
     startEdit: (row: TableRow) => open(row.key, row.value),
-    startAdd: () => open(NEW, generated(rule?.add?.default)),
+    startAdd: () => open(NEW, fresh(rule?.add?.default)),
     cancel: () => setEditing(null),
     commit,
     remove: (row: TableRow) =>
