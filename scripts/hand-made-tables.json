@@ -30,7 +30,6 @@
   "apps/web/src/components/table-form.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/table-types/match-row.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/table-types/match-table.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
-  "apps/web/src/components/test-mode/test-dock.tsx": "waits for a mockup: the emissions of the test dock, a panel that scrolls itself (#2398)",
   "apps/web/src/components/workflow-view.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/workflows-list.tsx": "not moved onto the base yet (#2398, steps 3 to 5)"
 }
