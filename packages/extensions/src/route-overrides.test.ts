@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { LockedOverride } from "./lock";
-import { carryOverrides, type OpenRoute } from "./route-overrides";
+import { carryOverrides, type OpenRoute, settingsLost } from "./route-overrides";
 
 // What the project changed on the routes of an extension, through an update of it.
 
@@ -186,6 +186,25 @@ describe("what the project changed on a route", () => {
     const own = { "GET /orders/:id": { path: "/bought" } };
     expect(carry(own, ["GET /orders/:orderId"])).toMatchObject({
       overrides: { "GET /orders/:orderId": { path: "/bought" } },
+    });
+  });
+});
+
+describe("the settings the project loses with the routes of an update", () => {
+  // They close what arrives in the other extensions of the same update: a route that stays, or only
+  // renames its parameters, must not.
+  it("are those of the routes that go, not of the routes that stay or are renamed", () => {
+    const overrides = {
+      "GET /stays": { access: ROLE },
+      "GET /orders/:id": { access: ROLE },
+      "GET /goes": { access: ROLE, rateLimit: LIMIT, path: "/bought" },
+      "GET /moved": { path: "/elsewhere" },
+      "GET /never-installed": { access: ROLE },
+    };
+    const installed = at("GET /stays", "GET /orders/:id", "GET /goes", "GET /moved");
+
+    expect(settingsLost(overrides, installed, at("GET /stays", "GET /orders/:orderId"))).toEqual({
+      "GET /goes": { access: ROLE, rateLimit: LIMIT },
     });
   });
 });
