@@ -125,6 +125,9 @@ for example `screens/p.screen.json: line 8: body.1.label: Invalid input`.
   inside, with the column titles kept in view. The fields beside a row title and the actions take a width
   of their own in it. A smaller one is drawn whole and scrolls sideways inside its frame, never the page.
   In both, the name of the row stays in view at the left (`TableFrame`, `RowHead`).
+- A table with no rows (read with success: not while they load, not when reading failed) keeps its
+  headers and draws one row under them, `EmptyRow`: the sentence `screens:table.empty`, the same for a
+  reader, kept at the left edge of the frame when it scrolls. It is not drawn while a new row is typed.
 - `search: true` on a table adds a search over the titles of its rows. `heat: { "scale": [{ "max",
   "tone", "label",
   "icon"? }] }` draws the table as a grid of tinted blocks of the same width instead of its fields: the strongest
