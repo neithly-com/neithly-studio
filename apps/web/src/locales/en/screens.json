@@ -28,7 +28,8 @@
     "notSet": "nothing chosen"
   },
   "list": {
-    "remove": "Remove"
+    "remove": "Remove",
+    "rows": "Rows"
   },
   "table": {
     "empty": "No rows yet.",
@@ -43,6 +44,7 @@
     "placeUnder": "Place under…",
     "topLevel": "Top level",
     "remove": "Remove",
+    "rows": "Rows",
     "views": "Views",
     "viewTree": "Tree",
     "viewList": "List"

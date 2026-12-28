@@ -1,17 +1,15 @@
 import { type ExtensionScreenComponent, sayIn } from "@repo/schemas";
 import { useQuery } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
 import { type CSSProperties, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
   DocumentField,
   documentQuery,
-  generated,
-  useExtensionDocument,
   type Vars,
   type Where,
 } from "#src/components/extension-screens/document-field";
+import { ListView } from "#src/components/extension-screens/screen-list";
 import { OpenProvider, useHasOpener } from "#src/components/extension-screens/screen-open";
 import {
   ButtonView,
@@ -30,11 +28,7 @@ import { TableView } from "#src/components/extension-screens/screen-table";
 import { TreeView } from "#src/components/extension-screens/screen-tree";
 import { TypedTableView } from "#src/components/extension-screens/typed-table-view";
 import { SCREEN_CARD } from "#src/components/extensions/settings-rows";
-import { Button } from "#src/components/ui/button";
-import { FieldError } from "#src/components/ui/field";
-import { IconButton } from "#src/components/ui/icon-button";
 import { filling, isInstalled, readAt } from "#src/lib/extension-screens";
-import { useCanWrite } from "#src/lib/rights";
 import { cn } from "#src/lib/utils";
 
 /**
@@ -235,121 +229,6 @@ function widthsOf(
 ): (CSSProperties & Record<string, string>) | undefined {
   if (widths === undefined || widths.length !== columns) return undefined;
   return { "--screen-columns": widths.map((width) => `${width}fr`).join(" ") };
-}
-
-type ListComponent = Extract<ExtensionScreenComponent, { type: "list" }>;
-
-/**
- * Rows of an array of a document: one row per element, its fields reading and writing inside the
- * row, with an add and a remove when the screen asks. Every change is the whole document, saved as
- * a draft like a field.
- */
-function ListView({ component, where }: { component: ListComponent; where: Where }) {
-  const { t, i18n } = useTranslation("screens");
-  const canWrite = useCanWrite();
-  const { available, document, save } = useExtensionDocument(where, component.document);
-  if (!available) return null;
-  const read = document.data ? readAt(document.data.value, component.path) : undefined;
-  const rows = Array.isArray(read) ? read.slice(0, component.maxItems) : [];
-  const table = component.layout === "table";
-  const fieldsOf = (index: number) =>
-    component.item.map((field) => (
-      <DocumentField
-        key={field.path}
-        where={where}
-        bare={table}
-        component={{
-          ...field,
-          document: component.document,
-          path: `${component.path}.${index}.${field.path}`,
-        }}
-      />
-    ));
-  const removeOf = (index: number) =>
-    component.removable && (
-      <IconButton
-        label={t("list.remove")}
-        className="text-status-failed"
-        disabled={!canWrite}
-        onClick={() =>
-          void save(
-            component.path,
-            rows.filter((_, other) => other !== index),
-          )
-        }
-      >
-        <Trash2 aria-hidden />
-      </IconButton>
-    );
-  const add = component.add && (
-    <Button
-      className="w-fit"
-      variant="outline"
-      size="sm"
-      // Added to a list that was not read, a row would be saved as the whole list.
-      disabled={
-        !canWrite ||
-        rows.length >= component.maxItems ||
-        (document.isError && document.data === undefined)
-      }
-      onClick={() => void save(component.path, [...rows, generated(component.add?.default)])}
-    >
-      {sayIn(i18n.language, component.add.label, where.messages)}
-    </Button>
-  );
-  const above = component.add?.position === "top";
-  return (
-    <div className="flex flex-col gap-2">
-      {document.isError && <FieldError>{t("field.loadFailed")}</FieldError>}
-      {above && add && <div className="flex justify-end">{add}</div>}
-      {table ? (
-        <div className="overflow-x-auto rounded-md border">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b text-left text-muted-foreground">
-                {component.item.map((field) => (
-                  <th key={field.path} className="px-3 py-2 font-normal">
-                    {sayIn(i18n.language, field.label, where.messages)}
-                  </th>
-                ))}
-                {component.removable && (
-                  <th className="w-10 px-3 py-2">
-                    <span className="sr-only">{t("list.remove")}</span>
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((_row, index) => (
-                // The index is the identity of a row of a document that has none of its own.
-                // eslint-disable-next-line react/no-array-index-key
-                <tr key={index} className="border-b last:border-b-0">
-                  {fieldsOf(index).map((field) => (
-                    <td key={field.key} className="px-3 py-2">
-                      {field}
-                    </td>
-                  ))}
-                  {component.removable && <td className="px-3 py-2">{removeOf(index)}</td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <ul className="flex flex-col divide-y rounded-md border">
-          {rows.map((_row, index) => (
-            // The index is the identity of a row of a document that has none of its own.
-            // eslint-disable-next-line react/no-array-index-key
-            <li key={index} className="flex items-center justify-between gap-4 px-3 py-2">
-              <div className="flex flex-1 flex-wrap items-center gap-4">{fieldsOf(index)}</div>
-              {removeOf(index)}
-            </li>
-          ))}
-        </ul>
-      )}
-      {!above && add}
-    </div>
-  );
 }
 
 /** Its children, only where the value of a document is the one asked: a setting that opens another. */
