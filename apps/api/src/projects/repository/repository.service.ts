@@ -109,7 +109,7 @@ const MIGRATION_MESSAGE = "chore: first database migration";
 const LOCKFILE_MESSAGE = "chore: package versions";
 
 /** What a commit of the tool formats: what `oxfmt --check` reads of a generated project. */
-const isFormatted = (path: string) =>
+export const isFormatted = (path: string) =>
   /\.([cm]?[tj]sx?|json[c5]?|s?css|less|html|vue|md|ya?ml|toml|graphql|gql)$/.test(path) &&
   !path.startsWith("packages/db/migrations/") &&
   !/(^|\/)pnpm-lock\.yaml$/.test(path);
@@ -1114,7 +1114,7 @@ export class RepositoryService {
    * The settings of the formatter on a branch: those that say how to write a file, and the paths
    * it leaves out.
    */
-  private async formatSettings(projectId: string, branch: string): Promise<FormatSettings> {
+  async formatSettings(projectId: string, branch: string): Promise<FormatSettings> {
     let text: string | null;
     try {
       text = (await this.executor.file(projectId, branch, ".oxfmtrc.json")).content;

@@ -17,6 +17,7 @@ export async function planMerged({
   reader,
   head,
   options,
+  format = async (each) => each,
   merge,
 }: {
   installs: readonly InstallInput[];
@@ -26,6 +27,8 @@ export async function planMerged({
   /** The same, as the branch has it: without its drafts. */
   head: (path: string) => Promise<string | undefined>;
   options: Parameters<typeof planInstallSet>[1];
+  /** The versions of a file as they are compared: formatted like the project's file (a commit formats it). */
+  format?: (merge: Merge) => Promise<Merge>;
   merge: (merge: Merge) => Promise<{ content: string; conflicts: number }>;
 }): Promise<{ result: InstallResult; conflicts: string[] }> {
   // A file the person added to the package is in no lock: read as the workflows import it.
@@ -56,7 +59,7 @@ export async function planMerged({
   const conflicts: string[] = [];
   const texts = new Map<string, string>();
   for (const each of result.merges) {
-    const merged = await merge(each);
+    const merged = await merge(await format(each));
     if (merged.conflicts > 0) conflicts.push(each.path);
     texts.set(each.path, merged.content);
   }

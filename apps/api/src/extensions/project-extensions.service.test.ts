@@ -279,6 +279,7 @@ function service(
       commits.push(input);
       return { branch: input.branch, commit: "c2", parent: "h1", pushed: false };
     },
+    formatSettings: async () => ({ options: {}, ignored: [] }),
     // Records what goes through the project's formatter, and gives it back as it is.
     format: async (_: string, body: { path: string; content: string }) => {
       formatted.push(body.path);
@@ -1004,13 +1005,17 @@ describe("updating a module of a project", () => {
   });
 
   it("merges a file both the person and the new version changed, and names the conflicts", async () => {
-    const { extensions, commits } = service(withOldHello("export default 0; // mine\n"));
+    const { extensions, commits, formatted } = service(withOldHello("export default 0; // mine\n"));
     const preview = await extensions.preview("p", "alice--hello", {
       branch: "main",
       apps: ["api"],
       settings: {},
     });
     expect(preview.conflicts).toEqual(["packages/alice--hello/src/hello.route.ts"]);
+    // The old and the new version go through the project's formatter before they are merged.
+    expect(
+      formatted.filter((path) => path.endsWith("hello.route.ts")).length,
+    ).toBeGreaterThanOrEqual(2);
 
     await extensions.add("p", "alice--hello", { branch: "main", apps: ["api"], settings: {} });
     const route = commits[0]!.changes.find(

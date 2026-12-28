@@ -1179,6 +1179,7 @@ export class ProjectExtensionsService {
         ...(body.allow ? { allows: body.allow } : {}),
         ...(body.openRoutes ? { openRoutes: body.openRoutes } : {}),
       },
+      format: (texts) => this.changes.formatForMerge(projectId, body.branch, texts),
       merge: (texts) => this.executor.mergeTexts(projectId, texts),
     });
     let tableTypes = none.tableTypes;
