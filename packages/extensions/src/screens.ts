@@ -93,6 +93,28 @@ export function keyOf(said: Words): string | undefined {
 }
 
 /**
+ * The key of a text written in the default row of an add button: `{ "key": … }` and nothing else.
+ * It is a value of the row, never the row itself, whose `key` field would be data.
+ */
+export function defaultTextKey(value: unknown): string | undefined {
+  if (value === null || typeof value !== "object" || Object.keys(value).length !== 1) {
+    return undefined;
+  }
+  const { key } = value as { key?: unknown };
+  return typeof key === "string" && KEY.test(key) ? key : undefined;
+}
+
+/** The texts the default row of an add button writes, wherever they are inside the row. */
+function defaultKeys(row: unknown, found: Set<string>) {
+  if (row === null || typeof row !== "object") return;
+  for (const value of Object.values(row)) {
+    const key = defaultTextKey(value);
+    if (key === undefined) defaultKeys(value, found);
+    else found.add(key);
+  }
+}
+
+/**
  * The text in the language of the console, else English. A key with no text in either gives an
  * empty text, never the key; `textProblems` tells the author before.
  */
@@ -195,6 +217,10 @@ export function keysOf(components: readonly Component[], title: Words, found = n
     if (key !== undefined) found.add(key);
   };
   take(title);
+  const takeAdd = (add: { label: Words; default: unknown } | undefined) => {
+    take(add?.label);
+    defaultKeys(add?.default, found);
+  };
   for (const component of components) {
     if (component.type === "text" || component.type === "heading") take(component.text);
     if (component.type === "badge" || component.type === "callout") take(component.text);
@@ -221,7 +247,7 @@ export function keysOf(components: readonly Component[], title: Words, found = n
       keysOf(component.children, title, found);
     if (component.type === "list") {
       keysOf(component.item, title, found);
-      if (component.add) take(component.add.label);
+      takeAdd(component.add);
     }
     if (component.type === "tabs") {
       for (const tab of component.tabs) {
@@ -254,7 +280,7 @@ export function keysOf(components: readonly Component[], title: Words, found = n
       for (const each of component.card.badges ?? []) take(each.text);
       take(component.apart?.label);
       take(component.apart?.badge);
-      take(component.add?.label);
+      takeAdd(component.add);
       keysOf(component.detail ?? [], title, found);
     }
     if (component.type === "column") {
@@ -269,7 +295,7 @@ export function keysOf(components: readonly Component[], title: Words, found = n
       if ("document" in component.rows) {
         for (const each of component.rows.subtitle ?? []) take(each.text);
         keysOf(component.rows.fields ?? [], title, found);
-        take(component.rows.add?.label);
+        takeAdd(component.rows.add);
       }
       for (const step of component.heat?.scale ?? []) take(step.label);
       for (const each of component.legend ?? []) take(each.text);

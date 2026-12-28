@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
-  generated,
+  newRow,
   useExtensionDocument,
   type Where,
 } from "#src/components/extension-screens/document-field";
@@ -35,11 +35,13 @@ const NEW = "\u0000new";
 export function useRowFields(component: TableComponent, where: Where, rows: readonly TableRow[]) {
   const rule = "document" in component.rows ? component.rows : undefined;
   const canWrite = useCanWrite();
+  const { i18n } = useTranslation("screens");
   const { document, save } = useExtensionDocument(where, rule?.document ?? "");
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const list = rule && document.data ? readAt(document.data.value, rule.path) : undefined;
   const items: unknown[] = Array.isArray(list) ? list : [];
+  const fresh = () => newRow(rule?.add?.default, i18n.language, where.messages, rule?.title, items);
   // Another extension's document is only read: nothing here writes it.
   const own = rule !== undefined && rule.extension === undefined && document.data !== undefined;
   const paths = rule ? [rule.title, ...(rule.fields ?? []).map((field) => field.path)] : [];
@@ -63,7 +65,7 @@ export function useRowFields(component: TableComponent, where: Where, rows: read
   const commit = async () => {
     if (!rule || !valid) return;
     if (editing === NEW) {
-      await save(rule.path, [...items, made(generated(rule.add?.default))]);
+      await save(rule.path, [...items, made(fresh())]);
     } else {
       const at = rows.find((row) => row.key === editing)?.index;
       if (at === undefined) return;
@@ -82,7 +84,7 @@ export function useRowFields(component: TableComponent, where: Where, rows: read
     valid,
     setDraft,
     startEdit: (row: TableRow) => open(row.key, row.value),
-    startAdd: () => open(NEW, generated(rule?.add?.default)),
+    startAdd: () => open(NEW, fresh()),
     cancel: () => setEditing(null),
     commit,
     remove: (row: TableRow) =>

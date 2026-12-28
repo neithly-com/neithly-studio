@@ -1,5 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
-import { type ExtensionScreenComponent, type Messages, sayIn } from "@repo/schemas";
+import { defaultTextKey, type ExtensionScreenComponent, type Messages, sayIn } from "@repo/schemas";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Circle, Eye, Minus, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -162,11 +162,19 @@ export function useExtensionDocument(where: Where, file: string) {
 }
 
 /**
- * A new row may ask for an identifier made once, when it is added: `{ "$generate": "id" }`
- * becomes a short random id that is kept for good (a role or a permission must keep its own).
+ * The row an add button makes from its default. It may ask for an identifier made once:
+ * `{ "$generate": "id" }` becomes a short random id that is kept for good (a role or a permission
+ * must keep its own). A value written as a text key becomes the text of the extension in the
+ * language of the console, since it is saved as data and no longer translated afterwards.
  */
-export function generated(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(generated);
+export function generated(
+  value: unknown,
+  language: string,
+  messages: Messages,
+  inRow = false,
+): unknown {
+  const inside = (inner: unknown) => generated(inner, language, messages, true);
+  if (Array.isArray(value)) return value.map(inside);
   if (value !== null && typeof value === "object") {
     const object = value as Record<string, unknown>;
     // `{ "$generate": "id", "prefix": "r_" }`: the prefix is kept, a short random id follows.
@@ -178,11 +186,35 @@ export function generated(value: unknown): unknown {
     ) {
       return `${prefix}${crypto.randomUUID().slice(0, 8).replaceAll("-", "")}`;
     }
-    return Object.fromEntries(
-      Object.entries(object).map(([key, inner]) => [key, generated(inner)]),
-    );
+    const key = inRow ? defaultTextKey(object) : undefined;
+    // With no text for the key, the value stays as written: it may be data.
+    if (key !== undefined) return sayIn(language, { key }, messages) || value;
+    return Object.fromEntries(Object.entries(object).map(([name, inner]) => [name, inside(inner)]));
   }
   return value;
+}
+
+/**
+ * The row of `generated`, its name made free. A default name written as a text is the same at each
+ * add, so a row whose name another row of the list already has is numbered: "New role 2". `name`
+ * is the path of the name inside a row; a name written as plain text is left as it is.
+ */
+export function newRow(
+  value: unknown,
+  language: string,
+  messages: Messages,
+  name: string | undefined,
+  others: readonly unknown[],
+): unknown {
+  const row = generated(value, language, messages);
+  if (name === undefined || defaultTextKey(readAt(value, name)) === undefined) return row;
+  const said = readAt(row, name);
+  // Still a key when it has no text: it is left as written.
+  if (typeof said !== "string") return row;
+  const taken = new Set(others.map((other) => readAt(other, name)));
+  let free = said;
+  for (let number = 2; taken.has(free); number++) free = `${said} ${number}`;
+  return writeAt(row, name, free);
 }
 
 /** The keys a cell may use in its paths: its row, its column, and the `key` of its field. */

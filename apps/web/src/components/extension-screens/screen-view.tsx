@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import {
   DocumentField,
   documentQuery,
-  generated,
+  newRow,
   useExtensionDocument,
   type Vars,
   type Where,
@@ -292,7 +292,19 @@ function ListView({ component, where }: { component: ListComponent; where: Where
         rows.length >= component.maxItems ||
         (document.isError && document.data === undefined)
       }
-      onClick={() => void save(component.path, [...rows, generated(component.add?.default)])}
+      onClick={() =>
+        void save(component.path, [
+          ...rows,
+          newRow(
+            component.add?.default,
+            i18n.language,
+            where.messages,
+            // A list declares no title: its first text field is what names a row.
+            component.item.find((field) => field.control === "text")?.path,
+            rows,
+          ),
+        ])
+      }
     >
       {sayIn(i18n.language, component.add.label, where.messages)}
     </Button>

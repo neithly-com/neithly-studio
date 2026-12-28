@@ -448,6 +448,15 @@ describe("a tree of cards", () => {
     for (const key of ["system", "apart", "add"]) expect(said).toContain(`"${key}"`);
   });
 
+  it("asks for the key of a text the default of its add button writes (#2513)", () => {
+    const added = { ...tree, add: { ...tree.add, default: { name: { key: "role.new" } } } };
+    const files = {
+      "a.screen.json": JSON.stringify({ ...valid, body: [added] }),
+      "locales/en.json": "{}",
+    };
+    expect(screenProblems(files).join("\n")).toContain('"role.new"');
+  });
+
   it("refuses an action the tool does not do", () => {
     const bad = { ...tree, actions: ["run-code"] };
     expect(
