@@ -33,7 +33,7 @@ export class EnvironmentSettingsController {
   @Route.put(":projectId/environments/:environmentId", {
     returns: { schema: environmentSchema, id: "Environment" },
     errors: {
-      403: "Only an admin takes the protection of an environment away, and changes the admin key or an address of Production",
+      403: "Only an admin takes the protection of an environment away, and changes the admin key or an address of Production; an API key never takes that protection away, nor changes the branch of a protected environment",
       409: "The project has an environment of that name, or its applications changed",
       503: "Dev: the executor does not answer, or has no bases for it (dev_unavailable); nothing is saved",
     },
@@ -49,6 +49,7 @@ export class EnvironmentSettingsController {
       const isAdmin = request.account?.role === "admin";
       return await this.projects.saveEnvironment(params.projectId, params.environmentId, body, {
         isAdmin,
+        viaKey: request.viaKey === true,
       });
     } finally {
       // Another key, address or branch: the health read with the old ones is not shared again.

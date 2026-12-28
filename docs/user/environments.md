@@ -95,13 +95,13 @@ The tool does not host them: it reads them. To add one:
 
 In production, the documentation of an API (`/swagger`, `/swagger-json`, `/swagger-yaml`) answers the admin key alone, and anyone else is told the page does not exist. The tool reads the routes of the environment with that key. To open it to anyone, for a public API, set `API_DOCS=on`. An API generated before this keeps answering anyone, and the tool still reads it. Older APIs serve it at `/docs`, which the new ones redirect for one version.
 
-| What to know        | Rule                                                                                                                                         |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Deploying           | Nothing does it for you. When the branch moves on, the monitoring page says the commit that runs is not its head. Only Dev follows by itself |
-| **Protected**       | Its branch is read-only in the editor. Acting on its runs, or removing an application from it, asks you to type its name                     |
-| Admins only         | Taking the protection away, changing the branch of a protected environment, and everything Production reads (addresses, key, applications)   |
-| Same address twice  | The settings say so: both environments would read the same data                                                                              |
-| Changing an address | The tool asks for the key again: a key only goes to the address it was given for                                                             |
+| What to know        | Rule                                                                                                                                                                    |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deploying           | Nothing does it for you. When the branch moves on, the monitoring page says the commit that runs is not its head. Only Dev follows by itself                            |
+| **Protected**       | Its branch is read-only in the editor. Acting on its runs, or removing an application from it, asks you to type its name                                                |
+| Admins only         | Taking the protection away, changing the branch of a protected environment (both never with an API key), and everything Production reads (addresses, key, applications) |
+| Same address twice  | The settings say so: both environments would read the same data                                                                                                         |
+| Changing an address | The tool asks for the key again: a key only goes to the address it was given for                                                                                        |
 
 ### An application the tool does not reach
 

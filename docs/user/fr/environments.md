@@ -95,13 +95,13 @@ L'outil ne les héberge pas : il les lit. Pour en ajouter un :
 
 En production, la documentation d'une API (`/swagger`, `/swagger-json`, `/swagger-yaml`) ne répond qu'à la clé admin ; tout autre appel apprend que la page n'existe pas. L'outil lit les routes de l'environnement avec cette clé. Pour l'ouvrir à tous, pour une API publique, posez `API_DOCS=on`. Une API générée avant cela répond encore à tout le monde, et l'outil la lit toujours. Les anciennes API la servent sur `/docs`, que les nouvelles redirigent pendant une version.
 
-| À savoir                    | Règle                                                                                                                                                 |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Déploiement                 | Rien ne le fait à votre place. Quand la branche avance, la page de surveillance dit que le commit qui tourne n'est pas sa tête. Seul Dev la suit seul |
-| **Protégé**                 | Sa branche est en lecture seule dans l'éditeur. Agir sur ses runs, ou en retirer une application, demande de taper son nom                            |
-| Réservé aux administrateurs | Retirer la protection, changer la branche d'un environnement protégé, et tout ce que lit la Production (adresses, clé, applications)                  |
-| Deux fois la même adresse   | Les réglages le disent : les deux environnements liraient les mêmes données                                                                           |
-| Changer une adresse         | L'outil redemande la clé : une clé ne part que vers l'adresse pour laquelle elle a été donnée                                                         |
+| À savoir                    | Règle                                                                                                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Déploiement                 | Rien ne le fait à votre place. Quand la branche avance, la page de surveillance dit que le commit qui tourne n'est pas sa tête. Seul Dev la suit seul                     |
+| **Protégé**                 | Sa branche est en lecture seule dans l'éditeur. Agir sur ses runs, ou en retirer une application, demande de taper son nom                                                |
+| Réservé aux administrateurs | Retirer la protection, changer la branche d'un environnement protégé (les deux jamais avec une clé d'API), et tout ce que lit la Production (adresses, clé, applications) |
+| Deux fois la même adresse   | Les réglages le disent : les deux environnements liraient les mêmes données                                                                                               |
+| Changer une adresse         | L'outil redemande la clé : une clé ne part que vers l'adresse pour laquelle elle a été donnée                                                                             |
 
 ### Une application que l'outil n'atteint pas
 
