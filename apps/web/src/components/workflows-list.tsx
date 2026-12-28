@@ -224,6 +224,7 @@ export function WorkflowsList({
           />
         }
         filters={menus}
+        note={listed ? t("common:counts.workflow", { count }) : undefined}
       />
       {content()}
     </div>

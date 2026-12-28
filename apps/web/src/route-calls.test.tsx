@@ -357,6 +357,28 @@ describe("the calls of the routes, on the page of the runs", () => {
     await expect.element(screen.getByText(/^Aucun run pour l'instant/)).toBeVisible();
   });
 
+  it("puts the choice of part in the head of each, beside the title, and names the calls part", async () => {
+    const screen = await renderApp(`${place}/runs`);
+    const parts = screen.getByRole("group", { name: "Runs ou appels de routes" });
+    const inHead = async (title: string) => {
+      const heading = screen.getByRole("heading", { name: title, level: 1 });
+      await expect.element(parts).toBeVisible();
+      const head = heading.element().parentElement!.parentElement!;
+      // Inside the line of the title, which nothing precedes.
+      expect(head.contains(parts.element())).toBe(true);
+      expect(head.parentElement!.firstElementChild).toBe(head);
+      expect(
+        Math.abs(
+          heading.element().getBoundingClientRect().top -
+            parts.element().getBoundingClientRect().top,
+        ),
+      ).toBeLessThan(24);
+    };
+    await inHead("Runs");
+    await parts.getByRole("button", { name: "Appels de routes · 48" }).click();
+    await inHead("Appels de routes");
+  });
+
   it("says that no route was called, and that the calls could not be read, apart", async () => {
     worker.use(getListEnvironmentCallsMockHandler({ ...calls, workflows: [] }));
     const screen = await renderApp(`${place}/runs?tab=calls`);
