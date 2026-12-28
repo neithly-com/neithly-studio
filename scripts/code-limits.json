@@ -202,7 +202,7 @@
     "apps/web/src/local.test.tsx": 964,
     "apps/web/src/markdown.test.tsx": 339,
     "apps/web/src/monitoring.test.tsx": 1285,
-    "apps/web/src/new-elements.test.tsx": 1049,
+    "apps/web/src/new-elements.test.tsx": 785,
     "apps/web/src/new-module.test.tsx": 437,
     "apps/web/src/new-project.test.tsx": 928,
     "apps/web/src/new-workflow.test.tsx": 1599,
