@@ -11,6 +11,7 @@ import type { MarketplaceItem } from "#src/components/extensions/listing";
 import { FormError } from "#src/components/form";
 import { Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
+import { Tag } from "#src/components/ui/tag";
 import { installKey, trackInstall, useInstalling } from "#src/lib/extensions/installing";
 
 /**
@@ -115,9 +116,8 @@ export function InstallingTag({ item }: { item: MarketplaceItem }) {
   const installing = useInstalling(installKey(item.repository, item.path));
   if (!installing) return null;
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-status-waiting/10 px-2 text-xs leading-5 font-medium text-status-waiting">
-      <Spinner className="size-3" />
+    <Tag tone="warning" icon={Spinner}>
       {t("market.installingTag")}
-    </span>
+    </Tag>
   );
 }

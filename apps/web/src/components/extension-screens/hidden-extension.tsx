@@ -13,6 +13,7 @@ import { Consequence } from "#src/components/confirmation";
 import { useExtensionName } from "#src/components/extensions/extension-names";
 import { FormError } from "#src/components/form";
 import { Button } from "#src/components/ui/button";
+import { Tag } from "#src/components/ui/tag";
 import { useCanWrite } from "#src/lib/rights";
 
 type Hidden = ExtensionScreens["hidden"][number];
@@ -58,9 +59,9 @@ export function HiddenExtension({
           {t(canRestore ? "hidden.heading" : "hidden.headingNotShown", { extension: name })}
         </h2>
         {hidden.reason !== "no_registry" && (
-          <span className="rounded-full border px-2 text-xs text-status-waiting">
+          <Tag tone="warning" className="shrink-0">
             {t("hidden.badge")}
-          </span>
+          </Tag>
         )}
       </div>
       <Consequence tone="warning" alert>
