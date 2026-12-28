@@ -9,8 +9,9 @@ import { columnChipsOf } from "#src/components/column-constraints";
 import { ColumnDefaultCell, type SetDefault } from "#src/components/column-default";
 import { type ColumnOption, ColumnOptions } from "#src/components/column-options";
 import { type ColumnTypeChoice, ColumnTypeButton } from "#src/components/column-type";
-import { Chips } from "#src/components/field-table";
+import { Chips } from "#src/components/field-chips";
 import { TableDocumentation } from "#src/components/table-documentation";
+import { Cell, RowHead } from "#src/components/table/cells";
 import { IconButton, RemoveButton } from "#src/components/ui/icon-button";
 import { Input } from "#src/components/ui/input";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
@@ -162,9 +163,9 @@ export function ColumnLine({
   );
   return (
     <>
-      <tr className="border-t">
+      <tr>
         {/* In sight while the rest scrolls: whose constraints these are. */}
-        <th scope="row" className="sticky left-0 z-1 bg-card px-2 py-1 text-left font-normal">
+        <RowHead className="px-2 py-1">
           <Input
             variant="inline"
             value={name}
@@ -181,8 +182,8 @@ export function ColumnLine({
           {column.label !== undefined && (
             <span className="block px-2 text-xs text-muted-foreground">{column.label}</span>
           )}
-        </th>
-        <td className={cn("py-1 whitespace-nowrap", pad)}>
+        </RowHead>
+        <Cell className={cn("py-1 whitespace-nowrap", pad)}>
           <div className="flex items-center justify-between gap-1">
             <span>
               {type}
@@ -204,8 +205,8 @@ export function ColumnLine({
               />
             )}
           </div>
-        </td>
-        <td className={cn("py-1", pad, !narrow && "min-w-40")}>
+        </Cell>
+        <Cell className={cn("py-1", pad, !narrow && "min-w-40")}>
           {key ? (
             <Tooltip content={keyNote}>
               <span className="inline-flex h-6 items-center rounded-md border bg-muted px-1.5 text-xs whitespace-nowrap text-muted-foreground">
@@ -222,8 +223,8 @@ export function ColumnLine({
               <Chips chips={columnChipsOf(column)} />
             </ColumnOptions>
           )}
-        </td>
-        <td className={cn("py-1 text-xs text-muted-foreground", pad, !narrow && "min-w-24")}>
+        </Cell>
+        <Cell className={cn("py-1 text-xs text-muted-foreground", pad, !narrow && "min-w-24")}>
           <ColumnDefaultCell
             column={column}
             said={fill?.said}
@@ -231,8 +232,8 @@ export function ColumnLine({
             disabled={defaultDisabled}
             onDefault={onDefault}
           />
-        </td>
-        <td className="px-1 py-1">
+        </Cell>
+        <Cell className="px-1 py-1">
           {narrow && (constraints || documentationButton || removeButton) ? (
             // A narrow card holds no row of buttons: they are one menu, which keeps their names.
             <PopoverRoot>
@@ -259,11 +260,11 @@ export function ColumnLine({
               {removeButton}
             </div>
           )}
-        </td>
+        </Cell>
       </tr>
       {documenting && (
         <tr>
-          <td colSpan={5} className="px-3 pb-2">
+          <Cell colSpan={5} className="px-3 pb-2">
             <TableDocumentation
               subject={column.name}
               label={column.label}
@@ -271,7 +272,7 @@ export function ColumnLine({
               disabled={disabled}
               onSave={onDocument}
             />
-          </td>
+          </Cell>
         </tr>
       )}
     </>

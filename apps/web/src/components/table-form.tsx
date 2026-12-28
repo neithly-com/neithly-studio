@@ -11,6 +11,8 @@ import { TableDocumentation } from "#src/components/table-documentation";
 import { ColumnLine } from "#src/components/table-form-column";
 import { TableIndexes } from "#src/components/table-indexes";
 import { TableRowChecks } from "#src/components/table-row-checks";
+import { HeadCell } from "#src/components/table/cells";
+import { TableFrame } from "#src/components/table/table-frame";
 import { Button } from "#src/components/ui/button";
 import { RemoveButton } from "#src/components/ui/icon-button";
 import { WritersOnly } from "#src/components/writers-only";
@@ -19,6 +21,7 @@ import { wordsOf } from "#src/lib/data/type-words";
 import { listOf } from "#src/lib/format";
 import { escapeRegExp } from "#src/lib/reg-exp";
 import { useCanWrite } from "#src/lib/rights";
+import { cn } from "#src/lib/utils";
 
 // The form of a table (gardening test of 2026-12-14, J3): its columns, each renamed, made optional
 // or required, or taken off, and one added with the row of « Nouvelle table », written in its file.
@@ -171,7 +174,7 @@ export function TableForm({
     });
   };
 
-  const head = `py-2 font-medium whitespace-nowrap ${narrow ? "px-2" : "px-3"}`;
+  const pad = narrow ? "px-2" : "px-3";
   return (
     <section
       ref={sizeRef}
@@ -205,37 +208,31 @@ export function TableForm({
         />
       )}
       {type}
-      <div className="overflow-x-auto rounded-lg border">
-        <table
-          aria-label={
+      <div className="[--table-bg:var(--card)]">
+        <TableFrame
+          label={
             table.name === undefined
               ? t("table.columns")
               : t("table.columnsOf", { name: table.name })
           }
-          className="w-full text-sm"
+          regionLabel={t("table.scrollable", {
+            table: table.name ?? t("table.columns"),
+          })}
+          room="content"
+          firstWidth={narrow ? "8rem" : "10rem"}
         >
-          <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
+          <thead>
             <tr>
               {/* The names read whole; the options, as tags, take the room left. */}
-              <th
-                scope="col"
-                // Over the card, as its row is: the cells pass under it.
-                className={`${head} sticky left-0 z-1 bg-card bg-linear-to-r from-muted/50 to-muted/50 ${narrow ? "w-32" : "w-40"}`}
-              >
+              <HeadCell frozen className={cn("whitespace-nowrap", pad)}>
                 {t("heads.column")}
-              </th>
-              <th scope="col" className={head}>
-                {t("heads.type")}
-              </th>
-              <th scope="col" className={head}>
-                {t("heads.options")}
-              </th>
-              <th scope="col" className={head}>
-                {t("heads.default")}
-              </th>
-              <th scope="col" className="px-1">
+              </HeadCell>
+              <HeadCell className={cn("whitespace-nowrap", pad)}>{t("heads.type")}</HeadCell>
+              <HeadCell className={cn("whitespace-nowrap", pad)}>{t("heads.options")}</HeadCell>
+              <HeadCell className={cn("whitespace-nowrap", pad)}>{t("heads.default")}</HeadCell>
+              <HeadCell className="px-1">
                 <span className="sr-only">{t("heads.remove")}</span>
-              </th>
+              </HeadCell>
             </tr>
           </thead>
           <tbody>
@@ -343,7 +340,7 @@ export function TableForm({
               />
             ))}
           </tbody>
-        </table>
+        </TableFrame>
       </div>
       <WritersOnly>
         <Button
