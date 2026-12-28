@@ -8,6 +8,7 @@ import { useUnanswered } from "#src/components/extensions/services/service-warni
 import { useServiceWords } from "#src/components/extensions/services/service-words";
 import { Select } from "#src/components/ui/select";
 import { Switch } from "#src/components/ui/switch";
+import { Tag } from "#src/components/ui/tag";
 import { WarningIcon } from "#src/components/ui/warning-icon";
 import { useCanWrite } from "#src/lib/rights";
 
@@ -102,11 +103,7 @@ function Row({
                 {t("services.forExtension", { name: row.extensionName })}
               </span>
             )}
-            {row.fresh && (
-              <span className="rounded-full border border-status-waiting/30 bg-status-waiting/10 px-2 text-xs leading-5 text-status-waiting">
-                {t("services.new")}
-              </span>
-            )}
+            {row.fresh && <Tag tone="warning">{t("services.new")}</Tag>}
           </span>
           <span className="text-xs text-muted-foreground">{allows}</span>
         </label>
