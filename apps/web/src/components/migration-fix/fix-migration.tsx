@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { ArrowLeft, Database, Pencil, Table2 } from "lucide-react";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -15,7 +15,7 @@ import { ConfirmActions, ConfirmHeading, Consequences } from "#src/components/co
 import { FoldLines } from "#src/components/fold-list";
 import { FormError } from "#src/components/form";
 import { LoadError, Loading } from "#src/components/load-state";
-import { FixBlockerRow } from "#src/components/migration-fix/fix-blocker-row";
+import { FixBlockerTable } from "#src/components/migration-fix/fix-blocker-table";
 import {
   type Choice,
   type ColumnBlocker,
@@ -198,47 +198,13 @@ export function FixMigration({
             </div>
           )}
           {columns.length > 0 && (
-            <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full min-w-[44rem] text-sm">
-                <thead>
-                  <tr className="border-b text-left text-xs text-muted-foreground">
-                    <th className="px-3 py-2 font-normal">{t("columns.column")}</th>
-                    <th className="px-3 py-2 font-normal">{t("columns.problem")}</th>
-                    <th className="w-56 px-3 py-2 font-normal">{t("columns.action")}</th>
-                    <th className="w-60 px-3 py-2 font-normal">{t("columns.value")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...tables].map(([table, rows]) => (
-                    <Fragment key={table}>
-                      <tr className="border-b bg-muted/30">
-                        <th
-                          scope="colgroup"
-                          colSpan={4}
-                          className="px-3 py-1.5 text-left text-xs font-normal"
-                        >
-                          <span className="font-mono font-semibold">{table}</span>
-                          <span className="text-muted-foreground">
-                            {" · "}
-                            {t("tableRows", { count: rows[0]!.tableRows })}
-                          </span>
-                        </th>
-                      </tr>
-                      {rows.map((blocker) => (
-                        <FixBlockerRow
-                          key={keyOf(blocker)}
-                          blocker={blocker}
-                          choice={choiceOf(blocker)}
-                          place={place}
-                          disabled={saved}
-                          onChange={(next) => change(blocker, next)}
-                        />
-                      ))}
-                    </Fragment>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <FixBlockerTable
+              tables={tables}
+              place={place}
+              disabled={saved}
+              choiceOf={choiceOf}
+              onChange={change}
+            />
           )}
           {writesSql && <p className="text-sm text-muted-foreground">{t("elsewhere")}</p>}
           {problems.length > 0 && (

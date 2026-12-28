@@ -12,6 +12,7 @@
     "action": "Que faire",
     "value": "Valeur"
   },
+  "tableLabel": "Colonnes que Dev refuserait",
   "table": "Table {{name}}",
   "tableRows_one": "1 ligne",
   "tableRows_other": "{{count, number}} lignes",
