@@ -5,7 +5,6 @@
   "apps/web/src/components/calls/call-problems.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/calls/route-calls.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/diff-table.tsx": "not a table of data: the diff of code, kept off the base by the sheet of #2398",
-  "apps/web/src/components/events-list.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/extension-screens/field-grid.tsx": "on the base but for the spacer cells of its window, which hold the room of the rows and columns not drawn",
   "apps/web/src/components/extension-screens/grid-head.tsx": "on the base but for the spacer cells of its window, which hold the room of the columns not drawn",
   "apps/web/src/components/extension-screens/row-fields.tsx": "the rows of the rights grid: the row name and its boxes are not yet cells of the base",

@@ -2,6 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import type { FluxEvent, FluxRow } from "#src/components/flux/graph";
+import { Cell, HeadCell, ROW_STATES, RowHead } from "#src/components/table/cells";
+import { TableFrame } from "#src/components/table/table-frame";
 import { textLink } from "#src/components/ui/text-link";
 import { type EnvironmentPlace, workflowLink } from "#src/lib/links";
 import { cn } from "#src/lib/utils";
@@ -10,7 +12,7 @@ import { cn } from "#src/lib/utils";
 const RELATIONS = ["emitters", "listeners", "waiters"] as const;
 
 /**
- * The events of an environment: a table from 48rem of the page, a row per event; a card per event
+ * The events of an environment: a table of the common base from 48rem of the page, a row per event; a card per event
  * below, where four columns would not hold.
  */
 export function EventsList({
@@ -31,19 +33,22 @@ export function EventsList({
   const { t } = useTranslation(["events", "common"]);
   return (
     <>
-      {/* `relative`: the hidden label of an empty cell is absolute, and a frame that is not its
-          containing block does not clip it, so a cell scrolled out of sight widened the page. */}
-      <div className="relative hidden min-w-0 overflow-x-auto rounded-xl border @3xl/page:block">
-        <table aria-label={t("common:nav.events")} className="w-full text-sm">
-          <thead className="text-left text-xs whitespace-nowrap text-muted-foreground">
-            <tr className="border-b">
-              <th scope="col" className="px-4 py-2 font-medium">
-                {t("event")}
-              </th>
+      {/* The cards below take over where four columns would not hold. */}
+      <div className="hidden min-w-0 @3xl/page:block">
+        {/* The table keeps its name, and the frame, when it overflows, is named the same. */}
+        <TableFrame
+          label={t("common:nav.events")}
+          regionLabel={t("common:nav.events")}
+          room="content"
+          firstWidth="11rem"
+        >
+          <thead>
+            <tr>
+              <HeadCell frozen>{t("event")}</HeadCell>
               {RELATIONS.map((relation) => (
-                <th key={relation} scope="col" className="px-3 py-2 font-medium">
+                <HeadCell key={relation} className="whitespace-nowrap">
                   {t(`titles.${relation}`)}
-                </th>
+                </HeadCell>
               ))}
             </tr>
           </thead>
@@ -51,29 +56,29 @@ export function EventsList({
             {events.map((event) => (
               <tr
                 key={event.name}
-                aria-selected={event.name === selected}
-                className="border-b align-top last:border-0 hover:bg-row-hover aria-selected:bg-row-hover"
+                data-state={event.name === selected ? "selected" : undefined}
+                className={cn("align-top", ROW_STATES)}
               >
-                <th scope="row" className="min-w-44 px-4 py-2 text-left font-normal">
+                <RowHead>
                   <EventName name={event.name} onOpen={onOpen} />
                   {event.label && (
                     <div className="text-xs text-muted-foreground">{event.label}</div>
                   )}
-                </th>
+                </RowHead>
                 {RELATIONS.map((relation) => (
-                  <td key={relation} className="px-3 py-2">
+                  <Cell key={relation}>
                     <Workflows
                       rows={event[relation]}
                       none={t(`none.${relation}`)}
                       place={place}
                       apps={apps}
                     />
-                  </td>
+                  </Cell>
                 ))}
               </tr>
             ))}
           </tbody>
-        </table>
+        </TableFrame>
       </div>
       <ul aria-label={t("common:nav.events")} className="flex flex-col gap-3 @3xl/page:hidden">
         {events.map((event) => (
@@ -129,7 +134,7 @@ function EventName({
       onClick={() => onOpen(name)}
       className={cn(
         "hit-area text-left font-mono text-[0.8rem]",
-        wrap && "max-w-full [overflow-wrap:anywhere]",
+        wrap ? "max-w-full [overflow-wrap:anywhere]" : "whitespace-nowrap",
         textLink,
       )}
     >
