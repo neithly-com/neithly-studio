@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
-import { CELL, HEAD } from "#src/components/calls/call-table";
 import { QueryState, StaleNotice } from "#src/components/load-state";
 import { STATUS_TEXT } from "#src/components/status";
+import { Cell, HeadCell } from "#src/components/table/cells";
+import { TableFrame } from "#src/components/table/table-frame";
 import { Time } from "#src/components/time";
 import { sentenceLink } from "#src/components/ui/text-link";
 import { applicationLink, type EnvironmentPlace } from "#src/lib/links";
@@ -65,45 +66,38 @@ export function CallProblems({
                 {t("calls.none")}
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-xl border bg-card">
-                <table aria-labelledby="calls" className="w-full text-sm">
-                  <thead className="border-b">
+              <div className="rounded-md bg-card [--table-bg:var(--card)]">
+                <TableFrame label={t("calls.title")} room="content" firstWidth="8rem">
+                  <thead>
                     <tr>
-                      <th scope="col" className={HEAD}>
-                        {t("calls.columns.outcome")}
-                      </th>
-                      <th scope="col" className={HEAD}>
-                        {t("calls.columns.when")}
-                      </th>
-                      <th scope="col" className={HEAD}>
-                        {t("calls.columns.code")}
-                      </th>
-                      <th scope="col" className={HEAD}>
-                        {t("calls.columns.cause")}
-                      </th>
-                      <th scope="col" className={HEAD}>
-                        {t("calls.columns.trace")}
-                      </th>
+                      <HeadCell>{t("calls.columns.outcome")}</HeadCell>
+                      <HeadCell>{t("calls.columns.when")}</HeadCell>
+                      <HeadCell>{t("calls.columns.code")}</HeadCell>
+                      <HeadCell>{t("calls.columns.cause")}</HeadCell>
+                      <HeadCell>{t("calls.columns.trace")}</HeadCell>
                     </tr>
                   </thead>
-                  <tbody className="[&>tr+tr]:border-t">
+                  <tbody>
                     {data.problems.map((problem) => {
                       const refused = isRefused(problem.status);
                       return (
                         <tr key={problem.id}>
-                          <td
-                            className={cn(CELL, refused ? STATUS_TEXT.waiting : STATUS_TEXT.failed)}
+                          <Cell
+                            className={cn(
+                              "align-baseline",
+                              refused ? STATUS_TEXT.waiting : STATUS_TEXT.failed,
+                            )}
                           >
                             {t(refused ? "calls.refused" : "calls.failed")}
-                          </td>
-                          <td className={cn(CELL, "whitespace-nowrap")}>
+                          </Cell>
+                          <Cell className="align-baseline whitespace-nowrap">
                             <Time value={problem.at} />
-                          </td>
-                          <td className={cn(CELL, "font-mono text-xs")}>{problem.status}</td>
-                          <td className={cn(CELL, "min-w-56 font-mono text-xs wrap-anywhere")}>
+                          </Cell>
+                          <Cell className="align-baseline font-mono text-xs">{problem.status}</Cell>
+                          <Cell className="min-w-56 align-baseline font-mono text-xs wrap-anywhere">
                             {problem.message}
-                          </td>
-                          <td className={cn(CELL, "whitespace-nowrap")}>
+                          </Cell>
+                          <Cell className="align-baseline whitespace-nowrap">
                             {problem.traceId !== null && application !== undefined ? (
                               <Link
                                 {...applicationLink(place, application, {
@@ -117,12 +111,12 @@ export function CallProblems({
                             ) : (
                               <span className="text-muted-foreground">—</span>
                             )}
-                          </td>
+                          </Cell>
                         </tr>
                       );
                     })}
                   </tbody>
-                </table>
+                </TableFrame>
               </div>
             )}
           </>
