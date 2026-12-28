@@ -196,19 +196,19 @@ export const api = mockApi(
     }),
   ),
   http.get("*/projects/:projectId/repository/drafts/file", ({ request }) => {
-    const path = new URL(request.url).searchParams.get("path")!;
+    const path = new URL(request.url).searchParams.get("path") ?? "";
     const draft = drafts.get(path);
     return draft === undefined
       ? HttpResponse.json({ statusCode: 404, problem: "not_found" }, { status: 404 })
       : HttpResponse.json(draftBody(path, draft));
   }),
   http.put("*/projects/:projectId/repository/drafts", async ({ request }) => {
-    const body = (await request.json()) as Saved & { path: string };
+    const body: Saved & { path: string } = await request.json();
     drafts.set(body.path, body);
     return HttpResponse.json(draftBody(body.path, body));
   }),
   http.put("*/projects/:projectId/repository/drafts/batch", async ({ request }) => {
-    const body = (await request.json()) as { drafts: (typeof batches)[number] };
+    const body: { drafts: (typeof batches)[number] } = await request.json();
     batches.push(body.drafts);
     if (fileExists) {
       return HttpResponse.json(
@@ -222,7 +222,7 @@ export const api = mockApi(
     });
   }),
   http.post("*/projects/:projectId/repository/format", async ({ request }) => {
-    const body = (await request.json()) as { content: string };
+    const body: { content: string } = await request.json();
     return HttpResponse.json({ content: body.content });
   }),
   http.get("*/projects/:projectId/repository/index", () => HttpResponse.json(index)),
@@ -231,7 +231,7 @@ export const api = mockApi(
     return HttpResponse.json({ branch: "main", path, entries: trees[path] ?? [] });
   }),
   http.get("*/projects/:projectId/repository/file", ({ request }) => {
-    const path = new URL(request.url).searchParams.get("path")!;
+    const path = new URL(request.url).searchParams.get("path") ?? "";
     const content = files[path];
     return content === undefined
       ? HttpResponse.json({ statusCode: 404, problem: "not_found" }, { status: 404 })
