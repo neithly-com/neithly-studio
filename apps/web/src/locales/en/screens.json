@@ -31,6 +31,7 @@
     "remove": "Remove"
   },
   "table": {
+    "empty": "No rows yet.",
     "notShared": "The columns come from {{extension}}, which does not share them.",
     "search": "Search the rows"
   },

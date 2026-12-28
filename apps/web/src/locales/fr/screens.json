@@ -31,6 +31,7 @@
     "remove": "Retirer"
   },
   "table": {
+    "empty": "Aucune ligne pour l'instant.",
     "notShared": "Les colonnes viennent de {{extension}}, qui ne les partage pas.",
     "search": "Chercher dans les lignes"
   },

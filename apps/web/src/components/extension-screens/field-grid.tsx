@@ -23,6 +23,7 @@ import {
 import type { TableComponent, useTableData } from "#src/components/extension-screens/table-data";
 import { UsedBy } from "#src/components/permission-uses/used-by";
 import { Cell, RowHead } from "#src/components/table/cells";
+import { EmptyRow } from "#src/components/table/empty-row";
 import { TableFrame } from "#src/components/table/table-frame";
 import { useTableWindow } from "#src/components/table/use-table-window";
 import { readAt } from "#src/lib/extension-screens";
@@ -102,6 +103,11 @@ export function FieldGrid({
             span={Math.max(columns.length, 1)}
             usedBy={usedBy}
           />
+        )}
+        {data.empty && edit.editing !== NEW_ROW && (
+          <EmptyRow columns={wholeColumns} frame={view.frame}>
+            {t("table.empty")}
+          </EmptyRow>
         )}
         {view.rows.above > 0 && (
           <tr aria-hidden style={{ height: view.rows.above }}>

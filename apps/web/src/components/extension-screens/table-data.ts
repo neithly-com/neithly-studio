@@ -3,6 +3,7 @@ import { useQueries } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 import { documentQuery, fill, type Where } from "#src/components/extension-screens/document-field";
+import { firstOfEach, readerOf, rowsRead } from "#src/components/extension-screens/rows-read";
 import { useIndexWithDrafts } from "#src/components/index-with-drafts";
 import { EXTENSION_PACKAGE, filling, isInstalled, readAt } from "#src/lib/extension-screens";
 import { fold } from "#src/lib/fold";
@@ -26,10 +27,6 @@ export interface Drawn {
   extend?: string | undefined;
   where: Where;
 }
-
-/** The same screen reading the data of another extension: only to read, never to write. */
-const readerOf = (from: Where, extension: string | undefined): Where =>
-  extension === undefined ? from : { ...from, extension };
 
 /**
  * What a table draws, read from the screen and from the documents it names: its rows, its columns
@@ -151,6 +148,10 @@ export function useTableData(component: TableComponent, where: Where, search: st
               : [];
           });
         })();
+
+  const empty =
+    allRows.length === 0 &&
+    rowsRead(component.rows, where, wanted, documents, index.data !== undefined, unshared);
 
   const rows = allRows.filter((row) => fold(row.title).includes(fold(search.trim())));
 
@@ -283,10 +284,17 @@ export function useTableData(component: TableComponent, where: Where, search: st
   // An extension that is not installed has no columns to share: the grid just has none of them
   // and says nothing, so that a screen naming the profiles does not talk of them without Profiles.
   const notShared = unshared.filter((extension) => isInstalled(where, { extension }));
-  return { say, unshared: notShared, rows, columns, marks, uses, apps, weightOf, detailOf, stepOf };
-}
-
-/** Keeps the first entry of each key, in order. */
-function firstOfEach<T extends readonly [string, unknown]>(entries: T[]): T[] {
-  return entries.filter((entry, at) => entries.findIndex((one) => one[0] === entry[0]) === at);
+  return {
+    say,
+    unshared: notShared,
+    rows,
+    empty,
+    columns,
+    marks,
+    uses,
+    apps,
+    weightOf,
+    detailOf,
+    stepOf,
+  };
 }
