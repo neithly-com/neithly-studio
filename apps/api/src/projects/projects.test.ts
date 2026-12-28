@@ -8971,6 +8971,38 @@ describe("the protected branches of a project", () => {
     await saveFixed(api, id, { name: "Staging", branch: "-x" }, { slug: "staging", status: 400 });
   });
 
+  it.each(["admin", "developer"] as const)(
+    "leaves the protection and the branch of a protected environment to the console, for the key of a %s",
+    async (role) => {
+      const { id } = await started();
+      const { body: listed } = await api().get("/projects").expect(200);
+      const environments: { id: string; slug: string; protected: boolean }[] =
+        listed.projects[0].environments;
+      const save = (slug: string, body: object) =>
+        api()
+          .put(`/projects/${id}/environments/${environments.find((one) => one.slug === slug)!.id}`)
+          .send({ deployments: [], ...body });
+      expect(environments.find((one) => one.slug === "dev")).toMatchObject({ protected: false });
+      const read = vi
+        .spyOn(app.get(SessionReader), "read")
+        .mockResolvedValue({ ...TEST_ACCOUNT, role, viaKey: true } as never);
+      onTestFinished(() => read.mockRestore());
+      // Assigned to the project, as a developer has to be to reach it.
+      const assigned = vi.spyOn(app.get(ProjectAccess), "reaches").mockResolvedValue(true);
+      onTestFinished(() => assigned.mockRestore());
+
+      for (const change of [{ protected: false }, { branch: "dev" }, { branch: null }]) {
+        const refused = await save("production", { name: "Production", ...change }).expect(403);
+        expect(refused.body.problem).toBe("api_key_cannot_do_this");
+      }
+      const kept = await save("production", { name: "Prod", branch: "main", protected: true });
+      expect(kept.body).toMatchObject({ name: "Prod", branch: "main", protected: true });
+      // An environment that is not protected stays the key's to set, its protection included.
+      const set = await save("dev", { name: "Dev", branch: "next", protected: true });
+      expect(set.body).toMatchObject({ branch: "next", protected: true });
+    },
+  );
+
   it("lists the drafts of a branch that is gone, and moves them to another branch or gives them up (ADR 0019)", async () => {
     const { id, head } = await started();
     const { text } = await api()
