@@ -92,7 +92,7 @@ import { ApplicationsService } from "#src/projects/applications.service";
 import { messageOf } from "#src/projects/background";
 import { BranchCommits } from "#src/projects/branches/branch-commits.service";
 import { DraftsService } from "#src/projects/branches/drafts.service";
-import { ExecutorClient, ifMissing } from "#src/projects/repository/executor-client";
+import { ExecutorClient, ExecutorError, ifMissing } from "#src/projects/repository/executor-client";
 import { refuse } from "#src/refusals";
 
 import { addressChanges, runtimeRewritten } from "./address-changes";
@@ -1460,6 +1460,10 @@ export class ProjectExtensionsService {
   /** The applications asked, by folder, with the kind of each. */
   private async appsOf(projectId: string, folders: readonly string[]) {
     const read = await this.applications.read(projectId);
+    // Kinds that were not read are not unknown ones, which would blame the application.
+    if (read.problem === "executor_unavailable") {
+      throw new ExecutorError(503, "executor_unavailable", "The applications cannot be read");
+    }
     return folders.map((folder) => {
       const application = read.applications.find((each) => each.slug === folder);
       return { folder, kind: (application && read.kinds[application.id]) ?? "unknown" };

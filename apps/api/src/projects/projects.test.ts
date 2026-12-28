@@ -14,6 +14,7 @@ import {
   applicationsTable,
   type Db,
   deploymentsTable,
+  draftsTable,
   environmentsTable,
   environmentVariablesTable,
   hiddenStatsTable,
@@ -8684,6 +8685,114 @@ export class BillingController {
       executor.down = true;
       const down = await search(id, { query: "x" }).expect(503);
       expect(down.body.problem).toBe("executor_unavailable");
+    });
+  });
+
+  describe("a commit cut before its drafts are removed (#2541)", () => {
+    const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1]);
+
+    const listed = async (id: string) => {
+      const { body } = await api()
+        .get(`/projects/${id}/repository/drafts`)
+        .query({ branch: "main" })
+        .expect(200);
+      return body.drafts as { path: string; stale: boolean }[];
+    };
+
+    /** The commit the executor made, its drafts left as they were. */
+    const committed = (id: string, parent: string, changes: object[]) =>
+      executor.commit(id, {
+        branch: "main",
+        parent,
+        message: "Cut",
+        author,
+        changes: changes as Parameters<FakeExecutor["commit"]>[1]["changes"],
+      });
+
+    it("gives up the drafts behind their branch that hold exactly what it holds", async () => {
+      const { id, head } = await started();
+      const readme = await read(id, "README.md");
+      const turbo = await read(id, "turbo.json");
+      const drafts = [
+        { path: "README.md", content: "# Mine\n", baseSha: readme.sha },
+        { path: "docs/new.md", content: "Été\n", baseSha: null },
+        { path: "logo.png", content: PNG.toString("base64"), encoding: "base64", baseSha: null },
+        { path: "turbo.json", content: null, baseSha: turbo.sha },
+      ];
+      for (const draft of drafts) await save(id, { ...draft, base: head }).expect(200);
+      await committed(id, head, drafts);
+
+      expect(await listed(id)).toEqual([]);
+      expect(await db.select().from(draftsTable).where(eq(draftsTable.projectId, id))).toEqual([]);
+    });
+
+    it("keeps a draft that differs, that renames a column, or that is not behind", async () => {
+      const { id, head } = await started();
+      const readme = await read(id, "README.md");
+      const turbo = await read(id, "turbo.json");
+      // Not behind, although it holds the text of the branch.
+      const manifest = await read(id, "package.json");
+      await save(id, {
+        path: "package.json",
+        content: manifest.content,
+        base: head,
+        baseSha: manifest.sha,
+      }).expect(200);
+      await save(id, {
+        path: "README.md",
+        content: "# Mine\n",
+        base: head,
+        baseSha: readme.sha,
+      }).expect(200);
+      // The branch changed it and the draft deletes it.
+      await save(id, { path: "turbo.json", content: null, base: head, baseSha: turbo.sha }).expect(
+        200,
+      );
+      // The branch does not have it, the draft has a text.
+      await save(id, {
+        path: "docs/new.md",
+        content: "",
+        base: head,
+        baseSha: "0".repeat(40),
+      }).expect(200);
+      // What it renames is not in the branch: it would be lost with the draft.
+      await save(id, {
+        path: "tables.ts",
+        content: "renamed\n",
+        base: head,
+        baseSha: null,
+        renames: [{ table: "orders", from: "total", to: "amount" }],
+      }).expect(200);
+      await committed(id, head, [
+        { path: "README.md", content: "# Theirs\n" },
+        { path: "turbo.json", content: "{}\n" },
+        { path: "tables.ts", content: "renamed\n" },
+      ]);
+
+      expect((await listed(id)).map(({ path, stale }) => [path, stale])).toEqual([
+        ["README.md", true],
+        ["docs/new.md", true],
+        ["package.json", false],
+        ["tables.ts", true],
+        ["turbo.json", true],
+      ]);
+    });
+
+    it("keeps a draft saved again while the list is read", async () => {
+      const { id, head } = await started();
+      const draft = { path: "docs/new.md", base: head, baseSha: null };
+      await save(id, { ...draft, content: "Sent\n" }).expect(200);
+      await committed(id, head, [{ path: "docs/new.md", content: "Sent\n" }]);
+      const status = executor.status.bind(executor);
+      const spy = vi.spyOn(executor, "status").mockImplementationOnce(async (...asked) => {
+        await save(id, { ...draft, content: "Typed since\n" }).expect(200);
+        return status(...asked);
+      });
+      onTestFinished(() => spy.mockRestore());
+
+      await listed(id);
+
+      expect(await listed(id)).toMatchObject([{ path: "docs/new.md", stale: true }]);
     });
   });
 
