@@ -646,7 +646,7 @@ export class ShipOrderWorkflow {
     await expect.element(doc.getByText("paiement", { exact: true })).toBeVisible();
     await expect.element(doc.getByText("order.paid", { exact: true })).toBeVisible();
     await expect
-      .element(doc.getByRole("region", { name: "Corps de POST /orders/{id}/pay" }))
+      .element(doc.getByRole("table", { name: "Corps de POST /orders/{id}/pay" }))
       .toBeVisible();
     const curl = doc.getByLabelText("Appel de POST /orders/{id}/pay avec curl");
     await expect.element(curl).toBeVisible();
@@ -662,7 +662,7 @@ export class ShipOrderWorkflow {
     const doc = screen.getByRole("region", { name: "Documentation" });
 
     await expect
-      .element(doc.getByRole("region", { name: "Corps de POST /orders/{id}/pay" }))
+      .element(doc.getByRole("table", { name: "Corps de POST /orders/{id}/pay" }))
       .toBeVisible();
     await expect.element(doc.getByText(/curl/)).not.toBeInTheDocument();
   });
