@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
 
 import { apiDatabaseUrl } from "#fixtures/database";
+import { newRegistryKey, REGISTRY_FILE } from "#fixtures/registry";
 import {
   ADMIN_ORIGIN,
   ADMIN_PORT,
@@ -23,8 +24,14 @@ import { leftOut, PROJECTS } from "#tests/projects";
 /** Only the tests that need the network. */
 const NETWORK = process.env.E2E_NETWORK === "1";
 
-/** The extensions the API imports, and the executor reads: a folder of their own, not the home of the user. */
-const EXTENSIONS_DIR = join(import.meta.dirname, ".extensions");
+/**
+ * The extensions the API imports, and the executor reads: a folder of their own, not the home of the
+ * user. Under `.extensions`, where the API also keeps what it saw of the registry.
+ */
+const EXTENSIONS_DIR = join(import.meta.dirname, ".extensions", "installed");
+
+// Made once, by the process that starts the servers: its workers inherit the variable.
+process.env.E2E_REGISTRY_KEY ??= newRegistryKey();
 
 /** What the API and the executor share: only the two of them know it. */
 const EXECUTOR_SECRET = "ab".repeat(32);
@@ -111,11 +118,15 @@ export default defineConfig({
         EXECUTOR_URL: EXECUTOR_ORIGIN,
         EXECUTOR_SECRET,
         // The extensions are imported from the fake GitHub, into a folder of their own, and the
-        // registry of official ones is not read from the network.
+        // registry of official ones is not read from the network: the tests sign their own
+        // (fixtures/registry.ts), with a key of the run.
         EXTENSION_GITHUB_API_URL: GITHUB_ORIGIN,
         EXTENSION_GITHUB_CODELOAD_URL: GITHUB_ORIGIN,
         EXTENSIONS_DIR,
         EXTENSION_REGISTRY_URL: "off",
+        MARKETPLACE_URL: `${GITHUB_ORIGIN}/marketplace/index.json`,
+        EXTENSION_REGISTRY_FILE: REGISTRY_FILE,
+        EXTENSION_REGISTRY_KEY: process.env.E2E_REGISTRY_KEY,
       },
       reuseExistingServer: false,
     },
