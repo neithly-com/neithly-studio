@@ -9,8 +9,6 @@
   "apps/web/src/components/extension-screens/field-grid.tsx": "on the base but for the spacer cells of its window, which hold the room of the rows and columns not drawn",
   "apps/web/src/components/extension-screens/grid-head.tsx": "on the base but for the spacer cells of its window, which hold the room of the columns not drawn",
   "apps/web/src/components/extension-screens/row-fields.tsx": "the rows of the rights grid: the row name and its boxes are not yet cells of the base",
-  "apps/web/src/components/extension-screens/screen-simulate.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
-  "apps/web/src/components/extension-screens/screen-view.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/extensions/services/project-services.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/extensions/updates/gone-names.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/field-table.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
