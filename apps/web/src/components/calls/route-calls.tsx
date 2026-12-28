@@ -3,10 +3,11 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { AdminCalls } from "#src/api/generated/api.schemas";
-import { CELL, HEAD, NUMBER } from "#src/components/calls/call-table";
 import { ListHead } from "#src/components/list-head";
 import { Loading, QueryState, StaleNotice } from "#src/components/load-state";
 import { STATUS_TEXT } from "#src/components/status";
+import { Cell, HeadCell, ROW_STATES, RowHead } from "#src/components/table/cells";
+import { TableFrame } from "#src/components/table/table-frame";
 import { Time } from "#src/components/time";
 import { Segmented } from "#src/components/ui/segmented";
 import { textLink } from "#src/components/ui/text-link";
@@ -14,6 +15,9 @@ import { formatCount } from "#src/lib/format";
 import { type EnvironmentPlace, workflowLink } from "#src/lib/links";
 import { isRefused, type useCalls } from "#src/lib/runs/calls";
 import { cn } from "#src/lib/utils";
+
+/** A number of the table: right, in figures of one width. */
+const NUMBER = "text-right align-baseline font-mono tabular-nums";
 
 /** What the page of the runs shows: the runs, or the calls of the routes. */
 export type RunsPart = "runs" | "calls";
@@ -108,46 +112,34 @@ function CallsTable({
       (a, b) => b.failed - a.failed || b.refused - a.refused || a.name.localeCompare(b.name),
     );
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card">
-      <table aria-label={t("calls.title")} className="w-full text-sm">
-        <thead className="border-b">
+    <div className="rounded-md bg-card [--table-bg:var(--card)]">
+      <TableFrame label={t("calls.title")} room="content" firstWidth="10rem">
+        <thead>
           <tr>
-            <th scope="col" className={HEAD}>
-              {t("common:words.workflow")}
-            </th>
-            <th scope="col" className={cn(HEAD, "text-right")}>
-              {t("calls.columns.total")}
-            </th>
-            <th scope="col" className={cn(HEAD, "text-right")}>
-              {t("calls.columns.completed")}
-            </th>
-            <th scope="col" className={cn(HEAD, "text-right")}>
-              {t("calls.columns.refused")}
-            </th>
-            <th scope="col" className={cn(HEAD, "text-right")}>
-              {t("calls.columns.failed")}
-            </th>
-            <th scope="col" className={HEAD}>
-              {t("calls.columns.lastProblem")}
-            </th>
+            <HeadCell frozen>{t("common:words.workflow")}</HeadCell>
+            <HeadCell className="text-right">{t("calls.columns.total")}</HeadCell>
+            <HeadCell className="text-right">{t("calls.columns.completed")}</HeadCell>
+            <HeadCell className="text-right">{t("calls.columns.refused")}</HeadCell>
+            <HeadCell className="text-right">{t("calls.columns.failed")}</HeadCell>
+            <HeadCell>{t("calls.columns.lastProblem")}</HeadCell>
           </tr>
         </thead>
-        <tbody className="[&>tr+tr]:border-t">
+        <tbody>
           {rows.map((row) => (
-            <tr key={row.slug} className="hover:bg-row-hover">
-              <th scope="row" className={cn(CELL, "min-w-40 font-normal")}>
+            <tr key={row.slug} className={ROW_STATES}>
+              <RowHead>
                 <Link
                   {...workflowLink(place, row.slug, "runs")}
                   className={cn("hit-area", textLink)}
                 >
                   {row.name}
                 </Link>
-              </th>
-              <td className={NUMBER}>{formatCount(row.total)}</td>
+              </RowHead>
+              <Cell className={NUMBER}>{formatCount(row.total)}</Cell>
               <Count value={row.completed} tone={STATUS_TEXT.completed} />
               <Count value={row.refused} tone={STATUS_TEXT.waiting} />
               <Count value={row.failed} tone={STATUS_TEXT.failed} />
-              <td className={cn(CELL, "whitespace-nowrap")}>
+              <Cell className="align-baseline whitespace-nowrap">
                 {row.lastProblem ? (
                   <>
                     <span
@@ -166,11 +158,11 @@ function CallsTable({
                 ) : (
                   <span className="text-muted-foreground">—</span>
                 )}
-              </td>
+              </Cell>
             </tr>
           ))}
         </tbody>
-      </table>
+      </TableFrame>
     </div>
   );
 }
@@ -178,8 +170,8 @@ function CallsTable({
 /** A count in its colour, muted at zero. */
 function Count({ value, tone }: { value: number; tone: string }) {
   return (
-    <td className={cn(NUMBER, value === 0 ? "text-muted-foreground" : tone)}>
+    <Cell className={cn(NUMBER, value === 0 ? "text-muted-foreground" : tone)}>
       {formatCount(value)}
-    </td>
+    </Cell>
   );
 }
