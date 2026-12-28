@@ -40,7 +40,7 @@ export function ExtensionTag({ id, className }: { id: string; className?: string
   const { t } = useTranslation("extensions");
   return (
     <Tooltip content={t("tag.of", { name: extensionName(id) })}>
-      <Tag palette={tagColorOf(id)} icon={Blocks} className={cn("shrink-0", className)}>
+      <Tag palette={tagColorOf(id)} icon={Blocks} noTitle className={cn("shrink-0", className)}>
         {extensionName(id)}
       </Tag>
     </Tooltip>

@@ -117,7 +117,12 @@ export function TriggerChip({
   // Below its floor, its flex basis, the chip goes whole to a second line, out of sight.
   const chip = (text: string, said: string, icon?: typeof Zap) => (
     <Chip said={said} shrinks={shrinks}>
-      <Tag mono icon={icon} className={cn(!shrinks && "shrink-0", floor(icon !== undefined))}>
+      <Tag
+        mono
+        noTitle
+        icon={icon}
+        className={cn(!shrinks && "shrink-0", floor(icon !== undefined))}
+      >
         {text}
       </Tag>
     </Chip>

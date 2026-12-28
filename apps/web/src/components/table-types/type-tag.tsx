@@ -20,6 +20,7 @@ export function TypeTag({ type }: { type: NamedType }) {
       <Tag
         palette={color || { tint: "bg-primary/15", text: "text-primary" }}
         icon={Icon}
+        noTitle
         className="relative z-10 shrink-0"
       >
         {typeLabel(type)}

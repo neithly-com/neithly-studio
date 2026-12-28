@@ -1869,7 +1869,7 @@ ${shape}
     // Its whole path on hover, the folder gone or not.
     expect(file.getAttribute("title")).toBe(PAY_ORDER);
     const letters = (3 * folder.scrollWidth) / folder.textContent!.length;
-    const event = heading.querySelector("span.inline-flex > [title]")!;
+    const event = heading.querySelector("span.inline-flex > span.truncate")!;
     const names = [file, event];
     const { top } = file.getBoundingClientRect();
     const states = new Set<string>();

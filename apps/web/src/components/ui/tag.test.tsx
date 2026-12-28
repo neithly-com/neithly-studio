@@ -39,6 +39,17 @@ describe("a tag", () => {
     expect(heights[0]).toBeLessThan(215);
   });
 
+  it("sets its text as the native title, unless noTitle says a Tooltip holds it", async () => {
+    const screen = await render(
+      <div>
+        <Tag>plain</Tag>
+        <Tag noTitle>wrapped</Tag>
+      </div>,
+    );
+    expect(screen.getByText("plain").element().getAttribute("title")).toBe("plain");
+    expect(screen.getByText("wrapped").element().hasAttribute("title")).toBe(false);
+  });
+
   it("passes its other span props on, so that a Tooltip can wrap it", async () => {
     const screen = await render(
       <Tooltip content="Environment prod">
