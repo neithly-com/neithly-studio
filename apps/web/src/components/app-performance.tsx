@@ -6,22 +6,19 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { useReadApplicationMetrics } from "#src/api/generated/api";
 import type { AdminMetrics } from "#src/api/generated/api.schemas";
+import { Routes } from "#src/components/app-routes-table";
 import { ConsoleCallsToggle } from "#src/components/calls/console-calls";
 import { bucketAxes, useBucketLabels } from "#src/components/charts/buckets";
 import { baseOption, Chart, type ChartOption, useChartTheme } from "#src/components/charts/chart";
-import { Sparkline } from "#src/components/charts/sparkline";
 import { StaleNotice } from "#src/components/load-state";
 import { Key } from "#src/components/overview/run-charts";
 import { Panel, PanelQuery } from "#src/components/panel";
 import { Time } from "#src/components/time";
 import { Segmented } from "#src/components/ui/segmented";
-import { Tooltip } from "#src/components/ui/tooltip";
 import { i18n } from "#src/i18n/i18n";
-import { formatCount, formatMs, formatTenths, shortId } from "#src/lib/format";
+import { formatTenths, shortId } from "#src/lib/format";
 import type { EnvironmentPlace } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
-import { usePreference } from "#src/lib/preferences";
-import { isConsolePath } from "#src/lib/runs/console-calls";
 import { cn } from "#src/lib/utils";
 
 /** The revision of the admin API that measures the app and keeps the end of its log (ADR 0027). */
@@ -325,147 +322,5 @@ function ProcessPanel({
         />
       </div>
     </Panel>
-  );
-}
-
-/** The cells of a table of the panel, as the rows of the console sit. */
-const CELL = "px-4 py-2 text-left align-baseline";
-const HEAD = "px-4 py-2 text-left text-xs font-medium text-muted-foreground";
-/** A column left out where the panel is narrow. */
-const WIDE = "hidden @2xl:table-cell";
-/** The course of the requests, left out where the panel is narrower still. */
-const CURVE = "hidden @xl:table-cell";
-
-const sum = (values: number[]) => values.reduce((total, n) => total + n, 0);
-
-/**
- * Each route of the API as its code declares it, the busiest first: its requests with their
- * course over the window, its errors, its durations. The requests that matched no route after.
- */
-function Routes({ data }: { data: AdminMetrics }) {
-  const { t } = useTranslation("monitoring");
-  const { window } = data;
-  const consoleCalls = usePreference((preferences) => preferences.consoleCalls);
-  const shown = consoleCalls
-    ? data.routes
-    : data.routes.filter((route) => !isConsolePath(route.route));
-  const rows = shown.map((route) => ({
-    ...route,
-    total: sum(route.requests),
-    client: sum(route.clientErrors),
-    server: sum(route.serverErrors),
-  }));
-  // One scale for the whole table: a quiet route does not rise as high as the busiest.
-  const top = Math.max(0, ...shown.flatMap((route) => route.requests));
-  const unmatched = sum(data.unmatched);
-  return (
-    <>
-      {rows.length === 0 ? (
-        <p className="p-4 text-sm text-muted-foreground">
-          {data.routes.length > 0
-            ? t(`performance.onlyConsole.${window}`)
-            : t(`performance.noRequest.${window}`)}
-        </p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="border-b">
-              <tr>
-                <th scope="col" className={HEAD}>
-                  {t("performance.route")}
-                </th>
-                <th scope="col" className={cn(HEAD, "text-right")}>
-                  {t("performance.requestsColumn")}
-                </th>
-                <th scope="col" className={cn(HEAD, CURVE)}>
-                  {t(`window.buckets.${window}`)}
-                </th>
-                <th scope="col" className={cn(HEAD, "text-right")}>
-                  <Tooltip content={t("performance.clientErrors")}>
-                    <abbr>4xx</abbr>
-                  </Tooltip>
-                </th>
-                <th scope="col" className={cn(HEAD, "text-right")}>
-                  <Tooltip content={t("performance.serverErrors")}>
-                    <abbr>5xx</abbr>
-                  </Tooltip>
-                </th>
-                <th scope="col" className={cn(HEAD, WIDE, "text-right")}>
-                  p50
-                </th>
-                <th scope="col" className={cn(HEAD, "text-right")}>
-                  p95
-                </th>
-                <th scope="col" className={cn(HEAD, WIDE, "text-right")}>
-                  p99
-                </th>
-              </tr>
-            </thead>
-            <tbody className="[&>tr+tr]:border-t">
-              {rows.map((row) => {
-                const peak = Math.max(0, ...row.requests);
-                return (
-                  <tr key={`${row.method} ${row.route}`}>
-                    <th
-                      scope="row"
-                      className={cn(CELL, "font-mono text-[0.8rem] font-normal wrap-break-word")}
-                    >
-                      <span className="text-muted-foreground">{row.method}</span> {row.route}
-                    </th>
-                    <td className={cn(CELL, "text-right tabular-nums")}>
-                      {formatCount(row.total)}
-                    </td>
-                    <td className={cn(CELL, CURVE, "py-1 align-middle")}>
-                      <Sparkline
-                        values={row.requests}
-                        max={top}
-                        tone="neutral"
-                        label={t(`performance.requests.${window}`, {
-                          count: row.total,
-                          peak: formatCount(peak),
-                        })}
-                      />
-                    </td>
-                    <td className={cn(CELL, "text-right tabular-nums")}>
-                      {row.client === 0 ? (
-                        <span className="text-muted-foreground">0</span>
-                      ) : (
-                        formatCount(row.client)
-                      )}
-                    </td>
-                    <td className={cn(CELL, "text-right tabular-nums")}>
-                      {row.server === 0 ? (
-                        <span className="text-muted-foreground">0</span>
-                      ) : (
-                        <span className="font-medium text-status-failed">
-                          {formatCount(row.server)}
-                        </span>
-                      )}
-                    </td>
-                    {(["p50", "p95", "p99"] as const).map((key) => (
-                      <td
-                        key={key}
-                        className={cn(
-                          CELL,
-                          key !== "p95" && WIDE,
-                          "text-right whitespace-nowrap tabular-nums",
-                        )}
-                      >
-                        {row.durations[key] === null ? "—" : formatMs(row.durations[key])}
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {unmatched > 0 && (
-        <p className="border-t px-4 py-3 text-sm text-muted-foreground">
-          {t(`performance.unmatched.${window}`, { count: unmatched })}
-        </p>
-      )}
-    </>
   );
 }

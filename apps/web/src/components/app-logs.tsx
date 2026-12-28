@@ -1,32 +1,26 @@
 import { MAX_LOG_LINES } from "@repo/schemas";
 import { keepPreviousData } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useReadApplicationLogs } from "#src/api/generated/api";
 import type { AdminLogs, ReadApplicationLogsLevel } from "#src/api/generated/api.schemas";
+import { LogTable } from "#src/components/app-logs-table";
 import { measures, NotMeasured } from "#src/components/app-performance";
 import { ConsoleCallsToggle } from "#src/components/calls/console-calls";
-import { CodeTokens } from "#src/components/code-text";
 import { SearchField } from "#src/components/list-head";
 import { StaleNotice } from "#src/components/load-state";
 import { PanelQuery } from "#src/components/panel";
 import { LiveToggle } from "#src/components/runs/live-toggle";
-import { Summary } from "#src/components/ui/disclosure";
 import { IconButton } from "#src/components/ui/icon-button";
 import { Select } from "#src/components/ui/select";
-import { textLink } from "#src/components/ui/text-link";
-import { Tooltip } from "#src/components/ui/tooltip";
-import { formatCount, formatTenths, perLanguage, shortId } from "#src/lib/format";
-import { type EnvironmentPlace, runLink } from "#src/lib/links";
+import { formatCount, formatTenths, shortId } from "#src/lib/format";
+import { type EnvironmentPlace } from "#src/lib/links";
 import { usePreference } from "#src/lib/preferences";
 import { isConsoleLine } from "#src/lib/runs/console-calls";
 import { retryUnlessEnvironment } from "#src/lib/runs/runs";
-import { absolute } from "#src/lib/time";
 import { useDebounced } from "#src/lib/ui/debounced";
-import { cn } from "#src/lib/utils";
 
 /** The lines shown: the last ones that the filters keep, of all those the API keeps. */
 const SHOWN = 200;
@@ -42,74 +36,8 @@ const LEVELS = [
   "fatal",
 ] as const satisfies ReadApplicationLogsLevel[];
 
-/** The colour of a level, beside its name: an error stands out, a detail recedes. */
-const LEVEL_TONE: Record<string, string> = {
-  fatal: "bg-status-failed/15 text-status-failed",
-  error: "bg-status-failed/15 text-status-failed",
-  warn: "bg-status-waiting/15 text-status-waiting",
-  // 10 %, not 15: with 15 the label read at 4.47:1, under the 4.5:1 it needs, in light and dark.
-  info: "bg-status-running/10 text-status-running",
-  debug: "bg-muted text-muted-foreground",
-  trace: "bg-muted text-muted-foreground",
-};
-
-/** « 18:39:52.123 », the hour of a line, in the zone the viewer chose. */
-const clocks = perLanguage((language) => ({
-  local: new Intl.DateTimeFormat(language, {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    fractionalSecondDigits: 3,
-    hourCycle: "h23",
-  }),
-  utc: new Intl.DateTimeFormat(language, {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    fractionalSecondDigits: 3,
-    hourCycle: "h23",
-    timeZone: "UTC",
-  }),
-}));
-
 /** The size the API keeps, in megabytes as it counts them. */
 const MEGABYTE = 1_048_576;
-
-/** The JSON of a line, laid out to be read; as it was written when it does not parse (cut). */
-/**
- * What a line of the access log (pino-http) says of its request, to read it without opening the
- * line: « GET /orders · 200 · 4 ms ». Undefined for any other line.
- */
-export function requestOf(text: string): string | undefined {
-  let line: unknown;
-  try {
-    line = JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-  if (typeof line !== "object" || line === null) return undefined;
-  const { req, res, responseTime } = line as {
-    req?: { method?: unknown; url?: unknown };
-    res?: { statusCode?: unknown };
-    responseTime?: unknown;
-  };
-  if (typeof req?.method !== "string" || typeof req.url !== "string") return undefined;
-  return [
-    `${req.method} ${req.url}`,
-    typeof res?.statusCode === "number" ? String(res.statusCode) : undefined,
-    typeof responseTime === "number" ? `${formatCount(responseTime)} ms` : undefined,
-  ]
-    .filter((part) => part !== undefined)
-    .join(" · ");
-}
-
-function laidOut(text: string) {
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    return text;
-  }
-}
 
 /**
  * The end of the log of an API (revision 9): its last lines, the newest first, read again at the
@@ -255,9 +183,6 @@ const NO_LOGS: AdminLogs = {
   limits: { lines: 2000, bytes: 1_000_000, line: 8192 },
 };
 
-const CELL = "px-4 py-1.5 text-left align-baseline";
-const HEAD = "px-4 py-2 text-left text-xs font-medium text-muted-foreground";
-
 function Lines({
   data,
   hides,
@@ -291,110 +216,7 @@ function Lines({
               : t("logs.empty")}
         </p>
       ) : (
-        <div className="mt-3 overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="border-y">
-              <tr>
-                <th scope="col" className={HEAD}>
-                  {t("logs.time")}
-                </th>
-                <th scope="col" className={HEAD}>
-                  {t("logs.level")}
-                </th>
-                <th scope="col" className={HEAD}>
-                  {t("logs.message")}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="[&>tr+tr]:border-t">
-              {lines.map((line) => {
-                const request = requestOf(line.text);
-                return (
-                  <tr key={line.seq}>
-                    <td className={cn(CELL, "font-mono text-xs whitespace-nowrap")}>
-                      {line.time === null || Number.isNaN(Date.parse(line.time)) ? (
-                        <span className="text-muted-foreground">—</span>
-                      ) : (
-                        <Tooltip content={absolute(line.time, timeZone, { milliseconds: true })}>
-                          <time dateTime={line.time}>
-                            {clocks()[timeZone === "utc" ? "utc" : "local"].format(
-                              Date.parse(line.time),
-                            )}
-                          </time>
-                        </Tooltip>
-                      )}
-                    </td>
-                    <td className={cn(CELL, "font-mono text-xs uppercase")}>
-                      <span
-                        className={cn(
-                          "rounded-sm px-1.5 py-0.5",
-                          LEVEL_TONE[line.level ?? ""] ?? "text-muted-foreground",
-                        )}
-                      >
-                        {line.level ?? "—"}
-                      </span>
-                    </td>
-                    <td className={cn(CELL, "w-full min-w-64")}>
-                      <details className="group">
-                        <Summary className="rounded-sm">
-                          <span className="min-w-0 wrap-anywhere">
-                            {line.message ?? line.text}
-                            {request !== undefined && (
-                              <span className="ml-2 font-mono text-xs text-muted-foreground">
-                                {request}
-                              </span>
-                            )}
-                            {line.truncated && (
-                              <span className="ml-2 text-xs text-muted-foreground">
-                                {t("logs.truncated")}
-                              </span>
-                            )}
-                          </span>
-                        </Summary>
-                        <pre className="mt-2 max-h-80 overflow-auto rounded-md bg-muted/50 p-2 font-mono text-xs whitespace-pre-wrap">
-                          <CodeTokens code={laidOut(line.text)} language="json" />
-                        </pre>
-                      </details>
-                      {(line.traceId !== null || line.runId !== null) && (
-                        <span className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                          {line.traceId !== null && (
-                            <Tooltip content={t("logs.onlyRequest")}>
-                              <button
-                                type="button"
-                                onClick={() => onTrace(line.traceId!)}
-                                className={cn("hit-area", textLink)}
-                              >
-                                {t("logs.request", { id: shortId(line.traceId) })}
-                              </button>
-                            </Tooltip>
-                          )}
-                          {line.runId !== null && (
-                            <>
-                              <Link
-                                {...runLink({ ...place, runId: line.runId })}
-                                className={cn("hit-area", textLink)}
-                              >
-                                {t("logs.run", { id: shortId(line.runId) })}
-                              </Link>
-                              <button
-                                type="button"
-                                onClick={() => onRun(line.runId!)}
-                                className={cn("hit-area", textLink)}
-                                aria-label={t("logs.onlyRun", { id: shortId(line.runId) })}
-                              >
-                                {t("logs.itsLines")}
-                              </button>
-                            </>
-                          )}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <LogTable lines={lines} place={place} timeZone={timeZone} onTrace={onTrace} onRun={onRun} />
       )}
       <p className="border-t px-4 py-3 text-xs text-muted-foreground">
         {lines.length > 0 &&
