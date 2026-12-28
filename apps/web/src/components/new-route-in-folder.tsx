@@ -289,6 +289,7 @@ function RouteInFolder({
       value={chosen?.path ?? ""}
       making={making}
       problem={problem}
+      choosing={nearest.root === undefined}
       name={{ value: newName, onChange: setNewName }}
       prefix={{ value: prefix, onChange: setPrefix }}
       folder={{ value: controllerFolder, onChange: setTypedFolder }}
