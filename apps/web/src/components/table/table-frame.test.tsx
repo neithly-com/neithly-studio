@@ -200,6 +200,28 @@ describe("the cells of a table", () => {
     );
   });
 
+  it("holds the words of a reader in its cell, so a far column never widens the page", async () => {
+    // A scrolling box with no positioned element of its own: the cell is the only anchor the words
+    // have, or they stand where the cell is, 3000 px out, beyond the reach of the box's scroll.
+    await render(
+      <div style={{ width: 500, overflowX: "auto" }}>
+        <table style={{ width: 3000 }}>
+          <tbody>
+            <tr>
+              <Cell>start</Cell>
+              <Cell>
+                <span className="sr-only">words of a reader</span>
+              </Cell>
+            </tr>
+          </tbody>
+        </table>
+      </div>,
+    );
+    const cell = page.getByText("words of a reader").element().closest("td") as Element;
+    expect(getComputedStyle(cell).position).toBe("relative");
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  });
+
   it("limits the first column to 7.5 rem on a phone", async () => {
     await page.viewport(390, 800);
     await render(<Grid width={358} />);

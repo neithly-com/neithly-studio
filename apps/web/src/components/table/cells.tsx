@@ -88,7 +88,8 @@ export function RowHead({ className, children, ...props }: ComponentProps<"th">)
 /**
  * A cell. `cut` is the whole value of a text that is cut with an ellipsis instead of wrapping, at
  * 16 rem unless the cell sets `--cut` (a column of a given width cuts at it, or the cell would
- * widen its column past the width it was given). It paints the colour of its row
+ * widen its column past the width it was given). It is positioned, so what is hidden inside it (the
+ * words of a reader, absolute) stays in it and never widens the page. It paints the colour of its row
  * (`ROW_STATES`); a cell that a caller makes `sticky` is a frozen one and has the ground of one.
  */
 export function Cell({
@@ -100,7 +101,7 @@ export function Cell({
   return (
     <td
       className={cn(
-        "border-b bg-(--row-bg,transparent) px-3 py-2 [&.sticky]:bg-(--row-bg,var(--table-bg,var(--background)))",
+        "relative border-b bg-(--row-bg,transparent) px-3 py-2 [&.sticky]:bg-(--row-bg,var(--table-bg,var(--background)))",
         className,
       )}
       {...props}
