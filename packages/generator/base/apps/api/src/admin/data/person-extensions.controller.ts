@@ -61,7 +61,7 @@ const doneResponse = z
   .meta({ id: "AdminPersonActionDone" });
 
 /**
- * What the extensions know of a person, and what each can do for them (revision 31, ADR 0100): the
+ * What the extensions know of a person, and what each can do for them (revision 31): the
  * tab « Extensions » of their row. As the access of a person, ADMIN_DATA_WRITES does not close it. The
  * tool is the one that asks an Admin for an action in Production, and that writes who did it.
  */

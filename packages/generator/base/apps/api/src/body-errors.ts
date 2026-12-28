@@ -18,7 +18,7 @@ interface Refused extends IncomingMessage {
 
 /**
  * A body that cannot be read (broken JSON, too large) was refused before the guards ran: a caller
- * with no key was told its body was wrong, and learned that the route exists (G51). The parsers
+ * with no key was told its body was wrong, and learned that the route exists. The parsers
  * of the app, which Nest would add at its start, are added here with a callback that keeps the
  * refusal on the request and goes on; the interceptor below says it once the guards have let the
  * caller through. A route with no guard answers as it did, with the same status.
@@ -56,7 +56,7 @@ export function deferBodyErrors(app: INestApplication) {
  * Says the refusal of a body parser, after the guards: before the pipes read the body. A request
  * with no body at all reaches the pipes as `{}`, not as `undefined`: a route with no required
  * field takes it, and one with a required field names it ("quantite: Required") instead of the
- * bare "Required" that left the caller guessing which field, or that a body was expected (H10).
+ * bare "Required" that left the caller guessing which field, or that a body was expected.
  */
 @Injectable()
 export class BodyErrorInterceptor implements NestInterceptor {

@@ -2,7 +2,7 @@ import { INSTANCE } from "#src/instance";
 
 /**
  * The revision of the admin API this answers: the last the platform knows (packages/schemas of the
- * tool, ADMIN_FEATURES). It lists the features it serves, `explicit` among them (ADR 0032), so the
+ * tool, ADMIN_FEATURES). It lists the features it serves, `explicit` among them, so the
  * console shows nothing of the runs and the workflows an API with no engine has not.
  */
 const REVISION = 31;
@@ -69,7 +69,7 @@ export function createLeanAdmin({
   branch: string | null;
   commit: string | null;
   tables: boolean;
-  /** Whether people sign in to the APIs of the project (ADR 0069). */
+  /** Whether people sign in to the APIs of the project. */
   people?: boolean;
 }): LeanAdmin {
   return {

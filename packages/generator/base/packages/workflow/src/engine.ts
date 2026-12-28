@@ -471,7 +471,7 @@ export function createEngine(options: EngineOptions): Engine {
           `${slug} now runs in the requests of its route: call the route`,
         );
       }
-      // The new run keeps the one it relaunches: each run says the other (J38).
+      // The new run keeps the one it relaunches: each run says the other.
       return trigger(slug, decode(await store.inputOf(runId)), undefined, runId);
     },
 

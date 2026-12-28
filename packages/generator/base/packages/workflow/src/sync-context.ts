@@ -586,7 +586,7 @@ async function runCall<Output>(
 /**
  * The counters are written on the pool of the engine. A call over a lent transaction is made by a
  * caller that holds a connection of that pool, so waiting for another one would hang when every
- * connection is held by such a caller (#1966): the write is left to go on by itself, queued until a
+ * connection is held by such a caller: the write is left to go on by itself, queued until a
  * connection is free. Best effort already, it never throws. As a result, a failed call is counted a
  * moment after it throws, not before.
  */
