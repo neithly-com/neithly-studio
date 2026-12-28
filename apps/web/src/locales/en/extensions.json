@@ -676,6 +676,7 @@
     "page": {
       "intro": "What the extensions ask of the project. Choose once who answers: every extension goes through this choice.",
       "branch": "Branch",
+      "table": "Services the extensions ask for",
       "service": "Service",
       "who": "Who answers",
       "askedBy": "Asked for by",

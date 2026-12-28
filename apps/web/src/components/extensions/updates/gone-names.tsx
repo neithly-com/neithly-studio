@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import type { ExtensionPreview } from "#src/api/generated/api.schemas";
 import { Consequence } from "#src/components/confirmation";
 import { ReleaseNotes } from "#src/components/extensions/updates/release-notes";
+import { Cell, HeadCell, RowHead } from "#src/components/table/cells";
+import { TableFrame } from "#src/components/table/table-frame";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { textLink } from "#src/components/ui/text-link";
 
@@ -97,34 +99,38 @@ function GoneNames({
   return (
     <section aria-label={title} className="flex flex-col gap-2">
       <h3 className="text-sm font-medium">{title}</h3>
-      <div className="overflow-x-auto rounded-lg border border-status-waiting/40">
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs text-muted-foreground">
-            <tr>
-              <th className="px-3 py-2 font-medium">{labels.name}</th>
-              <th className="px-3 py-2 font-medium">{labels.lost}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {gone.map((each) => {
-              const Icon = ICONS[each.kind];
-              return (
-                <tr key={`${each.kind} ${goneLabel(each)}`} className="border-t align-top">
-                  <td className="px-3 py-2">
-                    <span className="flex items-start gap-2">
-                      <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-status-waiting" />
-                      <span className="wrap-anywhere">
-                        {t(`updates.kind.${each.kind}`)} <InlineCode>{goneLabel(each)}</InlineCode>
-                      </span>
+      <TableFrame
+        label={title}
+        // The section already bears the title as a region: the stop of the frame is named by the column.
+        regionLabel={labels.name}
+        room="content"
+        firstWidth="16rem"
+      >
+        <thead>
+          <tr>
+            <HeadCell frozen>{labels.name}</HeadCell>
+            <HeadCell width="16rem">{labels.lost}</HeadCell>
+          </tr>
+        </thead>
+        <tbody>
+          {gone.map((each) => {
+            const Icon = ICONS[each.kind];
+            return (
+              <tr key={`${each.kind} ${goneLabel(each)}`} className="align-top">
+                <RowHead>
+                  <span className="flex items-start gap-2">
+                    <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-status-waiting" />
+                    <span className="wrap-anywhere">
+                      {t(`updates.kind.${each.kind}`)} <InlineCode>{goneLabel(each)}</InlineCode>
                     </span>
-                  </td>
-                  <td className="px-3 py-2 text-destructive">{t(`updates.loss.${each.kind}`)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                  </span>
+                </RowHead>
+                <Cell className="text-destructive">{t(`updates.loss.${each.kind}`)}</Cell>
+              </tr>
+            );
+          })}
+        </tbody>
+      </TableFrame>
       {hint.map((each) => (
         <p key={each} className="text-xs text-muted-foreground">
           {each}
