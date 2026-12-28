@@ -5,10 +5,7 @@ import { DraftsService } from "#src/projects/branches/drafts.service";
 import type { ReadShown } from "#src/projects/branches/shown-files";
 import { ExecutorError } from "#src/projects/repository/executor-client";
 import { isIgnored } from "#src/projects/repository/ignored-paths";
-import { RepositoryService } from "#src/projects/repository/repository.service";
-
-/** What a commit of the tool formats (`isFormatted` of the repository service, which also leaves out the lockfile). */
-const FORMATTED = /\.([cm]?[tj]sx?|json[c5]?|s?css|less|html|vue|md|ya?ml|toml|graphql|gql)$/;
+import { isFormatted, RepositoryService } from "#src/projects/repository/repository.service";
 
 /** A branch as the editor showed it at one moment. */
 type Shown = { head: string; read: ReadShown };
@@ -73,7 +70,7 @@ export class BranchChanges {
     branch: string,
     merge: Merge,
   ): Promise<Merge> {
-    if (!FORMATTED.test(merge.path)) return merge;
+    if (!isFormatted(merge.path)) return merge;
     try {
       const { ignored } = await this.repositories.formatSettings(projectId, branch);
       if (isIgnored(merge.path, ignored)) return merge;
@@ -82,8 +79,8 @@ export class BranchChanges {
       const [ancestor, theirs] = await Promise.all([format(merge.ancestor), format(merge.theirs)]);
       return { ...merge, ancestor: ancestor.content, theirs: theirs.content };
     } catch (error) {
-      // Refused, the code cannot be formatted; else the executor failed.
-      if (!(error instanceof ExecutorError && error.statusCode < 500)) {
+      // A 400 is the code that cannot be formatted, expected; anything else is told.
+      if (!(error instanceof ExecutorError && error.statusCode === 400)) {
         this.logger.warn(`${merge.path} is merged as written: ${messageOf(error)}`);
       }
       return merge;
