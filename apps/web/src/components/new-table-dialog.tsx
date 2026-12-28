@@ -104,7 +104,12 @@ export function NewTableDialog({
     (element) =>
       element.kind === "table" && (element.name === table.name || element.declaredAs === variable),
   );
+  // Its position is the one the list shows: the untouched rows left out of the table must not
+  // shift it, so it is told here and not by the check, which counts the columns it is given.
+  const unnamed = rows.findIndex((row) => !untouched(row) && row.name.trim() === "");
   const problem =
+    checkNewTable({ name: table.name, columns: [] }) ??
+    (unnamed === -1 ? undefined : say("create.columnNoName", { position: unnamed + 1 })) ??
     checkNewTable(table) ??
     (takenBy ? t("nameTaken", { name: table.name, path: takenBy.path }) : undefined) ??
     (elements.some((element) => element.path === file) ||

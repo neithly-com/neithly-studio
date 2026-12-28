@@ -44,4 +44,21 @@ describe("the first column of a new table", () => {
       .toHaveTextContent("La colonne 1 n'a pas de nom.");
     expect(batches).toEqual([]);
   });
+
+  it("names the place the list shows when an untouched first column is left out", async () => {
+    const screen = await renderApp(editor);
+    await fromMenu(screen, "Nouvelle table…");
+    const dialog = screen.getByRole("dialog", { name: "Nouvelle table" });
+    await dialog.getByRole("textbox", { name: "Nom" }).fill("shipments");
+    const columns = dialog.getByRole("group", { name: "Colonnes" });
+    await columns.getByRole("button", { name: "Ajouter une colonne", exact: true }).click();
+    await columns.getByRole("combobox", { name: "Type de la colonne 2" }).selectOptions("uuid");
+    await dialog.getByRole("button", { name: "Créer" }).click();
+
+    // Column 1 is left out of the table, but it is still the first one of the list.
+    await expect
+      .element(dialog.getByRole("alert"), SOON)
+      .toHaveTextContent("La colonne 2 n'a pas de nom.");
+    expect(batches).toEqual([]);
+  });
 });
