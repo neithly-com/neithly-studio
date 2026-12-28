@@ -20,7 +20,13 @@ import { useMissingPieces } from "#src/components/missing-pieces";
 import { readShown } from "#src/components/new-element";
 import { ElementDialog, useCreation } from "#src/components/new-element-dialog";
 import { repositoryRefusal } from "#src/components/repository-settings";
-import { ColumnItem, type ColumnRow, ColumnRows, columnOfRow } from "#src/components/table-columns";
+import {
+  ColumnItem,
+  type ColumnRow,
+  ColumnRows,
+  columnOfRow,
+  emptyColumnRow,
+} from "#src/components/table-columns";
 import { RequiredTextField } from "#src/components/ui/required-text-field";
 import { wordsOf } from "#src/lib/data/type-words";
 import { fileName } from "#src/lib/editor/files";
@@ -29,6 +35,12 @@ import { fileName } from "#src/lib/editor/files";
 // generator writes the tables of a project, whatever the folder chosen, its columns between its
 // key and its date, and its export in the schema drizzle-kit reads. Saved as drafts, all or none.
 // Its migration is written by the tool after the commit, as after any commit that changes tables.
+
+// One column is there from the start, so that the pane at the right shows its fields at once. Left
+// as it is, it is not a column: a table with only its key and its date can still be created.
+const firstRow = () => emptyColumnRow(1);
+const untouched = (row: ColumnRow) =>
+  JSON.stringify(row) === JSON.stringify(emptyColumnRow(row.id));
 
 export function NewTableDialog({
   projectId,
@@ -51,7 +63,7 @@ export function NewTableDialog({
   const { t } = useTranslation(["creating", "common"]);
   const nameId = useId();
   const [name, setName] = useState("");
-  const [rows, setRows] = useState<ColumnRow[]>([]);
+  const [rows, setRows] = useState<ColumnRow[]>(() => [firstRow()]);
   const creation = useCreation([name, rows]);
   const { tried, setTried, sending, failure } = creation;
   const pieces = useMissingPieces(projectId, branch, "database", { enabled: open });
@@ -79,7 +91,7 @@ export function NewTableDialog({
   );
   const table: NewTable = {
     name: name.trim(),
-    columns: rows.map((row) => columnOfRow(row, tables)),
+    columns: rows.filter((row) => !untouched(row)).map((row) => columnOfRow(row, tables)),
   };
   const file = tablePathOf(table.name);
   const variable = tableVariableOf(table.name);
@@ -108,7 +120,7 @@ export function NewTableDialog({
 
   const reset = () => {
     setName("");
-    setRows([]);
+    setRows([firstRow()]);
     creation.reset();
   };
 
