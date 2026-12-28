@@ -31,7 +31,9 @@ export function EventsList({
   const { t } = useTranslation(["events", "common"]);
   return (
     <>
-      <div className="hidden min-w-0 overflow-x-auto rounded-xl border @3xl/page:block">
+      {/* `relative`: the hidden label of an empty cell is absolute, and a frame that is not its
+          containing block does not clip it, so a cell scrolled out of sight widened the page. */}
+      <div className="relative hidden min-w-0 overflow-x-auto rounded-xl border @3xl/page:block">
         <table aria-label={t("common:nav.events")} className="w-full text-sm">
           <thead className="text-left text-xs whitespace-nowrap text-muted-foreground">
             <tr className="border-b">
