@@ -1,8 +1,7 @@
 import { INSTANCE } from "#src/instance";
 
 /**
- * The revision of the admin API this answers: the last the platform knows (packages/schemas of the
- * tool, ADMIN_FEATURES). It lists the features it serves, `explicit` among them, so the
+ * The revision of the admin API this answers: the last the tool knows. It lists the features it serves, `explicit` among them, so the
  * console shows nothing of the runs and the workflows an API with no engine has not.
  */
 const REVISION = 31;
