@@ -1670,7 +1670,17 @@ describe("« Renommer » and « Déplacer vers… » in the explorer", () => {
     const dialog = screen.getByRole("dialog", { name: "Déplacer label-order.ts" });
     const folderField = dialog.getByLabelText("Dossier de destination");
     await expect.element(folderField).toHaveValue("apps/api/src/billing");
+    // No error before the folder is touched: Move is disabled, the field is not red.
+    await expect
+      .element(dialog.getByText("Le fichier est déjà dans ce dossier."))
+      .not.toBeInTheDocument();
+    await expect.element(folderField).not.toHaveAttribute("aria-invalid");
+    await expect.element(dialog.getByRole("button", { name: "Déplacer" })).toBeDisabled();
+
+    // Typed back to where it is, it is said.
+    await folderField.fill("apps/api/src/billing/");
     await expect.element(dialog.getByText("Le fichier est déjà dans ce dossier.")).toBeVisible();
+    await expect.element(folderField).toHaveAttribute("aria-invalid", "true");
     await expect.element(dialog.getByRole("button", { name: "Déplacer" })).toBeDisabled();
 
     await folderField.fill("apps/api/src/billing/../secret");

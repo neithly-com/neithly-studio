@@ -51,12 +51,14 @@ export function MoveFileDialog({
   const [folder, setFolder] = useState(folderOf(path));
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const [edited, setEdited] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
       setFolder(folderOf(path));
       setFailure(undefined);
+      setEdited(false);
     }
   }
 
@@ -66,6 +68,10 @@ export function MoveFileDialog({
     : to === path
       ? t("move.sameFolder")
       : undefined;
+
+  // The folder it opens on is the file's own: Move stays disabled, but that is not an error to
+  // show before the folder is touched (docs/dev/interface.md, "Validated forms").
+  const shown = problem !== undefined && (edited || to !== path) ? problem : undefined;
 
   const confirm = async () => {
     if (problem !== undefined || sending) return;
@@ -126,11 +132,12 @@ export function MoveFileDialog({
             autoComplete="off"
             spellCheck={false}
             placeholder={t("move.root")}
-            aria-invalid={problem !== undefined || undefined}
+            aria-invalid={shown !== undefined || undefined}
             aria-describedby={`${id}-note`}
             className="font-mono"
             onChange={(event) => {
               setFolder(event.target.value);
+              setEdited(true);
               setFailure(undefined);
             }}
           />
@@ -141,9 +148,9 @@ export function MoveFileDialog({
           </datalist>
           <FieldDescription
             id={`${id}-note`}
-            className={cn("break-all", problem !== undefined && "text-destructive")}
+            className={cn("break-all", shown !== undefined && "text-destructive")}
           >
-            {problem ?? (
+            {shown ?? (
               <Trans
                 t={t}
                 i18nKey="move.newPath"

@@ -83,7 +83,7 @@ export function EventsList({
             className="flex flex-col gap-2 rounded-xl border bg-card p-3"
           >
             <div>
-              <EventName name={event.name} onOpen={onOpen} />
+              <EventName name={event.name} onOpen={onOpen} wrap />
               {event.label && <p className="text-xs text-muted-foreground">{event.label}</p>}
             </div>
             <dl className="flex flex-col gap-2">
@@ -111,14 +111,27 @@ export function EventsList({
 }
 
 /** The name of an event, which opens its drawer. */
-function EventName({ name, onOpen }: { name: string; onOpen: (name: string) => void }) {
+function EventName({
+  name,
+  onOpen,
+  wrap,
+}: {
+  name: string;
+  onOpen: (name: string) => void;
+  /** In a card, a long name breaks inside it; in the table it stays on one line (the frame scrolls). */
+  wrap?: boolean;
+}) {
   const { t } = useTranslation("events");
   return (
     <button
       type="button"
       aria-label={t("open", { name })}
       onClick={() => onOpen(name)}
-      className={cn("hit-area text-left font-mono text-[0.8rem]", textLink)}
+      className={cn(
+        "hit-area text-left font-mono text-[0.8rem]",
+        wrap && "max-w-full [overflow-wrap:anywhere]",
+        textLink,
+      )}
     >
       {name}
     </button>

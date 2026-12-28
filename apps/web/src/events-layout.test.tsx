@@ -70,3 +70,20 @@ describe("the events on a tablet", () => {
     );
   });
 });
+
+describe("the events on a phone", () => {
+  it("wrap a long unbroken name inside its card, the page staying as wide as the screen", async () => {
+    await browser.viewport(390, 844);
+    onTestFinished(() => browser.viewport(1280, 800));
+    const screen = await renderApp("/projects/boutique/environments/local/events");
+    const name = screen.getByRole("button", { name: `Ouvrir l'événement ${LONG}` });
+    await expect.element(name).toBeVisible();
+    const card = name.element().closest("li")!;
+    expect(name.element().getBoundingClientRect().right).toBeLessThanOrEqual(
+      card.getBoundingClientRect().right,
+    );
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+      document.documentElement.clientWidth,
+    );
+  });
+});
