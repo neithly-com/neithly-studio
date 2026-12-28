@@ -236,7 +236,7 @@ then added. The state of a line is said in a word at its right, drawn as a `Tag`
 (`components/ui/tag.tsx`): one height (20.8 px, a text line and its border), one radius
 (`rounded-md`), one text size (`text-xs`), a 1 px border. `tone` says the state (`neutral`, `info`,
 `success`, `warning`, `danger`, `primary` for the current or latest one, `production`; a tinted tone
-is a light background and a border), `mono` is for what comes from the code, `icon` is drawn at 12 px.
+is a light background and a border at 65 % of the tone, in both themes), `mono` is for what comes from the code, `icon` is drawn at 12 px.
 A long text is cut and keeps its whole value. An enum value is a `ValueChip` (a `Tag` in mono); an extension is an `ExtensionTag`, a type of table a
 `TypeTag` (a `Tag` with the `palette` of the extension). The **Required** mark of a field is not a `Tag`: it
 is a field-label mark (11 px, outline), kept apart as the validated mockup says. What is

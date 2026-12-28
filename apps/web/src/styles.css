@@ -114,11 +114,11 @@
   --sidebar-ring: oklch(0.708 0 0);
   /* 4.5:1 at least on their own tint (a pill, a badge) and on the accent of a chosen row. */
   --status-pending: oklch(0.52 0.02 260);
-  --status-running: oklch(0.52 0.17 255);
+  --status-running: oklch(0.505 0.17 255);
   --status-sleeping: oklch(0.505 0.09 205);
-  --status-waiting: oklch(0.525 0.13 70);
+  --status-waiting: oklch(0.51 0.13 70);
   --status-paused: oklch(0.52 0.18 295);
-  --status-completed: oklch(0.5 0.13 155);
+  --status-completed: oklch(0.485 0.13 155);
   --status-failed: oklch(0.51 0.21 25);
   --status-cancelled: oklch(0.52 0.01 260);
   --code-key: oklch(0.45 0.15 260);

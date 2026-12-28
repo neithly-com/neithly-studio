@@ -101,4 +101,27 @@ describe("a tag", () => {
     expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
     expect(text.parentElement?.getBoundingClientRect().width).toBeLessThanOrEqual(120);
   });
+
+  it("draws a 65 % border on the five state tones, and leaves neutral and primary as they were", async () => {
+    const tones = ["info", "success", "warning", "danger", "production"] as const;
+    const screen = await render(
+      <div>
+        {tones.map((tone) => (
+          <Tag key={tone} tone={tone}>
+            {tone}
+          </Tag>
+        ))}
+        <Tag tone="neutral">neutral</Tag>
+        <Tag tone="primary">primary</Tag>
+      </div>,
+    );
+    const classOf = (name: string) =>
+      screen.getByText(name).element().parentElement?.className ?? "";
+    for (const tone of tones) {
+      expect(classOf(tone)).toMatch(/border-\S+\/65(\s|$)/);
+      expect(classOf(tone)).not.toContain("/35");
+    }
+    expect(classOf("neutral")).not.toContain("border-");
+    expect(classOf("primary")).toContain("border-primary/60");
+  });
 });

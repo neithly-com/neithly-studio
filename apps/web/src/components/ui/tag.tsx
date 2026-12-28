@@ -5,12 +5,12 @@ import { cn } from "#src/lib/utils";
 
 const TONES = {
   neutral: "bg-muted/50 text-muted-foreground",
-  info: "border-status-running/35 bg-status-running/10 text-status-running",
-  success: "border-status-completed/35 bg-status-completed/10 text-status-completed",
-  warning: "border-status-waiting/35 bg-status-waiting/10 text-status-waiting",
-  danger: "border-status-failed/35 bg-status-failed/10 text-status-failed",
+  info: "border-status-running/65 bg-status-running/10 text-status-running",
+  success: "border-status-completed/65 bg-status-completed/10 text-status-completed",
+  warning: "border-status-waiting/65 bg-status-waiting/10 text-status-waiting",
+  danger: "border-status-failed/65 bg-status-failed/10 text-status-failed",
   primary: "border-primary/60 bg-primary/10 font-medium text-primary",
-  production: "border-production/35 bg-production/10 text-production",
+  production: "border-production/65 bg-production/10 text-production",
 } as const;
 
 export type TagTone = keyof typeof TONES;
