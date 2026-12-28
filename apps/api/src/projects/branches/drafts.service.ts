@@ -24,7 +24,14 @@ import {
   DraftCommitChecks,
 } from "#src/projects/branches/draft-commit-checks.service";
 import { DraftMovesService } from "#src/projects/branches/draft-moves.service";
-import { type Row, type Tx, draftOf, draftWhere, kindOf } from "#src/projects/branches/draft-rows";
+import {
+  type Row,
+  type Tx,
+  draftOf,
+  draftWhere,
+  heldByBranch,
+  kindOf,
+} from "#src/projects/branches/draft-rows";
 import { keptRuns } from "#src/projects/branches/kept-runs";
 import {
   LOCKFILE,
@@ -221,7 +228,29 @@ export class DraftsService {
     return row;
   }
 
-  /** The drafts of a branch, each with whether the branch changed its file since it started. */
+  /**
+   * Gives up the drafts behind their branch that hold what it holds, and returns their paths. A
+   * commit cut before it removed its drafts leaves them so, each to merge for nothing. One saved
+   * again since it was read stays.
+   */
+  private async giveUpHeld(rows: readonly Row[], current: ReadonlyMap<string, string | null>) {
+    const gone = new Set<string>();
+    for (const row of rows) {
+      const sha = current.get(row.path) ?? null;
+      if (sha === row.baseSha || !heldByBranch(row, sha)) continue;
+      const deleted = await this.db
+        .delete(draftsTable)
+        .where(this.unchanged(row))
+        .returning({ path: draftsTable.path });
+      for (const { path } of deleted) gone.add(path);
+    }
+    return gone;
+  }
+
+  /**
+   * The drafts of a branch, each with whether the branch changed its file since it started. Those
+   * the branch has caught up with are given up.
+   */
   async list(projectId: string, branch: string) {
     await this.repositories.existing(projectId);
     const rows = await this.db
@@ -235,20 +264,23 @@ export class DraftsService {
       paths: rows.map((row) => row.path),
     });
     const current = new Map(status.files.map((file) => [file.path, file.sha]));
+    const gone = await this.giveUpHeld(rows, current);
     return {
       branch,
       head: status.head,
-      drafts: rows.map((row) => ({
-        path: row.path,
-        kind: kindOf(row),
-        encoding: row.encoding,
-        base: row.base,
-        baseSha: row.baseSha,
-        updatedAt: row.updatedAt.toISOString(),
-        savedBy: row.savedBy,
-        stale: (current.get(row.path) ?? null) !== row.baseSha,
-        conflicted: row.encoding === "utf-8" && draftConflicts(row.content ?? ""),
-      })),
+      drafts: rows
+        .filter((row) => !gone.has(row.path))
+        .map((row) => ({
+          path: row.path,
+          kind: kindOf(row),
+          encoding: row.encoding,
+          base: row.base,
+          baseSha: row.baseSha,
+          updatedAt: row.updatedAt.toISOString(),
+          savedBy: row.savedBy,
+          stale: (current.get(row.path) ?? null) !== row.baseSha,
+          conflicted: row.encoding === "utf-8" && draftConflicts(row.content ?? ""),
+        })),
     };
   }
 
