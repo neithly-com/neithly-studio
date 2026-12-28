@@ -91,7 +91,7 @@ export function ProjectMatrix({ project }: { project: Project }) {
               >
                 <thead>
                   <tr>
-                    <HeadCell frozen className="text-xs font-medium">
+                    <HeadCell frozen className="align-middle text-xs font-medium">
                       {t("matrix.application")}
                     </HeadCell>
                     {project.environments.map((environment, index) => (
