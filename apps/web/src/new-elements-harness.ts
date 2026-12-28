@@ -202,29 +202,38 @@ export const api = mockApi(
       ? HttpResponse.json({ statusCode: 404, problem: "not_found" }, { status: 404 })
       : HttpResponse.json(draftBody(path, draft));
   }),
-  http.put("*/projects/:projectId/repository/drafts", async ({ request }) => {
-    const body: Saved & { path: string } = await request.json();
-    drafts.set(body.path, body);
-    return HttpResponse.json(draftBody(body.path, body));
-  }),
-  http.put("*/projects/:projectId/repository/drafts/batch", async ({ request }) => {
-    const body: { drafts: (typeof batches)[number] } = await request.json();
-    batches.push(body.drafts);
-    if (fileExists) {
-      return HttpResponse.json(
-        { statusCode: 409, problem: "file_exists", message: "It is on main already" },
-        { status: 409 },
-      );
-    }
-    for (const draft of body.drafts) drafts.set(draft.path, draft);
-    return HttpResponse.json({
-      drafts: body.drafts.map((draft) => draftBody(draft.path, draft)),
-    });
-  }),
-  http.post("*/projects/:projectId/repository/format", async ({ request }) => {
-    const body: { content: string } = await request.json();
-    return HttpResponse.json({ content: body.content });
-  }),
+  http.put<never, Saved & { path: string }>(
+    "*/projects/:projectId/repository/drafts",
+    async ({ request }) => {
+      const body = await request.json();
+      drafts.set(body.path, body);
+      return HttpResponse.json(draftBody(body.path, body));
+    },
+  ),
+  http.put<never, { drafts: (typeof batches)[number] }>(
+    "*/projects/:projectId/repository/drafts/batch",
+    async ({ request }) => {
+      const body = await request.json();
+      batches.push(body.drafts);
+      if (fileExists) {
+        return HttpResponse.json(
+          { statusCode: 409, problem: "file_exists", message: "It is on main already" },
+          { status: 409 },
+        );
+      }
+      for (const draft of body.drafts) drafts.set(draft.path, draft);
+      return HttpResponse.json({
+        drafts: body.drafts.map((draft) => draftBody(draft.path, draft)),
+      });
+    },
+  ),
+  http.post<never, { content: string }>(
+    "*/projects/:projectId/repository/format",
+    async ({ request }) => {
+      const body = await request.json();
+      return HttpResponse.json({ content: body.content });
+    },
+  ),
   http.get("*/projects/:projectId/repository/index", () => HttpResponse.json(index)),
   http.get("*/projects/:projectId/repository/tree", ({ request }) => {
     const path = new URL(request.url).searchParams.get("path") ?? "";
