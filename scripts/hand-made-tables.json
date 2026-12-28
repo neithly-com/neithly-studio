@@ -1,5 +1,4 @@
 {
-  "apps/web/src/components/accounts/activity-table.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/app-logs.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/app-performance.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/calls/call-problems.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
