@@ -77,7 +77,7 @@ export function RunsToolbar({
   /** The runs of the page shown; « loading » while another page loads; nothing before the first. */
   count?: number | "loading" | undefined;
   aside?: ReactNode;
-  /** The choice between the runs and the calls of the routes, over the list. */
+  /** The choice between the runs and the calls of the routes, in the head, before the views. */
   parts?: ReactNode;
 }) {
   const { t } = useTranslation(["runs", "common"]);
@@ -90,7 +90,6 @@ export function RunsToolbar({
   const versions = Object.keys(facets?.version ?? {}).toSorted((a, b) => Number(b) - Number(a));
   return (
     <div className="flex flex-col gap-2">
-      {parts}
       <ListHead
         title={t("common:nav.runs")}
         search={
@@ -103,7 +102,12 @@ export function RunsToolbar({
           />
         }
         beside={aside}
-        aside={<ViewsMenu projectId={projectId} query={query} onApply={onQuery} />}
+        aside={
+          <>
+            {parts}
+            <ViewsMenu projectId={projectId} query={query} onApply={onQuery} />
+          </>
+        }
         filters={
           <>
             {full ? (

@@ -64,8 +64,7 @@ export function RouteCalls({
   const { t } = useTranslation(["runs", "common"]);
   return (
     <>
-      {parts}
-      <ListHead title={t("common:nav.runs")} />
+      <ListHead title={t("calls.heading")} aside={parts} />
       <p className="max-w-prose text-sm text-muted-foreground">
         {t("calls.why", { hours: calls.data?.hours ?? 24 })}
       </p>

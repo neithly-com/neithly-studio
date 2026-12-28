@@ -509,6 +509,45 @@ describe("the workflows of an environment", () => {
     );
   });
 
+  it("says how many workflows it lists at the end of the filters, as the filters leave them", async () => {
+    const screen = await renderApp(page);
+    const state = screen.getByRole("button", { name: "État Tous" });
+    await expect.element(state).toBeVisible();
+    const total = screen
+      .getByText(/^\d+ workflows?$/)
+      .elements()
+      .filter((item) => !item.classList.contains("sr-only"));
+    expect(total).toHaveLength(1);
+    expect(total[0]!.textContent).toBe(
+      `${screen.getByRole("table", { name: "Workflows" }).getByRole("rowheader").elements().length} workflows`,
+    );
+    // On the filters line, after the menus.
+    expect(total[0]!.getBoundingClientRect().top).toBeGreaterThan(
+      screen.getByRole("heading", { name: "Workflows", level: 1 }).element().getBoundingClientRect()
+        .bottom,
+    );
+
+    await state.click();
+    await screen.getByRole("menuitemradio", { name: "Avec des échecs 1" }).click();
+    await expect.element(screen.getByText("1 workflow", { exact: true })).toBeVisible();
+  });
+
+  it("says no count while its workflows are still loading", async () => {
+    worker.use(
+      getListEnvironmentWorkflowsMockHandler(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        return read;
+      }),
+    );
+    const screen = await renderApp(page);
+    await expect
+      .element(screen.getByRole("heading", { name: "Workflows", level: 1 }))
+      .toBeVisible();
+    expect(screen.getByText(/^\d+ workflows?$/).elements()).toEqual([]);
+    await expect.element(screen.getByRole("table", { name: "Workflows" })).toBeVisible();
+    await expect.element(screen.getByText(/^\d+ workflows?$/).first()).toBeVisible();
+  });
+
   it("shows the application and the state of the address as chips of the bar, as its menus do", async () => {
     const screen = await renderApp(`${page}?app=api&show=failing&q=commande`);
     const bar = screen.getByRole("combobox", { name: "Chercher un workflow" });
