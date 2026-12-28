@@ -143,14 +143,14 @@ export function ExtensionTags({
 
 /**
  * « Non listée »: installed from its repository, not in the marketplace, so nobody checked it. A
- * neutral tag, paler than the badges that vouch for an extension; the card around it is dashed
- * too. What it means is its tooltip.
+ * neutral tag; what tells it from the badges beside it is its icon and its tooltip, and the card
+ * around it is dashed too.
  */
 export function UnlistedTag() {
   const { t } = useTranslation("extensions");
   return (
     <Tooltip content={t("market.unlistedHint")}>
-      <Tag icon={Link2} className="shrink-0">
+      <Tag icon={Link2} noTitle className="shrink-0">
         {t("market.unlisted")}
       </Tag>
     </Tooltip>

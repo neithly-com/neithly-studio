@@ -238,7 +238,7 @@ export function PageHeader({
           {/* Production stands out on every page of it; another environment is named by the switch. */}
           {environment && isProduction(environment.name) && (
             <Tooltip content={t("environmentNamed", { name: environment.name })}>
-              <Tag tone="production" mono className="shrink-0">
+              <Tag tone="production" mono noTitle className="shrink-0">
                 {t("productionMark")}
               </Tag>
             </Tooltip>

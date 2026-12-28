@@ -30,6 +30,7 @@ export function Tag({
   mono = false,
   icon: Icon,
   clamp = false,
+  noTitle = false,
   className,
   children,
   ...rest
@@ -49,6 +50,11 @@ export function Tag({
    * table (#2196).
    */
   clamp?: boolean;
+  /**
+   * A `Tooltip` already holds the text, so the native `title` is not set: both would show on
+   * hover. Pass it only where a `Tooltip` wraps the Tag.
+   */
+  noTitle?: boolean;
   /** Placement (margin, `shrink-0`), not the form. */
   className?: string;
   children: ReactNode;
@@ -65,7 +71,7 @@ export function Tag({
     >
       {Icon && <Icon aria-hidden className="size-3 shrink-0" />}
       <CutText
-        title={typeof children === "string" ? children : undefined}
+        title={typeof children === "string" && !noTitle ? children : undefined}
         className={clamp ? "line-clamp-1 min-w-0 break-all" : "min-w-0 truncate"}
       >
         {children}
