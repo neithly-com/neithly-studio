@@ -154,7 +154,7 @@
     "apps/web/src/components/repository-settings.tsx": 1182,
     "apps/web/src/components/route-dialogs.tsx": 539,
     "apps/web/src/components/route-documentation.tsx": 489,
-    "apps/web/src/components/routes.tsx": 507,
+    "apps/web/src/components/routes.tsx": 430,
     "apps/web/src/components/run-timeline.tsx": 731,
     "apps/web/src/components/run/run-actions.tsx": 523,
     "apps/web/src/components/run/step-detail.tsx": 374,

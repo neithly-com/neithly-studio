@@ -14,22 +14,15 @@ import {
 } from "#src/components/extensions/extension-tag";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { Markdown } from "#src/components/markdown";
+import { Fields } from "#src/components/route-fields";
 import { CutText } from "#src/components/ui/cut-text";
 import { Summary } from "#src/components/ui/disclosure";
 import { InlineCode } from "#src/components/ui/inline-code";
 import { sentenceLink } from "#src/components/ui/text-link";
-import { Tooltip } from "#src/components/ui/tooltip";
-import { TypeBadge } from "#src/components/ui/type-badge";
 import { i18n } from "#src/i18n/i18n";
 import { wordsOf } from "#src/i18n/words";
 import { filedBy } from "#src/lib/application-groups";
-import {
-  exampleOf,
-  fieldsOf,
-  type JsonSchema,
-  type SchemaField,
-  typeOf,
-} from "#src/lib/data/json-schema";
+import { exampleOf, fieldsOf, type JsonSchema, typeOf } from "#src/lib/data/json-schema";
 import { type EnvironmentPlace, workflowLink } from "#src/lib/links";
 import { problemOf } from "#src/lib/runs/runs";
 import { cn } from "#src/lib/utils";
@@ -131,52 +124,6 @@ export function MethodBadge({ method }: { method: string }) {
     >
       {method}
     </span>
-  );
-}
-
-/** The fields of a body or a response, in a table that scrolls on a phone. */
-function Fields({ fields, label }: { fields: SchemaField[]; label: string }) {
-  const { t } = useTranslation("routes");
-  return (
-    <div
-      tabIndex={0}
-      role="region"
-      aria-label={label}
-      className="overflow-x-auto rounded-lg border outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      data-scroll=""
-    >
-      <table className="w-full text-sm">
-        <thead className="border-b text-left text-xs text-muted-foreground">
-          <tr>
-            <th className="px-3 py-1.5 font-medium">{t("fields.field")}</th>
-            <th className="px-3 py-1.5 font-medium">{t("fields.type")}</th>
-            <th className="px-3 py-1.5 font-medium">{t("fields.notes")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {fields.map((field) => (
-            <tr key={field.path} className="border-b align-top last:border-0">
-              <td className="px-3 py-1.5 font-mono text-xs whitespace-nowrap">
-                {field.path}
-                {field.required && (
-                  <Tooltip content={t("fields.required")}>
-                    <span className="ml-1 font-sans text-destructive">
-                      *<span className="sr-only"> {t("fields.requiredAside")}</span>
-                    </span>
-                  </Tooltip>
-                )}
-              </td>
-              <td className="px-3 py-1.5 text-xs whitespace-nowrap">
-                <TypeBadge type={field.type} />
-              </td>
-              <td className="px-3 py-1.5 text-xs text-muted-foreground">
-                {[field.description, ...field.rules].filter(Boolean).join(" · ") || "—"}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }
 
