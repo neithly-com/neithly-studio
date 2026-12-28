@@ -60,8 +60,9 @@ test.describe("the permission extensions", { tag: "@network" }, () => {
 
       await page.getByRole("tab", { name: "Rôles" }).click();
       await page.getByRole("button", { name: "Ajouter un rôle" }).click();
-      // The new card is the only one the screen did not have: its menu is named after it.
-      await page.getByRole("button", { name: /^Menu de r_/ }).click();
+      // The new card is the only one the screen did not have. Its menu is found without saying how
+      // the screen names a role not renamed yet (#2513).
+      await page.getByRole("button", { name: /^Menu de (?!Admin$|User$)/ }).click();
       await page.getByRole("menuitem", { name: "Renommer" }).click();
       const name = page.getByRole("textbox", { name: "Renommer" });
       await name.fill("Manager");
@@ -87,6 +88,10 @@ test.describe("the permission extensions", { tag: "@network" }, () => {
 
       // Admin passes every rule: its column has nothing to set.
       await page.getByRole("tab", { name: "Droits" }).click();
+      // Once the grid is drawn: an absence checked before it would say nothing.
+      await expect(
+        page.getByRole("button", { name: "utilisateurs, Manager, Lire: Aucune règle" }),
+      ).toBeVisible();
       await expect(page.getByRole("button", { name: /^utilisateurs, Admin,/ })).toHaveCount(0);
       await pick(page, "utilisateurs, Manager, Lire: Aucune règle", "Autorisé");
       await expect(
@@ -133,8 +138,10 @@ test.describe("the permission extensions", { tag: "@network" }, () => {
 
       // Without Scope, a permission is over every row or none: no scope is offered.
       await page.getByRole("button", { name: /^orders\.cancel, User,/ }).click();
+      const everyRow = page.getByRole("menuitem", { name: "Toutes les lignes" });
+      await expect(everyRow).toBeVisible();
       await expect(page.getByRole("menuitem", { name: "Les siennes" })).toHaveCount(0);
-      await page.getByRole("menuitem", { name: "Toutes les lignes" }).click();
+      await everyRow.click();
       await expect(
         page.getByRole("button", { name: "orders.cancel, User, Permission: Toutes les lignes" }),
       ).toBeVisible();

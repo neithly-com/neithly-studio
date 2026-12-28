@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -54,10 +54,13 @@ export async function vouchFor(modules: readonly string[]) {
       ready,
       "--days",
       "1",
-      ...modules.flatMap((name) => [
-        "--add",
-        `neithly-com--${name}@1.0.0=${join(files, "modules", name)}`,
-      ]),
+      ...modules.flatMap((name) => {
+        const folder = join(files, "modules", name);
+        const { version } = JSON.parse(readFileSync(join(folder, "extension.json"), "utf8")) as {
+          version: string;
+        };
+        return ["--add", `neithly-com--${name}@${version}=${folder}`];
+      }),
     );
     renameSync(ready, REGISTRY_FILE);
   } finally {
