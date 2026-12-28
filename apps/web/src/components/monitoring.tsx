@@ -1,16 +1,11 @@
 import { servesAdmin } from "@repo/schemas";
 import { Link } from "@tanstack/react-router";
-import { Activity, ChartColumn, CircleX, Lock, ScrollText, Server } from "lucide-react";
+import { Activity, ChartColumn, CircleX, ScrollText, Server } from "lucide-react";
 import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { useGetRepository } from "#src/api/generated/api";
-import type {
-  AdminCalls,
-  AdminRunStats,
-  Environment,
-  Project,
-} from "#src/api/generated/api.schemas";
+import type { Environment, Project } from "#src/api/generated/api.schemas";
 import { Logs } from "#src/components/app-logs";
 import {
   type MeasureWindow,
@@ -20,8 +15,9 @@ import {
   WindowChoice,
 } from "#src/components/app-performance";
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
+import { ApplicationsTable } from "#src/components/monitoring-tables/applications-table";
+import { FailuresByWorkflow } from "#src/components/monitoring-tables/failures-table";
 import {
-  countsRefusals,
   LaunchesChart,
   NO_RUN_STATS,
   NotCounted,
@@ -29,39 +25,22 @@ import {
 } from "#src/components/overview/run-charts";
 import type { UpState } from "#src/components/overview/tiles";
 import { Panel, PanelQuery } from "#src/components/panel";
-import { ReaderSaidLine } from "#src/components/reader-said-line";
-import { lookOf, StateDisc, type useEnvironmentHealth } from "#src/components/sidebar-place";
+import type { useEnvironmentHealth } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { Combobox } from "#src/components/ui/combobox";
-import { sentenceLink, textLink } from "#src/components/ui/text-link";
+import { textLink } from "#src/components/ui/text-link";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { ACTIVE, activeFilter } from "#src/components/workflow-view";
-import { WritersOnly } from "#src/components/writers-only";
-import { i18n } from "#src/i18n/i18n";
-import { FAMILY_ICONS } from "#src/lib/application-family";
-import { awaitsTheTool } from "#src/lib/applications-read";
 import { connectedDeployments, staleHealth, unverified, upOf } from "#src/lib/environment";
-import { formatCount, perLanguage } from "#src/lib/format";
-import {
-  applicationLink,
-  type EnvironmentPlace,
-  environmentSettingsLink,
-  runsLink,
-  workflowLink,
-  workflowsLink,
-} from "#src/lib/links";
+import { formatCount } from "#src/lib/format";
+import { type EnvironmentPlace, runsLink, workflowsLink } from "#src/lib/links";
 import { useCalls } from "#src/lib/runs/calls";
 import { useRunsOfTheDay } from "#src/lib/runs/day-stats";
 import { hiddenAmong, NONE_HIDDEN, statsWithout, useHiddenStats } from "#src/lib/runs/hidden-stats";
-import { PROBLEM } from "#src/lib/runs/runs";
 import { cn } from "#src/lib/utils";
 
 /** The statuses of a run not finished, as the overview counts them: a paused one is not finished. */
 const UNFINISHED = ACTIVE;
-
-const percents = perLanguage(
-  (language) => new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 1 }),
-);
 
 /**
  * How an environment is doing (F-monitoring, one environment at a time, the one of the sidebar):
@@ -90,13 +69,6 @@ export function Monitoring({
       <OfAnApi project={project} environment={environment} place={place} health={health} />
     </>
   );
-}
-
-/** How many processes of an app run, in words. */
-function processes(count: number) {
-  return count === 0
-    ? i18n.t("monitoring:applications.noInstance")
-    : i18n.t("monitoring:applications.instances", { count });
 }
 
 /**
@@ -151,128 +123,13 @@ export function Applications({
               />
             </p>
           )}
-          {/* Focusable, so the keyboard can scroll it as a wheel does (axe: scrollable-region-focusable). */}
-          <div
-            tabIndex={0}
-            className="overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset"
-          >
-            <table className="w-full text-sm">
-              <thead className="border-b">
-                <tr>
-                  <th scope="col" className={HEAD}>
-                    {t("applications.application")}
-                  </th>
-                  {/* Under the name of each application where the panel is narrow. */}
-                  <th scope="col" className={cn(HEAD, WIDE)}>
-                    {t("common:fields.state")}
-                  </th>
-                  <th scope="col" className={cn(HEAD, WIDE)}>
-                    {t("common:fields.address")}
-                  </th>
-                  <th scope="col" className={HEAD}>
-                    {t("common:fields.detail")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="[&>tr+tr]:border-t">
-                {project.applications.map((application) => {
-                  const deployment = connectedDeployments(environment).find(
-                    (candidate) => candidate.applicationId === application.id,
-                  );
-                  const state = health.data!.applications.find(
-                    (item) => item.applicationId === application.id,
-                  );
-                  const look = lookOf(deployment !== undefined, state, health.isError);
-                  const Icon = FAMILY_ICONS[application.type];
-                  const awaited = awaitsTheTool(environment, application);
-                  const address =
-                    deployment && environment.deployedByTool ? (
-                      // An address of the server of the tool, which nothing else reaches (ADR 0020).
-                      <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                        <Lock aria-hidden className="size-3.5 shrink-0" />{" "}
-                        {t("applications.fromTheToolOnly")}
-                      </span>
-                    ) : deployment ? (
-                      <code className="font-mono text-xs wrap-anywhere text-muted-foreground">
-                        {deployment.url}
-                      </code>
-                    ) : awaited !== undefined ? (
-                      <span className="text-muted-foreground">{awaited}</span>
-                    ) : (
-                      <WritersOnly>
-                        <Link
-                          {...environmentSettingsLink(place)}
-                          hash={application.slug}
-                          aria-label={t("applications.addAddressOf", { name: application.name })}
-                          className={cn("hit-area whitespace-nowrap", sentenceLink)}
-                        >
-                          {t("applications.addAddress")}
-                        </Link>
-                      </WritersOnly>
-                    );
-                  return (
-                    <tr key={application.id}>
-                      <th scope="row" className={cn(CELL, "font-normal")}>
-                        <span className="flex min-w-0 items-center gap-2">
-                          <span aria-hidden className="relative flex shrink-0">
-                            <Icon className={cn("size-4", look.tone)} />
-                            <StateDisc disc={look.disc} />
-                          </span>
-                          {/* Cut in its own box: the target of the link stays whole. */}
-                          <Link
-                            {...applicationLink(place, application.slug)}
-                            title={application.name}
-                            className={cn("hit-area flex min-w-0", textLink)}
-                          >
-                            <span className="truncate">{application.name}</span>
-                          </Link>
-                        </span>
-                        <span className="mt-1 flex flex-col gap-0.5 pl-6 @2xl:hidden">
-                          <span className={look.tone}>{look.short}</span>
-                          <span>{address}</span>
-                        </span>
-                      </th>
-                      {/* In the colour of the state, as the icon beside the name (feedback p. 29). */}
-                      <td className={cn(CELL, WIDE, "font-medium whitespace-nowrap", look.tone)}>
-                        {look.short}
-                      </td>
-                      <td className={cn(CELL, WIDE)}>{address}</td>
-                      <td className={cn(CELL, "min-w-48 text-muted-foreground")}>
-                        {deployment &&
-                          !health.isError &&
-                          state &&
-                          (state.state !== "up" ? (
-                            <>
-                              {PROBLEM[state.state]}
-                              {state.message && <ReaderSaidLine message={state.message} />}
-                            </>
-                          ) : !servesAdmin(application) ? (
-                            state.http ? (
-                              `HTTP ${state.http.status}`
-                            ) : null
-                          ) : state.revision === null ? null : (
-                            <>
-                              {t("applications.revision", { revision: state.revision })}
-                              {/* The commit it runs, as git abbreviates it; whole on hover. */}
-                              {state.commit !== undefined && (
-                                <>
-                                  {" · commit "}
-                                  <Tooltip content={state.commit}>
-                                    <code className="font-mono">{state.commit.slice(0, 7)}</code>
-                                  </Tooltip>
-                                </>
-                              )}
-                              {/* Revision 12: its processes seen within 30 s, as wf.instances says. */}
-                              {state.instances !== undefined && ` · ${processes(state.instances)}`}
-                            </>
-                          ))}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <ApplicationsTable
+            project={project}
+            environment={environment}
+            place={place}
+            health={health.data}
+            failed={health.isError}
+          />
         </>
       ) : health.isError ? (
         <div className="p-4">
@@ -286,12 +143,6 @@ export function Applications({
     </Panel>
   );
 }
-
-/** The cells of a table of the page, as the rows of the console sit. */
-const CELL = "px-4 py-2 text-left align-baseline";
-const HEAD = "px-4 py-2 text-left text-xs font-medium text-muted-foreground";
-/** A column shown where the panel has room for it. */
-const WIDE = "hidden @2xl:table-cell";
 
 /** What the runs wait for now: not finished, late, and when the last one failed. */
 function Now({ place, up }: { place: EnvironmentPlace; up: UpState }) {
@@ -435,130 +286,6 @@ function RunsOfTheDay({
         )}
       </Panel>
     </>
-  );
-}
-
-/**
- * Each workflow that ran in the last 24 hours: its runs, its failures and their share of the runs
- * that ended, the most failed first; a failure count leads to those runs, or to the page of the
- * workflow that says why its calls failed. What a route refused is told apart, and is in neither
- * side of the share. Counted by when the runs started, as the list of the runs filters them.
- */
-function FailuresByWorkflow({
-  place,
-  data,
-  calls,
-  from,
-}: {
-  place: EnvironmentPlace;
-  data: AdminRunStats;
-  /** Which workflows are called in the request, from revision 25. */
-  calls: AdminCalls | undefined;
-  /** The start of the window the runs were counted in. */
-  from: string;
-}) {
-  const { t } = useTranslation(["monitoring", "common"]);
-  const sum = (values: number[]) => values.reduce((total, n) => total + n, 0);
-  const refusals = countsRefusals(data);
-  // Their failures are calls, which the list of the runs does not hold.
-  const called = new Set(
-    calls?.workflows.filter((item) => item.failed > 0).map((item) => item.slug),
-  );
-  const rows = data.workflows
-    .map((workflow) => {
-      const completed = sum(workflow.completed);
-      const failed = sum(workflow.failed);
-      const cancelled = sum(workflow.cancelled);
-      const refused = sum(workflow.refused ?? []);
-      const ended = completed + failed + cancelled;
-      const launched = ended + refused + sum(workflow.unfinished);
-      return { slug: workflow.slug, launched, refused, failed, ended };
-    })
-    .filter((row) => row.launched > 0)
-    .toSorted((a, b) => b.failed - a.failed || b.launched - a.launched);
-  if (rows.length === 0) {
-    return <p className="p-4 text-sm text-muted-foreground">{t("failures.noRun")}</p>;
-  }
-  return (
-    // Focusable, so the keyboard can scroll it as a wheel does (axe: scrollable-region-focusable).
-    <div
-      tabIndex={0}
-      className="overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset"
-    >
-      <table className="w-full text-sm">
-        <thead className="border-b">
-          <tr>
-            <th scope="col" className={HEAD}>
-              {t("common:words.workflow")}
-            </th>
-            <th scope="col" className={cn(HEAD, "text-right")}>
-              {t("failures.launched")}
-            </th>
-            {refusals && (
-              <th scope="col" className={cn(HEAD, "text-right")}>
-                {t("failures.refused")}
-              </th>
-            )}
-            <th scope="col" className={cn(HEAD, "text-right")}>
-              {t("failures.failed")}
-            </th>
-            <th scope="col" className={cn(HEAD, "text-right")}>
-              {t("failures.rate")}
-            </th>
-          </tr>
-        </thead>
-        <tbody className="[&>tr+tr]:border-t">
-          {rows.map((row) => (
-            <tr key={row.slug}>
-              <th
-                scope="row"
-                className={cn(CELL, "font-mono text-[0.8rem] font-normal whitespace-nowrap")}
-              >
-                {row.slug}
-              </th>
-              <td className={cn(CELL, "text-right tabular-nums")}>{formatCount(row.launched)}</td>
-              {refusals && (
-                <td className={cn(CELL, "text-right tabular-nums")}>
-                  {row.refused === 0 ? (
-                    <span className="text-muted-foreground">0</span>
-                  ) : (
-                    <Link
-                      {...workflowLink(place, row.slug, "runs")}
-                      aria-label={t("failures.refusedOf", {
-                        count: row.refused,
-                        workflow: row.slug,
-                      })}
-                      className={cn("hit-area", textLink, "font-medium text-status-waiting")}
-                    >
-                      {formatCount(row.refused)}
-                    </Link>
-                  )}
-                </td>
-              )}
-              <td className={cn(CELL, "text-right tabular-nums")}>
-                {row.failed === 0 ? (
-                  <span className="text-muted-foreground">0</span>
-                ) : (
-                  <Link
-                    {...(called.has(row.slug)
-                      ? workflowLink(place, row.slug, "runs")
-                      : runsLink(place, { workflow: row.slug, status: "failed", since: from }))}
-                    aria-label={t("failures.of", { count: row.failed, workflow: row.slug })}
-                    className={cn("hit-area", textLink, "font-medium text-status-failed")}
-                  >
-                    {formatCount(row.failed)}
-                  </Link>
-                )}
-              </td>
-              <td className={cn(CELL, "text-right tabular-nums")}>
-                {/* Of the runs that ended: one still running has not failed yet. */}
-                {row.ended === 0 ? "—" : percents().format(row.failed / row.ended)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }
 

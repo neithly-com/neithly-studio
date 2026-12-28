@@ -55,6 +55,7 @@
   "steps": {
     "none": "No code step ran {{period}}.",
     "title": "Slowest steps",
+    "table": "Steps ranked by their p95",
     "stale": "The steps could not be refreshed: they are shown as they were.",
     "loading": "Reading the steps…"
   },
@@ -81,6 +82,7 @@
     "groups_other": "{{count, number}} groups",
     "count": "{{runs}} in {{groups}}.",
     "title": "Grouped errors",
+    "table": "Groups of failures by error",
     "stale": "The errors could not be refreshed: they are shown as they were.",
     "loading": "Reading the errors…",
     "message": "Message",
@@ -173,6 +175,7 @@
   },
   "byApplication": {
     "title": "By application",
+    "table": "Figures of each application",
     "active": "Active",
     "started": "Started in 24 h",
     "failed": "Failed in 24 h"

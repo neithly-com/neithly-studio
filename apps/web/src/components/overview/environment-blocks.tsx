@@ -1,4 +1,3 @@
-import { servesAdmin } from "@repo/schemas";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useTranslation, Trans } from "react-i18next";
@@ -17,7 +16,6 @@ import { ReaderSaidLine } from "#src/components/reader-said-line";
 import { lookOf, StateDisc } from "#src/components/sidebar-place";
 import { Time } from "#src/components/time";
 import { CutText } from "#src/components/ui/cut-text";
-import { Summary } from "#src/components/ui/disclosure";
 import { sentenceLink, textLink } from "#src/components/ui/text-link";
 import { WritersOnly } from "#src/components/writers-only";
 import { i18n } from "#src/i18n/i18n";
@@ -33,7 +31,7 @@ import {
 } from "#src/lib/links";
 import { environmentQuery } from "#src/lib/polling";
 import { useCanWrite } from "#src/lib/rights";
-import { failuresLink, failuresOf, startedOf, useCalls } from "#src/lib/runs/calls";
+import { failuresLink, failuresOf, useCalls } from "#src/lib/runs/calls";
 import { isOutboxLate } from "#src/lib/runs/engine";
 import { useNow } from "#src/lib/time";
 import { cn } from "#src/lib/utils";
@@ -283,71 +281,6 @@ function WatchCell({ ids, up }: { ids: EnvironmentPlace; up: UpState | undefined
     <HealthCell label={t("health.watch")} value="0">
       {t("health.nothingLate")}
     </HealthCell>
-  );
-}
-
-/** The runs of the environment by application: what each API's workflows did. */
-export function RunsByApplication({
-  project,
-  health,
-}: {
-  project: Project;
-  health: EnvironmentHealth;
-}) {
-  const { t } = useTranslation(["dashboard", "common"]);
-  const apis = project.applications.filter((application) => servesAdmin(application));
-  if (apis.length < 2) {
-    return null;
-  }
-  return (
-    <details className="group rounded-xl border bg-card">
-      <Summary className="rounded-xl px-4 py-2.5 text-sm font-medium hover:bg-row-hover pointer-coarse:min-h-11 pointer-coarse:py-3">
-        {t("byApplication.title")}
-      </Summary>
-      <div className="overflow-x-auto border-t">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs text-muted-foreground">
-              <th scope="col" className="px-4 py-2 font-medium">
-                {t("common:words.application")}
-              </th>
-              <th scope="col" className="px-4 py-2 text-right font-medium">
-                {t("byApplication.active")}
-              </th>
-              <th scope="col" className="px-4 py-2 text-right font-medium">
-                {t("byApplication.started")}
-              </th>
-              <th scope="col" className="px-4 py-2 text-right font-medium">
-                {t("byApplication.failed")}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {apis.map((application) => {
-              const figures = health.applications.find(
-                (item) => item.applicationId === application.id,
-              )?.figures;
-              return (
-                <tr key={application.id} className="border-t">
-                  <th scope="row" className="px-4 py-2 text-left font-normal">
-                    {application.name}
-                  </th>
-                  <td className="px-4 py-2 text-right font-mono tabular-nums">
-                    {figures ? formatCount(figures.active) : "—"}
-                  </td>
-                  <td className="px-4 py-2 text-right font-mono tabular-nums">
-                    {figures?.recent ? formatCount(startedOf(figures.recent)) : "—"}
-                  </td>
-                  <td className="px-4 py-2 text-right font-mono tabular-nums">
-                    {figures?.recent ? formatCount(failuresOf(figures.recent)) : "—"}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </details>
   );
 }
 
