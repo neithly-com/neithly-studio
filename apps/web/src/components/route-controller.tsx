@@ -1,12 +1,12 @@
 import { type ControllerPlace, controllerPlaceIn } from "@repo/element-index";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { readShown } from "#src/components/new-element";
 import { Combobox } from "#src/components/ui/combobox";
-import { Field, FieldError, FieldLabel } from "#src/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "#src/components/ui/field";
 import { Input } from "#src/components/ui/input";
 import { RequiredLabel } from "#src/components/ui/required-label";
 import { fileName, folderOf } from "#src/lib/editor/files";
@@ -75,6 +75,7 @@ export function ControllerField({
   value,
   making,
   problem,
+  choosing = false,
   name,
   prefix,
   folder,
@@ -87,6 +88,11 @@ export function ControllerField({
   value: string;
   making: boolean;
   problem: ReactNode;
+  /**
+   * The problem is only that no application folder is chosen yet: said as help, not as an error,
+   * until the field is touched (« Validated forms », `docs/dev/interface.md`).
+   */
+  choosing?: boolean;
   name: { value: string; onChange: (value: string) => void };
   prefix: { value: string; onChange: (value: string) => void };
   folder: { value: string; onChange: (value: string) => void };
@@ -97,6 +103,14 @@ export function ControllerField({
   const nameId = useId();
   const prefixId = useId();
   const folderId = useId();
+  const [touched, setTouched] = useState(false);
+  // Every way to change the field counts as touching it.
+  const touching =
+    <Value extends string>(change: (value: Value) => void) =>
+    (value: Value) => {
+      setTouched(true);
+      change(value);
+    };
   return (
     <Field>
       <RequiredLabel htmlFor={controllerId}>{t("flows.new.controller")}</RequiredLabel>
@@ -116,9 +130,14 @@ export function ControllerField({
           { value: NEW_CONTROLLER, label: t("flows.new.newController"), icon: <Plus /> },
         ]}
         value={making ? NEW_CONTROLLER : value}
-        onValueChange={onPick}
+        onValueChange={touching(onPick)}
       />
-      {problem && <FieldError>{problem}</FieldError>}
+      {problem &&
+        (choosing && !touched ? (
+          <FieldDescription>{problem}</FieldDescription>
+        ) : (
+          <FieldError>{problem}</FieldError>
+        ))}
       {making && (
         <div className="mt-3 grid grid-cols-[1fr_1fr_1.4fr] gap-3 rounded-lg border border-dashed p-3">
           <Field>
@@ -128,7 +147,7 @@ export function ControllerField({
               className="font-mono"
               value={name.value}
               placeholder="catalog.controller.ts"
-              onChange={(event) => name.onChange(event.target.value)}
+              onChange={(event) => touching(name.onChange)(event.target.value)}
             />
           </Field>
           <Field>
@@ -138,7 +157,7 @@ export function ControllerField({
               className="font-mono"
               value={prefix.value}
               placeholder="/catalog"
-              onChange={(event) => prefix.onChange(event.target.value)}
+              onChange={(event) => touching(prefix.onChange)(event.target.value)}
             />
           </Field>
           <Field>
@@ -147,7 +166,7 @@ export function ControllerField({
               id={folderId}
               className="font-mono"
               value={folder.value}
-              onChange={(event) => folder.onChange(event.target.value)}
+              onChange={(event) => touching(folder.onChange)(event.target.value)}
             />
           </Field>
         </div>
