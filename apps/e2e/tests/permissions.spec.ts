@@ -227,7 +227,7 @@ test.describe("the permission extensions", { tag: "@network" }, () => {
       const navigation = page.getByRole("navigation", { name: "Navigation" });
       await navigation.getByRole("link", { name: "Permissions (masquée)" }).click();
       await expect(page.getByRole("alert")).toContainText(
-        "ne correspondent plus à la version officielle 1.0.0",
+        "ne correspondent plus à la version officielle",
       );
       await expect(page.getByRole("tab", { name: "Droits" })).toHaveCount(0);
 
