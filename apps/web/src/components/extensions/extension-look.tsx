@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ExtensionItem } from "#src/api/generated/api.schemas";
+import { Tag } from "#src/components/ui/tag";
 import { Tooltip } from "#src/components/ui/tooltip";
 import { apiAddress } from "#src/lib/api-address";
 import { PLACE_COLOR } from "#src/lib/ui/appearance";
@@ -86,15 +87,9 @@ export function TierBadge({ tier }: { tier: ExtensionItem["tier"] }) {
   const { t } = useTranslation("extensions");
   const Icon = tier === "official" ? BadgeCheck : Users;
   return (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded-full px-2 text-xs leading-5 font-medium [&_svg]:size-3.5",
-        tier === "official" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
-      )}
-    >
-      <Icon aria-hidden />
+    <Tag tone={tier === "official" ? "primary" : "neutral"} icon={Icon} className="shrink-0">
       {t(`tier.${tier}`)}
-    </span>
+    </Tag>
   );
 }
 
@@ -148,17 +143,16 @@ export function ExtensionTags({
 
 /**
  * « Non listée »: installed from its repository, not in the marketplace, so nobody checked it. A
- * dashed pill, paler than the badges that vouch for an extension; the card around it is dashed too.
- * What it means is its tooltip.
+ * neutral tag, paler than the badges that vouch for an extension; the card around it is dashed
+ * too. What it means is its tooltip.
  */
 export function UnlistedTag() {
   const { t } = useTranslation("extensions");
   return (
     <Tooltip content={t("market.unlistedHint")}>
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-dashed px-2 text-xs leading-5 text-muted-foreground [&_svg]:size-3">
-        <Link2 aria-hidden />
+      <Tag icon={Link2} className="shrink-0">
         {t("market.unlisted")}
-      </span>
+      </Tag>
     </Tooltip>
   );
 }

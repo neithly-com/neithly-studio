@@ -23,6 +23,7 @@ import { Time } from "#src/components/time";
 import { Spinner } from "#src/components/ui/busy";
 import { Button } from "#src/components/ui/button";
 import { CutText } from "#src/components/ui/cut-text";
+import { Tag } from "#src/components/ui/tag";
 import { textLink } from "#src/components/ui/text-link";
 import { ToggleChip } from "#src/components/ui/toggle-chip";
 import { AdminsOnly } from "#src/components/writers-only";
@@ -219,18 +220,9 @@ export function ListedBadges({ item }: { item: MarketplaceItem }) {
       {item.badges.map((badge) => {
         const Icon = badge === "official" ? BadgeCheck : ShieldCheck;
         return (
-          <span
-            key={badge}
-            className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2 text-xs leading-5 font-medium [&_svg]:size-3.5",
-              badge === "official"
-                ? "bg-primary/10 text-primary"
-                : "bg-status-success/10 text-status-success",
-            )}
-          >
-            <Icon aria-hidden />
+          <Tag key={badge} tone={badge === "official" ? "primary" : "success"} icon={Icon}>
             {t(`market.shelves.${badge}`)}
-          </span>
+          </Tag>
         );
       })}
     </span>
