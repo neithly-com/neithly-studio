@@ -15,8 +15,6 @@
   "apps/web/src/components/extensions/updates/gone-names.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/field-table.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/markdown.tsx": "draws the tables a Markdown text holds; their shape is the author's, not the console's",
-  "apps/web/src/components/migration-fix/fix-blocker-row.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
-  "apps/web/src/components/migration-fix/fix-migration.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/monitoring.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/overview/environment-blocks.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/overview/run-charts.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",

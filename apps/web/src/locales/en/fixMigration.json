@@ -12,6 +12,7 @@
     "action": "What to do",
     "value": "Value"
   },
+  "tableLabel": "Columns Dev would refuse",
   "table": "Table {{name}}",
   "tableRows_one": "1 row",
   "tableRows_other": "{{count, number}} rows",

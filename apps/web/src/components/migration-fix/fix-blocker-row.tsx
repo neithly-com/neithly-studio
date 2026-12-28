@@ -10,6 +10,7 @@ import {
   valueProblem,
 } from "#src/components/migration-fix/fix-choices";
 import { FixValueField } from "#src/components/migration-fix/fix-value-field";
+import { Cell, RowHead } from "#src/components/table/cells";
 import { Select } from "#src/components/ui/select";
 import { TypeBadge } from "#src/components/ui/type-badge";
 import { duplicateRowsLink } from "#src/lib/data/duplicate-link";
@@ -50,9 +51,9 @@ export function FixBlockerRow({
   const actions = actionsOf(blocker);
   const duplicate = blocker.kind === "duplicate";
   return (
-    <tr className="border-b last:border-b-0">
-      <td className="px-3 py-2">
-        <span className="flex items-center gap-2">
+    <tr>
+      <RowHead>
+        <span className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-xs font-medium">{blocker.column}</span>
           {blocker.kind === "duplicate" ? (
             <span className="rounded border px-1.5 text-xs text-muted-foreground">
@@ -62,15 +63,15 @@ export function FixBlockerRow({
             <TypeBadge type={blocker.type} />
           )}
         </span>
-      </td>
-      <td className="px-3 py-2 text-muted-foreground">
+      </RowHead>
+      <Cell className="text-muted-foreground">
         {blocker.kind === "duplicate"
           ? t(blocker.ignoreCase ? "problem.duplicateCase" : "problem.duplicate", {
               count: blocker.rows,
             })
           : t(`problem.${blocker.kind}`, { count: blocker.rows, type: blocker.type })}
-      </td>
-      <td className="px-3 py-2">
+      </Cell>
+      <Cell>
         <Select
           aria-label={t("action.label", { column: blocker.column })}
           wrapperClassName="w-full"
@@ -87,8 +88,8 @@ export function FixBlockerRow({
             </option>
           ))}
         </Select>
-      </td>
-      <td className="px-3 py-2">
+      </Cell>
+      <Cell>
         {choice.action === "value" && blocker.kind !== "duplicate" ? (
           <FixValueField
             blocker={blocker}
@@ -118,7 +119,7 @@ export function FixBlockerRow({
                 : t("effect.optionalEmpty")}
           </span>
         )}
-      </td>
+      </Cell>
     </tr>
   );
 }
