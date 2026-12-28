@@ -51,6 +51,8 @@ export const TEAMS = {
     "src/me.route.ts",
     "src/invite.action.ts",
     "src/email.hook.ts",
+    "src/sign-in.route.ts",
+    "src/simulation.hook.ts",
   ],
 };
 

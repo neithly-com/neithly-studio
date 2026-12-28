@@ -56,7 +56,10 @@ class RouteProbeController {
   }
 }
 
-/** What `ExtensionsModule` of the SDK provides under that name, as far as the app uses it. */
+/**
+ * What `ExtensionsModule` of the SDK provides under that name, as far as the app uses it. Its route
+ * is one no extension mounts: those the project adds are in the document too.
+ */
 const EXTENSION_USERS = Symbol.for("nocode.extension-users");
 
 @Global()
@@ -67,7 +70,7 @@ const EXTENSION_USERS = Symbol.for("nocode.extension-users");
       useValue: {
         checkPeople: () => {},
         openApiPaths: () => ({
-          "/auth/login": {
+          "/probe-extension/sign-in": {
             post: { summary: "Sign in", responses: { 200: { description: "ok" } } },
           },
           "/health": { post: { summary: "not the one of the controller" } },
@@ -145,7 +148,7 @@ describe("API", () => {
     try {
       const { paths } = createOpenApiDocument(withExtensions);
 
-      expect(paths["/auth/login"]?.post?.summary).toBe("Sign in");
+      expect(paths["/probe-extension/sign-in"]?.post?.summary).toBe("Sign in");
       // The controller of /health answers first, so its method is the one the document keeps.
       expect(paths["/health"]?.get).toBeDefined();
     } finally {
@@ -162,7 +165,7 @@ describe("API", () => {
     onTestFinished(() => exit.mockRestore());
     const plain = await bootstrapped([]);
     try {
-      expect(createOpenApiDocument(plain).paths["/auth/login"]).toBeUndefined();
+      expect(createOpenApiDocument(plain).paths["/probe-extension/sign-in"]).toBeUndefined();
       expect(exit).not.toHaveBeenCalled();
     } finally {
       await plain.close();
