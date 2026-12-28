@@ -106,6 +106,7 @@
     "eventLoop": "Boucle d'événements",
     "medianDelay": "Retard médian",
     "routes": "Routes",
+    "routesTable": "Requêtes par route",
     "now": "{{title}}, maintenant : {{values}}.",
     "route": "Route",
     "requestsColumn": "Requêtes",
@@ -119,6 +120,7 @@
   "logs": {
     "title": "Journaux",
     "titleOf": "Journaux {{name, of}}",
+    "table": "Lignes du journal",
     "shown_one": "{{count, number}} ligne, les plus récentes.",
     "shown_many": "{{count, number}} lignes, les plus récentes.",
     "shown_other": "{{count, number}} lignes, les plus récentes.",

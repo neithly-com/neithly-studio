@@ -97,6 +97,7 @@
     "eventLoop": "Event loop",
     "medianDelay": "Median delay",
     "routes": "Routes",
+    "routesTable": "Requests per route",
     "now": "{{title}}, now: {{values}}.",
     "route": "Route",
     "requestsColumn": "Requests",
@@ -110,6 +111,7 @@
   "logs": {
     "title": "Logs",
     "titleOf": "Logs of {{name}}",
+    "table": "Log lines",
     "shown_one": "{{count, number}} line, the most recent.",
     "shown_other": "{{count, number}} lines, the most recent.",
     "shownFiltered_one": "{{count, number}} line, the most recent that match the filters.",
