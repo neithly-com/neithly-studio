@@ -10,6 +10,8 @@ import {
   NeedRow,
 } from "#src/components/table-types/match-row";
 import { typeLabel } from "#src/components/table-types/table-types";
+import { HeadCell } from "#src/components/table/cells";
+import { TableFrame } from "#src/components/table/table-frame";
 import { Input } from "#src/components/ui/input";
 import { MultiCombobox } from "#src/components/ui/multi-combobox";
 import { familyOf } from "#src/components/ui/type-badge";
@@ -21,12 +23,15 @@ import {
   type TargetOf,
   type Typed,
 } from "#src/lib/data/table-matching";
-import { cn } from "#src/lib/utils";
 
+/**
+ * The widths of the columns, in the order of the titles: what is asked is frozen, the others are
+ * as wide as their fields need and the answer takes the room that is left.
+ */
 const WIDTHS = {
-  form: ["w-[22%]", "w-[23%]", "", "w-[23%]"],
-  step: ["w-[27%]", "w-[28%]", ""],
-  known: ["w-[22%]", "w-[20%]", "", "w-[21%]"],
+  form: ["10rem", "8rem", "13rem", "9rem"],
+  step: ["10rem", "8rem", "13rem"],
+  known: ["10rem", "8rem", "13rem", "9rem"],
 } as const;
 
 /** The columns of a table that answer what is asked of it, a line per thing asked (ADR 0100). */
@@ -66,18 +71,21 @@ export function MatchTable({
   ];
   const ofType = <span className="text-xs text-muted-foreground">{t("ofType", words)}</span>;
   return (
-    <div className="overflow-x-auto rounded-lg border">
-      <table aria-label={t("match", words)} className="w-full min-w-xl table-fixed text-sm">
-        <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
+    // In the window that adds an extension, the ground is that of the window, not of the page.
+    <div className={place === "form" ? undefined : "[--table-bg:var(--popover)]"}>
+      <TableFrame
+        label={t("match", words)}
+        regionLabel={t("matchScrollable", words)}
+        room="content"
+        firstWidth="10rem"
+        minWidth="36rem"
+      >
+        <thead>
           <tr>
             {heads.map((head, index) => (
-              <th
-                key={head}
-                scope="col"
-                className={cn("px-3 py-2 font-medium", WIDTHS[place][index])}
-              >
+              <HeadCell key={head} frozen={index === 0} width={WIDTHS[place][index]}>
                 {head}
-              </th>
+              </HeadCell>
             ))}
           </tr>
         </thead>
@@ -156,7 +164,7 @@ export function MatchTable({
             />
           ))}
         </tbody>
-      </table>
+      </TableFrame>
     </div>
   );
 }

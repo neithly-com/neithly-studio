@@ -11,6 +11,7 @@ import {
   needLabel,
   typeLabel,
 } from "#src/components/table-types/table-types";
+import { Cell, RowHead } from "#src/components/table/cells";
 import { familyOf, TypeBadge } from "#src/components/ui/type-badge";
 import {
   type Answer,
@@ -55,28 +56,28 @@ export function Line({
   // The words line up with the field, also when a note under it makes the line taller.
   const words = "flex min-h-7.5 flex-wrap items-center gap-x-2 gap-y-0.5";
   return (
-    <tr className="border-t">
-      <th scope="row" className="px-3 py-1.5 text-left align-top font-normal">
+    <tr>
+      <RowHead className="py-1.5 align-top">
         <span className={words}>
           {name}{" "}
           <span className="shrink-0 rounded border px-1.5 text-[11px] leading-4 text-muted-foreground">
             {needed ? t("needed") : t("optional")}
           </span>
         </span>
-      </th>
-      <td className="px-3 py-1.5 align-top">
+      </RowHead>
+      <Cell className="py-1.5 align-top">
         <span className={words}>{kinds}</span>
-      </td>
-      <td className="px-3 py-1.5 align-top">
+      </Cell>
+      <Cell className="py-1.5 align-top">
         {children}
         {note !== undefined && (
           <p className="pt-1.5 pb-0.5 text-xs text-muted-foreground">{note}</p>
         )}
-      </td>
+      </Cell>
       {by !== undefined && (
-        <td className="px-3 py-1.5 align-top">
+        <Cell className="py-1.5 align-top">
           <span className={words}>{by}</span>
-        </td>
+        </Cell>
       )}
     </tr>
   );

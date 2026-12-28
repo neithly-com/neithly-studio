@@ -10,6 +10,7 @@
   "fromExtension": "De l'extension {{name}}",
   "taken": "déjà {{table}}",
   "match": "Colonnes de {{table}} pour le type {{type}}",
+  "matchScrollable": "Colonnes de {{table}} pour le type {{type}}, défilantes",
   "heads": {
     "need": "Donnée attendue",
     "kind": "Genre attendu",
