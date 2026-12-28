@@ -1,6 +1,6 @@
 // `node dist/migrate.js`: applies the migrations of the project, says what it did, then stops. A
 // deploy runs it as a step of its own, before it stops the version running: the step shows what
-// failed, and a migration that fails stops nothing (Dev, test of 2026-12-14, J33). The server
+// failed, and a migration that fails stops nothing. The server
 // still migrates at its start, for a deploy without this step: it then finds them applied.
 import { join } from "node:path";
 

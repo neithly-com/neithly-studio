@@ -25,7 +25,7 @@ export interface Person {
   blocked: boolean;
 }
 
-/** The table of type Users of the project (ADR 0100), by the names of its columns in the database. */
+/** The table of type Users of the project, by the names of its columns in the database. */
 export interface TypedPeople {
   table: { name: string; id: string; displayName: string[]; blocked: string[] };
   /** False when it is `auth_users`: a caller still gets their row at their first call. */
@@ -49,7 +49,7 @@ export interface ExtensionUsers {
   people?(): TypedPeople | undefined;
   checkPeople(check: (signedIn: SignedIn) => Promise<{ role: RoleOrNone } | Refused>): void;
   /**
-   * The role a roles provider gives (hook point `api.roles@1`, ADR 0092): undefined when none is
+   * The role a roles provider gives (hook point `api.roles@1`): undefined when none is
    * installed, or when the runtime of the project is older than the point and has no such method.
    */
   roleOf?(userId: string): Promise<string | null | undefined>;
@@ -61,7 +61,7 @@ export interface ExtensionUsers {
    */
   personCreated?(person: { id: string; provider: string; name: string | null }): Promise<void>;
   /**
-   * What each extension knows of a person and can do for them (ADR 0100), and one of those actions:
+   * What each extension knows of a person and can do for them, and one of those actions:
    * undefined when there is none of that name. Absent in a runtime older than the actions.
    */
   extensionsOf?(person: { id: string; name: string | null }): Promise<PersonExtension[]>;

@@ -43,7 +43,7 @@ const isRole = (role: string): role is never => (ROLES as readonly string[]).inc
 /**
  * The access of a person who signs in to the APIs (revision 26): their role, and whether they are
  * blocked. ADMIN_DATA_WRITES does not close it, unlike the rows of the tables: a role is given in
- * production without opening every table. The people are those of the table of type Users (ADR 0100):
+ * production without opening every table. The people are those of the table of type Users:
  * one of the project has no role but those of the Permissions core, and is blocked by the columns linked
  * to that. Whoever has the admin key may give any role.
  */
@@ -88,7 +88,7 @@ export class AdminPeopleController {
     if (blocked === true && role !== undefined) {
       await this.people.block(id, blocked);
     }
-    // With the Permissions core, the roles are its own (ADR 0092): the column is no longer read.
+    // With the Permissions core, the roles are its own: the column is no longer read.
     let viaCore = false;
     if (role !== undefined) {
       try {

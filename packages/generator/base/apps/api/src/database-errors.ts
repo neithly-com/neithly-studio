@@ -181,7 +181,7 @@ export function refusalOf(error: PostgresError): Refusal | undefined {
 }
 
 /**
- * A statement Postgres refused in a request (test of 2026-12-13, J21). A refusal of the caller's
+ * A statement Postgres refused in a request. A refusal of the caller's
  * values answers its status and what is wrong, where Nest answered a mute 500; a database that
  * cannot be asked, or too busy with other transactions, a 503. Any other is the server's: a 500,
  * logged under what Postgres said, as Nest would log it under « Failed query: … », the statement,

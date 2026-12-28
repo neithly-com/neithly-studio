@@ -51,7 +51,7 @@ const MAX_CUTS = 3;
 
 /**
  * What cut the app each time it was started: a loop without end, a process that runs out of memory.
- * Started again at each start, it would keep the app from ever answering (test of 2026-12-15, L8).
+ * Started again at each start, it would keep the app from ever answering.
  */
 class InterruptedError extends Error {
   override readonly name = "InterruptedError";
@@ -161,7 +161,7 @@ function codeOf(error: object): { code?: string } {
 /**
  * What caused an error (`new Error(…, { cause })`), cause after cause: the name, the code and the
  * message of each. « fetch failed » says nothing of an address that does not exist, its cause
- * does (test of 2026-12-13, J29). Not their stacks: the error's own says where it was thrown.
+ * does. Not their stacks: the error's own says where it was thrown.
  */
 function causeOf(error: object, depth: number): { cause?: Json } {
   const { cause } = error as { cause?: unknown };
@@ -194,7 +194,7 @@ const PLACE = ["detail", "constraint", "table", "column"] as const;
 
 /**
  * Where a refusal of Postgres is: « Key (number)=(F-1) already exists. », the constraint, its
- * table and column (test of 2026-12-13, J37). Not the other fields of pg (severity, position,
+ * table and column. Not the other fields of pg (severity, position,
  * routine): they say nothing to whoever wrote the workflow.
  */
 function placeOf(error: object) {
