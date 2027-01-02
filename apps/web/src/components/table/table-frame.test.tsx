@@ -166,7 +166,10 @@ describe("the cells of a table", () => {
     await expect.element(page.getByRole("button", { name: NEXT })).toBeVisible();
     // The fade and the arrow float over the frame: they are no room taken from it.
     const frame = frames(view.container) as HTMLElement;
-    await expect.poll(() => frame.getBoundingClientRect().height).toBeGreaterThan(400);
+    // Measured again once all is drawn: the first height is read before the arrow takes room.
+    window.dispatchEvent(new Event("resize"));
+    await paint();
+    expect(frame.getBoundingClientRect().height).toBeGreaterThan(400);
   });
 
   it("keeps the titles in view going down only in a frame that scrolls itself", async () => {

@@ -200,7 +200,9 @@ describe("the empty state of a table of an extension", () => {
       screen.queryClient
         .getQueryCache()
         .getAll()
-        .some((query) => query.state.status === "error");
+        .some(
+          (query) => query.queryKey[0] === "extension-document" && query.state.status === "error",
+        );
     await expect.poll(() => failed() && screen.queryClient.isFetching() === 0).toBe(true);
     await new Promise(requestAnimationFrame);
     await expect.element(screen.getByText("Aucune ligne pour l'instant.")).not.toBeInTheDocument();
