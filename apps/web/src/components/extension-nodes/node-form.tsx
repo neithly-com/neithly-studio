@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { useListExtensions } from "#src/api/generated/api";
 import type { KnownNode } from "#src/components/extension-nodes/known-nodes";
-import { chipsOf, typeWords } from "#src/components/field-table";
+import { chipsOf, typeWords } from "#src/components/field-chips";
 import { InCode, type MakeEdit, type PartAt } from "#src/components/organigram/part-settings";
 import {
   fieldsPlaced,

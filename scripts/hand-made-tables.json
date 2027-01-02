@@ -10,7 +10,6 @@
   "apps/web/src/components/extension-screens/row-fields.tsx": "the rows of the rights grid: the row name and its boxes are not yet cells of the base",
   "apps/web/src/components/extension-screens/screen-simulate.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/extension-screens/screen-view.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
-  "apps/web/src/components/field-table.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/markdown.tsx": "draws the tables a Markdown text holds; their shape is the author's, not the console's",
   "apps/web/src/components/migration-fix/fix-blocker-row.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/migration-fix/fix-migration.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
@@ -23,9 +22,6 @@
   "apps/web/src/components/readme.tsx": "draws the tables of a README, the author's own Markdown",
   "apps/web/src/components/run-timeline.tsx": "not a table of data: the timeline of a run, kept off the base by the sheet of #2398 (a `role=\"table\"` of blocks)",
   "apps/web/src/components/runs/runs-table.tsx": "step 4 of #2398: only its frame moves to the base, its columns stay set by the viewer",
-  "apps/web/src/components/table-form.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
-  "apps/web/src/components/table-types/match-row.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
-  "apps/web/src/components/table-types/match-table.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/workflow-view.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/workflows-list.tsx": "not moved onto the base yet (#2398, steps 3 to 5)"
 }

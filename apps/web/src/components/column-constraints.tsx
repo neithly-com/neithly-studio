@@ -8,6 +8,7 @@ import {
 import { SlidersHorizontal } from "lucide-react";
 import { useTranslation, Trans } from "react-i18next";
 
+import { type Chip, range } from "#src/components/field-chips";
 import {
   Bounds,
   countTyped,
@@ -16,7 +17,6 @@ import {
   withItem,
   withValue,
 } from "#src/components/field-constraints";
-import { type Chip, range } from "#src/components/field-table";
 import { SettingField } from "#src/components/organigram/part-settings";
 import { IconButton } from "#src/components/ui/icon-button";
 import { PopoverPopup, PopoverRoot } from "#src/components/ui/menu";
