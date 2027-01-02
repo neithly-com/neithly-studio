@@ -37,6 +37,7 @@
     "behind": "<code>{{branch}}</code> has moved on: <code>{{commit}}</code> is not deployed here yet. This environment is updated by hand, with your host.",
     "checked": "Checked",
     "application": "Application",
+    "table": "Applications of the environment",
     "addAddressOf": "Add the address of {{name}}",
     "addAddress": "Add its address",
     "fromTheToolOnly": "From the tool only"
@@ -57,6 +58,7 @@
     "of_one": "{{count, number}} failure of {{workflow}} in 24 h",
     "of_other": "{{count, number}} failures of {{workflow}} in 24 h",
     "title": "Failures per workflow, 24 h",
+    "table": "Workflows ranked by their failures",
     "stale": "The failures could not be refreshed: they are shown as they were.",
     "loading": "Reading the failures…",
     "noRun": "No runs started in 24 h.",

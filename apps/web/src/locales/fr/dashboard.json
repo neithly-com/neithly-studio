@@ -59,6 +59,7 @@
   "steps": {
     "none": "Aucune étape de code n'a tourné {{period}}.",
     "title": "Étapes les plus lentes",
+    "table": "Étapes classées par p95",
     "stale": "Les étapes n'ont pas pu être relues : elles sont montrées telles qu'elles étaient.",
     "loading": "Lecture des étapes…"
   },
@@ -87,6 +88,7 @@
     "groups_other": "{{count, number}} groupes",
     "count": "{{runs}} en {{groups}}.",
     "title": "Erreurs regroupées",
+    "table": "Groupes d'échecs par erreur",
     "stale": "Les erreurs n'ont pas pu être relues : elles sont montrées telles qu'elles étaient.",
     "loading": "Lecture des erreurs…",
     "message": "Message",
@@ -193,6 +195,7 @@
   },
   "byApplication": {
     "title": "Par application",
+    "table": "Chiffres de chaque application",
     "active": "Actifs",
     "started": "Lancés en 24 h",
     "failed": "Échecs en 24 h"

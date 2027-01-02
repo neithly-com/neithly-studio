@@ -9,14 +9,11 @@ import { EnvironmentUnread, useEnvironmentPage } from "#src/components/environme
 import { LoadError, Loading, StaleNotice } from "#src/components/load-state";
 import { LocalLink, useLocalKey } from "#src/components/local-link";
 import { describesNoWorkflow } from "#src/components/no-workflow-state";
-import {
-  ApplicationCards,
-  HealthBand,
-  RunsByApplication,
-} from "#src/components/overview/environment-blocks";
+import { ApplicationCards, HealthBand } from "#src/components/overview/environment-blocks";
 import { MissingVariables } from "#src/components/overview/missing-variables";
 import { RecentFailures } from "#src/components/overview/recent-failures";
 import { RunCharts, STATS_REVISION } from "#src/components/overview/run-charts";
+import { RunsByApplication } from "#src/components/overview/runs-by-application";
 import { Tiles } from "#src/components/overview/tiles";
 import { PageBody, PageTitle } from "#src/components/page-frame";
 import { HeaderAction, PageHeader } from "#src/components/page-header";

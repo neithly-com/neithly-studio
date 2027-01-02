@@ -38,6 +38,7 @@
     "behind": "<code>{{branch}}</code> a avancé : <code>{{commit}}</code> n'est pas encore déployé ici. Cet environnement se met à jour à la main, avec votre hébergeur.",
     "checked": "Vérifiées",
     "application": "Application",
+    "table": "Applications de l'environnement",
     "addAddressOf": "Ajouter l'adresse {{name, of}}",
     "addAddress": "Ajouter son adresse",
     "fromTheToolOnly": "Depuis l'outil seulement"
@@ -61,6 +62,7 @@
     "of_many": "{{count, number}} échecs de {{workflow}} en 24 h",
     "of_other": "{{count, number}} échecs de {{workflow}} en 24 h",
     "title": "Échecs par workflow, 24 h",
+    "table": "Workflows classés par échecs",
     "stale": "Les échecs n'ont pas pu être relus : ils sont montrés tels qu'ils étaient.",
     "loading": "Lecture des échecs…",
     "noRun": "Aucun run lancé en 24 h.",

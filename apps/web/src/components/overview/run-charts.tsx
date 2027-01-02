@@ -19,16 +19,14 @@ import type {
 } from "#src/api/generated/api.schemas";
 import { bucketAxes, useBucketLabels } from "#src/components/charts/buckets";
 import { baseOption, Chart, type ChartOption, useChartTheme } from "#src/components/charts/chart";
-import { Sparkline } from "#src/components/charts/sparkline";
 import { StaleNotice } from "#src/components/load-state";
+import { ErrorsTable } from "#src/components/overview/errors-table";
+import { SlowStepsTable } from "#src/components/overview/slow-steps-table";
 import type { UpState } from "#src/components/overview/tiles";
 import { Panel, PanelQuery } from "#src/components/panel";
-import { Time } from "#src/components/time";
 import { Combobox } from "#src/components/ui/combobox";
-import { CutText } from "#src/components/ui/cut-text";
 import { Segmented } from "#src/components/ui/segmented";
 import { sentenceLink } from "#src/components/ui/text-link";
-import { i18n } from "#src/i18n/i18n";
 import { formatCount, formatMs } from "#src/lib/format";
 import { type EnvironmentPlace, runsLink } from "#src/lib/links";
 import { environmentQuery, statsQuery } from "#src/lib/polling";
@@ -515,10 +513,6 @@ const NO_STEP_STATS: AdminStepStats = {
   })),
 };
 
-/** The cells of a ranking table, as the rows of the console sit. */
-const CELL = "px-4 py-2 text-left align-baseline";
-const HEAD = "px-4 py-2 text-left text-xs font-medium text-muted-foreground";
-
 /** « Étapes les plus lentes »: the steps of the code by their 95th percentile. */
 function SlowSteps({ scope }: { scope: StatWindow }) {
   const { t } = useTranslation(["dashboard", "common"]);
@@ -539,55 +533,7 @@ function SlowSteps({ scope }: { scope: StatWindow }) {
           data.steps.length === 0 ? (
             <Empty>{t("steps.none", { period: t(`over.${scope.period}`) })}</Empty>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="border-b">
-                  <tr>
-                    <th scope="col" className={HEAD}>
-                      {t("common:words.step")}
-                    </th>
-                    <th scope="col" className={HEAD}>
-                      {t("common:words.workflow")}
-                    </th>
-                    <th scope="col" className={cn(HEAD, "text-right")}>
-                      p95
-                    </th>
-                    <th scope="col" className={cn(HEAD, "text-right")}>
-                      {t("common:nav.runs")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="[&>tr+tr]:border-t">
-                  {data.steps.map((step) => (
-                    <tr key={`${step.workflow} ${step.step}`}>
-                      <th
-                        scope="row"
-                        className={cn(
-                          CELL,
-                          "font-mono text-[0.8rem] font-normal whitespace-nowrap",
-                        )}
-                      >
-                        {step.step}
-                      </th>
-                      <td
-                        className={cn(
-                          CELL,
-                          "font-mono text-[0.8rem] whitespace-nowrap text-muted-foreground",
-                        )}
-                      >
-                        {step.workflow}
-                      </td>
-                      <td className={cn(CELL, "text-right tabular-nums")}>
-                        {step.p95 === null ? "—" : formatMs(step.p95)}
-                      </td>
-                      <td className={cn(CELL, "text-right tabular-nums")}>
-                        {formatCount(step.runs)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <SlowStepsTable steps={data.steps} />
           )
         }
       </PanelQuery>
@@ -610,17 +556,6 @@ const NO_ERROR_STATS: AdminErrorStats = {
     series: [],
   })),
 };
-
-/** The sentence of a curve: its bucket with the most failures, « Par heure, le plus à 14 h : 5 ». */
-function peakOf(series: number[], labels: string[], bucket: StatWindow["params"]["bucket"]) {
-  const max = Math.max(0, ...series);
-  return max === 0
-    ? i18n.t(`dashboard:errors.noPeak.${bucket}`)
-    : i18n.t(`dashboard:errors.peak.${bucket}`, {
-        at: labels[series.indexOf(max)],
-        runs: formatCount(max),
-      });
-}
 
 /**
  * « Erreurs regroupées »: the failures of the window, by workflow, step and error, each with its
@@ -658,93 +593,14 @@ function Errors({ scope, up, className }: { scope: StatWindow; up: UpState; clas
                   count: data.errors.length,
                 })}
               </p>
-              {/* Holds the header only a screen reader gets: placed on the page, it widened it. */}
-              <div className="relative overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="border-b">
-                    <tr>
-                      <th scope="col" className={HEAD}>
-                        {t("errors.message")}
-                      </th>
-                      <th scope="col" className={HEAD}>
-                        {t("common:words.workflow")}
-                      </th>
-                      <th scope="col" className={HEAD}>
-                        {t("common:words.step")}
-                      </th>
-                      <th scope="col" className={cn(HEAD, "text-right")}>
-                        {t("errors.number")}
-                      </th>
-                      <th scope="col" className={HEAD}>
-                        {t(`errors.perBucket.${bucket}`)}
-                      </th>
-                      <th scope="col" className={HEAD}>
-                        {t("errors.last")}
-                      </th>
-                      <th scope="col" className={HEAD}>
-                        <span className="sr-only">{t("common:nav.runs")}</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="[&>tr+tr]:border-t">
-                    {data.errors.map((error) => (
-                      <tr key={`${error.workflow} ${error.step} ${error.name} ${error.message}`}>
-                        <CutText
-                          as="th"
-                          scope="row"
-                          className={cn(CELL, "max-w-80 truncate font-normal")}
-                          title={t("common:labelled", { label: error.name, text: error.message })}
-                        >
-                          {error.message}
-                        </CutText>
-                        <td
-                          className={cn(
-                            CELL,
-                            "font-mono text-[0.8rem] whitespace-nowrap text-muted-foreground",
-                          )}
-                        >
-                          {error.workflow}
-                        </td>
-                        <td
-                          className={cn(
-                            CELL,
-                            "font-mono text-[0.8rem] whitespace-nowrap text-muted-foreground",
-                          )}
-                        >
-                          {error.step ?? "—"}
-                        </td>
-                        <td className={cn(CELL, "text-right tabular-nums")}>
-                          {formatCount(error.runs)}
-                        </td>
-                        <td className={cn(CELL, "py-1 align-middle")}>
-                          <Sparkline
-                            values={error.series}
-                            max={top}
-                            label={peakOf(error.series, labels, bucket)}
-                          />
-                        </td>
-                        <td className={cn(CELL, "text-muted-foreground")}>
-                          <Time value={error.last} />
-                        </td>
-                        <td className={cn(CELL, "whitespace-nowrap")}>
-                          <Link
-                            {...runsLink(scope.ids, {
-                              workflow: error.workflow,
-                              status: "failed",
-                              since: scope.from,
-                              ...(error.step === null ? {} : { step: error.step }),
-                              error: error.message,
-                            })}
-                            className={cn("hit-area text-sm", sentenceLink)}
-                          >
-                            {t("errors.seeRuns")}
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ErrorsTable
+                errors={data.errors}
+                labels={labels}
+                bucket={bucket}
+                top={top}
+                place={scope.ids}
+                from={scope.from}
+              />
             </>
           )
         }
