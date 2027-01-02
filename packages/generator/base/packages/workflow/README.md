@@ -183,7 +183,7 @@ is recorded in `wf`, so the input (a sign-up) is kept nowhere, and a field the w
 declare is refused with a 422. The whole call is a savepoint of `tx`: if it fails, none of its writes
 remain, even when the extension catches the error. A workflow that runs `oneAtATime` is refused: its
 turn would end before the caller commits. Its counters are written without waiting, on the pool of the engine, so that callers holding a
-connection each cannot hang it (#1966): a failed call is counted a moment after it throws.
+connection each cannot hang it: a failed call is counted a moment after it throws.
 
 A request that may be sent twice (a double click, a client that retries) carries an
 `Idempotency-Key` header: the same key with the same input, from the same sender, gives the answer

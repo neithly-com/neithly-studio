@@ -2,12 +2,19 @@
 // repository that exists nowhere else, with two versions of its extension:
 //   e2e-owner/e2e-kind   v1.0.0 and v1.1.0 (the default branch, main, is at v1.1.0).
 // Served: the repository, its tags, the commit of a ref, one file of a ref, and the archive of a
-// commit. The API reads it through EXTENSION_GITHUB_API_URL and EXTENSION_GITHUB_CODELOAD_URL, which
+// commit. A second repository is real: that of the official extensions, whose archive at one commit is
+// read from GitHub the first time it is asked (fixtures/official-extensions.ts).
+// The API reads it through EXTENSION_GITHUB_API_URL and EXTENSION_GITHUB_CODELOAD_URL, which
 // the config of Playwright points here. Run with `node fixtures/fake-github.ts`; E2E_GITHUB_PORT
 // sets the port.
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 
+import {
+  OFFICIAL_ARCHIVE,
+  OFFICIAL_COMMIT,
+  OFFICIAL_REPOSITORY,
+} from "#fixtures/official-extensions";
 import { GITHUB_PORT } from "#fixtures/servers";
 import { tarball } from "#fixtures/tarball";
 
@@ -54,6 +61,24 @@ function versionOf(ref: string) {
   return VERSIONS.find((version) => ref === `v${version}` || ref === COMMITS[version]);
 }
 
+let officialArchive: Promise<Buffer> | undefined;
+
+/** Read once; a failed read is asked again the next time, and said to whoever asked. */
+function readOfficialArchive() {
+  officialArchive ??= fetch(`https://codeload.github.com${OFFICIAL_ARCHIVE}`, {
+    signal: AbortSignal.timeout(60_000),
+  })
+    .then(async (answer) => {
+      if (!answer.ok) throw new Error(`codeload.github.com answered ${answer.status}`);
+      return Buffer.from(await answer.arrayBuffer());
+    })
+    .catch((error: unknown) => {
+      officialArchive = undefined;
+      throw error;
+    });
+  return officialArchive;
+}
+
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", `http://${request.headers.host}`);
   const json = (body: unknown) => {
@@ -65,6 +90,32 @@ const server = createServer((request, response) => {
     response.end(JSON.stringify({ message: "Not Found" }));
   };
   if (url.pathname === "/health") return json({ ok: true });
+  // The marketplace (MARKETPLACE_URL), which lists nothing: an extension is judged by the owner of
+  // its repository, and no test depends on what is published that day.
+  if (url.pathname === "/marketplace/index.json") return json({ index: 1, extensions: [] });
+
+  // No tag: its default branch is the pinned commit.
+  const official = `/repos/${OFFICIAL_REPOSITORY}`;
+  if (url.pathname === official) return json({ id: 4243, default_branch: "main" });
+  if (url.pathname === `${official}/tags`) return json([]);
+  if (
+    url.pathname === `${official}/commits/main` ||
+    url.pathname === `${official}/commits/${OFFICIAL_COMMIT}`
+  ) {
+    response.end(OFFICIAL_COMMIT);
+    return;
+  }
+  if (url.pathname === OFFICIAL_ARCHIVE) {
+    readOfficialArchive().then(
+      (archive) => response.end(archive),
+      (error: unknown) => {
+        console.error(`The official extensions are not read: ${String(error)}`);
+        response.statusCode = 502;
+        response.end(String(error));
+      },
+    );
+    return;
+  }
 
   const base = `/repos/${REPOSITORY}`;
   if (url.pathname === base) return json({ id: 4242, default_branch: "main" });

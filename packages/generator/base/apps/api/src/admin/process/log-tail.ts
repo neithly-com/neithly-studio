@@ -167,7 +167,7 @@ export function logDestination(tail: LogTail = LOG_TAIL): DestinationStream {
 /**
  * What a line says: its message, or that of its error when it goes on with what caused the error,
  * as pino writes it (« fetch failed: getaddrinfo ENOTFOUND … »). The cause is otherwise only in
- * the line opened (test of 2026-12-13, J21).
+ * the line opened.
  */
 function messageOf(record: Record<string, unknown>): string | null {
   const message = text(record.msg);

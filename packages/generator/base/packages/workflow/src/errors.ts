@@ -2,8 +2,7 @@
 export class WorkflowError extends Error {
   readonly status: number;
 
-  // A sentence, as the client of the app reads it when the workflow says no more (test of
-  // 2026-12-13, J20).
+  // A sentence, as the client of the app reads it when the workflow says no more.
   constructor(status: number, message = `The workflow refused the request (status ${status}).`) {
     super(message);
     this.name = "WorkflowError";

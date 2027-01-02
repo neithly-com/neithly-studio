@@ -287,10 +287,9 @@ describe("the admin API", () => {
   it("says its revision, what it adds, its limits and the clock of Postgres", async () => {
     const { body } = await get("/admin/v1/meta").expect(200);
 
-    // These apart: listed only where someone signs in to the APIs.
-    const features = body.features.filter(
-      (name: string) => !["people", "test.as", "tables.people", "people.extensions"].includes(name),
-    );
+    // These apart: listed only where someone signs in to the APIs, or an extension simulates.
+    const optional = ["people", "test.as", "tables.people", "people.extensions", "simulate"];
+    const features = body.features.filter((name: string) => !optional.includes(name));
     expect({ ...body, features }).toEqual({
       api: "admin",
       version: 1,

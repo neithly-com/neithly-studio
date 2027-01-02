@@ -14,6 +14,7 @@ export {
   type Screen as ExtensionScreen,
   type Component as ExtensionScreenComponent,
   type Messages,
+  defaultTextKey,
   sayIn,
 } from "@repo/extensions/screens";
 export * from "./packages";

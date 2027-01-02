@@ -202,6 +202,7 @@ function service(
     cutFor,
     registry = [],
     searchDown = false,
+    appsUnread = false,
     ...searched
   }: {
     downloads?: string[];
@@ -221,6 +222,8 @@ function service(
     cutFor?: string;
     /** The executor cannot search the branch. */
     searchDown?: boolean;
+    /** The executor stops answering before the applications are read. */
+    appsUnread?: boolean;
   } = {},
 ) {
   const commits: { branch: string; changes: { path: string; content: string | null }[] }[] = [];
@@ -341,12 +344,13 @@ function service(
   };
   const applications = {
     read: async () => ({
+      ...(appsUnread ? { problem: "executor_unavailable", kinds: {} } : {}),
       applications: [
         { id: "a1", slug: "api" },
         { id: "a2", slug: "site" },
         { id: "a3", slug: "worker" },
       ],
-      kinds: { a1: "nestjs", a2: "vite", a3: "nestjs" },
+      ...(appsUnread ? {} : { kinds: { a1: "nestjs", a2: "vite", a3: "nestjs" } }),
     }),
   };
   return {
@@ -633,6 +637,16 @@ describe("adding a module to a project", () => {
       extensions.preview("p", "nowhere", { branch: "main", apps: ["api"], settings: {} }),
     ).rejects.toThrow(/No extension nowhere/);
     expect(commits).toEqual([]);
+  });
+
+  it("answers the executor's 503, not a wrong kind, when the applications cannot be read (#2540)", async () => {
+    const { extensions, commits, saved } = service(PROJECT, { appsUnread: true });
+    const body = { branch: "main", apps: ["api"], settings: {} };
+    const unavailable = { statusCode: 503, problem: "executor_unavailable" };
+    await expect(extensions.preview("p", "alice--hello", body)).rejects.toMatchObject(unavailable);
+    await expect(extensions.add("p", "alice--hello", body)).rejects.toMatchObject(unavailable);
+    expect(commits).toEqual([]);
+    expect(saved).toEqual([]);
   });
 
   it("types the calls of its nodes in the workflows of its applications, in the same branch", async () => {

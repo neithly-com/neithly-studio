@@ -191,6 +191,16 @@ function noManualDeployment(
   }
 }
 
+/** Whether a save lifts the protection of a protected environment, or moves its branch. */
+function touchesProtection(
+  before: { protected: boolean; branch: string | null },
+  body: z.output<typeof saveEnvironmentSchema>,
+) {
+  if (!before.protected) return false;
+  if (body.protected === false) return true;
+  return body.branch !== undefined && body.branch !== before.branch;
+}
+
 /**
  * What a developer may not do by saving an environment (ADR 0039): lift its protection or move the
  * branch it protects, and in Production change an address, whether it is connected, or the key.
@@ -200,10 +210,7 @@ function asksAnAdmin(
   rows: { applicationId: string; url: string; connected: boolean }[],
   body: z.output<typeof saveEnvironmentSchema>,
 ) {
-  if (before.protected) {
-    if (body.protected === false) return true;
-    if (body.branch !== undefined && body.branch !== before.branch) return true;
-  }
+  if (touchesProtection(before, body)) return true;
   if (before.slug !== "production") return false;
   if (body.key !== undefined) return true;
   const existing = new Map(rows.map((row) => [row.applicationId, row]));
@@ -546,7 +553,7 @@ export class ProjectsService {
     projectId: string,
     environmentId: string,
     body: z.output<typeof saveEnvironmentSchema>,
-    { isAdmin }: { isAdmin: boolean },
+    { isAdmin, viaKey }: { isAdmin: boolean; viaKey: boolean },
   ): Promise<Environment> {
     const where = and(
       eq(environmentsTable.id, environmentId),
@@ -593,6 +600,10 @@ export class ProjectsService {
             "only_dev_takes_variables",
             "Only an environment the tool deploys takes variables",
           );
+        }
+        // Whatever its role, a protected environment stays out of reach of a key (ADR 0111).
+        if (viaKey && touchesProtection(before, body)) {
+          throw refuse.forbidden("api_key_cannot_do_this", "An API key cannot do this");
         }
         if (!isAdmin) {
           const rows = await tx

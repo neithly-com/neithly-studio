@@ -51,7 +51,7 @@ const PEOPLE_TABLE = Symbol.for("nocode.people");
 
 /**
  * What the project knows of the people who sign in: their role, and whether they are blocked. They
- * are in the table that has the type Users (ADR 0100); with none, in `auth_users`.
+ * are in the table that has the type Users; with none, in `auth_users`.
  */
 @Injectable()
 export class People implements OnModuleInit {
@@ -101,7 +101,7 @@ export class People implements OnModuleInit {
   }
 
   /**
-   * Gives a person a role through the Permissions core when it is installed (ADR 0092): true when it
+   * Gives a person a role through the Permissions core when it is installed: true when it
    * did, false when the application keeps roles in `auth_users.role`. Throws the core's sentence when
    * the role does not exist.
    */
@@ -161,7 +161,7 @@ export class People implements OnModuleInit {
   /**
    * A person as a workflow gets them, unless they are blocked. With the Permissions core the role is
    * the one it says, read at each call; if it cannot answer, the person has none, which closes and
-   * never opens (ADR 0092). With no core, the role of `auth_users.role`, as before.
+   * never opens. With no core, the role of `auth_users.role`, as before.
    */
   private async accessOf(person: Person): Promise<CurrentUser | Refused> {
     if (person.blocked) return refuse(403, "This account is blocked");
@@ -255,7 +255,7 @@ export class UserGuard implements CanActivate {
       context.getClass(),
     ]);
     if (roles && (caller.role === null || !roles.includes(caller.role))) {
-      // Said so that the person knows what to ask for, and of whom (D6, campaign 3): a role is
+      // Said so that the person knows what to ask for, and of whom: a role is
       // given by an administrator of the application, and is none until then.
       const needs = `needs the role ${roles.join(" or ")}`;
       throw new ForbiddenException(

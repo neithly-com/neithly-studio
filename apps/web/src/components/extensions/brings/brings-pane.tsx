@@ -11,6 +11,7 @@ import type { Picked } from "#src/components/extensions/what-it-brings";
 import { MethodPill } from "#src/components/routes";
 import { Cell, HeadCell, RowHead } from "#src/components/table/cells";
 import { TableFrame } from "#src/components/table/table-frame";
+import { Tag } from "#src/components/ui/tag";
 import { cronSaid } from "#src/lib/schedule-said";
 import { PLACE_COLOR } from "#src/lib/ui/appearance";
 import { cn } from "#src/lib/utils";
@@ -37,11 +38,7 @@ function Head({
   );
 }
 
-const Pill = ({ children }: { children: ReactNode }) => (
-  <span className="shrink-0 rounded-full border px-2 text-xs leading-5 text-muted-foreground">
-    {children}
-  </span>
-);
+const Pill = ({ children }: { children: ReactNode }) => <Tag className="shrink-0">{children}</Tag>;
 
 function Facts({ children }: { children: ReactNode }) {
   return (
@@ -89,11 +86,11 @@ export function BringsPane({ preview, pick }: { preview: ExtensionPreview; pick:
           title={workflow.label}
           right={
             trigger === undefined ? undefined : (
-              <span className="rounded-full border border-status-waiting/40 px-2 text-xs leading-5 text-status-waiting">
+              <Tag tone="warning" className="shrink-0">
                 {trigger.kind === "event"
                   ? t("add.onEvent", { event: trigger.text })
                   : t("add.startsAlone")}
-              </span>
+              </Tag>
             )
           }
         />

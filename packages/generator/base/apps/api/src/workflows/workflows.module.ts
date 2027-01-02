@@ -227,7 +227,7 @@ class WorkflowErrorFilter extends BaseExceptionFilter {
 
 /**
  * A request whose workflow went past its step limit: a loop that may never end. The caller is told
- * why in a sentence instead of a bare "Internal server error" (test of 2026-12-23, H18); the
+ * why in a sentence instead of a bare "Internal server error"; the
  * limit and the `maxSteps` hint stay in the log and in development, as they say how the workflow
  * is built.
  */

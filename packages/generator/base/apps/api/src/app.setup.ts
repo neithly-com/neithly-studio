@@ -43,7 +43,7 @@ export function configureApp(app: INestApplication) {
   // What a schema refuses is said in English, as what the database refuses is
   // (database-errors.ts): the caller reads both, in one language whatever the project's. A message
   // given to a rule of a schema stays as written. A field left out is said to be required, not
-  // that `undefined` was received (#458).
+  // that `undefined` was received.
   z.config({
     ...z.locales.en(),
     customError: (issue) =>
@@ -51,8 +51,8 @@ export function configureApp(app: INestApplication) {
   });
   app.useLogger(app.get(Logger));
   // Nest keeps the logs of an HTTP app back until it listens; server.ts migrates before, and a
-  // failed migration stopped the API without a word: Dev showed only its exit code (test of
-  // 2026-12-14, J33). Nest's own lines of the start, kept back for this logger, are written now.
+  // failed migration stopped the API without a word: Dev showed only its exit code. Nest's own
+  // lines of the start, kept back for this logger, are written now.
   app.flushLogs();
   // Behind a proxy of this machine or of its private network, the caller is the one the proxy
   // names: else every visitor shares one address, and one rate limit. A caller that reaches the

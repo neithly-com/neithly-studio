@@ -708,6 +708,7 @@
     "page": {
       "intro": "Ce que les extensions demandent au projet. Choisissez une fois qui répond : toutes les extensions passent par ce choix.",
       "branch": "Branche",
+      "table": "Services demandés par les extensions",
       "service": "Service",
       "who": "Qui répond",
       "askedBy": "Demandé par",

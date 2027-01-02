@@ -19,9 +19,10 @@ import { NoDraftBranch, useDraftBranch } from "#src/components/extensions/settin
 import { FormError } from "#src/components/form";
 import { QueryState } from "#src/components/load-state";
 import { repositoryRefusal } from "#src/components/repository-refusal";
+import { Cell, HeadCell, RowHead } from "#src/components/table/cells";
+import { TableFrame } from "#src/components/table/table-frame";
 import { Combobox } from "#src/components/ui/combobox";
 import { useCanWrite } from "#src/lib/rights";
-import { cn } from "#src/lib/utils";
 
 type Service = ProjectServices["services"][number];
 
@@ -92,36 +93,33 @@ export function ProjectServices({ project }: { project: Project }) {
             <p className="text-sm">{t("services.page.none", { branch })}</p>
           ) : (
             <div className="flex flex-col gap-3">
-              <div className="overflow-x-auto rounded-lg border">
-                <table className="w-full min-w-xl table-fixed text-sm">
-                  <thead className="border-b bg-muted/30 text-left text-xs text-muted-foreground">
-                    <tr>
-                      {(["service", "who", "askedBy"] as const).map((column) => (
-                        <th
-                          key={column}
-                          scope="col"
-                          className={cn("px-3 py-2 font-medium", column !== "askedBy" && "w-[31%]")}
-                        >
-                          {t(`services.page.${column}`)}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {services.map((service) => (
-                      <ServiceLine
-                        key={service.service}
-                        project={project}
-                        service={service}
-                        services={services}
-                        canWrite={canWrite}
-                        disabled={busy}
-                        onChoose={choose}
-                      />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <TableFrame
+                label={t("services.page.table")}
+                room="content"
+                firstWidth="12rem"
+                minWidth="40rem"
+              >
+                <thead>
+                  <tr>
+                    <HeadCell frozen>{t("services.page.service")}</HeadCell>
+                    <HeadCell width="16rem">{t("services.page.who")}</HeadCell>
+                    <HeadCell>{t("services.page.askedBy")}</HeadCell>
+                  </tr>
+                </thead>
+                <tbody>
+                  {services.map((service) => (
+                    <ServiceLine
+                      key={service.service}
+                      project={project}
+                      service={service}
+                      services={services}
+                      canWrite={canWrite}
+                      disabled={busy}
+                      onChoose={choose}
+                    />
+                  ))}
+                </tbody>
+              </TableFrame>
               {canWrite && (
                 <p className="text-xs text-muted-foreground">{t("services.page.press")}</p>
               )}
@@ -165,7 +163,7 @@ function ServiceLine({
     );
   return (
     <tr>
-      <th scope="row" className="px-3 py-3 text-left font-normal">
+      <RowHead className="py-3">
         <span className="flex items-center gap-3">
           <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
           <span className="flex min-w-0 flex-col">
@@ -176,8 +174,8 @@ function ServiceLine({
             <span className="text-xs text-muted-foreground">{does}</span>
           </span>
         </span>
-      </th>
-      <td className="px-3 py-3">
+      </RowHead>
+      <Cell className="py-3">
         <span className="flex items-center gap-1">
           <span className="min-w-0 flex-1">
             <Combobox
@@ -199,8 +197,8 @@ function ServiceLine({
             />
           </span>
         </span>
-      </td>
-      <td className="px-3 py-3">
+      </Cell>
+      <Cell className="py-3">
         <ul className="flex flex-wrap gap-1.5">
           {askedBy.map((by) => (
             <li key={by.key} className="flex max-w-full">
@@ -215,7 +213,7 @@ function ServiceLine({
             </li>
           ))}
         </ul>
-      </td>
+      </Cell>
     </tr>
   );
 }

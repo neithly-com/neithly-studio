@@ -54,7 +54,7 @@ async function appliedNames(db: Db, config: MigrationConfig) {
 /**
  * Applies the migrations as `migrateExclusively` does, and says what it did: the ones it applied,
  * or the migration that failed, what Postgres said, and its statement. A deploy runs it before it
- * stops the version running (test of 2026-12-14, J33): drizzle applies them in one transaction,
+ * stops the version running: drizzle applies them in one transaction,
  * so a failure leaves the database as that version knows it.
  */
 export async function applyMigrations(db: Db, config: MigrationConfig): Promise<MigrationRun> {

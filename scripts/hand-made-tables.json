@@ -10,8 +10,6 @@
   "apps/web/src/components/extension-screens/row-fields.tsx": "the rows of the rights grid: the row name and its boxes are not yet cells of the base",
   "apps/web/src/components/extension-screens/screen-simulate.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/extension-screens/screen-view.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
-  "apps/web/src/components/extensions/services/project-services.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
-  "apps/web/src/components/extensions/updates/gone-names.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/field-table.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
   "apps/web/src/components/markdown.tsx": "draws the tables a Markdown text holds; their shape is the author's, not the console's",
   "apps/web/src/components/migration-fix/fix-blocker-row.tsx": "not moved onto the base yet (#2398, steps 3 to 5)",
