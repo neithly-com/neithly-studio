@@ -15,6 +15,7 @@ import type {
   ExtensionPreview,
   ProjectServices,
 } from "#src/api/generated/api.schemas";
+import { useEditorClock } from "#src/editor-clock";
 import {
   linkedRepository,
   MAIN_API,
@@ -550,6 +551,7 @@ describe("the services of a project", () => {
   });
 
   it("show what is wrong at a press too, for a touch screen", async () => {
+    const advance = useEditorClock();
     const [email] = services();
     withServices("1.2.0", [
       {
@@ -568,7 +570,7 @@ describe("the services of a project", () => {
     await expect.element(said).toBeVisible();
     // A touch is said to leave at once, and it stays to be read.
     warning.element().dispatchEvent(new MouseEvent("mouseleave", { relatedTarget: document.body }));
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await advance(300);
     expect(said.elements()).toHaveLength(1);
     await screen.getByRole("heading", { name: "Réglages du projet" }).click();
     await expect.element(said).not.toBeInTheDocument();
