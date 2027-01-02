@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import type { SecurityLogEventsItem as SecurityEvent } from "#src/api/generated/api.schemas";
 import { Avatar } from "#src/components/accounts/avatar";
 import { useEventSentence } from "#src/components/accounts/security-log";
+import { Cell, HeadCell } from "#src/components/table/cells";
+import { TableFrame } from "#src/components/table/table-frame";
 import { Time } from "#src/components/time";
 import { ariaSort, SortButton } from "#src/components/ui/sort-header";
 import { deviceOf } from "#src/lib/user-agent";
@@ -26,6 +28,7 @@ const TONE: Record<string, string> = {
   projects_changed: "border-status-waiting/30 bg-status-waiting/10 text-status-waiting",
   admin_handed_over: "border-status-waiting/30 bg-status-waiting/10 text-status-waiting",
 };
+const HEAD = "h-8 py-0 align-middle text-xs font-medium whitespace-nowrap";
 const NEUTRAL = "border-border bg-muted/50 text-foreground";
 
 /**
@@ -60,78 +63,62 @@ export function ActivityTable({
     });
   const header = (sort: ActivitySort) => {
     const active = order.sort === sort;
+    const label = t(`activity.columns.${sort}`);
     return (
-      <th
-        scope="col"
-        aria-sort={ariaSort(active, order.direction === "desc")}
-        className="h-8 px-3 text-left text-xs font-medium whitespace-nowrap text-muted-foreground"
-      >
+      <HeadCell aria-sort={ariaSort(active, order.direction === "desc")} className={HEAD}>
         <SortButton
-          label={t(`activity.columns.${sort}`)}
-          direction={active ? (order.direction === "desc" ? "descending" : "ascending") : undefined}
+          label={label}
+          clampTitle={label}
+          direction={ariaSort(active, order.direction === "desc")}
           onClick={() => sortBy(sort)}
         />
-      </th>
+      </HeadCell>
     );
   };
   return (
-    <div className="overflow-x-auto rounded-lg border">
-      <table className="w-full border-collapse text-sm">
-        <caption className="sr-only">{t("activity.table")}</caption>
-        <thead className="border-b bg-muted/30">
-          <tr>
-            {header("when")}
-            {header("person")}
-            {header("event")}
-            {header("actor")}
-            <th
-              scope="col"
-              className="h-8 px-3 text-left text-xs font-medium text-muted-foreground"
-            >
-              {t("activity.columns.browser")}
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {events.map((event) => {
-            const device = deviceOf(event.userAgent);
-            const browser = device && [device.browser, device.system].filter(Boolean).join(" · ");
-            return (
-              <tr key={event.id} className="h-[30px]">
-                <td className="px-3 py-1 whitespace-nowrap text-muted-foreground">
-                  <Time value={event.createdAt} />
-                </td>
-                <td className="px-3 py-1">
-                  <span className="flex items-center gap-2 whitespace-nowrap">
-                    <Avatar
-                      size="sm"
-                      name={event.accountName ?? event.email}
-                      url={event.avatarUrl}
-                    />
-                    {event.accountName ?? event.email}
-                  </span>
-                </td>
-                <td className="px-3 py-1">
-                  <span
-                    className={cn(
-                      "inline-flex items-center rounded-md border px-2 py-0.5 text-xs whitespace-nowrap",
-                      TONE[event.kind] ?? NEUTRAL,
-                    )}
-                  >
-                    {sentence(event)}
-                  </span>
-                </td>
-                <td className="px-3 py-1 whitespace-nowrap">
-                  {event.actorName ?? <span className="text-muted-foreground">—</span>}
-                </td>
-                <td className="px-3 py-1 whitespace-nowrap text-muted-foreground">
-                  {browser || "—"}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <TableFrame label={t("activity.table")} room="content" firstWidth="auto">
+      <thead>
+        <tr>
+          {header("when")}
+          {header("person")}
+          {header("event")}
+          {header("actor")}
+          <HeadCell className={HEAD}>{t("activity.columns.browser")}</HeadCell>
+        </tr>
+      </thead>
+      <tbody>
+        {events.map((event) => {
+          const device = deviceOf(event.userAgent);
+          const browser = device && [device.browser, device.system].filter(Boolean).join(" · ");
+          return (
+            <tr key={event.id} className="h-[30px]">
+              <Cell className="py-1 whitespace-nowrap text-muted-foreground">
+                <Time value={event.createdAt} />
+              </Cell>
+              <Cell className="py-1">
+                <span className="flex items-center gap-2 whitespace-nowrap">
+                  <Avatar size="sm" name={event.accountName ?? event.email} url={event.avatarUrl} />
+                  {event.accountName ?? event.email}
+                </span>
+              </Cell>
+              <Cell className="py-1">
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded-md border px-2 py-0.5 text-xs whitespace-nowrap",
+                    TONE[event.kind] ?? NEUTRAL,
+                  )}
+                >
+                  {sentence(event)}
+                </span>
+              </Cell>
+              <Cell className="py-1 whitespace-nowrap">
+                {event.actorName ?? <span className="text-muted-foreground">—</span>}
+              </Cell>
+              <Cell className="py-1 whitespace-nowrap text-muted-foreground">{browser || "—"}</Cell>
+            </tr>
+          );
+        })}
+      </tbody>
+    </TableFrame>
   );
 }
