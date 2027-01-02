@@ -195,7 +195,16 @@ describe("the empty state of a table of an extension", () => {
     mode = "fail";
     const screen = await open();
     await expect.element(screen.getByRole("columnheader", { name: "Permission" })).toBeVisible();
-    await new Promise((done) => setTimeout(done, 800));
+    // Every retry over, and the failure drawn.
+    const failed = () =>
+      screen.queryClient
+        .getQueryCache()
+        .getAll()
+        .some(
+          (query) => query.queryKey[0] === "extension-document" && query.state.status === "error",
+        );
+    await expect.poll(() => failed() && screen.queryClient.isFetching() === 0).toBe(true);
+    await new Promise(requestAnimationFrame);
     await expect.element(screen.getByText("Aucune ligne pour l'instant.")).not.toBeInTheDocument();
   });
 

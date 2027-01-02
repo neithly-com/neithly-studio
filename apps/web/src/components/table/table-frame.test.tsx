@@ -164,11 +164,11 @@ describe("the cells of a table", () => {
     await page.viewport(390, 800);
     const view = await render(<Grid room="window" rows={40} width={350} />);
     await expect.element(page.getByRole("button", { name: NEXT })).toBeVisible();
-    await paint();
-    await paint();
-    await new Promise((done) => setTimeout(done, 200));
     // The fade and the arrow float over the frame: they are no room taken from it.
     const frame = frames(view.container) as HTMLElement;
+    // Measured again once all is drawn: the first height is read before the arrow takes room.
+    window.dispatchEvent(new Event("resize"));
+    await paint();
     expect(frame.getBoundingClientRect().height).toBeGreaterThan(400);
   });
 
