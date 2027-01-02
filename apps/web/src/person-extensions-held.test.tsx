@@ -119,6 +119,8 @@ describe("the card of an extension, while the row stays open", () => {
     await expect
       .element(panel.getByRole("button", { name: "Créer un lien d'accès" }))
       .not.toBeInTheDocument();
+    // Each action read the row again: one still on its way would be counted by the next test.
+    await expect.poll(() => read).toHaveLength(3);
   });
 
   it("keeps the dialog that says an action may have run", async () => {

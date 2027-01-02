@@ -533,9 +533,12 @@ describe("the workflows of an environment", () => {
   });
 
   it("says no count while its workflows are still loading", async () => {
+    // Held until the page is checked without them.
+    const { promise: held, resolve: answer } = Promise.withResolvers<void>();
+    onTestFinished(() => answer());
     worker.use(
       getListEnvironmentWorkflowsMockHandler(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 600));
+        await held;
         return read;
       }),
     );
@@ -544,6 +547,7 @@ describe("the workflows of an environment", () => {
       .element(screen.getByRole("heading", { name: "Workflows", level: 1 }))
       .toBeVisible();
     expect(screen.getByText(/^\d+ workflows?$/).elements()).toEqual([]);
+    answer();
     await expect.element(screen.getByRole("table", { name: "Workflows" })).toBeVisible();
     await expect.element(screen.getByText(/^\d+ workflows?$/).first()).toBeVisible();
   });
