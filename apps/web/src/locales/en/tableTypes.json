@@ -10,6 +10,7 @@
   "fromExtension": "From the extension {{name}}",
   "taken": "already {{table}}",
   "match": "Columns of {{table}} for the type {{type}}",
+  "matchScrollable": "Columns of {{table}} for the type {{type}}, scrollable",
   "heads": {
     "need": "Expected data",
     "kind": "Expected type",

@@ -108,6 +108,7 @@
     "readBy": "Lue dans le code par <code>{{name}}</code>",
     "columns": "Colonnes de la table",
     "columnsOf": "Colonnes de {{name}}",
+    "scrollable": "{{table}}, défilant",
     "versionOf": "la version {{version}} de {{slug}}",
     "usedByVersions_one": "La colonne {{column}} est utilisée par {{versions}} : ses runs pas finis échoueraient. Retirez d'abord cette version, quand plus aucun run ne l'utilise.",
     "usedByVersions_many": "La colonne {{column}} est utilisée par {{versions}} : leurs runs pas finis échoueraient. Retirez d'abord ces versions, quand plus aucun run ne les utilise.",
