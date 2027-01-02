@@ -63,7 +63,7 @@ describe.each([
             <TableForm table={table} place={0} tables={[]} />
             <MatchTable
               place="step"
-              type={{ type: "users", label: "Users", labels: "Users" }}
+              type={{ type: "users", label: "Users", labels: { fr: "Utilisateurs" } }}
               types={[]}
               lines={[]}
               table={undefined}
