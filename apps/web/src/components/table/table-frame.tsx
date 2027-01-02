@@ -44,6 +44,7 @@ export function TableFrame({
   firstWidth,
   minWidth,
   size,
+  nextLabel,
   children,
 }: {
   /** What the table is, for a screen reader and for the keyboard stop of the frame. */
@@ -62,9 +63,12 @@ export function TableFrame({
   minWidth?: string;
   /** The whole size of a table drawn by window, so a reader hears it and not only what is drawn. */
   size?: { rows: number; columns: number };
+  /** What the arrow is called, when the columns have a name of their own (« next environment »). */
+  nextLabel?: string;
   children: ReactNode;
 }) {
   const { t } = useTranslation("common");
+  const arrowLabel = nextLabel ?? t("table.next");
   const own = useFrameRoom(view === undefined && room === "window");
   const frame = view?.frame ?? own.frame;
   const style = view?.style ?? own.style;
@@ -152,13 +156,13 @@ export function TableFrame({
               style={{ right: gutter + 1 }}
               className="pointer-events-none absolute inset-y-px z-40 w-8 rounded-r-md bg-linear-to-l from-(--table-bg,var(--background)) to-transparent sm:w-20"
             />
-            <Tooltip content={t("table.next")}>
+            <Tooltip content={arrowLabel}>
               <Button
                 ref={arrow}
                 type="button"
                 variant="outline"
                 size="icon-sm"
-                aria-label={t("table.next")}
+                aria-label={arrowLabel}
                 onClick={next}
                 style={{ right: gutter + 8 }}
                 className="absolute top-1/2 z-50 -translate-y-1/2 rounded-full bg-card dark:bg-card"
